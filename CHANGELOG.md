@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.36.0-bedrock.1.38.0] - 2026-11-28
+
+Tending its own fields on its own idea, for both editions: when idle, the bot goes back to a field it remembers
+as mostly ripe, or sooner when its food is low. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
 ### Added
 
 - A `field_tending` mode, with world memory on: when the bot is idle and remembers that a field of its own (or a
@@ -1632,7 +1637,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...HEAD
+[1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
 [1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
 [1.34.0-bedrock.1.36.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.33.0-bedrock.1.35.0...v1.34.0-bedrock.1.36.0
 [1.33.0-bedrock.1.35.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.32.0-bedrock.1.34.0...v1.33.0-bedrock.1.35.0
