@@ -307,6 +307,41 @@ try {
         } finally { neighbor.stop(); farming.stop(); }
     });
 
+    await step('idle, on its own idea, the bot tends its own field that it remembers as mostly ripe, and only once', async () => {
+        // The field as built: half the wheat ripe, all the carrots and beetroot. The bot looks at it, so world
+        // memory holds it, and is told it is its own. Then the mode's turn comes, as it does when the bot is idle.
+        await reset({ kit: ['wheat_seeds 2'] });
+        const { installFarming } = await import('../../src/agent/farming/install.js');
+        const config = { ...rootSettings, ...fairPlaySettings(), world_memory: true, farming: true };
+        const farming = installFarming(agent, { config, bookDir: mkdtempSync(path.join(tmpdir(), 'farming-book-')) });
+        try {
+            const cells = [];
+            for (let x = X0; x <= X1; x++) for (let z = -2; z <= 2; z++) if (!isWater(x, z)) cells.push({ x, y: Y, z });
+            farming.book().mark(cells, { owner: ME });
+            await bot.lookAt(new Vec3(6.5, Y + 1, 0.5), true);
+            await waitFor(() => (handle.memory.things.fieldsNear(bot.entity.position, { maxDistance: 48 }) ?? []).some(f => f.ripe > 0), 10000,
+                () => `memory holds no ripe field: ${JSON.stringify(handle.memory.things.fieldsNear(bot.entity.position, { maxDistance: 48 }))}`);
+            bot.modes.flushBehaviorLog();
+            await farming.mode.update(agent);
+            const log = bot.modes.flushBehaviorLog();
+            assert.match(log, /Tending my field at .*: it was mostly ripe/, `the mode said what it was doing: ${log}`);
+            for (let x = X0; x <= X1; x++) {
+                assert.equal(raw(x, Y + 1, -2)?.name, 'wheat', `the cut wheat at ${x} was replanted: ${log} ${bot.output ?? ''}`);
+                assert.ok(ageAt(x, Y + 1, -2) < 7, `with a new plant at ${x}`);
+                assert.equal(ageAt(x, Y + 1, -1), 2, `the young wheat at ${x} is left`);
+            }
+            assert.ok(have('wheat') > 0, 'the harvest reached the bag');
+            assert.equal(farmlandLeft(), FARMLAND, 'farmland trampled');
+            // Its next turn, once the wait between looks is past: the field was just tended, so it stays put.
+            await delay(5500);
+            const before = have('wheat');
+            await farming.mode.update(agent);
+            assert.equal(bot.modes.flushBehaviorLog(), '', 'it did not go again');
+            assert.equal(have('wheat'), before);
+            return { log: log.trim() };
+        } finally { farming.stop(); }
+    });
+
     await step('melons and pumpkins: the fruit beside each stem is picked, the stems stay, a gap among melon stems is sown with melon seed', async () => {
         // The bot is given melon seed only: the gap among the melon stems is what it sows with it.
         await reset({ kit: ['melon_seeds 3'] });
@@ -359,9 +394,11 @@ try {
         await delay(500);
         const book = createFieldBook({ scope: 'live' });
         const before = have('bone_meal');
+        bot.output = '';
         const result = await act('test:bonemeal', () => boneMealField(bot, { count: 8, book, behind: { asked: true, by: 'Alex' }, memory: handle.memory }));
         const said = String(result.text ?? '').replace(/\n/g, ' | ');
-        assert.equal(result.status, 'ok', said);
+        // A failure says where the bot was and what its own log says of the walks.
+        assert.equal(result.status, 'ok', `${said} [at ${bot.entity.position}; log: ${String(bot.output ?? '').replace(/\n/g, ' | ').slice(-1500)}]`);
         const used = before - have('bone_meal');
         assert.equal(used, 8, `it used the eight it was asked to: ${said}`);
         const ripened = [];

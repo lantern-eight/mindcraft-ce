@@ -9,6 +9,25 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.36.0-bedrock.1.38.0] - 2026-11-28
+
+Tending its own fields on its own idea, for both editions: when idle, the bot goes back to a field it remembers
+as mostly ripe, or sooner when its food is low. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- A `field_tending` mode, with world memory on: when the bot is idle and remembers that a field of its own (or a
+  shared one, or one it may always tend) within 48 blocks was mostly ripe, it goes and tends it on its own idea;
+  when its food is low, any such field with ripe crops will do. A field it went to is left for five minutes,
+  twenty after a round there failed. It stays out of the way of a goal the bot is pursuing, and `!setMode`
+  turns it off.
+
+### Fixed
+
+- Walking to a field it remembered, the bot went for the field's middle, crossing the farmland and stepping
+  into the field's water when that was the middle; climbing out lands on the crops. It now stops at the
+  field's edge, from whichever side it comes, and the round walks the field on its own rules.
+
 ## [1.35.0-bedrock.1.37.0] - 2026-11-28
 
 Bone meal and the composter, for both editions, used only when a player asks. Built on the same Mindcraft-CE
@@ -1618,7 +1637,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...HEAD
+[1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
 [1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
 [1.34.0-bedrock.1.36.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.33.0-bedrock.1.35.0...v1.34.0-bedrock.1.36.0
 [1.33.0-bedrock.1.35.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.32.0-bedrock.1.34.0...v1.33.0-bedrock.1.35.0
