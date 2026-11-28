@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- A `field_tending` mode, with world memory on: when the bot is idle and remembers that a field of its own (or a
+  shared one, or one it may always tend) within 48 blocks was mostly ripe, it goes and tends it on its own idea;
+  when its food is low, any such field with ripe crops will do. A field it went to is left for five minutes,
+  twenty after a round there failed. It stays out of the way of a goal the bot is pursuing, and `!setMode`
+  turns it off.
+
 ## [1.35.0-bedrock.1.37.0] - 2026-11-28
 
 Bone meal and the composter, for both editions, used only when a player asks. Built on the same Mindcraft-CE

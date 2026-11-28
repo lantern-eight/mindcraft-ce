@@ -149,6 +149,20 @@ export function loadFieldBook(dir, { warn, ...options } = {}) {
 }
 
 /**
+ * The farmland of a field world memory remembers: the box its crops span is a level above it. At most 2048
+ * cells, enough for any field a bot tends; none when the box isn't known.
+ * @param {{min?: {x,y,z}, max?: {x,y,z}}} field
+ */
+export function cellsUnder(field) {
+    const { min, max } = field ?? {};
+    if (!min || !max) return [];
+    const cells = [];
+    for (let x = min.x; x <= max.x && cells.length < 2048; x++) for (let z = min.z; z <= max.z; z++)
+        for (let y = min.y - 1; y <= max.y - 1; y++) cells.push({ x, y, z });
+    return cells;
+}
+
+/**
  * A few words on whose a remembered field is, for !recall: "your field", "a shared field", "Alex's field", or
  * null when the book has no word on it. The field is world memory's: the box its crops span, so its
  * farmland is the level below.
@@ -157,11 +171,8 @@ export function loadFieldBook(dir, { warn, ...options } = {}) {
  * @param {string} [botName]
  */
 export function fieldOwnerWords(book, field, botName = '') {
-    const { min, max } = field ?? {};
-    if (!min || !max) return null;
-    const cells = [];
-    for (let x = min.x; x <= max.x && cells.length < 2048; x++) for (let z = min.z; z <= max.z; z++)
-        for (let y = min.y - 1; y <= max.y - 1; y++) cells.push({ x, y, z });
+    const cells = cellsUnder(field);
+    if (!cells.length) return null;
     const { owner } = book.whose(cells);
     if (!owner) return null;
     if (sameOwner(owner, ME) || (botName && sameOwner(owner, botName))) return 'your field';

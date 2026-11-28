@@ -238,7 +238,9 @@ No code was copied for these. They are credited because the work builds on them.
   `bot/src/models/farm/rules.ts`), and the game's trampling rule from its farming research note. **Bone meal
   made at a composter, from the game's table of how likely each item is to fill it**, follows the composter
   tables of the akarkin1 farming pack (`crop_logic.js`), and **using bone meal only when a player asks, as it is
-  rarely worth it**, follows the chrisjoyce911 farming research note. Used by `src/agent/farming/`.
+  rarely worth it**, follows the chrisjoyce911 farming research note. **Going back to a field on the bot's own
+  idea when its food runs low, and a try that backs off instead of repeating on a beat**, follow the food
+  decisions in `library/farming.js` of the asanrivas fork. Used by `src/agent/farming/`.
 
 ## What This Fork Added
 
