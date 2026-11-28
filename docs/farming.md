@@ -5,12 +5,14 @@ ripe, replants them, sows the empty farmland, and picks up what dropped. It leav
 never jumps onto the farmland, and on its own idea it tends only fields it may tend. With a chest by the
 field for its crops, the harvest goes there, and the bot keeps seed and food. Another instruction, and it
 makes a field: it tills wet ground with a hoe and sows it. And when a player asks, it makes bone meal at a
-composter and spends it on the young crops.
+composter and spends it on the young crops. Left to itself, it goes back to its own fields when it remembers
+they were mostly ripe, or sooner when its food runs low.
 
 - [Turning It On or Off](#turning-it-on-or-off)
 - [What a Round Does](#what-a-round-does)
 - [Storing the Harvest](#storing-the-harvest)
 - [Whose Fields It Tends](#whose-fields-it-tends)
+- [On Its Own Idea](#on-its-own-idea)
 - [Making a Field](#making-a-field)
 - [Bone Meal and the Composter](#bone-meal-and-the-composter)
 - [What the Model Can Ask](#what-the-model-can-ask)
@@ -32,7 +34,7 @@ It needs neither fair play nor world memory:
 |---|---|
 | Fair play off | The bot sees the whole field at once, the way stock Mindcraft does |
 | Fair play on | It knows only the farmland it has seen, and a crop's ripeness only once it looks at it |
-| World memory on | With no farmland in sight, it walks to the nearest field it remembers, the one with ripe plants first |
+| World memory on | With no farmland in sight, it walks to the nearest field it remembers, the one with ripe plants first; and when idle it tends its own fields on its own idea ([below](#on-its-own-idea)) |
 | [Putting away](chest-sorting.md#putting-away-and-fetching) on | A round ends by taking the harvest to the field's chest ([below](#storing-the-harvest)) |
 
 ## What a Round Does
@@ -159,6 +161,26 @@ The field book is the owner record those rules lack, so it answers them about cr
 - **Anything else stays refused,** and the refusal sends the model to `!tendField` and `!markField`.
 - Only the crop is freed, never the farmland under it, and a protected area from the settings still wins.
 
+## On Its Own Idea
+
+A player who farms goes back to their field when they remember it was mostly ripe, and sooner when they are
+running out of food. With world memory on, the `field_tending` mode does the same while the bot is idle:
+
+- **Which fields:** only ones it may tend unasked (its own, shared ones, and a player's marked `always`; see
+  [above](#whose-fields-it-tends)), within 48 blocks, as memory last saw them.
+- **When:** a field at least half of whose plants were ripe when last seen (and at least four of them), the
+  nearest first. When the food it carries is under 20 food points (raw chicken, rotten flesh and the like
+  not counted), any such field with a ripe plant will do.
+- **How:** it walks to the field and runs the same round a player asks for, with nobody behind it, so all
+  of a round's rules hold: it cuts only what it sees is ripe, replants, never tramples, and stores the harvest
+  in the field's chest. It says what it is doing (`Tending my field at 6, 70, 0: it was mostly ripe when I
+  last saw it.`), and the round's report goes into the behavior log the model reads.
+- **Not on a beat:** a field it went to is left for five minutes, and for twenty after a round there failed,
+  so a field it can't reach doesn't pull it back every few seconds.
+- **Out of the way:** like Mindcraft's other idle modes it runs only when the bot is doing nothing, and
+  anything a player asks for takes over at once. It never starts while the bot is pursuing a goal
+  (`!goal`). `!setMode("field_tending", false)` turns it off.
+
 ## Making a Field
 
 `!sowField` tills ground near the bot with the best hoe it carries and sows it, the way a player starting
@@ -281,6 +303,8 @@ All of it lives in `src/agent/farming/`:
 | `bone_meal.js` | Bone meal on a field's young crops, a plant at a time |
 | `commands.js` | What the model can ask, and how the answers read |
 | `neighborly.js` | Answers good-neighbor rules about crops, from the field book and the round being tended |
+| `own_idea.js` | When to tend a field on the bot's own idea: mostly ripe, or food low; the wait between tries. Pure |
+| `mode.js` | The `field_tending` mode: picks a remembered field when the bot is idle, walks to it, and runs a round |
 | `install.js` | Starts it for one agent, behind the setting, hands good-neighbor rules its answer, tells `!recall` whose a field is (`library/field_owners.js`), and hands a round chest storage's way of putting things away (`library/store_way.js`) |
 
 **What depends on the edition of the game.** Block names are turned into Java's through the
