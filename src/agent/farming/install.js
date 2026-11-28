@@ -12,6 +12,9 @@
 // With chest storage's putting away on, a round ends by taking the harvest to a chest by the field that is
 // meant for it (library/store_way.js), keeping seed and food (harvest_plan.js).
 //
+// With world memory on, the `field_tending` mode (mode.js) tends the bot's own fields when it is idle: when
+// memory says one is mostly ripe, or its food is low and one has ripe crops.
+//
 // With good-neighbor rules on, the field book also answers them about crops (neighborly.js): the bot may cut
 // the crops of a field it is tending, or of one it may always tend. good-neighbor rules are installed first
 // (agent.js), so their protector is there to answer.
@@ -26,6 +29,8 @@ import { setFieldOwners } from '../library/field_owners.js';
 import { storerOf } from '../library/store_way.js';
 import { cropPermits } from './neighborly.js';
 import { protectorOf } from '../neighbor/enforce.js';
+import { registerMode } from '../modes.js';
+import { fieldTendingMode } from './mode.js';
 
 /**
  * @param {object} agent - the agent, once it has a bot
@@ -80,8 +85,13 @@ export function installFarming(agent, { config = settings, bookDir = null } = {}
         store: a => storerOf(a.bot),
     });
     for (const { command, action } of commands) registerCommand(command, { action });
+    // Tending its own fields on its own idea, among the idle modes, before the idle look around.
+    const own = fieldTendingMode({
+        book: bookNow, save, memory: a => a.fairPlay?.memory ?? null, tending: permits.tending, store: a => storerOf(a.bot),
+    });
+    registerMode(own.mode, { before: 'idle_staring' });
     // !recall names whose a remembered field is, from the book.
     setFieldOwners(agent.bot, field => fieldOwnerWords(bookNow(), field, agent.name));
-    const stop = () => { unpermit(); setFieldOwners(agent.bot, null); };
-    return { commands: commands.map(({ command }) => command.name), book: bookNow, save, stop };
+    const stop = () => { unpermit(); setFieldOwners(agent.bot, null); own.mode.on = false; };
+    return { commands: commands.map(({ command }) => command.name), book: bookNow, save, stop, mode: own.mode };
 }

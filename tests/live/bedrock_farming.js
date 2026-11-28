@@ -392,6 +392,38 @@ try {
         return { compost: madeText, boneMeal: said, ...(motion.length ? { motion } : {}) };
     });
 
+    await step('idle, on its own idea, the bot tends its own field that it remembers as mostly ripe, and only once', async () => {
+        // As on Java: half the wheat ripe, all the carrots and beetroot; the bot looks at the field, so world
+        // memory holds it, and is told it is its own. Then the mode's turn comes, as it does when the bot is idle.
+        await reset(['wheat_seeds 2']);
+        const { installFarming } = await import('../../src/agent/farming/install.js');
+        const { ME } = await import('../../src/agent/farming/field_book.js');
+        const config = { ...rootSettings, ...bedrockTestSettings(server), ...fairPlaySettings(), world_memory: true, farming: true };
+        const farming = installFarming(agent, { config, bookDir: mkdtempSync(path.join(tmpdir(), 'bedrock-farming-book-')) });
+        try {
+            const cells = [];
+            for (let x = X0; x <= X1; x++) for (let z = -2; z <= 2; z++) if (!isWater(x, z)) cells.push(at(x, 0, z));
+            farming.book().mark(cells, { owner: ME });
+            await bot.lookAt(at(6.5, 1, 0.5), true);
+            const remembered = () => handle.memory.things.fieldsNear(bot.entity.position, { maxDistance: 48 }) ?? [];
+            for (let i = 0; i < 100 && !remembered().some(f => f.ripe > 0); i++) await delay(100);
+            assert.ok(remembered().some(f => f.ripe > 0), `memory holds a ripe field: ${JSON.stringify(remembered())}`);
+            bot.modes.flushBehaviorLog();
+            await farming.mode.update(agent);
+            const log = bot.modes.flushBehaviorLog();
+            assert.match(log, /Tending my field at .*: it was mostly ripe/, `the mode said what it was doing: ${log}`);
+            try { checkRound(log); } catch (error) { error.message += ` (${log} ${bot.output ?? ''})${motionText()}`; throw error; }
+            assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()})`);
+            // Its next turn, once the wait between looks is past: the field was just tended, so it stays put.
+            await delay(5500);
+            const before = have('wheat');
+            await farming.mode.update(agent);
+            assert.equal(bot.modes.flushBehaviorLog(), '', 'it did not go again');
+            assert.equal(have('wheat'), before);
+            return { log: log.trim(), ...(motion.length ? { motion } : {}) };
+        } finally { farming.stop(); }
+    });
+
     await step('a round takes the harvest to the chests by the field that are for it, keeping seed and food, and tramples nothing', async () => {
         // Carrots to start with, so that there is more food than the bot keeps.
         await reset(['wheat_seeds 2', 'carrot 20']);
