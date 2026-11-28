@@ -72,6 +72,7 @@ test('idle, the mode tends a mostly ripe field of the bot\'s own as an action of
     assert.deepEqual(rounds[0].behind, { asked: false, by: null });
     assert.equal(walks[0].x, 6, 'it walked to the field first');
     assert.match(agent.bot.modes.behavior_log, /Tending my field at 6, 70, 0: it was mostly ripe/);
+    assert.match(agent.bot.modes.behavior_log, /\ntended\n$/, 'and the round\'s report follows, for the model');
     await tick();
     assert.equal(rounds.length, 1, 'and does not go again a moment later');
 });

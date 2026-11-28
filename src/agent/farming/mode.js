@@ -88,6 +88,8 @@ export function fieldTendingMode({ book, save = () => {}, memory, tending = () =
                 mode.active = false;
                 save();
             }
+            // What the round did goes to the behavior log, which the model reads, but not to chat: it is long.
+            if (outcome?.text) bot.modes.behavior_log += `${outcome.text}\n`;
             if (!outcome || !['ok', 'partial'].includes(outcome.status)) tried.set(fieldKey(field), { at: now, failed: true });
         },
     };
