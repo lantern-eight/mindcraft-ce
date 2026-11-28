@@ -83,3 +83,14 @@ test('the mode leaves a stranger\'s field, a field nobody spoke for, and a goal 
         assert.equal(scene.rounds.length, 0);
     }
 });
+
+test('the walk to a remembered field ends at its edge, never on it', async () => {
+    const { nearFieldGoal } = await import('../src/agent/farming/tend.js');
+    const f = field(); // 7 by 5, water in the middle at 6, 0
+    const goal = nearFieldGoal(f);
+    const reach = Math.sqrt(goal.rangeSq);
+    for (const x of [f.min.x, f.max.x + 1]) for (const z of [f.min.z, f.max.z + 1]) {
+        assert.ok(Math.hypot(x - goal.x, z - goal.z) <= reach - 2, `the corner ${x}, ${z} is well inside the circle`);
+    }
+    assert.equal(Math.sqrt(nearFieldGoal({ x: 0, y: 0, z: 0 }).rangeSq), 4, 'a field without a box: four blocks, as before');
+});

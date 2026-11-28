@@ -97,6 +97,18 @@ export function nearestFarmland(bot, range = FIELD_RANGE) {
 }
 
 /**
+ * The goal for walking to a field the bot remembers: within sight of it, and never onto it. Walking up to the
+ * middle of the field took ordinary travel across the farmland, and into the field's water when that was its
+ * middle, where climbing out lands on the crops. A circle round the middle that holds the whole field with two
+ * blocks to spare ends the walk at its edge, from whichever side the bot comes.
+ * @param {{x: number, y: number, z: number, min?: {x, z}, max?: {x, z}}} field - world memory's field
+ */
+export function nearFieldGoal(field) {
+    const half = field.min && field.max ? Math.hypot((field.max.x - field.min.x + 1) / 2, (field.max.z - field.min.z + 1) / 2) : 0;
+    return new pf.goals.GoalNear(Math.round(field.x), Math.round(field.y), Math.round(field.z), Math.max(4, Math.ceil(half) + 2));
+}
+
+/**
  * Finds the field to work: the farmland nearest the bot that it perceives, looking round first when
  * there is none near, and with world memory, walking to the nearest remembered field.
  * @returns {Promise<{start: object|null, how: string}>}
@@ -111,7 +123,7 @@ export async function findStart(bot, memory) {
     const fields = memory?.things?.fieldsNear?.(bot.entity.position, { maxDistance: REMEMBERED_RANGE, limit: 10 }) ?? [];
     const target = fields.find(f => f.ripe > 0) ?? fields[0];
     if (!target) return { start: null, how: 'none' };
-    await skills.goToGoal(bot, new pf.goals.GoalNear(Math.round(target.x), Math.round(target.y), Math.round(target.z), 4));
+    await skills.goToGoal(bot, nearFieldGoal(target));
     assertActionOwner(bot);
     await lookBeforeSearch(bot, null);
     farmland = nearest();

@@ -17,6 +17,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   twenty after a round there failed. It stays out of the way of a goal the bot is pursuing, and `!setMode`
   turns it off.
 
+### Fixed
+
+- Walking to a field it remembered, the bot went for the field's middle, crossing the farmland and stepping
+  into the field's water when that was the middle; climbing out lands on the crops. It now stops at the
+  field's edge, from whichever side it comes, and the round walks the field on its own rules.
+
 ## [1.35.0-bedrock.1.37.0] - 2026-11-28
 
 Bone meal and the composter, for both editions, used only when a player asks. Built on the same Mindcraft-CE

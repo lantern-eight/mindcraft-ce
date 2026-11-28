@@ -8,14 +8,13 @@
 // It needs world memory: the field is chosen from what memory last saw of it (own_idea.js), and only a field
 // the bot may tend unasked. The round is the same `tendField` a player asks for, with no one behind it, so
 // its own rules hold: only fields it may tend, only what it sees is ripe, nothing trampled.
-import pf from 'mineflayer-pathfinder';
 import settings from '../settings.js';
 import { editionOf } from '../edition/index.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { cellsUnder, mayTend } from './field_book.js';
 import { AGAIN_MS, OWN_IDEA_RANGE, fieldKey, fieldToTend, foodPoints } from './own_idea.js';
-import { tendField } from './tend.js';
+import { nearFieldGoal, tendField } from './tend.js';
 
 export const MODE_NAME = 'field_tending';
 /** How often the mode looks at what memory says, at most. */
@@ -40,7 +39,7 @@ function say(agent, message) {
  * @param {Function} [context.walk] - walks to a remembered field; tests stand in for it
  */
 export function fieldTendingMode({ book, save = () => {}, memory, tending = () => () => {}, store = () => null, clock = Date.now,
-    tend = tendField, walk = (bot, at) => skills.goToGoal(bot, new pf.goals.GoalNear(Math.round(at.x), Math.round(at.y), Math.round(at.z), 4)) }) {
+    tend = tendField, walk = (bot, field) => skills.goToGoal(bot, nearFieldGoal(field)) }) {
     const tried = new Map();
     let lookedAt = -Infinity;
 
