@@ -394,9 +394,11 @@ try {
         await delay(500);
         const book = createFieldBook({ scope: 'live' });
         const before = have('bone_meal');
+        bot.output = '';
         const result = await act('test:bonemeal', () => boneMealField(bot, { count: 8, book, behind: { asked: true, by: 'Alex' }, memory: handle.memory }));
         const said = String(result.text ?? '').replace(/\n/g, ' | ');
-        assert.equal(result.status, 'ok', said);
+        // A failure says where the bot was and what its own log says of the walks.
+        assert.equal(result.status, 'ok', `${said} [at ${bot.entity.position}; log: ${String(bot.output ?? '').replace(/\n/g, ' | ').slice(-1500)}]`);
         const used = before - have('bone_meal');
         assert.equal(used, 8, `it used the eight it was asked to: ${said}`);
         const ripened = [];
