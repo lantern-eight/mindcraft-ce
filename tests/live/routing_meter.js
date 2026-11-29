@@ -167,6 +167,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const startLeft = left();
     const started = Date.now();
     const stats = { walked: 0, climb: 0, waterSeconds: 0, lowest: Infinity, highest: -Infinity, deaths: 0, dug: 0, placed: 0, modes: {}, resets: {} };
+    // Where the bot was every 5 s, and what it was doing: where a trip that didn't arrive got stuck.
+    const track = [];
+    let ticks = 0;
     let last = bot.entity.position.clone(), groundY = bot.entity.onGround ? bot.entity.position.y : null, label = null;
     const sampler = setInterval(() => {
         const p = bot.entity?.position;
@@ -180,6 +183,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         const now = agent.actions.currentActionLabel || null;
         if (now !== label && now?.startsWith('mode:')) stats.modes[now] = (stats.modes[now] ?? 0) + 1;
         label = now;
+        if (ticks++ % 20 === 0) track.push([Math.round((Date.now() - started) / 1000), Math.round(p.x), Math.round(p.y), Math.round(p.z), now ?? '']);
     }, 250);
     const onDig = () => { stats.dug++; };
     const onReset = reason => { stats.resets[reason] = (stats.resets[reason] ?? 0) + 1; };
@@ -211,8 +215,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         arrived: left() <= ARRIVED && !stats.deaths, left: Number(left().toFixed(1)), straight: Math.round(startLeft),
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
-        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, dug: stats.dug, placed: stats.placed,
-        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6),
+        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, dug: stats.dug, placeTries: stats.placed,
+        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), track,
     };
 }
 
