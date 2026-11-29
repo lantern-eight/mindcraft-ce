@@ -175,6 +175,7 @@ node tests/live/bedrock_turning.js                     # work that turns a lot, 
 node tests/live/bedrock_explore.js                     # exploring
 node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in bedrock_all.js)
+node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in bedrock_all.js)
 ```
 
 - **`bedrock_smoke.js`** joins through the repo's own start-up code and checks what every skill leans on:
@@ -229,6 +230,12 @@ node tests/live/bedrock_fight_arena.js                 # how well the bot fights
   fights, so `bedrock_all.js` doesn't run it. It changes the world's rules for its run (the bot keeps its
   inventory, respawns at once) and puts them back when it ends; if it was killed before that, start the
   other scripts on a fresh world.
+- **`bedrock_routing_head_to_head.js`** measures long trips over natural land, the same routes and the same four
+  contenders as `routing_head_to_head.js` on Java (`--contender`, `--routes`, `--runs`, `--map-port`, `--out`). It
+  needs a server of its own, on a world made from seed 8091 with a view distance of 10, and `BEDROCK_TEST_RESET`,
+  a command that puts that world back as it was made and starts the server again, run before each trip. Mindcraft-CE's
+  chunk feed reads Java's chunks only, so on Bedrock the map is fed by a stand-in that reads every loaded chunk
+  through the edition seam (`tests/helpers/loaded_feed.js`). A yardstick, so `bedrock_all.js` doesn't run it.
 - **`bedrock_stow.js`** puts things away and fetches them in a storage room of the bot's own chests, a
   shared one, a player's and one nobody has claimed, and reads the chests back with the test's own hands.
   The Bedrock twin of `stow_scenarios.js`. On Bedrock a move between a chest and the bot is an item stack
