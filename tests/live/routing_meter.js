@@ -11,6 +11,8 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import pf from 'mineflayer-pathfinder';
+import { editionOf } from '../../src/agent/edition/index.js';
 import { faceExactly } from '../helpers/live_view.js';
 import { startMemoryFeed } from '../helpers/memory_feed.js';
 import { startLoadedFeed } from '../helpers/loaded_feed.js';
@@ -91,6 +93,7 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
     let feed = null, mapFeed = null;
+    const mapHandBacks = []; // why "together" handed a trip to fair travel, each time
     if (contender === 'theirs' && bedrock) mapFeed = startLoadedFeed({ bot, url: mapUrl, agent: agent.name });
     else if (contender === 'theirs') {
         const { Feed } = await import(client.feed);
@@ -110,11 +113,31 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
             await delay(Math.max(0, 300 - (Date.now() - started)));
         }
     })();
+    // "Together" is a sketch of the two working as one: the map's routing for the long plan, and this fork's
+    // travel whenever the map can't plan from where the bot is. The map knows only what the bot saw, so
+    // at the start of a trip, or at the edge of what it has seen, it often hands back without a step taken;
+    // then fair travel walks a stretch towards the target, seeing the land as it goes, and the map is asked
+    // again. When the map gives up on water (it won't swim far), fair travel finishes the trip, swimming
+    // where it must. "Theirs" is left exactly as Mindcraft-CE built it.
+    const STRETCH = 48;
     const travelOnce = async ([x, y, z]) => {
         const target = { x: x + 0.5, y: y + 1, z: z + 0.5 };
         if (routing) {
+            const before = bot.entity.position.clone();
             const routed = await routing.routeOrNull(agent, target, { closeness: 2 });
-            if (routed) return routed;
+            const stalled = routed && routed.status !== 'success' && routed.status !== 'cancelled'
+                && Math.hypot(bot.entity.position.x - before.x, bot.entity.position.z - before.z) < 4;
+            if (routed && !(contender === 'together' && (stalled || routed.code === 'water_blocked'))) return routed;
+            if (routed) {
+                const p = bot.entity.position, left = Math.hypot(target.x - p.x, target.z - p.z);
+                const k = routed.code === 'water_blocked' || left <= STRETCH ? 1 : STRETCH / left;
+                const to = { x: p.x + (target.x - p.x) * k, z: p.z + (target.z - p.z) * k };
+                mapHandBacks.push(routed.code ?? routed.status);
+                // The stretch's end is only a direction to walk in: its height is unknown, so it is reached across.
+                if (k === 1) await modules.skills.goToPosition(bot, target.x, target.y, target.z, 2);
+                else await modules.skills.goToGoal(bot, new pf.goals.GoalNearXZ(to.x, to.z, 3));
+                return { text: `the map handed back (${routed.code}); fair travel walked on` };
+            }
         }
         await modules.skills.goToPosition(bot, target.x, target.y, target.z, 2);
         return null;
@@ -124,6 +147,8 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
         /** Waits until the Bedrock stand-in feed has sent the map what the bot has loaded. */
         mapCaughtUp: async () => { if (mapFeed?.pending) { await waitUntil(() => mapFeed.pending() === 0, 120000); await delay(1000); } },
         feedStats: () => (feed ? { sent: feed.sent, failed: feed.failed, dropped: feed.dropped } : mapFeed ? { ...mapFeed.stats } : undefined),
+        /** Why the map handed back to fair travel since last asked ("together" only). */
+        takeHandBacks: () => mapHandBacks.splice(0),
         stop: () => { running = false; feed?.stop(); mapFeed?.stop(); },
     };
 }
@@ -154,7 +179,40 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     if (!await waitUntil(() => bot.entity && bot.blockAt(bot.entity.position.offset(0, -1, 0)) !== null, 60000)) throw new Error('the ground at the start never arrived');
     await bot.waitForChunksToLoad?.();
     await delay(1500);
+    // Set down somewhere new, a player looks round before setting off. Every contender does, so the start
+    // is the same for all; it matters only to those that know just what they saw.
+    for (let quarter = 0; quarter < 4; quarter++) {
+        await faceExactly(bot, quarter * Math.PI / 2, -0.3).catch(() => {});
+        await delay(800);
+    }
     await settled();
+}
+
+// Blocks over the bot's head that don't make it underground: a tree's canopy, plants, water.
+const NOT_COVER = /(leaves|log|wood|air|water|lava|vine|grass$|fern|flower|sapling|snow$|mushroom|bamboo|sugar_cane|kelp|seagrass)/;
+
+/**
+ * Is the bot underground: solid ground three blocks or more over its head? The harness may read the world
+ * (it measures; it doesn't decide).
+ */
+function underground(bot, p) {
+    for (let up = 3; up <= 40; up++) {
+        const block = bot.blockAt(p.offset(0, up + 1, 0));
+        if (block && block.boundingBox === 'block' && !NOT_COVER.test(block.name)) return true;
+    }
+    return false;
+}
+
+/**
+ * Is the light at the bot's feet low enough for a hostile mob to spawn there? Mobs spawn where no lamp
+ * lights a block and the sky's light is under 8 (time stands still at day in these trips). Null where the
+ * server sends no light (Bedrock).
+ */
+function dark(bot, p) {
+    // Through the edition seam: a Bedrock server sends no light, and its blocks then read as dark everywhere.
+    const light = editionOf(bot.registry).lightAt(bot, p);
+    if (!light) return null;
+    return light.block === 0 && light.sky < 8;
 }
 
 /**
@@ -166,19 +224,31 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const left = () => Math.hypot(bot.entity.position.x - (tx + 0.5), bot.entity.position.z - (tz + 0.5));
     const startLeft = left();
     const started = Date.now();
-    const stats = { walked: 0, climb: 0, waterSeconds: 0, lowest: Infinity, highest: -Infinity, deaths: 0, dug: 0, placed: 0, modes: {}, resets: {} };
+    const stats = { walked: 0, climb: 0, waterSeconds: 0, undergroundSeconds: 0, darkSeconds: null, lowest: Infinity, highest: -Infinity,
+        deaths: 0, dug: 0, placed: 0, modes: {}, resets: {} };
     // Where the bot was every 5 s, and what it was doing: where a trip that didn't arrive got stuck.
     const track = [];
+    const lately = [];  // [time, x, y, z] for the last ten seconds, finer than the track
     let ticks = 0;
     let last = bot.entity.position.clone(), groundY = bot.entity.onGround ? bot.entity.position.y : null, label = null;
     const sampler = setInterval(() => {
         const p = bot.entity?.position;
         if (!p) return;
-        stats.walked += Math.hypot(p.x - last.x, p.z - last.z);
+        const step = Math.hypot(p.x - last.x, p.z - last.z);
+        if (step < 8) stats.walked += step;  // a jump further than a sprint in a quarter second is a respawn, not walking
+        lately.push([Date.now(), p.x, p.y, p.z]);
+        while (lately.length && Date.now() - lately[0][0] > 10000) lately.shift();
         last = p.clone();
         // Climb is counted on the ground only, so a jump isn't counted as climbing.
         if (bot.entity.onGround) { if (groundY !== null && p.y > groundY) stats.climb += p.y - groundY; groundY = p.y; }
         if (bot.entity.isInWater) stats.waterSeconds += 0.25;
+        // Underground and dark are looked at once a second: a column of blocks to read each time.
+        if (ticks % 4 === 0) {
+            const feet = p.floored();
+            if (underground(bot, feet)) stats.undergroundSeconds += 1;
+            const isDark = dark(bot, feet);
+            if (isDark !== null) stats.darkSeconds = (stats.darkSeconds ?? 0) + (isDark ? 1 : 0);
+        }
         stats.lowest = Math.min(stats.lowest, p.y); stats.highest = Math.max(stats.highest, p.y);
         const now = agent.actions.currentActionLabel || null;
         if (now !== label && now?.startsWith('mode:')) stats.modes[now] = (stats.modes[now] ?? 0) + 1;
@@ -187,7 +257,69 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     }, 250);
     const onDig = () => { stats.dug++; };
     const onReset = reason => { stats.resets[reason] = (stats.resets[reason] ?? 0) + 1; };
-    const onDeath = () => { stats.deaths++; };
+    // How it died: the death message the server sends every player (it can come before mineflayer's death
+    // event or after it, so the last few messages are kept and the message is looked for both ways), and how
+    // far it had come down in the seconds before, which tells a fall from the rest.
+    const deathsSaid = [];
+    const heard = [];
+    const said = text => text.includes(bot.username) || /^death\./.test(text);
+    const onDeath = () => {
+        stats.deaths++;
+        const p = bot.entity?.position;
+        const highest = Math.max(...lately.filter(([at]) => Date.now() - at < 5000).map(([, , y]) => y), p?.y ?? -Infinity);
+        // The way it came in its last ten seconds, a point a second.
+        const way = lately.filter((_, i) => i % 4 === 0).map(([at, x, y, z]) => [Math.round((at - started) / 1000), Math.round(x), Math.round(y), Math.round(z)]);
+        const before = heard.filter(([at, text]) => Date.now() - at < 3000 && said(text)).at(-1)?.[1] ?? null;
+        deathsSaid.push({ at: p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null, said: before,
+            fell: p && Number.isFinite(highest) ? Math.round(highest - p.y) : null, health: lastHealth, way, planned, believed: believedOf(planned), takeoffs: takeoffs.slice(),
+            doing: agent.actions.currentActionLabel || null });
+    };
+    const onMessage = message => {
+        const text = String(message);
+        heard.push([Date.now(), text]);
+        if (heard.length > 20) heard.shift();
+        const death = deathsSaid.at(-1);
+        if (death && !death.said && said(text)) death.said = text.slice(0, 200);
+    };
+    // What fair legs believed of the first steps of that route, for a bot that has them: a step planned onto
+    // ground that isn't there shows as `unseen` ground.
+    const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+    const believedOf = cells => {
+        const legs = fairLegsOf(bot);
+        if (!legs || !cells) return null;
+        const say = block => block ? (block.unseen ? 'unseen' : block.name) : null;
+        return cells.slice(0, 5).map(([x, y, z]) => [say(legs.believed(x, y, z)), say(legs.believed(x, y - 1, z))]);
+    };
+    // The route the pathfinder was on: a death that is a planned drop shows here.
+    let planned = null, plannedAt = 0;
+    const onPath = result => {
+        planned = (result?.path ?? []).slice(0, 12).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z)]);
+        plannedAt = Date.now();
+    };
+    bot.on('path_update', onPath);
+    // Each time the bot leaves the ground: where, how fast, the route it was on then, and what fair legs
+    // believed of the ground there. The last few are kept; a fall to its death starts at one of them.
+    const takeoffs = [];
+    let wasOnGround = true;
+    const onTick = () => {
+        const e = bot.entity;
+        if (!e?.position) return;
+        if (wasOnGround && !e.onGround && !e.isInWater) {
+            const p = e.position, cell = p.floored();
+            const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0]?.[1] ?? null]);
+            takeoffs.push({ t: Math.round((Date.now() - started) / 100) / 10, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10),
+                v: [e.velocity.x, e.velocity.y, e.velocity.z].map(v => Math.round(v * 100) / 100), groundBelow: near,
+                route: planned?.slice(0, 4) ?? null, routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
+                doing: agent.actions.currentActionLabel || null });
+            if (takeoffs.length > 6) takeoffs.shift();
+        }
+        wasOnGround = e.onGround || e.isInWater;
+    };
+    bot.on('physicsTick', onTick);
+    let lastHealth = bot.health ?? null;
+    const onHealth = () => { if (bot.health > 0) lastHealth = Math.round(bot.health * 10) / 10; };
+    bot.on('health', onHealth);
+    bot.on('messagestr', onMessage);
     const placeBlock = bot.placeBlock;
     bot.placeBlock = async (...args) => { stats.placed++; return placeBlock.apply(bot, args); };
     bot.on('diggingCompleted', onDig); bot.on('path_reset', onReset); bot.on('death', onDeath);
@@ -207,7 +339,10 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     } finally {
         clearInterval(sampler);
         bot.placeBlock = placeBlock;
-        bot.off('diggingCompleted', onDig); bot.off('path_reset', onReset); bot.off('death', onDeath);
+        bot.off('diggingCompleted', onDig); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
+        // A death message can follow the death by a moment.
+        if (stats.deaths && !deathsSaid.at(-1)?.said) await delay(2000);
+        bot.off('messagestr', onMessage);
         agent.requestInterrupt();
         await delay(500);
     }
@@ -215,6 +350,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         arrived: left() <= ARRIVED && !stats.deaths, left: Number(left().toFixed(1)), straight: Math.round(startLeft),
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
+        undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, dug: stats.dug, placeTries: stats.placed,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), track,
     };
@@ -230,7 +366,7 @@ export function summarize(list) {
     const middle = values => { const sorted = [...values].sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null; };
     return Object.fromEntries(Object.entries(groups).map(([key, group]) => {
         const ok = group.filter(trip => trip.arrived);
-        return [key, { arrived: `${ok.length}/${group.length}`, seconds: middle(ok.map(t => t.seconds)), walked: middle(ok.map(t => t.walked)),
+        return [key, { arrived: `${ok.length}/${group.length}`, seconds: middle(ok.map(t => t.seconds)), straight: middle(group.map(t => t.straight)), walked: middle(ok.map(t => t.walked)),
             climb: middle(ok.map(t => t.climb)), waterSeconds: middle(ok.map(t => t.waterSeconds)), dug: middle(group.map(t => t.dug)) }];
     }));
 }

@@ -2,7 +2,7 @@
 // The routing head-to-head: long trips over natural land, walked four ways, and measured. No model calls,
 // free to run. A yardstick for travel, like the fight arena: it records, it doesn't pass or fail.
 //   node tests/live/routing_head_to_head.js --contender=ours [--routes=dry,lake] [--runs=2] [--port=55960]
-//        [--map-port=8260] [--view=all] [--out=file.json]
+//        [--map-port=8260] [--view=all] [--kit=dirt] [--out=file.json]
 // Needs Node 22, Java 25 and a server jar (MC_TEST_JAVA, MC_TEST_SERVER_JAR). The two contenders that use
 // Mindcraft-CE's map also need a checkout of the map program (MC_TEST_CARTOGRAPHY, see
 // tests/helpers/cartography_service.js) and Mindcraft-CE's client fetched (tests/helpers/cartography_client.js).
@@ -39,6 +39,11 @@ if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONT
 const port = Number(option('port', 55960));
 const mapPort = Number(option('map-port', 8260));
 const RUNS = Number(option('runs', 2));
+// What the bot carries: nothing, or a traveler's 32 dirt, which a player takes on a long trip to step up a ledge,
+// climb out of a hole or bridge a gap (the pathfinder uses carried blocks for all three).
+const KIT = option('kit', 'none');
+const KITS = { none: [], dirt: [['dirt', 32]] };
+if (!KITS[KIT]) throw new Error(`--kit= one of ${Object.keys(KITS).join(', ')}`);
 // The routes are in the land of one game version; another version makes other land.
 if (GAME_VERSION !== '26.3') throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
 const wanted = option('routes', null)?.split(',');
@@ -52,7 +57,7 @@ const usesMap = contender === 'theirs' || contender === 'together';
 const worldFolder = await seededLand({ seed: SEED, report: line => console.log(JSON.stringify({ makingLand: line })) });
 const client = usesMap ? cartographyClient() : null;
 const trips = [];
-const record = trip => { trips.push(trip); console.log(JSON.stringify(trip)); writeFileSync(out, JSON.stringify({ edition: 'java', contender, view: LIVE_VIEW, gameVersion: GAME_VERSION, seed: SEED, client: client?.refs ?? null, trips }, null, 1)); };
+const record = trip => { trips.push(trip); console.log(JSON.stringify(trip)); writeFileSync(out, JSON.stringify({ edition: 'java', contender, kit: KIT, view: LIVE_VIEW, gameVersion: GAME_VERSION, seed: SEED, client: client?.refs ?? null, trips }, null, 1)); };
 
 for (let run = 1; run <= RUNS; run++) {
     for (const route of routes) {
@@ -93,6 +98,7 @@ async function runRoute(route, run) {
 
         await cmd(`gamemode survival ${NAME}`);
         await cmd(`clear ${NAME}`);
+        for (const [item, count] of KITS[KIT]) await cmd(`give ${NAME} ${item} ${count}`);
         await cmd('time set day');
         await cmd('weather clear 1000000');
         for (const rule of ['doDaylightCycle false', 'advance_time false']) await cmd(`gamerule ${rule}`);
@@ -100,7 +106,8 @@ async function runRoute(route, run) {
 
         const leg = async (name, to) => {
             const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to, deadlineMs: deadlineFor(route) });
-            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, ...trip, feed: contest.feedStats() };
+            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, kit: KIT, ...trip, feed: contest.feedStats(),
+                ...(contender === 'together' ? { mapHandBacks: contest.takeHandBacks() } : {}) };
             record(result);
             return result;
         };

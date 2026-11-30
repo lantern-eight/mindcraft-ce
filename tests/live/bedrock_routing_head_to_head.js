@@ -3,7 +3,7 @@
 // four ways, on a real Bedrock Dedicated Server. No model calls, free to run. It records; it doesn't pass or fail.
 //   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." BEDROCK_TEST_RESET="..." \
 //     node tests/live/bedrock_routing_head_to_head.js --contender=ours [--routes=dry,lake] [--runs=2] [--map-port=8260]
-//     [--view=all] [--out=file.json]
+//     [--view=all] [--kit=dirt] [--out=file.json]
 // bedrock_fixture.js explains the first three variables; docs/bedrock.md shows a throwaway server to point them
 // at. It runs on the bedrock branch's libraries. The two contenders that use Mindcraft-CE's map need the map
 // program as on Java (MC_TEST_CARTOGRAPHY) and Mindcraft-CE's client (tests/helpers/cartography_client.js).
@@ -33,6 +33,11 @@ const contender = option('contender', null);
 if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONTENDERS.join(', ')}`);
 const mapPort = Number(option('map-port', 8260));
 const RUNS = Number(option('runs', 2));
+// What the bot carries: nothing, or a traveler's 32 dirt, which a player takes on a long trip to step up a ledge,
+// climb out of a hole or bridge a gap (the pathfinder uses carried blocks for all three).
+const KIT = option('kit', 'none');
+const KITS = { none: [], dirt: [['dirt', 32]] };
+if (!KITS[KIT]) throw new Error(`--kit= one of ${Object.keys(KITS).join(', ')}`);
 const wanted = option('routes', null)?.split(',');
 const routes = ROUTES.filter(route => !wanted || wanted.includes(route.name));
 const out = path.resolve(option('out', `server_data/bedrock-routing-h2h-${contender}-${Date.now()}.json`));
@@ -50,7 +55,7 @@ const trips = [];
 const record = trip => {
     trips.push(trip);
     console.log(JSON.stringify(trip));
-    writeFileSync(out, JSON.stringify({ edition: 'bedrock', contender, view: LIVE_VIEW, version: server.version, seed: SEED, freshWorld: Boolean(reset), client: client?.refs ?? null, trips }, null, 1));
+    writeFileSync(out, JSON.stringify({ edition: 'bedrock', contender, kit: KIT, view: LIVE_VIEW, version: server.version, seed: SEED, freshWorld: Boolean(reset), client: client?.refs ?? null, trips }, null, 1));
 };
 
 for (let run = 1; run <= RUNS; run++) {
@@ -113,12 +118,14 @@ async function runRoute(route, run) {
 
         for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, `effect ${NAME} clear`, 'difficulty peaceful',
             'time set noon', 'weather clear', 'gamerule dodaylightcycle false', 'gamerule doweathercycle false']) await cmd(line, 100);
+        for (const [item, count] of KITS[KIT]) await cmd(`give ${NAME} ${item} ${count}`, 100);
         await tourAndPlace({ bot, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 ${NAME}` });
 
         const leg = async (name, to) => {
             await contest.mapCaughtUp();
             const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to, deadlineMs: deadlineFor(route) });
-            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, ...trip, feed: contest.feedStats() };
+            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, kit: KIT, ...trip, feed: contest.feedStats(),
+                ...(contender === 'together' ? { mapHandBacks: contest.takeHandBacks() } : {}) };
             record(result);
             return result;
         };
