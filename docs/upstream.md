@@ -93,6 +93,7 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#20](https://github.com/Pix3lPirat3/mineflayer/pull/20) | `craft` closes the screen it opened. Also put right on the bot in `java_shapes.js` |
 | [#21](https://github.com/Pix3lPirat3/mineflayer/pull/21) | A whole stack clicked into or out of a barrel or a shulker box names their slots as #8 does |
 | [#22](https://github.com/Pix3lPirat3/mineflayer/pull/22) | A blast furnace and a smoker get the furnace window calls, with their own name for the input slot |
+| [#23](https://github.com/Pix3lPirat3/mineflayer/pull/23) | One input per tick, and a server correction replayed from its tick instead of setting the bot back to it. Builds on #7 and replaces its two-tick cap |
 
 ### Found, Not Offered
 
