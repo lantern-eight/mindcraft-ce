@@ -70,6 +70,9 @@ const DARK_PRICE = 1.5;
 // out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
 // holds, or on bare ground, up to a few times as long is taken instead.
 const POWDER_PRICE = 3;
+// A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
+// whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
+const LEAP_PRICE = 2;
 // Hostile mobs spawn where no lamp lights the block and the sky's light, after night has dimmed it, is below 8.
 const SPAWN_SKY_LIGHT = 8;
 // How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
@@ -378,6 +381,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // and a player jumps only a gap with a floor they can see not far below it. Routes jumped the
             // corners of a shaft fifty blocks deep, and missed.
             if (leap && !floorUnder(movements, node, move)) return false;
+            // Nor up a block across a gap. The pathfinder allows it, but the bot misses it often (routes up snowy
+            // slopes zigzagged by such jumps and the bot stood jumping at one for minutes), and a player climbs
+            // there by the slope instead.
+            if (leap && move.y > node.y) return false;
             // Nor into a waterfall with no ground seen close under it: falling water carries a swimmer down
             // with it, off whatever ledge it falls from. Routes swam down the falls in a shaft and went over.
             if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)) return false;
@@ -463,12 +470,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     /**
      * Adds the prices to the steps from a cell: a drop of two blocks or more (straight down is digging, and
-     * left alone), a step onto dark ground, and a step through powder snow.
+     * left alone), a step onto dark ground, a step through powder snow, and a running jump across a gap.
      */
     function priceSteps(movements, node, neighbors) {
         if (darkCacheFor !== freshUntil) { darkCache.clear(); darkCacheFor = freshUntil; }
         for (const move of neighbors) {
             digPowder(movements, node, move);
+            if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
             let dark = number < 0 ? undefined : darkCache.get(number);

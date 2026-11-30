@@ -23,6 +23,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, routes up snowy slopes were full of running jumps, which the pathfinder prices at one
+  block's walk however long they are, and the bot missed the ones up a block across a gap, sometimes for minutes
+  on end. Those jumps are no longer planned, and every running jump costs a little more, so a route jumps only
+  where it saves a real way round. On the head-to-head's mountain, every trip there and back now arrives on Java.
 - With fair play on, a bot standing with its eyes on the horizon couldn't set off on a walk: it hadn't seen
   the ground at its feet, every first step needs seen ground, and the only way left was to dig straight down.
   Before a walk plans, the bot now looks down at the ground of its first steps when it hasn't seen it.

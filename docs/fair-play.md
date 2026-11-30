@@ -119,7 +119,9 @@ walk there, and look when I get to it."
   the rim of a shaft at its own level, onto air it had never looked at. A step that digs its way or places
   its own ground, and swimming, are left alone. A jump across a gap (the pathfinder jumps up to four
   blocks) lands only on ground the bot has seen, however far ahead it is, and is made only over a gap with a
-  floor seen not far below it (the pathfinder's own drop height): a jump can fall short. Before it sets off on
+  floor seen not far below it (the pathfinder's own drop height): a jump can fall short. It never jumps up a
+  block across a gap, which the bot misses often, and every jump costs a couple of blocks' walk more than the
+  pathfinder's price (one block, whatever the jump's length), so a jump is made only where it saves a way round. Before it sets off on
   a walk it looks down at the ground of its first steps, if it hasn't seen it: a bot standing with its eyes on
   the horizon can't see the ground at its feet, and could otherwise take no first step at all.
 - **It jumps from high up only into a pool it can see is deep.** The pathfinder lets a route drop any

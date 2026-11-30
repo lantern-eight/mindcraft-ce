@@ -187,7 +187,7 @@ test('next to the bot, a step lands only on ground it has seen; further on, grou
     }
 });
 
-test('a jump across a gap lands only on ground the bot has seen, however far ahead', () => {
+test('a jump across a gap lands only on ground the bot has seen, however far ahead, never up a block, and costs more', () => {
     // The library's parkour jumps a gap of up to four blocks, and needs the gap open to plan it: a gap the bot
     // saw, with ground never seen on its far side. Routes jumped a shaft that way and fell in. The filter is
     // asked straight about such jumps, far from the bot, with the ground at the landing seen or not.
@@ -199,7 +199,13 @@ test('a jump across a gap lands only on ground the bot has seen, however far ahe
     const movements = ground => ({ maxDropDown: 4, getBlock: (pos, dx, dy) => (dy === -1 && pos.x >= 23 ? ground : stone) });
     const kept = (ground, moves) => legs.withoutBlindDrops(movements(ground), node, moves).map(m => `${m.x},${m.y},${m.z}`);
     assert.deepEqual(kept(unseen, [move(23, 1, 0), move(24, 2, 0), move(23, 1, 1)]), [], 'no jump for ground never seen');
-    assert.deepEqual(kept(stone, [move(23, 1, 0), move(24, 2, 0)]), ['23,1,0', '24,2,0'], 'jumps for ground it has seen');
+    assert.deepEqual(kept(stone, [move(23, 1, 0), move(24, 1, 0)]), ['23,1,0', '24,1,0'], 'jumps for ground it has seen');
+    // But not up a block across a gap, which the bot misses often; a player climbs there by the slope instead.
+    assert.deepEqual(kept(stone, [move(22, 2, 0), move(23, 2, 0)]), [], 'no jump up across a gap');
+    // And a jump costs more than the pathfinder's one block's walk, so it is taken only where it saves a way round.
+    const jump = { ...move(23, 1, 0), cost: 1 }, walk = { ...move(21, 1, 0), cost: 1 };
+    legs.priceSteps({ canDig: true }, node, [jump, walk]);
+    assert.ok(jump.cost >= walk.cost + 2, `a jump costs more (${jump.cost} against ${walk.cost})`);
     assert.deepEqual(kept(unseen, [move(21, 1, 0)]), ['21,1,0'], 'a plain step far ahead onto open ground stays');
     // Nor across a gap with no floor seen close under it: a jump can fall short. Here the gap at x 21 and 22
     // is open air for fifty blocks, and the far side is ground the bot has seen.
