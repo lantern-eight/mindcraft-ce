@@ -104,6 +104,7 @@ round lava that was still behind rock. With fair play on, it plans over what the
 | Seen to be empty, now or earlier | Air |
 | Never seen | **Open ground:** the bot may walk through it and may stand on it |
 | Never seen, under water the bot has seen | **Water.** A lake's surface hides its depth, and a person takes it for deep water, not for a floor just under the surface. So a way across swims at the surface, or goes round when that is quicker |
+| Never seen, under natural ground the bot has seen | **That ground.** A person knows there is more earth under the earth they walk on; taken for open ground, it made a tunnel as cheap as a walk. Natural ground is stone, dirt, sand and the like: not leaves, wood, ice, snow or anything built, which stand over open space |
 
 Open ground is the optimism a person walks with: "I have not been over that ridge, so I will assume I can
 walk there, and look when I get to it."

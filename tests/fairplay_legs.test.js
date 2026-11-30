@@ -250,10 +250,35 @@ test('a cell never seen under water the bot has seen is taken for water, not for
     const moves = new pf.Movements(bot);
     assert.equal(moves.getBlock(new Vec3(...cell), 0, 0, 0).physical, false, 'nothing to stand on');
 
-    // Under ground the bot has seen the top of, a cell never seen is still open ground.
+    // Under ground the bot has seen the top of, a cell never seen is ground (the next test), not water.
     const dry = setup();
     dry.lookAround();
-    assert.equal(dry.legs.believed(10, -6, 0).unseen, true);
+    assert.equal(dry.legs.believed(10, -6, 0).name, 'stone');
+});
+
+test('a cell never seen under natural ground the bot has seen is taken for that ground, not for open ground', () => {
+    // The stone floor at y 0, seen from above, and nothing below it seen. Taken for open ground, the cells under
+    // it made a tunnel as cheap as a walk, and routes went down into the ground and on through it.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('dirt', [8, 0, -3], [12, 0, 3]);                 // a patch of dirt in the floor
+        w.fill('oak_planks', [-13, 1, -4], [-7, 3, 4]);          // and a closed shed of planks,
+        w.fill('air', [-12, 1, -3], [-8, 3, 3]);
+        w.fill('oak_leaves', [-13, 4, -4], [-7, 4, 4]);         // roofed with leaves: nothing inside is seen
+    });
+    lookAround();
+    const under = legs.believed(10, -4, 0);
+    assert.equal(under.name, 'dirt', 'more of the ground seen above it');
+    assert.ok(under.inferred, 'marked as a guess');
+    const moves = new pf.Movements(bot);
+    assert.equal(moves.getBlock(new Vec3(10, -4, 0), 0, 0, 0).physical, true, 'solid, to be dug through');
+    assert.equal(legs.believed(0, -6, 0).name, 'stone');
+    // A tunnel through it isn't free: down, and along, every step digs.
+    const fromHole = movesFrom(moves, 10, 0, 0);
+    assert.equal(fromHole['10,-1,0']?.dig, 1, 'down digs');
+    const alongMoves = movesFrom(moves, 10, -2, 0);
+    for (const [cell, move] of Object.entries(alongMoves)) assert.ok(move.dig > 0, `along to ${cell} digs`);
+    // Under leaves (or anything built), which stand over open air, a cell never seen is still open ground.
+    assert.equal(legs.believed(-10, 2, 0).unseen, true, 'under a roof of leaves');
 });
 
 test('a long trip through the unknown is searched straight at the goal, not all around', () => {

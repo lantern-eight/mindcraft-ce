@@ -15,7 +15,10 @@
 //   - never seen, but under water the bot has seen: WATER. A lake's surface hides its depth, and a person
 //     looking at one takes it for deep water, not for a floor just under the surface. Taken for open
 //     ground, it had routes walk across a bay on a floor that wasn't there, and the bot sank and drowned.
-//     Taken for water, a route across swims at the surface, or goes round when that is quicker.
+//     Taken for water, a route across swims at the surface, or goes round when that is quicker;
+//   - never seen, but under natural ground the bot has seen: THAT GROUND. A person knows there is more earth
+//     under the earth they walk on. Taken for open ground, it made a tunnel as cheap as a walk: routes went
+//     down into the ground and on through it, and the bot dug itself into sandstone it couldn't dig by hand.
 //
 // That last rule is the whole policy for the unknown, and it is the optimistic one a person uses: "I
 // have not been over that ridge, so I will assume I can walk there, and look when I get to it." A search
@@ -144,6 +147,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     const air = bot.registry.blocksByName.air;
     const water = bot.registry.blocksByName.water;
+    const edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })();
     const airTypes = new Set(AIR_NAMES.map(name => bot.registry.blocksByName[name]?.id).filter(id => id != null));
 
     // ---- What the bot believes is in a cell ----
@@ -203,19 +207,25 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Still water made up for an unseen cell under water the bot saw: `inferred`, so nothing takes it for seen.
     const waterCell = (x, y, z) => ({ name: water.name, type: water.id, stateId: water.defaultState ?? water.minStateId,
         boundingBox: 'empty', shapes: [], position: new Vec3(x, y, z), inferred: true });
-    // Is there water the bot has seen above this cell, with only cells it never saw in between? Looked for
-    // up to 32 blocks above: deep enough for any lake or bay a bot swims across, and a bound on the looking.
-    const UNDER_WATER_DEPTH = 32;
+    // The first block the bot has seen above this cell, with only cells it never saw in between, or null when
+    // it saw that the way up is open (or saw nothing). Looked for up to 32 blocks above: deep enough for any
+    // lake or bay a bot swims across, and for the ground it walks over, and a bound on the looking.
+    const COVER_DEPTH = 32;
     const isWater = block => block.type === water.id || block.name === 'water' || block.name === 'flowing_water';
-    function underWater(x, y, z) {
-        if (!water) return false;
-        for (let up = 1; up <= UNDER_WATER_DEPTH; up++) {
-            if (wasOpen(x, y + up, z)) return false;
+    function coverOver(x, y, z) {
+        for (let up = 1; up <= COVER_DEPTH; up++) {
+            if (wasOpen(x, y + up, z)) return null;
             const above = getPerception()?.believedAt(x, y + up, z, sightRange);
-            if (above) return isWater(above);
+            if (above) return above;
         }
-        return false;
+        return null;
     }
+    // Natural ground, by its Java name (the edition seam's `javaNameOf`): what a person takes to go on down
+    // under the ground they see. Not leaves, wood, ice, snow or anything built, which stand over open space.
+    const EARTH = /^(stone|granite|diorite|andesite|deepslate|tuff|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|[a-z_]+_terracotta|moss_block|netherrack|end_stone|blackstone|basalt|smooth_basalt|bedrock|[a-z_]*_ore)$/;
+    const isEarth = block => block.boundingBox === 'block' && EARTH.test(edition?.javaNameOf?.(bot.registry, block.name) ?? block.name);
+    // Ground made up for an unseen cell under ground the bot saw: a block like the one it saw, `inferred`.
+    const earthCell = (x, y, z, like) => Object.assign(Object.create(Object.getPrototypeOf(like)), like, { position: new Vec3(x, y, z), inferred: true });
 
     /** The block the bot believes is at a cell. Never null: a cell it knows nothing of comes back marked `unseen`. */
     // A cell's number in the believed list, or -1 for one too far from where the list was started.
@@ -240,7 +250,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         } else if (wasOpen(x, y, z)) {
             block = emptyCell(x, y, z, false);
         } else {
-            block = underWater(x, y, z) ? waterCell(x, y, z) : emptyCell(x, y, z, true);
+            const cover = coverOver(x, y, z);
+            block = cover && water && isWater(cover) ? waterCell(x, y, z)
+                : cover && isEarth(cover) ? earthCell(x, y, z, cover)
+                : emptyCell(x, y, z, true);
         }
         if (listed) cache.set(number, block);
         return block;
@@ -359,7 +372,6 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     // ---- What a step costs a player in their head: drops they can't climb back, and the dark ----
 
-    const edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })();
     const darkCache = new Map();    // cell number -> dark, for as long as the believed list is kept
     let darkCacheFor = -1;
     // Blocks that give light, and how much: from the game data's `emitLight`. Only strong ones keep mobs off.

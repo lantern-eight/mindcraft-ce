@@ -20,6 +20,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, the ground the bot hadn't seen under the ground it had was open ground to its routes, so a
+  tunnel cost no more than a walk: routes went down into the ground and on through it, and on Bedrock the bot
+  dug itself into sandstone it couldn't dig by hand and stood there for the rest of the trip. Ground never
+  seen, under natural ground the bot has seen (stone, dirt, sand and the like, not leaves, wood, ice or
+  anything built), is now taken for more of that ground. On Bedrock the bot now crosses the bay and the lake
+  on the routes the head-to-head measures, where before it never did.
 - With world memory on, the way back from a long trip was seldom found on the trail the bot had walked: a
   hop down of two or three blocks was kept as one way only, and almost every way there over hills had one, so
   the trail had no way back at all. Such a hop is now a ledge the way back can climb, at a price and with more
