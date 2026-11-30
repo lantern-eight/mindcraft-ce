@@ -201,6 +201,9 @@ try {
             await cmd(`tp ${NAME} ${(feet.x - 4 + distance + 0.0001).toFixed(4)} ${feet.y} ${feet.z + 0.5} 90 0`, 1200);
         };
         try {
+            // Where the bot stands must be clear: a block left there by an earlier scene (the diamond's fetch can
+            // place one to climb to its notch) has the server push the bot out of it, nearer the target.
+            await fill([-4, 1, -1], [2, 3, 1], 'air');
             await set(block, 'dirt');
             await standAt(4.8);
             await delay(500);
