@@ -23,6 +23,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- On Bedrock, a bot building a pillar to climb out of a hole had most of its blocks refused: the pathfinder
+  places the block under the bot as soon as it starts to rise, while its body still fills that cell, and a
+  Bedrock server won't put a block inside a player. The placing now waits until the bot's feet are clear of the
+  cell, through a landing and the next jump if need be. Climbing four blocks up now gets there every time, with
+  about three refusals on the way instead of about eight.
 - With fair play on, a bot stood at a step it couldn't make for the rest of a trip: a running jump the walk
   worked out it would miss, so it let go of the keys and waited, or a block Bedrock wouldn't let it place, nine
   hundred times. Each time the pathfinder gave up and planned again, the same step came first. A step the walk
