@@ -620,6 +620,45 @@ test('dark ground costs more: a lit way round is taken, and with no lit way the 
     assert.ok(through.cells.includes('9,1,0'));
 });
 
+test('powder snow is dug through and costs more: a way round on firm ground is taken, and from inside it the bot digs out', () => {
+    // A drift of powder snow two blocks deep across the way to the goal, with open ground round both ends.
+    const drift = walled => w => {
+        w.fill('powder_snow', [4, 1, -4], [10, 2, 4]);
+        if (walled) { w.fill('stone', [4, 1, -20], [10, 6, -5]); w.fill('stone', [4, 1, 5], [10, 6, 20]); }
+    };
+    const { bot, lookAround } = setup(drift(false));
+    lookAround();
+    const movements = new pf.Movements(bot);
+    const route = planRoute(bot, movements, near(14, 1, 0, 0));
+    assert.equal(route.status, 'success');
+    assert.ok(!route.cells.some(cell => /^([4-9]|10),[12],-?[0-4]$/.test(cell)), `round the drift: ${route.cells.join(' ')}`);
+
+    // Walled in at both ends, the drift is the only way, and the route digs through it, feet and head.
+    const only = setup(drift(true));
+    only.lookAround();
+    const m2 = new pf.Movements(only.bot);
+    const moves = movesFrom(m2, 3, 1, 0);
+    assert.equal(moves['4,1,0'].dig, 2, 'both blocks of the step are dug');
+    assert.ok(moves['4,1,0'].cost > moves['3,1,-1'].cost + 5, 'and the step costs more than one on firm ground');
+    const through = planRoute(only.bot, m2, near(14, 1, 0, 0));
+    assert.equal(through.status, 'success', 'it still goes');
+
+    // A bot that has sunk into the drift: its first step out digs, whichever way it goes.
+    const sunk = setup(drift(false), { position: [7.5, 1, 0.5] });
+    sunk.lookAround();
+    const m3 = new pf.Movements(sunk.bot);
+    for (const [cell, move] of Object.entries(movesFrom(m3, 7, 1, 0))) {
+        if (/^(6|8),1,0$|^7,1,(-1|1)$/.test(cell)) assert.ok(move.dig >= 1, `${cell} digs`);
+    }
+
+    // A walk that may not dig is only charged for the powder snow, as it wades.
+    const m4 = new pf.Movements(only.bot);
+    m4.canDig = false;
+    const wade = movesFrom(m4, 3, 1, 0)['4,1,0'];
+    assert.equal(wade.dig, 0);
+    assert.ok(wade.cost > 5);
+});
+
 test('a bot that has not seen the ground at its feet looks down toward the goal before it sets off, and can then go', async () => {
     // On flat ground, eyes on the horizon, through a player's screen: the ground right round its feet is out of view.
     const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });

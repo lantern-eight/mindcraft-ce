@@ -150,6 +150,12 @@ walk there, and look when I get to it."
   goes, and one already in the dark can always walk on. On Java the light is the one the server sends; a
   Bedrock server sends none, so there the bot judges it from what it saw: a roof over the ground, and lamps
   near it. Ground never seen isn't priced. It matters on any difficulty but peaceful.
+- **Powder snow is dug through, and costs more.** It looks like snow and holds nobody up: a player who
+  walks onto it sinks in, wades slowly and starts to freeze. The pathfinder and the bot's physics take it for
+  air. A step whose feet or head would be in powder snow the bot has seen digs it out of the way (a moment
+  by hand), and each block of it costs about three blocks of walking on top, so a way round on ground that
+  holds is taken when there is one. A bot that has sunk in digs its own way out; a walk that may not dig
+  wades, and pays the price all the same.
 - **Places where the bot met danger cost more to go into,** with the threat reflexes on: where it saw
   illagers, an archer aim at it, or heard an explosion ([danger zones](threat-reflexes.md#danger-zones)).
 

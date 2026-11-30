@@ -65,6 +65,11 @@ const COST_SLACK = 0.5;
 const DROP_PRICE = 8;
 // Each dark step costs this much on top of the step: a lit way up to about twice as long is taken instead.
 const DARK_PRICE = 1.5;
+// Powder snow holds nobody up: a player who walks onto it sinks in, wades through it slowly and starts to freeze.
+// Neither the pathfinder nor the bot's physics knows it, and both take it for air. So a step into it digs it
+// out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
+// holds, or on bare ground, up to a few times as long is taken instead.
+const POWDER_PRICE = 3;
 // Hostile mobs spawn where no lamp lights the block and the sky's light, after night has dimmed it, is below 8.
 const SPAWN_SKY_LIGHT = 8;
 // How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
@@ -432,13 +437,31 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return light.block === 0 && light.sky - nightDimming() < SPAWN_SKY_LIGHT;
     }
 
+    const isPowder = block => !block.unseen && (edition?.javaNameOf?.(bot.registry, block.name) ?? block.name) === 'powder_snow';
+
     /**
-     * Adds the two prices to the steps from a cell: a drop of two blocks or more (straight down is digging,
-     * and left alone), and a step onto dark ground.
+     * Powder snow the bot has seen where a step puts its body: where its feet and head go, and over its head
+     * when it jumps up. Each block is dug on the way (when the walk may dig) and priced, so a route goes round
+     * powder snow when it can, and a bot that has sunk into it digs its own way out.
+     */
+    function digPowder(movements, node, move) {
+        const cells = [[move.x, move.y + 1, move.z], [move.x, move.y, move.z]];
+        if (move.y > node.y) cells.unshift([node.x, node.y + 2, node.z]);
+        for (const [x, y, z] of cells) {
+            if (!isPowder(believed(x, y, z))) continue;
+            move.cost += POWDER_PRICE;
+            if (movements.canDig && !move.toBreak.some(b => b.x === x && b.y === y && b.z === z)) move.toBreak.push(new Vec3(x, y, z));
+        }
+    }
+
+    /**
+     * Adds the prices to the steps from a cell: a drop of two blocks or more (straight down is digging, and
+     * left alone), a step onto dark ground, and a step through powder snow.
      */
     function priceSteps(movements, node, neighbors) {
         if (darkCacheFor !== freshUntil) { darkCache.clear(); darkCacheFor = freshUntil; }
         for (const move of neighbors) {
+            digPowder(movements, node, move);
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
             let dark = number < 0 ? undefined : darkCache.get(number);

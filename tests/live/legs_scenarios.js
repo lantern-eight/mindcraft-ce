@@ -5,7 +5,7 @@
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would
-// call, and the pathfinder actually walking. Four scenes on the flat ground of a fresh world, each in a
+// call, and the pathfinder actually walking. Five scenes on the flat ground of a fresh world, each in a
 // place of its own so that what the bot remembers of one says nothing about the next:
 //
 //   1. A bank of dirt across the way, hollow or solid, which look alike from outside. The route the bot
@@ -15,6 +15,8 @@
 //   3. A trench across the way, the same. The bot must go round it without falling in.
 //   4. A trip to somewhere well beyond the chunks the server has sent. Stock planning cannot plan into
 //      chunks it has not been sent; fair legs treat them as what they are to the bot, country not seen yet.
+//   5. A drift of powder snow across the way, which the bot walks round; and a wide one it has sunk into,
+//      which it digs its way out of.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -280,6 +282,57 @@ try {
             handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute?.length ?? 0 };
+        });
+    }
+
+    // ---- 5. Powder snow ----
+    {
+        // Powder snow looks like snow and holds nobody up: a player who walks onto it sinks in. Snowy slopes
+        // have it level with the ground round it, so here it fills a pit two blocks deep in the grass.
+        const Z = 500;
+        const drift = (x0, z0, x1, z1) => `fill ${x0} ${G - 2} ${z0} ${x1} ${G - 1} ${z1} powder_snow`;
+        const powderAt = (x0, z0, x1, z1) => {
+            let count = 0;
+            for (let x = x0; x <= x1; x++) for (let y = G - 2; y <= G - 1; y++) for (let z = z0; z <= z1; z++) if (rawName(x, y, z) === 'powder_snow') count++;
+            return count;
+        };
+        /** Walks to a spot, noting every time the bot's feet or head are in powder snow on the way. */
+        const walkWatchingSnow = async spot => {
+            let inSnow = 0;
+            const onMove = () => {
+                const p = bot.entity.position;
+                if (rawName(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) === 'powder_snow'
+                    || rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z)) === 'powder_snow') inSnow++;
+            };
+            bot.on('move', onMove);
+            const trip = await walk(spot);
+            bot.off('move', onMove);
+            const { firstRoute, ...rest } = trip;
+            return { ...rest, inSnow };
+        };
+        await build(-6, Z - 16, 50, Z + 16, [drift(20, Z - 6, 26, Z + 6), drift(20, Z + 30, 34, Z + 44)]);
+
+        await step('5: a drift of powder snow across the way is walked round, not waded through', async () => {
+            await placeAt(0, Z);
+            await settled();
+            const trip = await walkWatchingSnow({ x: 40, y: G, z: Z });
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.equal(trip.inSnow, 0, 'it never set foot in the powder snow');
+            assert.equal(powderAt(20, Z - 6, 26, Z + 6), 7 * 2 * 13, 'and dug none of it');
+            return trip;
+        });
+
+        await step('5b: sunk into a wide drift, the bot digs its own way out', async () => {
+            await placeAt(0, Z + 37);
+            await cmd(`tp ${NAME} 27.5 ${G - 2} ${Z + 37.5} -90 0`);
+            await delay(2500);
+            await settled();
+            assert.equal(rawName(27, G - 1, Z + 37), 'powder_snow', 'its head is in the snow');
+            const trip = await walkWatchingSnow({ x: 44, y: G, z: Z + 37 });
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            const dug = 15 * 2 * 15 - powderAt(20, Z + 30, 34, Z + 44);
+            assert.ok(dug >= 2, `it dug its way through the snow (${dug} blocks)`);
+            return { ...trip, dug };
         });
     }
 

@@ -17,6 +17,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   as long is taken instead. With no other way, the bot still drops, and still walks in the dark (at night, or
   underground). On Java the light is the server's; on Bedrock, which sends none, the bot judges it from what
   it saw: a roof over the ground, and lamps near it.
+- With fair play on, a route goes round powder snow, which holds nobody up, where it can, and digs through it
+  where it can't, as a player does: the pathfinder took it for air and walked into it. A bot that has sunk
+  into it digs its own way out.
 
 ### Fixed
 
