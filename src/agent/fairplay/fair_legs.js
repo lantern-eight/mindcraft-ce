@@ -23,6 +23,16 @@
 // believed to be only as thick as what the bot has seen of it, so digging in can look cheaper than it
 // turns out to be.
 //
+// Two prices a player pays in their head are added to the steps:
+//   - A DROP OF TWO BLOCKS OR MORE is a way the bot can't come back up. A player looks along the edge for a
+//     one-block step down, so they can return the way they came, and drops only when there is none near.
+//   - A DARK STEP is one onto ground where a hostile mob could spawn: no lamp lights it and the sky's light
+//     is too dim (underground, or anywhere at night). A player can see where it is dark and keeps to the
+//     light when there is a lit way. It is a price on every dark step, not a wall: with no lit way, or at
+//     night when it is dark everywhere, the bot still goes, and one already in the dark can always walk on.
+//     How dark a cell is comes from the light the server sends, where it sends any (Java), and otherwise
+//     from what the bot saw: a roof over the cell, and lamps near it. Ground never seen is not priced.
+//
 // Optimism needs a second half: looking. As the bot walks, the way ahead comes into view, and a step
 // the route counted on may turn out to be a drop or a rock face. A few times a second the next steps of
 // the route are put to the pathfinder again, under what the bot now believes. A step that is no longer
@@ -38,6 +48,7 @@ import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
 import { patchRoutePricing } from '../library/place_costs.js';
+import { editionOf } from '../edition/index.js';
 
 const legsOf = new WeakMap();      // bot -> its fair legs
 const VIEW = Symbol('believedView'); // on a Movements object: a copy of it that reads the believed world
@@ -46,6 +57,15 @@ const AIR_NAMES = ['air', 'cave_air', 'void_air'];
 // A step the route planned may cost this much more under what the bot now believes before it counts as
 // changed. Walking is 1 a step, digging or placing adds 1 at the very least, so half is a safe line.
 const COST_SLACK = 0.5;
+// A drop of two blocks or more costs as much as this many blocks of walking: a one-block step down within
+// a few blocks of it is taken instead.
+const DROP_PRICE = 8;
+// Each dark step costs this much on top of the step: a lit way up to about twice as long is taken instead.
+const DARK_PRICE = 1.5;
+// Hostile mobs spawn where no lamp lights the block and the sky's light, after night has dimmed it, is below 8.
+const SPAWN_SKY_LIGHT = 8;
+// How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
+const ROOF_REACH = 24;
 
 // Believed blocks are kept per cell while the bot stays in one cell. Cells are numbered from where the
 // bot stood when the list was started, so the number fits the whole numbers JavaScript keeps exactly.
@@ -77,7 +97,7 @@ function patchMovements() {
         const legs = legsOf.get(this.bot);
         if (!legs) return neighbors;
         legs.addUnseenDiagonals(this, node, neighbors);
-        return legs.withoutBlindDrops(this, node, neighbors);
+        return legs.priceSteps(this, node, legs.withoutBlindDrops(this, node, neighbors));
     };
     proto.updateCollisionIndex = function () {
         const legs = legsOf.get(this.bot);
@@ -285,6 +305,76 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             || !movements.getBlock(move, 0, -1, 0).unseen);
     }
 
+    // ---- What a step costs a player in their head: drops they can't climb back, and the dark ----
+
+    const edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })();
+    const darkCache = new Map();    // cell number -> dark, for as long as the believed list is kept
+    let darkCacheFor = -1;
+    // Blocks that give light, and how much: from the game data's `emitLight`. Only strong ones keep mobs off.
+    const lampLight = new Map();
+    for (const block of Object.values(bot.registry.blocks ?? {})) if ((block.emitLight ?? 0) >= 8) lampLight.set(block.id, block.emitLight);
+    let lamps = [], lampsAt = -Infinity;
+    function lampsNear() {
+        const t = clock();
+        if (t - lampsAt < 2000) return lamps;
+        lampsAt = t;
+        try {
+            lamps = (getPerception()?.findBlocks({ matching: [...lampLight.keys()], maxDistance: 48, count: 256 }) ?? [])
+                .map(pos => ({ pos, light: lampLight.get(believed(pos.x, pos.y, pos.z).type) ?? 15 }));
+        } catch { lamps = []; }
+        return lamps;
+    }
+
+    // How much night has taken off the sky's light: none by day, 11 at midnight, in between at dusk and dawn.
+    function nightDimming() {
+        const t = ((bot.time?.timeOfDay ?? 6000) % 24000 + 24000) % 24000;
+        if (t < 12000) return 0;
+        if (t < 13800) return Math.round(11 * (t - 12000) / 1800);
+        if (t < 22200) return 11;
+        return Math.round(11 * (24000 - t) / 1800);
+    }
+
+    /** Could a hostile mob spawn on this cell, as far as the bot can tell? Null when it hasn't seen it. */
+    function isDark(x, y, z) {
+        const feet = believed(x, y, z), ground = believed(x, y - 1, z);
+        if (feet.unseen || ground.unseen) return null;
+        let light = edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
+        if (!light) {
+            // Judged from what was seen: a roof the bot saw over the cell keeps the sky out, and a lamp
+            // near enough lights it (a lamp's light falls by one a block).
+            let roofed = false;
+            for (let up = 2; up <= ROOF_REACH && !roofed; up++) {
+                const above = believed(x, y + up, z);
+                if (!above.unseen && above.boundingBox === 'block' && !/leaves|glass/.test(above.name)) roofed = true;
+            }
+            let lit = 0;
+            for (const lamp of lampsNear()) {
+                lit = Math.max(lit, lamp.light - (Math.abs(lamp.pos.x - x) + Math.abs(lamp.pos.y - y) + Math.abs(lamp.pos.z - z)));
+            }
+            light = { block: Math.max(0, lit), sky: roofed ? 0 : 15 };
+        }
+        return light.block === 0 && light.sky - nightDimming() < SPAWN_SKY_LIGHT;
+    }
+
+    /**
+     * Adds the two prices to the steps from a cell: a drop of two blocks or more (straight down is digging,
+     * and left alone), and a step onto dark ground.
+     */
+    function priceSteps(movements, node, neighbors) {
+        if (darkCacheFor !== freshUntil) { darkCache.clear(); darkCacheFor = freshUntil; }
+        for (const move of neighbors) {
+            if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
+            const number = cellNumber(move.x, move.y, move.z);
+            let dark = number < 0 ? undefined : darkCache.get(number);
+            if (dark === undefined) {
+                dark = isDark(move.x, move.y, move.z);
+                if (number >= 0) darkCache.set(number, dark);
+            }
+            if (dark) move.cost += DARK_PRICE;
+        }
+        return neighbors;
+    }
+
     // A route costs more through a cell a mob stands in. The library notes where every mob the server
     // has told the client about stands, behind walls or not. Here it is shown only the ones the bot knows of.
     function updateCollisionIndex(movements, libraryUpdateCollisionIndex) {
@@ -369,7 +459,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     const legs = {
-        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops,
+        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark,
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */

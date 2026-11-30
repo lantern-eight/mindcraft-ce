@@ -589,6 +589,19 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * The light at a cell, as the server sent it: `block` from lamps, torches, lava and the like, and
+     * `sky` from the sky, both 0 to 15. The sky's is the daylight value; how much night takes off it is
+     * the caller's to work out from the time. Java's server sends both with every chunk and keeps them
+     * up to date. Null for a cell in no loaded chunk.
+     * @returns {{block: number, sky: number}|null}
+     */
+    lightAt(bot, pos) {
+        if (!bot.world?.getColumnAt?.(pos)) return null;
+        const block = bot.world.getBlockLight?.(pos), sky = bot.world.getSkyLight?.(pos);
+        return Number.isInteger(block) && Number.isInteger(sky) ? { block, sky } : null;
+    },
+
+    /**
      * What a melee hit with an item does: its damage at full strength, and how long a swing takes to
      * recharge to full strength. On Java every swing (and every change of the item in hand) empties the
      * attack meter, which refills over 20 ticks divided by the item's attack speed; a swing before it is full

@@ -125,6 +125,15 @@ walk there, and look when I get to it."
 - **A wall is believed to be as thick as what the bot has seen of it.** Digging in can look cheaper than
   it turns out to be, and lava behind a rock face is no reason not to dig until the bot has seen it.
 - **Only mobs the bot knows of** make a route cost more.
+- **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
+  climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With
+  no other way down, it drops.
+- **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
+  hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
+  instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still
+  goes, and one already in the dark can always walk on. On Java the light is the one the server sends; a
+  Bedrock server sends none, so there the bot judges it from what it saw: a roof over the ground, and lamps
+  near it. Ground never seen isn't priced. It matters on any difficulty but peaceful.
 - **Places where the bot met danger cost more to go into,** with the threat reflexes on: where it saw
   illagers, an archer aim at it, or heard an explosion ([danger zones](threat-reflexes.md#danger-zones)).
 

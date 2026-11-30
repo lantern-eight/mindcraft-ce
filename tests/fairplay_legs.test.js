@@ -387,7 +387,8 @@ test('a bot without fair legs plans as before, even after another bot got them',
 });
 
 test('with sight set to "all", fair legs plan over every loaded block, as the rest of fair play then sees it', () => {
-    const { bot } = setup(bank(true), { rules: { sight: 'all' } });
+    // A lamp in the hollow: dark, it would be walked round (the next tests), and this is about knowing it is hollow.
+    const { bot } = setup(w => { bank(true)(w); w.fill('glowstone', [10, 3, 0], [10, 3, 0]); }, { rules: { sight: 'all' } });
     const route = planRoute(bot, new pf.Movements(bot), BEYOND_BANK);
     assert.ok(route.cells.includes('10,1,0'), 'it knows the bank is hollow');
 });
@@ -445,4 +446,71 @@ test('installing fair play gives the bot fair legs, unless the policy says route
         assert.equal(movesFrom(new pf.Movements(loose.bot), 30, 6, 30)['31,6,30'].dig, 2, 'stock planning: it knows the stone is there');
         loose.bot.emit('end');
     } finally { setWorldQueries(null); }
+});
+
+test('a drop of two blocks is a way that can\'t be climbed back: a one-block step near by is taken instead', () => {
+    // A corridor between two walls, z -2 to 2, shut at the back. The bot is on a shelf two blocks up that ends at x 3; the goal is
+    // on the floor below. Along the far wall the ground steps down a block at a time.
+    const corridor = step => w => {
+        w.fill('stone', [-20, 1, -3], [20, 6, -3]);
+        w.fill('stone', [-20, 1, 3], [20, 6, 3]);
+        w.fill('stone', [-20, 1, -2], [-20, 6, 2]);                  // and shut at the back
+        w.fill('stone', [-20, 1, -2], [3, 2, 2]);
+        if (step) w.fill('stone', [4, 1, 2], [5, 1, 2]);
+    };
+    const twoBlockDrops = route => route.path.filter((step, i) => (i ? route.path[i - 1].y : 3) - step.y >= 2).length;
+    // The bot is on the shelf two blocks up that ends at x 3; the goal is on the floor below.
+    // It stands at the edge, as a player does before stepping down: from further back the lip hides the ground below.
+    const { bot, lookAround } = setup(corridor(true), { position: [3.5, 3, 0.5] });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    movements.canDig = false;
+    const route = planRoute(bot, movements, near(9, 1, 0, 0));
+    assert.equal(route.status, 'success');
+    assert.equal(twoBlockDrops(route), 0, `no two-block drop: ${route.cells.join(' ')}`);
+    assert.ok(route.cells.some(cell => /^[45],2,2$/.test(cell)), 'down the step');
+
+    // With no step, the drop is the only way down, and it is taken.
+    const plain = setup(corridor(false), { position: [3.5, 3, 0.5] });
+    plain.lookAround();
+    const m2 = new pf.Movements(plain.bot);
+    m2.canDig = false;
+    const dropped = planRoute(plain.bot, m2, near(9, 1, 0, 0));
+    assert.equal(dropped.status, 'success');
+    assert.equal(twoBlockDrops(dropped), 1);
+});
+
+test('dark ground costs more: a lit way round is taken, and with no lit way the dark one still is', () => {
+    // A roofed tunnel straight to the goal, unlit, beside an open way round it. Seen all around.
+    const roofed = lamp => w => {
+        w.fill('stone', [3, 1, -2], [16, 4, 2]);
+        w.fill('air', [3, 1, 0], [16, 2, 0]);                        // the tunnel, along z 0
+        if (lamp) w.fill('glowstone', [9, 3, 0], [9, 3, 0]);
+    };
+    const { bot, lookAround, legs } = setup(roofed(false));
+    lookAround();
+    assert.equal(legs.isDark(9, 1, 0), true, 'the tunnel is dark: roofed, no lamp');
+    assert.equal(legs.isDark(1, 1, 6), false, 'the open ground beside it is not');
+    const movements = new pf.Movements(bot);
+    movements.canDig = false;
+    const route = planRoute(bot, movements, near(20, 1, 0, 0));
+    assert.equal(route.status, 'success');
+    assert.ok(!route.cells.includes('9,1,0'), 'round the dark tunnel, not through it');
+
+    // Lit inside, the tunnel is the short way and is taken.
+    const lit = setup(roofed(true));
+    lit.lookAround();
+    assert.equal(lit.legs.isDark(9, 1, 0), false);
+    const m2 = new pf.Movements(lit.bot);
+    m2.canDig = false;
+    assert.ok(planRoute(lit.bot, m2, near(20, 1, 0, 0)).cells.includes('9,1,0'), 'through the lit tunnel');
+
+    // Walled in on both sides, the dark tunnel is the only way, and it is still taken.
+    const only = setup(w => { roofed(false)(w); w.fill('stone', [3, 1, -20], [16, 6, -3]); w.fill('stone', [3, 1, 3], [16, 6, 20]); w.fill('stone', [3, 5, -2], [16, 6, 2]); });
+    only.lookAround();
+    const m3 = new pf.Movements(only.bot);
+    m3.canDig = false;
+    const through = planRoute(only.bot, m3, near(20, 1, 0, 0));
+    assert.equal(through.status, 'success', 'it still goes');
+    assert.ok(through.cells.includes('9,1,0'));
 });

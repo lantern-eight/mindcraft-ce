@@ -601,6 +601,15 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * A Bedrock server sends no light: the game works it out on the player's own device. So there is
+     * none to read here, and a caller that needs to know how dark a place is judges it from what the
+     * bot has seen (open sky above, a lamp near), as fair legs do.
+     */
+    lightAt() {
+        return null;
+    },
+
+    /**
      * What a melee hit with an item does. Bedrock has no attack meter: every swing does the item's full
      * damage however soon it follows the last. What limits a fight instead is the mob: once hurt, it can't
      * be hurt again for half a second, so a swing sooner than that does nothing. That half second is the

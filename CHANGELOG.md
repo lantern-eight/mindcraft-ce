@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- With fair play on, a route prices two things a player weighs: a drop of two blocks or more, which the bot
+  can't climb back up, costs about eight blocks of walking, so a one-block step down near by is taken instead;
+  and each step onto ground dark enough for hostile mobs to spawn costs more, so a lit way up to about twice
+  as long is taken instead. With no other way, the bot still drops, and still walks in the dark (at night, or
+  underground). On Java the light is the server's; on Bedrock, which sends none, the bot judges it from what
+  it saw: a roof over the ground, and lamps near it.
+
 ### Fixed
 
 - With fair play on, a route across a lake or a bay planned to walk on its floor where the bot hadn't seen it,
