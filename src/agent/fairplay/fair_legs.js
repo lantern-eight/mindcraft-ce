@@ -83,6 +83,8 @@ const STEP_LOOK = 3;
 // How far down the bot glances at the ground ahead before it sets off (radians below level, about 35 degrees):
 // enough to bring the ground from a block in front of its feet to several blocks on into view.
 const GLANCE_PITCH = -0.6;
+// How long a step the bot got stuck on is left out of its routes (ms): long enough for a route another way.
+const STUCK_STEP_MS = 120000;
 
 // Believed blocks are kept per cell while the bot stays in one cell. Cells are numbered from where the
 // bot stood when the list was started, so the number fits the whole numbers JavaScript keeps exactly.
@@ -368,6 +370,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
         const pool = (top, under) => seenWater(top) && seenWater(under) && (edition ? edition.stillWater(top) === true : true);
         return neighbors.filter(move => {
+            if (stuckSteps.size && wasStuckOn(node, move)) return false;
             if (node.y - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             if (move.x === node.x && move.z === node.z) return true;
@@ -505,6 +508,32 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const onPathUpdate = result => { route = Array.isArray(result?.path) && result.path.length ? result.path : null; };
     const dropRoute = () => { route = null; };
 
+    // Steps the bot got stuck on: from its cell to the next step of its route, as "x,y,z>x,y,z", with when.
+    // The pathfinder gives a step 3.5 seconds and then plans again; a step its walking can't make (a running
+    // jump it works out it would miss, so it lets go of the keys and waits) is planned again first every time,
+    // and the bot stood at one for the rest of a trip. A player who can't make a move tries another way, so a
+    // step the bot got stuck on is left out of its routes for a while (withoutBlindDrops, above). So is one whose
+    // block wouldn't place or dig: on Bedrock a step up onto a placed block was refused nine hundred times a trip.
+    const GAVE_UP = new Set(['stuck', 'place_error', 'dig_error']);
+    const stuckSteps = new Map();
+    const onReset = reason => {
+        const p = bot.entity?.position, next = route?.[0];
+        if (GAVE_UP.has(reason) && p && next?.hash) {
+            if (stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);
+            const { x, y, z } = cellOf(next);
+            stuckSteps.set(`${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}>${x},${y},${z}`, clock());
+        }
+        route = null;
+    };
+    function wasStuckOn(node, move) {
+        const key = `${node.x},${node.y},${node.z}>${move.x},${move.y},${move.z}`;
+        const at = stuckSteps.get(key);
+        if (at === undefined) return false;
+        if (clock() - at < STUCK_STEP_MS) return true;
+        stuckSteps.delete(key);
+        return false;
+    }
+
     // A player about to set off looks at the ground in front of them first. A bot standing still with its
     // eyes on the horizon has not seen the ground at its feet, and every first step needs seen ground (the
     // step-look rule above), so with no look no route could start: it was refused before it was begun, and a
@@ -526,7 +555,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         changed = true; // what it sees now is news
         return true;
     }
-    const pathEvents = [['path_update', onPathUpdate], ['path_reset', dropRoute], ['path_stop', dropRoute], ['goal_reached', dropRoute]];
+    const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);
 
     // The cell a step of the route stands for. The pathfinder rewrites a step's x, y and z into the

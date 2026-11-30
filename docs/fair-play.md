@@ -152,6 +152,10 @@ walk there, and look when I get to it."
   goes, and one already in the dark can always walk on. On Java the light is the one the server sends; a
   Bedrock server sends none, so there the bot judges it from what it saw: a roof over the ground, and lamps
   near it. Ground never seen isn't priced. It matters on any difficulty but peaceful.
+- **A step it can't make, it stops trying for a while.** The pathfinder gives a step a few seconds and plans
+  again, and the same step comes first again: a running jump its walking works out it would miss (it then lets
+  go of the keys and waits), or a block the server won't let it place. A step the walk gave up on, or whose
+  block wouldn't place or dig, is left out of routes for two minutes, so the next plan goes another way.
 - **Powder snow is dug through, and costs more.** It looks like snow and holds nobody up: a player who
   walks onto it sinks in, wades slowly and starts to freeze. The pathfinder and the bot's physics take it for
   air. A step whose feet or head would be in powder snow the bot has seen digs it out of the way (a moment
