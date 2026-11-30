@@ -85,6 +85,9 @@ const STEP_LOOK = 3;
 const GLANCE_PITCH = -0.6;
 // How long a step the bot got stuck on is left out of its routes (ms): long enough for a route another way.
 const STUCK_STEP_MS = 120000;
+// How many times a step may fail before it is set aside: a miss can be bad luck (a jump timed a tick late), and
+// a step that fails this often from the same spot will fail again.
+const STUCK_TRIES = 3;
 
 // Believed blocks are kept per cell while the bot stays in one cell. Cells are numbered from where the
 // bot stood when the list was started, so the number fits the whole numbers JavaScript keeps exactly.
@@ -343,6 +346,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // its wall fifty blocks below: it jumped for them and was killed. A player jumps from high up only into a
     // pool they can see is deep, so the landing must be still water (a source, not water running or falling:
     // the edition seam's `stillWater`), with water seen under it too, not water the water rule took on trust.
+
     // Is there seen ground (or water that isn't falling) close under a cell: within the pathfinder's own drop
     // height, below the cell at `y`? Falling water is looked through, as it lands somewhere further down.
     function floorBelow(movements, x, y, z) {
@@ -512,24 +516,29 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // The pathfinder gives a step 3.5 seconds and then plans again; a step its walking can't make (a running
     // jump it works out it would miss, so it lets go of the keys and waits) is planned again first every time,
     // and the bot stood at one for the rest of a trip. A player who can't make a move tries another way, so a
-    // step the bot got stuck on is left out of its routes for a while (withoutBlindDrops, above). So is one whose
-    // block wouldn't place or dig: on Bedrock a step up onto a placed block was refused nine hundred times a trip.
+    // step the bot got stuck on a few times over is left out of its routes for a while (withoutBlindDrops,
+    // above). So is one whose block wouldn't place or dig: on Bedrock a step up onto a placed block was refused
+    // nine hundred times a trip. Each step's failures are counted from the first, for as long as it would be set
+    // aside; once it has failed STUCK_TRIES times, it is set aside from the last.
     const GAVE_UP = new Set(['stuck', 'place_error', 'dig_error']);
-    const stuckSteps = new Map();
+    const stuckSteps = new Map(); // key -> { tries, at }
     const onReset = reason => {
         const p = bot.entity?.position, next = route?.[0];
         if (GAVE_UP.has(reason) && p && next?.hash) {
-            if (stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);
             const { x, y, z } = cellOf(next);
-            stuckSteps.set(`${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}>${x},${y},${z}`, clock());
+            const key = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}>${x},${y},${z}`;
+            const seen = stuckSteps.get(key);
+            const fresh = !seen || clock() - seen.at >= STUCK_STEP_MS;
+            if (fresh && stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);
+            stuckSteps.set(key, { tries: fresh ? 1 : seen.tries + 1, at: fresh ? clock() : seen.tries + 1 >= STUCK_TRIES ? clock() : seen.at });
         }
         route = null;
     };
     function wasStuckOn(node, move) {
         const key = `${node.x},${node.y},${node.z}>${move.x},${move.y},${move.z}`;
-        const at = stuckSteps.get(key);
-        if (at === undefined) return false;
-        if (clock() - at < STUCK_STEP_MS) return true;
+        const seen = stuckSteps.get(key);
+        if (!seen) return false;
+        if (clock() - seen.at < STUCK_STEP_MS) return seen.tries >= STUCK_TRIES;
         stuckSteps.delete(key);
         return false;
     }

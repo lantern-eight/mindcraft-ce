@@ -31,7 +31,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot stood at a step it couldn't make for the rest of a trip: a running jump the walk
   worked out it would miss, so it let go of the keys and waited, or a block Bedrock wouldn't let it place, nine
   hundred times. Each time the pathfinder gave up and planned again, the same step came first. A step the walk
-  gave up on is now left out of routes for two minutes. On Bedrock, the head-to-head's lake is now crossed.
+  gave up on three times from the same spot (one miss can be bad luck) is now left out of routes for two
+  minutes. On Bedrock, the head-to-head's lake is now crossed.
 - With fair play on, routes up snowy slopes were full of running jumps, which the pathfinder prices at one
   block's walk however long they are, and the bot missed the ones up a block across a gap, sometimes for minutes
   on end. Those jumps are no longer planned, and every running jump costs a little more, so a route jumps only

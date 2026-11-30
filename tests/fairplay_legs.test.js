@@ -693,7 +693,7 @@ test('a bot that has not seen the ground at its feet looks down toward the goal 
     assert.equal(bot.entity.pitch, 0);
 });
 
-test('a step the bot got stuck on, or could not place or dig for, is left out of its routes for a while', () => {
+test('a step the bot got stuck on, or could not place or dig for, three times is left out of its routes for a while', () => {
     // The pathfinder gives a step 3.5 s and plans again; a running jump its walking works out it would miss is
     // planned first every time, and the bot stood at one for a whole trip.
     const { bot, legs, now } = setup();
@@ -702,16 +702,23 @@ test('a step the bot got stuck on, or could not place or dig for, is left out of
     const move = (x, y, z) => ({ x, y, z, toBreak: [], toPlace: [] });
     const node = { x: 0, y: 1, z: 0 };
     const kept = () => legs.withoutBlindDrops(movements, node, [move(4, 0, 0), move(1, 1, 0)]).map(m => `${m.x},${m.y},${m.z}`);
+    const fail = (hash, reason) => {
+        const [x, y, z] = hash.split(',').map(Number);
+        bot.emit('path_update', { status: 'success', path: [{ hash, x: x + 0.5, y, z: z + 0.5 }] });
+        bot.emit('path_reset', reason);
+    };
     assert.deepEqual(kept(), ['4,0,0', '1,1,0'], 'the jump down and the plain step are both planned');
-    bot.emit('path_update', { status: 'success', path: [{ hash: '4,0,0', x: 4.5, y: 0, z: 0.5 }] });
-    bot.emit('path_reset', 'stuck');
-    assert.deepEqual(kept(), ['1,1,0'], 'stuck on the jump, the bot plans another way');
+    fail('4,0,0', 'stuck');
+    fail('4,0,0', 'stuck');
+    assert.deepEqual(kept(), ['4,0,0', '1,1,0'], 'a miss or two may be bad luck: it is tried again');
+    fail('4,0,0', 'stuck');
+    assert.deepEqual(kept(), ['1,1,0'], 'stuck three times on the jump, the bot plans another way');
     now.advance(121000);
     assert.deepEqual(kept(), ['4,0,0', '1,1,0'], 'after a while it may try the jump again');
-    bot.emit('path_update', { status: 'success', path: [{ hash: '4,0,0', x: 4.5, y: 0, z: 0.5 }] });
-    bot.emit('path_reset', 'goal_updated');
+    fail('4,0,0', 'goal_updated');
+    fail('4,0,0', 'goal_updated');
+    fail('4,0,0', 'goal_updated');
     assert.deepEqual(kept(), ['4,0,0', '1,1,0'], 'a route started over for another reason leaves its steps alone');
-    bot.emit('path_update', { status: 'success', path: [{ hash: '1,1,0', x: 1.5, y: 1, z: 0.5 }] });
-    bot.emit('path_reset', 'place_error');
-    assert.deepEqual(kept(), ['4,0,0'], 'a step whose block would not place is left out too');
+    for (const reason of ['place_error', 'dig_error', 'place_error']) fail('1,1,0', reason);
+    assert.deepEqual(kept(), ['4,0,0'], 'a step whose block would not place or dig is left out too');
 });
