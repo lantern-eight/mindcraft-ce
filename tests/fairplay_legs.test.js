@@ -722,3 +722,19 @@ test('a step the bot got stuck on, or could not place or dig for, three times is
     for (const reason of ['place_error', 'dig_error', 'place_error']) fail('1,1,0', reason);
     assert.deepEqual(kept(), ['4,0,0'], 'a step whose block would not place or dig is left out too');
 });
+
+test('ground only guessed at from ground seen above it is not looked-at ground: no step, jump or drop onto it near the bot', () => {
+    // The ground rule takes a cell never seen, under natural ground the bot saw, for more of that ground. Good for
+    // planning far ahead, but the top of an overhang hides the drop under it: a bot walked off a ledge onto rock
+    // it had only guessed at, and fell thirty blocks.
+    const { legs } = setup();
+    const stone = { name: 'stone', physical: true }, guessed = { name: 'stone', physical: true, inferred: true };
+    const move = (x, y, z) => ({ x, y, z, toBreak: [], toPlace: [] });
+    const node = { x: 0, y: 1, z: 0 }; // where the bot stands (0.5, 1, 0.5)
+    const movements = ground => ({ maxDropDown: 4, getBlock: (pos, dx, dy) => (dy === -1 && pos.x >= 1 ? ground : stone) });
+    const kept = (ground, moves) => legs.withoutBlindDrops(movements(ground), node, moves).map(m => `${m.x},${m.y},${m.z}`);
+    assert.deepEqual(kept(stone, [move(1, 1, 0), move(1, 0, 0)]), ['1,1,0', '1,0,0'], 'onto ground it has looked at');
+    assert.deepEqual(kept(guessed, [move(1, 1, 0), move(1, 0, 0)]), [], 'not onto ground it only guessed at');
+    const far = { x: 8, y: 1, z: 0 };
+    assert.deepEqual(legs.withoutBlindDrops(movements(guessed), far, [move(9, 1, 0)]).map(m => m.x), [9], 'far ahead, the guess still plans');
+});

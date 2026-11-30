@@ -49,6 +49,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   seen, under natural ground the bot has seen (stone, dirt, sand and the like, not leaves, wood, ice or
   anything built), is now taken for more of that ground. On Bedrock the bot now crosses the bay and the lake
   on the routes the head-to-head measures, where before it never did.
+- With fair play on, a bot walked off a ledge under an overhang and fell thirty blocks: the rock it had seen on
+  top was taken to go on down under it, where there was nothing. That guess now plans only the way ahead: a
+  step near the bot, a jump and a drop land only on ground it has looked at.
 - With world memory on, the way back from a long trip was seldom found on the trail the bot had walked: a
   hop down of two or three blocks was kept as one way only, and almost every way there over hills had one, so
   the trail had no way back at all. Such a hop is now a ledge the way back can climb, at a price and with more

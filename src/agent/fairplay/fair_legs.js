@@ -347,12 +347,18 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // pool they can see is deep, so the landing must be still water (a source, not water running or falling:
     // the edition seam's `stillWater`), with water seen under it too, not water the water rule took on trust.
 
+    // Ground the bot has looked at, as these rules need it: not a cell never seen, and not one only taken for
+    // ground because of ground seen above it (the ground rule). That guess is good for planning far ahead, but
+    // the top of an overhang hides the drop under it: a bot walked off a ledge onto rock it had only guessed
+    // at and fell thirty blocks.
+    const lookedAt = block => !block.unseen && !block.inferred;
+
     // Is there seen ground (or water that isn't falling) close under a cell: within the pathfinder's own drop
     // height, below the cell at `y`? Falling water is looked through, as it lands somewhere further down.
     function floorBelow(movements, x, y, z) {
         for (let down = 1; down <= movements.maxDropDown + 1; down++) {
             const block = movements.getBlock({ x, y, z }, 0, -down, 0);
-            if (block.unseen) return false;
+            if (!lookedAt(block)) return false;
             if (block.physical) return true;
             if (block.liquid && edition?.fallingWater?.(block) !== true) return true;
         }
@@ -397,7 +403,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)) return false;
             if (move.y >= node.y && !near && !leap) return true;
             const ground = movements.getBlock(move, 0, -1, 0);
-            return !ground.unseen || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);
+            return lookedAt(ground) || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);
         });
     }
 
