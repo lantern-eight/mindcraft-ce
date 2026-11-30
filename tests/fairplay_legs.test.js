@@ -738,3 +738,32 @@ test('ground only guessed at from ground seen above it is not looked-at ground: 
     const far = { x: 8, y: 1, z: 0 };
     assert.deepEqual(legs.withoutBlindDrops(movements(guessed), far, [move(9, 1, 0)]).map(m => m.x), [9], 'far ahead, the guess still plans');
 });
+
+test('a step that places needs something solid to place against: not air under the bot, nor snow anywhere', () => {
+    // The game puts a block on the face clicked, unless the block clicked is one a placed block replaces (a thin
+    // snow layer, grass), when it goes into that block's cell; and nothing can be placed against air. Routes
+    // built pillars against the snow under the bot, and, planned from mid-jump, against the air under it: the
+    // server refused them, and the same step was planned again and again.
+    const tower = (x, y, z) => `${x},${y + 1},${z}`;
+    {
+        // Standing on stone, the bot can build a pillar under itself.
+        const { bot, lookAround } = setup();
+        lookAround();
+        assert.ok(movesFrom(new pf.Movements(bot), 0, 1, 0, 8)[tower(0, 1, 0)], 'a pillar from the ground');
+    }
+    {
+        // In mid-jump over air (it is planning from where it is), there is nothing yet to put the block against.
+        const { bot, lookAround } = setup(() => {}, { position: [0.5, 2.3, 0.5] });
+        lookAround();
+        assert.equal(movesFrom(new pf.Movements(bot), 0, 2, 0, 8)[tower(0, 2, 0)], undefined, 'not from the air');
+    }
+    {
+        // Further along a route, a pillar's next block goes on the one the step before placed: that cell is
+        // empty now, and is let be. Against snow it is never let be.
+        const { bot, lookAround } = setup(world => world.fill('snow', [4, 1, 0], [4, 1, 0]));
+        lookAround();
+        const movements = new pf.Movements(bot);
+        assert.ok(movesFrom(movements, 0, 3, 0, 8)[tower(0, 3, 0)], 'on a block an earlier step placed');
+        assert.equal(movesFrom(movements, 4, 2, 0, 8)[tower(4, 2, 0)], undefined, 'not against the snow');
+    }
+});

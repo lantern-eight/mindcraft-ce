@@ -375,12 +375,32 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return true;
     }
 
+    // A block is placed against another, and the game puts it on the face clicked, unless the block clicked is
+    // one a placed block replaces (a thin snow layer, grass): then it goes into that block's own cell. Nor can a
+    // block go against air or water. The pathfinder checks neither: it planned pillars against the snow under
+    // the bot, and, planning from where the bot was in mid-jump, against the air under it. The server put the
+    // block somewhere else or nowhere, and the same step was planned again and again. So a step that places
+    // needs something solid to place against. Further along a route an empty cell is let be: an earlier step
+    // of the same route puts a block there (a pillar's next block goes on the one below it). From where the
+    // bot stands now, nothing has been placed yet, so there it must be solid.
+    function placeable(movements, ownCell, move) {
+        for (const place of move.toPlace) {
+            if (place.useOne) continue;
+            const against = movements.getBlock(place, 0, 0, 0);
+            if (against.physical) continue;
+            if (ownCell || !/^(air|cave_air|void_air)$/.test(against.name)) return false;
+        }
+        return true;
+    }
+
     function withoutBlindDrops(movements, node, neighbors) {
         const here = bot.entity?.position;
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
         const pool = (top, under) => seenWater(top) && seenWater(under) && (edition ? edition.stillWater(top) === true : true);
+        const ownCell = here && node.x === Math.floor(here.x) && node.y === Math.floor(here.y) && node.z === Math.floor(here.z);
         return neighbors.filter(move => {
             if (stuckSteps.size && wasStuckOn(node, move)) return false;
+            if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
             if (node.y - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             if (move.x === node.x && move.z === node.z) return true;

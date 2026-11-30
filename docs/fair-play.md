@@ -163,6 +163,12 @@ walk there, and look when I get to it."
   by hand), and each block of it costs about three blocks of walking on top, so a way round on ground that
   holds is taken when there is one. A bot that has sunk in digs its own way out; a walk that may not dig
   wades, and pays the price all the same.
+- **A block is placed only against something solid.** The game puts a placed block on the face clicked,
+  unless the block clicked is one a placed block replaces, such as a thin layer of snow or grass: then it
+  goes into that block's own cell. Nothing can be placed against air or water. The pathfinder checks
+  neither, and planned pillars against the snow under the bot, or, planning from mid-jump, against the air
+  under it. A step that places now needs a solid block to place against: from where the bot stands, one
+  that is there; further along a route, an empty cell is let be, as an earlier step of it places that block.
 - **Places where the bot met danger cost more to go into,** with the threat reflexes on: where it saw
   illagers, an archer aim at it, or heard an explosion ([danger zones](threat-reflexes.md#danger-zones)).
 

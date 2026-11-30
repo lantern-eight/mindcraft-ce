@@ -23,6 +23,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, routes built pillars against a thin layer of snow, and, when planned while the bot was in
+  mid-jump, against the air under it. The game puts such a block somewhere else or nowhere, and on Bedrock the
+  same step was planned again for minutes. A step that places a block now needs something solid to place it
+  against.
 - On Bedrock, a bot building a pillar to climb out of a hole had most of its blocks refused: the pathfinder
   places the block under the bot as soon as it starts to rise, while its body still fills that cell, and a
   Bedrock server won't put a block inside a player. The placing now waits until the bot's feet are clear of the
