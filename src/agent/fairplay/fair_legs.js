@@ -442,11 +442,18 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     /**
      * Powder snow the bot has seen where a step puts its body: where its feet and head go, and over its head
      * when it jumps up. Each block is dug on the way (when the walk may dig) and priced, so a route goes round
-     * powder snow when it can, and a bot that has sunk into it digs its own way out.
+     * powder snow when it can, and a bot that has sunk into it digs its own way out. A player sunk in powder
+     * snow can't jump out of it (on Bedrock the server holds them in it), so the first step from where the bot
+     * stands also digs the snow it stands in: only there, since the snow on later steps is dug by the steps
+     * into them, and digging a cell already open would fail.
      */
     function digPowder(movements, node, move) {
         const cells = [[move.x, move.y + 1, move.z], [move.x, move.y, move.z]];
         if (move.y > node.y) cells.unshift([node.x, node.y + 2, node.z]);
+        const p = bot.entity?.position;
+        if (p && node.x === Math.floor(p.x) && node.y === Math.floor(p.y) && node.z === Math.floor(p.z)) {
+            cells.unshift([node.x, node.y + 1, node.z], [node.x, node.y, node.z]);
+        }
         for (const [x, y, z] of cells) {
             if (!isPowder(believed(x, y, z))) continue;
             move.cost += POWDER_PRICE;

@@ -340,6 +340,57 @@ try {
         }
     });
 
+    // Powder snow looks like snow and holds nobody up; the pathfinder and the bot's physics take it for air.
+    // A field of dirt two blocks deep south of the platform, with powder snow sunk level into it: a drift
+    // across the way east, with firm ground round both its ends, and a wide drift by the south edge.
+    const powderIn = (a, b) => {
+        let count = 0;
+        for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) if (rawName([x, y, z]) === 'powder_snow') count++;
+        return count;
+    };
+    const ACROSS = [[8, 1, 38], [12, 2, 50]], WIDE = [[-2, 1, 30], [24, 2, 36]];
+    /** Walks to a cell, noting each tick the bot's feet or head are in powder snow. */
+    const walkWatchingSnow = async cell => {
+        let inSnow = 0;
+        const onTick = () => {
+            const p = bot.entity.position;
+            for (const dy of [0.2, 1.5]) if (bot.blockAt(p.offset(0, dy, 0))?.name === 'powder_snow') { inSnow++; break; }
+        };
+        bot.on('physicsTick', onTick);
+        const goal = at(...cell);
+        const result = await act('test:walk', () => skills.goToPosition(bot, goal.x, goal.y, goal.z, 1));
+        bot.off('physicsTick', onTick);
+        const p = bot.entity.position;
+        return { text: (result.text ?? '').trim(), inSnow, left: Number(Math.hypot(p.x - goal.x - 0.5, p.z - goal.z - 0.5).toFixed(1)) };
+    };
+
+    await step('a drift of powder snow across the way is walked round, not waded through', async () => {
+        await fill([-2, 0, 30], [24, 0, 56], 'stone');
+        await fill([-2, 1, 30], [24, 2, 56], 'dirt');
+        await fill([-2, 3, 30], [24, 8, 56], 'air');
+        await fill(...ACROSS, 'powder_snow');
+        await fill(...WIDE, 'powder_snow');
+        await tpTo([0, 3, 44], -90, 2500);
+        const trip = await walkWatchingSnow([20, 3, 44]);
+        assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+        assert.equal(trip.inSnow, 0, 'it never set foot in the powder snow');
+        assert.equal(powderIn(...ACROSS), 5 * 2 * 13, 'and dug none of it');
+        return trip;
+    });
+
+    await step('sunk into a wide drift, the bot digs its own way out', async () => {
+        await tpTo([10, 1, 33], -90, 2500);
+        assert.equal(rawName([10, 2, 33]), 'powder_snow', 'its head is in the snow');
+        const before = powderIn(...WIDE);
+        const trip = await walkWatchingSnow([10, 3, 44]);
+        assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+        const dug = before - powderIn(...WIDE);
+        assert.ok(dug >= 2, `it dug its way through the snow (${dug} blocks)`);
+        await fill([-2, 0, 30], [24, 8, 56], 'air');
+        await tpTo([0, 1, 0], -90);
+        return { ...trip, dug };
+    });
+
     await step('L4: made an operator, or put in creative, the bot refuses to act until that is undone', async () => {
         await cmd(`op ${NAME}`);
         await waitFor(() => handle.violation, 5000, () => 'the bot never noticed it was made an operator');
@@ -369,6 +420,7 @@ try {
             await cmd('difficulty peaceful');
             await cmd('time set noon');
             await fill([-14, -2, -14], [14, 12, 14], 'air');
+            await fill([-2, 0, 30], [24, 8, 56], 'air'); // the powder snow field
         }
     } catch (error) { console.error('Tear-down failed:', error.message); }
     bot?.quit();

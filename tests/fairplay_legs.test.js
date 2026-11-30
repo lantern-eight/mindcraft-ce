@@ -648,8 +648,10 @@ test('powder snow is dug through and costs more: a way round on firm ground is t
     sunk.lookAround();
     const m3 = new pf.Movements(sunk.bot);
     for (const [cell, move] of Object.entries(movesFrom(m3, 7, 1, 0))) {
-        if (/^(6|8),1,0$|^7,1,(-1|1)$/.test(cell)) assert.ok(move.dig >= 1, `${cell} digs`);
+        if (/^(6|8),1,0$|^7,1,(-1|1)$/.test(cell)) assert.ok(move.dig >= 4, `${cell} digs the snow the bot stands in, and the step's`);
     }
+    // The snow the bot stands in is dug only on the first step, from where it stands: later steps don't dig it again.
+    for (const move of Object.values(movesFrom(m3, 6, 1, 0))) assert.ok(move.dig <= 3);
 
     // A walk that may not dig is only charged for the powder snow, as it wades.
     const m4 = new pf.Movements(only.bot);
