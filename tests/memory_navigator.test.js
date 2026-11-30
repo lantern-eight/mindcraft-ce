@@ -69,7 +69,7 @@ function legs(start, { open = () => true, through = () => false, planReach = 30 
         interrupt() { interrupted = true; },
         position: () => ({ ...pos }),
         interrupted: () => interrupted,
-        canWalkTo: async p => { plans.push({ to: p, ok: can(p) }); return can(p); },
+        canWalkTo: async (p, budgetMs) => { plans.push({ to: p, ok: can(p), budgetMs }); return can(p); },
         walkTo: async p => { if (!can(p)) throw new Error('No path'); moveTo(p); },
         pushThrough: async p => { if (!through(pos, p)) return false; moveTo(p, { dug: true }); return true; },
     };
@@ -448,3 +448,61 @@ test('N23: set down beside the trail, the bot joins it on its own side of a wall
     assert.ok(dist(body.pos, at(0, 0)) <= 1.5);
     assert.ok(Math.max(...body.walked.map(hop => hop.to.x)) >= 38, 'it went round by the corner');
 });
+
+/** Walks a pretend bot east along z = 0 from x0 to x1 at height y, then steps off and falls `drop` blocks. */
+function walkThenFall(trail, now, x0, x1, y, drop) {
+    walk(trail, now, [at(x0, 0, y), at(x1, 0, y)]);
+    for (let f = 0.5; f < drop; f += 0.5) { now.advance(50); trail.visit({ x: x1 + 0.5, y: y - f, z: 0 }, { supported: false }); }
+    now.advance(50);
+    trail.visit(at(x1 + 1, 0, y - drop));
+}
+
+test('N24: back up a two-block step it hopped down, the hop up the ledge gets time to find the step', async () => {
+    const now = clock();
+    const trail = createTrail({ scope: SCOPE, now });
+    walkThenFall(trail, now, 0, 40, 66, 2);
+    walk(trail, now, [at(41, 0, 64), at(80, 0, 64)]);
+    const memory = { trail, things: createThings({ scope: SCOPE, now }), now };
+    const body = legs(stand(memory, at(80, 0)));
+    const result = await createNavigator({ memory, legs: body }).follow({ x: 0, y: 66, z: 0, range: 0 });
+    assert.equal(result.reached, 'end');
+    // The hop that goes up the ledge (from below it to above it) is planned with time to look along it
+    // for a step; every other hop with the usual time.
+    const hops = body.walked.map(hop => ({ ...hop, plan: body.plans.find(plan => plan.ok && plan.to.x === hop.to.x && plan.to.y === hop.to.y) }));
+    const up = hops.filter(hop => hop.from.y < 66 && hop.to.y >= 66);
+    assert.equal(up.length, 1, 'one hop goes up the ledge');
+    assert.equal(up[0].plan.budgetMs, 1500);
+    assert.ok(hops.filter(hop => hop !== up[0]).every(hop => hop.plan.budgetMs === 200));
+});
+
+test('N25: a ledge with no step up near it is marked one way, said nothing of, and the trail is left there', async () => {
+    const now = clock();
+    const trail = createTrail({ scope: SCOPE, now });
+    walkThenFall(trail, now, 0, 40, 66, 2);
+    walk(trail, now, [at(41, 0, 64), at(80, 0, 64)]);
+    const memory = { trail, things: createThings({ scope: SCOPE, now }), now };
+    const said = [];
+    // Nothing reaches the top from below.
+    const body = legs(stand(memory, at(80, 0)), { open: (a, b) => !(a.y < 66 && b.y >= 66) });
+    const result = await createNavigator({ memory, legs: body }).follow({ x: 0, y: 66, z: 0, range: 0 }, { say: text => said.push(text) });
+    assert.equal(result.reached, 'part');
+    assert.ok(body.pos.x <= 42 && body.pos.x >= 40, 'it got to the foot of the ledge');
+    assert.equal(said.some(text => /blocked/.test(text)), false, 'no blocked way to report');
+    const top = trail.nearest(at(40, 0, 66), { maxDistance: 1.5 });
+    const foot = trail.nearest(at(41, 0, 64), { maxDistance: 1.5 });
+    assert.ok(trail.get(foot.id).links.find(l => l.to === top.id).blocked, 'up is marked');
+    assert.equal(trail.get(top.id).links.find(l => l.to === foot.id).blocked, false, 'down is not');
+});
+
+test('N26: down a cliff no one climbs, the way back is followed to its foot, and travel does the rest', async () => {
+    const now = clock();
+    const trail = createTrail({ scope: SCOPE, now });
+    walkThenFall(trail, now, 0, 20, 74, 10);
+    walk(trail, now, [at(21, 0, 64), at(120, 0, 64)]);
+    const memory = { trail, things: createThings({ scope: SCOPE, now }), now };
+    const body = legs(stand(memory, at(120, 0)));
+    const result = await createNavigator({ memory, legs: body }).follow({ x: 0, y: 74, z: 0, range: 0 });
+    assert.equal(result.followed, true);
+    assert.ok(body.pos.x <= 24 && body.pos.y === 64, 'at the foot of the cliff, the joined spot nearest the start');
+});
+

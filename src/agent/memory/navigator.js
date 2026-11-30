@@ -60,13 +60,14 @@ export function targetOf(goal) {
  *   this far quickly and reliably
  * @param {number} [options.lookAhead] - how many spots ahead to look for a short cut
  * @param {number} [options.planMs] - thinking time allowed for one "can I walk there?"
+ * @param {number} [options.ledgePlanMs] - the same for a hop up a ledge, which has to look along it for a step
  * @param {number} [options.startReach] - the bot must be this close to the trail to join it
  * @param {number} [options.arriveWithin] - a route that ends this close to the target ends "there"
  * @param {number} [options.minGain] - a route that ends short must bring the bot this much closer,
  * @param {number} [options.detourLimit] - and may be at most this many times longer than what it gains
  */
 export function createNavigator({ memory, legs, blocksWay = null, isDoor = () => false, ownerOf = () => null, priceAt = null,
-    hopReach = 20, lookAhead = 32, planMs = 200, startReach = 8, arriveWithin = 3, minGain = 8, detourLimit = 1.5, maxDetours = 3 } = {}) {
+    hopReach = 20, lookAhead = 32, planMs = 200, ledgePlanMs = 1500, startReach = 8, arriveWithin = 3, minGain = 8, detourLimit = 1.5, maxDetours = 3 } = {}) {
     const { trail } = memory;
     let busy = false;
 
@@ -240,7 +241,8 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         const near = trail.nearest(here, { maxDistance: startReach, levelWeight: 2, filter: crumb => crumb.id !== current?.id && !facesWall(here, crumb, startReach) });
         if (near) starts.push(near);
 
-        for (const { crumb: end, arrives } of endsFor(target)) {
+        const ends = endsFor(target);
+        for (const { crumb: end, arrives } of ends) {
             for (const start of starts) {
                 if (start.id === end.id) break; // already standing where this route would end
                 const route = trail.route(start.id, end.id);
@@ -256,8 +258,25 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                 return { points: route.points, end, seconds: route.seconds };
             }
         }
+        // No spot near the target is joined to here: the way there went down a cliff, say, that no one
+        // climbs back up. The trail is then followed as far as it joins, to its spot nearest the target,
+        // when that is a fairly direct way to get much closer; ordinary travel does the rest. Not to a spot
+        // with a remembered wall between it and the target, as for a whole route. Only for a place the bot
+        // has stood at: a trip into new country is left as it was.
+        for (const start of ends.some(end => end.arrives) ? starts : []) {
+            const route = trail.nearestJoined(start.id, target, { filter: crumb => !facesWall(crumb, target) });
+            if (!route || route.points.length < 2) continue;
+            const end = trail.get(route.ids.at(-1));
+            const gain = dist(here, target) - dist(end, target);
+            if (gain < minGain || lengthOf(route.points) > detourLimit * gain) continue;
+            if (priceAt && climbs(route.points)) continue;
+            return { points: route.points, end, seconds: route.seconds };
+        }
         return null;
     }
+
+    // A hop that goes up a ledge on the way has to look along it for the step up: it gets longer to think.
+    const thinkFor = (points, from, to) => (points.slice(from + 1, to + 1).some(point => point.ledge) ? ledgePlanMs : planMs);
 
     /**
      * Where the next hop could end, best first. `at` is the spot on the route the bot has reached, or
@@ -266,10 +285,12 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
     function candidates(points, at, pos, shortCuts) {
         const last = points.length - 1;
         // The farthest spot within a hop's length along the route. This one is almost always walkable:
-        // it is ground the bot crossed.
+        // it is ground the bot crossed. It stops at the top of a ledge: the climb there is a hop of its own, to
+        // the spot the bot jumped down from, so the step up is looked for where the ledge is. (A short cut past
+        // the ledge may still be tried first, with the ledge's thinking time.)
         let stride = at + 1;
         let along = at < 0 ? dist(pos, points[0]) : dist(points[at], points[at + 1]);
-        while (stride < last && along + dist(points[stride], points[stride + 1]) <= hopReach) {
+        while (stride < last && !points[stride].ledge && along + dist(points[stride], points[stride + 1]) <= hopReach) {
             along += dist(points[stride], points[stride + 1]);
             stride++;
         }
@@ -344,7 +365,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     const { shortCut, order } = candidates(points, at, legs.position(), rest === 0);
                     for (const index of order) {
                         if (index <= at) continue;
-                        if (!(await legs.canWalkTo(points[index], planMs))) {
+                        if (!(await legs.canWalkTo(points[index], thinkFor(points, at, index)))) {
                             // A failed plan costs thinking time, so after one the short cut rests a while.
                             if (index === shortCut) rest = 4;
                             continue;
@@ -368,7 +389,10 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     // Not even the next spot can be walked to.
                     if (at < 0) return hops ? { followed: true, reached: 'part', hops, reason: 'left the trail', noDigging } : { ...NOT_FOLLOWED('cannot reach the trail'), noDigging };
                     const from = points[at], next = points[at + 1];
-                    blockedNear(from, next);
+                    // A ledge with no step up near it is no news: the bot only ever came down it. Marked one
+                    // way, so it can still jump down there, and nothing is said.
+                    if (next.ledge) trail.markBlocked(from.id, next.id, { both: false });
+                    else blockedNear(from, next);
                     // First an ordinary path past the blockage: a fallen block or a shut gap is usually
                     // a step or two to get past, and the rest of the way is still good. It aims for the
                     // farthest spot ahead that is close by, and only then for the very next one, or a
@@ -378,7 +402,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     let pushed = false;
                     for (const index of noDigging ? [] : new Set([ahead, at + 1])) {
                         if (index <= at) continue;
-                        if (await legs.pushThrough(points[index], planMs)) { at = index; hops++; pushed = true; break; }
+                        if (await legs.pushThrough(points[index], thinkFor(points, at, index))) { at = index; hops++; pushed = true; break; }
                         if (legs.interrupted()) throw new Error('Travel interrupted');
                     }
                     if (pushed) continue;

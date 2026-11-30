@@ -20,6 +20,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With world memory on, the way back from a long trip was seldom found on the trail the bot had walked: a
+  hop down of two or three blocks was kept as one way only, and almost every way there over hills had one, so
+  the trail had no way back at all. Such a hop is now a ledge the way back can climb, at a price and with more
+  time to find a step up (set aside quietly where there is none), and where the trail still stops joining it
+  is followed as far as it goes, to the foot of the cliff, before ordinary travel takes over.
 - With fair play on, the bot walked and jumped onto ground it had never seen and fell to its death: off the rim
   of a deep shaft beside it, out of its view; across a gap for ground on the far side; and down fifty blocks
   for a trickle of water on a shaft's floor, or a stream falling down its wall, which the pathfinder takes for

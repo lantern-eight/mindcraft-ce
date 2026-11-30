@@ -18,6 +18,9 @@
 //   crumb    a spot the bot stood on
 //   link     a way it moved from one crumb to another, with how long that took. Links are kept per
 //            direction, so a fall it can't climb back up is simply a link with no return link
+//   ledge    the way back up a small drop (a hillside's two-block step). Nobody jumps up it, but a player
+//            walks along it a few blocks and finds a step: a return link marked as a ledge, dearer than
+//            a walk, and walked by finding that step
 //   stretch  one unbroken walk. A teleport or a death ends it, and no link joins the two sides
 import path from 'node:path';
 import { readJsonFile, writeFileAtomic } from './files.js';
@@ -27,6 +30,8 @@ const FILE_NAME = 'trail.json';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const GRID = 4;       // crumbs are indexed in cells this wide, so "what is near me" looks at a few cells
 const CLIMB = 1.25;   // the highest step a player can jump back up. A fall beyond this is one-way
+const LEDGE = 3.5;    // a fall no higher than this keeps a way back up, as a ledge: a step is nearly always near
+const LEDGE_SECONDS = 15; // what a ledge costs on top of the fall: looking along it for the step up
 const STEP = 1.5;     // crumbs more than this far above or below are on another level
 const FASTEST = 10;   // blocks a second. No link may claim to be quicker; it keeps route search honest
 const KINDS = new Set(['walk', 'door', 'ladder', 'water']);
@@ -104,14 +109,15 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
 
     const linkTo = (from, to) => from.links.find(link => link.to === to);
 
-    function newLink(from, to, cost) {
-        const link = { to, cost, uses: 0, lastUsed: 0, blockedAt: null };
+    function newLink(from, to, cost, ledge = false) {
+        const link = { to, cost, uses: 0, lastUsed: 0, blockedAt: null, ledge };
         from.links.push(link);
         return link;
     }
 
     // The bot just moved from `a` to `b`. That proves the way is open, so any "blocked" mark is cleared.
     // The return link is added too unless this was a fall: what was walked one way can be walked back.
+    // A small fall gets a ledge back instead, unless the trail already has a better way up.
     function connect(a, b, seconds, t, oneWay) {
         const cost = Math.max(seconds, dist(a, b) / FASTEST);
         const forward = linkTo(a, b) ?? newLink(a, b, cost);
@@ -119,7 +125,11 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
         forward.uses++;
         forward.lastUsed = t;
         forward.blockedAt = null;
-        if (oneWay) return;
+        if (forward.ledge && !oneWay) forward.ledge = false; // walked straight up: it is a plain link after all
+        if (oneWay) {
+            if (a.y - b.y <= LEDGE && !linkTo(b, a)) newLink(b, a, cost + LEDGE_SECONDS, true);
+            return;
+        }
         const back = linkTo(b, a) ?? newLink(b, a, cost);
         back.cost = Math.min(back.cost, cost);
         back.blockedAt = null;
@@ -136,6 +146,46 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
 
     const isBlocked = (link, t) => link.blockedAt !== null && t - link.blockedAt < blockedForMs;
     const snapshot = crumb => ({ id: crumb.id, x: crumb.x, y: crumb.y, z: crumb.z, kind: crumb.kind });
+
+    // A* search from a crumb, until `isGoal` says yes. The guess for what is left must never overestimate,
+    // so the first way to reach the goal is the best. With a guess of 0 and a goal never met, it visits
+    // every crumb joined to the start, cheapest first.
+    function search(start, isGoal, guess, useBlocked) {
+        const t = now();
+        const cheapest = new Map([[start, 0]]);
+        const cameFrom = new Map(); // crumb -> the link it was reached by, and from where
+        const open = createHeap();
+        open.push(guess(start), 0, start);
+        while (open.size) {
+            const { cost, item: crumb } = open.pop();
+            if (cost > cheapest.get(crumb)) continue; // an older, worse entry for a crumb already settled
+            if (isGoal(crumb)) {
+                // Walk back from the goal and turn the list round at the end. Adding each step to
+                // the front instead would redo the whole list every time, which shows on a long route.
+                const way = [{ crumb, ledge: false }];
+                while (cameFrom.has(way.at(-1).crumb)) {
+                    const { from, link } = cameFrom.get(way.at(-1).crumb);
+                    way.at(-1).ledge = link.ledge;
+                    way.push({ crumb: from, ledge: false });
+                }
+                way.reverse();
+                return {
+                    ids: way.map(step => step.crumb.id),
+                    points: way.map(step => (step.ledge ? { ...snapshot(step.crumb), ledge: true } : snapshot(step.crumb))),
+                    seconds: cost,
+                };
+            }
+            for (const link of crumb.links) {
+                if (!useBlocked && isBlocked(link, t)) continue;
+                const next = cost + link.cost;
+                if (next >= (cheapest.get(link.to) ?? Infinity)) continue;
+                cheapest.set(link.to, next);
+                cameFrom.set(link.to, { from: crumb, link });
+                open.push(next + guess(link.to), next, link.to);
+            }
+        }
+        return null;
+    }
 
     const trail = {
         scope,
@@ -224,7 +274,7 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
             const t = now();
             return {
                 ...snapshot(crumb), firstVisit: crumb.firstVisit, lastVisit: crumb.lastVisit, visits: crumb.visits,
-                links: crumb.links.map(link => ({ to: link.to.id, seconds: link.cost, uses: link.uses, blocked: isBlocked(link, t) })),
+                links: crumb.links.map(link => ({ to: link.to.id, seconds: link.cost, uses: link.uses, blocked: isBlocked(link, t), ledge: link.ledge })),
             };
         },
 
@@ -253,53 +303,48 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
 
         /**
          * The quickest known way from one crumb to another, or null when the trail doesn't join them.
-         * Blocked links are left out until they have been blocked for `blockedForMs`.
+         * Blocked links are left out until they have been blocked for `blockedForMs`. A point reached up a
+         * ledge has `ledge: true`: the walk there has to find the step up.
          * @returns {{ids:number[], points:object[], seconds:number}|null}
          */
         route(fromId, toId, { useBlocked = false } = {}) {
             const start = crumbs.get(fromId), goal = crumbs.get(toId);
             if (!start || !goal) return null;
-            const t = now();
-            // A* search. The guess for what is left is the straight distance at the fastest speed any
-            // link may claim, which never overestimates, so the first route to reach the goal is the best.
-            const guess = crumb => dist(crumb, goal) / FASTEST;
-            const cheapest = new Map([[start, 0]]);
-            const cameFrom = new Map();
-            const open = createHeap();
-            open.push(guess(start), 0, start);
-            while (open.size) {
-                const { cost, item: crumb } = open.pop();
-                if (cost > cheapest.get(crumb)) continue; // an older, worse entry for a crumb already settled
-                if (crumb === goal) {
-                    // Walk back from the goal and turn the list round at the end. Adding each step to
-                    // the front instead would redo the whole list every time, which shows on a long route.
-                    const way = [goal];
-                    while (cameFrom.has(way.at(-1))) way.push(cameFrom.get(way.at(-1)));
-                    way.reverse();
-                    return { ids: way.map(c => c.id), points: way.map(snapshot), seconds: cost };
-                }
-                for (const link of crumb.links) {
-                    if (!useBlocked && isBlocked(link, t)) continue;
-                    const next = cost + link.cost;
-                    if (next >= (cheapest.get(link.to) ?? Infinity)) continue;
-                    cheapest.set(link.to, next);
-                    cameFrom.set(link.to, crumb);
-                    open.push(next + guess(link.to), next, link.to);
-                }
-            }
-            return null;
+            return search(start, crumb => crumb === goal, crumb => dist(crumb, goal) / FASTEST, useBlocked);
         },
 
         /**
-         * The way between two neighbouring crumbs turned out to be shut (a wall, a filled tunnel). Both
-         * directions are marked. Routes avoid it for a while, then try it again: things get reopened.
+         * Of the crumbs the trail joins to `fromId`, the one nearest `target`, with the way there: for a
+         * trail that leads most of the way back but not all of it (a cliff it jumped down on the way).
+         * @param {object} [options]
+         * @param {(crumb) => boolean} [options.filter] - only crumbs this accepts are considered as the end
+         * @returns {{ids:number[], points:object[], seconds:number}|null}
          */
-        markBlocked(aId, bId) {
+        nearestJoined(fromId, target, { useBlocked = false, filter = null } = {}) {
+            const start = crumbs.get(fromId);
+            if (!start) return null;
+            // Every crumb joined to the start, then the way to the nearest of them to the target.
+            let best = start, bestDistance = dist(start, target);
+            search(start, crumb => {
+                const d = dist(crumb, target);
+                if (d < bestDistance && (!filter || filter(snapshot(crumb)))) { best = crumb; bestDistance = d; }
+                return false;
+            }, () => 0, useBlocked);
+            return best === start ? null : trail.route(fromId, best.id, { useBlocked });
+        },
+
+
+        /**
+         * The way between two neighbouring crumbs turned out to be shut (a wall, a filled tunnel). Both
+         * directions are marked, unless `both` is false: a ledge with no step up near it is no reason to
+         * stop jumping down it. Routes avoid it for a while, then try it again: things get reopened.
+         */
+        markBlocked(aId, bId, { both = true } = {}) {
             const a = crumbs.get(aId), b = crumbs.get(bId);
             if (!a || !b) return false;
             const t = now();
             let marked = false;
-            for (const link of [linkTo(a, b), linkTo(b, a)]) {
+            for (const link of both ? [linkTo(a, b), linkTo(b, a)] : [linkTo(a, b)]) {
                 if (link) { link.blockedAt = t; marked = true; }
             }
             dirty ||= marked;
@@ -310,7 +355,7 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
             const links = [];
             for (const crumb of crumbs.values())
                 for (const link of crumb.links)
-                    links.push([crumb.id, link.to.id, Math.round(link.cost * 100) / 100, link.uses, link.lastUsed, link.blockedAt ?? 0]);
+                    links.push([crumb.id, link.to.id, Math.round(link.cost * 100) / 100, link.uses, link.lastUsed, link.blockedAt ?? 0, link.ledge ? 1 : 0]);
             return {
                 version: FORMAT_VERSION, scope, savedAt: now(), nextId,
                 crumbs: [...crumbs.values()].map(c => [c.id, c.x, c.y, c.z, c.kind, c.firstVisit, c.lastVisit, c.visits]),
@@ -334,10 +379,11 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
                 index(crumb);
                 nextId = Math.max(nextId, id + 1);
             }
-            for (const [fromId, toId, cost, uses, lastUsed, blockedAt] of data.links ?? []) {
+            // A trail saved before ledges were kept has six fields a link, and no ledges.
+            for (const [fromId, toId, cost, uses, lastUsed, blockedAt, ledge] of data.links ?? []) {
                 const from = crumbs.get(fromId), to = crumbs.get(toId);
                 if (!from || !to || from === to) continue; // a link to a crumb that isn't there is dropped
-                Object.assign(newLink(from, to, cost), { uses, lastUsed, blockedAt: blockedAt || null });
+                Object.assign(newLink(from, to, cost, Boolean(ledge)), { uses, lastUsed, blockedAt: blockedAt || null });
             }
             nextId = Math.max(nextId, data.nextId ?? 1);
         },

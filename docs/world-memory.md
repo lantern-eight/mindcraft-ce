@@ -144,6 +144,14 @@ Nothing new to ask for. Every command and skill that walks does this by itself.
   has changed.
 - **It cuts corners it can see.** Where the way doubles back and a later part is close and walkable, it
   goes straight there.
+- **A small drop is a ledge on the way back.** Nobody jumps up a two- or three-block step it hopped down,
+  but a player walks along it and finds a step up. So the way back up a drop of up to 3 blocks is kept, at a
+  price (about 15 seconds of looking), and the hop up it gets more time to find that step. Where there is
+  none near, that way up is set aside for a while, with nothing said: the bot only ever came down there. A
+  higher fall is one way only. A slope the bot has walked up is preferred to any ledge.
+- **Where the trail stops joining, it is followed as far as it does.** A way there that went down a cliff
+  has no way back up it: the trail is followed back to the cliff's foot, when that is a fairly direct way
+  to get much closer, and ordinary travel finds a way up from there.
 - **Ordinary travel finishes the trip.** Where the trail stops short of the target, the rest is planned
   as before. Where the bot knows no way, nothing changes. Ordinary travel plans over the blocks the bot
   remembers too, so a wall it has seen is walked round even where it has never walked.
