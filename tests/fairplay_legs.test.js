@@ -208,6 +208,23 @@ test('a jump across a gap lands only on ground the bot has seen, however far ahe
     assert.deepEqual(legs.withoutBlindDrops(overShaft, node, [move(23, 1, 0)]), [], 'no jump over a deep shaft');
 });
 
+test('a waterfall is swum into only with ground seen close under it', () => {
+    // Falling water carries a swimmer down with it, off whatever ledge it falls from. Routes swam down the falls
+    // in a shaft and went over. The filter is asked straight about a step into falling water far from the bot,
+    // with the water falling ten blocks or onto a ledge just below.
+    const { legs } = setup();
+    const node = { x: 20, y: 1, z: 0 };
+    const falling = { name: 'water', liquid: true, safe: true, getProperties: () => ({ level: 8 }) };
+    const stone = { name: 'stone', physical: true };
+    const movements = depth => ({ maxDropDown: 4, getBlock: (pos, dx, dy) => {
+        const y = pos.y + dy;
+        return pos.x !== 21 ? stone : y > 1 - depth ? falling : stone;
+    } });
+    const step = { x: 21, y: 1, z: 0, toBreak: [], toPlace: [] };
+    assert.deepEqual(legs.withoutBlindDrops(movements(10), node, [step]), [], 'not into falls ten blocks high');
+    assert.equal(legs.withoutBlindDrops(movements(3), node, [step]).length, 1, 'into falls onto a ledge just below');
+});
+
 test('a long drop is planned only into still water seen to be deep, not into a trickle or a falling stream', () => {
     // A shaft from x 2, its stone floor at y -10, with water on the floor ten blocks below the rim: a pool one
     // block deep or two, or a stream falling down it (water at level 8). The library lets a route drop any

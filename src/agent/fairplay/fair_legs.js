@@ -330,18 +330,24 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // its wall fifty blocks below: it jumped for them and was killed. A player jumps from high up only into a
     // pool they can see is deep, so the landing must be still water (a source, not water running or falling:
     // the edition seam's `stillWater`), with water seen under it too, not water the water rule took on trust.
-    // Is there seen ground under every cell of a gap a jump crosses, within the pathfinder's own drop height?
+    // Is there seen ground (or water that isn't falling) close under a cell: within the pathfinder's own drop
+    // height, below the cell at `y`? Falling water is looked through, as it lands somewhere further down.
+    function floorBelow(movements, x, y, z) {
+        for (let down = 1; down <= movements.maxDropDown + 1; down++) {
+            const block = movements.getBlock({ x, y, z }, 0, -down, 0);
+            if (block.unseen) return false;
+            if (block.physical) return true;
+            if (block.liquid && edition?.fallingWater?.(block) !== true) return true;
+        }
+        return false;
+    }
+
+    // Is there seen ground close under every cell of a gap a jump crosses?
     function floorUnder(movements, node, move) {
         const steps = Math.max(Math.abs(move.x - node.x), Math.abs(move.z - node.z));
         for (let k = 1; k < steps; k++) {
             const x = node.x + Math.round((move.x - node.x) * k / steps), z = node.z + Math.round((move.z - node.z) * k / steps);
-            let floor = false;
-            for (let down = 1; down <= movements.maxDropDown + 1 && !floor; down++) {
-                const block = movements.getBlock({ x, y: node.y, z }, 0, -down, 0);
-                if (block.unseen) break;
-                if (block.physical || block.liquid) floor = true;
-            }
-            if (!floor) return false;
+            if (!floorBelow(movements, x, node.y, z)) return false;
         }
         return true;
     }
@@ -364,6 +370,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // and a player jumps only a gap with a floor they can see not far below it. Routes jumped the
             // corners of a shaft fifty blocks deep, and missed.
             if (leap && !floorUnder(movements, node, move)) return false;
+            // Nor into a waterfall with no ground seen close under it: falling water carries a swimmer down
+            // with it, off whatever ledge it falls from. Routes swam down the falls in a shaft and went over.
+            if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)) return false;
             if (move.y >= node.y && !near && !leap) return true;
             const ground = movements.getBlock(move, 0, -1, 0);
             return !ground.unseen || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);

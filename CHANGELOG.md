@@ -20,6 +20,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a route swam into a waterfall falling down a shaft, and the water carried the bot over
+  the edge. A step into falling water is now planned only with ground (or water that isn't falling) seen
+  close under it.
 - With fair play on, the ground the bot hadn't seen under the ground it had was open ground to its routes, so a
   tunnel cost no more than a walk: routes went down into the ground and on through it, and on Bedrock the bot
   dug itself into sandstone it couldn't dig by hand and stood there for the rest of the trip. Ground never

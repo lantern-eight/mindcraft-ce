@@ -311,6 +311,15 @@ test('still water on Bedrock is water at liquid_depth 0, by either of its names'
     assert.equal(bedrockEdition.stillWater({ name: 'stone' }), null);
 });
 
+test('falling water on Bedrock is water at liquid_depth 8 or more', () => {
+    const water = (name, liquid_depth) => ({ name, getProperties: () => ({ liquid_depth }) });
+    assert.equal(bedrockEdition.fallingWater(water('flowing_water', 8)), true);
+    assert.equal(bedrockEdition.fallingWater(water('flowing_water', 3)), false);
+    assert.equal(bedrockEdition.fallingWater(water('water', 0)), false);
+    assert.equal(bedrockEdition.fallingWater({ name: 'water', getProperties: () => ({ level: 8 }) }), null, 'Java\'s name for it is not Bedrock\'s');
+    assert.equal(bedrockEdition.fallingWater({ name: 'stone' }), null);
+});
+
 test('a melee hit on Bedrock: swords hit harder than axes, and every swing counts after the mob\'s half second', () => {
     assert.deepEqual(bedrockEdition.meleeOf('iron_sword'), { damage: 7, rechargeMs: 500 });
     assert.deepEqual(bedrockEdition.meleeOf('iron_axe'), { damage: 6, rechargeMs: 500 });

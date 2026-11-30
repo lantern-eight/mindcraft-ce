@@ -124,6 +124,8 @@ walk there, and look when I get to it."
   height into water. Fair legs keep a drop longer than the pathfinder's usual four blocks only when it
   lands in still water (a source, not a stream running or falling down a wall) with more water seen under
   it: a trickle on the floor of a shaft, or a waterfall down its side, doesn't break a fall of fifty blocks.
+  Nor does it swim into a waterfall with no ground seen close under it: falling water carries a swimmer
+  down with it.
 
 - **A trip into country the bot has not seen is planned straight at the goal,** at once, even to beyond
   the chunks the server has sent.

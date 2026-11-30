@@ -400,6 +400,16 @@ test('still water on Java is water at level 0; running and falling water are not
     assert.equal(javaEdition.stillWater(null), null);
 });
 
+test('falling water on Java is water at level 8 or more', () => {
+    const water = level => ({ name: 'water', getProperties: () => ({ level }) });
+    assert.equal(javaEdition.fallingWater(water(8)), true);
+    assert.equal(javaEdition.fallingWater(water(11)), true);
+    assert.equal(javaEdition.fallingWater(water(0)), false);
+    assert.equal(javaEdition.fallingWater(water(5)), false, 'running, not falling');
+    assert.equal(javaEdition.fallingWater({ name: 'water' }), null);
+    assert.equal(javaEdition.fallingWater({ name: 'stone' }), null);
+});
+
 test('a melee hit on Java: each weapon\'s damage, and a recharge of a second over its attack speed', () => {
     assert.deepEqual(javaEdition.meleeOf('iron_sword'), { damage: 6, rechargeMs: 625 });
     assert.deepEqual(javaEdition.meleeOf('copper_sword'), { damage: 5, rechargeMs: 625 }, 'copper, which mineflayer-pvp\'s table lacks');

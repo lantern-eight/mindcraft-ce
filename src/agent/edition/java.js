@@ -616,6 +616,19 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Whether a block is water falling: a stream down a wall or off a ledge, `level` 8 or more on Java. A
+     * waterfall carries a swimmer down with it, to wherever it lands.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null for anything but water, or water whose state can't be read
+     */
+    fallingWater(block) {
+        if (block?.name !== 'water') return null;
+        let level;
+        try { level = Number(block.getProperties?.()?.level); } catch { level = NaN; }
+        return Number.isFinite(level) ? level >= 8 : null;
+    },
+
+    /**
      * What a melee hit with an item does: its damage at full strength, and how long a swing takes to
      * recharge to full strength. On Java every swing (and every change of the item in hand) empties the
      * attack meter, which refills over 20 ticks divided by the item's attack speed; a swing before it is full
