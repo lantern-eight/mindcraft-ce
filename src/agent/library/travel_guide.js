@@ -10,8 +10,14 @@
 // nothing: an ordinary path that may dig would tunnel round their wall into what they built. goToGoal hands
 // its movements to keepToWay below, which makes them dig nothing after such a verdict.
 //
+// And before goToGoal plans, a bot with fair legs looks at the ground it is about to step on, if it hasn't
+// seen it (fair_legs.js, lookAhead): its first steps must land on ground it has seen. This is done here, after
+// any guide has moved the bot and before the planning, so that it needs no hook of its own in skills.js.
+//
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code,
 // so a setter there would let that code swap the guide.
+
+import { fairLegsOf } from '../fairplay/fair_legs.js';
 
 let guide = null;
 
@@ -30,8 +36,9 @@ export function setTravelGuide(fn) {
  * @returns {Promise<{noDigging?: boolean}|null>}
  */
 export async function followKnownWay(bot, goal, log) {
-    if (!guide) return null;
-    return (await guide(bot, goal, log)) ?? null;
+    const way = guide ? (await guide(bot, goal, log)) ?? null : null;
+    await fairLegsOf(bot)?.lookAhead(goal);
+    return way;
 }
 
 /**

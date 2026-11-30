@@ -20,6 +20,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot standing with its eyes on the horizon couldn't set off on a walk: it hadn't seen
+  the ground at its feet, every first step needs seen ground, and the only way left was to dig straight down.
+  Before a walk plans, the bot now looks down at the ground of its first steps when it hasn't seen it.
 - With fair play on, a route swam into a waterfall falling down a shaft, and the water carried the bot over
   the edge. A step into falling water is now planned only with ground (or water that isn't falling) seen
   close under it.

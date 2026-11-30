@@ -72,6 +72,9 @@ const ROOF_REACH = 24;
 // How near the bot a step must be for the ground it lands on to need seeing (blocks, flat): the next few
 // steps, about half a second at a sprint, so a check (a few a second) is sure to catch one before it is taken.
 const STEP_LOOK = 3;
+// How far down the bot glances at the ground ahead before it sets off (radians below level, about 35 degrees):
+// enough to bring the ground from a block in front of its feet to several blocks on into view.
+const GLANCE_PITCH = -0.6;
 
 // Believed blocks are kept per cell while the bot stays in one cell. Cells are numbered from where the
 // bot stood when the list was started, so the number fits the whole numbers JavaScript keeps exactly.
@@ -463,6 +466,28 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Kept as the pathfinder's own list, which it empties step by step, so an empty one means the route is walked.
     const onPathUpdate = result => { route = Array.isArray(result?.path) && result.path.length ? result.path : null; };
     const dropRoute = () => { route = null; };
+
+    // A player about to set off looks at the ground in front of them first. A bot standing still with its
+    // eyes on the horizon has not seen the ground at its feet, and every first step needs seen ground (the
+    // step-look rule above), so with no look no route could start: it was refused before it was begun, and a
+    // walk that may dig found its only way out was straight down. So before a walk plans (travel calls this,
+    // see travel_guide.js), if the ground of the first step toward the goal is not seen, the bot looks down
+    // that way, at a player's turning speed, and the walk plans once it has looked.
+    async function lookAhead(goal) {
+        const p = bot.entity?.position;
+        if (!goal || !p || typeof bot.look !== 'function' || !Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return false;
+        const toward = { x: goal.x + 0.5 - p.x, z: goal.z + 0.5 - p.z };
+        if (Math.hypot(toward.x, toward.z) < 1) return false;
+        // The ground of the first step that way, and of the steps either side of it.
+        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+        const ahead = Math.atan2(toward.z, toward.x);
+        const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => believed(x + Math.round(Math.cos(ahead + turn)), y - 1,
+            z + Math.round(Math.sin(ahead + turn))).unseen);
+        if (!unseen) return false;
+        await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
+        changed = true; // what it sees now is news
+        return true;
+    }
     const pathEvents = [['path_update', onPathUpdate], ['path_reset', dropRoute], ['path_stop', dropRoute], ['goal_reached', dropRoute]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);
 
@@ -532,7 +557,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     const legs = {
-        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark,
+        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark, lookAhead,
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */

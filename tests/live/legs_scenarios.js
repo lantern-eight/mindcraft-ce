@@ -163,6 +163,9 @@ try {
         const goal = new pf.goals.GoalNear(20, G, Z, 1);
         await build(-6, Z - 20, 26, Z + 20, [`fill 6 ${G} ${Z - 14} 14 ${G + 3} ${Z + 14} dirt`]);
         await placeAt(0, Z);
+        // These plans are asked of the route search directly, not through a walk, so the bot doesn't glance
+        // at the ground ahead first as it does when it sets off: it looks down that way here, as a player would.
+        await bot.look(-Math.PI / 2, -0.6, true);
         await settled();
 
         await step('1: a solid bank and a hollow one look alike, and the bot plans the same way through both', async () => {

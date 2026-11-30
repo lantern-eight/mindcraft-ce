@@ -619,3 +619,29 @@ test('dark ground costs more: a lit way round is taken, and with no lit way the 
     assert.equal(through.status, 'success', 'it still goes');
     assert.ok(through.cells.includes('9,1,0'));
 });
+
+test('a bot that has not seen the ground at its feet looks down toward the goal before it sets off, and can then go', async () => {
+    // On flat ground, eyes on the horizon, through a player's screen: the ground right round its feet is out of view.
+    const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    lookAround();
+    assert.equal(legs.believed(1, 0, 0).unseen, true, 'the ground a step ahead is out of view');
+    const movements = new pf.Movements(bot);
+    movements.canDig = false; // a walk tries first without digging; digging, the only way left was down
+    assert.equal(planRoute(bot, movements, near(12, 1, 0, 0)).status, 'noPath', 'no first step is on seen ground');
+
+    // Before the walk plans, it looks down toward the goal, and the ground ahead comes into view.
+    assert.equal(await legs.lookAhead(near(12, 1, 0, 0)), true);
+    assert.ok(bot.entity.pitch < -0.3, 'it looked down');
+    assert.ok(Math.abs(bot.entity.yaw + Math.PI / 2) < 0.2, 'toward the goal');
+    lookAround();
+    assert.ok(!legs.believed(1, 0, 0).unseen, 'and now it has seen the ground a step ahead');
+    assert.equal(planRoute(bot, movements, near(12, 1, 0, 0)).status, 'success');
+
+    // With that ground seen, or a goal where it stands, or one with no place, it keeps its eyes where they are.
+    bot.entity.pitch = 0;
+    assert.equal(await legs.lookAhead(near(12, 1, 0, 0)), false, 'nothing new to look at');
+    assert.equal(await legs.lookAhead(near(0, 1, 0, 0)), false, 'already there');
+    assert.equal(await legs.lookAhead(new pf.goals.GoalY(5)), false, 'no way to look toward');
+    assert.equal(bot.entity.pitch, 0);
+});
