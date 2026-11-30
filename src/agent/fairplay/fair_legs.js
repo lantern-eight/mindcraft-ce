@@ -11,7 +11,11 @@
 //   - in view right now, or touched: the block that is there;
 //   - seen before: the block as it was last seen (from world memory, when that is on);
 //   - seen to be empty, now or earlier: air;
-//   - never seen: OPEN GROUND, a cell the bot may walk through and may stand on.
+//   - never seen: OPEN GROUND, a cell the bot may walk through and may stand on;
+//   - never seen, but under water the bot has seen: WATER. A lake's surface hides its depth, and a person
+//     looking at one takes it for deep water, not for a floor just under the surface. Taken for open
+//     ground, it had routes walk across a bay on a floor that wasn't there, and the bot sank and drowned.
+//     Taken for water, a route across swims at the surface, or goes round when that is quicker.
 //
 // That last rule is the whole policy for the unknown, and it is the optimistic one a person uses: "I
 // have not been over that ridge, so I will assume I can walk there, and look when I get to it." A search
@@ -116,6 +120,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     patchMovements();
 
     const air = bot.registry.blocksByName.air;
+    const water = bot.registry.blocksByName.water;
     const airTypes = new Set(AIR_NAMES.map(name => bot.registry.blocksByName[name]?.id).filter(id => id != null));
 
     // ---- What the bot believes is in a cell ----
@@ -172,14 +177,35 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // knows nothing about; getBlock turns those into open ground.
     const emptyCell = (x, y, z, unseen) => ({ name: air.name, type: air.id, stateId: air.defaultState ?? air.minStateId,
         boundingBox: 'empty', shapes: [], position: new Vec3(x, y, z), unseen });
+    // Still water made up for an unseen cell under water the bot saw: `inferred`, so nothing takes it for seen.
+    const waterCell = (x, y, z) => ({ name: water.name, type: water.id, stateId: water.defaultState ?? water.minStateId,
+        boundingBox: 'empty', shapes: [], position: new Vec3(x, y, z), inferred: true });
+    // Is there water the bot has seen above this cell, with only cells it never saw in between? Looked for
+    // up to 32 blocks above: deep enough for any lake or bay a bot swims across, and a bound on the looking.
+    const UNDER_WATER_DEPTH = 32;
+    const isWater = block => block.type === water.id || block.name === 'water' || block.name === 'flowing_water';
+    function underWater(x, y, z) {
+        if (!water) return false;
+        for (let up = 1; up <= UNDER_WATER_DEPTH; up++) {
+            if (wasOpen(x, y + up, z)) return false;
+            const above = getPerception()?.believedAt(x, y + up, z, sightRange);
+            if (above) return isWater(above);
+        }
+        return false;
+    }
 
     /** The block the bot believes is at a cell. Never null: a cell it knows nothing of comes back marked `unseen`. */
+    // A cell's number in the believed list, or -1 for one too far from where the list was started.
+    function cellNumber(x, y, z) {
+        const dx = x - cellX + HALF, dz = z - cellZ + HALF;
+        return dx >= 0 && dx < SPAN && dz >= 0 && dz < SPAN && y >= -512 && y < 512 ? (dx * SPAN + dz) * 1024 + (y + 512) : -1;
+    }
+
     function believed(x, y, z) {
         x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
         freshen();
-        const dx = x - cellX + HALF, dz = z - cellZ + HALF;
-        const listed = dx >= 0 && dx < SPAN && dz >= 0 && dz < SPAN && y >= -512 && y < 512;
-        const number = listed ? (dx * SPAN + dz) * 1024 + (y + 512) : -1;
+        const number = cellNumber(x, y, z);
+        const listed = number >= 0;
         if (listed) {
             const known = cache.get(number);
             if (known !== undefined) return known;
@@ -188,8 +214,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (block) {
             // A block perception read from the world just now (one from memory carries `rememberedAt`).
             if (block.rememberedAt === undefined) noteOpen(x, y, z, airTypes.has(block.type));
+        } else if (wasOpen(x, y, z)) {
+            block = emptyCell(x, y, z, false);
         } else {
-            block = emptyCell(x, y, z, !wasOpen(x, y, z));
+            block = underWater(x, y, z) ? waterCell(x, y, z) : emptyCell(x, y, z, true);
         }
         if (listed) cache.set(number, block);
         return block;

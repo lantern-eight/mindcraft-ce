@@ -166,6 +166,33 @@ test('a drop is planned only onto ground the bot has seen: off a ledge whose foo
     assert.deepEqual(movesFrom(lowMoves, 3, 1, 0)['4,0,0'], { cost: 1, dig: 0, place: 0 }, 'down onto the ground it sees');
 });
 
+test('a cell never seen under water the bot has seen is taken for water, not for ground to walk on', () => {
+    // A lake 12 deep, its surface at y 0, from x 4 out past what the bot can see. Taken for open ground,
+    // the cells under the surface had a route across walk on a floor just under it: the bot sank and drowned.
+    const { bot, legs, lookAround, perception } = setup(w => {
+        w.fill('water', [4, -11, -64], [64, 0, 64]);
+        w.fill('stone', [4, -12, -64], [64, -12, 64]);
+    });
+    lookAround();
+    // Somewhere the bot sees the surface but not what is under it.
+    let cell = null;
+    for (let x = 10; x < 30 && !cell; x++) {
+        if (perception.believedAt(x, 0, 0, 24)?.name !== 'water') continue;
+        for (let y = -1; y > -11; y--) if (!perception.believedAt(x, y, 0, 24)) { cell = [x, y, 0]; break; }
+    }
+    assert.ok(cell, 'a cell under the surface the bot has not seen');
+    const below = legs.believed(...cell);
+    assert.equal(below.name, 'water', 'taken for water');
+    assert.ok(below.inferred, 'and marked as a guess');
+    const moves = new pf.Movements(bot);
+    assert.equal(moves.getBlock(new Vec3(...cell), 0, 0, 0).physical, false, 'nothing to stand on');
+
+    // Under ground the bot has seen the top of, a cell never seen is still open ground.
+    const dry = setup();
+    dry.lookAround();
+    assert.equal(dry.legs.believed(10, -6, 0).unseen, true);
+});
+
 test('a long trip through the unknown is searched straight at the goal, not all around', () => {
     const { bot, lookAround } = setup();
     lookAround();

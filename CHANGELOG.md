@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a route across a lake or a bay planned to walk on its floor where the bot hadn't seen it,
+  taking the water it couldn't see the bottom of for ground just under the surface; the bot sank and drowned.
+  Water it has never seen under water it has seen is now taken for deep water, so a way across swims at the
+  surface, or goes round when that is quicker.
 - A walk over snowy ground stopped at the first snow layer in its way, saying it "cannot break snow with current
   tools": without a shovel snow drops nothing, but it breaks by hand in half a second. A walk now stops only for
   a block that can't be harvested and would take more than two seconds to break, such as stone by hand. This is
