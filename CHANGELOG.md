@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- A walk over snowy ground stopped at the first snow layer in its way, saying it "cannot break snow with current
+  tools": without a shovel snow drops nothing, but it breaks by hand in half a second. A walk now stops only for
+  a block that can't be harvested and would take more than two seconds to break, such as stone by hand. This is
+  a fix to Mindcraft-CE's `goToPosition`, on both editions.
+
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
 Tending its own fields on its own idea, for both editions: when idle, the bot goes back to a field it remembers
