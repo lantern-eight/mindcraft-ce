@@ -410,6 +410,14 @@ test('falling water on Java is water at level 8 or more', () => {
     assert.equal(javaEdition.fallingWater({ name: 'stone' }), null);
 });
 
+test('on Java, sand, gravel, concrete powder, anvils and the dragon egg fall when nothing holds them up', () => {
+    for (const name of ['sand', 'red_sand', 'gravel', 'suspicious_gravel', 'lime_concrete_powder', 'chipped_anvil', 'dragon_egg']) {
+        assert.equal(javaEdition.fallsUnheld({ name }), true, name);
+    }
+    for (const name of ['sandstone', 'snow', 'snow_block', 'stone', 'lime_concrete']) assert.equal(javaEdition.fallsUnheld({ name }), false, name);
+    assert.equal(javaEdition.fallsUnheld(null), null);
+});
+
 test('a melee hit on Java: each weapon\'s damage, and a recharge of a second over its attack speed', () => {
     assert.deepEqual(javaEdition.meleeOf('iron_sword'), { damage: 6, rechargeMs: 625 });
     assert.deepEqual(javaEdition.meleeOf('copper_sword'), { damage: 5, rechargeMs: 625 }, 'copper, which mineflayer-pvp\'s table lacks');

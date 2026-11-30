@@ -169,6 +169,10 @@ walk there, and look when I get to it."
   neither, and planned pillars against the snow under the bot, or, planning from mid-jump, against the air
   under it. A step that places now needs a solid block to place against: from where the bot stands, one
   that is there; further along a route, an empty cell is let be, as an earlier step of it places that block.
+- **No digging under a block that would fall in.** The pathfinder won't dig under sand or gravel. The edition
+  seam (`fallsUnheld`) adds red sand, concrete powder, anvils and the dragon egg, and on Bedrock a layer of
+  snow, which falls there as sand does: a bot dug under snow, the snow dropped into the hole, and it dug
+  again for minutes.
 - **Places where the bot met danger cost more to go into,** with the threat reflexes on: where it saw
   illagers, an archer aim at it, or heard an explosion ([danger zones](threat-reflexes.md#danger-zones)).
 

@@ -256,6 +256,9 @@ function faces(entity, at, degrees) {
     return dot >= Math.cos(degrees * Math.PI / 180);
 }
 
+// The blocks that fall when nothing holds them up (see fallsUnheld): Java's, and the snow layer.
+const BEDROCK_FALLING = /^(sand|red_sand|gravel|suspicious_sand|suspicious_gravel|[a-z_]+_concrete_powder|anvil|chipped_anvil|damaged_anvil|deprecated_anvil|dragon_egg|snow_layer)$/;
+
 export const bedrockEdition = Object.freeze({
     name: 'bedrock',
 
@@ -635,6 +638,19 @@ export const bedrockEdition = Object.freeze({
         let depth;
         try { depth = Number(block.getProperties?.()?.liquid_depth); } catch { depth = NaN; }
         return Number.isFinite(depth) ? depth >= 8 : null;
+    },
+
+    /**
+     * Whether a block falls when nothing holds it up. The same blocks as on Java, under Bedrock's names, and
+     * a snow layer too: on Bedrock a layer of snow drops into a hole dug under it, as sand does, where on Java
+     * it breaks. Checked live on 1.26.63: dig the block under a snow layer and the server moves the snow down
+     * into the dug cell, again at each dig.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null when there is no block
+     */
+    fallsUnheld(block) {
+        if (!block?.name) return null;
+        return BEDROCK_FALLING.test(block.name);
     },
 
     /**

@@ -287,6 +287,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             Object.defineProperty(movements, VIEW, { value: view, writable: true, configurable: true });
         }
         const block = libraryGetBlock.call(view, pos, dx, dy, dz);
+        // The library knows only sand and gravel fall, and won't dig under them. A Bedrock snow layer falls too,
+        // into each cell dug under it: a bot dug, the snow dropped, it dug again, for minutes. Red sand and
+        // concrete powder fall on both editions. The edition seam says which blocks fall.
+        if (!block.canFall && edition?.fallsUnheld?.(block) === true) block.canFall = true;
         if (block.unseen) {
             // Open ground: the library has just judged it as air (walk through it), and this adds
             // that it will bear the bot's weight, with its top where a full block's would be.

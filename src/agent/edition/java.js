@@ -197,6 +197,9 @@ export function shelfClickAt(facing, slot) {
     }
 }
 
+// The blocks that fall when nothing holds them up (see fallsUnheld).
+const JAVA_FALLING = /^(sand|red_sand|gravel|suspicious_sand|suspicious_gravel|[a-z_]+_concrete_powder|anvil|chipped_anvil|damaged_anvil|dragon_egg)$/;
+
 export const javaEdition = Object.freeze({
     name: 'java',
 
@@ -626,6 +629,17 @@ export const javaEdition = Object.freeze({
         let level;
         try { level = Number(block.getProperties?.()?.level); } catch { level = NaN; }
         return Number.isFinite(level) ? level >= 8 : null;
+    },
+
+    /**
+     * Whether a block falls when nothing holds it up, as sand does: dig under it and it drops into the hole.
+     * On Java: sand and red sand, gravel, their suspicious kinds, concrete powder, anvils and the dragon egg.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null when there is no block
+     */
+    fallsUnheld(block) {
+        if (!block?.name) return null;
+        return JAVA_FALLING.test(block.name);
     },
 
     /**

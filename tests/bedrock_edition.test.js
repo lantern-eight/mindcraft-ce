@@ -320,6 +320,15 @@ test('falling water on Bedrock is water at liquid_depth 8 or more', () => {
     assert.equal(bedrockEdition.fallingWater({ name: 'stone' }), null);
 });
 
+test('on Bedrock, a snow layer falls when nothing holds it up, as sand and gravel do', () => {
+    // Checked live on 1.26.63: dig the block under a snow layer and the snow drops into the dug cell.
+    for (const name of ['snow_layer', 'sand', 'red_sand', 'gravel', 'white_concrete_powder', 'damaged_anvil', 'dragon_egg']) {
+        assert.equal(bedrockEdition.fallsUnheld({ name }), true, name);
+    }
+    for (const name of ['snow', 'sandstone', 'stone', 'powder_snow']) assert.equal(bedrockEdition.fallsUnheld({ name }), false, name);
+    assert.equal(bedrockEdition.fallsUnheld(null), null);
+});
+
 test('a melee hit on Bedrock: swords hit harder than axes, and every swing counts after the mob\'s half second', () => {
     assert.deepEqual(bedrockEdition.meleeOf('iron_sword'), { damage: 7, rechargeMs: 500 });
     assert.deepEqual(bedrockEdition.meleeOf('iron_axe'), { damage: 6, rechargeMs: 500 });

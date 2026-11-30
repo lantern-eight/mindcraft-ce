@@ -23,6 +23,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- On Bedrock, a bot dug under a layer of snow again and again for minutes: there snow falls into a hole dug under
+  it, as sand does. With fair play on, routes no longer dig under a block that would fall in: snow on Bedrock,
+  and on both editions red sand, concrete powder, anvils and the dragon egg, which the pathfinder didn't know
+  fall.
 - With fair play on, routes built pillars against a thin layer of snow, and, when planned while the bot was in
   mid-jump, against the air under it. The game puts such a block somewhere else or nowhere, and on Bedrock the
   same step was planned again for minutes. A step that places a block now needs something solid to place it

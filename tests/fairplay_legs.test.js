@@ -767,3 +767,14 @@ test('a step that places needs something solid to place against: not air under t
         assert.equal(movesFrom(movements, 4, 2, 0, 8)[tower(4, 2, 0)], undefined, 'not against the snow');
     }
 });
+
+test('a block that falls when dug under is not dug under: red sand too, which the pathfinder alone misses', () => {
+    const { bot, lookAround } = setup(world => {
+        world.fill('dirt', [3, 1, 0], [3, 1, 0]); world.fill('red_sand', [3, 2, 0], [3, 2, 0]);
+        world.fill('dirt', [3, 1, 2], [3, 1, 2]); world.fill('stone', [3, 2, 2], [3, 2, 2]);
+    });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    assert.equal(movements.safeToBreak(movements.getBlock({ x: 3, y: 1, z: 0 }, 0, 0, 0)), false, 'red sand would drop into the hole');
+    assert.equal(movements.safeToBreak(movements.getBlock({ x: 3, y: 1, z: 2 }, 0, 0, 0)), true, 'stone stays where it is');
+});
