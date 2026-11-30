@@ -66,6 +66,9 @@ const DARK_PRICE = 1.5;
 const SPAWN_SKY_LIGHT = 8;
 // How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
 const ROOF_REACH = 24;
+// How near the bot a step must be for the ground it lands on to need seeing (blocks, flat): the next few
+// steps, about half a second at a sprint, so a check (a few a second) is sure to catch one before it is taken.
+const STEP_LOOK = 3;
 
 // Believed blocks are kept per cell while the bot stays in one cell. Cells are numbered from where the
 // bot stood when the list was started, so the number fits the whole numbers JavaScript keeps exactly.
@@ -300,9 +303,38 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // there: a bot leaving a creeper behind ran off a floor 40 blocks up. A player looks before they drop.
     // So a step down to the side, whichever move the library made it with, is kept only when the ground it
     // lands on has been seen. Straight down is digging down where the bot stands, and is left alone.
+    //
+    // Open ground is taken on trust only while it is still ahead, too. Next to the bot, a step must land on
+    // ground it has seen: a player looks where they put their feet. Through a player's screen the ground
+    // beside and behind the bot is out of view, and a route that turned that way had the bot step off the
+    // rim of a shaft at its own level, onto air it had never looked at, and fall sixty blocks. Once a step is
+    // this near, check() (below) finds it gone and has the route planned again, by ground the bot has seen;
+    // the walking gaze has usually seen the ground straight ahead by then. A step that digs its way or places
+    // its own ground is left alone: the bot looks at what it digs, and it stands on what it places.
+    //
+    // And a long drop is kept only into still water seen to be deep. The library lets a route drop any height
+    // into water, and from the rim of a shaft the bot could see a trickle on its floor and a stream falling down
+    // its wall fifty blocks below: it jumped for them and was killed. A player jumps from high up only into a
+    // pool they can see is deep, so the landing must be still water (a source, not water running or falling:
+    // the edition seam's `stillWater`), with water seen under it too, not water the water rule took on trust.
     function withoutBlindDrops(movements, node, neighbors) {
-        return neighbors.filter(move => move.y >= node.y || (move.x === node.x && move.z === node.z)
-            || !movements.getBlock(move, 0, -1, 0).unseen);
+        const here = bot.entity?.position;
+        const seenWater = block => !block.unseen && !block.inferred && isWater(block);
+        const pool = (top, under) => seenWater(top) && seenWater(under) && (edition ? edition.stillWater(top) === true : true);
+        return neighbors.filter(move => {
+            if (node.y - move.y > movements.maxDropDown
+                && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
+            if (move.x === node.x && move.z === node.z) return true;
+            const near = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK
+                && Math.abs(move.y - here.y) <= 2 && !move.toBreak?.length && !move.toPlace?.length;
+            // A jump across a gap (the library's parkour, up to four blocks) lands only on ground the bot has
+            // seen, however far ahead: a player never jumps for ground they haven't looked at. Routes jumped
+            // a shaft for open ground on its far side and fell in.
+            const leap = Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1;
+            if (move.y >= node.y && !near && !leap) return true;
+            const ground = movements.getBlock(move, 0, -1, 0);
+            return !ground.unseen || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);
+        });
     }
 
     // ---- What a step costs a player in their head: drops they can't climb back, and the dark ----

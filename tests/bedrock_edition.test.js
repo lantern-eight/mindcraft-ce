@@ -301,6 +301,16 @@ test('a Bedrock server sends no light, so there is none to read', () => {
     assert.equal(bedrockEdition.lightAt(), null);
 });
 
+test('still water on Bedrock is water at liquid_depth 0, by either of its names', () => {
+    const water = (name, liquid_depth) => ({ name, getProperties: () => ({ liquid_depth }) });
+    assert.equal(bedrockEdition.stillWater(water('water', 0)), true);
+    assert.equal(bedrockEdition.stillWater(water('flowing_water', 0)), true, 'a source being updated');
+    assert.equal(bedrockEdition.stillWater(water('flowing_water', 4)), false);
+    assert.equal(bedrockEdition.stillWater(water('flowing_water', 8)), false, 'falling down a wall');
+    assert.equal(bedrockEdition.stillWater({ name: 'water', getProperties: () => ({ level: 0 }) }), null, 'Java\'s name for it is not Bedrock\'s');
+    assert.equal(bedrockEdition.stillWater({ name: 'stone' }), null);
+});
+
 test('a melee hit on Bedrock: swords hit harder than axes, and every swing counts after the mob\'s half second', () => {
     assert.deepEqual(bedrockEdition.meleeOf('iron_sword'), { damage: 7, rechargeMs: 500 });
     assert.deepEqual(bedrockEdition.meleeOf('iron_axe'), { damage: 6, rechargeMs: 500 });

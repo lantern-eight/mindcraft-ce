@@ -390,6 +390,16 @@ test('the light at a cell on Java is the block and sky light the server sent; no
     assert.equal(javaEdition.lightAt({ world }, new Vec3(-3, 70, 3)), null, 'no chunk there');
 });
 
+test('still water on Java is water at level 0; running and falling water are not', () => {
+    const water = level => ({ name: 'water', getProperties: () => ({ level }) });
+    assert.equal(javaEdition.stillWater(water(0)), true);
+    assert.equal(javaEdition.stillWater(water(3)), false, 'running off a source');
+    assert.equal(javaEdition.stillWater(water(8)), false, 'falling down a wall');
+    assert.equal(javaEdition.stillWater({ name: 'water' }), null, 'remembered without its state');
+    assert.equal(javaEdition.stillWater({ name: 'stone' }), null);
+    assert.equal(javaEdition.stillWater(null), null);
+});
+
 test('a melee hit on Java: each weapon\'s damage, and a recharge of a second over its attack speed', () => {
     assert.deepEqual(javaEdition.meleeOf('iron_sword'), { damage: 6, rechargeMs: 625 });
     assert.deepEqual(javaEdition.meleeOf('copper_sword'), { damage: 5, rechargeMs: 625 }, 'copper, which mineflayer-pvp\'s table lacks');

@@ -602,6 +602,20 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Whether a block is still water: a source, as a lake or a pool is made of, and not water running off
+     * one or falling down a wall. Java names both `water`; `level` is 0 for a source, 1 to 7 as it runs
+     * thinner, and 8 or more while it falls.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null for anything but water, or water whose state can't be read
+     */
+    stillWater(block) {
+        if (block?.name !== 'water') return null;
+        let level;
+        try { level = Number(block.getProperties?.()?.level); } catch { level = NaN; }
+        return Number.isFinite(level) ? level === 0 : null;
+    },
+
+    /**
      * What a melee hit with an item does: its damage at full strength, and how long a swing takes to
      * recharge to full strength. On Java every swing (and every change of the item in hand) empties the
      * attack meter, which refills over 20 ticks divided by the item's attack speed; a swing before it is full

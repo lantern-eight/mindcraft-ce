@@ -112,6 +112,16 @@ walk there, and look when I get to it."
   it lands on has been seen. The cells just under an edge are hidden by the ground the bot stands on, so a
   person looks over before they step off; taken for open ground, they had the bot step off ledges and
   cliffs. Level ground and climbing up stay optimistic, and digging straight down is left as it was.
+- **And it looks where it puts its feet.** Open ground is trusted only while it is still a few steps ahead:
+  a step within three blocks of the bot must land on ground it has seen. Through a player's screen the
+  ground beside and behind the bot is out of view, and a route that turned that way had the bot walk off
+  the rim of a shaft at its own level, onto air it had never looked at. A step that digs its way or places
+  its own ground, and swimming, are left alone. A jump across a gap (the pathfinder jumps up to four
+  blocks) lands only on ground the bot has seen, however far ahead it is.
+- **It jumps from high up only into a pool it can see is deep.** The pathfinder lets a route drop any
+  height into water. Fair legs keep a drop longer than the pathfinder's usual four blocks only when it
+  lands in still water (a source, not a stream running or falling down a wall) with more water seen under
+  it: a trickle on the floor of a shaft, or a waterfall down its side, doesn't break a fall of fifty blocks.
 
 - **A trip into country the bot has not seen is planned straight at the goal,** at once, even to beyond
   the chunks the server has sent.

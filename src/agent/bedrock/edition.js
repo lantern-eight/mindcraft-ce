@@ -610,6 +610,21 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * Whether a block is still water: a source, and not water running or falling. Bedrock names running
+     * water `flowing_water` and a settled source `water`, and counts `liquid_depth` as Java counts `level`:
+     * 0 for a source (a source being updated is `flowing_water` at 0 for a moment), 1 to 7 running, 8 or
+     * more falling.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null for anything but water, or water whose state can't be read
+     */
+    stillWater(block) {
+        if (block?.name !== 'water' && block?.name !== 'flowing_water') return null;
+        let depth;
+        try { depth = Number(block.getProperties?.()?.liquid_depth); } catch { depth = NaN; }
+        return Number.isFinite(depth) ? depth === 0 : null;
+    },
+
+    /**
      * What a melee hit with an item does. Bedrock has no attack meter: every swing does the item's full
      * damage however soon it follows the last. What limits a fight instead is the mob: once hurt, it can't
      * be hurt again for half a second, so a swing sooner than that does nothing. That half second is the

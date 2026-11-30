@@ -41,12 +41,13 @@ function clock(start = 1_000_000) {
  * @param {boolean} [options.memory] - give the bot world memory (true) or only its eyes (false)
  * @param {boolean} [options.legs] - put the bot under fair legs. Without them it plans as stock Mindcraft does
  * @param {number[]} [options.position] - where the bot stands
+ * @param {number} [options.yaw] - which way it faces
  */
-function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 1, 0.5], rules = {} } = {}) {
+function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 1, 0.5], yaw, rules = {} } = {}) {
     const world = fixtureWorld({ min: [-64, -12, -64], max: [64, 24, 64] });
     world.fill('stone', [-64, 0, -64], [64, 0, 64]);
     build(world);
-    const bot = walkerBot(world, { position });
+    const bot = walkerBot(world, { position, yaw });
     // Seeing all around: these scenes are about planning over what was seen, from every side.
     const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360, ...rules } });
     const now = clock();
@@ -164,6 +165,62 @@ test('a drop is planned only onto ground the bot has seen: off a ledge whose foo
     const lowMoves = new pf.Movements(low.bot);
     lowMoves.maxDropDown = 2;
     assert.deepEqual(movesFrom(lowMoves, 3, 1, 0)['4,0,0'], { cost: 1, dig: 0, place: 0 }, 'down onto the ground it sees');
+});
+
+test('next to the bot, a step lands only on ground it has seen; further on, ground never seen is still open ground', () => {
+    // The floor ends at x 2, over a shaft 12 deep. The bot stands a step back from its rim looking along it,
+    // through a player's screen, so the shaft beside it is out of view (the cells it touches it knows). Taken for open ground, the air there had a
+    // route step sideways off the rim at the bot's own level.
+    const shaft = w => { w.fill('air', [2, -11, -64], [64, 0, 64]); };
+    for (const yaw of [0, Math.PI]) {
+        const { bot, legs, lookAround } = setup(shaft, { position: [0.5, 1, 0.5], yaw, rules: { fov_degrees: 70 } });
+        lookAround();
+        assert.equal(legs.believed(2, 0, 0).unseen, true, 'the shaft beside the bot is out of view');
+        const movements = new pf.Movements(bot);
+        const moves = movesFrom(movements, 1, 1, 0);
+        for (const cell of Object.keys(moves)) assert.ok(Number(cell.split(',')[0]) <= 1, `no step out over the shaft, to ${cell}`);
+        // The same unseen ground further away (behind the bot, out of view) is planned over as before: the bot
+        // will see it before it gets there.
+        const far = [10, -10].find(z => legs.believed(2, 0, z).unseen);
+        assert.ok(far, 'ground out of view ten blocks away');
+        assert.ok(movesFrom(movements, 1, 1, far)[`2,1,${far}`], 'a step onto ground never seen, further on');
+    }
+});
+
+test('a jump across a gap lands only on ground the bot has seen, however far ahead', () => {
+    // The library's parkour jumps a gap of up to four blocks, and needs the gap open to plan it: a gap the bot
+    // saw, with ground never seen on its far side. Routes jumped a shaft that way and fell in. The filter is
+    // asked straight about such jumps, far from the bot, with the ground at the landing seen or not.
+    const { legs } = setup();
+    const node = { x: 20, y: 1, z: 0 };
+    const move = (x, y, z) => ({ x, y, z, toBreak: [], toPlace: [] });
+    const movements = ground => ({ maxDropDown: 4, getBlock: (pos, dx, dy) => (dy === -1 && pos.x >= 22 ? ground : { name: 'stone' }) });
+    const unseen = { name: 'air', unseen: true }, stone = { name: 'stone' };
+    const kept = (ground, moves) => legs.withoutBlindDrops(movements(ground), node, moves).map(m => `${m.x},${m.y},${m.z}`);
+    assert.deepEqual(kept(unseen, [move(23, 1, 0), move(24, 2, 0), move(22, 1, 1)]), [], 'no jump for ground never seen');
+    assert.deepEqual(kept(stone, [move(23, 1, 0), move(24, 2, 0)]), ['23,1,0', '24,2,0'], 'jumps for ground it has seen');
+    assert.deepEqual(kept(unseen, [move(21, 1, 0)]), ['21,1,0'], 'a plain step far ahead onto open ground stays');
+});
+
+test('a long drop is planned only into still water seen to be deep, not into a trickle or a falling stream', () => {
+    // A shaft from x 2, its stone floor at y -10, with water on the floor ten blocks below the rim: a pool one
+    // block deep or two, or a stream falling down it (water at level 8). The library lets a route drop any
+    // height into any of them.
+    const shaft = (depth, level = 0) => w => {
+        w.fill('air', [2, -9, -64], [64, 0, 64]);
+        w.fill('stone', [2, -10, -64], [64, -10, 64]);
+        for (let x = 4; x <= 9; x++) for (let z = -2; z <= 2; z++) for (let y = -9; y <= -10 + depth; y++) w.set('water', x, y, z, { level });
+    };
+    const drops = (depth, level) => {
+        // The bot stands back on the rim and looks across and down the shaft. The drop asked about is one out
+        // in the shaft, over the water (the rim hides the foot of its own wall).
+        const { bot, lookAround } = setup(shaft(depth, level), { position: [1.5, 1, 0.5] });
+        lookAround();
+        return Object.keys(movesFrom(new pf.Movements(bot), 5, 1, 0)).filter(cell => Number(cell.split(',')[1]) < -3);
+    };
+    assert.deepEqual(drops(1), [], 'no jump into a puddle ten blocks down');
+    assert.deepEqual(drops(2, 8), [], 'nor into a stream falling down the shaft');
+    assert.ok(drops(2).length > 0, 'a jump into a still pool two deep, as the library plans it');
 });
 
 test('a cell never seen under water the bot has seen is taken for water, not for ground to walk on', () => {
