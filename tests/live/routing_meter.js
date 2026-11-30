@@ -219,6 +219,9 @@ function dark(bot, p) {
  * Walks one trip and measures it: started again each time it comes back short of the target, until it is within
  * ARRIVED blocks of it or the time is up, as a player would tell a bot to keep going.
  */
+// How long the bot stands within a block and a half of one spot before the trip records a stall.
+const STALL_MS = 30000;
+
 export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const [tx, , tz] = to;
     const left = () => Math.hypot(bot.entity.position.x - (tx + 0.5), bot.entity.position.z - (tz + 0.5));
@@ -253,10 +256,52 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         const now = agent.actions.currentActionLabel || null;
         if (now !== label && now?.startsWith('mode:')) stats.modes[now] = (stats.modes[now] ?? 0) + 1;
         label = now;
+        if (ticks % 4 === 0) watchForStall(p);
         if (ticks++ % 20 === 0) track.push([Math.round((Date.now() - started) / 1000), Math.round(p.x), Math.round(p.y), Math.round(p.z), now ?? '']);
     }, 250);
+    // Where the bot stood still for half a minute or more, in close-up: exactly where it stood, whether on the
+    // ground, which keys it held, the route it was given (with what each step digs or places), what fair legs
+    // believed of that route, the blocks really round its feet (and, in full, the ones it stands in and on),
+    // and why the pathfinder started over meanwhile.
+    // A trip stuck in one place for minutes shows why here. The first few stalls are kept.
+    const stalls = [];
+    const recent = [];  // [time, x, z] a second apart, for the last half minute
+    let stall = null;
+    // A block with its state and the boxes the physics collides with: a snow layer is one name for eight heights.
+    const describe = block => {
+        if (!block) return null;
+        let state = {};
+        try { state = block.getProperties?.() ?? {}; } catch { /* no state to read */ }
+        return { name: block.name, state, shapes: block.shapes ?? [] };
+    };
+    function watchForStall(p) {
+        const now = Date.now();
+        recent.push([now, p.x, p.z]);
+        while (recent.length && now - recent[0][0] > STALL_MS) recent.shift();
+        const still = now - started > STALL_MS && recent.every(([, x, z]) => Math.hypot(x - p.x, z - p.z) < 1.5);
+        if (still && !stall && stalls.length < 5) {
+            const e = bot.entity, feet = p.floored();
+            const around = [];
+            for (let dy = -1; dy <= 2; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+                const block = bot.blockAt(feet.offset(dx, dy, dz));
+                if (block && !/^(air|cave_air)$/.test(block.name)) around.push([dx, dy, dz, block.name]);
+            }
+            stall = { t: Math.round((now - started) / 1000), at: [p.x, p.y, p.z].map(v => Math.round(v * 100) / 100),
+                onGround: e.onGround, inWater: e.isInWater, controls: Object.keys(bot.controlState).filter(k => bot.controlState[k]),
+                doing: agent.actions.currentActionLabel || null, route: plannedSteps?.slice(0, 8) ?? null,
+                routeAgeMs: plannedAt ? now - plannedAt : null, believed: believedOf(planned), around, feet: [0, -1].map(dy => describe(bot.blockAt(feet.offset(0, dy, 0)))),
+                resets: {}, seconds: null };
+            stalls.push(stall);
+        } else if (!still && stall) {
+            stall.seconds = Math.round((now - started) / 1000) - stall.t + STALL_MS / 1000;
+            stall = null;
+        }
+    }
     const onDig = () => { stats.dug++; };
-    const onReset = reason => { stats.resets[reason] = (stats.resets[reason] ?? 0) + 1; };
+    const onReset = reason => {
+        stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
+        if (stall) stall.resets[reason] = (stall.resets[reason] ?? 0) + 1;
+    };
     // How it died: the death message the server sends every player (it can come before mineflayer's death
     // event or after it, so the last few messages are kept and the message is looked for both ways), and how
     // far it had come down in the seconds before, which tells a fall from the rest.
@@ -293,9 +338,12 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         return cells.slice(0, 5).map(([x, y, z]) => [say(legs.believed(x, y, z)), say(legs.believed(x, y - 1, z))]);
     };
     // The route the pathfinder was on: a death that is a planned drop shows here.
-    let planned = null, plannedAt = 0;
+    let planned = null, plannedSteps = null, plannedAt = 0;
     const onPath = result => {
         planned = (result?.path ?? []).slice(0, 12).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z)]);
+        plannedSteps = (result?.path ?? []).slice(0, 8).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z),
+            ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : [])]);
+        if (result?.status && result.status !== 'success' && result.status !== 'partial') plannedSteps.unshift(result.status);
         plannedAt = Date.now();
     };
     bot.on('path_update', onPath);
@@ -343,6 +391,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         bot.placeBlock = placeBlock;
         bot.off('diggingCompleted', onDig); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
         // A death message can follow the death by a moment.
+        if (stall) stall.seconds = Math.round((Date.now() - started) / 1000) - stall.t + STALL_MS / 1000;
         if (stats.deaths && !deathsSaid.at(-1)?.said) await delay(2000);
         bot.off('messagestr', onMessage);
         agent.requestInterrupt();
@@ -354,7 +403,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, dug: stats.dug, placeTries: stats.placed,
-        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), track,
+        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, track,
     };
 }
 
