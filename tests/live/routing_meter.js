@@ -287,7 +287,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const believedOf = cells => {
         const legs = fairLegsOf(bot);
         if (!legs || !cells) return null;
-        const say = block => block ? (block.unseen ? 'unseen' : block.name) : null;
+        // Water with how it flows (Java's level, Bedrock's liquid_depth): 0 still, 1-7 running, 8+ falling.
+        const flow = block => { try { const props = block.getProperties?.() ?? {}; return props.level ?? props.liquid_depth; } catch { return undefined; } };
+        const say = block => block ? (block.unseen ? 'unseen' : /water/.test(block.name) && flow(block) !== undefined ? `${block.name}:${flow(block)}` : block.name) : null;
         return cells.slice(0, 5).map(([x, y, z]) => [say(legs.believed(x, y, z)), say(legs.believed(x, y - 1, z))]);
     };
     // The route the pathfinder was on: a death that is a planned drop shows here.
@@ -306,7 +308,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (!e?.position) return;
         if (wasOnGround && !e.onGround && !e.isInWater) {
             const p = e.position, cell = p.floored();
-            const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0]?.[1] ?? null]);
+            const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, ...(believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0] ?? [])]);
             takeoffs.push({ t: Math.round((Date.now() - started) / 100) / 10, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10),
                 v: [e.velocity.x, e.velocity.y, e.velocity.z].map(v => Math.round(v * 100) / 100), groundBelow: near,
                 route: planned?.slice(0, 4) ?? null, routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
