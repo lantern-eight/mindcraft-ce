@@ -29,8 +29,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   of a deep shaft beside it, out of its view; across a gap for ground on the far side; and down fifty blocks
   for a trickle of water on a shaft's floor, or a stream falling down its wall, which the pathfinder takes for
   water to land in. A step within three blocks of the bot, and any jump across a gap, now lands only on ground
-  it has seen, and a drop of more than four blocks only into still water seen to be deep. On a route past
-  such a shaft, the falls stopped (none in six trips, against three to five before).
+  it has seen, and a drop of more than four blocks only into still water seen to be deep.
+- With fair play on, the bot jumped across the corners of a deep shaft, and a jump that fell short fell fifty
+  blocks. A jump across a gap is now planned only with a floor seen not far under the gap, as a player jumps
+  only a gap they could survive missing. On a route past such a shaft, the falls stopped (none in six trips,
+  against three to five before), and five trips in six crossed and came back.
 - With fair play on, a route across a lake or a bay planned to walk on its floor where the bot hadn't seen it,
   taking the water it couldn't see the bottom of for ground just under the surface; the bot sank and drowned.
   Water it has never seen under water it has seen is now taken for deep water, so a way across swims at the

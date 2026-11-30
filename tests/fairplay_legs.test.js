@@ -194,12 +194,18 @@ test('a jump across a gap lands only on ground the bot has seen, however far ahe
     const { legs } = setup();
     const node = { x: 20, y: 1, z: 0 };
     const move = (x, y, z) => ({ x, y, z, toBreak: [], toPlace: [] });
-    const movements = ground => ({ maxDropDown: 4, getBlock: (pos, dx, dy) => (dy === -1 && pos.x >= 22 ? ground : { name: 'stone' }) });
-    const unseen = { name: 'air', unseen: true }, stone = { name: 'stone' };
+    const unseen = { name: 'air', unseen: true }, stone = { name: 'stone', physical: true };
+    // Seen stone everywhere (so the gap has a floor), but for the ground at the landings, which is as given.
+    const movements = ground => ({ maxDropDown: 4, getBlock: (pos, dx, dy) => (dy === -1 && pos.x >= 23 ? ground : stone) });
     const kept = (ground, moves) => legs.withoutBlindDrops(movements(ground), node, moves).map(m => `${m.x},${m.y},${m.z}`);
-    assert.deepEqual(kept(unseen, [move(23, 1, 0), move(24, 2, 0), move(22, 1, 1)]), [], 'no jump for ground never seen');
+    assert.deepEqual(kept(unseen, [move(23, 1, 0), move(24, 2, 0), move(23, 1, 1)]), [], 'no jump for ground never seen');
     assert.deepEqual(kept(stone, [move(23, 1, 0), move(24, 2, 0)]), ['23,1,0', '24,2,0'], 'jumps for ground it has seen');
     assert.deepEqual(kept(unseen, [move(21, 1, 0)]), ['21,1,0'], 'a plain step far ahead onto open ground stays');
+    // Nor across a gap with no floor seen close under it: a jump can fall short. Here the gap at x 21 and 22
+    // is open air for fifty blocks, and the far side is ground the bot has seen.
+    const air = { name: 'air', safe: true };
+    const overShaft = { maxDropDown: 4, getBlock: (pos, dx, dy) => (pos.x + dx >= 21 && pos.x + dx <= 22 && dy < 0 ? air : stone) };
+    assert.deepEqual(legs.withoutBlindDrops(overShaft, node, [move(23, 1, 0)]), [], 'no jump over a deep shaft');
 });
 
 test('a long drop is planned only into still water seen to be deep, not into a trickle or a falling stream', () => {

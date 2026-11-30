@@ -317,6 +317,22 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // its wall fifty blocks below: it jumped for them and was killed. A player jumps from high up only into a
     // pool they can see is deep, so the landing must be still water (a source, not water running or falling:
     // the edition seam's `stillWater`), with water seen under it too, not water the water rule took on trust.
+    // Is there seen ground under every cell of a gap a jump crosses, within the pathfinder's own drop height?
+    function floorUnder(movements, node, move) {
+        const steps = Math.max(Math.abs(move.x - node.x), Math.abs(move.z - node.z));
+        for (let k = 1; k < steps; k++) {
+            const x = node.x + Math.round((move.x - node.x) * k / steps), z = node.z + Math.round((move.z - node.z) * k / steps);
+            let floor = false;
+            for (let down = 1; down <= movements.maxDropDown + 1 && !floor; down++) {
+                const block = movements.getBlock({ x, y: node.y, z }, 0, -down, 0);
+                if (block.unseen) break;
+                if (block.physical || block.liquid) floor = true;
+            }
+            if (!floor) return false;
+        }
+        return true;
+    }
+
     function withoutBlindDrops(movements, node, neighbors) {
         const here = bot.entity?.position;
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
@@ -331,6 +347,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // seen, however far ahead: a player never jumps for ground they haven't looked at. Routes jumped
             // a shaft for open ground on its far side and fell in.
             const leap = Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1;
+            // Nor across a gap that would kill on a miss: a jump the pathfinder plans can still fall short,
+            // and a player jumps only a gap with a floor they can see not far below it. Routes jumped the
+            // corners of a shaft fifty blocks deep, and missed.
+            if (leap && !floorUnder(movements, node, move)) return false;
             if (move.y >= node.y && !near && !leap) return true;
             const ground = movements.getBlock(move, 0, -1, 0);
             return !ground.unseen || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);
