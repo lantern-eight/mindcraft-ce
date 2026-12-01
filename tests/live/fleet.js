@@ -104,7 +104,10 @@ function sync(machine, dir) {
 async function run(job, slot) {
     const { machine, edition, n, side } = slot;
     const tag = `${name}-${edition}-${job.route}-${job.run}`;
-    const portArgs = edition === 'java' ? [`--port=${55960 + 10 * n}`, `--map-port=${8260 + n}`] : [`--map-port=${8360 + n}`];
+    // Ports below every system's range for outgoing connections (Linux from 32768, Windows and macOS from 49152):
+    // a server that started on a port a moment ago lent out to some program's connection couldn't bind it. On
+    // a Windows machine running the tests under WSL the two share their ports.
+    const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--map-port=${8260 + n}`] : [`--map-port=${8360 + n}`];
     const args = [`--contender=${contender}`, `--routes=${job.route}`, '--runs=1', ...portArgs, ...passOn, `--out=server_data/fleet-logs/${tag}.json`];
     const script = [
         'set -u',
