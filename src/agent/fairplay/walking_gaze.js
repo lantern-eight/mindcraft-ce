@@ -9,6 +9,12 @@
 // the pathfinder walks under a narrow view, its level look is tilted down by WALKING_PITCH. Every other
 // look, and any look with the view all around, is left as asked.
 //
+// Not on a step up, though. Tilted down, the top of the screen is only 10 degrees above level, and the cell the
+// head goes into on a step up is higher than that: in a stair the bot was digging up out of a cave, the rock
+// over the next step was never seen, the route took it for open, and the bot jumped into it again and again.
+// A player climbing looks up the stair, so while the next step of the route is higher than the feet, the
+// pathfinder's level look is left level: the ground of that step is still in view, below the middle.
+//
 // The pathfinder is not changed: the look it asks for is. The tilt is told to whatever wraps bot.look
 // outside this (`pitchFor`), so the enderman gaze guard judges the look that is really made.
 
@@ -26,9 +32,19 @@ export const WALKING_PITCH = -25 * Math.PI / 180;
 export function installWalkingGaze(bot, { getScreen }) {
     if (!bot || typeof bot.look !== 'function' || bot.lookWalkingGaze) return;
     const look = bot.look;
+    // The route the pathfinder walks: the list it was given, which it drops each step from as it is passed.
+    let route = null;
+    if (typeof bot.on === 'function') {
+        bot.on('path_update', result => { route = Array.isArray(result?.path) ? result.path : null; });
+        for (const event of ['path_reset', 'path_stop', 'goal_reached']) bot.on(event, () => { route = null; });
+    }
+    const climbing = () => {
+        const next = route?.[0], feet = bot.entity?.position;
+        return Boolean(next && feet && next.y > feet.y + 0.5);
+    };
     // The pathfinder's walking look is level, never forced: bot.look(yaw, 0). Others pass their own pitch.
     const pitchFor = (yaw, pitch, force) =>
-        (pitch === 0 && !force && bot.pathfinder?.isMoving?.() && getScreen()) ? WALKING_PITCH : pitch;
+        (pitch === 0 && !force && bot.pathfinder?.isMoving?.() && getScreen() && !climbing()) ? WALKING_PITCH : pitch;
     const walking = (yaw, pitch, force) => look(yaw, pitchFor(yaw, pitch, force), force);
     walking.pitchFor = pitchFor;
     // Kept on the bot, not the function, so it holds whatever wraps bot.look after this.

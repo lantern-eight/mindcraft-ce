@@ -62,7 +62,8 @@ Details that matter:
   server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to.
 - **While it walks, it looks a little down,** 25° below level, at the ground a few steps ahead, as a player
   does. Looking level, the ground closer than about 2.3 blocks is below the screen, and the bot would step
-  onto ground it had never seen. Touch covers the cells around its feet either way.
+  onto ground it had never seen. Touch covers the cells around its feet either way. On a step up it looks
+  level, as a player looks up a stair: tilted down, the cell its head goes into is above the screen.
 - **A mob that steps out of view stays known for 3 seconds,** so reflexes don't flicker when something
   walks behind a tree. It is known where it was last seen, standing still: the bot can't follow it
   behind the wall.
