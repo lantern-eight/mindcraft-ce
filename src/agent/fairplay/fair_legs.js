@@ -90,6 +90,8 @@ const STEP_LOOK = 3;
 // How far down the bot glances at the ground ahead before it sets off (radians below level, about 35 degrees):
 // enough to bring the ground from a block in front of its feet to several blocks on into view.
 const GLANCE_PITCH = -0.6;
+// How long a route search may run before the pathfinder gives the walk up (its own default is 5 seconds).
+const THINK_MS = 30_000;
 // How long a step the bot got stuck on is left out of its routes (ms): long enough for a route another way.
 const STUCK_STEP_MS = 120000;
 // How many times a step may fail before it is set aside: a miss can be bad luck (a jump timed a tick late), and
@@ -770,6 +772,17 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return !at.liquid && !under.physical && !under.liquid && !at.climbable;
     }
 
+    // The pathfinder gives a search 5 seconds, then ends the walk ("Took to long to decide path"), though the bot
+    // was walking the best part of the route found so far all that time. Over the believed world a search toward
+    // a goal far off underground seldom finishes: around the bot is a cave it has seen, and every way out of it
+    // digs, so the search goes over the cave before it pays to dig. Replans start it afresh as the bot learns
+    // the way; but none come while the bot digs, and a dig or two outlasted the 5 seconds: the walk was ended
+    // and begun again, seconds lost every few blocks of a staircase up out of a cave. So under fair legs a
+    // search has longer, while the bot walks on.
+    const pathfinder = bot.pathfinder;
+    const thinkBefore = pathfinder?.thinkTimeout;
+    if (pathfinder && !(thinkBefore >= THINK_MS)) pathfinder.thinkTimeout = THINK_MS;
+
     let timer = null;
     if (checkEveryMs > 0) {
         timer = setInterval(() => { try { check(); } catch (error) { console.warn('[fair legs] Could not check the way ahead:', error.message); } }, checkEveryMs);
@@ -783,6 +796,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */
         stop() {
             clearInterval(timer);
+            if (pathfinder && pathfinder.thinkTimeout === THINK_MS && thinkBefore !== undefined) pathfinder.thinkTimeout = thinkBefore;
             for (const event of worldEvents) bot.off(event, onWorldChange);
             for (const [event, listener] of pathEvents) bot.off(event, listener);
             if (legsOf.get(bot) === legs) legsOf.delete(bot);

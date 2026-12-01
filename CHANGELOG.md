@@ -108,6 +108,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot digging a staircase up out of a cave pushed against the same rock again and again: rock
   with no open face can't be seen, and route planning took it for open ground. A cell never seen, walled in by
   ground the bot saw and by no air it saw, is now taken for more of that ground.
+- With fair play on, a walk underground toward a far goal was ended every few blocks with "Took to long to decide
+  path": the pathfinder gives a search 5 seconds, and over what the bot has seen a search there seldom finishes.
+  Under fair play a search now has 30 seconds, while the bot walks on along the best of the route found so far.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

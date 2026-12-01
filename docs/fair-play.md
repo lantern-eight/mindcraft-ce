@@ -146,6 +146,9 @@ walk there, and look when I get to it."
 - **A wall is believed to go a block past what the bot has seen of it** (the table above): past that,
   digging in can look cheaper than it turns out to be, and lava behind a rock face is no reason not to dig
   until the bot has seen it.
+- **A search for a route has 30 seconds, not the pathfinder's 5,** while the bot walks the best part of the
+  route found so far. Underground, a search toward a goal far off seldom finishes, and running out of time
+  ended the walk.
 - **Only mobs the bot knows of** make a route cost more.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With

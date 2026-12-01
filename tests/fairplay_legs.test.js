@@ -441,6 +441,13 @@ test('the step under way is looked at again: a step into a cell that turns out t
     assert.equal(replans, 1);
 });
 
+test('a route search may run longer under fair legs, and is given back its time when they come off', () => {
+    const { bot, legs } = setup();
+    assert.equal(bot.pathfinder.thinkTimeout, 30_000, 'a search over the believed world has longer than 5 seconds');
+    legs.stop();
+    assert.equal(bot.pathfinder.thinkTimeout, 5000, 'stock again');
+});
+
 test('a route that runs out short of the goal is planned again, once; one that ends at the goal is not', () => {
     const { bot, legs, now } = setup();
     let replans = 0;
