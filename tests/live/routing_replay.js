@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: CC0-1.0
+// A close-up of one spot on a routing head-to-head route: puts the "ours" bot there and has it travel once
+// toward the route's end, logging every route the pathfinder plans, every time it gives one up and why, every
+// block it places or fails to place, and where it is each second. For finding out why a trip stalled or fell
+// where a head-to-head record says it did. No model calls, free to run.
+//   node tests/live/routing_replay.js --route=lake --at=-124,92,891 [--back] [--seconds=120] [--tour]
+//        [--give=dirt:32] [--tp] [--edition=java|bedrock] [--port=56990]
+// --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
+// start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
+// the route's start instead of its end, as a trip back does. --tour walks the route's tour first, as
+// mountain-seen does. --give hands it something first.
+//
+// On Java it makes its own server on a fresh copy of the seeded land (MC_TEST_JAVA, MC_TEST_SERVER_JAR, as for
+// routing_head_to_head.js). On Bedrock it uses the throwaway test server named by bedrock_fixture.js's
+// variables, and resets it first if BEDROCK_TEST_RESET is set; it runs on the bedrock branch's libraries.
+// The land is the same, but a replay isn't the trip: the bot knows only what it sees here, and nothing the trip
+// dug or placed is there, so a stall that came from those may not come back. Run it a few times.
+import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import rootSettings from '../../settings.js';
+import { setSettings } from '../../src/agent/settings.js';
+import { delay } from './vanilla_fixture.js';
+import { fairPlaySettings } from '../helpers/live_view.js';
+import { ROUTES, SEED, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
+
+const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+const flag = name => process.argv.includes(`--${name}`);
+const route = ROUTES.find(r => r.name === option('route', null));
+if (!route) throw new Error(`--route= one of ${ROUTES.map(r => r.name).join(', ')}`);
+const [x, y, z] = (option('at', '') || '').split(',').map(Number);
+if (![x, y, z].every(Number.isFinite)) throw new Error('--at=x,y,z where the bot starts');
+const edition = option('edition', 'java');
+const seconds = Number(option('seconds', 120));
+const NAME = 'H2HOurs';
+
+let server, settings;
+if (edition === 'bedrock') {
+    const { bedrockTestServer, bedrockTestSettings } = await import('./bedrock_fixture.js');
+    server = bedrockTestServer();
+    if (!server.hasConsole) throw new Error('A replay is set up from the server console: set BEDROCK_TEST_CONSOLE');
+    if (process.env.BEDROCK_TEST_RESET) {
+        spawnSync('sh', ['-c', process.env.BEDROCK_TEST_RESET], { stdio: 'inherit', timeout: 180000 });
+        await delay(10000);
+    }
+    settings = bedrockTestSettings(server);
+} else {
+    const { seededLand, serverOnLand } = await import('../helpers/seeded_land.js');
+    const { GAME_VERSION } = await import('../helpers/game_version.js');
+    const port = Number(option('port', 56990));
+    server = await serverOnLand(await seededLand({ seed: SEED }), port, { 'view-distance': 10, 'simulation-distance': 6 });
+    settings = { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' };
+}
+const cmd = server.command;
+setSettings({ ...rootSettings, ...settings, ...contenderSettings('ours', { fairPlay: fairPlaySettings() }) });
+const { initBot } = await import('../../src/utils/mcdata.js');
+const { ActionManager } = await import('../../src/agent/action_manager.js');
+const { initModes } = await import('../../src/agent/modes.js');
+const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+const { MemoryBank } = await import('../../src/agent/memory_bank.js');
+const skills = await import('../../src/agent/library/skills.js');
+
+// Join, waiting out a Bedrock server that is still starting after a reset.
+let bot = null;
+for (let tries = 0; ; tries++) {
+    bot = initBot(NAME);
+    bot.on('error', error => console.error('Bot error:', error.message));
+    try {
+        await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('no spawn within 30 s'); })]);
+        break;
+    } catch (error) {
+        try { bot.quit(); } catch { /* gone already */ }
+        if (tries >= 20) throw error;
+        await delay(5000);
+    }
+}
+await delay(2500);
+const agent = standInAgent(NAME, bot, { ActionManager, MemoryBank });
+const contest = await setUpContender({ contender: 'ours', agent, modules: { initModes, installFairPlay, skills }, bedrock: edition === 'bedrock' });
+for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, 'difficulty peaceful', 'time set noon', 'weather clear']) await cmd(line, 100);
+const spread = edition === 'bedrock' ? `spreadplayers X Z 0 1 ${NAME}` : `spreadplayers X Z 0 1 false ${NAME}`;
+await tourAndPlace({ bot, name: NAME, route: { ...route, tour: flag('tour') ? route.tour : [], from: [x, y - 1, z] }, handle: contest.handle, cmd, spread });
+const give = option('give', null);
+if (give) { const [item, count] = give.split(':'); await cmd(`give ${NAME} ${item} ${count ?? 32}`, 300); }
+if (flag('tp')) { await cmd(`tp ${NAME} ${x} ${y} ${z}`, 300); await delay(3000); }
+console.log('starting at', bot.entity.position.toString());
+
+const t0 = Date.now();
+const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+const step = p => `${p.x},${p.y},${p.z}${p.toBreak?.length ? ` dig${p.toBreak.map(b => `(${b.x},${b.y},${b.z})`).join('')}` : ''}${p.toPlace?.length ? ` place${p.toPlace.length}` : ''}`;
+bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), r.path.slice(0, 6).map(step).join(' | ')));
+bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
+const place = bot.placeBlock.bind(bot);
+bot.placeBlock = async (reference, face, ...rest) => {
+    const p = bot.entity.position;
+    const what = `against ${reference?.name} at ${reference?.position} face ${face} from ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} ground ${bot.entity.onGround}`;
+    try { const done = await place(reference, face, ...rest); console.log(at(), 'placed', what); return done; }
+    catch (error) { console.log(at(), 'PLACE FAILED', what, '-', error.message); throw error; }
+};
+// On Bedrock the server checks each move and sends a correction when it disagrees about where the bot is.
+if (edition === 'bedrock') {
+    bot._client.on('correct_player_move_prediction', packet => console.log(at(), 'server corrected the bot to',
+        packet.position.x.toFixed(2), (packet.position.y - 1.62).toFixed(2), packet.position.z.toFixed(2), 'ground', packet.on_ground, '| bot thought', bot.entity.position.toString()));
+}
+const each = setInterval(() => {
+    const p = bot.entity.position, c = bot.controlState;
+    console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',
+        'in', bot.blockAt(p.floored())?.name, 'on', bot.blockAt(p.offset(0, -0.5, 0).floored())?.name);
+}, 1000);
+// The travel is asked for as a trip asks for it: again whenever it comes back short, until the bot is there or
+// the time is up. What the trip's record would hold (stalls, falls, refused blocks) is printed at the end.
+const target = flag('back') ? route.from : route.to;
+const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to: target, deadlineMs: seconds * 1000 });
+clearInterval(each);
+const { track, ...record } = trip;
+console.log(at(), trip.arrived ? 'ARRIVED' : `DID NOT ARRIVE, ${trip.left} blocks short`, JSON.stringify(record, null, 1));
+contest.stop();
+try { bot.quit(); } catch { /* gone already */ }
+await delay(1000);
+if (edition !== 'bedrock') await server.stop();
+process.exit(0);
