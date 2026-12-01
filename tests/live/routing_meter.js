@@ -12,6 +12,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pf from 'mineflayer-pathfinder';
+import { Vec3 } from 'vec3';
 import { editionOf } from '../../src/agent/edition/index.js';
 import { faceExactly } from '../helpers/live_view.js';
 import { startMemoryFeed } from '../helpers/memory_feed.js';
@@ -317,13 +318,17 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     }
     // Which code pressed a key while the bot stood stalled (file and line of the caller): a pathfinder that
     // holds a key toward somewhere it can't get to shows up here, one that does nothing shows nothing.
+    // And, at any time, which code last pressed each key that is down, so a takeoff says who walked the bot off.
     const drivers = new Set();
+    const pressedBy = {};
+    const callerOf = () => new Error().stack?.split('\n')[3]?.trim().replace(/^at /, '').replace(/.*node_modules\//, '').replace(/.*\/src\//, 'src/');
     const setControlState = bot.setControlState;
     bot.setControlState = function (key, on, ...rest) {
         if (stall && on && drivers.size < 16) {
-            const caller = new Error().stack?.split('\n')[2]?.trim().replace(/^at /, '').replace(/.*node_modules\//, '').replace(/.*\/src\//, 'src/');
+            const caller = callerOf();
             if (caller) drivers.add(`${key} ${caller}`);
         }
+        if (on && !bot.controlState[key]) pressedBy[key] = callerOf();
         return setControlState.call(this, key, on, ...rest);
     };
     const onDig = () => { stats.dug++; };
@@ -402,11 +407,21 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (wasOnGround && !e.onGround && !e.isInWater) {
             const p = e.position, cell = p.floored();
             const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, ...(believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0] ?? [])]);
+            // A drop of three blocks or more planned from here: what fair legs believed of its column then, cell by
+            // cell from the feet down to the landing, beside what is really there. A drop into water may be any
+            // height, so one onto ground believed to be water is a fall to the death.
+            const drop = planned?.find(n => n[1] <= cell.y - 3 && Math.abs(n[0] - cell.x) <= 1 && Math.abs(n[2] - cell.z) <= 1);
+            const legs = fairLegsOf(bot);
+            const dropColumn = drop && legs ? Array.from({ length: cell.y - drop[1] + 2 }, (_, i) => {
+                const y = cell.y - i, b = legs.believed(drop[0], y, drop[2]), r = bot.blockAt(new Vec3(drop[0], y, drop[2]), false);
+                return [y, b ? (b.unseen ? '?' : '') + b.name + (b.liquid ? ':liquid' : '') : null, r?.name ?? null];
+            }) : null;
             takeoffs.push({ t: Math.round((Date.now() - started) / 100) / 10, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10),
                 v: [e.velocity.x, e.velocity.y, e.velocity.z].map(v => Math.round(v * 100) / 100), groundBelow: near,
+                ...(dropColumn ? { drop, dropColumn } : {}),
                 route: planned?.slice(0, 4) ?? null, routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
                 doing: agent.actions.currentActionLabel || null,
-                keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]) });
+                keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]).map(k => pressedBy[k] ? `${k} ${pressedBy[k]}` : k) });
             if (takeoffs.length > 6) takeoffs.shift();
         }
         // A landing five blocks or more below where the bot left the ground: no route plans such a drop on
