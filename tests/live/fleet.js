@@ -15,8 +15,20 @@
 // them; tests/live/fleet.example.json shows the shape. Each machine is reached over ssh, or is this one
 // ("local": true), and has a checkout for each edition it runs: Java's with the libraries `main` installs,
 // Bedrock's with the `bedrock` branch's (see docs/bedrock.md). Before the runs, this checkout's `src/`,
-// `tests/` and `settings.js` are copied over each of them (rsync), so every machine runs the code as it is
-// here, uncommitted changes and all; their libraries are left as they are.
+// `tests/` and `settings.js` are copied (rsync) into a folder of the round's own in each of them,
+// server_data/fleet-code/<name>/, so every machine runs the code as it is here, uncommitted changes and all;
+// their libraries are left as they are. The runs start in the checkout itself, so its node_modules,
+// server_data and the rest are found as before; the copy links to its other top-level folders (profiles/,
+// bots/) for the code that looks for them beside src/.
+//
+// Rounds can overlap. A round's code is its own copy, so a second round can start while the first is still
+// finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
+// is busy while a head-to-head run on its ports is going on its machine (asked of the machine itself, so a
+// round started by an older copy of this script counts too), or while another round on this machine holds
+// its lock in server_data/fleet-locks/. A slot that is busy is asked again every 20 s, so a round starts on
+// the slots that are free and takes on the others as the round before lets them go. The longest routes are
+// handed out first, so that the short ones fill in at the end instead of leaving machines idle while one
+// long run finishes.
 //
 // Starts on one machine are spaced out (`stagger`, seconds): a Java server starting takes a lot of CPU for a
 // while, and two starting together on a slower machine ran past the script's wait for them. Each run's log
@@ -24,9 +36,9 @@
 // is fetched back as each run ends and added to server_data/fleet-<name>.json here, with which machine and
 // slot ran it. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { CONTENDERS, ROUTES, summarize } from './routing_meter.js';
+import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -51,6 +63,10 @@ for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
     for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, route, run });
 }
 if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2)');
+// Longest first: a route's time limit is how long its runs can take. Short runs handed out last fill the
+// slots the long ones free, instead of a long run started last keeping the round going alone.
+const longest = job => deadlineFor(ROUTES.find(r => r.name === job.route));
+jobs.sort((a, b) => longest(b) - longest(a));
 
 // The slots: each machine's runs for each edition, and what each needs set.
 const slots = [];
@@ -84,10 +100,21 @@ function onMachine(machine, script) {
     });
 }
 
-/** Copies this checkout's code over a machine's checkout of one edition. */
-function sync(machine, dir) {
-    if (machine.local && path.resolve(dir) === process.cwd()) return Promise.resolve({ code: 0, out: '' });
-    const target = machine.local ? `${dir}/` : `${machine.ssh}:${dir}/`;
+// Where a round's copy of the code goes, in each checkout.
+const CODE = `server_data/fleet-code/${name}`;
+const flagged = flag('no-sync');
+
+/** Copies this checkout's code into a round's own folder in a machine's checkout of one edition. */
+async function sync(machine, dir) {
+    // The folder, emptied of an earlier round of the same name; copies more than two days old go.
+    const prepare = await onMachine(machine, [
+        'set -e', `cd ${quote(dir)}`,
+        'mkdir -p server_data/fleet-code',
+        'find server_data/fleet-code -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} +',
+        `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)}`,
+    ].join('\n'));
+    if (prepare.code !== 0) return prepare;
+    const target = machine.local ? `${dir}/${CODE}/` : `${machine.ssh}:${dir}/${CODE}/`;
     const extra = !machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : [];
     const copy = (from, to, more = []) => new Promise(resolve => {
         const child = spawn('rsync', ['-a', ...extra, ...more, from, to]);
@@ -95,12 +122,57 @@ function sync(machine, dir) {
         child.stderr.on('data', data => { out += data; });
         child.on('close', code => resolve({ code, out }));
     });
-    return Promise.all([
+    const copied = await Promise.all([
         copy('src/', `${target}src/`, ['--exclude', 'mindcraft/public/settings_spec.json']),
         copy('tests/', `${target}tests/`, ['--exclude', 'live/bedrock-server']),
         copy('settings.js', target),
     ]).then(results => results.find(r => r.code !== 0) ?? { code: 0, out: '' });
+    if (copied.code !== 0) return copied;
+    // The checkout's own settings_spec.json (it differs between the branches), and links to its other folders.
+    return onMachine(machine, [
+        'set -e', `cd ${quote(dir)}`,
+        `cp src/mindcraft/public/settings_spec.json ${quote(`${CODE}/src/mindcraft/public/`)}`,
+        'for entry in *; do',
+        '  case "$entry" in src|tests|settings.js|server_data|node_modules) continue ;; esac',
+        `  ln -s "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
+        'done',
+    ].join('\n'));
 }
+
+/**
+ * Which of a machine's slots a head-to-head run is using now, whoever started it: the map ports in the
+ * running scripts' arguments (each slot has its own). Asked again at most every 10 s for each machine.
+ */
+const busyCache = new Map();
+async function busyPorts(machine) {
+    const cached = busyCache.get(machine.name);
+    if (cached && Date.now() - cached.at < 10000) return cached.ports;
+    const { out } = await onMachine(machine, "ps -eo args | grep -E 'routing_head_to_head\\.js' | grep -v grep || true");
+    const ports = new Set([...out.matchAll(/--map-port=(\d+)/g)].map(m => Number(m[1])));
+    busyCache.set(machine.name, { at: Date.now(), ports });
+    return ports;
+}
+const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
+
+// A lock for each slot on this machine, so that two rounds started from here never start runs in the same
+// slot at the same moment, before either run shows on the machine. A lock whose round has ended is taken over.
+const LOCKS = 'server_data/fleet-locks';
+const lockOf = slot => path.join(LOCKS, `${slot.machine.name}-${slot.edition}-${slot.n}`);
+function alive(pid) { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } }
+function lock(slot) {
+    mkdirSync(LOCKS, { recursive: true });
+    const dir = lockOf(slot);
+    try { mkdirSync(dir); } catch {
+        let holder = NaN;
+        try { holder = Number(readFileSync(path.join(dir, 'pid'), 'utf8')); } catch { /* being written */ }
+        if (!Number.isFinite(holder) || holder === process.pid || alive(holder)) return false;
+        rmSync(dir, { recursive: true, force: true });
+        try { mkdirSync(dir); } catch { return false; }
+    }
+    writeFileSync(path.join(dir, 'pid'), String(process.pid));
+    return true;
+}
+const unlock = slot => rmSync(lockOf(slot), { recursive: true, force: true });
 
 /** One run in one slot: the script, there and back, then its JSON fetched. */
 async function run(job, slot) {
@@ -117,7 +189,7 @@ async function run(job, slot) {
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
         'mkdir -p server_data/fleet-logs',
-        `node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
+        `node ${flagged ? SCRIPTS[edition] : `${CODE}/${SCRIPTS[edition]}`} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
         'code=$?',
         `cat server_data/fleet-logs/${tag}.json 2>/dev/null || echo '{}'`,
         'exit $code',
@@ -138,20 +210,23 @@ async function run(job, slot) {
 }
 
 if (flag('dry-run')) {
-    say(`${jobs.length} runs over ${slots.length} slots:`);
-    for (const slot of slots) say(`  ${slot.machine.name} ${slot.edition} ${slot.n} in ${slot.side.dir}`);
+    say(`${jobs.length} runs over ${slots.length} slots, in this order: ${jobs.map(job => `${job.edition}:${job.route}`).join(' ')}`);
+    for (const slot of slots) {
+        const busy = (await busyPorts(slot.machine)).has(mapPort(slot));
+        say(`  ${slot.machine.name} ${slot.edition} ${slot.n} in ${slot.side.dir}${busy ? ' (busy with another round)' : ''}`);
+    }
     process.exit(0);
 }
 
 // Copy the code to every checkout that will be used.
-if (!flag('no-sync')) {
+if (!flagged) {
     const used = new Map();
     for (const slot of slots) used.set(`${slot.machine.name}\n${slot.side.dir}`, [slot.machine, slot.side.dir]);
     const results = await Promise.all([...used.values()].map(async ([machine, dir]) => [machine.name, dir, await sync(machine, dir)]));
     for (const [machineName, dir, result] of results) {
         if (result.code !== 0) throw new Error(`Copying the code to ${machineName}:${dir} failed: ${result.out.trim()}`);
     }
-    say(`Code copied to ${results.length} checkouts`);
+    say(`Code copied to ${CODE} in ${results.length} checkouts`);
 }
 
 // Hand out the runs. A slot takes the next run of its edition; a machine starts no two runs within its stagger.
@@ -163,22 +238,37 @@ const queue = [...jobs];
 const save = () => writeFileSync(out, JSON.stringify({ name, contender, jobs: option('jobs', ''), trips: results }, null, 1));
 say(`${jobs.length} runs over ${slots.length} slots; results in ${out}`);
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const waiting = new Set();
 async function work(slot) {
     for (;;) {
-        const index = queue.findIndex(job => job.edition === slot.edition);
-        if (index < 0) return;
-        const [job] = queue.splice(index, 1);
-        const stagger = (slot.machine.stagger ?? (slot.edition === 'java' ? 30 : 10)) * 1000;
-        for (;;) {
-            const wait = (lastStart.get(slot.machine.name) ?? 0) + stagger - Date.now();
-            if (wait <= 0) break;
-            await new Promise(resolve => setTimeout(resolve, wait));
+        if (!queue.some(job => job.edition === slot.edition)) return;
+        // Free: no other round from here holds it, and nothing runs on its ports on its machine.
+        if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
+        if ((await busyPorts(slot.machine)).has(mapPort(slot))) { unlock(slot); waiting.add(slot); await sleep(20000); continue; }
+        if (waiting.delete(slot)) say(`${slot.machine.name}/${slot.edition}${slot.n} is free now`);
+        try {
+            const index = queue.findIndex(job => job.edition === slot.edition);
+            if (index < 0) return;
+            const [job] = queue.splice(index, 1);
+            const stagger = (slot.machine.stagger ?? (slot.edition === 'java' ? 30 : 10)) * 1000;
+            for (;;) {
+                const wait = (lastStart.get(slot.machine.name) ?? 0) + stagger - Date.now();
+                if (wait <= 0) break;
+                await sleep(wait);
+            }
+            lastStart.set(slot.machine.name, Date.now());
+            busyCache.delete(slot.machine.name); // the run is about to show there
+            results.push(...await run(job, slot));
+            save();
+        } finally {
+            unlock(slot);
         }
-        lastStart.set(slot.machine.name, Date.now());
-        results.push(...await run(job, slot));
-        save();
     }
 }
+const releaseAll = () => { for (const slot of slots) { try { if (readFileSync(path.join(lockOf(slot), 'pid'), 'utf8') === String(process.pid)) unlock(slot); } catch { /* not ours */ } } };
+process.on('SIGINT', () => { releaseAll(); process.exit(130); });
+process.on('SIGTERM', () => { releaseAll(); process.exit(143); });
 await Promise.all(slots.map(work));
 
 // The table: each edition's routes, there and back, then what went wrong.
