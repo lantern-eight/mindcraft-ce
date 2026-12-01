@@ -114,6 +114,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot climbing a stair it was digging looked down at the ground ahead, as it does on any walk,
   and never saw the rock over the next step: it jumped into it again and again. On a step up it now looks level,
   as a player looks up a stair.
+- A bot digging its way could be sent, once a dig was done, to a spot up inside the rock, and stand there until the
+  walk gave up: while the dig went on, the pathfinder moved the step being dug a block higher each time it updated
+  a route it was still searching. And it stopped and planned its route again after every block it dug. The pinned
+  pathfinder now leaves the step where it is until its block is gone, and doesn't plan again for its own digs.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
