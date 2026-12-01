@@ -23,6 +23,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot could walk into a wall for the rest of a trip, or drown at the bottom of a pond, after placing a block:
+  the pathfinder walks back to the middle of its cell after placing from the edge, and a bot that had slipped
+  off could never get there. No new goal was planned meanwhile, and nothing gave up. The pinned pathfinder now
+  drops that walk back when its path is reset, and gives it up as stuck like any other step.
 - On Bedrock, a bot dug under a layer of snow again and again for minutes: there snow falls into a hole dug under
   it, as sand does. With fair play on, routes no longer dig under a block that would fall in: snow on Bedrock,
   and on both editions red sand, concrete powder, anvils and the dragon egg, which the pathfinder didn't know

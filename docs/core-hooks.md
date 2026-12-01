@@ -88,7 +88,8 @@ Libraries that `package.json` takes from a commit on GitHub instead of an npm re
 newer game version is not released yet. Each goes back to the npm release as soon as one has the change.
 Fixes of this fork's own in these libraries are offered upstream too; [upstream.md](upstream.md) lists them.
 
-All are forks under `lantern-eight`, on a branch named `pc26_3-combined`, pinned by commit. Each fork branch
+All are forks under `lantern-eight`, on a branch named `pc26_3-combined` (the pathfinder's is `release-2.4.5-fixes`),
+pinned by commit. Each fork branch
 holds exactly the upstream work named below, so the commits stay reachable whatever happens to the branches
 they came from. `overrides` in `package.json` make every package in the tree use the same copy.
 
@@ -99,6 +100,7 @@ they came from. `overrides` in `package.json` make every package in the tree use
 | `prismarine-chunk` | `lantern-eight/prismarine-chunk` `a96fd70` | 26.2 and 26.3 chunk mapping and light masks. The head of PrismarineJS/prismarine-chunk#347 | A release maps 26.3 |
 | `prismarine-physics` | `lantern-eight/prismarine-physics` `e641ceb` | 26.3's liquid gravity. PrismarineJS/prismarine-physics#145 merged onto master | A release has #145 |
 | `minecraft-data` | `lantern-eight/node-minecraft-data` `5005468` | 26.3 game data. Release 3.119.0 with its data folder taken from `lantern-eight/minecraft-data` `420c48d`: PrismarineJS/minecraft-data#1345, merged with the 3.119.0 data, plus three fixes of this fork's: the shears speeds on 26.3's three new shears tags (1 for each, so shears cut wool stairs and slabs no faster than a hand; vanilla has 15, 5 and 2), the 26.2 and 26.3 entity attribute lists (the 1.21 list, so movement speed was read under the wrong name), and Bedrock's biome numbers from 1.21.60 (the table numbered biomes alphabetically, where a Bedrock chunk carries Bedrock's own numbers, so every biome was named wrong). The data is checked in as files, not a submodule, because npm installs a GitHub dependency from a tarball, which has no submodules | A minecraft-data release has 26.3 with all three fixes |
+| `mineflayer-pathfinder` | `lantern-eight/mineflayer-pathfinder` `783b57d` | Release 2.4.5 with one fix of this fork's, PrismarineJS/mineflayer-pathfinder#417: resetting the path drops the walk back to the middle of the cell after placing a block, and a walk back that gets nowhere is stuck like any other step. Without it a bot that slipped off the edge after placing walked toward that spot for good, with no goal and no new plan; a bot drowned this way at the bottom of a pond. It starts from the release, not from master, because Mindcraft-CE's patch (`patches/mineflayer-pathfinder+2.4.5.patch`) is made for the release, and applies to it unchanged | A release has #417. Mindcraft-CE's patch is for 2.4.5 and may need redoing for it |
 
 The `bedrock` branch pins more libraries, for Bedrock Edition, and its copy of this file lists them here,
 under "For Bedrock Edition". `main` installs none of them.
@@ -133,7 +135,7 @@ These inherited files are also changed, with no effect on how the bot behaves:
 | File | Change |
 |---|---|
 | `README.md` | Rewritten for this fork. Mindcraft-CE's setup and configuration guide moved to `docs/setup.md` |
-| `package.json`, `package-lock.json` | A `version` field for this fork's own releases, and a `license` field naming both licenses. `mineflayer` and `minecraft-data` come from GitHub, and `overrides` pin `minecraft-protocol`, `prismarine-chunk` and `prismarine-physics` the same way, for Minecraft 26.3 (see [Dependencies Pinned to a Branch](#dependencies-pinned-to-a-branch)) |
+| `package.json`, `package-lock.json` | A `version` field for this fork's own releases, and a `license` field naming both licenses. `mineflayer` and `minecraft-data` come from GitHub, and `overrides` pin `minecraft-protocol`, `prismarine-chunk` and `prismarine-physics` the same way, for Minecraft 26.3; `mineflayer-pathfinder` comes from GitHub for a fix of this fork's (see [Dependencies Pinned to a Branch](#dependencies-pinned-to-a-branch)) |
 | `.gitignore` | Ignores `plans/`, the folder for private working notes |
 | `tests/live/vanilla_fixture.js` | Passes `-DbundlerRepoDir` from `tests/helpers/server_jar_cache.js`, so every throwaway server shares one folder for what the server jar unpacks on first start (`server_data/jar-cache`; `MC_TEST_JAR_CACHE` picks another, `off` turns it off). Also takes `properties`, lines that override its `server.properties`, so the perception timing bench can make a world of normal terrain from a fixed seed. And calls `pruneTestWorlds` from `tests/helpers/test_worlds.js` before making its folder, so the worlds of earlier runs don't pile up |
 | `settings.js` | `minecraft_version` is `26.3`, the game version this fork is tested on (Mindcraft-CE's is `1.21.6`) |
