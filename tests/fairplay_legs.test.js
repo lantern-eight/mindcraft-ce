@@ -111,9 +111,10 @@ test('the route is the same whatever the cells the bot has not seen hold', () =>
         assert.equal(fair[0].status, 'success');
         assert.deepEqual(fair[0].cells, fair[1].cells, `the same route through both banks (world memory ${memory ? 'on' : 'off'})`);
         assert.equal(fair[0].cost, fair[1].cost);
-        // And it digs only what it has seen: the face of the bank. What is behind that face it does not know.
+        // And it digs the face of the bank it can see, and the cells walled in behind it: no air was seen
+        // beside them, so a person takes them for more of the same ground. Past those it does not know.
         const dug = fair[1].path.flatMap(step => step.toBreak.map(p => `${p.x},${p.y},${p.z}`));
-        assert.deepEqual(dug.sort(), ['6,1,0', '6,2,0'], 'it plans to dig the two blocks it can see are in the way');
+        assert.deepEqual(dug.sort(), ['6,1,0', '6,2,0', '7,1,0', '7,2,0'], 'it plans to dig the face it can see is in the way, and what is walled in behind it');
     }
 });
 
@@ -302,6 +303,20 @@ test('a cell never seen under natural ground the bot has seen is taken for that 
     for (const [cell, move] of Object.entries(alongMoves)) assert.ok(move.dig > 0, `along to ${cell} digs`);
     // Under leaves (or anything built), which stand over open air, a cell never seen is still open ground.
     assert.equal(legs.believed(-10, 2, 0).unseen, true, 'under a roof of leaves');
+});
+
+test('a cell never seen, walled in by natural ground the bot has seen and by no air, is taken for that ground', () => {
+    // A bank of stone ahead, its face at x 6 seen from the bot. The cells just behind the face touch no air the
+    // bot looked through, only the face: rock a person takes to go on. Taken for open ground, a staircase dug up
+    // out of a cave was planned through rock no ray could reach, and the bot pushed against it until it gave up.
+    const { legs, lookAround } = setup(w => w.fill('stone', [6, 1, -3], [12, 3, 3]));
+    lookAround();
+    assert.equal(legs.believed(6, 1, 0).inferred, undefined, 'the face is seen');
+    const behind = legs.believed(7, 1, 0);
+    assert.equal(behind.name, 'stone', 'behind the face: more of the same');
+    assert.ok(behind.inferred, 'marked as a guess');
+    // Further in, nothing seen touches the cell: the bot knows nothing of it.
+    assert.equal(legs.believed(9, 1, 0).unseen, true, 'two cells in, still unknown');
 });
 
 test('a long trip through the unknown is searched straight at the goal, not all around', () => {

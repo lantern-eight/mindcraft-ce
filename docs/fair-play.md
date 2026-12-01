@@ -104,6 +104,7 @@ round lava that was still behind rock. With fair play on, it plans over what the
 | Seen to be empty, now or earlier | Air |
 | Never seen | **Open ground:** the bot may walk through it and may stand on it |
 | Never seen, under water the bot has seen | **Water.** A lake's surface hides its depth, and a person takes it for deep water, not for a floor just under the surface. So a way across swims at the surface, or goes round when that is quicker |
+| Never seen, walled in by natural ground the bot has seen, with no air seen beside it | **That ground.** Nothing could be seen past it: it is the rock behind a face the bot saw. Taken for open ground, a staircase dug up out of a cave went into rock the bot had no way to see until it had dug to it, and the bot pushed against it again and again. Air the bot looked across is seen, so a cell with open space beside it is not walled in. Like the row below, a guess for planning only |
 | Never seen, under natural ground the bot has seen | **That ground.** A person knows there is more earth under the earth they walk on; taken for open ground, it made a tunnel as cheap as a walk. Natural ground is stone, dirt, sand and the like: not leaves, wood, ice, snow or anything built, which stand over open space. It is a guess for planning ahead only: a step next to the bot, a jump and a drop need ground it has looked at, as the top of an overhang hides the drop under it |
 
 Open ground is the optimism a person walks with: "I have not been over that ridge, so I will assume I can
@@ -142,8 +143,9 @@ walk there, and look when I get to it."
   turned out not to be there, is planned again too, instead of leaving the bot standing at its end.
 - **What it has seen, it plans round from the first step.** A wall it met yesterday is walked round today,
   not walked up to.
-- **A wall is believed to be as thick as what the bot has seen of it.** Digging in can look cheaper than
-  it turns out to be, and lava behind a rock face is no reason not to dig until the bot has seen it.
+- **A wall is believed to go a block past what the bot has seen of it** (the table above): past that,
+  digging in can look cheaper than it turns out to be, and lava behind a rock face is no reason not to dig
+  until the bot has seen it.
 - **Only mobs the bot knows of** make a route cost more.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With

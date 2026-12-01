@@ -103,6 +103,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   meant it to land, or walk into rock it had planned through as open ground until the pathfinder gave up on it as
   stuck. The step the bot is taking is now checked against what it sees, like the steps after it, and the route
   planned again when it can't be walked.
+- With fair play on, a bot digging a staircase up out of a cave pushed against the same rock again and again: rock
+  with no open face can't be seen, and route planning took it for open ground. A cell never seen, walled in by
+  ground the bot saw and by no air it saw, is now taken for more of that ground.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

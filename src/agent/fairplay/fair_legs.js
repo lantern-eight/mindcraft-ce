@@ -249,6 +249,26 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const isEarth = block => block.boundingBox === 'block' && EARTH.test(edition?.javaNameOf?.(bot.registry, block.name) ?? block.name);
     // Ground made up for an unseen cell under ground the bot saw: a block like the one it saw, `inferred`.
     const earthCell = (x, y, z, like) => Object.assign(Object.create(Object.getPrototypeOf(like)), like, { position: new Vec3(x, y, z), inferred: true });
+    // A cell walled in by ground: never seen, with natural ground seen against it and no air seen against it.
+    // Air the bot looks through is noted as seen, so a cell with open space beside it, that the bot looked
+    // across, isn't walled in. One with none has nothing to see it through: it is in the rock behind a face
+    // the bot saw. A person digging a staircase up out of a cave knows the rock goes on past the faces they
+    // can see. Taken for open ground, the next step of the stair went through rock that no ray could reach
+    // until the bot had dug to it, so the route never learned of it: the bot pushed against the rock it was
+    // sent into until the pathfinder gave up as stuck, and was sent into it again. The block like the first
+    // ground seen beside it, or null.
+    const SIDES = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
+    function walledIn(x, y, z) {
+        let like = null;
+        for (const [dx, dy, dz] of SIDES) {
+            if (wasOpen(x + dx, y + dy, z + dz)) return null;
+            const beside = getPerception()?.believedAt(x + dx, y + dy, z + dz, sightRange);
+            if (!beside) continue;
+            if (!isEarth(beside)) return null; // air, water, leaves, a build: something a cell can be seen past
+            like ??= beside;
+        }
+        return like;
+    }
 
     /** The block the bot believes is at a cell. Never null: a cell it knows nothing of comes back marked `unseen`. */
     // A cell's number in the believed list, or -1 for one too far from where the list was started.
@@ -274,8 +294,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             block = emptyCell(x, y, z, false);
         } else {
             const cover = coverOver(x, y, z);
+            let walls;
             block = cover && water && isWater(cover) ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
+                : (walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
                 : emptyCell(x, y, z, true);
         }
         if (listed) cache.set(number, block);
