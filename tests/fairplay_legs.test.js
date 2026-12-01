@@ -698,6 +698,16 @@ test('a step that would hurt costs more: round a magma floor and a ripe berry pa
     assert.ok(onto['4,1,0'].cost > onto['3,1,1'].cost + 5, 'a step onto magma costs more than one on stone');
     assert.equal(planRoute(magma.bot, m, near(14, 1, 0, 0)).status, 'success', 'it still goes');
 
+    // A slantwise step that cuts the corner by a single bush costs more than the same step by grass: the body,
+    // wider than half a block, brushes it. A slantwise step clear of it costs the same as on open ground.
+    const corner = setup(w => w.set('sweet_berry_bush', 4, 1, 0, { age: 3 }));
+    corner.lookAround();
+    const plain = setup(() => {});
+    plain.lookAround();
+    const cost = (scene, from, to) => movesFrom(new pf.Movements(scene.bot), ...from)[to.join(',')]?.cost;
+    assert.ok(cost(corner, [3, 1, 0], [4, 1, 1]) >= cost(plain, [3, 1, 0], [4, 1, 1]) + 10, 'the corner by the bush is priced');
+    assert.equal(cost(corner, [3, 1, -1], [4, 1, -2]), cost(plain, [3, 1, -1], [4, 1, -2]), 'a step clear of it is not');
+
     // A sprout doesn't prick: a patch of them is walked through like grass.
     const sprouts = setup(w => { for (let x = 4; x <= 10; x++) for (let z = -2; z <= 2; z++) w.set('sweet_berry_bush', x, 1, z, { age: 0 }); });
     sprouts.lookAround();
