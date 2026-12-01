@@ -25,6 +25,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With world memory on, route planning took the rock over a tunnel for open air: memory counted every cell
+  above floor the bot had seen as looked through, however low its eye was, and routes dug up into gravel that
+  fell back in, eighty times on one trip. Memory now keeps the height of the eye that saw a cell empty, and
+  counts the air open only up to that eye over a floor seen from above, and down to it under a roof seen from
+  below. A cell seen from the side, as along a tunnel, opens nothing above or below it.
 - A bot sneaking at the rim of a ledge could be moved out over the drop and fall when its path was reset:
   twenty blocks in a cave. And a placement or dig that failed after its path had been reset reset the next
   path too, stopping the dig that path had begun, for minutes on a staircase out of a cave. The pinned

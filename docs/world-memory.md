@@ -333,7 +333,10 @@ entity of its own shape.
 
 **How it hooks in.** Perception takes world memory as its memory (its `memory` option), and the
 recorder does the looking around. Route planning asks perception in turn, so the pathfinder plans
-over remembered blocks, and over the air above ground the bot has looked down on (`seenOpen` in `cells.js`). Saved places are swapped in through a stand-in with the same
+over remembered blocks, and over the air the bot has looked through (`seenOpen` in `cells.js`): over ground it
+looked down on, up to the height its eye was at, and under a roof it looked up at, down to its eye. Only as
+far as the eye: in a tunnel the bot sees the floor and the roof from the height it stands at, and the rock
+over and under the tunnel is no more open for that. Saved places are swapped in through a stand-in with the same
 calls as the place bank. Travel has one line added: before it plans a walk, it asks a guide whether the
 bot knows a way, and the navigator is that guide. See [`core-hooks.md`](core-hooks.md).
 
