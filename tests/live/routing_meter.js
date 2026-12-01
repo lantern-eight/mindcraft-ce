@@ -436,7 +436,13 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     };
     bot.on('physicsTick', onTick);
     let lastHealth = bot.health ?? null;
-    const onHealth = () => { if (bot.health > 0) lastHealth = Math.round(bot.health * 10) / 10; };
+    // Health lost on the way, from every drop the server reports: falls, drowning, and at night the mobs.
+    let damageTaken = 0, healthBefore = bot.health ?? null;
+    const onHealth = () => {
+        if (healthBefore !== null && bot.health < healthBefore) damageTaken += healthBefore - bot.health;
+        healthBefore = bot.health;
+        if (bot.health > 0) lastHealth = Math.round(bot.health * 10) / 10;
+    };
     bot.on('health', onHealth);
     bot.on('messagestr', onMessage);
     const placeBlock = bot.placeBlock;
@@ -509,7 +515,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
-        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
+        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, track,
     };
 }

@@ -3,7 +3,7 @@
 // four ways, on a real Bedrock Dedicated Server. No model calls, free to run. It records; it doesn't pass or fail.
 //   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." BEDROCK_TEST_RESET="..." \
 //     node tests/live/bedrock_routing_head_to_head.js --contender=ours [--routes=dry,lake] [--runs=2] [--map-port=8260]
-//     [--view=all] [--kit=dirt] [--out=file.json]
+//     [--view=all] [--kit=dirt] [--night] [--out=file.json]
 // bedrock_fixture.js explains the first three variables; docs/bedrock.md shows a throwaway server to point them
 // at. It runs on the bedrock branch's libraries. The two contenders that use Mindcraft-CE's map need the map
 // program as on Java (MC_TEST_CARTOGRAPHY) and Mindcraft-CE's client (tests/helpers/cartography_client.js).
@@ -14,6 +14,8 @@
 // server again: it is run before each trip, as each Java trip starts on a fresh copy of its land. Without it
 // every trip plays on what the trips before it dug and placed, and the results say so. A Bedrock server makes
 // its land as players come near, so unlike on Java the land is made as the bot goes.
+//
+// --night is as on Java: the trip starts at midnight on normal difficulty.
 //
 // NEVER a world you care about: the bot digs and places on the way, and the world is thrown away each trip.
 import { once } from 'node:events';
@@ -38,6 +40,7 @@ const RUNS = Number(option('runs', 2));
 const KIT = option('kit', 'none');
 const KITS = { none: [], dirt: [['dirt', 32]] };
 if (!KITS[KIT]) throw new Error(`--kit= one of ${Object.keys(KITS).join(', ')}`);
+const NIGHT = process.argv.includes('--night');
 const wanted = option('routes', null)?.split(',');
 const routes = ROUTES.filter(route => !wanted || wanted.includes(route.name));
 const out = path.resolve(option('out', `server_data/bedrock-routing-h2h-${contender}-${Date.now()}.json`));
@@ -55,7 +58,7 @@ const trips = [];
 const record = trip => {
     trips.push(trip);
     console.log(JSON.stringify(trip));
-    writeFileSync(out, JSON.stringify({ edition: 'bedrock', contender, kit: KIT, view: LIVE_VIEW, version: server.version, seed: SEED, freshWorld: Boolean(reset), client: client?.refs ?? null, trips }, null, 1));
+    writeFileSync(out, JSON.stringify({ edition: 'bedrock', contender, kit: KIT, night: NIGHT, view: LIVE_VIEW, version: server.version, seed: SEED, freshWorld: Boolean(reset), client: client?.refs ?? null, trips }, null, 1));
 };
 
 for (let run = 1; run <= RUNS; run++) {
@@ -124,11 +127,13 @@ async function runRoute(route, run) {
         await cmd('gamerule falldamage false', 100);
         await tourAndPlace({ bot, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 ${NAME}` });
         await cmd('gamerule falldamage true', 100);
+        // The night falls once the bot is at the start: the tour, which isn't part of the trip, is made by day.
+        if (NIGHT) for (const line of ['difficulty normal', 'time set midnight']) await cmd(line, 100);
 
         const leg = async (name, to) => {
             await contest.mapCaughtUp();
             const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to, deadlineMs: deadlineFor(route) });
-            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, kit: KIT, ...trip, feed: contest.feedStats(),
+            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, kit: KIT, night: NIGHT, ...trip, feed: contest.feedStats(),
                 ...(contender === 'together' ? { mapHandBacks: contest.takeHandBacks() } : {}) };
             record(result);
             return result;

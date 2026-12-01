@@ -2,7 +2,7 @@
 // The routing head-to-head: long trips over natural land, walked four ways, and measured. No model calls,
 // free to run. A yardstick for travel, like the fight arena: it records, it doesn't pass or fail.
 //   node tests/live/routing_head_to_head.js --contender=ours [--routes=dry,lake] [--runs=2] [--port=55960]
-//        [--map-port=8260] [--view=all] [--kit=dirt] [--out=file.json]
+//        [--map-port=8260] [--view=all] [--kit=dirt] [--night] [--out=file.json]
 // Needs Node 22, Java 25 and a server jar (MC_TEST_JAVA, MC_TEST_SERVER_JAR). The two contenders that use
 // Mindcraft-CE's map also need a checkout of the map program (MC_TEST_CARTOGRAPHY, see
 // tests/helpers/cartography_service.js) and Mindcraft-CE's client fetched (tests/helpers/cartography_client.js).
@@ -19,7 +19,9 @@
 // A trip is asked for the way a player would ask a bot to keep going: the travel is started, and whenever it
 // comes back short of the target it is started again from where the bot is, until it is within 5 blocks or
 // the time is up. Each run walks there and, if it arrived, back. The modes run as in a real bot (unstuck,
-// self-preservation...), in a peaceful world.
+// self-preservation...), in a peaceful world by day; with --night, at midnight on normal difficulty, where
+// monsters spawn in the dark and come for the bot. The trip records deaths and the health lost on the way, and its
+// time beside a daytime one's is the time the night cost.
 import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -44,6 +46,7 @@ const RUNS = Number(option('runs', 2));
 const KIT = option('kit', 'none');
 const KITS = { none: [], dirt: [['dirt', 32]] };
 if (!KITS[KIT]) throw new Error(`--kit= one of ${Object.keys(KITS).join(', ')}`);
+const NIGHT = process.argv.includes('--night');
 // The routes are in the land of one game version; another version makes other land.
 if (GAME_VERSION !== '26.3') throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
 const wanted = option('routes', null)?.split(',');
@@ -57,7 +60,7 @@ const usesMap = contender === 'theirs' || contender === 'together';
 const worldFolder = await seededLand({ seed: SEED, report: line => console.log(JSON.stringify({ makingLand: line })) });
 const client = usesMap ? cartographyClient() : null;
 const trips = [];
-const record = trip => { trips.push(trip); console.log(JSON.stringify(trip)); writeFileSync(out, JSON.stringify({ edition: 'java', contender, kit: KIT, view: LIVE_VIEW, gameVersion: GAME_VERSION, seed: SEED, client: client?.refs ?? null, trips }, null, 1)); };
+const record = trip => { trips.push(trip); console.log(JSON.stringify(trip)); writeFileSync(out, JSON.stringify({ edition: 'java', contender, kit: KIT, night: NIGHT, view: LIVE_VIEW, gameVersion: GAME_VERSION, seed: SEED, client: client?.refs ?? null, trips }, null, 1)); };
 
 for (let run = 1; run <= RUNS; run++) {
     for (const route of routes) {
@@ -103,10 +106,12 @@ async function runRoute(route, run) {
         await cmd('weather clear 1000000');
         for (const rule of ['doDaylightCycle false', 'advance_time false']) await cmd(`gamerule ${rule}`);
         await tourAndPlace({ bot, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 false ${NAME}` });
+        // The night falls once the bot is at the start: the tour, which isn't part of the trip, is made by day.
+        if (NIGHT) for (const line of ['difficulty normal', 'time set midnight']) await cmd(line);
 
         const leg = async (name, to) => {
             const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to, deadlineMs: deadlineFor(route) });
-            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, kit: KIT, ...trip, feed: contest.feedStats(),
+            const result = { contender, view: fair ? LIVE_VIEW : null, route: route.name, run, leg: name, kit: KIT, night: NIGHT, ...trip, feed: contest.feedStats(),
                 ...(contender === 'together' ? { mapHandBacks: contest.takeHandBacks() } : {}) };
             record(result);
             return result;

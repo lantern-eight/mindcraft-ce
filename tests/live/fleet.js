@@ -2,7 +2,7 @@
 // Runs the routing head-to-head across several machines at once, and gathers the results into one table.
 // No model calls, free to run.
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
-//        [--kit=dirt] [--view=all] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
+//        [--kit=dirt] [--view=all] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
 //
 // Each job is an edition, a route and how many runs of it. Every run is a job of its own (one run of
 // routing_head_to_head.js or bedrock_routing_head_to_head.js, there and back), handed to the next free slot of
@@ -34,6 +34,7 @@ const contender = option('contender', 'ours');
 if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONTENDERS.join(', ')}`);
 const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`);
 const passOn = ['kit', 'view'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
+if (flag('night')) passOn.push('--night');
 const only = option('only', null)?.split(',');
 const config = JSON.parse(readFileSync(path.resolve(option('machines', 'fleet.json')), 'utf8'));
 const machines = config.machines.filter(machine => !only || only.includes(machine.name));
