@@ -106,7 +106,7 @@ round lava that was still behind rock. With fair play on, it plans over what the
 | Never seen | **Open ground:** the bot may walk through it and may stand on it |
 | Never seen, under water the bot has seen | **Water.** A lake's surface hides its depth, and a person takes it for deep water, not for a floor just under the surface. So a way across swims at the surface, or goes round when that is quicker |
 | Never seen, walled in by natural ground the bot has seen, with no air seen beside it | **That ground.** Nothing could be seen past it: it is the rock behind a face the bot saw. Taken for open ground, a staircase dug up out of a cave went into rock the bot had no way to see until it had dug to it, and the bot pushed against it again and again. Air the bot looked across is seen, so a cell with open space beside it is not walled in. Like the row below, a guess for planning only |
-| Never seen, under natural ground the bot has seen | **That ground.** A person knows there is more earth under the earth they walk on; taken for open ground, it made a tunnel as cheap as a walk. Natural ground is stone, dirt, sand and the like: not leaves, wood, ice, snow or anything built, which stand over open space. It is a guess for planning ahead only: a step next to the bot, a jump and a drop need ground it has looked at, as the top of an overhang hides the drop under it |
+| Never seen, under natural ground the bot has seen | **That ground.** A person knows there is more earth under the earth they walk on; taken for open ground, it made a tunnel as cheap as a walk. Natural ground is stone, dirt, sand and the like, and the packed and blue ice of an iceberg: not leaves, wood, lake ice, snow or anything built, which stand over open space or water. It is a guess for planning ahead only: a step next to the bot, a jump and a drop need ground it has looked at, as the top of an overhang hides the drop under it |
 
 Open ground is the optimism a person walks with: "I have not been over that ridge, so I will assume I can
 walk there, and look when I get to it."
@@ -158,6 +158,8 @@ walk there, and look when I get to it."
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With
   no other way down, it drops.
+- **Swimming under a roof costs more,** about eight blocks of walking a step: under ice, with water over its
+  head and no air to come up for, a player swims a block or two, not across a frozen lake.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still

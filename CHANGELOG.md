@@ -122,6 +122,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   twelve minutes: it had seen the air beside its feet but not the ground two or three blocks under it, which a
   drop needs seen, and it didn't look, as it looked only at the ground level with its feet. Before a walk it now
   looks down the drops beside it, at the ground it hasn't seen.
+- With fair play on, a bot swam in under the ice of a frozen lake and drowned against it, and bots wandered for
+  minutes in the pockets of water inside icebergs. Each step swimming under a roof now costs about eight blocks
+  of walking, so a route keeps where there is air, and the inside of an iceberg the bot hasn't seen is taken for
+  more ice, as rock is.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

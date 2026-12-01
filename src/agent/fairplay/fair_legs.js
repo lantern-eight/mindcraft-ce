@@ -77,6 +77,9 @@ const POWDER_PRICE = 3;
 // where the walk may dig (they break at a touch), for this much on top.
 const HURT_PRICE = 10;
 const CLEAR_PRICE = 3;
+// Each step swimming under a roof (water over the head, and something solid over that) costs this much on top:
+// with no air to come up for, a player swims under a block or two of ice, not across a frozen lake.
+const ROOFED_WATER_PRICE = 8;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -273,9 +276,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return cover.at - y <= COVER_DEPTH ? cover.block : null;
     }
     // Natural ground, by its Java name (the edition seam's `javaNameOf`): what a person takes to go on down
-    // under the ground they see. Not leaves, wood, ice, snow or anything built, which stand over open space.
-    const EARTH = /^(stone|granite|diorite|andesite|deepslate|tuff|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|[a-z_]+_terracotta|moss_block|netherrack|end_stone|blackstone|basalt|smooth_basalt|bedrock|[a-z_]*_ore)$/;
-    const isEarth = block => block.boundingBox === 'block' && EARTH.test(edition?.javaNameOf?.(bot.registry, block.name) ?? block.name);
+    // under the ground they see. Not leaves, wood, snow or anything built, which stand over open space. The
+    // packed and blue ice of an iceberg is a mass of ice, like rock: taken for open space, the inside of an
+    // iceberg the bot hadn't seen was a way through, and bots wandered for minutes in the pockets of water
+    // between its blocks.
+    const EARTH = /^(stone|granite|diorite|andesite|deepslate|tuff|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|[a-z_]+_terracotta|moss_block|netherrack|end_stone|blackstone|basalt|smooth_basalt|bedrock|[a-z_]*_ore|packed_ice|blue_ice)$/;
+    const javaName = block => edition?.javaNameOf?.(bot.registry, block.name) ?? block.name;
+    const isEarth = block => block.boundingBox === 'block' && EARTH.test(javaName(block));
     // Ground made up for an unseen cell under ground the bot saw: a block like the one it saw, `inferred`.
     const earthCell = (x, y, z, like) => Object.assign(Object.create(Object.getPrototypeOf(like)), like, { position: new Vec3(x, y, z), inferred: true });
     // A cell walled in by ground: never seen, with natural ground seen against it and no air seen against it.
@@ -599,6 +606,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      * left alone), a step onto dark ground, a step through powder snow or into something that hurts, and a
      * running jump across a gap.
      */
+    // Is a cell under water and under a roof: water at the feet and the head, and something solid over the head?
+    // A bot that swam in under the ice of a frozen lake rose against it, found no way on from there, and drowned.
+    function roofedWater(movements, cell) {
+        return movements.getBlock(cell, 0, 0, 0).liquid && movements.getBlock(cell, 0, 1, 0).liquid
+            && movements.getBlock(cell, 0, 2, 0).physical;
+    }
+
     function priceSteps(movements, node, neighbors) {
         if (darkCacheFor !== freshUntil) { darkCache.clear(); darkCacheFor = freshUntil; }
         for (const move of neighbors) {
@@ -606,6 +620,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
+            if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
             let dark = number < 0 ? undefined : darkCache.get(number);
             if (dark === undefined) {

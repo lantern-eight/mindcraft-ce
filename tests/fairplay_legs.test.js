@@ -205,7 +205,7 @@ test('a jump across a gap lands only on ground the bot has seen, however far ahe
     assert.deepEqual(kept(stone, [move(22, 2, 0), move(23, 2, 0)]), [], 'no jump up across a gap');
     // And a jump costs more than the pathfinder's one block's walk, so it is taken only where it saves a way round.
     const jump = { ...move(23, 1, 0), cost: 1 }, walk = { ...move(21, 1, 0), cost: 1 };
-    legs.priceSteps({ canDig: true }, node, [jump, walk]);
+    legs.priceSteps({ ...movements(stone), canDig: true }, node, [jump, walk]);
     assert.ok(jump.cost >= walk.cost + 2, `a jump costs more (${jump.cost} against ${walk.cost})`);
     assert.deepEqual(kept(unseen, [move(21, 1, 0)]), ['21,1,0'], 'a plain step far ahead onto open ground stays');
     // Nor across a gap with no floor seen close under it: a jump can fall short. Here the gap at x 21 and 22
@@ -278,6 +278,30 @@ test('a cell never seen under water the bot has seen is taken for water, not for
     const dry = setup();
     dry.lookAround();
     assert.equal(dry.legs.believed(10, -6, 0).name, 'stone');
+});
+
+test('a cell never seen inside an iceberg is taken for more ice, and swimming under ice costs more', () => {
+    // An iceberg of packed ice standing on the floor. Taken for open space, the inside of one was a way through,
+    // and bots wandered for minutes in the pockets of water between its blocks.
+    const berg = setup(w => w.fill('packed_ice', [8, 1, 6], [14, 6, 12]));
+    berg.lookAround();
+    const inside = berg.legs.believed(9, 3, 9); // just behind the face the bot sees
+    assert.equal(inside.name, 'packed_ice', 'inside the iceberg: more ice');
+    assert.ok(inside.inferred, 'marked as a guess');
+
+    // A pond three deep, frozen over in one world and open in the other. Under the ice there is no air to come up
+    // for: a bot swam in under a frozen lake, rose against the ice, and drowned there. A step under it costs more.
+    const pond = roof => {
+        const scene = setup(w => {
+            w.fill('stone', [-10, -3, -10], [10, -3, 10]);
+            w.fill('water', [-8, -2, -8], [8, 1, 8]);
+            w.fill(roof, [-8, 2, -8], [8, 2, 8]);
+        }, { position: [0.5, -2, 0.5] });
+        scene.lookAround();
+        return movesFrom(new pf.Movements(scene.bot), 0, 0, 0);
+    };
+    const frozen = pond('ice'), open = pond('air');
+    assert.ok(frozen['1,0,0'].cost >= open['1,0,0'].cost + 8, `under the ice ${frozen['1,0,0'].cost}, in open water ${open['1,0,0'].cost}`);
 });
 
 test('a cell never seen under natural ground the bot has seen is taken for that ground, not for open ground', () => {
