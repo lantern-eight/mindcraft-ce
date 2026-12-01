@@ -670,6 +670,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // walk that may dig found its only way out was straight down. So before a walk plans (travel calls this,
     // see travel_guide.js), if the ground of the first step toward the goal is not seen, the bot looks down
     // that way, at a player's turning speed, and the walk plans once it has looked.
+    //
+    // A step off a ledge needs its landing seen too, a few blocks down (the drop rules above), and the glance
+    // over level ground doesn't look there: the cell beside the feet is seen to be air, so nothing ahead seemed
+    // unseen, while the ground two or three blocks under it was never in view. Standing by a lake's bank with
+    // only drops for a way on, a bot had every one of them refused and planned no route, over and over, for
+    // twelve minutes. So a cell next to the bot with air underfoot has its column looked down too, as far as a
+    // drop goes, and the bot looks at the first cell of it it hasn't seen: the ways nearest the goal first, and
+    // each column once from where it stands, so a landing the lip of the ledge keeps out of view doesn't hold
+    // its eyes while there are others to look at.
     async function lookAhead(goal) {
         const p = bot.entity?.position;
         if (!goal || !p || typeof bot.look !== 'function' || !Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return false;
@@ -680,10 +689,48 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const ahead = Math.atan2(toward.z, toward.x);
         const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => believed(x + Math.round(Math.cos(ahead + turn)), y - 1,
             z + Math.round(Math.sin(ahead + turn))).unseen);
-        if (!unseen) return false;
-        await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
-        changed = true; // what it sees now is news
+        if (unseen) {
+            await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
+            changed = true; // what it sees now is news
+            return true;
+        }
+        const landing = unseenLanding(x, y, z, ahead);
+        if (!landing) return false;
+        const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
+        const dx = landing.x + 0.5 - p.x, dz = landing.z + 0.5 - p.z;
+        await bot.look(Math.atan2(-dx, -dz), Math.atan2(landing.y + 1 - eye, Math.hypot(dx, dz)));
+        changed = true;
         return true;
+    }
+
+    // The columns looked down from where the bot stands, so each is looked at once from there.
+    let glanced = { at: '', columns: new Set() };
+    // The first cell not looked at under a drop beside the bot, standing in the cell (x, y, z), turning from
+    // the heading `ahead` (radians, as atan2(z, x)) the least first; null when there is none to look for.
+    function unseenLanding(x, y, z, ahead) {
+        const at = `${x},${y},${z}`;
+        if (glanced.at !== at) glanced = { at, columns: new Set() };
+        const fall = (bot.pathfinder?.movements?.maxDropDown ?? 4) + 1;
+        const solid = block => block.boundingBox === 'block' || isWater(block);
+        const turns = [0, 1, -1, 2, -2, 3, -3, 4].map(k => ahead + k * Math.PI / 4);
+        for (const heading of turns) {
+            const cx = x + Math.round(Math.cos(heading)), cz = z + Math.round(Math.sin(heading));
+            const column = `${cx},${cz}`;
+            if (glanced.columns.has(column)) continue;
+            // Room to step into, and air underfoot there: a drop, not a step on level ground or a wall.
+            if (solid(believed(cx, y, cz)) || solid(believed(cx, y + 1, cz))) continue;
+            const under = believed(cx, y - 1, cz);
+            if (!lookedAt(under) || solid(under)) continue;
+            for (let down = 2; down <= fall; down++) {
+                const block = believed(cx, y - down, cz);
+                if (!lookedAt(block)) {
+                    glanced.columns.add(column);
+                    return { x: cx, y: y - down, z: cz };
+                }
+                if (solid(block)) break;
+            }
+        }
+        return null;
     }
     const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);

@@ -125,7 +125,11 @@ walk there, and look when I get to it."
   block across a gap, which the bot misses often, and every jump costs a couple of blocks' walk more than the
   pathfinder's price (one block, whatever the jump's length), so a jump is made only where it saves a way round. Before it sets off on
   a walk it looks down at the ground of its first steps, if it hasn't seen it: a bot standing with its eyes on
-  the horizon can't see the ground at its feet, and could otherwise take no first step at all.
+  the horizon can't see the ground at its feet, and could otherwise take no first step at all. At the edge of
+  a ledge it looks down the drops beside it too, as far as a drop goes, at the first cell of each it hasn't
+  seen, the ways toward the goal first: the air beside its feet can be seen while the ground a few blocks
+  under it never was. It looks down each one once from where it stands, since the lip of the ledge can keep a
+  landing out of view.
 - **It jumps from high up only into a pool it can see is deep.** The pathfinder lets a route drop any
   height into water. Fair legs keep a drop longer than the pathfinder's usual four blocks only when it
   lands in still water (a source, not a stream running or falling down a wall) with more water seen under

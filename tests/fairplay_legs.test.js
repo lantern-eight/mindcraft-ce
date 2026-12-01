@@ -809,6 +809,51 @@ test('a bot that has not seen the ground at its feet looks down toward the goal 
     assert.equal(bot.entity.pitch, 0);
 });
 
+test('a bot at the edge of a ledge looks down at the ground under the drops beside it before it sets off', async () => {
+    // A short walled path out to the edge of a ledge, its walls going on down into a pit two blocks deep past
+    // it, and the goal across the pit's floor: the only way on is the drop straight ahead. The bot came up the path looking ahead and a little down, and saw the air over the pit from
+    // back there, but not the pit's floor near the edge, which the lip hid; at the edge its eyes are level. The
+    // drop rules need that floor seen before a step drops onto it.
+    const ledge = w => {
+        w.fill('air', [1, 0, -64], [64, 0, 64]);
+        w.fill('stone', [1, -2, -64], [64, -2, 64]);
+        w.fill('stone', [-4, -1, -1], [1, 2, -1]);
+        w.fill('stone', [-4, -1, 1], [1, 2, 1]);
+        w.fill('stone', [-4, 1, 0], [-4, 2, 0]);
+    };
+    const { bot, legs, lookAround, standAt } = setup(ledge,
+        { position: [-1.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = -0.6;
+    lookAround();
+    legs.believed(1, 0, 0); // the routes it planned walking up read the cell, and the air there is kept
+    standAt(0.5, 1, 0.5);
+    bot.entity.pitch = 0;
+    lookAround();
+    assert.ok(!legs.believed(1, 0, 0).unseen, 'the air beside its feet is seen');
+    assert.equal(legs.believed(1, -2, 0).unseen, true, 'the floor under it is not');
+    const movements = new pf.Movements(bot);
+    movements.canDig = false;
+    const goal = near(12, -1, 0, 0);
+    assert.equal(planRoute(bot, movements, goal).status, 'noPath', 'every way on is a drop onto unseen ground');
+
+    // Before the walk plans, it looks down into the pit, toward the goal first, and then the drops have seen
+    // ground to land on.
+    let looks = 0, steepest = 0;
+    while (legs.believed(1, -2, 0).unseen && looks < 4 && await legs.lookAhead(goal)) {
+        looks++;
+        steepest = Math.min(steepest, bot.entity.pitch);
+        lookAround();
+    }
+    assert.ok(!legs.believed(1, -2, 0).unseen, 'and now it has seen the floor of the pit');
+    assert.ok(looks <= 2 && steepest < -0.9, `it looked steeply down, at once (${looks} looks, pitch ${steepest.toFixed(2)})`);
+    assert.equal(planRoute(bot, movements, goal).status, 'success');
+
+    // It looks down each column once from where it stands: with the ones beside it seen too, it has done.
+    looks = 0;
+    while (await legs.lookAhead(goal)) { lookAround(); if (++looks > 8) break; }
+    assert.ok(looks <= 8, 'it stops looking');
+});
+
 test('a step the bot got stuck on, or could not place or dig for, three times is left out of its routes for a while', () => {
     // The pathfinder gives a step 3.5 s and plans again; a running jump its walking works out it would miss is
     // planned first every time, and the bot stood at one for a whole trip.

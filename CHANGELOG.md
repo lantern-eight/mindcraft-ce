@@ -118,6 +118,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   walk gave up: while the dig went on, the pathfinder moved the step being dug a block higher each time it updated
   a route it was still searching. And it stopped and planned its route again after every block it dug. The pinned
   pathfinder now leaves the step where it is until its block is gone, and doesn't plan again for its own digs.
+- With fair play on, a bot at the edge of a ledge, with only drops for a way on, stood planning no route for
+  twelve minutes: it had seen the air beside its feet but not the ground two or three blocks under it, which a
+  drop needs seen, and it didn't look, as it looked only at the ground level with its feet. Before a walk it now
+  looks down the drops beside it, at the ground it hasn't seen.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
