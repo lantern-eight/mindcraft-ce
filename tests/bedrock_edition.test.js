@@ -329,6 +329,18 @@ test('on Bedrock, a snow layer falls when nothing holds it up, as sand and grave
     assert.equal(bedrockEdition.fallsUnheld(null), null);
 });
 
+test('a block that hurts on Bedrock, under its own names and states: growth, magma, extinguished', () => {
+    const block = (name, props = {}) => ({ name, getProperties: () => props });
+    assert.equal(bedrockEdition.hurtsAt(block('sweet_berry_bush', { growth: 0 })), false, 'a sprout doesn\'t prick');
+    assert.equal(bedrockEdition.hurtsAt(block('sweet_berry_bush', { growth: 7 })), 'touch');
+    assert.equal(bedrockEdition.hurtsAt(block('wither_rose')), 'touch');
+    assert.equal(bedrockEdition.hurtsAt(block('magma')), 'stand');
+    assert.equal(bedrockEdition.hurtsAt(block('campfire', { extinguished: 0 })), 'stand');
+    assert.equal(bedrockEdition.hurtsAt(block('soul_campfire', { extinguished: 1 })), false, 'a campfire put out');
+    for (const name of ['grass_block', 'cactus', 'lava', 'magma_block']) assert.equal(bedrockEdition.hurtsAt(block(name)), false, name);
+    assert.equal(bedrockEdition.hurtsAt(null), null);
+});
+
 test('a melee hit on Bedrock: swords hit harder than axes, and every swing counts after the mob\'s half second', () => {
     assert.deepEqual(bedrockEdition.meleeOf('iron_sword'), { damage: 7, rechargeMs: 500 });
     assert.deepEqual(bedrockEdition.meleeOf('iron_axe'), { damage: 6, rechargeMs: 500 });

@@ -70,6 +70,13 @@ const DARK_PRICE = 1.5;
 // out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
 // holds, or on bare ground, up to a few times as long is taken instead.
 const POWDER_PRICE = 3;
+// A step that would hurt: into a ripe berry bush or a wither rose, or onto magma or a lit campfire (the edition
+// seam's `hurtsAt`). The pathfinder takes them all for harmless, and walked the bot through a berry patch and
+// across a magma floor beside open ground. A player goes round, and crosses only where there is no other way:
+// a hurtful step costs as much as this many blocks of walking. A bush or a rose in the way is broken instead
+// where the walk may dig (they break at a touch), for this much on top.
+const HURT_PRICE = 10;
+const CLEAR_PRICE = 3;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -506,13 +513,36 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     /**
+     * Blocks the bot has seen that would hurt it on a step: in the cells its body goes through (a berry bush, a
+     * wither rose), broken out of the way where the walk may dig and priced either way, and the ground it
+     * lands on (magma, a lit campfire), priced.
+     */
+    function priceHurt(movements, node, move) {
+        if (!edition?.hurtsAt) return;
+        for (const [x, y, z] of [[move.x, move.y, move.z], [move.x, move.y + 1, move.z]]) {
+            const block = believed(x, y, z);
+            if (block.unseen || edition.hurtsAt(block) !== 'touch') continue;
+            if (movements.canDig && block.diggable !== false) {
+                move.cost += CLEAR_PRICE;
+                if (!move.toBreak.some(b => b.x === x && b.y === y && b.z === z)) move.toBreak.push(new Vec3(x, y, z));
+            } else {
+                move.cost += HURT_PRICE;
+            }
+        }
+        const ground = believed(move.x, move.y - 1, move.z);
+        if (!ground.unseen && edition.hurtsAt(ground) === 'stand') move.cost += HURT_PRICE;
+    }
+
+    /**
      * Adds the prices to the steps from a cell: a drop of two blocks or more (straight down is digging, and
-     * left alone), a step onto dark ground, a step through powder snow, and a running jump across a gap.
+     * left alone), a step onto dark ground, a step through powder snow or into something that hurts, and a
+     * running jump across a gap.
      */
     function priceSteps(movements, node, neighbors) {
         if (darkCacheFor !== freshUntil) { darkCache.clear(); darkCacheFor = freshUntil; }
         for (const move of neighbors) {
             digPowder(movements, node, move);
+            priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
             const number = cellNumber(move.x, move.y, move.z);

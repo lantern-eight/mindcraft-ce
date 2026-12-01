@@ -163,6 +163,13 @@ walk there, and look when I get to it."
   by hand), and each block of it costs about three blocks of walking on top, so a way round on ground that
   holds is taken when there is one. A bot that has sunk in digs its own way out; a walk that may not dig
   wades, and pays the price all the same.
+- **A step that would hurt costs more.** The pathfinder takes a ripe sweet berry bush and a wither rose for
+  air, and magma and a lit campfire for ground like any other, and walked the bot through a berry patch and
+  across a magma floor beside open ground. A step into one the bot has seen, or onto one, costs about ten
+  blocks of walking on top, so a way round is taken when there is one. A bush or a rose in the way, which
+  breaks at a touch, is broken where the walk may dig, for about three. The edition seam says which blocks
+  hurt (`hurtsAt`). Fire, lava and cobweb the pathfinder already keeps out of; cactus is solid, and no route
+  walks into it.
 - **A block is placed only against something solid.** The game puts a placed block on the face clicked,
   unless the block clicked is one a placed block replaces, such as a thin layer of snow or grass: then it
   goes into that block's own cell. Nothing can be placed against air or water. The pathfinder checks

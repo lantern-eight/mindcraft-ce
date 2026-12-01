@@ -418,6 +418,19 @@ test('on Java, sand, gravel, concrete powder, anvils and the dragon egg fall whe
     assert.equal(javaEdition.fallsUnheld(null), null);
 });
 
+test('a block that hurts on Java: ripe berry bushes and wither roses to walk into, magma and lit campfires to stand on', () => {
+    const block = (name, props = {}) => ({ name, getProperties: () => props });
+    assert.equal(javaEdition.hurtsAt(block('sweet_berry_bush', { age: 0 })), false, 'a sprout doesn\'t prick');
+    assert.equal(javaEdition.hurtsAt(block('sweet_berry_bush', { age: 3 })), 'touch');
+    assert.equal(javaEdition.hurtsAt(block('wither_rose')), 'touch');
+    assert.equal(javaEdition.hurtsAt(block('magma_block')), 'stand');
+    assert.equal(javaEdition.hurtsAt(block('campfire', { lit: true })), 'stand');
+    assert.equal(javaEdition.hurtsAt(block('soul_campfire', { lit: 'true' })), 'stand');
+    assert.equal(javaEdition.hurtsAt(block('campfire', { lit: false })), false, 'a campfire put out');
+    for (const name of ['grass_block', 'cactus', 'lava', 'fire', 'poppy']) assert.equal(javaEdition.hurtsAt(block(name)), false, name);
+    assert.equal(javaEdition.hurtsAt(null), null);
+});
+
 test('a melee hit on Java: each weapon\'s damage, and a recharge of a second over its attack speed', () => {
     assert.deepEqual(javaEdition.meleeOf('iron_sword'), { damage: 6, rechargeMs: 625 });
     assert.deepEqual(javaEdition.meleeOf('copper_sword'), { damage: 5, rechargeMs: 625 }, 'copper, which mineflayer-pvp\'s table lacks');

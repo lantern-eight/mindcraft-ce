@@ -31,6 +31,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   it, as sand does. With fair play on, routes no longer dig under a block that would fall in: snow on Bedrock,
   and on both editions red sand, concrete powder, anvils and the dragon egg, which the pathfinder didn't know
   fall.
+- With fair play on, the bot walked straight through ripe sweet berry bushes and across magma and lit campfires
+  with open ground beside them, losing health on each: the pathfinder takes them for harmless. A route now goes
+  round blocks that hurt, and breaks a berry bush or wither rose in its way when there is no way round.
 - With fair play on, routes built pillars against a thin layer of snow, and, when planned while the bot was in
   mid-jump, against the air under it. The game puts such a block somewhere else or nowhere, and on Bedrock the
   same step was planned again for minutes. A step that places a block now needs something solid to place it

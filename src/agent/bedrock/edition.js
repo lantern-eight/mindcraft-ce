@@ -654,6 +654,22 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * Whether a block hurts a player, and how (see Java's). Bedrock's names and states: a berry bush's
+     * `growth` (0 a sprout, which doesn't prick), the magma block's name `magma`, and a campfire that is
+     * `extinguished` rather than not `lit`.
+     */
+    hurtsAt(block) {
+        if (!block?.name) return null;
+        let props = {};
+        try { props = block.getProperties?.() ?? {}; } catch { /* a shape without properties: none known */ }
+        if (block.name === 'sweet_berry_bush') return Number(props.growth ?? 0) > 0 ? 'touch' : false;
+        if (block.name === 'wither_rose') return 'touch';
+        if (block.name === 'magma') return 'stand';
+        if (block.name === 'campfire' || block.name === 'soul_campfire') return props.extinguished === true || props.extinguished === 'true' || props.extinguished === 1 ? false : 'stand';
+        return false;
+    },
+
+    /**
      * What a melee hit with an item does. Bedrock has no attack meter: every swing does the item's full
      * damage however soon it follows the last. What limits a fight instead is the mob: once hurt, it can't
      * be hurt again for half a second, so a swing sooner than that does nothing. That half second is the

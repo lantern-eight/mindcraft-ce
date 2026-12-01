@@ -667,6 +667,43 @@ test('powder snow is dug through and costs more: a way round on firm ground is t
     assert.ok(wade.cost > 5);
 });
 
+test('a step that would hurt costs more: round a magma floor and a ripe berry patch, and walled in, bushes are broken', () => {
+    // A patch across the way to the goal, open ground round it: magma to stand on, or ripe berry bushes to walk into.
+    const patch = (kind, walled) => w => {
+        for (let x = 4; x <= 10; x++) for (let z = -2; z <= 2; z++) {
+            if (kind === 'magma') w.set('magma_block', x, 0, z);
+            else w.set('sweet_berry_bush', x, 1, z, { age: 3 });
+        }
+        if (walled) { w.fill('stone', [4, 1, -20], [10, 6, -3]); w.fill('stone', [4, 1, 3], [10, 6, 20]); }
+    };
+    const inPatch = cell => /^([4-9]|10),1,-?[0-2]$/.test(cell);
+    for (const kind of ['magma', 'bush']) {
+        const { bot, lookAround } = setup(patch(kind, false));
+        lookAround();
+        const route = planRoute(bot, new pf.Movements(bot), near(14, 1, 0, 0));
+        assert.equal(route.status, 'success');
+        assert.ok(!route.cells.some(inPatch), `${kind}: round the patch: ${route.cells.join(' ')}`);
+    }
+
+    // Walled in, the bushes are broken on the way, which costs a little; the magma is crossed, at a price.
+    const bushes = setup(patch('bush', true));
+    bushes.lookAround();
+    const step = movesFrom(new pf.Movements(bushes.bot), 3, 1, 0)['4,1,0'];
+    assert.equal(step.dig, 1, 'the bush in the way is broken');
+    assert.equal(planRoute(bushes.bot, new pf.Movements(bushes.bot), near(14, 1, 0, 0)).status, 'success', 'it still goes');
+    const magma = setup(patch('magma', true));
+    magma.lookAround();
+    const m = new pf.Movements(magma.bot);
+    const onto = movesFrom(m, 3, 1, 0);
+    assert.ok(onto['4,1,0'].cost > onto['3,1,1'].cost + 5, 'a step onto magma costs more than one on stone');
+    assert.equal(planRoute(magma.bot, m, near(14, 1, 0, 0)).status, 'success', 'it still goes');
+
+    // A sprout doesn't prick: a patch of them is walked through like grass.
+    const sprouts = setup(w => { for (let x = 4; x <= 10; x++) for (let z = -2; z <= 2; z++) w.set('sweet_berry_bush', x, 1, z, { age: 0 }); });
+    sprouts.lookAround();
+    assert.equal(movesFrom(new pf.Movements(sprouts.bot), 3, 1, 0)['4,1,0'].dig, 0);
+});
+
 test('a bot that has not seen the ground at its feet looks down toward the goal before it sets off, and can then go', async () => {
     // On flat ground, eyes on the horizon, through a player's screen: the ground right round its feet is out of view.
     const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });

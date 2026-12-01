@@ -643,6 +643,26 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Whether a block hurts a player, and how: 'touch' when walking into it does (a sweet berry bush once it
+     * has grown past a sprout, a wither rose), 'stand' when standing on it does (a magma block, a lit
+     * campfire of either kind), false when it does neither. Fire, lava and cactus are left out: the pathfinder
+     * already keeps out of the first two, and cactus is a solid block no route walks into.
+     *
+     * @param {object} block - a prismarine block
+     * @returns {'touch'|'stand'|false|null} null when there is no block
+     */
+    hurtsAt(block) {
+        if (!block?.name) return null;
+        let props = {};
+        try { props = block.getProperties?.() ?? {}; } catch { /* a shape without properties: none known */ }
+        if (block.name === 'sweet_berry_bush') return Number(props.age ?? 0) > 0 ? 'touch' : false;
+        if (block.name === 'wither_rose') return 'touch';
+        if (block.name === 'magma_block') return 'stand';
+        if (block.name === 'campfire' || block.name === 'soul_campfire') return props.lit === false || props.lit === 'false' ? false : 'stand';
+        return false;
+    },
+
+    /**
      * What a melee hit with an item does: its damage at full strength, and how long a swing takes to
      * recharge to full strength. On Java every swing (and every change of the item in hand) empties the
      * attack meter, which refills over 20 ticks divided by the item's attack speed; a swing before it is full
