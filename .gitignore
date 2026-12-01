@@ -34,3 +34,6 @@ src/agent/commands/tools/augments/
 
 # Private working notes (plans, research, logs). Never committed.
 /plans/
+
+# The machines the fleet runner (tests/live/fleet.js) uses: names and addresses, kept out of the repository.
+/fleet.json
