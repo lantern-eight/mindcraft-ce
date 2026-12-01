@@ -1171,6 +1171,23 @@ export async function searchPath(bot, movements, goal, timeoutMs) {
     return last;
 }
 
+// A block the held tool can't harvest still breaks, only slowly and with no drop: a snow layer by hand takes
+// half a second, stone seven and a half. goToPosition stops a walk that digs one of the slow ones, so a walk over
+// snowy ground isn't ended by the first snow layer in its way, and route planning leaves them out (tooSlowToDig).
+const SLOW_DIG_MS = 2000;
+
+/**
+ * Would digging this block with the best tool the bot has be stopped by goToPosition: no harvest, and slow?
+ * Route planning leaves such blocks out, so a route goes round stone the bot has no pickaxe for instead of
+ * planning through it and being stopped at the first block, again on every try.
+ */
+function tooSlowToDig(bot, block) {
+    if (!block?.type || typeof block.canHarvest !== 'function' || typeof block.digTime !== 'function') return false;
+    const tool = bot.pathfinder?.bestHarvestTool?.(block) ?? null;
+    if (block.canHarvest(tool ? tool.type : null)) return false;
+    return block.digTime(tool ? tool.type : null, false, false, false, [], bot.entity?.effects ?? {}) > SLOW_DIG_MS;
+}
+
 export async function goToGoal(bot, goal) {
     assertActionOwner(bot);
     /**
@@ -1195,6 +1212,10 @@ export async function goToGoal(bot, goal) {
     nonDestructiveMovements.digCost = 10;
 
     const destructiveMovements = new pf.Movements(bot);
+    // Neither digs what goToPosition would stop it digging (tooSlowToDig): the route goes round it instead.
+    for (const movements of [nonDestructiveMovements, destructiveMovements]) {
+        movements.exclusionAreasBreak?.push(block => (tooSlowToDig(bot, block) ? 100 : 0));
+    }
     keepToWay(knownWay, nonDestructiveMovements, destructiveMovements);
 
     let final_movements = destructiveMovements;
@@ -1321,10 +1342,6 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         return true;
     }
     
-    // A block the held tool can't harvest still breaks, only slowly and with no drop: a snow layer by hand
-    // takes half a second, stone seven and a half. Stop only for the slow ones, so a walk over snowy ground
-    // isn't ended by the first snow layer in its way.
-    const SLOW_DIG_MS = 2000;
     const checkDigProgress = () => {
         if (bot.interrupt_code) return;
         if (bot.targetDigBlock) {

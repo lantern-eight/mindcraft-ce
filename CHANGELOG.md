@@ -23,6 +23,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A walk could plan straight through stone the bot had no pickaxe for, be stopped at the first block ("cannot
+  break stone with current tools"), and plan the same way again on every try: at the foot of a mountain, a hundred
+  tries a trip. Route planning now leaves out what the walk would stop digging, and goes round it.
 - A bot could walk into a wall for the rest of a trip, or drown at the bottom of a pond, after placing a block:
   the pathfinder walks back to the middle of its cell after placing from the edge, and a bot that had slipped
   off could never get there. No new goal was planned meanwhile, and nothing gave up. The pinned pathfinder now
