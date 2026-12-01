@@ -35,7 +35,17 @@ test('a block placed into the cell the bot is jumping out of waits until its fee
     assert.ok(sent[0] >= 2.08, `placed with the feet at ${sent[0]}, clear of the cell's top at 2`);
 });
 
-test('a block placed anywhere else, or while standing, goes at once', async () => {
+test('a pillar\'s block asked for once the bot has landed again waits for the next jump', async () => {
+    const { bot, sent, stop } = jumpingBot();
+    placeClear(bot);
+    bot.entity.position = new Vec3(0.5, 1, 0.5);
+    bot.entity.onGround = true;
+    await bot.placeBlock({ position: new Vec3(0, 0, 0) }, new Vec3(0, 1, 0)); // on top of the block under its feet
+    stop();
+    assert.ok(sent[0] >= 2.08, `placed with the feet at ${sent[0]}, clear of the cell's top at 2`);
+});
+
+test('a block placed anywhere else, or beside the bot while it stands, goes at once', async () => {
     const bot = new EventEmitter();
     bot.entity = { position: new Vec3(0.5, 1.2, 0.5), velocity: new Vec3(0, 0.3, 0), onGround: false };
     let calls = 0;
@@ -43,7 +53,7 @@ test('a block placed anywhere else, or while standing, goes at once', async () =
     placeClear(bot);
     await bot.placeBlock({ position: new Vec3(3, 0, 0) }, new Vec3(0, 1, 0)); // a cell beside the bot
     bot.entity.onGround = true;
-    await bot.placeBlock({ position: new Vec3(0, 0, 0) }, new Vec3(0, 1, 0)); // standing
+    await bot.placeBlock({ position: new Vec3(-1, 1, 0) }, new Vec3(1, 0, 0)); // standing, against the side of a block
     assert.equal(calls, 2);
     assert.ok(bodyInCell(new Vec3(0.5, 1.2, 0.5), new Vec3(0, 1, 0)));
     assert.ok(!bodyInCell(new Vec3(0.5, 2.1, 0.5), new Vec3(0, 1, 0)));

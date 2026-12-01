@@ -11,7 +11,12 @@
 // before the bot has landed on it. That jump can't clear the next cell; the one after it can, and the pathfinder
 // holds the jump key while it builds, so the bot lands and jumps again by itself.
 //
-// So when a block is to go into a cell the bot's own body is in, and the bot is in mid-jump, the placing waits
+// The pathfinder also decides to place as soon as the feet rise above the block below, but equips the block
+// first, which on Bedrock takes a few ticks: by the time it asks, the bot has often landed again, in the cell.
+// It still holds the jump key, so the next jump clears the cell.
+//
+// So when a block is to go into a cell the bot's own body is in, and the bot is in mid-jump or the block goes on
+// top of the one below (a pillar's, which only a jump makes room for), the placing waits
 // for the feet to clear the top of that cell (a little over it, as the server's idea of where the bot is can be
 // a tick behind), through a landing and the next jump if need be, and goes ahead then. If that doesn't come in
 // time, it goes ahead anyway and the server answers as it would have. Every other placing is left as it was.
@@ -42,7 +47,7 @@ export function placeClear(bot) {
     bot.placeBlock = async function (referenceBlock, faceVector, ...rest) {
         const entity = bot.entity;
         const cell = referenceBlock?.position && faceVector ? referenceBlock.position.plus(new Vec3(faceVector.x, faceVector.y, faceVector.z)) : null;
-        if (cell && entity?.position && !entity.onGround && bodyInCell(entity.position, cell)) {
+        if (cell && entity?.position && (!entity.onGround || faceVector.y === 1) && bodyInCell(entity.position, cell)) {
             const until = Date.now() + MAX_WAIT_MS;
             while (Date.now() < until && bot.entity === entity && entity.position.y < cell.y + 1 + CLEARANCE) await tick();
         }
