@@ -25,6 +25,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot sneaking at the rim of a ledge could be moved out over the drop and fall when its path was reset:
+  twenty blocks in a cave. And a placement or dig that failed after its path had been reset reset the next
+  path too, stopping the dig that path had begun, for minutes on a staircase out of a cave. The pinned
+  pathfinder now moves a stopped bot to the middle of its block only when there is ground under it, and leaves
+  alone what an old dig or placement does after its path is reset.
 - A walk could plan straight through stone the bot had no pickaxe for, be stopped at the first block ("cannot
   break stone with current tools"), and plan the same way again on every try: at the foot of a mountain, a hundred
   tries a trip. Route planning now leaves out what the walk would stop digging, and goes round it.
