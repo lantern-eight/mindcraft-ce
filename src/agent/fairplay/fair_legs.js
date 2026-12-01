@@ -279,8 +279,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // under the ground they see. Not leaves, wood, snow or anything built, which stand over open space. The
     // packed and blue ice of an iceberg is a mass of ice, like rock: taken for open space, the inside of an
     // iceberg the bot hadn't seen was a way through, and bots wandered for minutes in the pockets of water
-    // between its blocks.
-    const EARTH = /^(stone|granite|diorite|andesite|deepslate|tuff|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|[a-z_]+_terracotta|moss_block|netherrack|end_stone|blackstone|basalt|smooth_basalt|bedrock|[a-z_]*_ore|packed_ice|blue_ice)$/;
+    // between its blocks. A game version can bring new rock (the sulfur and cinnabar of the sulfur caves): a
+    // natural block left off this list is taken for something built, and the rock round it for open space, so
+    // a bot deep in a sulfur cave planned its way through rock it had never seen as if through air.
+    const EARTH = /^(stone|granite|diorite|andesite|deepslate|tuff|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|[a-z_]+_terracotta|moss_block|pale_moss_block|netherrack|end_stone|blackstone|basalt|smooth_basalt|bedrock|[a-z_]*_ore|packed_ice|blue_ice|suspicious_sand|suspicious_gravel|infested_[a-z_]+|magma_block|obsidian|amethyst_block|budding_amethyst|soul_sand|soul_soil|crimson_nylium|warped_nylium|sulfur|potent_sulfur|cinnabar)$/;
     const javaName = block => edition?.javaNameOf?.(bot.registry, block.name) ?? block.name;
     const isEarth = block => block.boundingBox === 'block' && EARTH.test(javaName(block));
     // Ground made up for an unseen cell under ground the bot saw: a block like the one it saw, `inferred`.

@@ -25,6 +25,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot deep in a sulfur cave planned its way through rock it had never seen as if through
+  air: cinnabar and sulfur, new in this game version, weren't on the list of natural ground, and the rock
+  round them was taken for open space. They are now, with other natural blocks that were missing (suspicious
+  sand and gravel, infested stone, magma, obsidian, amethyst, soul sand and soil, the nyliums, pale moss).
 - A bot climbing out of a cave tried to place its pickaxe: while a pillar block waited for the jump to clear
   the cell, a new route took the pickaxe in hand to dig, and the waiting click went out with it. A placing
   whose hand has changed while it waited is now given up.

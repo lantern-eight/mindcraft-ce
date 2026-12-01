@@ -280,6 +280,19 @@ test('a cell never seen under water the bot has seen is taken for water, not for
     assert.equal(dry.legs.believed(10, -6, 0).name, 'stone');
 });
 
+test('a cell never seen inside a mass of sulfur-cave rock is taken for more rock', () => {
+    // Cinnabar and sulfur, the rock of the sulfur caves, came with the game version this fork plays. Left off the
+    // list of natural ground, the rock round them was taken for open space, and a bot deep in a sulfur cave
+    // planned its way through rock it had never seen as if through air.
+    for (const rock of ['cinnabar', 'sulfur']) {
+        const mass = setup(w => w.fill(rock, [8, 1, 6], [14, 6, 12]));
+        mass.lookAround();
+        const inside = mass.legs.believed(9, 3, 9); // just behind the face the bot sees
+        assert.equal(inside.name, rock, `inside the ${rock}: more ${rock}`);
+        assert.ok(inside.inferred, 'marked as a guess');
+    }
+});
+
 test('a cell never seen inside an iceberg is taken for more ice, and swimming under ice costs more', () => {
     // An iceberg of packed ice standing on the floor. Taken for open space, the inside of one was a way through,
     // and bots wandered for minutes in the pockets of water between its blocks.
