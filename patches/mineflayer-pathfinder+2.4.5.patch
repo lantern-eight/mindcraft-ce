@@ -46,15 +46,15 @@ diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflay
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -557,6 +569,7 @@
-               .then(function () {
-                 // Dont release Sneak if the block placement was not successful
+@@ -570,6 +582,7 @@
+                 // flight): back held without sneak walks the bot off the edge behind it.
+                 bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
 +                bot.setControlState('jump', false)
                  if (bot.pathfinder.LOSWhenPlacingBlocks && placingBlock.returnPos) returningPos = placingBlock.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -609,6 +622,9 @@
+@@ -622,6 +635,9 @@
      bot.setControlState('jump', false)
 
      if (bot.entity.isInWater) {

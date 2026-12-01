@@ -57,6 +57,7 @@ there is.
 | minecraft-data | [PrismarineJS/minecraft-data#1349](https://github.com/PrismarineJS/minecraft-data/pull/1349) | Bedrock 1.21.60 biomes numbered by Bedrock's own ids |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#406](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/406) | `fullStop()` doesn't shift a Bedrock bot to the middle of its block |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#417](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/417) | Resetting the path drops the walk back after placing a block, and a walk back that gets nowhere is stuck |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#418](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/418) | Once a block placed from the edge is there, the bot stops backing up to the edge |
 | prismarine-block | [PrismarineJS/prismarine-block#136](https://github.com/PrismarineJS/prismarine-block/pull/136) | Bedrock `getSignText` reads `FrontText` and `BackText`, and no longer throws |
 | mineflayer-util-plugin | [nxg-org/mineflayer-util-plugin#109](https://github.com/nxg-org/mineflayer-util-plugin/pull/109) | Version checks don't throw on a Bedrock registry. A report only: the library is GPL-3.0, so nothing from it is used here |
 | bedrock-protocol | [PrismarineJS/bedrock-protocol#846](https://github.com/PrismarineJS/bedrock-protocol/issues/846) (issue) | `ping()` ignores `raknetBackend` |

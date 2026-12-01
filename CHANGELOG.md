@@ -27,6 +27,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the pathfinder walks back to the middle of its cell after placing from the edge, and a bot that had slipped
   off could never get there. No new goal was planned meanwhile, and nothing gave up. The pinned pathfinder now
   drops that walk back when its path is reset, and gives it up as stuck like any other step.
+- After placing a block from the edge of its cell, a bot could walk backwards off the edge behind it, falling 13
+  and 27 blocks on a hillside: the pathfinder backs up to the edge to place, sneaking, and once the block was
+  there it let go of sneak but kept backing up. The pinned pathfinder now stops backing up too.
 - On Bedrock, a bot dug under a layer of snow again and again for minutes: there snow falls into a hole dug under
   it, as sand does. With fair play on, routes no longer dig under a block that would fall in: snow on Bedrock,
   and on both editions red sand, concrete powder, anvils and the dragon egg, which the pathfinder didn't know
