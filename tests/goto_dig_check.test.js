@@ -116,4 +116,11 @@ test('route planning leaves out what the walk would stop digging, so it goes rou
     assert.equal(calls.movements.exclusionBreak(at('stone')), 100, 'stone by hand is left out');
     assert.equal(calls.movements.exclusionBreak(at('snow')), 0, 'snow by hand is dug');
     assert.equal(calls.movements.exclusionBreak(at('dirt')), 0, 'and dirt, which a hand harvests');
+
+    // With a gold pickaxe, diamond ore is left out too: the walk would stop at it, quick to break as it is.
+    const gold = diggingBot('snow', 'golden_pickaxe');
+    gold.bot.pathfinder.bestHarvestTool = () => gold.bot.heldItem;
+    await goToPosition(gold.bot, 5, 64, 0, 1);
+    assert.equal(gold.calls.movements.exclusionBreak(at('diamond_ore')), 100, 'diamond ore with a gold pickaxe is left out');
+    assert.equal(gold.calls.movements.exclusionBreak(at('stone')), 0, 'stone with one is dug');
 });
