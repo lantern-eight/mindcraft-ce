@@ -34,10 +34,11 @@ function ring(x, z, radius, count) {
 
 /**
  * The routes, in the land seed 8091 makes: on Java 26.3, and nearly the same on Bedrock 1.26.60 (its heights at
- * every route end are within a block of Java's, snow and leaves aside). They are the kinds Cartography for
- * Mindcraft's own results use. They were found with tests/live/routing_scout.js, by the height and water along
- * every line through the land. y is the ground's top at each end; the bot stands one above it. A tour is a set
- * of places the bot is taken to first, to see the land round the route.
+ * every route end are within a block of Java's, snow and leaves aside). The first six are the kinds Cartography for
+ * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
+ * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it. A tour is a set
+ * of places the bot is taken to first, to see the land round the route. `give` is what the bot is handed for
+ * the route, on top of the run's kit; `minutes` is how long a trip each way may take.
  */
 export const SEED = '8091';
 export const ROUTES = [
@@ -48,8 +49,20 @@ export const ROUTES = [
     { name: 'mountain-seen', label: 'The same mountain, seen first', from: [-992, 63, -816], to: [-992, 62, 184], tour: ring(-992, -205, 170, 8) },
     // This land's best ravine is a deep hole about 30 blocks across, in flat ground.
     { name: 'ravine', label: 'A deep hole on the line, 200 blocks', from: [-48, 74, 48], to: [152, 63, 48] },
+    // Through the trees, for leaves overhead and trunks in the way: an oak and birch forest, under trees for
+    // nearly half the way and dry, and a spruce taiga with streams.
+    { name: 'forest', label: 'A forest, 488 blocks', from: [528, 66, 296], to: [1016, 65, 296] },
+    { name: 'taiga', label: 'A spruce taiga, 576 blocks', from: [-680, 70, -664], to: [-104, 66, -664] },
+    // This land's swamps are flooded; at their edge, ground and shallow water take turns, half and half, with
+    // stretches of water up to 33 blocks.
+    { name: 'marsh', label: 'Ground and shallow water by turns, 224 blocks', from: [-112, 64, -880], to: [-112, 63, -656] },
+    // Underground, with a pickaxe and some dirt, as a player going into a cave takes. Both ends of the cave
+    // route are on the floor of one lush cave system, joined by open cave the whole way; the other route starts
+    // on that system's deepest floor and ends on the grass above it.
+    { name: 'cave', label: 'Through a cave system, 207 blocks', from: [-596, 4, -724], to: [-389, -5, -730], give: [['stone_pickaxe', 1], ['dirt', 32]], minutes: 10 },
+    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['stone_pickaxe', 1], ['dirt', 32]], minutes: 10 },
 ];
-export const deadlineFor = route => (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5) * 60000;
+export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 
 /** The settings a contender plays with, over the edition's own. */
 export function contenderSettings(contender, { fairPlay, mapUrl = '' }) {

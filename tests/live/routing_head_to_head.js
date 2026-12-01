@@ -101,7 +101,7 @@ async function runRoute(route, run) {
 
         await cmd(`gamemode survival ${NAME}`);
         await cmd(`clear ${NAME}`);
-        for (const [item, count] of KITS[KIT]) await cmd(`give ${NAME} ${item} ${count}`);
+        for (const [item, count] of [...KITS[KIT], ...(route.give ?? [])]) await cmd(`give ${NAME} ${item} ${count}`);
         await cmd('time set day');
         await cmd('weather clear 1000000');
         for (const rule of ['doDaylightCycle false', 'advance_time false']) await cmd(`gamerule ${rule}`);
