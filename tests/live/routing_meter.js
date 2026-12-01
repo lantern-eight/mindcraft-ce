@@ -174,8 +174,15 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     }
     const [x, y, z] = route.from;
     bot.pathfinder.setGoal(null); bot.clearControlStates();
-    await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
-    await delay(3000);
+    // The trip must start at the start. On Bedrock the move from the last stop of a tour didn't always take (the
+    // first trip after a reset, twice running), and the trip then set off from that stop, 500 blocks nearer, and
+    // measured that instead. So the move is checked, and made again if the bot isn't there.
+    const atStart = () => bot.entity && Math.hypot(bot.entity.position.x - (x + 0.5), bot.entity.position.z - (z + 0.5)) < 4;
+    for (let tries = 0; tries < 3 && !atStart(); tries++) {
+        await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
+        await delay(3000);
+    }
+    if (!atStart()) throw new Error(`the bot could not be moved to the start; it is at ${bot.entity?.position}`);
     if (!await waitUntil(() => bot.entity && bot.blockAt(bot.entity.position.offset(0, -1, 0)) !== null, 60000)) throw new Error('the ground at the start never arrived');
     await bot.waitForChunksToLoad?.();
     await delay(1500);
@@ -262,7 +269,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     // Where the bot stood still for half a minute or more, in close-up: exactly where it stood, whether on the
     // ground, which keys it held, the route it was given (with what each step digs or places), what fair legs
     // believed of that route, the blocks really round its feet (and, in full, the ones it stands in and on),
-    // and why the pathfinder started over meanwhile.
+    // why the pathfinder started over meanwhile, and how many routes it was handed (by status).
     // A trip stuck in one place for minutes shows why here. The first few stalls are kept.
     const stalls = [];
     const recent = [];  // [time, x, z] a second apart, for the last half minute
@@ -280,6 +287,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         while (recent.length && now - recent[0][0] > STALL_MS) recent.shift();
         const still = now - started > STALL_MS && recent.every(([, x, z]) => Math.hypot(x - p.x, z - p.z) < 1.5);
         if (still && !stall && stalls.length < 5) {
+            drivers.clear();
             const e = bot.entity, feet = p.floored();
             const around = [];
             for (let dy = -1; dy <= 2; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
@@ -290,13 +298,34 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 onGround: e.onGround, inWater: e.isInWater, controls: Object.keys(bot.controlState).filter(k => bot.controlState[k]),
                 doing: agent.actions.currentActionLabel || null, route: plannedSteps?.slice(0, 8) ?? null,
                 routeAgeMs: plannedAt ? now - plannedAt : null, believed: believedOf(planned), around, feet: [0, -1].map(dy => describe(bot.blockAt(feet.offset(0, dy, 0)))),
-                resets: {}, seconds: null };
+                resets: {}, routes: {}, seconds: null };
             stalls.push(stall);
         } else if (!still && stall) {
             stall.seconds = Math.round((now - started) / 1000) - stall.t + STALL_MS / 1000;
             stall = null;
         }
+        // A stall with no reset in it is one the pathfinder never gave up on: whether it was still walking a route
+        // or searching, and how many routes it was handed meanwhile, tell those apart.
+        if (stall) {
+            stall.misbelieved = misbelievedAround(p.floored());
+            stall.hasGoal = Boolean(bot.pathfinder?.goal);
+            stall.drivenBy = [...drivers].slice(0, 8);
+            stall.moving = bot.pathfinder?.isMoving?.() ?? null;
+            stall.mining = bot.pathfinder?.isMining?.() ?? null;
+            stall.building = bot.pathfinder?.isBuilding?.() ?? null;
+        }
     }
+    // Which code pressed a key while the bot stood stalled (file and line of the caller): a pathfinder that
+    // holds a key toward somewhere it can't get to shows up here, one that does nothing shows nothing.
+    const drivers = new Set();
+    const setControlState = bot.setControlState;
+    bot.setControlState = function (key, on, ...rest) {
+        if (stall && on && drivers.size < 16) {
+            const caller = new Error().stack?.split('\n')[2]?.trim().replace(/^at /, '').replace(/.*node_modules\//, '').replace(/.*\/src\//, 'src/');
+            if (caller) drivers.add(`${key} ${caller}`);
+        }
+        return setControlState.call(this, key, on, ...rest);
+    };
     const onDig = () => { stats.dug++; };
     const onReset = reason => {
         stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
@@ -337,6 +366,20 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         const say = block => block ? (block.unseen ? 'unseen' : /water/.test(block.name) && flow(block) !== undefined ? `${block.name}:${flow(block)}` : block.name) : null;
         return cells.slice(0, 5).map(([x, y, z]) => [say(legs.believed(x, y, z)), say(legs.believed(x, y - 1, z))]);
     };
+    // What fair legs believed of the cells round the bot, five across and from four down to two up, wherever
+    // that differs from what is really there: unseen (`?`), guessed (`~`), or seen as something else. A bot
+    // that finds no route from where it stands is kept in by something it believes; this shows what.
+    const misbelievedAround = feet => {
+        const legs = fairLegsOf(bot);
+        if (!legs) return null;
+        const out = [];
+        for (let dy = -4; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+            const at = feet.offset(dx, dy, dz), real = bot.blockAt(at)?.name ?? null, b = legs.believed(at.x, at.y, at.z);
+            const said = b.unseen ? '?' : `${b.inferred ? '~' : ''}${b.name}`;
+            if (b.unseen || b.inferred || b.name !== real) out.push([dx, dy, dz, said, real]);
+        }
+        return out;
+    };
     // The route the pathfinder was on: a death that is a planned drop shows here.
     let planned = null, plannedSteps = null, plannedAt = 0;
     const onPath = result => {
@@ -345,11 +388,13 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : [])]);
         if (result?.status && result.status !== 'success' && result.status !== 'partial') plannedSteps.unshift(result.status);
         plannedAt = Date.now();
+        if (stall) stall.routes[result?.status ?? 'none'] = (stall.routes[result?.status ?? 'none'] ?? 0) + 1;
     };
     bot.on('path_update', onPath);
     // Each time the bot leaves the ground: where, how fast, the route it was on then, and what fair legs
     // believed of the ground there. The last few are kept; a fall to its death starts at one of them.
     const takeoffs = [];
+    const falls = [];
     let wasOnGround = true;
     const onTick = () => {
         const e = bot.entity;
@@ -360,8 +405,17 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             takeoffs.push({ t: Math.round((Date.now() - started) / 100) / 10, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10),
                 v: [e.velocity.x, e.velocity.y, e.velocity.z].map(v => Math.round(v * 100) / 100), groundBelow: near,
                 route: planned?.slice(0, 4) ?? null, routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
-                doing: agent.actions.currentActionLabel || null });
+                doing: agent.actions.currentActionLabel || null,
+                keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]) });
             if (takeoffs.length > 6) takeoffs.shift();
+        }
+        // A landing five blocks or more below where the bot left the ground: no route plans such a drop on
+        // land, so each one, survived or not, is kept with how it began.
+        if (!wasOnGround && (e.onGround || e.isInWater) && takeoffs.length) {
+            const from = takeoffs.at(-1);
+            if (from.at[1] - e.position.y >= 5 && falls.length < 10) {
+                falls.push({ ...from, landed: [e.position.x, e.position.y, e.position.z].map(v => Math.round(v * 10) / 10), inWater: e.isInWater });
+            }
         }
         wasOnGround = e.onGround || e.isInWater;
     };
@@ -371,7 +425,43 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     bot.on('health', onHealth);
     bot.on('messagestr', onMessage);
     const placeBlock = bot.placeBlock;
-    bot.placeBlock = async (...args) => { stats.placed++; return placeBlock.apply(bot, args); };
+    // Each placing the server refused, the first few: where the bot stood, the cell, and whether the bot's own
+    // body was in that cell (`own`: its feet's cell; `body`: it reached into it; `clear`: neither). A server
+    // won't put a block where a player is, and a route that asks for one fails there again and again.
+    const placeFails = [];
+    // On Bedrock a placing can wait before it goes out (place_clear.js), so where the bot was when the click went
+    // to the server is kept too: the last click on a block sent, with the bot's feet then.
+    let lastClick = null;
+    const queue = bot._client?.queue;
+    if (typeof queue === 'function') {
+        bot._client.queue = function (name, params, ...rest) {
+            if (name === 'inventory_transaction' && params?.transaction?.transaction_data?.action_type === 'click_block' && bot.entity?.position) {
+                const q = bot.entity.position;
+                lastClick = { at: Date.now(), feet: [q.x, q.y, q.z].map(v => Math.round(v * 100) / 100), onGround: bot.entity.onGround,
+                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100 };
+            }
+            return queue.call(this, name, params, ...rest);
+        };
+    }
+    bot.placeBlock = async (...args) => {
+        stats.placed++;
+        const asked = Date.now();
+        const [reference, face] = args, e = bot.entity, from = e?.position?.clone?.();
+        try {
+            return await placeBlock.apply(bot, args);
+        } catch (error) {
+            if (placeFails.length < 40 && reference?.position && face && from) {
+                const cell = reference.position.offset(face.x, face.y, face.z), feet = from.floored();
+                const body = from.x + 0.3 > cell.x && from.x - 0.3 < cell.x + 1 && from.z + 0.3 > cell.z && from.z - 0.3 < cell.z + 1
+                    && from.y + 1.8 > cell.y && from.y < cell.y + 1;
+                placeFails.push({ t: Math.round((Date.now() - started) / 1000), from: [from.x, from.y, from.z].map(v => Math.round(v * 100) / 100),
+                    onGround: e.onGround, cell: [cell.x, cell.y, cell.z], against: reference.name,
+                    kind: cell.equals(feet) ? 'own' : body ? 'body' : 'clear', error: String(error?.message ?? error).slice(0, 80),
+                    sent: lastClick && lastClick.at >= asked ? { afterMs: lastClick.at - asked, feet: lastClick.feet, onGround: lastClick.onGround, pitch: lastClick.pitch, vy: lastClick.vy } : null });
+            }
+            throw error;
+        }
+    };
     bot.on('diggingCompleted', onDig); bot.on('path_reset', onReset); bot.on('death', onDeath);
     const texts = [];
     let attempts = 0;
@@ -389,6 +479,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     } finally {
         clearInterval(sampler);
         bot.placeBlock = placeBlock;
+        bot.setControlState = setControlState;
+        if (typeof queue === 'function') bot._client.queue = queue;
         bot.off('diggingCompleted', onDig); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
         // A death message can follow the death by a moment.
         if (stall) stall.seconds = Math.round((Date.now() - started) / 1000) - stall.t + STALL_MS / 1000;
@@ -402,7 +494,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
-        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, dug: stats.dug, placeTries: stats.placed,
+        lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, track,
     };
 }

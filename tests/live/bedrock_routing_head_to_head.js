@@ -119,7 +119,11 @@ async function runRoute(route, run) {
         for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, `effect ${NAME} clear`, 'difficulty peaceful',
             'time set noon', 'weather clear', 'gamerule dodaylightcycle false', 'gamerule doweathercycle false']) await cmd(line, 100);
         for (const [item, count] of KITS[KIT]) await cmd(`give ${NAME} ${item} ${count}`, 100);
+        // A Bedrock server spreads a player into land it hasn't loaded from high in the sky, and the fall kills
+        // them. A tour isn't part of the trip, so it is made without fall damage.
+        await cmd('gamerule falldamage false', 100);
         await tourAndPlace({ bot, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 ${NAME}` });
+        await cmd('gamerule falldamage true', 100);
 
         const leg = async (name, to) => {
             await contest.mapCaughtUp();
