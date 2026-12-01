@@ -96,9 +96,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   Water it has never seen under water it has seen is now taken for deep water, so a way across swims at the
   surface, or goes round when that is quicker.
 - A walk over snowy ground stopped at the first snow layer in its way, saying it "cannot break snow with current
-  tools": without a shovel snow drops nothing, but it breaks by hand in half a second. A walk now stops only for
-  a block that can't be harvested and would take more than two seconds to break, such as stone by hand. This is
-  a fix to Mindcraft-CE's `goToPosition`, on both editions.
+  tools": without a shovel snow drops nothing, but it breaks by hand in half a second. Snow is now dug whatever
+  is in hand; any other block the tool can't harvest still stops the walk, so diamond ore isn't dug away with a
+  gold pickaxe. This is a fix to Mindcraft-CE's `goToPosition`, on both editions.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

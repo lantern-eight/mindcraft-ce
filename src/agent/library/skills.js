@@ -1176,6 +1176,12 @@ export async function searchPath(bot, movements, goal, timeoutMs) {
 // snowy ground isn't ended by the first snow layer in its way, and route planning leaves them out (tooSlowToDig).
 const SLOW_DIG_MS = 2000;
 
+// Snow drops nothing without a shovel, but it breaks by hand in a moment, and snowy ground is full of it: a walk
+// that stopped for snow ended at the first snow layer in its way. So snow is dug whatever is in hand. Only snow:
+// another block the tool can't harvest still stops the walk, however quickly it would break, since digging it
+// wastes it (diamond ore with a gold pickaxe breaks in about a second and drops nothing).
+const SNOW = new Set(['snow', 'snow_block', 'powder_snow']);
+
 /**
  * Would digging this block with the best tool the bot has be stopped by goToPosition: no harvest, and slow?
  * Route planning leaves such blocks out, so a route goes round stone the bot has no pickaxe for instead of
@@ -1347,8 +1353,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         if (bot.targetDigBlock) {
             const targetBlock = bot.targetDigBlock;
             const itemId = bot.heldItem ? bot.heldItem.type : null;
-            const slow = typeof bot.digTime === 'function' ? bot.digTime(targetBlock) > SLOW_DIG_MS : true;
-            if (!targetBlock.canHarvest(itemId) && slow) {
+            if (!targetBlock.canHarvest(itemId) && !SNOW.has(targetBlock.name)) {
                 log(bot, `Pathfinding stopped: Cannot break ${targetBlock.name} with current tools.`);
                 bot.pathfinder.stop();
                 bot.stopDigging();
