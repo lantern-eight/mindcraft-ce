@@ -379,6 +379,53 @@ test('air seen while planning is not forgotten when the bot steps back from it',
     }
 });
 
+test('the step under way is looked at again: a drop whose landing turns out to be air has the route planned again', () => {
+    // A pit two deep beside the bot, its floor at y -2. The route drops into it at x 6 and walks on along its floor.
+    const { world, bot, legs, now, standAt, lookAround } = setup(w => { w.fill('air', [6, -1, -3], [12, 0, 3]); w.fill('stone', [6, -2, -3], [12, -2, 3]); }, { position: [5.5, 1, 0.5] });
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    const route = planRoute(bot, bot.pathfinder.movements, near(10, -1, 0, 0));
+    assert.equal(route.cells[0], '6,-1,0', `the first step drops into the pit: ${route.cells.join(' ')}`);
+    bot.pathfinder.setGoal(near(10, -1, 0, 0));
+    bot.emit('path_update', route);
+    legs.check();
+    assert.equal(replans, 0, 'the route stands');
+
+    // Before the bot steps off, it sees that the floor where it would land is not there: a shaft goes on down.
+    world.set('air', 6, -2, 0);
+    now.advance(1000);
+    standAt(5.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.check(), true, 'the drop is no longer to the floor it was planned to: plan again');
+    assert.equal(replans, 1);
+});
+
+test('the step under way is looked at again: a step into a cell that turns out to be rock has the route planned again', () => {
+    // Flat ground; the route walks on along it, east.
+    const { world, bot, legs, now, standAt, lookAround } = setup(undefined, { position: [5.5, 1, 0.5] });
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    const route = planRoute(bot, bot.pathfinder.movements, near(10, 1, 0, 0));
+    assert.equal(route.cells[0], '6,1,0', `the first step is the next cell east: ${route.cells.join(' ')}`);
+    assert.equal(route.path[0].toBreak.length, 0, 'nothing to dig on it');
+    bot.pathfinder.setGoal(near(10, 1, 0, 0));
+    bot.emit('path_update', route);
+    legs.check();
+    assert.equal(replans, 0, 'the route stands');
+
+    // Before the bot gets there, it sees rock where its head would go: the step can't be walked as planned.
+    world.set('stone', 6, 2, 0);
+    now.advance(1000);
+    standAt(5.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.check(), true, 'the step runs into rock it has no dig for: plan again');
+    assert.equal(replans, 1);
+});
+
 test('a route that runs out short of the goal is planned again, once; one that ends at the goal is not', () => {
     const { bot, legs, now } = setup();
     let replans = 0;

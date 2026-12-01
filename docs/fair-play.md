@@ -135,7 +135,9 @@ walk there, and look when I get to it."
   the chunks the server has sent.
 - **It looks as it goes.** A few times a second the next steps of the route are checked against what is
   now in view. When a step turns out to be a drop or a rock face, the route is planned again from where
-  the bot stands. It waits for the bot to land or to finish a block it is digging first.
+  the bot stands. So is the step the bot is taking: one whose landing turns out to be air, or whose cell
+  turns out to be rock, is planned again before the bot gets there. It waits for the bot to land or to
+  finish a block it is digging first.
   A route that ends short of the goal, because its last steps were on ground the bot had not seen and
   turned out not to be there, is planned again too, instead of leaving the bot standing at its end.
 - **What it has seen, it plans round from the first step.** A wall it met yesterday is walked round today,

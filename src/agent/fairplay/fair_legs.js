@@ -679,6 +679,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             && Math.hypot(here.x - looked.x, here.y - looked.y, here.z - looked.z) < 0.5) return false;
         looked = { path, length: path.length, at: t, x: here.x, y: here.y, z: here.z };
         changed = true; // look with fresh eyes: this is the moment news is wanted
+        // The step under way, from where the bot stands to the first cell of the route, is looked at too: the
+        // loop below starts from that cell. Its landing must still be something to stand on (or water to swim
+        // in). Ground the step was planned onto that has turned out to be air, the lip of a ledge or a guess
+        // under an overhang, would drop the bot on past where the route meant it to land: bots stepped off
+        // three blocks to ground that wasn't there and fell twelve.
+        if (landingGone(movements, path[0], here)) return replan(t);
         for (let i = 0; i < Math.min(path.length - 1, maxSteps); i++) {
             const from = cellOf(path[i]), to = path[i + 1];
             if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > horizon) break;
@@ -686,14 +692,35 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
             if (cost <= to.cost + COST_SLACK) continue;
-            // Handing the pathfinder its own settings back is its one way of being told to plan again.
-            lastForced = t;
-            replans++;
-            route = null;
-            bot.pathfinder.setMovements(movements);
-            return true;
+            return replan(t);
         }
         return false;
+    }
+
+    // Handing the pathfinder its own settings back is its one way of being told to plan again.
+    function replan(t) {
+        lastForced = t;
+        replans++;
+        route = null;
+        bot.pathfinder.setMovements(bot.pathfinder.movements);
+        return true;
+    }
+
+    // Is the first cell of the route no longer one to go to? Its landing may have turned out to be air, or the cell
+    // itself rock: a step planned through cells taken for open ground, underground, met the wall of the tunnel
+    // the bot was digging, and with no dig on the step the bot walked into the rock until the pathfinder gave up
+    // on it as stuck, seconds later. Not when its step places the ground or digs its way (the bot looks at what
+    // it works on), nor when the bot is already in that cell.
+    function landingGone(movements, step, here) {
+        if (!step || step.toPlace?.length || step.toBreak?.length) return false;
+        const cell = cellOf(step);
+        if (cell.x === Math.floor(here.x) && cell.z === Math.floor(here.z) && Math.abs(cell.y - here.y) < 1) return false;
+        if (Math.hypot(cell.x + 0.5 - here.x, cell.y - here.y, cell.z + 0.5 - here.z) > horizon) return false;
+        const at = movements.getBlock(cell, 0, 0, 0), under = movements.getBlock(cell, 0, -1, 0);
+        // In the way as the library judges it (safeOrBreak): not passable, and not a door it would open.
+        const inTheWay = block => !block.safe && !(movements.canOpenDoors && block.openable);
+        if (inTheWay(at) || inTheWay(movements.getBlock(cell, 0, 1, 0))) return true;
+        return !at.liquid && !under.physical && !under.liquid && !at.climbable;
     }
 
     let timer = null;

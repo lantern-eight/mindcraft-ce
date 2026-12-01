@@ -99,6 +99,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   tools": without a shovel snow drops nothing, but it breaks by hand in half a second. Snow is now dug whatever
   is in hand; any other block the tool can't harvest still stops the walk, so diamond ore isn't dug away with a
   gold pickaxe. This is a fix to Mindcraft-CE's `goToPosition`, on both editions.
+- With fair play on, a bot could step toward ground that had turned out to be air, and fall past where its route
+  meant it to land, or walk into rock it had planned through as open ground until the pathfinder gave up on it as
+  stuck. The step the bot is taking is now checked against what it sees, like the steps after it, and the route
+  planned again when it can't be walked.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
