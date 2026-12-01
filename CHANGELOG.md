@@ -25,6 +25,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot climbing out of a cave tried to place its pickaxe: while a pillar block waited for the jump to clear
+  the cell, a new route took the pickaxe in hand to dig, and the waiting click went out with it. A placing
+  whose hand has changed while it waited is now given up.
 - With world memory on, route planning took the rock over a tunnel for open air: memory counted every cell
   above floor the bot had seen as looked through, however low its eye was, and routes dug up into gravel that
   fell back in, eighty times on one trip. Memory now keeps the height of the eye that saw a cell empty, and

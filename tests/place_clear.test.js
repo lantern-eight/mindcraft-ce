@@ -93,3 +93,17 @@ test('on Java, whose click follows a tick after it is asked for, the click finds
     stop();
     assert.ok(sent[0] >= 2.08, `clicked with the feet at ${sent[0]}, clear of the cell's top at 2`);
 });
+
+test('a placing whose hand changed while it waited is given up, not clicked with what is in hand now', async () => {
+    // Waiting for its jump, a placing was overtaken by the walk: the route was planned again, the next one dug the
+    // block overhead first, and the click went out with the pickaxe in hand, which the server refused.
+    const { bot, sent, stop } = jumpingBot();
+    bot.heldItem = { type: 1, name: 'dirt' };
+    placeClearWith({ clickLagTicks: 3 })(bot);
+    bot.entity.position = new Vec3(0.5, 1, 0.5);
+    bot.entity.onGround = true;
+    bot.once('physicsTick', () => { bot.heldItem = { type: 2, name: 'stone_pickaxe' }; });
+    await assert.rejects(bot.placeBlock({ position: new Vec3(0, 0, 0) }, new Vec3(0, 1, 0)), /no longer in hand/);
+    stop();
+    assert.equal(sent.length, 0, 'no click went out');
+});

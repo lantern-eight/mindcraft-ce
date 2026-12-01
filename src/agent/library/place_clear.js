@@ -30,6 +30,11 @@
 // refused: over a hundred times a trip at the foot of a cliff on Bedrock. So the placing goes ahead when the jump
 // will have carried the feet clear by the time the click goes out, worked out from how fast the bot is rising,
 // and the bot looks at the point it will click while it waits, so that the look before the click is already done.
+//
+// While it waits, the walk can move on: the pathfinder plans again (a block changed nearby), and the next
+// route digs the block overhead first, with the pickaxe in hand. A click sent then would place the pickaxe,
+// which the server refuses. So a placing whose hand has changed by the time it would go ahead is given up, as
+// a player who has switched to their pickaxe doesn't place a block with it.
 import { Vec3 } from 'vec3';
 
 // How far above the top of the cell the feet must be: the server can be a tick or so behind the bot.
@@ -87,7 +92,9 @@ export function placeClear(bot, { clickLagTicks = CLICK_LAG_TICKS } = {}) {
             const top = cell.y + 1 + CLEARANCE;
             const clearByClick = () => feetAfter(entity.position.y, entity.velocity?.y ?? 0, clickLagTicks) >= top;
             const until = Date.now() + MAX_WAIT_MS;
+            const held = bot.heldItem?.type ?? null;
             while (Date.now() < until && bot.entity === entity && !clearByClick()) await tick();
+            if ((bot.heldItem?.type ?? null) !== held) throw new Error('The block to place is no longer in hand');
         }
         return place(referenceBlock, faceVector, ...rest);
     };
