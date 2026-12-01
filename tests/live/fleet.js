@@ -47,6 +47,7 @@ for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
     const [edition, route, runs = '1'] = spec.split(':');
     if (!SCRIPTS[edition]) throw new Error(`${spec}: the edition is java or bedrock`);
     if (!ROUTES.some(r => r.name === route)) throw new Error(`${spec}: no route ${route} (${ROUTES.map(r => r.name).join(', ')})`);
+    if (ROUTES.find(r => r.name === route).editions?.includes(edition) === false) throw new Error(`${spec}: the route ${route} is only for ${ROUTES.find(r => r.name === route).editions.join(', ')}`);
     for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, route, run });
 }
 if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2)');

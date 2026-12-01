@@ -42,7 +42,7 @@ const KITS = { none: [], dirt: [['dirt', 32]] };
 if (!KITS[KIT]) throw new Error(`--kit= one of ${Object.keys(KITS).join(', ')}`);
 const NIGHT = process.argv.includes('--night');
 const wanted = option('routes', null)?.split(',');
-const routes = ROUTES.filter(route => !wanted || wanted.includes(route.name));
+const routes = ROUTES.filter(route => (!wanted || wanted.includes(route.name)) && (!route.editions || route.editions.includes('bedrock')));
 const out = path.resolve(option('out', `server_data/bedrock-routing-h2h-${contender}-${Date.now()}.json`));
 
 const server = bedrockTestServer();

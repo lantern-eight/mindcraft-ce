@@ -38,7 +38,8 @@ function ring(x, z, radius, count) {
  * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
  * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it. A tour is a set
  * of places the bot is taken to first, to see the land round the route. `give` is what the bot is handed for
- * the route, on top of the run's kit; `minutes` is how long a trip each way may take.
+ * the route, on top of the run's kit; `minutes` is how long a trip each way may take; `editions`, where given,
+ * are the only ones whose land the route fits.
  */
 export const SEED = '8091';
 export const ROUTES = [
@@ -58,9 +59,10 @@ export const ROUTES = [
     { name: 'marsh', label: 'Ground and shallow water by turns, 224 blocks', from: [-112, 64, -880], to: [-112, 63, -656] },
     // Underground, with a pickaxe and some dirt, as a player going into a cave takes. Both ends of the cave
     // route are on the floor of one lush cave system, joined by open cave the whole way; the other route starts
-    // on that system's deepest floor and ends on the grass above it.
-    { name: 'cave', label: 'Through a cave system, 207 blocks', from: [-596, 4, -724], to: [-389, -5, -730], give: [['stone_pickaxe', 1], ['dirt', 32]], minutes: 10 },
-    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['stone_pickaxe', 1], ['dirt', 32]], minutes: 10 },
+    // on that system's deepest floor and ends on the grass above it. Java's only: Bedrock makes the caves from
+    // the seed differently, and on its land the cave's start is solid rock.
+    { name: 'cave', label: 'Through a cave system, 207 blocks', from: [-596, 4, -724], to: [-389, -5, -730], give: [['stone_pickaxe', 1], ['dirt', 32]], minutes: 10, editions: ['java'] },
+    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['stone_pickaxe', 1], ['dirt', 32]], minutes: 10, editions: ['java'] },
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 
@@ -191,7 +193,8 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     // The trip must start at the start. On Bedrock the move from the last stop of a tour didn't always take (the
     // first trip after a reset, twice running), and the trip then set off from that stop, 500 blocks nearer, and
     // measured that instead. So the move is checked, and made again if the bot isn't there.
-    const atStart = () => bot.entity && Math.hypot(bot.entity.position.x - (x + 0.5), bot.entity.position.z - (z + 0.5)) < 4;
+    const atStart = () => bot.entity && Math.hypot(bot.entity.position.x - (x + 0.5), bot.entity.position.z - (z + 0.5)) < 4
+        && Math.abs(bot.entity.position.y - (y + 1)) < 4;
     for (let tries = 0; tries < 3 && !atStart(); tries++) {
         await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
         await delay(3000);
@@ -207,6 +210,9 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
         await delay(800);
     }
     await settled();
+    // Still there, and alive: a start inside rock (an end that isn't open on this edition's land) kills the bot,
+    // and it comes back at the world's spawn, far off. A trip from there would measure some other trip.
+    if (!atStart() || !(bot.health > 0)) throw new Error(`the bot did not stay at the start; it is at ${bot.entity?.position}, health ${bot.health}`);
 }
 
 // Blocks over the bot's head that don't make it underground: a tree's canopy, plants, water.
@@ -244,8 +250,11 @@ function dark(bot, p) {
 const STALL_MS = 30000;
 
 export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
-    const [tx, , tz] = to;
+    const [tx, ty, tz] = to;
     const left = () => Math.hypot(bot.entity.position.x - (tx + 0.5), bot.entity.position.z - (tz + 0.5));
+    // There: within ARRIVED blocks across, and as near in height. Across alone would count a bot on the
+    // surface over a cave's end as there.
+    const there = () => left() <= ARRIVED && Math.abs(bot.entity.position.y - (ty + 1)) <= ARRIVED;
     const startLeft = left();
     const started = Date.now();
     const stats = { walked: 0, climb: 0, waterSeconds: 0, undergroundSeconds: 0, darkSeconds: null, lowest: Infinity, highest: -Infinity,
@@ -500,7 +509,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const texts = [];
     let attempts = 0;
     try {
-        while (left() > ARRIVED && Date.now() - started < deadlineMs && !stats.deaths) {
+        while (!there() && Date.now() - started < deadlineMs && !stats.deaths) {
             attempts++;
             const remaining = deadlineMs - (Date.now() - started);
             let timer;
@@ -508,7 +517,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             const result = await Promise.race([agent.actions.runAction('h2h:travel', () => travelOnce(to), { timeout: Math.ceil(remaining / 60000) }), deadline]);
             clearTimeout(timer);
             texts.push(String(result?.text ?? result?.message ?? '').trim().slice(0, 300));
-            if (left() > ARRIVED) await delay(1000);
+            if (!there()) await delay(1000);
         }
     } finally {
         clearInterval(sampler);
@@ -524,7 +533,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         await delay(500);
     }
     return {
-        arrived: left() <= ARRIVED && !stats.deaths, left: Number(left().toFixed(1)), straight: Math.round(startLeft),
+        arrived: there() && !stats.deaths, left: Number(left().toFixed(1)), straight: Math.round(startLeft),
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,

@@ -50,7 +50,7 @@ const NIGHT = process.argv.includes('--night');
 // The routes are in the land of one game version; another version makes other land.
 if (GAME_VERSION !== '26.3') throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
 const wanted = option('routes', null)?.split(',');
-const routes = ROUTES.filter(route => !wanted || wanted.includes(route.name));
+const routes = ROUTES.filter(route => (!wanted || wanted.includes(route.name)) && (!route.editions || route.editions.includes('java')));
 const out = path.resolve(option('out', `server_data/routing-h2h-${contender}-${Date.now()}.json`));
 
 const NAME = BOT_NAMES[contender];
