@@ -15,6 +15,7 @@
 // variables, and resets it first if BEDROCK_TEST_RESET is set; it runs on the bedrock branch's libraries.
 // The land is the same, but a replay isn't the trip: the bot knows only what it sees here, and nothing the trip
 // dug or placed is there, so a stall that came from those may not come back. Run it a few times.
+import Vec3 from 'vec3';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import rootSettings from '../../settings.js';
@@ -89,6 +90,25 @@ const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const step = p => `${p.x},${p.y},${p.z}${p.toBreak?.length ? ` dig${p.toBreak.map(b => `(${b.x},${b.y},${b.z})`).join('')}` : ''}${p.toPlace?.length ? ` place${p.toPlace.length}` : ''}`;
 bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), r.path.slice(0, 6).map(step).join(' | ')));
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
+// At a stuck reset, the cells round the step under way: what the route believed (`?` never seen, `~` a guess),
+// what is really there, and what perception answers (`@` from memory). A bot pushing against something it
+// believes isn't there shows up here.
+let firstSteps = null;
+bot.on('path_update', r => { firstSteps = r.path.slice(0, 2).map(n => n.hash); });
+bot.on('path_reset', reason => {
+    if (reason !== 'stuck' || !firstSteps?.length) return;
+    const cell = (x, y, z) => {
+        const believed = contest.handle?.legs?.believed?.(x, y, z), real = bot.blockAt(new Vec3(x, y, z));
+        const seen = contest.handle?.perception?.believedAt?.(x, y, z, 24);
+        const mark = believed ? `${believed.name}${believed.unseen ? '?' : ''}${believed.inferred ? '~' : ''}` : 'none';
+        return `${x},${y},${z}=${mark}/${real?.name}[${seen ? `${seen.name}${seen.rememberedAt !== undefined ? `@${seen.rememberedAt}` : ''}` : '-'}]`;
+    };
+    const feet = bot.entity.position.floored();
+    const cells = [[feet.x, feet.y + 2, feet.z]];
+    for (const hash of firstSteps) { const [x, y, z] = hash.split(',').map(Number); for (const dy of [-1, 0, 1, 2]) cells.push([x, y + dy, z]); }
+    console.log(at(), 'stuck at', bot.entity.position.toString(), 'yaw', bot.entity.yaw.toFixed(2), 'pitch', bot.entity.pitch.toFixed(2),
+        'next', firstSteps.join(' '), '|', cells.map(c => cell(...c)).join(' '));
+});
 const place = bot.placeBlock.bind(bot);
 bot.placeBlock = async (reference, face, ...rest) => {
     const p = bot.entity.position;
