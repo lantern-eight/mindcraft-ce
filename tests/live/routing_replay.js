@@ -4,11 +4,13 @@
 // block it places or fails to place, and where it is each second. For finding out why a trip stalled or fell
 // where a head-to-head record says it did. No model calls, free to run.
 //   node tests/live/routing_replay.js --route=lake --at=-124,92,891 [--back] [--seconds=120] [--tour]
-//        [--give=dirt:32] [--tp] [--edition=java|bedrock] [--port=56990]
+//        [--give=dirt:32] [--tp] [--there-first] [--first-seconds=900] [--edition=java|bedrock] [--port=56990]
 // --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
 // start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
 // the route's start instead of its end, as a trip back does. --tour walks the route's tour first, as
-// mountain-seen does. --give hands it something first.
+// mountain-seen does. It is given what a trip on the route is given (a cave route's pickaxe), and --give hands
+// it more. --there-first travels to the other end first, so that the trip replayed is made from memory of the
+// way, as a trip back is.
 //
 // On Java it makes its own server on a fresh copy of the seeded land (MC_TEST_JAVA, MC_TEST_SERVER_JAR, as for
 // routing_head_to_head.js). On Bedrock it uses the throwaway test server named by bedrock_fixture.js's
@@ -80,6 +82,9 @@ const contest = await setUpContender({ contender: 'ours', agent, modules: { init
 for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, 'difficulty peaceful', 'time set noon', 'weather clear']) await cmd(line, 100);
 const spread = edition === 'bedrock' ? `spreadplayers X Z 0 1 ${NAME}` : `spreadplayers X Z 0 1 false ${NAME}`;
 await tourAndPlace({ bot, name: NAME, route: { ...route, tour: flag('tour') ? route.tour : [], from: [x, y - 1, z] }, handle: contest.handle, cmd, spread });
+// What a trip on the route is given (a cave route's pickaxe and dirt), as routing_head_to_head.js gives it, and
+// --give on top: without the pickaxe a bot in a cave can't dig its way, and stalls where a trip wouldn't.
+for (const [item, count] of route.give ?? []) await cmd(`give ${NAME} ${item} ${count}`, 300);
 const give = option('give', null);
 if (give) { const [item, count] = give.split(':'); await cmd(`give ${NAME} ${item} ${count ?? 32}`, 300); }
 if (flag('tp')) { await cmd(`tp ${NAME} ${x} ${y} ${z}`, 300); await delay(3000); }
@@ -90,6 +95,20 @@ const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const step = p => `${p.x},${p.y},${p.z}${p.toBreak?.length ? ` dig${p.toBreak.map(b => `(${b.x},${b.y},${b.z})`).join('')}` : ''}${p.toPlace?.length ? ` place${p.toPlace.length}` : ''}`;
 bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), r.path.slice(0, 6).map(step).join(' | ')));
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
+// When no route is found at all, what the bot has to work with and what boxes it in, once for each spot: the
+// pickaxe it digs with (and its wear), the blocks it builds with, and the cells round its feet and head.
+let noPathAt = null;
+bot.on('path_update', r => {
+    if (r.status !== 'noPath') return;
+    const feet = bot.entity.position.floored(), key = feet.toString();
+    if (key === noPathAt) return;
+    noPathAt = key;
+    const held = bot.inventory.items().map(i => `${i.name}x${i.count}${i.durabilityUsed ? `(worn ${i.durabilityUsed})` : ''}`).join(' ');
+    const box = [];
+    for (let dy = -1; dy <= 2; dy++) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]])
+        box.push(`${dx},${dy},${dz}=${bot.blockAt(feet.offset(dx, dy, dz))?.name}`);
+    console.log(at(), 'NO ROUTE at', key, '| has', held || 'nothing', '|', box.join(' '));
+});
 // At a stuck reset, the cells round the step under way: what the route believed (`?` never seen, `~` a guess),
 // what is really there, and what perception answers (`@` from memory). A bot pushing against something it
 // believes isn't there shows up here.
@@ -129,6 +148,13 @@ const each = setInterval(() => {
 // The travel is asked for as a trip asks for it: again whenever it comes back short, until the bot is there or
 // the time is up. What the trip's record would hold (stalls, falls, refused blocks) is printed at the end.
 const target = flag('back') ? route.from : route.to;
+// A trip back is made by a bot that has just come the other way: it remembers that way, and the world holds what
+// it dug and placed. --there-first makes that trip first (up to --first-seconds, 900 by default), then the one
+// this replay is about.
+if (flag('there-first')) {
+    const first = await walk({ bot, agent, travelOnce: contest.travelOnce, to: flag('back') ? route.to : route.from, deadlineMs: Number(option('first-seconds', 900)) * 1000 });
+    console.log(at(), 'FIRST TRIP', first.arrived ? `arrived in ${first.seconds} s` : `${first.left} blocks short`, '; now the trip itself');
+}
 const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to: target, deadlineMs: seconds * 1000 });
 clearInterval(each);
 const { track, ...record } = trip;
