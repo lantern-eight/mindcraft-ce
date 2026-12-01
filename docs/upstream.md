@@ -34,6 +34,7 @@ holds the fix and nothing else.
 | [#157](https://github.com/mindcraft-ce/mindcraft-ce/pull/157) | Collecting walks up to a plant (it has no collision box for the line-of-sight goal), and that walk and its pickup never dig, place or leap |
 | [#159](https://github.com/mindcraft-ce/mindcraft-ce/pull/159) | Collecting sugar cane, bamboo or cactus leaves the bottom block of each plant to grow back |
 | [#163](https://github.com/mindcraft-ce/mindcraft-ce/pull/163) | A walk stops for a block the held tool can't harvest only when it would also take more than two seconds to break, so snow without a shovel no longer ends a walk |
+| [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
 
 ### Merged, With a Difference Kept
 
