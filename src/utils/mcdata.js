@@ -10,6 +10,7 @@ import { plugin as collectblock } from 'mineflayer-collectblock';
 import { loader as autoEat } from 'mineflayer-auto-eat';
 import plugin from 'mineflayer-armor-manager';
 import { editionOf } from '../agent/edition/index.js';
+import { placeClear } from '../agent/library/place_clear.js';
 const armorManager = plugin;
 let mc_version = settings.minecraft_version;
 let mcdata = null;
@@ -214,6 +215,7 @@ export function initBot(username) {
     bot.loadPlugin(collectblock);
     bot.loadPlugin(autoEat);
     bot.loadPlugin(armorManager); // auto equip armor
+    bot.loadPlugin(placeClear); // a block placed under itself in mid-jump waits until the bot is clear of it
     bot.once('spawn', () => guardBotActions(bot));
     bot.once('resourcePack', () => {
         bot.acceptResourcePack();

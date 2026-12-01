@@ -126,6 +126,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   minutes in the pockets of water inside icebergs. Each step swimming under a roof now costs about eight blocks
   of walking, so a route keeps where there is air, and the inside of an iceberg the bot hasn't seen is taken for
   more ice, as rock is.
+- A bot building a pillar up a cliff had blocks refused again and again: on Java three hundred times in one spot,
+  on Bedrock one block in three or four, over a hundred times a trip at the foot of the head-to-head's mountain.
+  The pathfinder places as soon as the feet rise past the bottom of the cell, while the body still fills it, and
+  a server won't put a block inside a player; refused, it asked again in the same jump. On Bedrock the placing
+  already waited until the feet were clear, but the click goes out a few ticks later (the placing looks at the
+  point it clicks and pauses first), as the bot was coming down again. On both editions the placing now goes
+  ahead when the jump will have carried the feet clear by the time the click goes out, and the bot looks at that
+  point while it waits.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
