@@ -248,6 +248,8 @@ function dark(bot, p) {
  */
 // How long the bot stands within a block and a half of one spot before the trip records a stall.
 const STALL_MS = 30000;
+// How long the bot can go on moving without getting nearer the target before the trip records it as dithering.
+const DITHER_MS = 120000;
 
 export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const [tx, ty, tz] = to;
@@ -297,6 +299,21 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const stalls = [];
     const recent = [];  // [time, x, z] a second apart, for the last half minute
     let stall = null;
+    // Where the bot went on moving for minutes and got no nearer: back and forth between two spots, or round
+    // and round. It isn't standing still, so it is no stall, and only the goals it was sent toward show why.
+    // The first few are kept, each with the box it moved in and the goals given meanwhile.
+    const dithers = [];
+    let dither = null;
+    let best = left(), bestAt = Date.now();
+    const goals = [];   // [time, x, y, z, kind] of the last goals the pathfinder was given
+    const onGoal = goal => {
+        if (!goal) return;
+        const where = ['x', 'y', 'z'].map(k => (Number.isFinite(goal[k]) ? Math.round(goal[k]) : null));
+        const entry = [Math.round((Date.now() - started) / 1000), ...where, goal.constructor?.name ?? 'goal'];
+        goals.push(entry);
+        if (goals.length > 12) goals.shift();
+        if (dither && dither.goals.length < 30) dither.goals.push(entry);
+    };
     // A block with its state and the boxes the physics collides with: a snow layer is one name for eight heights.
     const describe = block => {
         if (!block) return null;
@@ -306,6 +323,18 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     };
     function watchForStall(p) {
         const now = Date.now();
+        const nowLeft = left();
+        if (nowLeft < best - 2) {
+            best = nowLeft; bestAt = now;
+            if (dither) { dither.seconds = Math.round((now - started) / 1000) - dither.t + DITHER_MS / 1000; dither = null; }
+        } else if (!dither && now - bestAt > DITHER_MS && dithers.length < 3) {
+            const since = Math.round((bestAt - started) / 1000);
+            const went = track.filter(([t]) => t >= since);
+            const box = axis => [Math.min(...went.map(q => q[axis])), Math.max(...went.map(q => q[axis]))];
+            dither = { t: since, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10), left: Math.round(nowLeft),
+                box: went.length ? { x: box(1), y: box(2), z: box(3) } : null, goals: goals.slice(), resets: {}, seconds: null };
+            dithers.push(dither);
+        }
         recent.push([now, p.x, p.z]);
         while (recent.length && now - recent[0][0] > STALL_MS) recent.shift();
         const still = now - started > STALL_MS && recent.every(([, x, z]) => Math.hypot(x - p.x, z - p.z) < 1.5);
@@ -331,6 +360,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         // or searching, and how many routes it was handed meanwhile, tell those apart.
         if (stall) {
             stall.misbelieved = misbelievedAround(p.floored());
+            stall.underground = fairLegsOf(bot)?.underground?.() ?? null;
             // The steps the pathfinder is offered from here, and which fair legs keep: [cell, cost, digs, places, kept].
             const movements = bot.pathfinder?.movements, f = p.floored();
             if (movements) stall.steps = fairLegsOf(bot)?.explainSteps?.(movements, { x: f.x, y: f.y, z: f.z, remainingBlocks: movements.countScaffoldingItems?.() ?? 0 }) ?? null;
@@ -359,6 +389,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const onDig = () => { stats.dug++; };
     const onReset = reason => {
         stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
+        if (dither) dither.resets[reason] = (dither.resets[reason] ?? 0) + 1;
         if (stall) stall.resets[reason] = (stall.resets[reason] ?? 0) + 1;
     };
     // How it died: the death message the server sends every player (it can come before mineflayer's death
@@ -493,6 +524,19 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         stats.placed++;
         const asked = Date.now();
         const [reference, face] = args, e = bot.entity, from = e?.position?.clone?.();
+        // How the bot moved while the placing waited to go out: game ticks, ticks with jump held, ticks on the
+        // ground, the highest the feet got, and the pitch it looked at. A wait that never saw a jump shows here.
+        const waited = { ticks: 0, jump: 0, ground: 0, top: -Infinity, pitch: [Infinity, -Infinity] };
+        const onWaitTick = () => {
+            const entity = bot.entity;
+            if (!entity?.position) return;
+            waited.ticks++;
+            if (bot.controlState?.jump) waited.jump++;
+            if (entity.onGround) waited.ground++;
+            waited.top = Math.max(waited.top, entity.position.y);
+            waited.pitch = [Math.min(waited.pitch[0], entity.pitch), Math.max(waited.pitch[1], entity.pitch)];
+        };
+        bot.on('physicsTick', onWaitTick);
         try {
             return await placeBlock.apply(bot, args);
         } catch (error) {
@@ -503,12 +547,21 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 placeFails.push({ t: Math.round((Date.now() - started) / 1000), from: [from.x, from.y, from.z].map(v => Math.round(v * 100) / 100),
                     onGround: e.onGround, cell: [cell.x, cell.y, cell.z], against: reference.name,
                     kind: cell.equals(feet) ? 'own' : body ? 'body' : 'clear', error: String(error?.message ?? error).slice(0, 80),
-                    sent: lastClick && lastClick.at >= asked ? { afterMs: lastClick.at - asked, feet: lastClick.feet, onGround: lastClick.onGround, pitch: lastClick.pitch, vy: lastClick.vy } : null });
+                    sent: lastClick && lastClick.at >= asked ? { afterMs: lastClick.at - asked, feet: lastClick.feet, onGround: lastClick.onGround, pitch: lastClick.pitch, vy: lastClick.vy } : null,
+                    // What is over the cell (a block at head height stops the jump that would clear it), and
+                    // the steps of the route then, with what each digs and places.
+                    over: [1, 2, 3].map(dy => bot.blockAt(cell.offset(0, dy, 0))?.name ?? null),
+                    route: plannedSteps?.slice(0, 3) ?? null,
+                    waited: { ticks: waited.ticks, jump: waited.jump, ground: waited.ground,
+                        top: Number.isFinite(waited.top) ? Math.round((waited.top - cell.y) * 100) / 100 : null,
+                        pitch: waited.pitch.map(v => Number.isFinite(v) ? Math.round(v * 100) / 100 : null) } });
             }
             throw error;
+        } finally {
+            bot.off('physicsTick', onWaitTick);
         }
     };
-    bot.on('diggingCompleted', onDig); bot.on('path_reset', onReset); bot.on('death', onDeath);
+    bot.on('diggingCompleted', onDig); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
     const texts = [];
     let attempts = 0;
     try {
@@ -527,9 +580,11 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         bot.placeBlock = placeBlock;
         bot.setControlState = setControlState;
         if (typeof queue === 'function') bot._client.queue = queue;
+        bot.off('goal_updated', onGoal);
         bot.off('diggingCompleted', onDig); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
         // A death message can follow the death by a moment.
         if (stall) stall.seconds = Math.round((Date.now() - started) / 1000) - stall.t + STALL_MS / 1000;
+        if (dither) dither.seconds = Math.round((Date.now() - started) / 1000) - dither.t;
         if (stats.deaths && !deathsSaid.at(-1)?.said) await delay(2000);
         bot.off('messagestr', onMessage);
         agent.requestInterrupt();
@@ -541,7 +596,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
-        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, track,
+        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, track,
     };
 }
 
