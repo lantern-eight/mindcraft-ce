@@ -107,6 +107,7 @@ const cubeNumber = (x, y, z) => (((x >> 4) + 2097152) * 4194304 + ((z >> 4) + 20
 const bitInCube = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
 
 let patched = false;
+let libraryNeighbors = null;    // the library's own getNeighbors, kept for explainSteps
 
 // Replaces three Movements methods, once for the whole process: the one that reads a block, the one that
 // lists the steps from a cell, and the one that notes where mobs stand (a route costs more through
@@ -118,6 +119,7 @@ function patchMovements() {
     const proto = pf.Movements.prototype;
     const libraryGetBlock = proto.getBlock;
     const libraryGetNeighbors = proto.getNeighbors;
+    libraryNeighbors = libraryGetNeighbors;
     const libraryUpdateCollisionIndex = proto.updateCollisionIndex;
     proto.getBlock = function (pos, dx, dy, dz) {
         const legs = pos ? legsOf.get(this.bot) : null;
@@ -791,6 +793,18 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     const legs = {
         believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark, lookAhead,
+        /**
+         * Why a walk can't leave a cell, for a stalled trip's record: each step the library offers from it (with
+         * this bot's believed blocks), its cost, how many blocks it digs and places, and whether these legs
+         * keep it. A search that finds no way at all from where the bot stands shows here what refused it.
+         */
+        explainSteps(movements, node) {
+            if (!libraryNeighbors) return [];
+            const offered = libraryNeighbors.call(movements, node);
+            addUnseenDiagonals(movements, node, offered);
+            const kept = new Set(withoutBlindDrops(movements, node, offered));
+            return offered.map(move => [move.hash, Math.round(move.cost * 10) / 10, move.toBreak?.length ?? 0, move.toPlace?.length ?? 0, kept.has(move)]);
+        },
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */

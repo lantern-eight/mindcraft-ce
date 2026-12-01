@@ -331,6 +331,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         // or searching, and how many routes it was handed meanwhile, tell those apart.
         if (stall) {
             stall.misbelieved = misbelievedAround(p.floored());
+            // The steps the pathfinder is offered from here, and which fair legs keep: [cell, cost, digs, places, kept].
+            const movements = bot.pathfinder?.movements, f = p.floored();
+            if (movements) stall.steps = fairLegsOf(bot)?.explainSteps?.(movements, { x: f.x, y: f.y, z: f.z, remainingBlocks: movements.countScaffoldingItems?.() ?? 0 }) ?? null;
             stall.hasGoal = Boolean(bot.pathfinder?.goal);
             stall.drivenBy = [...drivers].slice(0, 8);
             stall.moving = bot.pathfinder?.isMoving?.() ?? null;
