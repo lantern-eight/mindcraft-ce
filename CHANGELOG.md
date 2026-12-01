@@ -20,6 +20,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a route goes round powder snow, which holds nobody up, where it can, and digs through it
   where it can't, as a player does: the pathfinder took it for air and walked into it. A bot that has sunk
   into it digs its own way out.
+- With fair play on, route planning is quicker where the bot has seen little, as underground: what lies under the
+  ground it saw is worked out once for each column of cells instead of once for each cell.
 
 ### Fixed
 

@@ -191,6 +191,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const t = clock();
         if (!changed && t < freshUntil && x === cellX && y === cellY && z === cellZ) return;
         cache.clear();
+        covers.clear();
         changed = false;
         freshUntil = t + cacheMs;
         cellX = x; cellY = y; cellZ = z;
@@ -235,13 +236,37 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // lake or bay a bot swims across, and for the ground it walks over, and a bound on the looking.
     const COVER_DEPTH = 32;
     const isWater = block => block.type === water.id || block.name === 'water' || block.name === 'flowing_water';
+    //
+    // A route search asks this of thousands of cells, most of them in the same few columns, and each asking
+    // looked at up to 32 cells above: in a cave, where little is seen, the search spent its time there and ran
+    // past the pathfinder's time limit, ending the walk. So the answer is kept for every cell looked up
+    // through, while the believed list stands (it is cleared with it): the cells over one cell are, but for
+    // one, the cells over the cell above it.
+    const covers = new Map();               // cell number -> { block, at }: the cover and its height
+    const NO_COVER = { block: null, at: Infinity };
     function coverOver(x, y, z) {
-        for (let up = 1; up <= COVER_DEPTH; up++) {
-            if (wasOpen(x, y + up, z)) return null;
-            const above = getPerception()?.believedAt(x, y + up, z, sightRange);
-            if (above) return above;
+        const climbed = [];                 // cell numbers looked up through, from this cell up
+        let cover;
+        for (let cell = y; ; cell++) {
+            const number = cellNumber(x, cell, z);
+            const known = number >= 0 ? covers.get(number) : undefined;
+            if (known) { cover = known; break; }
+            climbed.push(number);
+            if (cell + 1 - y > COVER_DEPTH) break;
+            if (wasOpen(x, cell + 1, z)) { cover = NO_COVER; break; }
+            const above = getPerception()?.believedAt(x, cell + 1, z, sightRange);
+            if (above) { cover = { block: above, at: cell + 1 }; break; }
         }
-        return null;
+        if (!cover) {
+            // Nothing seen as deep as it looks: no cover for this cell. The cells above it look further up.
+            if (climbed[0] >= 0) covers.set(climbed[0], NO_COVER);
+            return null;
+        }
+        // Every cell looked up through has the same cover, if it is near enough to it; else none.
+        for (let i = 0; i < climbed.length; i++) {
+            if (climbed[i] >= 0) covers.set(climbed[i], cover.at - (y + i) <= COVER_DEPTH ? cover : NO_COVER);
+        }
+        return cover.at - y <= COVER_DEPTH ? cover.block : null;
     }
     // Natural ground, by its Java name (the edition seam's `javaNameOf`): what a person takes to go on down
     // under the ground they see. Not leaves, wood, ice, snow or anything built, which stand over open space.
