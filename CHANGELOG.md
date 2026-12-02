@@ -184,6 +184,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   time where Java's finished: telling whether ground is dark, which Bedrock judges from roofs the bot saw, looked
   up the same columns again for every step. Each column's roof is now looked up once, and searches on Bedrock are
   about three times faster.
+- A bot building a pillar up out of a shaft lost nearly every block it placed, about seven seconds a block
+  instead of one: while the search for its route was still running, the next part of the route could begin with a
+  dig, which put the pickaxe in the hand the placing was about to click with, and the path was reset. The pinned
+  pathfinder now finishes a placing before it starts a dig.
+- A bot under water planned only level or downward swims, so one that came up under ice or a ledge stayed down
+  and could drown, and one at a steep bank had no way out onto it. The pinned pathfinder now carries the upstream
+  change that plans swimming up and climbing out onto a shore.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
