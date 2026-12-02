@@ -595,6 +595,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     bot.on('diggingCompleted', onDig); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
     const texts = [];
     let attempts = 0;
+    // Whether the bot was there when the trip ended: it can move on a little afterwards (a fall finishing, the walk
+    // letting go of its keys), and a trip that got there is not missed for that.
+    let reached;
     try {
         while (!there() && Date.now() - started < deadlineMs && !stats.deaths) {
             attempts++;
@@ -606,6 +609,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             texts.push(String(result?.text ?? result?.message ?? '').trim().slice(0, 300));
             if (!there()) await delay(1000);
         }
+        reached = there();
     } finally {
         clearInterval(sampler);
         bot.placeBlock = placeBlock;
@@ -622,7 +626,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         await delay(500);
     }
     return {
-        arrived: there() && !stats.deaths, left: Number(left().toFixed(1)), straight: Math.round(startLeft),
+        arrived: (reached || there()) && !stats.deaths, left: Number(left().toFixed(1)), straight: Math.round(startLeft),
         seconds: Math.round((Date.now() - started) / 1000), attempts,
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
