@@ -115,7 +115,10 @@ assume I can walk there, and look when I get to it."
 - **But it doesn't drop onto ground it hasn't seen.** A step down to the side is planned only when the ground
   it lands on has been seen. The cells just under an edge are hidden by the ground the bot stands on, so a
   person looks over before they step off; taken for open ground, they had the bot step off ledges and
-  cliffs. Level ground and climbing up stay optimistic, and digging straight down is left as it was.
+  cliffs. Level ground and climbing up stay optimistic, and digging straight down is left as it was. A step
+  straight down with nothing to dig, next to the bot, is a drop too, however deep: down a column of cells
+  never seen beside the rim of a drop, each taken for ground to stand on and then stepped through, a bot fell
+  28 blocks. Far ahead it stays, as the way a route goes downhill over land not yet seen.
 - **And it looks where it puts its feet.** Open ground is trusted only while it is still a few steps ahead:
   a step within three blocks of the bot must land on ground it has seen. Through a player's screen the
   ground beside and behind the bot is out of view, and a route that turned that way had the bot walk off

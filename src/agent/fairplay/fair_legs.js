@@ -544,7 +544,20 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
             if (node.y - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
-            if (move.x === node.x && move.z === node.z) return true;
+            // Straight up, and digging down where the bot stands, are left alone: the bot looks at what it digs.
+            // Straight down with nothing to dig, through cells never seen, is how a route gets downhill across
+            // land the bot hasn't seen, and far ahead it stays: open ground is both air to walk through and
+            // ground to stand on. Next to the bot it is a fall. Down a column of them beside the rim of a drop
+            // whose top alone it had seen, the library made a stair with a free step at each cell, and the bot
+            // went down it and fell 28 blocks. So next to the bot, however far down, such a step lands only on
+            // ground it has seen, as a drop to the side does. Swimming down through water is left alone.
+            if (move.x === node.x && move.z === node.z) {
+                if (move.y >= node.y || move.toBreak?.length) return true;
+                const into = movements.getBlock(move, 0, 0, 0);
+                if (into.liquid) return true;
+                const beside = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK && move.y < here.y;
+                return !beside || (!into.unseen && lookedAt(movements.getBlock(move, 0, -1, 0)));
+            }
             const near = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK
                 && Math.abs(move.y - here.y) <= 2 && !move.toBreak?.length && !move.toPlace?.length;
             // A jump across a gap (the library's parkour, up to four blocks) lands only on ground the bot has

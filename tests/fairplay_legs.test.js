@@ -232,6 +232,24 @@ test('a waterfall is swum into only with ground seen close under it', () => {
     assert.equal(legs.withoutBlindDrops(movements(3), node, [step]).length, 1, 'into falls onto a ledge just below');
 });
 
+test('next to the bot, a step straight down through cells never seen is a fall: it lands only on ground seen', () => {
+    // A pit from x 4, twelve deep, and the bot on its rim. It sees the air at the top of the pit, but not far down
+    // the wall under its feet, which the rim hides. Cells never seen are open ground, both air and floor, and the
+    // library made a stair of them straight down that column, a free step at each cell: a bot went down one and
+    // fell 28 blocks.
+    const { bot, legs, lookAround, standAt } = setup(w => w.fill('air', [4, -11, -3], [6, 0, 3]));
+    standAt(3.5, 1, 0.5);
+    lookAround();
+    assert.ok(legs.believed(4, -3, 0).unseen, 'the wall under the rim is out of sight');
+    const movements = new pf.Movements(bot);
+    for (let y = 0; y >= -6; y--)
+        assert.equal(movesFrom(movements, 4, y, 0)[`4,${y - 1},0`], undefined, `no step down from 4,${y},0`);
+    // Far from the bot, the same step is how a route gets downhill across land it hasn't seen, and stays.
+    const far = setup(w => w.fill('stone', [20, 1, 20], [40, 12, 40]));
+    far.lookAround();
+    assert.deepEqual(movesFrom(new pf.Movements(far.bot), 30, 6, 30)['30,5,30'], { cost: 1, dig: 0, place: 0 });
+});
+
 test('a long drop is planned only into still water seen to be deep, not into a trickle or a falling stream', () => {
     // A shaft from x 2, its stone floor at y -10, with water on the floor ten blocks below the rim: a pool one
     // block deep or two, or a stream falling down it (water at level 8). The library lets a route drop any

@@ -155,6 +155,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   found rock, and planned the same way again, for minutes. Underground, where it is dark over the bot's head and
   it sees no daylight within twelve blocks, a cell it has never seen is now taken for rock it would have to dig.
   On the surface, and in a dark hollow a few blocks from open air, it is still open ground.
+- With fair play on, a bot could walk down a column of cells it had never seen beside the rim of a drop, each
+  taken for ground to stand on and then stepped through, and fall: 28 blocks on one trip. Next to the bot, a step
+  straight down with nothing to dig now lands only on ground it has seen, as a step down to the side already did.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
