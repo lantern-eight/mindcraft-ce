@@ -180,8 +180,12 @@ try {
             assert.deepEqual(hollow.cells, solid.cells, 'the same route');
             assert.equal(hollow.cost, solid.cost);
             assert.equal(handle.memory.cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
-            assert.ok(solid.dug.every(cell => !inBank(...cell.split(',').map(Number)) || cell.startsWith('6,')),
-                `it plans to dig nothing but the face it sees: ${solid.dug}`);
+            // Behind the face it sees, the bot takes the bank to go on (a player can't see into it either), so a
+            // route through it digs every block of the way; it never walks through the hollow as though it knew.
+            const dug = new Set(solid.dug);
+            const walkedIn = solid.cells.filter(cell => inBank(...cell.split(',').map(Number))
+                && !(dug.has(cell) && dug.has(cell.replace(/^(-?\d+),(-?\d+),/, (all, x, y) => `${x},${Number(y) + 1},`))));
+            assert.deepEqual(walkedIn, [], `every cell of the route inside the bank is dug: ${solid.dug}`);
 
             // For contrast, the same two searches as stock Mindcraft makes them, over every loaded block.
             handle.legs.stop();
