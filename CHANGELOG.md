@@ -195,6 +195,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   letting go of its keys when the route was planned again) went in: on Bedrock, bots crossing the ice by a lava
   flow burned. A step beside lava the bot has seen now costs about ten blocks of walking, so a route keeps a
   block away where it can.
+- A bot building a pillar up out of a cave stopped to plan its route again at nearly every block: a route
+  searched from lower down said to dig the cell its head was now in, and digging air failed. The pinned
+  pathfinder now passes by a block to dig that is already gone
+  ([PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427)).
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
