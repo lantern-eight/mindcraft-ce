@@ -213,7 +213,15 @@ assume I can walk there, and look when I get to it."
   so that nothing runs onto the bot. Running water does a player no harm: they swim, and dig on. A bot
   building up out of a cave dug into a pocket of water in the rock, every block round it beside the water,
   and had no step it could take. While a route is planned, only lava the bot knows of beside a block keeps
-  it from being dug. Collecting blocks keeps the pathfinder's rule as it is.
+  it from being dug, and water in view over a block with no air over the water: ice, or more water than a
+  player swims up through on one breath. The water would come down onto the bot, with no way out but up
+  through it, dug while swimming: a bot that dug into a frozen lake from below drowned under the ice. Only
+  water the bot sees right now draws that line at a block. Water it remembers, or takes to be under ice it
+  walked over, tells it a lake is up there, as a player under a lake they crossed knows it is overhead, but
+  not which block is its bed: a step that digs a block with such water up to four blocks over it costs
+  more, so routes keep under dry ground where they can, and dig on where there is no other way. A lake it
+  has never seen is not known at all, and it can dig into one, as a player can.
+  Collecting blocks keeps the pathfinder's rule as it is.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still

@@ -86,6 +86,10 @@ const LAVA_NEAR_PRICE = 10;
 // Each step swimming under a roof (water over the head, and something solid over that) costs this much on top:
 // with no air to come up for, a player swims under a block or two of ice, not across a frozen lake.
 const ROOFED_WATER_PRICE = 8;
+// A step that digs a block with water the bot knows of up to this many blocks over it costs this much on top. The
+// band is wide on purpose: the bot knows a lake is up there, not exactly how deep its bed lies (waterOverhead).
+const WATER_OVERHEAD_PRICE = 8;
+const WATER_OVERHEAD_BAND = 4;
 // A goal under this height (sea level is 63), and this far or more below the bot, is deep in the ground: a route
 // toward it may dig a staircase down onto ground not yet seen, as it may underground (withoutBlindDrops).
 const DEEP_GOAL_Y = 40;
@@ -904,7 +908,38 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         for (const [dx, dy, dz] of [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]]) {
             if (isLava(movements.getBlock(block.position, dx, dy, dz))) return false;
         }
+        return !waterWithNoAirOver(movements, block);
+    }
+    // Is there water over a block, in view now, with no air over the water: something solid, such as a frozen
+    // lake's ice, or more water than a player swims up through on one breath? Digging the block lets that water
+    // down onto the bot, and the only way out is up through it, dug while swimming, many times slower than on dry
+    // ground. Only water the bot sees right now marks the block: a pocket of water in a cave's wall, in plain
+    // sight. Water it only remembers, or takes to be under ice it walked over, tells it a lake is up there
+    // somewhere, not which block is the last between it and the water. A player under a lake they crossed
+    // knows the lake is overhead, and digs up warily; they can't count the blocks to its bed. That is
+    // waterOverhead below, a price, not a line drawn at the exact block.
+    const BREATH_SWIM = 8;
+    const inView = block => !block.unseen && !block.inferred && block.rememberedAt === undefined;
+    function waterWithNoAirOver(movements, block) {
+        const over = movements.getBlock(block.position, 0, 1, 0);
+        if (!over.liquid || !inView(over)) return false;
+        for (let up = 2; up <= BREATH_SWIM; up++) {
+            const above = movements.getBlock(block.position, 0, up, 0);
+            if (above.liquid) continue;
+            return above.physical && !above.unseen;
+        }
         return true;
+    }
+    // Is there water the bot knows of, not in view, a few blocks over a block a step digs? Then the lake (or sea)
+    // is overhead, near, and the step costs more (WATER_OVERHEAD_PRICE): a route goes round under dry ground
+    // where it can, as a player keeps clear of the lake they know is up there. Where there is no other way, the
+    // bot digs on, and if the water breaks in, it plugs the hole (see the breach, below).
+    function waterOverhead(movements, block) {
+        for (let up = 1; up <= WATER_OVERHEAD_BAND; up++) {
+            const above = movements.getBlock(block, 0, up, 0);
+            if (above.liquid && !isLava(above)) return true;
+        }
+        return false;
     }
     // Lava the bot has seen in the eight cells round a cell, at the feet or the ground's height. Kept per cell
     // while the believed list stands, as the darkness is: a search weighs the same cells from several sides.
@@ -932,6 +967,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
+            if (move.toBreak?.some(block => waterOverhead(movements, block))) move.cost += WATER_OVERHEAD_PRICE;
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
             let dark = number < 0 ? undefined : darkCache.get(number);

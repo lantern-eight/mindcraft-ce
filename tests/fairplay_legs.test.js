@@ -1227,6 +1227,68 @@ test('a route digs on beside water, as a player swimming does, but not beside la
     }
 });
 
+test('a route does not dig up into water in view with no air over it, as into a frozen lake from below', () => {
+    // A pond on top of solid rock, the bot in a pocket in the rock under it, with a pane of glass for the
+    // pocket's roof: through it the bot sees the pond's water right over the block it would dig. Digging the
+    // glass lets the pond down onto it. Open to the sky, that does a player no harm: they swim up and breathe.
+    // Under ice the only way out is up through the ice, dug while swimming, many times slower than on dry ground.
+    // Coming up out of a cave, a bot dug into a frozen lake from below, the lake ran down its staircase, and it
+    // drowned under the ice.
+    const pond = cover => {
+        const scene = setup(w => {
+            w.fill('stone', [-6, 1, -6], [6, 3, 6]);
+            w.fill('water', [-6, 4, -6], [6, 4, 6]);
+            w.fill(cover, [-6, 5, -6], [6, 5, 6]);
+            w.set('air', 0, 1, 0);
+            w.set('air', 0, 2, 0);
+            w.set('glass', 0, 3, 0);
+        });
+        scene.standAt(0.5, 1, 0.5);
+        scene.lookAround();
+        const m = new pf.Movements(scene.bot);
+        scene.legs.planning = true;
+        try {
+            return m.safeToBreak(scene.bot.blockAt(new Vec3(0, 3, 0)));
+        } finally {
+            scene.legs.planning = false;
+        }
+    };
+    assert.equal(pond('air'), true, 'under open water it digs up: the bot swims up to the air');
+    assert.equal(pond('ice'), false, 'not up into water under ice');
+});
+
+test('water known of but out of view does not mark the block between the bot and it; digging near under it costs more', () => {
+    // The bot crossed a frozen pond and saw its water and its bed through the ice, then came round into a pocket
+    // in the rock under it. It remembers the pond exactly, but a player under a lake they crossed knows only
+    // that the lake is up there, near: not which block is its bed. So no block is ruled out by it; every step
+    // that digs a few blocks under it costs more, so routes keep under dry ground where they can.
+    const pocket = liquid => {
+        const scene = setup(w => {
+            w.fill('stone', [-6, 1, -6], [6, 3, 6]);
+            w.fill(liquid, [-6, 4, -6], [6, 4, 6]);
+            w.fill('ice', [-6, 5, -6], [6, 5, 6]);
+            w.set('air', 0, 1, 0);
+            w.set('air', 0, 2, 0);
+        });
+        scene.standAt(3.5, 6, 0.5);
+        scene.lookAround();
+        scene.standAt(0.5, 1, 0.5);
+        scene.lookAround();
+        const m = new pf.Movements(scene.bot);
+        scene.legs.planning = true;
+        try {
+            return { safe: m.safeToBreak(scene.bot.blockAt(new Vec3(0, 3, 0))), moves: movesFrom(m, 0, 1, 0) };
+        } finally {
+            scene.legs.planning = false;
+        }
+    };
+    const lake = pocket('water'), dry = pocket('stone');
+    assert.equal(lake.safe, true, 'the block over its head is not ruled out by water it only remembers');
+    assert.equal(lake.moves['1,1,0']?.dig, 2, 'a step digs on sideways under the pond');
+    assert.ok(lake.moves['1,1,0'].cost > dry.moves['1,1,0'].cost + 5,
+        `that step costs more under the pond: ${lake.moves['1,1,0'].cost} against ${dry.moves['1,1,0'].cost}`);
+});
+
 test('a bot that has not seen the ground at its feet looks down toward the goal before it sets off, and can then go', async () => {
     // On flat ground, eyes on the horizon, through a player's screen: the ground right round its feet is out of view.
     const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
