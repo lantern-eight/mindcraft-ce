@@ -86,6 +86,10 @@ const LAVA_NEAR_PRICE = 10;
 // Each step swimming under a roof (water over the head, and something solid over that) costs this much on top:
 // with no air to come up for, a player swims under a block or two of ice, not across a frozen lake.
 const ROOFED_WATER_PRICE = 8;
+// A goal under this height (sea level is 63), and this far or more below the bot, is deep in the ground: a route
+// toward it may dig a staircase down onto ground not yet seen, as it may underground (withoutBlindDrops).
+const DEEP_GOAL_Y = 40;
+const DEEP_BELOW = 24;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -572,7 +576,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // looks down. Taken for open ground, they had routes drop off ledges and cliffs onto ground that wasn't
     // there: a bot leaving a creeper behind ran off a floor 40 blocks up. A player looks before they drop.
     // So a step down to the side, whichever move the library made it with, is kept only when the ground it
-    // lands on has been seen. Straight down is digging down where the bot stands, and is left alone.
+    // lands on has been seen. Straight down is digging down where the bot stands, and has a rule of its own (below).
     //
     // Open ground is taken on trust only while it is still ahead, too. Next to the bot, a step must land on
     // ground it has seen: a player looks where they put their feet. Through a player's screen the ground
@@ -634,6 +638,18 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return true;
     }
 
+    // Is the walk's goal deep in the ground below the bot: under DEEP_GOAL_Y, and DEEP_BELOW or more under its feet?
+    // A player heading down to a deep cave from the ground over it digs a staircase down, and so may a route.
+    function deepGoal() {
+        const goal = bot.pathfinder?.goal, y = bot.entity?.position?.y;
+        return typeof goal?.y === 'number' && typeof y === 'number' && goal.y < DEEP_GOAL_Y && y - goal.y >= DEEP_BELOW;
+    }
+    // Is a step no lower than the walk's goal? Yes for a goal with no height (a place on the map, say).
+    function notBelowGoal(move) {
+        const goalY = bot.pathfinder?.goal?.y;
+        return typeof goalY !== 'number' || move.y >= goalY;
+    }
+
     function withoutBlindDrops(movements, node, neighbors) {
         const here = bot.entity?.position;
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
@@ -681,6 +697,21 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // with it, off whatever ledge it falls from. Routes swam down the falls in a shaft and went over.
             if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)) return false;
             if (move.y >= node.y && !near && !leap) return true;
+            // A step down a block to the side that digs out the cell it goes into may land on ground never seen,
+            // underground or on the way down to a goal deep in the ground. Once that block is gone the floor under
+            // it is in view before the bot steps down, and the walk looks at the step again the moment the dig
+            // ends (afterDig, below): one whose floor turns out to be air is planned again. That is how a player
+            // digs their way down, a staircase, and the safe way: digging straight down drops the bot onto ground
+            // nobody can see (above). Not on the surface otherwise: there the cells under a hillside the bot has seen
+            // are only guessed at, and with every one of them a way down, routes at the foot of a mountain dug and
+            // wandered for minutes where they had walked through. And only down to the goal's height: a player digs
+            // down by steps to get lower, never on the way to somewhere higher up. Below the goal, a route through
+            // the unseen rock may dig down as freely as along, and a search that runs out of time hands the bot the
+            // part of a route nearest the goal so far, which ran down and on through the rock: coming back up out
+            // of a cave, from a side passage the way out wasn't in, bots dug down by steps away from the way they
+            // had come in, and spent their trips in the rock under it.
+            if (!leap && move.y === node.y - 1 && move.toBreak?.some(b => b.x === move.x && b.y === move.y && b.z === move.z)
+                && notBelowGoal(move) && (deepRock() || deepGoal())) return true;
             const ground = movements.getBlock(move, 0, -1, 0);
             return lookedAt(ground) || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);
         });
@@ -1027,6 +1058,49 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);
 
+    // A step that digs its way is looked at again the moment a block near the bot is dug out. The regular look at
+    // the way ahead (check, a few times a second) waits while the bot digs, and the walk steps into the dug cell on
+    // the next tick after the dig ends: a staircase step down whose floor turned out to be the roof of a cave was
+    // taken before anything looked, and the bot fell thirty blocks. A player digging down looks at the floor of
+    // the step they have just opened before they step down. So right after the dig (once the pathfinder has seen
+    // it end, before its next tick), the step under way is looked at with what is in view now, and planned again
+    // when its landing is gone.
+    let afterDigQueued = false;
+    const onBlockChange = (before, now) => {
+        if (afterDigQueued || !route?.length || !before || !now || before.type === now.type || !airTypes.has(now.type)) return;
+        const p = bot.entity?.position, at = now.position;
+        if (!p || !at || Math.abs(at.x + 0.5 - p.x) > 3 || Math.abs(at.z + 0.5 - p.z) > 3 || Math.abs(at.y - p.y) > 3) return;
+        afterDigQueued = true;
+        setImmediate(() => {
+            afterDigQueued = false;
+            try { afterDig(); } catch (error) { console.warn('[fair legs] Could not look at a dug step:', error.message); }
+        });
+    };
+    bot.on('blockUpdate', onBlockChange);
+    // A step's digs can also end with no block update to look again on: the pathfinder passes by a block on its
+    // list that is already gone. Digging down by steps into the roof of a cave, the last block of a step was the
+    // cave itself, the floor under it was air, and nothing looked before the bot stepped in. So the step under
+    // way is looked at, too, on the first tick its digs are over. The pathfinder's own tick has run by then (it
+    // was installed first), so this comes before the walk's next tick takes the bot into the dug cell.
+    let digStep = null;             // the step under way while it still had blocks to dig
+    const onTick = () => {
+        const step = route?.[0];
+        if (!step) { digStep = null; return; }
+        if (step.toBreak?.length) { digStep = step; return; }
+        if (step !== digStep || bot.pathfinder?.isMining?.()) return;
+        digStep = null;
+        try { afterDig(); } catch (error) { console.warn('[fair legs] Could not look at a dug step:', error.message); }
+    };
+    bot.on('physicsTick', onTick);
+    function afterDig() {
+        const step = route?.[0], here = bot.entity?.position, movements = bot.pathfinder?.movements;
+        if (!step || !here || !movements || !bot.pathfinder.goal || step.toBreak?.length || bot.pathfinder.isMining?.()) return false;
+        changed = true;
+        if (!landingGone(movements, step, here)) return false;
+        lastReplan = { step: 0, from: 'dug', to: step.hash };
+        return replan(clock(), 'dugOpen');
+    }
+
     // The cell a step of the route stands for. The pathfinder rewrites a step's x, y and z into the
     // exact spot to stand on, sometimes a block lower, but `hash` keeps the cell the search chose.
     const cellOf = step => {
@@ -1113,6 +1187,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // the bot was digging, and with no dig on the step the bot walked into the rock until the pathfinder gave up
     // on it as stuck, seconds later. Not when its step places the ground or digs its way (the bot looks at what
     // it works on), nor when the bot is already in that cell.
+    // A step's digs are taken off its list as each begins, so once the last is under way it is looked at as any other.
     function landingGone(movements, step, here) {
         if (!step || step.toPlace?.length || step.toBreak?.length) return false;
         const cell = cellOf(step);
@@ -1122,6 +1197,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // In the way as the library judges it (safeOrBreak): not passable, and not a door it would open.
         const inTheWay = block => !block.safe && !(movements.canOpenDoors && block.openable);
         if (inTheWay(at) || inTheWay(movements.getBlock(cell, 0, 1, 0))) return true;
+        // Lava run into the cell, or under it: a dug step opened onto a pocket of it.
+        if (isLava(at) || isLava(under)) return true;
         return !at.liquid && !under.physical && !under.liquid && !at.climbable;
     }
 
@@ -1171,6 +1248,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             clearInterval(timer);
             if (pathfinder && pathfinder.thinkTimeout === THINK_MS && thinkBefore !== undefined) pathfinder.thinkTimeout = thinkBefore;
             for (const event of worldEvents) bot.off(event, onWorldChange);
+            bot.off('blockUpdate', onBlockChange);
+            bot.off('physicsTick', onTick);
             for (const [event, listener] of pathEvents) bot.off(event, listener);
             if (legsOf.get(bot) === legs) legsOf.delete(bot);
         },

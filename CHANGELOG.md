@@ -224,6 +224,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot dug straight down onto ground it couldn't see: coming back down to a deep cave, bots
   dug down from the ground over it into its roof and fell forty blocks to their death. Digging out the block
   under its own feet is now planned only onto ground the bot has seen, such as back down a pillar it built.
+- With fair play on, a bot with no seen way down to a goal below it could not get there: digging straight down
+  onto rock it hadn't seen is refused, since a bot did that into a cave's roof and fell. It now digs its way down
+  by steps to the side, as a player does, underground or toward a goal deep in the ground, never lower than the
+  goal, and looks at the floor of each step it opens before stepping down onto it.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

@@ -874,6 +874,122 @@ test('digging out the block under its feet is planned only onto ground the bot h
     assert.ok(down['0,10,0']?.dig > 0, `it digs down the pillar: ${Object.keys(down)}`);
 });
 
+test('underground, a route digs its way down by steps to the side onto ground not yet seen, never straight down', () => {
+    // A block of dirt, the bot in a closed pocket in it with ten blocks of dirt under its feet, and the goal down
+    // there, under it: underground, where unseen cells are taken for more of the rock.
+    const goal = near(0, 7, 0, 0);
+    const straightDigs = route => route.path.filter((step, i) => {
+        const from = i ? route.path[i - 1] : { x: 0, y: 11, z: 0 };
+        return Math.floor(step.x) === Math.floor(from.x) && Math.floor(step.z) === Math.floor(from.z) && step.y < from.y;
+    }).length;
+    const { bot, lookAround } = setup(w => { w.fill('dirt', [-8, 1, -8], [8, 14, 8]); w.fill('air', [-1, 11, -1], [1, 12, 1]); }, { position: [0.5, 11, 0.5] });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    const moves = movesFrom(movements, 0, 11, 0);
+    assert.ok(!moves['0,10,0'], 'not straight down onto dirt it has not seen');
+    const aside = ['1,10,0', '-1,10,0', '0,10,1', '0,10,-1'].filter(hash => moves[hash]?.dig > 0);
+    assert.equal(aside.length, 4, `a dug step down to the side, every way: ${Object.keys(moves)}`);
+    const route = planRoute(bot, movements, goal);
+    assert.equal(route.status, 'success');
+    assert.equal(straightDigs(route), 0, `down by steps to the side: ${route.cells.join(' ')}`);
+    // Toward a goal higher up than the bot, it doesn't dig down into rock it hasn't seen.
+    bot.pathfinder.setGoal(near(6, 13, 0, 0));
+    const upward = movesFrom(new pf.Movements(bot), 0, 11, 0);
+    assert.deepEqual(['1,10,0', '-1,10,0', '0,10,1', '0,10,-1'].filter(hash => upward[hash]), [], 'no step down toward a goal above');
+});
+
+test('toward a goal deep in the ground, a route digs a staircase down from the surface; toward one near by, it does not', () => {
+    // On top of a block of dirt 24 high, in the open: the cells under its top are only guessed at.
+    const { bot, lookAround } = setup(w => w.fill('dirt', [-8, -11, -8], [8, 12, 8]), { position: [0.5, 13, 0.5] });
+    lookAround();
+    const stepsDown = () => {
+        const moves = movesFrom(new pf.Movements(bot), 0, 13, 0);
+        assert.ok(!moves['0,12,0'], 'never straight down onto dirt it has not seen');
+        return ['1,12,0', '-1,12,0', '0,12,1', '0,12,-1'].filter(hash => moves[hash]?.dig > 0);
+    };
+    bot.pathfinder.setGoal(near(40, 5, 0, 1));
+    assert.deepEqual(stepsDown(), [], 'a goal a little below, off across the land: no digging down into ground guessed at');
+    bot.pathfinder.setGoal(near(0, -11, 0, 1));
+    assert.equal(stepsDown().length, 4, 'a goal 24 blocks down, under sea level: a dug step down to the side, every way');
+});
+
+test('a dug step is looked at the moment its dig ends: one that opened onto a cave below has the route planned again', async () => {
+    // Underground in a pocket of dirt. Under the cell east of it, two blocks down, is a cave the bot can't see.
+    const build = cave => w => {
+        w.fill('dirt', [-8, 1, -8], [8, 14, 8]);
+        w.fill('air', [-1, 11, -1], [0, 12, 1]);
+        if (cave) w.fill('air', [1, 3, -1], [3, 9, 1]);
+    };
+    const tick = () => new Promise(resolve => setImmediate(resolve));
+    for (const cave of [false, true]) {
+        const { world, bot, legs, lookAround } = setup(build(cave), { position: [0.5, 11, 0.5] });
+        lookAround();
+        let replans = 0;
+        const setMovements = bot.pathfinder.setMovements;
+        bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+        bot.pathfinder.setGoal(near(4, 3, 0, 0));
+        replans = 0;
+        // The step under way: down a block east, its three blocks being dug (the pathfinder takes each off the list
+        // as it begins it). The last one goes.
+        const step = { hash: '1,10,0', x: 1.5, y: 10, z: 0.5, cost: 4, toBreak: [], toPlace: [] };
+        bot.emit('path_update', { status: 'success', path: [step, { hash: '2,9,0', x: 2.5, y: 9, z: 0.5, cost: 8, toBreak: [], toPlace: [] }] });
+        const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id;
+        for (const y of [12, 11, 10]) world.set('air', 1, y, 0);
+        bot.emit('blockUpdate', { type: dirt, position: new Vec3(1, 10, 0) }, { type: air, position: new Vec3(1, 10, 0) });
+        await tick();
+        if (cave) {
+            assert.equal(replans, 1, 'the floor under the dug cell is air, a cave: planned again before the bot steps in');
+            assert.equal(legs.replanWhy.dugOpen, 1);
+        } else {
+            assert.equal(replans, 0, 'dirt under the dug cell: the step stands');
+        }
+        legs.stop();
+    }
+});
+
+test('a dug step whose last block was already gone is looked at once its digs are over, with no block update to go by', () => {
+    // Underground in a pocket of dirt. East of it, the step's own cell is open already: in one world a cave
+    // reaches up into it from far below, in the other it is a pocket with dirt under it.
+    const build = cave => w => {
+        w.fill('dirt', [-8, 1, -8], [8, 14, 8]);
+        w.fill('air', [-1, 11, -1], [0, 12, 1]);
+        if (cave) w.fill('air', [1, 3, -1], [3, 10, 1]);
+        else w.set('air', 1, 10, 0);
+    };
+    for (const cave of [false, true]) {
+        const { world, bot, legs, lookAround } = setup(build(cave), { position: [0.5, 11, 0.5] });
+        lookAround();
+        // Fair legs' own listener on the game's tick, the last one put on: the pathfinder's walking is not run here.
+        const tick = bot.listeners('physicsTick').at(-1);
+        let replans = 0;
+        const setMovements = bot.pathfinder.setMovements;
+        bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+        bot.pathfinder.setGoal(near(4, 3, 0, 0));
+        replans = 0;
+        // The step under way: down a block east. Its two upper blocks are dug; the last one on its list was
+        // planned as rock, never seen, and is already open.
+        const step = { hash: '1,10,0', x: 1, y: 10, z: 0, cost: 4, toBreak: [{ x: 1, y: 10, z: 0 }], toPlace: [] };
+        bot.emit('path_update', { status: 'success', path: [step, { hash: '2,9,0', x: 2, y: 9, z: 0, cost: 8, toBreak: [], toPlace: [] }] });
+        tick();
+        for (const y of [12, 11]) world.set('air', 1, y, 0);
+        lookAround();
+        tick();
+        assert.equal(replans, 0, 'a block still to dig: the step is not looked at yet');
+        // The pathfinder passes by the block that is already gone: the step's digs are over, and no block changed.
+        step.toBreak.shift();
+        tick();
+        if (cave) {
+            assert.equal(replans, 1, 'the floor under the step is air, a cave: planned again before the bot steps in');
+            assert.equal(legs.replanWhy.dugOpen, 1);
+        } else {
+            assert.equal(replans, 0, 'dirt under the step: it stands');
+        }
+        tick();
+        assert.equal(replans, cave ? 1 : 0, 'looked at once');
+        legs.stop();
+    }
+});
+
 test('dark ground costs more: a lit way round is taken, and with no lit way the dark one still is', () => {
     // A roofed tunnel straight to the goal, unlit, beside an open way round it. Seen all around.
     const roofed = lamp => w => {

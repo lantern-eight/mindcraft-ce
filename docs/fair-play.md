@@ -119,7 +119,15 @@ assume I can walk there, and look when I get to it."
   cliffs. Level ground and climbing up stay optimistic. Digging out the block under its own feet is planned
   only onto ground it has seen (back down a pillar it built, say): what is under that block is out of sight
   until it is gone, and a player doesn't dig straight down. Coming back down to a deep cave, bots dug straight
-  down from the ground over it, into its roof, and fell forty blocks to their death. A step
+  down from the ground over it, into its roof, and fell forty blocks to their death. It digs its way down by
+  steps instead, as a player does: underground, or heading for a goal deep in the ground (under height 40 and
+  24 or more below it), a step down a block to the side that digs out the cell it goes into may land on ground
+  not yet seen. Once that block is gone the floor under it is in view, and the walk looks at the step again the
+  moment the dig ends, before the bot steps down: a step that opened onto a cave, or onto lava, is planned
+  again. Only down as far as the goal: a player digs down to get lower, and coming up out of a cave, bots whose
+  routes dug down through unseen rock below the goal spent their trips there instead of going back the way they
+  came in. Not on the surface otherwise, where the ground under a hillside is only guessed at: with each cell of
+  it a way down, routes at the foot of a mountain dug and wandered for minutes. A step
   straight down with nothing to dig, next to the bot, is a drop too, however deep: down a column of cells
   never seen beside the rim of a drop, each taken for ground to stand on and then stepped through, a bot fell
   28 blocks. Far ahead it stays, as the way a route goes downhill over land not yet seen.
