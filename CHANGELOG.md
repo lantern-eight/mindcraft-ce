@@ -203,6 +203,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   there for the rest of the trip with no route: the pathfinder won't dig a block beside water, and every block
   round it was. While a route is planned, a block beside water may now be dug, as a swimming player digs on; a
   block beside lava the bot knows of still may not.
+- A bot digging straight down toward a goal far below stood still between digs for most of each route search, a
+  block every ten seconds or so, while the unstuck reflex pulled it back up. The pinned pathfinder now passes by
+  every node of a route already reached at the bot's own spot, and the bot digs on down at about a block a second
+  ([PrismarineJS/mineflayer-pathfinder#428](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/428)).
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
