@@ -34,6 +34,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- The bot stopped hearing about its own digs once a route had stopped one partway, as when its path was planned
+  again in the middle of a dig. World memory then took the cells it went on to dig for changes someone else
+  made, good neighbor no longer used up a player's leave to break a block, and chest sorting kept a chest the
+  bot had broken. The pathfinder removed every listener for the end of a dig, not only its own; it is pinned to
+  a fix for that.
 - With fair play on, a bot deep in a sulfur cave planned its way through rock it had never seen as if through
   air: cinnabar and sulfur, new in this game version, weren't on the list of natural ground, and the rock
   round them was taken for open space. They are now, with other natural blocks that were missing (suspicious
