@@ -61,10 +61,12 @@ export const ROUTES = [
     // route are on the floor of one lush cave system, joined by open cave the whole way; the other route starts
     // on that system's deepest floor and ends on the grass above it. Java's only: Bedrock makes the caves from
     // the seed differently, and on its land the cave's start is solid rock. Climbing out from the deepest floor
-    // takes an iron pickaxe, as a player that far down carries: digging its way 117 blocks up wore a stone one
-    // out (131 blocks) about halfway, in a shaft it could no longer dig out of.
+    // takes iron pickaxes, as a player that far down carries: digging its way 117 blocks up wore a stone one out
+    // (131 blocks) about halfway, in a shaft it could no longer dig out of, and a single iron one (250 blocks) at
+    // y 34. The route measures whether the bot finds its way up; weighing tool wear in choosing a climb is
+    // left for later, so it carries spares, as a player would.
     { name: 'cave', label: 'Through a cave system, 207 blocks', from: [-596, 4, -724], to: [-389, -5, -730], give: [['stone_pickaxe', 1], ['dirt', 32]], minutes: 10, editions: ['java'] },
-    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 1], ['dirt', 32]], minutes: 10, editions: ['java'] },
+    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 10, editions: ['java'] },
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 
