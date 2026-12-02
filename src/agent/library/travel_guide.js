@@ -14,10 +14,15 @@
 // seen it (fair_legs.js, lookAhead): its first steps must land on ground it has seen. This is done here, after
 // any guide has moved the bot and before the planning, so that it needs no hook of its own in skills.js.
 //
+// And a long walk by a bot with fair legs is made a stretch at a time before goToGoal plans to the goal itself
+// (fairplay/stretches.js): a search for a goal hundreds of blocks off over land the bot has only partly seen
+// doesn't finish in time, and a player crossing country heads for a point on the way instead.
+//
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code,
 // so a setter there would let that code swap the guide.
 
 import { fairLegsOf } from '../fairplay/fair_legs.js';
+import { walkInStretches } from '../fairplay/stretches.js';
 
 let guide = null;
 
@@ -37,6 +42,7 @@ export function setTravelGuide(fn) {
  */
 export async function followKnownWay(bot, goal, log) {
     const way = guide ? (await guide(bot, goal, log)) ?? null : null;
+    await walkInStretches(bot, goal, log);
     await fairLegsOf(bot)?.lookAhead(goal);
     return way;
 }

@@ -26,6 +26,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   hollow under a mountain's face, is taken for a dead end for three minutes: steps in it cost more, and the route
   is planned again and goes round. Each search for a far goal ended in the same pocket, and bots went in and out
   of one for whole trips.
+- With fair play on, a walk to a goal more than 96 blocks away goes a stretch at a time: 64 blocks toward a point
+  on the straight line to the goal, then the next, and then to the goal itself once it is near. A search for a
+  goal hundreds of blocks off, over a mountain the bot had only seen the foot of, didn't finish in time, and bots
+  spent whole trips in a hollow at its foot. Not underground, where a straight line is a tunnel and a player
+  follows the cave.
 
 ### Fixed
 

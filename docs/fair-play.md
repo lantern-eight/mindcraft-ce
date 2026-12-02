@@ -162,6 +162,14 @@ assume I can walk there, and look when I get to it."
 - **A search for a route has 30 seconds, not the pathfinder's 5,** while the bot walks the best part of the
   route found so far. Underground, a search toward a goal far off seldom finishes, and running out of time
   ended the walk.
+- **A long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
+  of 64 blocks, each toward a point on the straight line to the goal, at whatever height that turns out to
+  be, and plans to the goal itself once it is near. A search for a goal hundreds of blocks off, over a
+  mountain the bot had seen the foot of, didn't finish in time, and the best part-route found so far ended
+  in a hollow under the mountain's face, where bots spent whole trips. A player crossing country heads for
+  a point on the way and picks the next as they see the land. Two stretches in a row that get it no nearer,
+  and it plans to the goal as before. Not underground: there a straight line is a tunnel through rock, and a
+  player in a cave follows the cave.
 - **A pocket it goes round in for a minute, no nearer the goal, is a dead end for a while.** The search ends
   in the cell it got nearest a far goal, and that can be a pocket that leads nowhere, like a hollow under a
   mountain's face. When a minute goes by without the bot getting four blocks nearer than it was, the spot

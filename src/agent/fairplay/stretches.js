@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: CC0-1.0
+// A long walk is made a stretch at a time, as a player crosses country: toward a point on the way, then the
+// next, planning each over what they have seen by then.
+//
+// With fair legs, a route is planned over what the bot has seen, and a search for a goal hundreds of blocks off,
+// over a mountain it has seen the foot of, didn't finish in the pathfinder's time: the walk followed the best
+// part-route the search had found so far, which ended wherever the search had got nearest the goal. At the foot
+// of a mountain that was a hollow under its face, and bots spent whole trips there, searching again from it
+// each time. A player doesn't plan three hundred blocks over a mountain in one go: they head for a point that
+// way, see the land as they go, and pick the next. So when the goal is more than STRETCH_FROM blocks off, the
+// bot first walks stretches of STRETCH blocks toward it, each an ordinary walk to a point on the straight line
+// to the goal, at whatever height it turns out to be. A stretch search is small enough to finish. When the
+// goal is near enough, or two stretches in a row get it no nearer, the walk is planned to the goal itself as
+// before, from wherever the stretches left it. Not underground, though: there a straight line to a point is a
+// tunnel through rock, and a player in a cave follows the cave. Bots coming back through a cave system dug
+// straight lines toward each stretch's end, wore out their pickaxe and stood in the rock for the rest of the
+// trip. While fair legs take the bot to be underground, the walk is planned to the goal itself.
+//
+// It runs from travel_guide.js, after any known way has been followed and before goToGoal plans, so it needs no
+// hook of its own in skills.js. A stretch is itself a goToGoal: a mark on the bot stops it from stretching again.
+import pf from 'mineflayer-pathfinder';
+import { fairLegsOf } from './fair_legs.js';
+
+export const STRETCH_FROM = 96;
+export const STRETCH = 64;
+const GAINS = 16;            // how much nearer a stretch must bring the bot to count as headway
+const MAX_STRETCHES = 40;    // a bound: 2500 blocks of stretches
+
+const STRETCHING = Symbol('stretching');
+
+/** Where a goal is on the map, for the goals a walk to a place uses; null for one that moves or has no place. */
+function placeOf(goal) {
+    if (!goal || goal.entity || typeof goal.x !== 'number' || typeof goal.z !== 'number') return null;
+    return { x: goal.x, z: goal.z };
+}
+
+/**
+ * Walks a bot with fair legs toward a far goal a stretch at a time, and returns when the goal is near enough
+ * to plan to, or stretching has stopped getting it nearer. Does nothing for a bot without fair legs, a goal
+ * near by or with no place, or a walk that is itself a stretch. Rejects only when the trip was interrupted.
+ * @param {object} bot
+ * @param {object} goal - the pathfinder goal of the whole walk
+ * @param {(bot: object, text: string) => void} [log]
+ * @param {object} [options]
+ * @param {(bot: object, goal: object) => Promise<unknown>} [options.walk] - one stretch's walk; goToGoal by default
+ * @returns {Promise<number>} how many stretches were walked
+ */
+export async function walkInStretches(bot, goal, log = () => {}, { walk = null } = {}) {
+    if (bot[STRETCHING] || !fairLegsOf(bot)) return 0;
+    const to = placeOf(goal);
+    if (!to) return 0;
+    const left = () => { const p = bot.entity.position; return Math.hypot(to.x - p.x, to.z - p.z); };
+    if (left() <= STRETCH_FROM) return 0;
+    walk ??= async (b, g) => (await import('../library/skills.js')).goToGoal(b, g);
+    let walked = 0, stale = 0;
+    bot[STRETCHING] = true;
+    try {
+        while (walked < MAX_STRETCHES && left() > STRETCH_FROM && stale < 2) {
+            if (bot.interrupt_code) throw new Error('Travel interrupted');
+            if (fairLegsOf(bot)?.underground?.()) break;
+            const before = left(), p = bot.entity.position, k = STRETCH / before;
+            const end = { x: Math.round(p.x + (to.x - p.x) * k), z: Math.round(p.z + (to.z - p.z) * k) };
+            walked++;
+            try {
+                await walk(bot, new pf.goals.GoalNearXZ(end.x, end.z, 4));
+            } catch (error) {
+                if (bot.interrupt_code) throw error;
+                // A stretch that couldn't be walked all the way is judged, as any, by how far it got.
+            }
+            stale = before - left() >= GAINS ? 0 : stale + 1;
+        }
+        if (walked) log(bot, `Walked ${walked} stretches toward the goal; ${Math.round(left())} blocks left.`);
+        return walked;
+    } finally {
+        delete bot[STRETCHING];
+    }
+}
