@@ -67,6 +67,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   path too, stopping the dig that path had begun, for minutes on a staircase out of a cave. The pinned
   pathfinder now moves a stopped bot to the middle of its block only when there is ground under it, and leaves
   alone what an old dig or placement does after its path is reset.
+- A bot building a pillar up out of a cave had about one block in six refused. After a step up onto the edge of
+  the next block it jumped from there, its head under the ceiling of the cell it came from, and couldn't rise
+  clear of the block under it. The pathfinder is pinned to a fix that walks to the middle of the cell first.
 - A walk could plan straight through stone the bot had no pickaxe for, be stopped at the first block ("cannot
   break stone with current tools"), and plan the same way again on every try: at the foot of a mountain, a hundred
   tries a trip. Route planning now leaves out what the walk would stop digging, and goes round it.
