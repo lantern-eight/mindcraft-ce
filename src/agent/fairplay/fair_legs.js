@@ -798,6 +798,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     let route = null;               // the list of steps the pathfinder is walking; it drops each one as it is passed
     let lastForced = -Infinity;
     let replans = 0;
+    const replanWhy = {};           // how many plans were asked for, by reason: for a stalled trip's record
+    let lastReplan = null;          // the last step found gone or dearer, for the same record
     let looked = null;              // what the last look at the way ahead was of, so that nothing is looked at twice
     // Kept as the pathfinder's own list, which it empties step by step, so an empty one means the route is walked.
     const onPathUpdate = result => { route = Array.isArray(result?.path) && result.path.length ? result.path : null; };
@@ -919,7 +921,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      */
     function check() {
         const path = route, here = bot.entity?.position, movements = bot.pathfinder?.movements;
-        if (movements && bot.pathfinder.goal && watchForDeadEnd()) return replan(clock());
+        if (movements && bot.pathfinder.goal && watchForDeadEnd()) return replan(clock(), 'deadEnd');
         if (!path || !here || !movements) return false;
         // The pathfinder is not going anywhere: whatever route was kept is over.
         if (!bot.pathfinder.goal) { route = null; return false; }
@@ -934,6 +936,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (bot.pathfinder.goal.isEnd?.(here.floored?.() ?? { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) })) return false;
             lastForced = t;
             replans++;
+            replanWhy.ranOut = (replanWhy.ranOut ?? 0) + 1;
             bot.pathfinder.setMovements(movements);
             return true;
         }
@@ -953,7 +956,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // in). Ground the step was planned onto that has turned out to be air, the lip of a ledge or a guess
         // under an overhang, would drop the bot on past where the route meant it to land: bots stepped off
         // three blocks to ground that wasn't there and fell twelve.
-        if (landingGone(movements, path[0], here)) return replan(t);
+        if (landingGone(movements, path[0], here)) return replan(t, 'landingGone');
         for (let i = 0; i < Math.min(path.length - 1, maxSteps); i++) {
             const from = cellOf(path[i]), to = path[i + 1];
             if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > horizon) break;
@@ -961,15 +964,18 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
             if (cost <= to.cost + COST_SLACK) continue;
-            return replan(t);
+            lastReplan = { step: i, from: `${from.x},${from.y},${from.z}`, to: to.hash, was: Math.round(to.cost * 10) / 10,
+                now: Math.round(cost * 10) / 10, digs: to.toBreak?.length ?? 0, places: to.toPlace?.length ?? 0 };
+            return replan(t, cost === Infinity ? 'stepGone' : 'stepDearer');
         }
         return false;
     }
 
     // Handing the pathfinder its own settings back is its one way of being told to plan again.
-    function replan(t) {
+    function replan(t, why) {
         lastForced = t;
         replans++;
+        replanWhy[why] = (replanWhy[why] ?? 0) + 1;
         route = null;
         bot.pathfinder.setMovements(bot.pathfinder.movements);
         return true;
@@ -1029,6 +1035,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         },
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
+        /** How many plans were asked for, by why: { ranOut, landingGone, stepGone, stepDearer, deadEnd }. */
+        get replanWhy() { return { ...replanWhy, last: lastReplan }; },
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */
         stop() {
             clearInterval(timer);

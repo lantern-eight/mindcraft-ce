@@ -364,9 +364,15 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             stall.misbelieved = misbelievedAround(p.floored());
             stall.underground = fairLegsOf(bot)?.underground?.() ?? null;
             stall.deadEnds = fairLegsOf(bot)?.deadEnds?.() ?? null;
+            stall.replanWhy = fairLegsOf(bot)?.replanWhy ?? null;  // the trip's so far
             // The steps the pathfinder is offered from here, and which fair legs keep: [cell, cost, digs, places, kept].
             const movements = bot.pathfinder?.movements, f = p.floored();
             if (movements) stall.steps = fairLegsOf(bot)?.explainSteps?.(movements, { x: f.x, y: f.y, z: f.z, remainingBlocks: movements.countScaffoldingItems?.() ?? 0 }) ?? null;
+            // A search that keeps finding no way at all has gone over every cell it can reach: what that pocket
+            // is, and the steps out of it that were refused, say what shut it. Looked at once a stall.
+            if (movements && !stall.pocket && (stall.routes.noPath ?? 0) >= 3) {
+                try { stall.pocket = pocketAround(movements, f); } catch (error) { stall.pocket = { error: error.message }; }
+            }
             stall.hasGoal = Boolean(bot.pathfinder?.goal);
             stall.drivenBy = [...drivers].slice(0, 8);
             stall.moving = bot.pathfinder?.isMoving?.() ?? null;
@@ -443,6 +449,28 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             if (b.unseen || b.inferred || b.name !== real) out.push([dx, dy, dz, said, real]);
         }
         return out;
+    };
+    // The cells a search can reach from the bot's cell, with the steps the library offered that fair legs refused,
+    // as offsets from that cell: [dx, dy, dz] reached, and [from, to, cost, digs, places] refused. At most 400.
+    const pocketAround = (movements, f) => {
+        const legs = fairLegsOf(bot);
+        if (!legs?.explainSteps) return null;
+        const start = { x: f.x, y: f.y, z: f.z, remainingBlocks: movements.countScaffoldingItems?.() ?? 0 };
+        const rel = hash => hash.split(',').map(Number).map((v, i) => v - [f.x, f.y, f.z][i]);
+        const reached = new Map([[`${f.x},${f.y},${f.z}`, start]]), queue = [start], refused = [];
+        while (queue.length && reached.size < 400) {
+            const node = queue.shift();
+            for (const [hash, cost, digs, places, kept] of legs.explainSteps(movements, node)) {
+                if (!kept) { if (refused.length < 60) refused.push([rel(`${node.x},${node.y},${node.z}`).join(','), rel(hash).join(','), cost, digs, places]); continue; }
+                if (reached.has(hash)) continue;
+                const [x, y, z] = hash.split(',').map(Number);
+                const next = { x, y, z, remainingBlocks: node.remainingBlocks - places };
+                reached.set(hash, next);
+                queue.push(next);
+            }
+        }
+        return { closed: queue.length === 0, canDig: movements.canDig, size: reached.size,
+            reached: [...reached.keys()].slice(0, 120).map(rel), refused };
     };
     // The route the pathfinder was on: a death that is a planned drop shows here.
     let planned = null, plannedSteps = null, plannedAt = 0;
