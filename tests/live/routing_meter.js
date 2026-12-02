@@ -363,6 +363,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (stall) {
             stall.misbelieved = misbelievedAround(p.floored());
             stall.underground = fairLegsOf(bot)?.underground?.() ?? null;
+            stall.deadEnds = fairLegsOf(bot)?.deadEnds?.() ?? null;
             // The steps the pathfinder is offered from here, and which fair legs keep: [cell, cost, digs, places, kept].
             const movements = bot.pathfinder?.movements, f = p.floored();
             if (movements) stall.steps = fairLegsOf(bot)?.explainSteps?.(movements, { x: f.x, y: f.y, z: f.z, remainingBlocks: movements.countScaffoldingItems?.() ?? 0 }) ?? null;

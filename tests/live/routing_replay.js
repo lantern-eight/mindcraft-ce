@@ -140,7 +140,10 @@ if (edition === 'bedrock') {
     bot._client.on('correct_player_move_prediction', packet => console.log(at(), 'server corrected the bot to',
         packet.position.x.toFixed(2), (packet.position.y - 1.62).toFixed(2), packet.position.z.toFixed(2), 'ground', packet.on_ground, '| bot thought', bot.entity.position.toString()));
 }
+let deadEndsSaid = '[]';
 const each = setInterval(() => {
+    const ends = JSON.stringify(contest.handle?.legs?.deadEnds?.() ?? []);
+    if (ends !== deadEndsSaid) { deadEndsSaid = ends; console.log(at(), 'dead ends now', ends); }
     const p = bot.entity.position, c = bot.controlState;
     console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',
         'in', bot.blockAt(p.floored())?.name, 'on', bot.blockAt(p.offset(0, -0.5, 0).floored())?.name);

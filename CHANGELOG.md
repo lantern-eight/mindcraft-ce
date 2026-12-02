@@ -22,6 +22,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   into it digs its own way out.
 - With fair play on, route planning is quicker where the bot has seen little, as underground: what lies under the
   ground it saw is worked out once for each column of cells instead of once for each cell.
+- With fair play on, a pocket the bot goes round in for a minute without getting any nearer its goal, like a
+  hollow under a mountain's face, is taken for a dead end for three minutes: steps in it cost more, and the route
+  is planned again and goes round. Each search for a far goal ended in the same pocket, and bots went in and out
+  of one for whole trips.
 
 ### Fixed
 

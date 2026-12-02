@@ -162,6 +162,10 @@ assume I can walk there, and look when I get to it."
 - **A search for a route has 30 seconds, not the pathfinder's 5,** while the bot walks the best part of the
   route found so far. Underground, a search toward a goal far off seldom finishes, and running out of time
   ended the walk.
+- **A pocket it goes round in for a minute, no nearer the goal, is a dead end for a while.** The search ends
+  in the cell it got nearest a far goal, and that can be a pocket that leads nowhere, like a hollow under a
+  mountain's face. When a minute goes by without the bot getting four blocks nearer than it was, the spot
+  where it got nearest costs more to step in for three minutes, and the route is planned again: it goes round.
 - **Only mobs the bot knows of** make a route cost more.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With

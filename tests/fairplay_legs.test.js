@@ -609,6 +609,30 @@ test('a route that runs out short of the goal is planned again, once; one that e
     assert.equal(replans, 1);
 });
 
+test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead end for a while: steps in it cost more', () => {
+    // The search ends each time in the cell it got nearest a far goal, and that can be a pocket that leads nowhere:
+    // bots spent whole trips in a hollow under a mountain's face, a few blocks nearer the goal than the slope over it.
+    const { bot, legs, now, lookAround } = setup();
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    bot.pathfinder.setGoal(near(200, 1, 0));
+    const cost = () => movesFrom(bot.pathfinder.movements, 0, 1, 0)['1,1,0'].cost;
+    const before = cost();
+    // Round and round in the same few blocks, the goal no nearer, for a minute.
+    for (let s = 0; s <= 60; s += 5) { bot.moveTo(0.5 + (s % 2), 1, 0.5); now.advance(5000); legs.check(); }
+    assert.equal(replans, 1, 'it is planned again, once, when the pocket is found to be a dead end');
+    assert.deepEqual(legs.deadEnds(), [[1, 1, 0]], 'where it got nearest the goal, where the searches end');
+    assert.ok(cost() > before + 10, `a step in it costs more (${before} -> ${cost()})`);
+    assert.equal(movesFrom(bot.pathfinder.movements, 20, 1, 0)['21,1,0'].cost, before, 'a step well away from it does not');
+    // Getting nearer the goal is not going round in circles, and a dead end is one only for a while.
+    now.advance(181_000);
+    assert.equal(cost(), before, 'three minutes on, it is ground like any other');
+    for (let s = 0; s <= 60; s += 5) { bot.moveTo(0.5 + s / 5, 1, 0.5); now.advance(5000); legs.check(); }
+    assert.deepEqual(legs.deadEnds(), [], 'walking toward the goal finds no dead end');
+});
+
 test('the route is planned again when the way ahead turns out not to be as believed', () => {
     const { bot, legs, now, standAt, lookAround } = setup(w => w.fill('air', [34, -9, -1], [36, 0, 1]));
     lookAround();

@@ -742,8 +742,49 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 if (number >= 0) darkCache.set(number, dark);
             }
             if (dark) move.cost += DARK_PRICE;
+            if (deadEnds.length && inDeadEnd(move.x, move.y, move.z)) move.cost += DEAD_END_PRICE;
         }
         return neighbors;
+    }
+
+    // ---- Dead ends ----
+
+    // A place the bot has gone round and round in without getting any nearer the goal. The search ends each time
+    // in the cell it got nearest the goal, and when the goal is far and the way to it long, that can be a pocket
+    // that leads nowhere: a hollow under a mountain's face, a few blocks nearer the goal than the slope that goes
+    // over it. Bots went in and out of one for whole trips, each new search ending there again. A player who has
+    // gone a minute without getting any nearer takes the pocket for a dead end and tries another way. So when
+    // DEAD_END_MS go by without the bot getting NEARER blocks nearer the goal than it has been, however it moves
+    // meanwhile, the spot where it got nearest (where the searches end) is a dead end for DEAD_END_FOR: a step
+    // within DEAD_END_RADIUS of it costs more, and the route is planned again, and goes round. A moment with a goal
+    // that has no place (the unstuck reflex walking it away from where it stands) doesn't start the minute over.
+    const DEAD_END_MS = 60_000, DEAD_END_RADIUS = 6, DEAD_END_FOR = 180_000, DEAD_END_PRICE = 20, NEARER = 4;
+    let deadWatch = null;           // the goal watched, since when, how far off it was then, and the nearest since
+    const deadEnds = [];            // { x, y, z, until }
+    // Watches the bot's going: true when it has just found a dead end.
+    function watchForDeadEnd() {
+        const here = bot.entity?.position, goal = bot.pathfinder?.goal;
+        if (!here || !goal || goal.entity || typeof goal.x !== 'number' || typeof goal.z !== 'number') return false;
+        const left = Math.hypot(goal.x - here.x, goal.z - here.z), t = clock();
+        if (!deadWatch || Math.hypot(goal.x - deadWatch.gx, goal.z - deadWatch.gz) > 8 || left < deadWatch.from - NEARER) {
+            deadWatch = { gx: goal.x, gz: goal.z, at: t, from: left, best: left, x: here.x, y: here.y, z: here.z };
+            return false;
+        }
+        if (left < deadWatch.best) Object.assign(deadWatch, { best: left, x: here.x, y: here.y, z: here.z });
+        if (t - deadWatch.at < DEAD_END_MS) return false;
+        if (deadEnds.length >= 16) deadEnds.shift();
+        deadEnds.push({ x: Math.floor(deadWatch.x), y: Math.floor(deadWatch.y), z: Math.floor(deadWatch.z), until: t + DEAD_END_FOR });
+        deadWatch = null;
+        return true;
+    }
+    function inDeadEnd(x, y, z) {
+        const t = clock();
+        for (let i = deadEnds.length - 1; i >= 0; i--) {
+            const end = deadEnds[i];
+            if (end.until < t) { deadEnds.splice(i, 1); continue; }
+            if (Math.abs(x - end.x) <= DEAD_END_RADIUS && Math.abs(y - end.y) <= DEAD_END_RADIUS && Math.abs(z - end.z) <= DEAD_END_RADIUS) return true;
+        }
+        return false;
     }
 
     // A route costs more through a cell a mob stands in. The library notes where every mob the server
@@ -878,6 +919,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      */
     function check() {
         const path = route, here = bot.entity?.position, movements = bot.pathfinder?.movements;
+        if (movements && bot.pathfinder.goal && watchForDeadEnd()) return replan(clock());
         if (!path || !here || !movements) return false;
         // The pathfinder is not going anywhere: whatever route was kept is over.
         if (!bot.pathfinder.goal) { route = null; return false; }
@@ -969,6 +1011,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     const legs = {
         believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark, lookAhead,
+        /** The places taken for dead ends now, for a stalled trip's record. */
+        deadEnds: () => (inDeadEnd(NaN, NaN, NaN), deadEnds.map(end => [end.x, end.y, end.z])),
         /** What unseen cells are taken for where the bot is: the rock's name underground, or null on the surface. */
         underground() { freshen(); return deepRock()?.name ?? null; },
         /**
