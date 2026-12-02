@@ -280,6 +280,46 @@ test('a cell never seen under water the bot has seen is taken for water, not for
     assert.equal(dry.legs.believed(10, -6, 0).name, 'stone');
 });
 
+test('underground, a cell never seen is taken for rock; on the surface, for open ground', () => {
+    // A closed cave room, seven across and three high, in a mass of stone. The test world sends no light, as
+    // Bedrock doesn't, so it is the stone roof the bot sees over its head that tells it it is underground.
+    const cave = setup(w => {
+        w.fill('stone', [-12, 1, -12], [12, 8, 12]);
+        w.fill('air', [-3, 1, -3], [3, 3, 3]);
+    });
+    cave.lookAround();
+    const behind = cave.legs.believed(7, 2, 0); // well behind the wall at x 4, past the walled-in cell
+    assert.equal(behind.name, 'stone', 'rock goes on past what the bot can see');
+    assert.ok(behind.inferred && !behind.unseen, 'taken for rock, marked as a guess');
+    assert.equal(cave.legs.believed(2, 2, 0).name, 'air', 'and the cave it sees is open');
+    // A way out of the room through the rock digs every cell of it, not just the face and the cell behind.
+    const out = planRoute(cave.bot, new pf.Movements(cave.bot), near(9, 1, 0));
+    assert.equal(out.status, 'success');
+    const dug = out.path.reduce((n, step) => n + step.toBreak.length, 0);
+    assert.ok(dug >= 10, `it plans to dig its way all through the rock (${dug} blocks)`);
+
+    // On open ground, the land the bot hasn't seen is still taken for walkable.
+    const land = setup();
+    land.lookAround();
+    assert.ok(land.legs.believed(40, 1, 40).unseen, 'far land, never seen: open ground');
+});
+
+test('a dark hollow open to daylight a few blocks away is not underground: what it has not seen stays open ground', () => {
+    // The same room in the same stone, but its east side opens onto open air, as a hollow under an overhang at
+    // the foot of a mountain opens onto the lake beside it. The bot in it sees the daylight outside. Judged by
+    // the roof over its own head alone, it took every cell it hadn't seen for rock while in the hollow, and for
+    // open ground a block outside it, and went in and out of the hollow for whole trips.
+    const hollow = setup(w => {
+        w.fill('stone', [-12, 1, -12], [12, 8, 12]);
+        w.fill('air', [-3, 1, -3], [3, 3, 3]);
+        w.fill('air', [4, 1, -3], [12, 8, 3]); // the way out, open to the sky
+    });
+    hollow.lookAround();
+    assert.equal(hollow.legs.underground(), null, 'not underground: what it has not seen is not all rock');
+    // Beyond the reach of the faces it sees, land it hasn't seen is open ground again.
+    assert.ok(hollow.legs.believed(-30, 2, 0).unseen, 'far off, open ground');
+});
+
 test('a cell never seen inside a mass of sulfur-cave rock is taken for more rock', () => {
     // Cinnabar and sulfur, the rock of the sulfur caves, came with the game version this fork plays. Left off the
     // list of natural ground, the rock round them was taken for open space, and a bot deep in a sulfur cave

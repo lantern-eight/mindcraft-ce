@@ -151,6 +151,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   point it clicks and pauses first), as the bot was coming down again. On both editions the placing now goes
   ahead when the jump will have carried the feet clear by the time the click goes out, and the bot looks at that
   point while it waits.
+- With fair play on, a bot in a cave planned through rock it had never seen as if through open ground: it dug in,
+  found rock, and planned the same way again, for minutes. Underground, where it is dark over the bot's head and
+  it sees no daylight within twelve blocks, a cell it has never seen is now taken for rock it would have to dig.
+  On the surface, and in a dark hollow a few blocks from open air, it is still open ground.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

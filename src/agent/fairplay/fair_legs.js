@@ -185,6 +185,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const cache = new Map();        // cell number -> believed block, while the bot stays in one cell
     const openCubes = new Map();    // cube number -> one bit a cell: air the bot saw this session
     let cellX = NaN, cellY = NaN, cellZ = NaN, freshUntil = -Infinity, changed = true;
+    let rockAround;                 // what the bot takes unseen cells for while it is underground (see deepRock)
     let dimension = bot.game?.dimension;
     const onWorldChange = () => { changed = true; };
     const worldEvents = ['blockUpdate', 'chunkColumnLoad', 'chunkColumnUnload'];
@@ -199,6 +200,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!changed && t < freshUntil && x === cellX && y === cellY && z === cellZ) return;
         cache.clear();
         covers.clear();
+        rockAround = undefined;
         changed = false;
         freshUntil = t + cacheMs;
         cellX = x; cellY = y; cellZ = z;
@@ -308,6 +310,73 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return like;
     }
 
+    // Underground, what hasn't been seen is rock. On the surface a cell never seen is taken for open ground, as a
+    // person crossing land takes the land beyond the next rise to be walkable: most of it is, and what isn't is
+    // seen before the bot gets there. Down in a cave it is the other way round: the open space is the cave the
+    // bot can see, and the rest is rock. Taken for open ground there, the rock it hadn't seen made tunnels
+    // that weren't there: a bot climbing out of a cave planned down and sideways through them, dug in, found
+    // rock, and planned again, for minutes. So while the bot is underground, a cell it knows nothing of is taken
+    // for rock it would have to dig, like the ground under its feet, and a route keeps to the caves it has seen
+    // or digs its own way. Null on the surface. Worked out once for each believed list, as the bot moves.
+    //
+    // Underground is where a player sees no daylight anywhere near: not in the bot's own cell alone, but in none
+    // of the open cells around it (daylightNear). A dark hollow under an overhang, a few blocks from a lit lake,
+    // is not underground: the player in it sees the daylight outside, and knows the land beyond is open. Judged
+    // by the bot's own cell alone, the bot's belief about every unseen cell flipped with each step in and out of
+    // such a hollow: rock while in it, open ground a block outside. Each flip made a different route, into the
+    // hollow and back out, and bots spent whole trips at the foot of a mountain doing that.
+    function deepRock() {
+        if (rockAround !== undefined) return rockAround;
+        rockAround = null;              // while it is worked out: the cells looked at here are judged without it
+        const p = bot.entity?.position;
+        if (!p) return null;
+        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+        // Under something first: no sky light where its head is (Java sends light), or a roof seen over its head
+        // (Bedrock doesn't). With nothing seen round it, as in a narrow view, there is nothing to go on but that.
+        const light = edition?.lightAt(bot, new Vec3(x, y + 1, z)) ?? null;
+        const under = light ? light.sky === 0 : roofOver(x, y + 1, z);
+        if (!under || daylightNear(x, y + 1, z)) return null;
+        // The rock it is in: what it stands on, or else the first natural ground it touches.
+        for (const [dx, dy, dz] of [...SIDES, [0, 2, 0]]) { // SIDES starts with the cell underfoot
+            const block = getPerception()?.believedAt(x + dx, y + dy, z + dz, sightRange);
+            if (block && isEarth(block)) return (rockAround = block);
+        }
+        return null;
+    }
+
+    // Does daylight reach any open cell the bot has seen near its head? The cells looked at are a coarse grid
+    // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
+    // passes). Java's server sends the sky light of each cell, so it is any of them with sky light at all, as
+    // a player sees the light fall in. Bedrock sends no light, so there it is any of them with no roof the bot
+    // has seen over it, up to ROOF_REACH; leaves and glass aren't a roof. The bot's own cell is one of them,
+    // so with nothing else seen it comes to what is over its head. A wide overhang has a roof over every open cell
+    // a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight at its rim.
+    // Only what was seen counts, asked of perception
+    // itself: the believed list would keep, for each cell asked about here, what it made of it before this
+    // answer was known, and unseen rock round a cave would stay open ground in it.
+    const seenAt = (x, y, z) => getPerception()?.believedAt(x, y, z, sightRange) ?? null;
+    const DAYLIGHT_REACH = 12, DAYLIGHT_STEP = 3;
+    function daylightNear(x, y, z) {
+        for (let dy = 0; dy <= DAYLIGHT_STEP; dy += DAYLIGHT_STEP)
+            for (let dx = -DAYLIGHT_REACH; dx <= DAYLIGHT_REACH; dx += DAYLIGHT_STEP)
+                for (let dz = -DAYLIGHT_REACH; dz <= DAYLIGHT_REACH; dz += DAYLIGHT_STEP) {
+                    const cx = x + dx, cy = y + dy, cz = z + dz;
+                    const cell = seenAt(cx, cy, cz);
+                    if (!cell || cell.boundingBox === 'block') continue;
+                    const light = edition?.lightAt(bot, new Vec3(cx, cy, cz)) ?? null;
+                    if (light) { if (light.sky > 0) return true; continue; }
+                    if (!roofOver(cx, cy, cz)) return true;
+                }
+        return false;
+    }
+    function roofOver(x, y, z) {
+        for (let up = 1; up <= ROOF_REACH; up++) {
+            const above = seenAt(x, y + up, z);
+            if (above?.boundingBox === 'block' && !/leaves|glass/.test(above.name)) return true;
+        }
+        return false;
+    }
+
     /** The block the bot believes is at a cell. Never null: a cell it knows nothing of comes back marked `unseen`. */
     // A cell's number in the believed list, or -1 for one too far from where the list was started.
     function cellNumber(x, y, z) {
@@ -336,6 +405,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             block = cover && water && isWater(cover) ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
                 : (walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
+                : (walls = deepRock()) ? earthCell(x, y, z, walls)
                 : emptyCell(x, y, z, true);
         }
         if (listed) cache.set(number, block);
@@ -857,6 +927,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     const legs = {
         believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark, lookAhead,
+        /** What unseen cells are taken for where the bot is: the rock's name underground, or null on the surface. */
+        underground() { freshen(); return deepRock()?.name ?? null; },
         /**
          * Why a walk can't leave a cell, for a stalled trip's record: each step the library offers from it (with
          * this bot's believed blocks), its cost, how many blocks it digs and places, and whether these legs
