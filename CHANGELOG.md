@@ -39,6 +39,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   made, good neighbor no longer used up a player's leave to break a block, and chest sorting kept a chest the
   bot had broken. The pathfinder removed every listener for the end of a dig, not only its own; it is pinned to
   a fix for that.
+- A bot digging its way down could dig out the block it stood on and fall into a cave under it. When a step's
+  floor turned out to be air, the pathfinder lowered the step a block further each time the route came in
+  again while the search ran, until the bot was taken to be past it and went on to the next step, which began
+  under its feet. The pathfinder is pinned to a fix that lowers such a step once.
 - With fair play on, a bot deep in a sulfur cave planned its way through rock it had never seen as if through
   air: cinnabar and sulfur, new in this game version, weren't on the list of natural ground, and the rock
   round them was taken for open space. They are now, with other natural blocks that were missing (suspicious

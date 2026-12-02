@@ -27,7 +27,7 @@
         "mineflayer-armor-manager": "2.0.1",
         "mineflayer-auto-eat": "5.0.3",
         "mineflayer-collectblock": "1.6.0",
-        "mineflayer-pathfinder": "github:lantern-eight/mineflayer-pathfinder#a6f650ce12b94960bce5c798baa33701f128f8ea",
+        "mineflayer-pathfinder": "github:lantern-eight/mineflayer-pathfinder#d4e3a09ea4a836176b02f5b80930e77792767eee",
         "mineflayer-pvp": "1.3.2",
         "node-canvas-webgl": "0.3.0",
         "open": "11.0.0",
