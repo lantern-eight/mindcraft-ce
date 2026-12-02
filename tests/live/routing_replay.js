@@ -5,6 +5,7 @@
 // where a head-to-head record says it did. No model calls, free to run.
 //   node tests/live/routing_replay.js --route=lake --at=-124,92,891 [--back] [--seconds=120] [--tour]
 //        [--give=dirt:32] [--tp] [--there-first] [--first-seconds=900] [--edition=java|bedrock] [--port=56990]
+//        [--steps=6]
 // --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
 // start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
 // the route's start instead of its end, as a trip back does. --tour walks the route's tour first, as
@@ -35,6 +36,8 @@ if (![x, y, z].every(Number.isFinite)) throw new Error('--at=x,y,z where the bot
 const edition = option('edition', 'java');
 const seconds = Number(option('seconds', 120));
 const NAME = 'H2HOurs';
+// How many of each route's steps to log (--steps=); the first few say where it is headed, all of them say how.
+const routeSteps = Number(option('steps', 6));
 
 let server, settings;
 if (edition === 'bedrock') {
@@ -93,7 +96,7 @@ console.log('starting at', bot.entity.position.toString());
 const t0 = Date.now();
 const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const step = p => `${p.x},${p.y},${p.z}${p.toBreak?.length ? ` dig${p.toBreak.map(b => `(${b.x},${b.y},${b.z})`).join('')}` : ''}${p.toPlace?.length ? ` place${p.toPlace.length}` : ''}`;
-bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, 6).map(step).join(' | ')));
+bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | ')));
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
 // When no route is found at all, what the bot has to work with and what boxes it in, once for each spot: the
 // pickaxe it digs with (and its wear), the blocks it builds with, and the cells round its feet and head.
@@ -128,6 +131,17 @@ bot.on('path_reset', reason => {
     console.log(at(), 'stuck at', bot.entity.position.toString(), 'yaw', bot.entity.yaw.toFixed(2), 'pitch', bot.entity.pitch.toFixed(2),
         'next', firstSteps.join(' '), '|', cells.map(c => cell(...c)).join(' '));
 });
+// Each dig, with where the bot stood: a dig that opens the floor under the bot shows up here, and what the route
+// believed was under the dug block (`?` never seen, `~` a guess) against what was really there.
+const dig = bot.dig.bind(bot);
+bot.dig = async (block, ...rest) => {
+    const p = bot.entity.position, b = block?.position;
+    const under = b && contest.handle?.legs?.believed?.(b.x, b.y - 1, b.z);
+    const mark = under ? `${under.name}${under.unseen ? '?' : ''}${under.inferred ? '~' : ''}` : 'none';
+    console.log(at(), 'dig', block?.name, 'at', `${b?.x},${b?.y},${b?.z}`, 'from', `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`,
+        'under it', `${mark}/${b ? bot.blockAt(b.offset(0, -1, 0))?.name : '-'}`);
+    return dig(block, ...rest);
+};
 const place = bot.placeBlock.bind(bot);
 bot.placeBlock = async (reference, face, ...rest) => {
     const p = bot.entity.position;

@@ -257,7 +257,81 @@ const STALL_MS = 30000;
 // How long the bot can go on moving without getting nearer the target before the trip records it as dithering.
 const DITHER_MS = 120000;
 
+// The tools the bot has, and their wear.
+const isTool = item => /_(pickaxe|shovel|axe)$/.test(item?.name ?? '');
+const toolsHeld = bot => bot.inventory?.items?.().filter(isTool)
+    .map(i => `${i.name}${i.durabilityUsed ? ` worn ${i.durabilityUsed}` : ''}`) ?? null;
+
+// The trail world memory holds as a walk sets off, and what it offers towards the target: the crumb the bot is
+// at, the crumbs nearest the target, and whether the trail joins them. A back trip that doesn't follow the
+// way it came shows why here. Each crumb is [id, x, y, z, links], a link [to, seconds, blocked, ledge].
+function trailAt(agent, here, target) {
+    const trail = agent.fairPlay?.memory?.trail;
+    if (!trail?.size) return null;
+    const crumbs = [];
+    for (let id = 0, seen = 0; seen < trail.size && id < trail.size * 4 + 1000; id++) {
+        const crumb = trail.get(id);
+        if (!crumb) continue;
+        seen++;
+        crumbs.push([crumb.id, crumb.x, crumb.y, crumb.z, crumb.links.map(l => [l.to, Math.round(l.seconds * 10) / 10, l.blocked ? 1 : 0, l.ledge ? 1 : 0])]);
+    }
+    const current = trail.current;
+    const near = trail.nearest(here, { maxDistance: 8, levelWeight: 2 });
+    const end = trail.nearest(target, { maxDistance: Infinity, levelWeight: 2 });
+    const start = current ?? near?.id;
+    const route = start != null && end ? trail.route(start, end.id) : null;
+    const joined = start != null ? trail.nearestJoined(start, target) : null;
+    return {
+        size: trail.size, current, near: near?.id ?? null, end: end?.id ?? null,
+        route: route ? { crumbs: route.ids.length, seconds: Math.round(route.seconds) } : null,
+        joined: joined ? { crumbs: joined.ids.length, last: joined.ids.at(-1) } : null,
+        crumbs,
+    };
+}
+
 export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
+    const toolsBefore = toolsHeld(bot);
+    let trailAtStart = null;
+    try {
+        const p = bot.entity.position;
+        trailAtStart = trailAt(agent, { x: p.x, y: p.y, z: p.z }, { x: to[0], y: to[1], z: to[2] });
+    } catch (error) { trailAtStart = { error: error.message }; }
+    // What the navigator made of each goal: followed the trail, how far, or why not. The first few are kept.
+    const navigator = agent.fairPlay?.navigator;
+    const follow = navigator?.follow;
+    const follows = [];
+    const followStarted = Date.now();
+    if (follow) {
+        navigator.follow = async (...args) => {
+            const result = await follow.apply(navigator, args);
+            if (follows.length < 20) {
+                const p = bot.entity?.position;
+                follows.push({ t: Math.round((Date.now() - followStarted) / 1000), at: p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null,
+                    followed: result?.followed ?? null, reached: result?.reached ?? null, reason: result?.reason ?? null, hops: result?.hops ?? null });
+            }
+            return result;
+        };
+    }
+    // Each tool that leaves the inventory on the way, with its wear then and where the bot was: one that
+    // breaks goes at its full wear, one dropped or thrown goes with wear to spare.
+    const toolsLost = [];
+    // And each bit of wear, with the last dig the bot finished or gave up before it: a dig the bot gave up on
+    // that still broke the block wears the tool with no dig counted.
+    const wear = { steps: 0, afterDone: 0, afterAborted: 0, other: 0, first: [] };
+    let lastDig = null;
+    const onSlot = (slot, oldItem, newItem) => {
+        if (isTool(oldItem) && newItem?.name === oldItem.name && (newItem.durabilityUsed ?? 0) > (oldItem.durabilityUsed ?? 0)) {
+            const since = lastDig ? Date.now() - lastDig.at : null;
+            const kind = since !== null && since < 1500 ? (lastDig.done ? 'afterDone' : 'afterAborted') : 'other';
+            wear.steps++; wear[kind]++;
+            if (wear.first.length < 20) wear.first.push([Math.round((Date.now() - started) / 1000), newItem.durabilityUsed, kind, since, lastDig?.block ?? null]);
+        }
+        if (!isTool(oldItem) || newItem?.name === oldItem.name || toolsLost.length >= 10) return;
+        const p = bot.entity?.position;
+        toolsLost.push({ t: Math.round((Date.now() - started) / 1000), tool: oldItem.name, worn: oldItem.durabilityUsed ?? null,
+            max: oldItem.maxDurability ?? null, slot, now: newItem?.name ?? null, at: p ? [p.x, p.y, p.z].map(Math.round) : null });
+    };
+    bot.inventory?.on?.('updateSlot', onSlot);
     const [tx, ty, tz] = to;
     const left = () => Math.hypot(bot.entity.position.x - (tx + 0.5), bot.entity.position.z - (tz + 0.5));
     // There: within ARRIVED blocks across, and as near in height. Across alone would count a bot on the
@@ -378,6 +452,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 try { stall.pocket = pocketAround(movements, f); } catch (error) { stall.pocket = { error: error.message }; }
             }
             stall.hasGoal = Boolean(bot.pathfinder?.goal);
+            // The tools it has, and their wear: a route never digs a block the bot can't harvest, so with its
+            // pickaxe worn out, rock walls in a bot that has nothing else round it.
+            stall.tools = toolsHeld(bot);
             stall.drivenBy = [...drivers].slice(0, 8);
             stall.moving = bot.pathfinder?.isMoving?.() ?? null;
             stall.mining = bot.pathfinder?.isMining?.() ?? null;
@@ -399,7 +476,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (on && !bot.controlState[key]) pressedBy[key] = callerOf();
         return setControlState.call(this, key, on, ...rest);
     };
-    const onDig = () => { stats.dug++; };
+    const onDig = block => { stats.dug++; lastDig = { at: Date.now(), done: true, block: block?.name ?? null }; };
+    const onDigAborted = block => { stats.digAborts = (stats.digAborts ?? 0) + 1; lastDig = { at: Date.now(), done: false, block: block?.name ?? null }; };
     const onReset = reason => {
         stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
         if (dither) dither.resets[reason] = (dither.resets[reason] ?? 0) + 1;
@@ -596,7 +674,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             bot.off('physicsTick', onWaitTick);
         }
     };
-    bot.on('diggingCompleted', onDig); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
+    bot.on('diggingCompleted', onDig); bot.on('diggingAborted', onDigAborted); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
     const texts = [];
     let attempts = 0;
     // Whether the bot was there when the trip ended: it can move on a little afterwards (a fall finishing, the walk
@@ -620,7 +698,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         bot.setControlState = setControlState;
         if (typeof queue === 'function') bot._client.queue = queue;
         bot.off('goal_updated', onGoal);
-        bot.off('diggingCompleted', onDig); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
+        bot.off('diggingCompleted', onDig); bot.off('diggingAborted', onDigAborted); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
+        bot.inventory?.off?.('updateSlot', onSlot);
+        if (follow) navigator.follow = follow;
         // A death message can follow the death by a moment.
         if (stall) stall.seconds = Math.round((Date.now() - started) / 1000) - stall.t + STALL_MS / 1000;
         if (dither) dither.seconds = Math.round((Date.now() - started) / 1000) - dither.t;
@@ -636,6 +716,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, track,
+        toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows,
     };
 }
 
