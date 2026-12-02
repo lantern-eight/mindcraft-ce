@@ -694,6 +694,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return typeof goalY !== 'number' || move.y >= goalY;
     }
 
+    // A spike (pointed dripstone, or a sulfur cave's sulfur spike) is never ground a step lands on. Its top is a
+    // point, not a floor. One hanging from a roof can only be stood on once the block it hangs from is dug, and
+    // then it falls, with the bot on it: digging down through a cave's roof onto a spike seen from the cave
+    // below, bots fell fifteen blocks, and the spike that fell with them killed them. A remembered spike comes
+    // back in its default state, which says nothing of which way it pointed, so this goes by its name alone.
+    // Both editions use the same names.
+    const SPIKE = /^(pointed_dripstone|sulfur_spike)$/;
+
     function withoutBlindDrops(movements, node, neighbors) {
         const here = bot.entity?.position;
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
@@ -702,6 +710,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return neighbors.filter(move => {
             if (stuckSteps.size && wasStuckOn(node, move)) return false;
             if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
+            if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
             if (node.y - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             // Straight up is left alone: the bot looks at what it digs. Digging out the block under its own feet

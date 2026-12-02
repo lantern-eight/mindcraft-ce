@@ -874,6 +874,29 @@ test('digging out the block under its feet is planned only onto ground the bot h
     assert.ok(down['0,10,0']?.dig > 0, `it digs down the pillar: ${Object.keys(down)}`);
 });
 
+test('a spike is never ground a step lands on: digging out what one hangs from drops it, and the bot with it', () => {
+    // A roof of dirt one block thick over a room, with something hanging from the roof's underside. The bot sees
+    // it from the room below, then stands on the roof over it, from where it is out of sight and only
+    // remembered. Digging the roof block under its feet stands the bot on top of what hangs there. A block of
+    // dirt bears it. A spike hangs from the very block dug: it falls, and the bot with it. Bots dug that way
+    // through a cave's roof, fell fifteen blocks, and the spike that fell with them killed them.
+    const under = (name, props) => {
+        const scene = setup(w => {
+            w.fill('dirt', [-8, 6, -8], [8, 6, 8]);
+            w.set(name, 0, 5, 0, props);
+        });
+        scene.lookAround();
+        scene.standAt(0.5, 7, 0.5);
+        scene.lookAround();
+        return movesFrom(new pf.Movements(scene.bot), 0, 7, 0);
+    };
+    assert.ok(under('dirt')['0,6,0']?.dig > 0, 'over a block of dirt it has seen, it digs down');
+    for (const spike of ['pointed_dripstone', 'sulfur_spike']) {
+        const moves = under(spike, { vertical_direction: 'down', thickness: 'tip' });
+        assert.ok(!moves['0,6,0'], `${spike}: no dig down onto the spike: ${Object.keys(moves)}`);
+    }
+});
+
 test('underground, a route digs its way down by steps to the side onto ground not yet seen, never straight down', () => {
     // A block of dirt, the bot in a closed pocket in it with ten blocks of dirt under its feet, and the goal down
     // there, under it: underground, where unseen cells are taken for more of the rock.

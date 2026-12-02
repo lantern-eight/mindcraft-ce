@@ -34,6 +34,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a route could dig down through a cave's roof onto a spike hanging under it, seen from the
+  cave below. The spike hung from the dug block, so it fell, and the bot with it: fifteen blocks, and the spike
+  killed it. A spike (pointed dripstone or sulfur spike) is no longer ground a step lands on.
 - The bot stopped hearing about its own digs once a route had stopped one partway, as when its path was planned
   again in the middle of a dig. World memory then took the cells it went on to dig for changes someone else
   made, good neighbor no longer used up a player's leave to break a block, and chest sorting kept a chest the
