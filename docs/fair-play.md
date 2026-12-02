@@ -185,6 +185,11 @@ assume I can walk there, and look when I get to it."
   no other way down, it drops.
 - **Swimming under a roof costs more,** about eight blocks of walking a step: under ice, with water over its
   head and no air to come up for, a player swims a block or two, not across a frozen lake.
+- **A step beside lava costs more,** about ten blocks of walking: lava the bot has seen in the cells round a
+  step, level with its feet or with the ground under them. The pathfinder keeps out of lava but walks right
+  along its edge, and a bot is carried on as a player is: it slides on ice, it is knocked aside, it lets go
+  of the keys when a route is planned again. On Bedrock, bots crossing the ice by a lava flow were carried a
+  block over into it. A player keeps a block away from lava where they can.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still

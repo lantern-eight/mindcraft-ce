@@ -191,6 +191,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot under water planned only level or downward swims, so one that came up under ice or a ledge stayed down
   and could drown, and one at a steep bank had no way out onto it. The pinned pathfinder now carries the upstream
   change that plans swimming up and climbing out onto a shore.
+- With fair play on, a route went right along the edge of lava, and a bot carried on a little (sliding on ice, or
+  letting go of its keys when the route was planned again) went in: on Bedrock, bots crossing the ice by a lava
+  flow burned. A step beside lava the bot has seen now costs about ten blocks of walking, so a route keeps a
+  block away where it can.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

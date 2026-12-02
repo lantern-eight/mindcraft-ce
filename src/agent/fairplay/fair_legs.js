@@ -77,6 +77,12 @@ const POWDER_PRICE = 3;
 // where the walk may dig (they break at a touch), for this much on top.
 const HURT_PRICE = 10;
 const CLEAR_PRICE = 3;
+// A step beside lava the bot has seen, level with the feet or with the ground under them, costs this much on top.
+// The pathfinder keeps out of lava but walks right along its edge, and a bot is carried on: it slides on ice, it
+// is knocked aside, the walk lets go of its keys when a route is planned again. On Bedrock bots crossing the ice
+// by a lava flow were carried a block over into it and burned. A player keeps a block away from lava, and goes
+// along its edge only where there is no other way.
+const LAVA_NEAR_PRICE = 10;
 // Each step swimming under a roof (water over the head, and something solid over that) costs this much on top:
 // with no air to come up for, a player swims under a block or two of ice, not across a frozen lake.
 const ROOFED_WATER_PRICE = 8;
@@ -775,8 +781,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     /**
      * Adds the prices to the steps from a cell: a drop of two blocks or more (straight down is digging, and
-     * left alone), a step onto dark ground, a step through powder snow or into something that hurts, and a
-     * running jump across a gap.
+     * left alone), a step onto dark ground, a step through powder snow or into something that hurts, a step
+     * beside lava, and a running jump across a gap.
      */
     // Is a cell under water and under a roof: water at the feet and the head, and something solid over the head?
     // A bot that swam in under the ice of a frozen lake rose against it, found no way on from there, and drowned.
@@ -785,14 +791,34 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             && movements.getBlock(cell, 0, 2, 0).physical;
     }
 
+    const isLava = block => !block.unseen && (edition?.javaNameOf?.(bot.registry, block.name) ?? block.name) === 'lava';
+    // Lava the bot has seen in the eight cells round a cell, at the feet or the ground's height. Kept per cell
+    // while the believed list stands, as the darkness is: a search weighs the same cells from several sides.
+    const lavaNearCache = new Map();
+    function lavaNear(x, y, z) {
+        const number = cellNumber(x, y, z);
+        const kept = number < 0 ? undefined : lavaNearCache.get(number);
+        if (kept !== undefined) return kept;
+        let near = false;
+        for (let dx = -1; dx <= 1 && !near; dx++) {
+            for (let dz = -1; dz <= 1 && !near; dz++) {
+                if (dx === 0 && dz === 0) continue;
+                near = isLava(believed(x + dx, y, z + dz)) || isLava(believed(x + dx, y - 1, z + dz));
+            }
+        }
+        if (number >= 0) lavaNearCache.set(number, near);
+        return near;
+    }
+
     function priceSteps(movements, node, neighbors) {
-        if (darkCacheFor !== freshUntil) { darkCache.clear(); darkCacheFor = freshUntil; }
+        if (darkCacheFor !== freshUntil) { darkCache.clear(); lavaNearCache.clear(); darkCacheFor = freshUntil; }
         for (const move of neighbors) {
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
+            if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
             let dark = number < 0 ? undefined : darkCache.get(number);
             if (dark === undefined) {

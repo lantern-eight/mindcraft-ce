@@ -1020,6 +1020,24 @@ test('a step that would hurt costs more: round a magma floor and a ripe berry pa
     assert.equal(movesFrom(new pf.Movements(sprouts.bot), 3, 1, 0)['4,1,0'].dig, 0);
 });
 
+test('a step beside lava the bot has seen costs more: a route keeps a block away from a lava channel', () => {
+    // A channel of lava sunk in the floor, straight across the way to the goal, open ground on both sides.
+    const channel = w => { for (let x = 4; x <= 10; x++) w.set('lava', x, 0, 0); };
+    const scene = setup(channel);
+    scene.lookAround();
+    const route = planRoute(scene.bot, new pf.Movements(scene.bot), near(14, 1, 0, 0));
+    assert.equal(route.status, 'success');
+    const byLava = cell => { const [x, y, z] = cell.split(',').map(Number); return x >= 3 && x <= 11 && y === 1 && Math.abs(z) <= 1; };
+    assert.ok(!route.cells.some(byLava), `a block away from the lava: ${route.cells.join(' ')}`);
+
+    // Beside it a step costs more than the same step on open ground; a block away, the same.
+    const plain = setup(() => {});
+    plain.lookAround();
+    const cost = (s, from, to) => movesFrom(new pf.Movements(s.bot), ...from)[to.join(',')]?.cost;
+    assert.ok(cost(scene, [5, 1, 2], [5, 1, 1]) >= cost(plain, [5, 1, 2], [5, 1, 1]) + 10, 'the edge is priced');
+    assert.equal(cost(scene, [5, 1, 3], [6, 1, 2]), cost(plain, [5, 1, 3], [6, 1, 2]), 'a block away is not');
+});
+
 test('a bot that has not seen the ground at its feet looks down toward the goal before it sets off, and can then go', async () => {
     // On flat ground, eyes on the horizon, through a player's screen: the ground right round its feet is out of view.
     const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
