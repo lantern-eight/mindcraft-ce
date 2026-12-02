@@ -177,6 +177,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot in a hollow at the foot of a mountain could stand for whole trips: when it had walked
   to the end of the part of a route found so far while the search went on, the search was started over, and from
   the hollow it never finished. The search now carries on while the bot waits at the end of the part it has.
+- With fair play on, the ground a bot took to be behind a mountain's face changed as it moved: from one spot a
+  cell was rock, from the next, with the face no longer between, open ground again, and routes swung between the
+  two. A cell taken for ground behind a face now stays so until the bot sees it.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

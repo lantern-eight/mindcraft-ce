@@ -456,6 +456,21 @@ test('behind a face of natural ground the bot sees is more of it, for a few bloc
     assert.ok(dug === 0 || route.path.every(step => step.x < 7 || step.y >= 6), `no tunnel into the face (${dug} dug)`);
 });
 
+test('rock taken to be behind a face stays rock from wherever the bot stands, until it is seen', () => {
+    // Which cells the chain from a face reaches depends on where the eye is. Worked out afresh from each spot, a cell
+    // inside a mountain was rock from one step and open ground from the next, a route through it was gone a step
+    // later and planned again, and the search never finished: bots stood in a hollow under the face for minutes.
+    const { legs, lookAround, standAt } = setup(w => w.fill('stone', [6, 1, -20], [40, 6, 20]));
+    lookAround();
+    assert.ok(legs.believed(13, 1, 0).inferred, 'behind the face: rock');
+    // Back off out of the chain's reach, where nothing new is seen of the mountain: still rock.
+    standAt(-30.5, 1, 0.5);
+    const there = legs.believed(13, 1, 0);
+    assert.ok(there.inferred && !there.unseen, 'still rock from farther off');
+    // A cell never taken for rock is the open ground it always was from there.
+    assert.ok(legs.believed(30, 1, 0).unseen);
+});
+
 test('a long trip through the unknown is searched straight at the goal, not all around', () => {
     const { bot, lookAround } = setup();
     lookAround();

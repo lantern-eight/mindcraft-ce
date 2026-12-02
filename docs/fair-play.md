@@ -158,7 +158,10 @@ assume I can walk there, and look when I get to it."
   more of that ground. Taken for open ground, the inside of a mountain was a cave to the route, and bots at
   a mountain's foot dug into its face again and again. Past eight blocks, and above the line of sight, land
   never seen is open ground again. Digging in can still look cheaper than it turns out to be, and lava
-  behind a rock face is no reason not to dig until the bot has seen it.
+  behind a rock face is no reason not to dig until the bot has seen it. A cell once taken for ground this
+  way stays ground until the bot sees it, wherever it stands then: which cells the guess reaches depends on
+  where the eye is, and worked out afresh at each step, a cell on a route was rock one step and open ground
+  the next, so the route was planned again at every step and the search for a way up never finished.
 - **A search for a route has 30 seconds, not the pathfinder's 5,** while the bot walks the best part of the
   route found so far. Underground, a search toward a goal far off seldom finishes, and running out of time
   ended the walk. When the bot has walked to the end of that part while the search goes on, the search is

@@ -106,6 +106,8 @@ const STUCK_TRIES = 3;
 const SPAN = 65536, HALF = SPAN / 2;
 // Air seen this session, as one bit a cell in 16-block cubes: 512 bytes a cube, and at most this many cubes.
 const MAX_OPEN_CUBES = 4096;
+// Ground taken to be behind a face (see shadowOf), one entry a cell in 16-block cubes: 8 KB a cube, at most this many.
+const MAX_SHADOW_CUBES = 512;
 const cubeNumber = (x, y, z) => (((x >> 4) + 2097152) * 4194304 + ((z >> 4) + 2097152)) * 64 + ((y >> 4) + 32);
 const bitInCube = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
 
@@ -184,6 +186,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     const cache = new Map();        // cell number -> believed block, while the bot stays in one cell
     const openCubes = new Map();    // cube number -> one bit a cell: air the bot saw this session
+    const shadowCubes = new Map();  // cube number -> one entry a cell: ground taken to be behind a face (noteShadow)
+    const shadowKinds = [], shadowKindOf = new Map();
     let cellX = NaN, cellY = NaN, cellZ = NaN, freshUntil = -Infinity, changed = true;
     let rockAround;                 // what the bot takes unseen cells for while it is underground (see deepRock)
     let dimension = bot.game?.dimension;
@@ -208,6 +212,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (bot.game?.dimension !== dimension) {
             dimension = bot.game?.dimension;
             openCubes.clear();
+            shadowCubes.clear();
         }
     }
 
@@ -332,7 +337,38 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (next.unseen || !isEarth(next)) return null;
         const depth = (next.shadow ?? 0) + 1;
         if (depth > SHADOW_DEPTH) return null;
+        noteShadow(x, y, z, next, depth);
         return Object.assign(earthCell(x, y, z, next), { shadow: depth });
+    }
+
+    // A cell taken for ground behind a face stays ground until it is seen. Which cells the chain above reaches
+    // depends on where the eye is, and a person's idea of the rock inside a mountain doesn't change as they walk
+    // along its foot. Worked out afresh from each spot, a cell on a route came and went: open ground from one
+    // step, rock from the next. A route planned up through it was found gone a step later and planned again
+    // through another cell, which went the next step, and so on: a search was thrown away every few seconds and
+    // never finished, and bots stood in a hollow under a mountain's face for minutes. Kept as the open air is,
+    // in 16-block cubes, with the ground it was taken for (one of a few kinds) and how deep behind the face.
+    function noteShadow(x, y, z, like, depth) {
+        const number = cubeNumber(x, y, z);
+        let cells = shadowCubes.get(number);
+        if (!cells) {
+            if (shadowCubes.size >= MAX_SHADOW_CUBES) shadowCubes.delete(shadowCubes.keys().next().value); // the oldest goes
+            shadowCubes.set(number, cells = new Uint16Array(4096));
+        }
+        let kind = shadowKindOf.get(like.name);
+        if (kind === undefined) {
+            if (shadowKinds.length >= 255) return;
+            shadowKindOf.set(like.name, kind = shadowKinds.length);
+            shadowKinds.push(like);
+        }
+        const cell = bitInCube(x, y, z), was = cells[cell];
+        // The shallowest depth it was found at: a chain through it then reaches as far as it can.
+        if (!was || (was & 15) > depth) cells[cell] = ((kind + 1) << 4) | depth;
+    }
+    function shadowNoted(x, y, z) {
+        const entry = shadowCubes.get(cubeNumber(x, y, z))?.[bitInCube(x, y, z)];
+        if (!entry) return null;
+        return Object.assign(earthCell(x, y, z, shadowKinds[(entry >> 4) - 1]), { shadow: entry & 15 });
     }
 
     // Underground, what hasn't been seen is rock. On the surface a cell never seen is taken for open ground, as a
@@ -433,7 +469,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             block = cover && water && (isWater(cover) || javaName(cover) === 'ice') ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
                 : (walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
-                : shadowOf(x, y, z)
+                : shadowNoted(x, y, z) ?? shadowOf(x, y, z)
                 ?? ((walls = deepRock()) ? earthCell(x, y, z, walls)
                 : emptyCell(x, y, z, true));
         }
