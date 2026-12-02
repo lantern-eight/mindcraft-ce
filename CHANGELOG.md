@@ -43,6 +43,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   floor turned out to be air, the pathfinder lowered the step a block further each time the route came in
   again while the search ran, until the bot was taken to be past it and went on to the next step, which began
   under its feet. The pathfinder is pinned to a fix that lowers such a step once.
+- A bot that came up into water while digging its way, such as into the bottom of a frozen lake, could float
+  against the ice holding jump until it drowned: its next step had a block to dig, and the dig waited for it to
+  land. The pathfinder is pinned to a fix that lets go of the keys while it waits, so the bot sinks and digs.
 - With fair play on, a bot deep in a sulfur cave planned its way through rock it had never seen as if through
   air: cinnabar and sulfur, new in this game version, weren't on the list of natural ground, and the rock
   round them was taken for open space. They are now, with other natural blocks that were missing (suspicious
