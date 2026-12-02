@@ -180,6 +180,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, the ground a bot took to be behind a mountain's face changed as it moved: from one spot a
   cell was rock, from the next, with the face no longer between, open ground again, and routes swung between the
   two. A cell taken for ground behind a face now stays so until the bot sees it.
+- With fair play on, routes on Bedrock were searched about six times slower than on Java, so searches ran out of
+  time where Java's finished: telling whether ground is dark, which Bedrock judges from roofs the bot saw, looked
+  up the same columns again for every step. Each column's roof is now looked up once, and searches on Bedrock are
+  about three times faster.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

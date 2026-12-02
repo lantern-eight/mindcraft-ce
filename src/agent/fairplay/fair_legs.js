@@ -204,6 +204,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!changed && t < freshUntil && x === cellX && y === cellY && z === cellZ) return;
         cache.clear();
         covers.clear();
+        roofs.clear();
         rockAround = undefined;
         changed = false;
         freshUntil = t + cacheMs;
@@ -257,6 +258,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // through, while the believed list stands (it is cleared with it): the cells over one cell are, but for
     // one, the cells over the cell above it.
     const covers = new Map();               // cell number -> { block, at }: the cover and its height
+    const roofs = new Map();                // cell number -> the height of the nearest roof seen over it (nearestRoof)
     const NO_COVER = { block: null, at: Infinity };
     function coverOver(x, y, z) {
         const climbed = [];                 // cell numbers looked up through, from this cell up
@@ -431,11 +433,31 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return false;
     }
     function roofOver(x, y, z) {
-        for (let up = 1; up <= ROOF_REACH; up++) {
-            const above = seenAt(x, y + up, z);
-            if (above?.boundingBox === 'block' && !/leaves|glass/.test(above.name)) return true;
+        freshen(); // the roofs kept are numbered as the believed list is
+        return nearestRoof(x, y + 1, z) < Infinity;
+    }
+    // The height of the nearest roof the bot has seen at or above a cell, within ROOF_REACH of it, or Infinity.
+    // Asked of every step a route search weighs on Bedrock (isDark), each time looking up to 24 cells: kept for
+    // every cell looked up through, while the believed list stands, as the cover over a cell is (coverOver).
+    function nearestRoof(x, c, z) {
+        const climbed = [];
+        let found = Infinity, known = false;
+        for (let h = c; h < c + ROOF_REACH; h++) {
+            const number = cellNumber(x, h, z);
+            const kept = number >= 0 ? roofs.get(number) : undefined;
+            if (kept !== undefined) { found = kept; known = true; break; }
+            climbed.push(number);
+            const above = seenAt(x, h, z);
+            if (above?.boundingBox === 'block' && !/leaves|glass/.test(above.name)) { found = h; break; }
         }
-        return false;
+        // A cell looked up through has the roof found, if that is near enough to it. None found means none near
+        // the first cell, or near any of them when the look ended at a cell already known to have none.
+        for (let i = 0; i < climbed.length; i++) {
+            if (climbed[i] < 0) continue;
+            if (found < Infinity) roofs.set(climbed[i], found < c + i + ROOF_REACH ? found : Infinity);
+            else if (known || i === 0) roofs.set(climbed[i], Infinity);
+        }
+        return found < c + ROOF_REACH ? found : Infinity;
     }
 
     /** The block the bot believes is at a cell. Never null: a cell it knows nothing of comes back marked `unseen`. */
@@ -680,13 +702,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (feet.unseen || ground.unseen) return null;
         let light = edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
         if (!light) {
-            // Judged from what was seen: a roof the bot saw over the cell keeps the sky out, and a lamp
-            // near enough lights it (a lamp's light falls by one a block).
-            let roofed = false;
-            for (let up = 2; up <= ROOF_REACH && !roofed; up++) {
-                const above = believed(x, y + up, z);
-                if (!above.unseen && above.boundingBox === 'block' && !/leaves|glass/.test(above.name)) roofed = true;
-            }
+            // Judged from what was seen: a roof the bot saw over the cell keeps the sky out, as the rock round it
+            // does underground, and a lamp near enough lights it (a lamp's light falls by one a block). The roof
+            // is looked for in what the bot saw, not in all it believes: working out a belief for each of the
+            // cells over every step a search weighed made a route search on Bedrock six times slower than on
+            // Java, and at the foot of a mountain a search that didn't finish in time left the bot in a hollow
+            // under its face for minutes.
+            const roofed = roofOver(x, y + 1, z) || deepRock() !== null;
             let lit = 0;
             for (const lamp of lampsNear()) {
                 lit = Math.max(lit, lamp.light - (Math.abs(lamp.pos.x - x) + Math.abs(lamp.pos.y - y) + Math.abs(lamp.pos.z - z)));
@@ -1065,7 +1087,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     const legs = {
-        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark, lookAhead,
+        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark, roofOver, lookAhead,
         /** The places taken for dead ends now, for a stalled trip's record. */
         deadEnds: () => (inDeadEnd(NaN, NaN, NaN), deadEnds.map(end => [end.x, end.y, end.z])),
         /** What unseen cells are taken for where the bot is: the rock's name underground, or null on the surface. */

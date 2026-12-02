@@ -889,6 +889,49 @@ test('dark ground costs more: a lit way round is taken, and with no lit way the 
     assert.ok(through.cells.includes('9,1,0'));
 });
 
+test('a roof seen over a cell is found the same, however many cells of its column were asked about before', () => {
+    // A route search asks for the roof over every step it weighs, and each answer is kept for the cells looked up
+    // through. Asked in any order, the kept answers must be the ones a look straight up would give.
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const { lookAround, legs, perception, standAt } = setup(w => {
+        // Few enough that a look 24 blocks up often finds nothing, and the answers kept for the cells it went
+        // through must not stand for more than was looked at. The floor is opened under them, so a column runs
+        // the height of the world.
+        w.fill('air', [-6, 0, -6], [6, 0, 6]);
+        // And two columns asked in turn below: one stone high up, and two far apart.
+        w.fill('stone', [8, 20, 8], [8, 20, 8]);
+        w.fill('stone', [9, 2, 9], [9, 2, 9]);
+        w.fill('stone', [9, 23, 9], [9, 23, 9]);
+        w.fill('air', [8, 0, 8], [9, 0, 9]);
+        for (let i = 0; i < 30; i++) {
+            const x = Math.floor(random() * 9) - 4, z = Math.floor(random() * 9) - 4, y = -10 + Math.floor(random() * 34);
+            w.fill(random() < 0.2 ? 'oak_leaves' : 'stone', [x, y, z], [x, y, z]);
+        }
+    });
+    lookAround();
+    // A look straight up through what the bot has seen (much is hidden behind other blocks), cell by cell.
+    const straightUp = (x, y, z) => {
+        for (let up = 1; up <= 24; up++) if (perception.believedAt(x, y + up, z, 24)?.name === 'stone') return true; // leaves are no roof
+        return false;
+    };
+    const cells = [];
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) for (let y = -11; y <= 23; y++) cells.push([x, y, z]);
+    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    const wrong = cells.filter(([x, y, z]) => legs.roofOver(x, y, z) !== straightUp(x, y, z));
+    assert.deepEqual(wrong.slice(0, 5), []);
+    assert.ok(cells.some(([x, y, z]) => straightUp(x, y, z)) && cells.some(([x, y, z]) => !straightUp(x, y, z)), 'both kinds of cell');
+    // From the bottom of a column up, and from the top down: a look that found nothing in 24 blocks says nothing of
+    // the cells above where it started, and one that found a roof says nothing of cells it is too far over.
+    for (const [x, z] of [[8, 8], [9, 9]]) {
+        for (const ys of [[-11, -5, 0, 1, 2, 3, 10, 19, 21], [21, 19, 10, 3, 2, 1, 0, -5, -11]]) {
+            standAt(0.5, 1, 0.5); // a new believed list, and the roofs kept with it
+            const asked = ys.map(y => [y, legs.roofOver(x, y, z)]), truth = ys.map(y => [y, straightUp(x, y, z)]);
+            assert.deepEqual(asked, truth, `column ${x},${z} asked in the order ${ys.join(' ')}`);
+        }
+    }
+});
+
 test('powder snow is dug through and costs more: a way round on firm ground is taken, and from inside it the bot digs out', () => {
     // A drift of powder snow two blocks deep across the way to the goal, with open ground round both ends.
     const drift = walled => w => {
