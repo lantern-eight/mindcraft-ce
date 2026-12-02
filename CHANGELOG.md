@@ -70,6 +70,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot building a pillar up out of a cave had about one block in six refused. After a step up onto the edge of
   the next block it jumped from there, its head under the ceiling of the cell it came from, and couldn't rise
   clear of the block under it. The pathfinder is pinned to a fix that walks to the middle of the cell first.
+- With fair play on, a Java bot building a pillar had blocks refused when its click went out late: the placing
+  turned to the very middle of the face below at a player's turning speed, which straight down can take most of
+  a second, and by then the bot had come down into the cell again. It now looks straight down while it waits
+  and clicks the block under its crosshair, as a player does, once its feet are clear of the cell, including
+  when it is dropping onto the cell from a step above.
 - A walk could plan straight through stone the bot had no pickaxe for, be stopped at the first block ("cannot
   break stone with current tools"), and plan the same way again on every try: at the foot of a mountain, a hundred
   tries a trip. Route planning now leaves out what the walk would stop digging, and goes round it.

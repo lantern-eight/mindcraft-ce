@@ -239,8 +239,9 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     bot.loadPlugin(armorManager);
     bot.loadPlugin(javaShapes); // where the adapter's answers have another shape than on Java
     // A block placed under itself in mid-jump waits until the bot is clear of it. Bedrock's placing pauses 120 ms
-    // after its look before the click goes out: about three game ticks.
-    bot.loadPlugin(placeClearWith({ clickLagTicks: 3 }));
+    // after its look before the click goes out: about three game ticks. It turns to the face clicked first, as
+    // before: Java's click at the crosshair, with no turn, hasn't been tried on the Bedrock adapter's placing.
+    bot.loadPlugin(placeClearWith({ clickLagTicks: 3, clickAtCrosshair: false }));
     bot.autoEat = bedrockEater(bot);
 
     bot.once('spawn', () => {
