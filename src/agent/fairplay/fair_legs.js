@@ -802,8 +802,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     let lastReplan = null;          // the last step found gone or dearer, for the same record
     let looked = null;              // what the last look at the way ahead was of, so that nothing is looked at twice
     // Kept as the pathfinder's own list, which it empties step by step, so an empty one means the route is walked.
-    const onPathUpdate = result => { route = Array.isArray(result?.path) && result.path.length ? result.path : null; };
-    const dropRoute = () => { route = null; };
+    // And whether the search that gave it is still going: a search that hasn't finished in one tick hands over the
+    // best part of a route it has found so far ('partial'), and goes on searching, a little each tick.
+    let searching = false;
+    const onPathUpdate = result => {
+        route = Array.isArray(result?.path) && result.path.length ? result.path : null;
+        searching = result?.status === 'partial';
+    };
+    const dropRoute = () => { route = null; searching = false; };
 
     // Steps the bot got stuck on: from its cell to the next step of its route, as "x,y,z>x,y,z", with when.
     // The pathfinder gives a step 3.5 seconds and then plans again; a step its walking can't make (a running
@@ -931,8 +937,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // seen, taken for open ground, from which the goal was in reach; walking there, the bot found it was
         // not (floor it had not seen, say, under the edge of its view). The pathfinder plans only once for a
         // route and then waits at its end for good, so it is asked to plan again, once for each route.
+        //
+        // Not while the search is still going, though. Its best part-route can be a step or two, or none, when the
+        // bot already stands where the search has got nearest the goal: in a hollow under a mountain's face, the
+        // way up leads away first. The bot walks that step, the list is empty, and the search goes on by itself;
+        // asking for a plan then started it over from nothing. Every few seconds it was started over and never
+        // finished, and Bedrock bots stood in the hollow for minutes.
         if (path.length === 0) {
             route = null;
+            if (searching) return false;
             if (bot.pathfinder.goal.isEnd?.(here.floored?.() ?? { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) })) return false;
             lastForced = t;
             replans++;

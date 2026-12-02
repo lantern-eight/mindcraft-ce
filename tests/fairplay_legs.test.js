@@ -607,6 +607,24 @@ test('a route that runs out short of the goal is planned again, once; one that e
     now.advance(1000);
     assert.equal(legs.check(), false, 'at the goal: nothing to do');
     assert.equal(replans, 1);
+
+    // A search still going hands over the best part of a route so far, and carries on by itself: its part-route
+    // walked to its end is no reason to start it over.
+    bot.pathfinder.setGoal(near(30, 1, 0));
+    const part = { ...planRoute(bot, bot.pathfinder.movements, near(6, 1, 0)), status: 'partial' };
+    assert.ok(part.path.length > 0);
+    bot.emit('path_update', part);
+    part.path.length = 0;
+    now.advance(1000);
+    assert.equal(legs.check(), false, 'the search goes on');
+    assert.equal(replans, 1);
+    // Once it has finished, a route that runs out short of the goal is planned again, as before.
+    const whole = planRoute(bot, bot.pathfinder.movements, near(6, 1, 0));
+    bot.emit('path_update', whole);
+    whole.path.length = 0;
+    now.advance(1000);
+    assert.equal(legs.check(), true);
+    assert.equal(replans, 2);
 });
 
 test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead end for a while: steps in it cost more', () => {

@@ -161,7 +161,9 @@ assume I can walk there, and look when I get to it."
   behind a rock face is no reason not to dig until the bot has seen it.
 - **A search for a route has 30 seconds, not the pathfinder's 5,** while the bot walks the best part of the
   route found so far. Underground, a search toward a goal far off seldom finishes, and running out of time
-  ended the walk.
+  ended the walk. When the bot has walked to the end of that part while the search goes on, the search is
+  left to carry on: started over each time, in a hollow where the best part so far was a step or none, it
+  never finished.
 - **A long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
   of 64 blocks, each toward a point on the straight line to the goal, at whatever height that turns out to
   be, and plans to the goal itself once it is near. A search for a goal hundreds of blocks off, over a

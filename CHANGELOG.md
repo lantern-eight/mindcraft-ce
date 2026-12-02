@@ -174,6 +174,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, bots walked in under the ice of a frozen lake and drowned: the water under the ice, never
   seen, was taken for ground to walk on (or, by the bank, for the bank's rock). A cell never seen under lake ice
   is now taken for water, as one under open water is.
+- With fair play on, a bot in a hollow at the foot of a mountain could stand for whole trips: when it had walked
+  to the end of the part of a route found so far while the search went on, the search was started over, and from
+  the hollow it never finished. The search now carries on while the bot waits at the end of the part it has.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
