@@ -212,6 +212,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   down into the cave's roof: it fell forty blocks to its death. A goal deep in the ground, well under sea level
   and well below the bot, is no longer walked to in stretches, so the walk plans to it from where the bot is, by
   the way it knows.
+- With fair play on, a bot dug straight down onto ground it couldn't see: coming back down to a deep cave, bots
+  dug down from the ground over it into its roof and fell forty blocks to their death. Digging out the block
+  under its own feet is now planned only onto ground the bot has seen, such as back down a pillar it built.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

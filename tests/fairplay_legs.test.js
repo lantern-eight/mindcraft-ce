@@ -409,9 +409,10 @@ test('a cell never seen under natural ground the bot has seen is taken for that 
     const moves = new pf.Movements(bot);
     assert.equal(moves.getBlock(new Vec3(10, -4, 0), 0, 0, 0).physical, true, 'solid, to be dug through');
     assert.equal(legs.believed(0, -6, 0).name, 'stone');
-    // A tunnel through it isn't free: down, and along, every step digs.
+    // A tunnel through it isn't free: along it, every step digs. (Straight down into it is not planned at all:
+    // what is under the block dug is out of sight.)
     const fromHole = movesFrom(moves, 10, 0, 0);
-    assert.equal(fromHole['10,-1,0']?.dig, 1, 'down digs');
+    assert.equal(fromHole['10,-1,0'], undefined, 'not dug straight down onto ground never seen');
     const alongMoves = movesFrom(moves, 10, -2, 0);
     for (const [cell, move] of Object.entries(alongMoves)) assert.ok(move.dig > 0, `along to ${cell} digs`);
     // Under leaves (or anything built), which stand over open air, a cell never seen is still open ground.
@@ -852,6 +853,25 @@ test('a drop of two blocks is a way that can\'t be climbed back: a one-block ste
     const dropped = planRoute(plain.bot, m2, near(9, 1, 0, 0));
     assert.equal(dropped.status, 'success');
     assert.equal(twoBlockDrops(dropped), 1);
+});
+
+test('digging out the block under its feet is planned only onto ground the bot has seen', () => {
+    // On a block of dirt ten high: what is under the block it stands on is out of sight, and it is not dug down into.
+    const { bot, lookAround } = setup(w => w.fill('dirt', [-8, 1, -8], [8, 10, 8]), { position: [0.5, 11, 0.5] });
+    lookAround();
+    const moves = movesFrom(new pf.Movements(bot), 0, 11, 0);
+    assert.ok(!moves['0,10,0'], `no dig down: ${Object.keys(moves)}`);
+    const route = planRoute(bot, new pf.Movements(bot), near(0, 7, 0, 0), { timeoutMs: 500 });
+    assert.notEqual(route.status, 'success', 'no way down through dirt it has not seen');
+
+    // On a pillar of dirt one block wide that it has looked at from beside it, it has seen every block of the
+    // pillar: it digs back down it, as down a pillar it built.
+    const pillar = setup(w => w.fill('dirt', [0, 1, 0], [0, 10, 0]), { position: [4.5, 1, 0.5] });
+    pillar.lookAround();
+    pillar.standAt(0.5, 11, 0.5);
+    pillar.lookAround();
+    const down = movesFrom(new pf.Movements(pillar.bot), 0, 11, 0);
+    assert.ok(down['0,10,0']?.dig > 0, `it digs down the pillar: ${Object.keys(down)}`);
 });
 
 test('dark ground costs more: a lit way round is taken, and with no lit way the dark one still is', () => {
