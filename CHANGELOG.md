@@ -162,6 +162,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   or two behind the face, the inside of the mountain, never seen, was open ground, and routes went through it as
   through a cave. A cell never seen with natural ground between it and the bot's eye is now more of that ground,
   up to eight blocks behind the face.
+- With fair play on, bots walked in under the ice of a frozen lake and drowned: the water under the ice, never
+  seen, was taken for ground to walk on (or, by the bank, for the bank's rock). A cell never seen under lake ice
+  is now taken for water, as one under open water is.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

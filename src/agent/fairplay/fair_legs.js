@@ -427,7 +427,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         } else {
             const cover = coverOver(x, y, z);
             let walls;
-            block = cover && water && isWater(cover) ? waterCell(x, y, z)
+            // Under lake ice is water, as under water: a person knows a frozen lake goes on under its ice. Taken
+            // for open ground there (or, beside the bank, for the bank's rock behind its face), the cells under
+            // the ice were a floor to walk on, and bots walked in under the ice and drowned.
+            block = cover && water && (isWater(cover) || javaName(cover) === 'ice') ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
                 : (walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
                 : shadowOf(x, y, z)

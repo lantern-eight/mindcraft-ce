@@ -375,6 +375,24 @@ test('a cell never seen inside an iceberg is taken for more ice, and swimming un
     assert.ok(frozen['1,0,0'].cost >= open['1,0,0'].cost + 8, `under the ice ${frozen['1,0,0'].cost}, in open water ${open['1,0,0'].cost}`);
 });
 
+test('a cell never seen under lake ice is taken for water, not for a floor or for the bank\'s rock', () => {
+    // A frozen lake beside a stone bank, the bot standing on the ice: it sees the ice and the bank, not the water
+    // under the ice. Taken for open ground, or beside the bank for the bank's rock, the cells under the ice were a
+    // floor to the route, and bots walked in under the ice and drowned.
+    const { legs, lookAround } = setup(w => {
+        w.fill('stone', [-12, -6, -12], [12, -6, 12]);
+        w.fill('water', [-8, -5, -8], [8, -1, 8]);
+        w.fill('ice', [-8, 0, -8], [8, 0, 8]);
+        w.fill('stone', [9, -5, -8], [12, 0, 8]);
+    }, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    lookAround();
+    // Under the ice just ahead of it, which it sees from too close above to see through to the water.
+    for (const [x, y, z] of [[2, -1, 0], [2, -3, 0], [2, -5, 0]]) {
+        const under = legs.believed(x, y, z);
+        assert.equal(under.name, 'water', `under the ice at ${x},${y},${z}: water, seen or taken for it, not ${under.unseen ? 'open ground' : under.name}`);
+    }
+});
+
 test('a cell never seen under natural ground the bot has seen is taken for that ground, not for open ground', () => {
     // The stone floor at y 0, seen from above, and nothing below it seen. Taken for open ground, the cells under
     // it made a tunnel as cheap as a walk, and routes went down into the ground and on through it.
