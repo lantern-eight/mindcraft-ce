@@ -93,7 +93,7 @@ console.log('starting at', bot.entity.position.toString());
 const t0 = Date.now();
 const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const step = p => `${p.x},${p.y},${p.z}${p.toBreak?.length ? ` dig${p.toBreak.map(b => `(${b.x},${b.y},${b.z})`).join('')}` : ''}${p.toPlace?.length ? ` place${p.toPlace.length}` : ''}`;
-bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), r.path.slice(0, 6).map(step).join(' | ')));
+bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, 6).map(step).join(' | ')));
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
 // When no route is found at all, what the bot has to work with and what boxes it in, once for each spot: the
 // pickaxe it digs with (and its wear), the blocks it builds with, and the cells round its feet and head.
