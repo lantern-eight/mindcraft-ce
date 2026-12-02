@@ -190,6 +190,11 @@ assume I can walk there, and look when I get to it."
   along its edge, and a bot is carried on as a player is: it slides on ice, it is knocked aside, it lets go
   of the keys when a route is planned again. On Bedrock, bots crossing the ice by a lava flow were carried a
   block over into it. A player keeps a block away from lava where they can.
+- **A route digs beside water, but not beside lava.** The pathfinder won't dig a block beside any liquid,
+  so that nothing runs onto the bot. Running water does a player no harm: they swim, and dig on. A bot
+  building up out of a cave dug into a pocket of water in the rock, every block round it beside the water,
+  and had no step it could take. While a route is planned, only lava the bot knows of beside a block keeps
+  it from being dug. Collecting blocks keeps the pathfinder's rule as it is.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still

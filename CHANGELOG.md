@@ -199,6 +199,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   searched from lower down said to dig the cell its head was now in, and digging air failed. The pinned
   pathfinder now passes by a block to dig that is already gone
   ([PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427)).
+- With fair play on, a bot building its way up out of a cave dug into a pocket of water in the rock and stood
+  there for the rest of the trip with no route: the pathfinder won't dig a block beside water, and every block
+  round it was. While a route is planned, a block beside water may now be dug, as a swimming player digs on; a
+  block beside lava the bot knows of still may not.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

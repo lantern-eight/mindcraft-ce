@@ -120,9 +120,9 @@ const bitInCube = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
 let patched = false;
 let libraryNeighbors = null;    // the library's own getNeighbors, kept for explainSteps
 
-// Replaces three Movements methods, once for the whole process: the one that reads a block, the one that
-// lists the steps from a cell, and the one that notes where mobs stand (a route costs more through
-// them). Each asks whether the bot it is planning for has fair legs, and is exactly the library's own
+// Replaces four Movements methods, once for the whole process: the one that reads a block, the one that
+// lists the steps from a cell, the one that says whether a block may be dug on the way, and the one that
+// notes where mobs stand (a route costs more through them). Each asks whether the bot it is planning for has fair legs, and is exactly the library's own
 // method when it has not.
 function patchMovements() {
     if (patched) return;
@@ -132,16 +132,23 @@ function patchMovements() {
     const libraryGetNeighbors = proto.getNeighbors;
     libraryNeighbors = libraryGetNeighbors;
     const libraryUpdateCollisionIndex = proto.updateCollisionIndex;
+    const librarySafeToBreak = proto.safeToBreak;
     proto.getBlock = function (pos, dx, dy, dz) {
         const legs = pos ? legsOf.get(this.bot) : null;
         return legs ? legs.getBlock(this, libraryGetBlock, pos, dx, dy, dz) : libraryGetBlock.call(this, pos, dx, dy, dz);
     };
     proto.getNeighbors = function (node) {
-        const neighbors = libraryGetNeighbors.call(this, node);
         const legs = legsOf.get(this.bot);
-        if (!legs) return neighbors;
+        if (!legs) return libraryGetNeighbors.call(this, node);
+        let neighbors;
+        legs.planning = true;
+        try { neighbors = libraryGetNeighbors.call(this, node); } finally { legs.planning = false; }
         legs.addUnseenDiagonals(this, node, neighbors);
         return legs.priceSteps(this, node, legs.withoutBlindDrops(this, node, neighbors));
+    };
+    proto.safeToBreak = function (block) {
+        const legs = legsOf.get(this.bot);
+        return legs?.planning ? legs.safeToBreak(this, librarySafeToBreak, block) : librarySafeToBreak.call(this, block);
     };
     proto.updateCollisionIndex = function () {
         const legs = legsOf.get(this.bot);
@@ -792,6 +799,24 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     const isLava = block => !block.unseen && (edition?.javaNameOf?.(bot.registry, block.name) ?? block.name) === 'lava';
+
+    // Whether a block on the way may be dug. The pathfinder won't dig a block beside any liquid (its
+    // dontCreateFlow), so that nothing runs onto the bot. For lava that is right, but water running does a player
+    // no harm: they swim, and dig on. A bot building up out of a cave dug into a pocket of water in the rock, every
+    // block round it beside the water, and stood there with no step it could take for the rest of the trip. So
+    // while a route is planned, only lava beside a block keeps it from being dug; every other rule is the
+    // library's. (Other callers, such as collecting blocks, keep the library's rule whole.)
+    function safeToBreak(movements, library, block) {
+        if (!movements.dontCreateFlow) return library.call(movements, block);
+        movements.dontCreateFlow = false;
+        let safe;
+        try { safe = library.call(movements, block); } finally { movements.dontCreateFlow = true; }
+        if (!safe) return false;
+        for (const [dx, dy, dz] of [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]]) {
+            if (isLava(movements.getBlock(block.position, dx, dy, dz))) return false;
+        }
+        return true;
+    }
     // Lava the bot has seen in the eight cells round a cell, at the feet or the ground's height. Kept per cell
     // while the believed list stands, as the darkness is: a search weighs the same cells from several sides.
     const lavaNearCache = new Map();
@@ -1113,7 +1138,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     const legs = {
-        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, isDark, roofOver, lookAhead,
+        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, safeToBreak, isDark, roofOver, lookAhead,
+        /** True while the pathfinder lists the steps from a cell (safeToBreak's rule holds only then). */
+        planning: false,
         /** The places taken for dead ends now, for a stalled trip's record. */
         deadEnds: () => (inDeadEnd(NaN, NaN, NaN), deadEnds.map(end => [end.x, end.y, end.z])),
         /** What unseen cells are taken for where the bot is: the rock's name underground, or null on the surface. */

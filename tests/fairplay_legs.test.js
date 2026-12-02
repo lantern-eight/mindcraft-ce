@@ -1038,6 +1038,36 @@ test('a step beside lava the bot has seen costs more: a route keeps a block away
     assert.equal(cost(scene, [5, 1, 3], [6, 1, 2]), cost(plain, [5, 1, 3], [6, 1, 2]), 'a block away is not');
 });
 
+test('a route digs on beside water, as a player swimming does, but not beside lava', () => {
+    // A pocket of water in solid rock, two blocks high, with the bot in it: every block round it is beside the water.
+    const pocket = lava => w => {
+        w.fill('stone', [-6, 1, -6], [6, 8, 6]);
+        w.set('water', 0, 1, 0);
+        w.set('water', 0, 2, 0);
+        if (lava) w.set('lava', 1, 1, 0);  // beside the water, where the bot feels it
+    };
+    const wet = setup(pocket(false));
+    wet.lookAround();
+    const dig = new pf.Movements(wet.bot);
+    assert.equal(dig.dontCreateFlow, true, 'the library keeps from making water run, as a rule');
+    const out = movesFrom(dig, 0, 1, 0);
+    assert.ok(out['1,1,0']?.dig > 0, `it digs its way out of the water: ${JSON.stringify(out)}`);
+    // Outside a route search the library's rule stands whole, for collecting blocks and the like.
+    assert.equal(dig.safeToBreak(wet.bot.blockAt(new Vec3(1, 1, 0))), false);
+
+    // Lava beside a block keeps it from being dug while a route is planned: it would run onto the bot.
+    const hot = setup(pocket(true));
+    hot.lookAround();
+    const m = new pf.Movements(hot.bot);
+    hot.legs.planning = true;
+    try {
+        assert.equal(m.safeToBreak(hot.bot.blockAt(new Vec3(1, 1, 1))), false, 'not the block beside the lava');
+        assert.equal(m.safeToBreak(hot.bot.blockAt(new Vec3(-1, 1, 0))), true, 'the one beside the water only');
+    } finally {
+        hot.legs.planning = false;
+    }
+});
+
 test('a bot that has not seen the ground at its feet looks down toward the goal before it sets off, and can then go', async () => {
     // On flat ground, eyes on the horizon, through a player's screen: the ground right round its feet is out of view.
     const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
