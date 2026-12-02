@@ -207,6 +207,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   block every ten seconds or so, while the unstuck reflex pulled it back up. The pinned pathfinder now passes by
   every node of a route already reached at the bot's own spot, and the bot digs on down at about a block a second
   ([PrismarineJS/mineflayer-pathfinder#428](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/428)).
+- With fair play on, a bot going back down to a deep cave it had climbed out of was led by its long-walk
+  stretches across the surface to the ground right over the cave, away from the shaft it knew, and dug straight
+  down into the cave's roof: it fell forty blocks to its death. A goal deep in the ground, well under sea level
+  and well below the bot, is no longer walked to in stretches, so the walk plans to it from where the bot is, by
+  the way it knows.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

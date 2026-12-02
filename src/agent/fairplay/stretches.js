@@ -14,7 +14,11 @@
 // before, from wherever the stretches left it. Not underground, though: there a straight line to a point is a
 // tunnel through rock, and a player in a cave follows the cave. Bots coming back through a cave system dug
 // straight lines toward each stretch's end, wore out their pickaxe and stood in the rock for the rest of the
-// trip. While fair legs take the bot to be underground, the walk is planned to the goal itself.
+// trip. While fair legs take the bot to be underground, the walk is planned to the goal itself. Nor toward a goal
+// deep in the ground, well under sea level and well below the bot: a player going back down to a deep cave
+// heads for the way in they know, not for the spot over it. Stretches took bots coming back from a deep cave
+// away from the shaft they had climbed, to the ground right over the cave, where they dug straight down into
+// its roof and fell forty blocks.
 //
 // It runs from travel_guide.js, after any known way has been followed and before goToGoal plans, so it needs no
 // hook of its own in skills.js. A stretch is itself a goToGoal: a mark on the bot stops it from stretching again.
@@ -25,6 +29,8 @@ export const STRETCH_FROM = 96;
 export const STRETCH = 64;
 const GAINS = 16;            // how much nearer a stretch must bring the bot to count as headway
 const MAX_STRETCHES = 40;    // a bound: 2500 blocks of stretches
+const DEEP_GOAL_Y = 40;      // a goal under this height (sea level is 63) is deep in the ground...
+const DEEP_BELOW = 24;       // ...when it is also this far below the bot
 
 const STRETCHING = Symbol('stretching');
 
@@ -51,6 +57,8 @@ export async function walkInStretches(bot, goal, log = () => {}, { walk = null }
     if (!to) return 0;
     const left = () => { const p = bot.entity.position; return Math.hypot(to.x - p.x, to.z - p.z); };
     if (left() <= STRETCH_FROM) return 0;
+    const deep = () => typeof goal.y === 'number' && goal.y < DEEP_GOAL_Y && bot.entity.position.y - goal.y > DEEP_BELOW;
+    if (deep()) return 0;
     walk ??= async (b, g) => (await import('../library/skills.js')).goToGoal(b, g);
     let walked = 0, stale = 0;
     bot[STRETCHING] = true;

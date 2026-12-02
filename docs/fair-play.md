@@ -174,7 +174,10 @@ assume I can walk there, and look when I get to it."
   in a hollow under the mountain's face, where bots spent whole trips. A player crossing country heads for
   a point on the way and picks the next as they see the land. Two stretches in a row that get it no nearer,
   and it plans to the goal as before. Not underground: there a straight line is a tunnel through rock, and a
-  player in a cave follows the cave.
+  player in a cave follows the cave. Nor toward a goal deep in the ground (under y 40, and more than 24
+  blocks below the bot): a player going back down to a deep cave heads for the way in they know, not for the
+  ground over it. Stretches took bots away from the shaft they had climbed out by, to the spot over the cave,
+  where they dug straight down into its roof and fell to their death.
 - **A pocket it goes round in for a minute, no nearer the goal, is a dead end for a while.** The search ends
   in the cell it got nearest a far goal, and that can be a pocket that leads nowhere, like a hollow under a
   mountain's face. When a minute goes by without the bot getting four blocks nearer than it was, the spot

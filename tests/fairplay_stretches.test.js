@@ -95,3 +95,14 @@ test('no stretches underground: in a cave a straight line is a tunnel, and a pla
     assert.equal(await walkInStretches(bot, new pf.goals.GoalNear(400, 1, 0, 2), undefined, { walk }), 0);
     assert.deepEqual(goals, []);
 });
+
+test('no stretches toward a goal deep in the ground below the bot: a player heads for the way in they know', async () => {
+    const bot = stoodBot();
+    const { goals, walk } = standInWalk();
+    // Far under sea level and far below the bot: the walk plans to the goal itself.
+    assert.equal(await walkInStretches(bot, new pf.goals.GoalNear(400, -54, 0, 2), undefined, { walk }), 0);
+    assert.deepEqual(goals, []);
+    // A goal at the foot of a mountain the bot is on top of is no deeper than the land: it is stretched to.
+    bot.entity.position = bot.entity.position.offset(0, 60, 0);
+    assert.ok(await walkInStretches(bot, new pf.goals.GoalNear(400, 62, 0, 2), undefined, { walk }) > 0);
+});
