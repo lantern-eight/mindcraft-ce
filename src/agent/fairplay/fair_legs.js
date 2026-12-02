@@ -202,6 +202,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // ---- What the bot believes is in a cell ----
 
     const cache = new Map();        // cell number -> believed block, while the bot stays in one cell
+    const seenCache = new Map();    // cell number -> what perception said of it (seen), kept as long
     const openCubes = new Map();    // cube number -> one bit a cell: air the bot saw this session
     const shadowCubes = new Map();  // cube number -> one entry a cell: ground taken to be behind a face (noteShadow)
     const shadowKinds = [], shadowKindOf = new Map();
@@ -220,6 +221,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const t = clock();
         if (!changed && t < freshUntil && x === cellX && y === cellY && z === cellZ) return;
         cache.clear();
+        seenCache.clear();
         covers.clear();
         roofs.clear();
         rockAround = undefined;
@@ -287,7 +289,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             climbed.push(number);
             if (cell + 1 - y > COVER_DEPTH) break;
             if (wasOpen(x, cell + 1, z)) { cover = NO_COVER; break; }
-            const above = getPerception()?.believedAt(x, cell + 1, z, sightRange);
+            const above = seen(x, cell + 1, z);
             if (above) { cover = { block: above, at: cell + 1 }; break; }
         }
         if (!cover) {
@@ -310,9 +312,27 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // a bot deep in a sulfur cave planned its way through rock it had never seen as if through air.
     const EARTH = /^(stone|granite|diorite|andesite|deepslate|tuff|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|[a-z_]+_terracotta|moss_block|pale_moss_block|netherrack|end_stone|blackstone|basalt|smooth_basalt|bedrock|[a-z_]*_ore|packed_ice|blue_ice|suspicious_sand|suspicious_gravel|infested_[a-z_]+|magma_block|obsidian|amethyst_block|budding_amethyst|soul_sand|soul_soil|crimson_nylium|warped_nylium|sulfur|potent_sulfur|cinnabar)$/;
     const javaName = block => edition?.javaNameOf?.(bot.registry, block.name) ?? block.name;
-    const isEarth = block => block.boundingBox === 'block' && EARTH.test(javaName(block));
-    // Ground made up for an unseen cell under ground the bot saw: a block like the one it saw, `inferred`.
-    const earthCell = (x, y, z, like) => Object.assign(Object.create(Object.getPrototypeOf(like)), like, { position: new Vec3(x, y, z), inferred: true });
+    // Asked of thousands of cells a search, and a block's name says it: kept by name.
+    const earthNames = new Map();
+    const isEarth = block => {
+        if (block.boundingBox !== 'block') return false;
+        let earth = earthNames.get(block.name);
+        if (earth === undefined) earthNames.set(block.name, earth = EARTH.test(javaName(block)));
+        return earth;
+    };
+    // Ground made up for an unseen cell under ground the bot saw: a block like the one it saw, `inferred`. It is
+    // made on top of the block it is like rather than a copy of it: a search makes thousands of these, and
+    // copying every field of a block for each took a tenth of a route search's time underground. The library
+    // writes what it works out about a cell (safe, physical, height...) onto the cell's own object, so nothing
+    // it says about one cell carries over to another. Made on top of the seen block, never of another made-up
+    // one, so the chain stays one long.
+    const earthCell = (x, y, z, like) => {
+        const base = like.inferred ? Object.getPrototypeOf(like) : like;
+        const cell = Object.create(base);
+        cell.position = new Vec3(x, y, z);
+        cell.inferred = true;
+        return cell;
+    };
     // A cell walled in by ground: never seen, with natural ground seen against it and no air seen against it.
     // Air the bot looks through is noted as seen, so a cell with open space beside it, that the bot looked
     // across, isn't walled in. One with none has nothing to see it through: it is in the rock behind a face
@@ -326,7 +346,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         let like = null;
         for (const [dx, dy, dz] of SIDES) {
             if (wasOpen(x + dx, y + dy, z + dz)) return null;
-            const beside = getPerception()?.believedAt(x + dx, y + dy, z + dz, sightRange);
+            const beside = seen(x + dx, y + dy, z + dz);
             if (!beside) continue;
             if (!isEarth(beside)) return null; // air, water, leaves, a build: something a cell can be seen past
             like ??= beside;
@@ -418,7 +438,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!under || daylightNear(x, y + 1, z)) return null;
         // The rock it is in: what it stands on, or else the first natural ground it touches.
         for (const [dx, dy, dz] of [...SIDES, [0, 2, 0]]) { // SIDES starts with the cell underfoot
-            const block = getPerception()?.believedAt(x + dx, y + dy, z + dz, sightRange);
+            const block = seen(x + dx, y + dy, z + dz);
             if (block && isEarth(block)) return (rockAround = block);
         }
         return null;
@@ -434,7 +454,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Only what was seen counts, asked of perception
     // itself: the believed list would keep, for each cell asked about here, what it made of it before this
     // answer was known, and unseen rock round a cave would stay open ground in it.
-    const seenAt = (x, y, z) => getPerception()?.believedAt(x, y, z, sightRange) ?? null;
+    const seenAt = seen;
     const DAYLIGHT_REACH = 12, DAYLIGHT_STEP = 3;
     function daylightNear(x, y, z) {
         for (let dy = 0; dy <= DAYLIGHT_STEP; dy += DAYLIGHT_STEP)
@@ -484,6 +504,23 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return dx >= 0 && dx < SPAN && dz >= 0 && dz < SPAN && y >= -512 && y < 512 ? (dx * SPAN + dz) * 1024 + (y + 512) : -1;
     }
 
+    // What perception says is in a cell: the live block, a remembered one, or null. A search asks this of the
+    // same cells over and over, for the cells themselves and for the cells round and over the ones it weighs
+    // (coverOver, walledIn, the daylight and roofs), and each asking checks the cell is in view and looks it
+    // up in memory: a fifth of a route search's time underground went to asking again. So the answer is kept
+    // while the believed list stands, and cleared with it. Only ever asked while that list is fresh (from
+    // believed or after freshen), so the cell numbers match it.
+    function seen(x, y, z) {
+        const number = cellNumber(x, y, z);
+        if (number >= 0) {
+            const kept = seenCache.get(number);
+            if (kept !== undefined) return kept;
+        }
+        const block = getPerception()?.believedAt(x, y, z, sightRange) ?? null;
+        if (number >= 0) seenCache.set(number, block);
+        return block;
+    }
+
     function believed(x, y, z) {
         x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
         freshen();
@@ -493,7 +530,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             const known = cache.get(number);
             if (known !== undefined) return known;
         }
-        let block = getPerception()?.believedAt(x, y, z, sightRange) ?? null;
+        let block = seen(x, y, z);
         if (block) {
             // A block perception read from the world just now (one from memory carries `rememberedAt`).
             if (block.rememberedAt === undefined) noteOpen(x, y, z, airTypes.has(block.type));
@@ -521,6 +558,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Movements object whose `bot` answers from the believed world, so those rules stay the library's
     // and are not written out a second time here.
     const believer = { blockAt: pos => believed(pos.x, pos.y, pos.z) };
+    // Asked of every cell a search looks at, and the seam answers by name: kept by name.
+    const fallingNames = new Map();
+    const fallsUnheld = block => {
+        let falls = fallingNames.get(block.name);
+        if (falls === undefined) fallingNames.set(block.name, falls = edition?.fallsUnheld?.(block) === true);
+        return falls;
+    };
     function getBlock(movements, libraryGetBlock, pos, dx, dy, dz) {
         let view = movements[VIEW];
         if (view?.bot !== believer) { // none yet, or one left by legs the bot had before these
@@ -531,7 +575,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // The library knows only sand and gravel fall, and won't dig under them. A Bedrock snow layer falls too,
         // into each cell dug under it: a bot dug, the snow dropped, it dug again, for minutes. Red sand and
         // concrete powder fall on both editions. The edition seam says which blocks fall.
-        if (!block.canFall && edition?.fallsUnheld?.(block) === true) block.canFall = true;
+        if (!block.canFall && fallsUnheld(block)) block.canFall = true;
         if (block.unseen) {
             // Open ground: the library has just judged it as air (walk through it), and this adds
             // that it will bear the bot's weight, with its top where a full block's would be.
