@@ -476,7 +476,14 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (on && !bot.controlState[key]) pressedBy[key] = callerOf();
         return setControlState.call(this, key, on, ...rest);
     };
-    const onDig = block => { stats.dug++; lastDig = { at: Date.now(), done: true, block: block?.name ?? null }; };
+    // The last few blocks dug, with when and where the bot stood: a fall says which dig opened the floor under it.
+    const recentDigs = [];
+    const onDig = block => {
+        stats.dug++; lastDig = { at: Date.now(), done: true, block: block?.name ?? null };
+        const p = bot.entity?.position, b = block?.position;
+        recentDigs.push([Math.round((Date.now() - started) / 100) / 10, block?.name ?? null, b ? [b.x, b.y, b.z] : null, p ? [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10) : null]);
+        if (recentDigs.length > 4) recentDigs.shift();
+    };
     const onDigAborted = block => { stats.digAborts = (stats.digAborts ?? 0) + 1; lastDig = { at: Date.now(), done: false, block: block?.name ?? null }; };
     const onReset = reason => {
         stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
@@ -588,7 +595,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             takeoffs.push({ t: Math.round((Date.now() - started) / 100) / 10, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10),
                 v: [e.velocity.x, e.velocity.y, e.velocity.z].map(v => Math.round(v * 100) / 100), groundBelow: near,
                 ...(dropColumn ? { drop, dropColumn } : {}),
-                route: planned?.slice(0, 4) ?? null, routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
+                route: planned?.slice(0, 4) ?? null, steps: plannedSteps?.slice(0, 4) ?? null, digs: recentDigs.slice(),
+                routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
                 doing: agent.actions.currentActionLabel || null,
                 keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]).map(k => pressedBy[k] ? `${k} ${pressedBy[k]}` : k) });
             if (takeoffs.length > 6) takeoffs.shift();
