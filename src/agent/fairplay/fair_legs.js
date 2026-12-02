@@ -310,6 +310,31 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return like;
     }
 
+    // Behind a face of natural ground the bot sees is more of that ground. A player looking at a stone cliff takes
+    // the mountain to be solid behind it; taken for open ground, the inside of a mountain was air a layer behind
+    // its face (walledIn only reaches that one layer), and routes from a hollow at a mountain's foot dug one or two
+    // blocks into the face and went on through the mountain as if through a cave. The bot dug in, met rock, and
+    // planned the same tunnel again, for whole trips. So a cell never seen is taken for ground when the next cell
+    // from it toward the bot's eye is natural ground, seen or taken for ground this way: the chain runs back to
+    // a face the bot sees. Only so far: up to SHADOW_DEPTH blocks behind the face, past which land beyond a
+    // ridge is still the open ground a person walking expects, and within SHADOW_REACH of the eye, which bounds
+    // the chain. Cells above the line of sight are left open: no face stands between them and the eye.
+    const SHADOW_DEPTH = 8, SHADOW_REACH = 40;
+    function shadowOf(x, y, z) {
+        const p = bot.entity?.position;
+        if (!p) return null;
+        const ex = Math.floor(p.x), ey = Math.floor(p.y + 1.62), ez = Math.floor(p.z);
+        const dx = ex - x, dy = ey - y, dz = ez - z, ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        if (ax + ay + az <= 1 || ax + ay + az > SHADOW_REACH) return null;
+        // One step toward the eye, along the way it is farthest off: the chain closes in on the eye every step.
+        const [nx, ny, nz] = ax >= ay && ax >= az ? [x + Math.sign(dx), y, z] : ay >= az ? [x, y + Math.sign(dy), z] : [x, y, z + Math.sign(dz)];
+        const next = believed(nx, ny, nz);
+        if (next.unseen || !isEarth(next)) return null;
+        const depth = (next.shadow ?? 0) + 1;
+        if (depth > SHADOW_DEPTH) return null;
+        return Object.assign(earthCell(x, y, z, next), { shadow: depth });
+    }
+
     // Underground, what hasn't been seen is rock. On the surface a cell never seen is taken for open ground, as a
     // person crossing land takes the land beyond the next rise to be walkable: most of it is, and what isn't is
     // seen before the bot gets there. Down in a cave it is the other way round: the open space is the cave the
@@ -405,8 +430,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             block = cover && water && isWater(cover) ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
                 : (walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
-                : (walls = deepRock()) ? earthCell(x, y, z, walls)
-                : emptyCell(x, y, z, true);
+                : shadowOf(x, y, z)
+                ?? ((walls = deepRock()) ? earthCell(x, y, z, walls)
+                : emptyCell(x, y, z, true));
         }
         if (listed) cache.set(number, block);
         return block;

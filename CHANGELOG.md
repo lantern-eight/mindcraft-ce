@@ -158,6 +158,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot could walk down a column of cells it had never seen beside the rim of a drop, each
   taken for ground to stand on and then stepped through, and fall: 28 blocks on one trip. Next to the bot, a step
   straight down with nothing to dig now lands only on ground it has seen, as a step down to the side already did.
+- With fair play on, bots at the foot of a mountain dug into its face again and again, for whole trips: a block
+  or two behind the face, the inside of the mountain, never seen, was open ground, and routes went through it as
+  through a cave. A cell never seen with natural ground between it and the bot's eye is now more of that ground,
+  up to eight blocks behind the face.
 
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 

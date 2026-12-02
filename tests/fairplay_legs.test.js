@@ -111,10 +111,10 @@ test('the route is the same whatever the cells the bot has not seen hold', () =>
         assert.equal(fair[0].status, 'success');
         assert.deepEqual(fair[0].cells, fair[1].cells, `the same route through both banks (world memory ${memory ? 'on' : 'off'})`);
         assert.equal(fair[0].cost, fair[1].cost);
-        // And it digs the face of the bank it can see, and the cells walled in behind it: no air was seen
-        // beside them, so a person takes them for more of the same ground. Past those it does not know.
+        // And it takes the bank for solid behind the face it can see, as a person does, so it doesn't plan a
+        // tunnel into it that would stop a block or two in: it goes over the bank, four blocks high.
         const dug = fair[1].path.flatMap(step => step.toBreak.map(p => `${p.x},${p.y},${p.z}`));
-        assert.deepEqual(dug.sort(), ['6,1,0', '6,2,0', '7,1,0', '7,2,0'], 'it plans to dig the face it can see is in the way, and what is walled in behind it');
+        assert.deepEqual(dug, [], 'no tunnel into the bank');
     }
 });
 
@@ -410,8 +410,32 @@ test('a cell never seen, walled in by natural ground the bot has seen and by no 
     const behind = legs.believed(7, 1, 0);
     assert.equal(behind.name, 'stone', 'behind the face: more of the same');
     assert.ok(behind.inferred, 'marked as a guess');
-    // Further in, nothing seen touches the cell: the bot knows nothing of it.
-    assert.equal(legs.believed(9, 1, 0).unseen, true, 'two cells in, still unknown');
+    // Further in, nothing seen touches the cell, but the face stands between it and the bot's eye: a person
+    // looking at a bank of stone takes it to be solid behind its face.
+    const deeper = legs.believed(9, 1, 0);
+    assert.ok(deeper.name === 'stone' && deeper.inferred, 'two cells in, behind the face: more of it');
+});
+
+test('behind a face of natural ground the bot sees is more of it, for a few blocks; above the line of sight, open ground', () => {
+    // A mountain of stone ahead, its face at x 6, far deeper than the bot can see into. Taken for open ground a layer
+    // behind its face, the inside of a mountain was a cave to the route: routes dug one or two blocks into the face
+    // and went on through, and a bot at a mountain's foot dug in, met rock, and planned the same tunnel again, for
+    // whole trips.
+    const { bot, legs, lookAround } = setup(w => w.fill('stone', [6, 1, -20], [40, 6, 20]));
+    lookAround();
+    for (const x of [8, 10, 13]) assert.ok(legs.believed(x, 1, 0).inferred, `${x - 6} blocks behind the face: rock`);
+    // Not without end: well past the face, land the bot hasn't seen is the open ground a walker expects.
+    assert.ok(legs.believed(20, 1, 0).unseen, 'far behind the face: open ground');
+    // Over the top of the face, where nothing stands between the cell and the eye, it is open too.
+    for (const y of [7, 9]) {
+        const over = legs.believed(8, y, 0);
+        assert.ok(!over.inferred && over.boundingBox === 'empty', `above the line of sight: open (y ${y})`);
+    }
+    // So a way past the mountain doesn't tunnel through its face: it goes over or round.
+    const route = planRoute(bot, new pf.Movements(bot), near(30, 7, 0));
+    assert.equal(route.status, 'success');
+    const dug = route.path.reduce((n, step) => n + step.toBreak.length, 0);
+    assert.ok(dug === 0 || route.path.every(step => step.x < 7 || step.y >= 6), `no tunnel into the face (${dug} dug)`);
 });
 
 test('a long trip through the unknown is searched straight at the goal, not all around', () => {

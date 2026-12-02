@@ -107,6 +107,7 @@ round lava that was still behind rock. With fair play on, it plans over what the
 | Never seen, while the bot is underground | **Rock,** like the ground the bot stands on, which a route digs through. Down in a cave the open space is the cave the bot can see, and the rest is rock; taken for open ground, the rock it hadn't seen made tunnels that weren't there, and a bot climbing out of a cave planned through them, dug in, and planned again, for minutes. Underground is where it is dark over the bot's head and it sees no daylight anywhere near, as a player sees it go dark in a cave: no sky light where its head is, and none in any of the open cells it has seen within twelve blocks; Bedrock sends no light, so there it is a roof the bot saw over its head and over every one of those cells (leaves and glass aren't a roof). A dark hollow under an overhang, a few blocks from open air, is not underground: a player in it sees the daylight outside, and judged by the bot's own cell alone, every unseen cell turned to rock with each step into such a hollow and back to open ground with each step out, and the bot went in and out of it for whole trips. A guess for planning only, like the rows below |
 | Never seen, under water the bot has seen | **Water.** A lake's surface hides its depth, and a person takes it for deep water, not for a floor just under the surface. So a way across swims at the surface, or goes round when that is quicker |
 | Never seen, walled in by natural ground the bot has seen, with no air seen beside it | **That ground.** Nothing could be seen past it: it is the rock behind a face the bot saw. Taken for open ground, a staircase dug up out of a cave went into rock the bot had no way to see until it had dug to it, and the bot pushed against it again and again. Air the bot looked across is seen, so a cell with open space beside it is not walled in. Like the row below, a guess for planning only |
+| Never seen, behind a face of natural ground the bot sees | **That ground,** up to eight blocks behind the face: natural ground stands between the cell and the bot's eye, as a person takes a cliff to be solid behind it. Taken for open ground, the inside of a mountain was a cave to the route, and bots at its foot dug into the face for whole trips. Past eight blocks, and above the line of sight, it is open ground again. A guess for planning only, like the rows below |
 | Never seen, under natural ground the bot has seen | **That ground.** A person knows there is more earth under the earth they walk on; taken for open ground, it made a tunnel as cheap as a walk. Natural ground is stone, dirt, sand and the like (the sulfur and cinnabar of the sulfur caves too), and the packed and blue ice of an iceberg: not leaves, wood, lake ice, snow or anything built, which stand over open space or water. It is a guess for planning ahead only: a step next to the bot, a jump and a drop need ground it has looked at, as the top of an overhang hides the drop under it |
 
 Open ground is the optimism a person walks with on the surface: "I have not been over that ridge, so I will
@@ -152,9 +153,12 @@ assume I can walk there, and look when I get to it."
   turned out not to be there, is planned again too, instead of leaving the bot standing at its end.
 - **What it has seen, it plans round from the first step.** A wall it met yesterday is walked round today,
   not walked up to.
-- **A wall is believed to go a block past what the bot has seen of it** (the table above): past that,
-  digging in can look cheaper than it turns out to be, and lava behind a rock face is no reason not to dig
-  until the bot has seen it.
+- **Natural ground is believed to go on behind the face the bot sees,** up to eight blocks behind it, as a
+  person takes a cliff to be solid: a cell never seen with natural ground between it and the bot's eye is
+  more of that ground. Taken for open ground, the inside of a mountain was a cave to the route, and bots at
+  a mountain's foot dug into its face again and again. Past eight blocks, and above the line of sight, land
+  never seen is open ground again. Digging in can still look cheaper than it turns out to be, and lava
+  behind a rock face is no reason not to dig until the bot has seen it.
 - **A search for a route has 30 seconds, not the pathfinder's 5,** while the bot walks the best part of the
   route found so far. Underground, a search toward a goal far off seldom finishes, and running out of time
   ended the walk.
