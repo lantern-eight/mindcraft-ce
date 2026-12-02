@@ -641,6 +641,18 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             return queue.call(this, name, params, ...rest);
         };
     }
+    // On Java the click is the block_place packet, written straight out.
+    const write = bot._client?.write;
+    if (typeof write === 'function' && typeof queue !== 'function') {
+        bot._client.write = function (name, params, ...rest) {
+            if (name === 'block_place' && bot.entity?.position) {
+                const q = bot.entity.position;
+                lastClick = { at: Date.now(), feet: [q.x, q.y, q.z].map(v => Math.round(v * 100) / 100), onGround: bot.entity.onGround,
+                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100 };
+            }
+            return write.call(this, name, params, ...rest);
+        };
+    }
     bot.placeBlock = async (...args) => {
         stats.placed++;
         const asked = Date.now();

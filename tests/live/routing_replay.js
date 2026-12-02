@@ -145,10 +145,24 @@ bot.dig = async (block, ...rest) => {
 const place = bot.placeBlock.bind(bot);
 bot.placeBlock = async (reference, face, ...rest) => {
     const p = bot.entity.position;
-    const what = `against ${reference?.name} at ${reference?.position} face ${face} from ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} ground ${bot.entity.onGround}`;
+    const what = `against ${reference?.name} at ${reference?.position} face ${face} from ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} ground ${bot.entity.onGround} asked ${at()}`;
     try { const done = await place(reference, face, ...rest); console.log(at(), 'placed', what); return done; }
     catch (error) { console.log(at(), 'PLACE FAILED', what, '-', error.message); throw error; }
 };
+// On Java the click is the block_place packet: where the bot's feet were, and how fast it rose, when it went out.
+// A pillar's block is refused if the server still sees the body in the cell then.
+if (edition !== 'bedrock') {
+    const write = bot._client.write.bind(bot._client);
+    bot._client.write = (name, params, ...rest) => {
+        if (name === 'block_place') {
+            const e = bot.entity, p = e.position;
+            console.log(at(), 'click', `${params.location?.x},${params.location?.y},${params.location?.z}`, 'face', params.direction,
+                'feet', `${p.x.toFixed(2)},${p.y.toFixed(3)},${p.z.toFixed(2)}`, 'vy', (e.velocity?.y ?? 0).toFixed(3), 'ground', e.onGround);
+        }
+        return write(name, params, ...rest);
+    };
+    bot._client.on('position', packet => console.log(at(), 'server moved the bot to', JSON.stringify(packet).slice(0, 160)));
+}
 // On Bedrock the server checks each move and sends a correction when it disagrees about where the bot is.
 if (edition === 'bedrock') {
     bot._client.on('correct_player_move_prediction', packet => console.log(at(), 'server corrected the bot to',
