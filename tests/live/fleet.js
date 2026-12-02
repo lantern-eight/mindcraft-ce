@@ -88,14 +88,20 @@ for (const edition of new Set(jobs.map(job => job.edition))) {
 const say = line => console.log(`[${new Date().toTimeString().slice(0, 8)}] ${line}`);
 const quote = value => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
-/** Runs a shell script on a machine (over ssh, or here) and resolves with its exit code and output. */
-function onMachine(machine, script) {
+/**
+ * Runs a shell script on a machine (over ssh, or here) and resolves with its exit code and output. With a time
+ * limit, a script still going then is given up: its connection is closed and the code is null. A machine that
+ * restarted mid-run (a WSL machine did) leaves its connection open with nothing at the other end, and the round
+ * waited on it for good.
+ */
+function onMachine(machine, script, limitMs = 0) {
     return new Promise(resolve => {
-        const child = machine.local ? spawn('bash', ['-s']) : spawn('ssh', [machine.ssh, machine.shell ?? 'bash -s']);
-        let out = '';
+        const child = machine.local ? spawn('bash', ['-s']) : spawn('ssh', ['-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4', machine.ssh, machine.shell ?? 'bash -s']);
+        let out = '', timer = null;
+        if (limitMs) timer = setTimeout(() => { out += '\n[fleet] gave the run up: past its time limit'; child.kill('SIGKILL'); }, limitMs);
         child.stdout.on('data', data => { out += data; });
         child.stderr.on('data', data => { out += data; });
-        child.on('close', code => resolve({ code, out }));
+        child.on('close', code => { clearTimeout(timer); resolve({ code: timer && child.signalCode ? null : code, out }); });
         child.stdin.end(`${script}\n`);
     });
 }
@@ -195,13 +201,20 @@ async function run(job, slot) {
         'exit $code',
     ].join('\n');
     const started = Date.now();
-    const { code, out } = await onMachine(machine, script);
+    // Both legs at their time limits, and the server's start and the tear-down besides.
+    const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + 10 * 60000;
+    const { code, out } = await onMachine(machine, script, limitMs);
     let trips = [];
     try { trips = JSON.parse(out.slice(out.indexOf('{'))).trips ?? []; } catch { /* nothing came back */ }
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (!trips.length) {
-        say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: no result (exit ${code}, ${minutes} min); see server_data/fleet-logs/${tag}.log there`);
-        return [{ contender, edition, route: job.route, run: job.run, machine: machine.name, slot: n, error: `no result, exit ${code}` }];
+        // ssh's own failure (255) in the first minute: the machine couldn't be reached, and the run never began.
+        if (code === 255 && Date.now() - started < 60000) {
+            say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
+            return null;
+        }
+        say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: no result (exit ${code ?? 'none, given up'}, ${minutes} min); see server_data/fleet-logs/${tag}.log there`);
+        return [{ contender, edition, route: job.route, run: job.run, machine: machine.name, slot: n, error: `no result, exit ${code ?? 'given up'}` }];
     }
     const legs = trips.filter(trip => trip.leg).map(trip => `${trip.leg} ${trip.arrived ? 'arrived' : `missed by ${trip.left}`}`);
     const errors = trips.filter(trip => trip.error).map(trip => trip.error.slice(0, 120));
@@ -259,7 +272,14 @@ async function work(slot) {
             }
             lastStart.set(slot.machine.name, Date.now());
             busyCache.delete(slot.machine.name); // the run is about to show there
-            results.push(...await run(job, slot));
+            const trips = await run(job, slot);
+            if (!trips) {
+                // Not reached: the run goes back for any slot, and this one waits a minute before trying its machine again.
+                queue.unshift(job);
+                await sleep(60000);
+                continue;
+            }
+            results.push(...trips);
             save();
         } finally {
             unlock(slot);
