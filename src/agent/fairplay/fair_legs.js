@@ -847,8 +847,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // from under it, a deposit of gravel buried the bot over and over.
             if (move.toBreak?.some(block => block.x === node.x && block.z === node.z && block.y > node.y + 1
                 && movements.getBlock(block, 0, 1, 0).canFall)) return false;
-            // A step down into a drop whose foot the bot couldn't see from its rim lands only on ground it has seen.
-            if (move.y < node.y && !move.toBreak?.length && blindColumns.size && blindColumn(move.x, move.z, node.y)
+            // A step into a drop whose foot the bot couldn't see from its rim, under the rim, lands only on ground it
+            // has seen: a step down off the rim, and a level step along under it too. A route that went off the rim just
+            // past the stretch held, onto unseen ground there, walked on under the rim along the same unseen ground,
+            // and was refused when the bot came near it, as the step down had been: a bot on the ice of a frozen pond
+            // paced from one end of its rim to the other for the rest of a trip. A step that digs its way, or places
+            // its own ground, doesn't stand on the unseen ground.
+            if (blindColumns.size && !move.toBreak?.length && !move.toPlace?.length && blindColumn(move.x, move.z, move.y)
                 && !lookedAt(movements.getBlock(move, 0, -1, 0))) return false;
             // No step up a waterfall. Down a mountain's stepped face the water runs across each ledge and falls again,
             // so ground was always close under the next step up, and routes swam up the falls: bots came out on a
@@ -1721,8 +1726,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // So the landing of a step down refused this way is looked at while the route is planned again: the first
     // cell under it the bot hasn't seen, once for each column from where it stands (as lookAhead's glance down a
     // drop). And that column and the columns round it are held to be a drop with its foot unseen, for a while:
-    // no step down into them lands on ground the bot hasn't looked at, near or far (withoutBlindDrops).
-    const blindColumns = new Map(); // "x,z" -> { y, at }: no blind step down into the column from y or below it
+    // no step into them under the rim, down off it or along under it, lands on ground the bot hasn't looked at,
+    // near or far (withoutBlindDrops).
+    const blindColumns = new Map(); // "x,z" -> { y, at }: no blind step into the column below y, the rim's height
     function peekOver(to) {
         const p = bot.entity?.position;
         if (!p) return;
@@ -1753,12 +1759,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             return;
         }
     }
-    // Is a step down from height y into this column one onto a foot of a drop the bot couldn't see (peekOver)?
+    // Is a cell at height y in this column under the rim of a drop whose foot the bot couldn't see (peekOver)?
     function blindColumn(x, z, y) {
         const key = `${x},${z}`, held = blindColumns.get(key);
         if (!held) return false;
         if (clock() - held.at >= BLIND_HOLD_MS) { blindColumns.delete(key); return false; }
-        return y >= held.y;
+        return y < held.y;
     }
 
     // Handing the pathfinder its own settings back is its one way of being told to plan again.

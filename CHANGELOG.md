@@ -55,6 +55,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot that had looked over a rim and couldn't see the foot of the drop no longer paces the
+  rim. Routes went off it just past the stretch it had seen it couldn't go down, and walked on along under the
+  rim over the same unseen ground, to be refused again as the bot came near; on the ice of a frozen pond a bot
+  went from one end of its rim to the other for the rest of a trip. Under that stretch of rim, no step lands on
+  ground it hasn't seen.
 - With fair play on, a bot under water with no open surface in view looks round before it swims anywhere. Under
   the ice of a pond, eyes on the goal, it took the water behind it for open air, swam back there and planned again
   as each patch of ice came into view, and was out of breath before it broke the ice over its head.

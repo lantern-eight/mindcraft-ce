@@ -1713,6 +1713,44 @@ test('under the ice of a pond, the bot looks round before it plans; in open wate
     assert.equal(turns, 0, 'seeing all around, it does not turn to look round');
 });
 
+test('under a rim it could not see the foot of, no step lands on that unseen ground, level or down, near or far', () => {
+    // A frozen basin of built stone (nothing is guessed behind a build), its rim level with the ice, and the bot on
+    // the ice by the east rim. Outside the rim the wall goes down out of sight, and the cells there, never seen, are
+    // open ground to a route: floor as well as air. Off the rim next to the bot a step down onto them is refused, so
+    // the bot looks over, can't see the foot of the wall past the rim, and takes that stretch of rim for a drop
+    // whose foot it hasn't seen, for a while. A route that went off the rim just past that stretch and then walked
+    // along under it, level, at the height of the unseen ground, was refused again when the bot came near, and the
+    // next went off past the other end: a bot climbing out of a frozen pond paced its ice for the rest of its trip.
+    const { bot, legs, lookAround, standAt, now } = setup(w => {
+        w.fill('stone_bricks', [0, 1, -4], [8, 5, 4]);
+        w.fill('water', [1, 2, -3], [7, 4, 3]);
+        w.fill('ice', [1, 5, -3], [7, 5, 3]);
+    }, { position: [7.5, 6, 0.5] });
+    lookAround();
+    assert.ok(legs.believed(9, 3, 0).unseen, 'the foot of the wall outside the rim is out of sight');
+    const movements = bot.pathfinder.movements;
+    // The route it was walking: along the rim, then off it, two blocks down onto the unseen ground outside.
+    const step = (x, y, z, cost) => ({ x, y, z, hash: `${x},${y},${z}`, cost, remainingBlocks: 0, toBreak: [], toPlace: [] });
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = m => { replans++; return setMovements(m); };
+    bot.pathfinder.setGoal(near(16, 1, 0, 0));
+    bot.emit('path_update', { status: 'success', path: [step(8, 6, 0, 1), step(9, 4, 0, 2), step(10, 4, 0, 3)] });
+    assert.equal(legs.check(), true, 'next to the bot, the step off the rim onto ground it has not seen is refused');
+    assert.equal(replans, 1);
+
+    // Back across the ice, far from that stretch of rim, the route is planned again.
+    standAt(1.5, 6, -2.5);
+    lookAround();
+    now.advance(1000);
+    assert.equal(movesFrom(movements, 8, 6, 0)['9,4,0'], undefined, 'no step down off that stretch of rim');
+    // Off the rim just past it, outside the wall, a step along under it is no better: it lands on the same unseen
+    // ground.
+    assert.equal(movesFrom(movements, 9, 4, 2)['9,4,1'], undefined, 'no step along under it either');
+    // Further along, past the stretch held, the unseen ground is still open ground to a route far off.
+    assert.ok(movesFrom(movements, 9, 4, 3)['9,4,4'], 'outside it, as before');
+});
+
 test('a bot at the edge of a ledge looks down at the ground under the drops beside it before it sets off', async () => {
     // A short walled path out to the edge of a ledge, its walls going on down into a pit two blocks deep past
     // it, and the goal across the pit's floor: the only way on is the drop straight ahead. The bot came up the path looking ahead and a little down, and saw the air over the pit from

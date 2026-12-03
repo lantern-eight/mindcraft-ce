@@ -149,7 +149,10 @@ assume I can walk there, and look when I get to it."
   a step within three blocks of the bot must land on ground it has seen. Through a player's screen the
   ground beside and behind the bot is out of view, and a route that turned that way had the bot walk off
   the rim of a shaft at its own level, onto air it had never looked at. A step that digs its way or places
-  its own ground, and swimming, are left alone. A jump across a gap (the pathfinder jumps up to four
+  its own ground, and swimming, are left alone. A step off a rim refused this way has the bot look over it, and
+  when the foot of the drop stays out of sight past the rim, that stretch of rim is a drop with an unseen foot
+  for a minute: no step into it under the rim, down off the rim or along under it, lands on ground the bot
+  hasn't seen, near or far, and the route goes down some other way. A jump across a gap (the pathfinder jumps up to four
   blocks) lands only on ground the bot has seen, however far ahead it is, and is made only over a gap with a
   floor seen not far below it (the pathfinder's own drop height): a jump can fall short. It never jumps up a
   block across a gap, which the bot misses often, and every jump costs a couple of blocks' walk more than the
