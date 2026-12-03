@@ -66,9 +66,11 @@ export const ROUTES = [
     // y 34. The route measures whether the bot finds its way up; weighing tool wear in choosing a climb is
     // left for later, so it carries spares, as a player would. So does the trip through the cave: the bot can't
     // see where the cave goes, takes the rock it hasn't seen for rock, and digs about a hundred blocks on the way
-    // there, which leaves a single stone pickaxe a few digs for the way back.
+    // there, which leaves a single stone pickaxe a few digs for the way back. Up from the deepest floor it digs a
+    // staircase, as a player does, never straight up into what it can't see: three blocks for each block it
+    // rises, so that climb is given 13 minutes, where digging straight up had taken about 7.
     { name: 'cave', label: 'Through a cave system, 207 blocks', from: [-596, 4, -724], to: [-389, -5, -730], give: [['stone_pickaxe', 2], ['dirt', 32]], minutes: 10, editions: ['java'] },
-    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 10, editions: ['java'] },
+    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 13, editions: ['java'] },
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 
