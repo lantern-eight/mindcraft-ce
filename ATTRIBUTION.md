@@ -63,6 +63,8 @@ license. The ones this fork's additions lean on most:
 | [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol) (PrismarineJS) | Speaking the Bedrock Edition protocol. Installed on the `bedrock` branch, through mineflayer, from a branch that adds the HTTP hand-off of current dedicated servers | MIT |
 | [nethernet](https://github.com/PrismarineJS/node-nethernet) (PrismarineJS) | The transport under bedrock-protocol that current Bedrock servers speak | MIT |
 | [SES](https://github.com/endojs/endo) (Hardened JavaScript) | The compartment that model-written code runs in | Apache-2.0 |
+| [node-canvas](https://github.com/Automattic/node-canvas) | Drawing the routing head-to-head's route maps (`tests/live/route_map.js`). Inherited from Mindcraft-CE, which draws its vision camera with it | MIT |
+| [three.js](https://github.com/mrdoob/three.js) | The 3D view of the route maps' pages. Inherited from Mindcraft-CE; each page the route maps write carries a copy of it and of its OrbitControls, with their MIT notice | MIT |
 
 Until npm releases support the newest game version, mineflayer and some PrismarineJS libraries are installed
 from forks under [`lantern-eight`](https://github.com/lantern-eight), listed in
@@ -122,6 +124,11 @@ No code was copied for these. They are credited because the work builds on them.
   and its Bedrock twin run that client and that map program as they are, read from Mindcraft-CE's git history
   (`tests/helpers/cartography_client.js`) and from a checkout of the map program (`tests/helpers/cartography_service.js`)
   at run time, into folders that are not tracked.
+- **The route maps' look** (every trip of a route drawn over the land, shaded by height, with marks for how
+  trips ended, and a height profile along the way) follows the result charts of Cartography for Mindcraft by
+  milkucha ([`milkucha/cartography-service`](https://github.com/milkucha/cartography-service), MIT). Ideas only,
+  no code: their charts' code is not published, and `tests/live/route_map.js` and `tests/helpers/route_map/`
+  are written afresh.
 - **Reading Xaero's Minimap's shared waypoint line from chat, with no model call, and its dimension from the
   waypoint set's name** come from the protection chat in the [`LarsHamb/mindcraft-ce`](https://github.com/LarsHamb/mindcraft-ce)
   fork (`npc-26.3` branch, `src/agent/library/protection_chat.js`, MIT), and **JourneyMap's pasted
@@ -288,15 +295,16 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
   `tests/tool_docs_once.test.js`, `tests/system_notes_in_place.test.js`,
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
-  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/goto_dig_check.test.js`
+  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/goto_dig_check.test.js`,
+  `tests/route_map.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
-  `tests/helpers/memory_feed.js`, `tests/helpers/loaded_feed.js`
+  `tests/helpers/memory_feed.js`, `tests/helpers/loaded_feed.js`, `tests/helpers/route_map/` (all files)
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,
-  `tests/live/legs_scenarios.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/java_all.js`, `tests/live/smelting_scenarios.js`, `tests/live/bedrock_*.js`,
+  `tests/live/legs_scenarios.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/java_all.js`, `tests/live/smelting_scenarios.js`, `tests/live/bedrock_*.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results.json`
 - `docs/fair-play.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/prompt-caching.md`

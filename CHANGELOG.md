@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- Pictures of the routing head-to-head's trips, drawn over the land they crossed: `tests/live/route_map.js`
+  reads a round's file and draws each route's trips on a shaded map with contours, with where they stalled,
+  fell, died or ended short marked; the height along the way; where the time went; one round against another;
+  each trip's timeline; close-ups of the worst moments with the route that was planned there; and a page to
+  look round a route in, with the trips played back over time and the land in 3D. The land is read from the
+  kept world, and land a route runs past is made once and kept beside it. Nothing is drawn unless asked for.
+
 ### Changed
 
 - With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
