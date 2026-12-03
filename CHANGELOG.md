@@ -37,6 +37,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a route could dig down through a cave's roof onto a spike hanging under it, seen from the
   cave below. The spike hung from the dug block, so it fell, and the bot with it: fifteen blocks, and the spike
   killed it. A spike (pointed dripstone or sulfur spike) is no longer ground a step lands on.
+- With fair play on, when water runs into a block the bot has just dug on its way, it puts a block back into
+  the hole, leaves that block be for a minute, plans its way again, and keeps from digging near there at that
+  height while it can go another way. A bot that dug up into a frozen lake it had never seen dug on along its
+  own flooding tunnel, under the water, and drowned.
 - With fair play on, a route no longer digs into water it can see when there is no air over the water, as
   into a pocket of water under ice: the water would run down onto the bot, and the way out is up through the
   ice, dug while swimming. Water it only remembers, such as a frozen lake it walked over, does not tell it which

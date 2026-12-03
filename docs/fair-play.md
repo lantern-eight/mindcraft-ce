@@ -222,6 +222,15 @@ assume I can walk there, and look when I get to it."
   more, so routes keep under dry ground where they can, and dig on where there is no other way. A lake it
   has never seen is not known at all, and it can dig into one, as a player can.
   Collecting blocks keeps the pathfinder's rule as it is.
+- **Water that breaks in is plugged.** A lake the bot never saw is open ground to it, and a route can dig
+  into one. When water runs into a cell its route dug a moment ago, the route is planned again at once, and
+  the new route starts with a step that puts a block into that cell (against a solid block it has seen,
+  within reach) before it goes anywhere; once the plug is in, it is planned once more. For a minute after,
+  the cell is not dug again, and digging near it at that height costs far more, lower down a little more:
+  the bot saw the lake come in there, so it knows the lake is right there, as a player who just plugged
+  such a hole would. With no block to place, or nothing to put one against, the new route goes without the
+  plug. A bot that dug up into a frozen lake dug on along its own flooding tunnel, under the water, and
+  drowned.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still

@@ -5,7 +5,7 @@
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would
-// call, and the pathfinder actually walking. Five scenes on the flat ground of a fresh world, each in a
+// call, and the pathfinder actually walking. Six scenes on the flat ground of a fresh world, each in a
 // place of its own so that what the bot remembers of one says nothing about the next:
 //
 //   1. A bank of dirt across the way, hollow or solid, which look alike from outside. The route the bot
@@ -17,6 +17,8 @@
 //      chunks it has not been sent; fair legs treat them as what they are to the bot, country not seen yet.
 //   5. A drift of powder snow across the way, which the bot walks round; and a wide one it has sunk into,
 //      which it digs its way out of.
+//   6. A frozen pond over a sealed chamber the bot starts in, never having seen the pond. Digging up toward a
+//      goal on the ice, it opens into the pond; it plugs the hole and does not drown.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -337,6 +339,74 @@ try {
             const dug = 15 * 2 * 15 - powderAt(20, Z + 30, 34, Z + 44);
             assert.ok(dug >= 2, `it dug its way through the snow (${dug} blocks)`);
             return { ...trip, dug };
+        });
+    }
+
+    // ---- 6. A frozen pond over a cave ----
+    {
+        // A mass of stone with a pond on top, frozen over, and a sealed chamber in the stone under it: four
+        // blocks of rock between the chamber's roof and the pond's bed. The bot starts in the chamber, never
+        // having seen the pond, with the goal on the ice above. Its route digs up, through ground it takes for
+        // rock, and opens into the pond. A player puts a block back into a hole water runs in by and goes
+        // another way. A bot that dug up into a frozen lake this way dug on along its own flooding tunnel, under
+        // the water, and drowned.
+        const Z = 600;
+        const pondCell = (x, y, z) => x >= 12 && x <= 18 && z >= Z - 3 && z <= Z + 3 && y >= G + 6 && y <= G + 7;
+        await build(4, Z - 10, 26, Z + 10, [
+            `fill 10 ${G} ${Z - 5} 20 ${G + 8} ${Z + 5} stone`,
+            `fill 12 ${G + 6} ${Z - 3} 18 ${G + 7} ${Z + 3} water`,
+            `fill 12 ${G + 8} ${Z - 3} 18 ${G + 8} ${Z + 3} ice`,
+            `fill 15 ${G} ${Z} 15 ${G + 1} ${Z} air`,
+        ]);
+
+        await step('6: digging up into a pond it never saw, the bot plugs the hole the water comes in by, and does not drown', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 64`);
+            await placeAt(15, Z);
+            await settled();
+            assert.equal(rawName(15, G + 6, Z), 'water', 'the pond is there');
+            assert.equal(handle.memory.cells.read(15, G + 6, Z), null, 'and the bot has not seen it');
+            let died = false, lowestAir = Infinity;
+            const onDeath = () => { died = true; };
+            const onAir = () => { if (Number.isFinite(bot.oxygenLevel)) lowestAir = Math.min(lowestAir, bot.oxygenLevel); };
+            bot.on('death', onDeath); bot.on('breath', onAir); bot.on('move', onAir);
+            // What happened, second by second, and every water or plug change in the stone: printed, for a
+            // failure to be read from.
+            const started = Date.now(), story = [];
+            const at = () => ((Date.now() - started) / 1000).toFixed(1);
+            const sampler = setInterval(() => {
+                const p = bot.entity.position;
+                story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} head ${rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z))} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} breach ${handle.legs.replanWhy.breach ?? 0}`);
+            }, 1000);
+            const onChange = (before, now) => {
+                const q = now?.position;
+                if (!before || !q || q.x < 10 || q.x > 20 || q.z < Z - 5 || q.z > Z + 5 || q.y < G || q.y > G + 8) return;
+                if (/water|ice/.test(now.name) || /water|ice/.test(before.name) || before.name === 'air' && now.name !== 'air')
+                    story.push(`${at()} block ${q.x},${q.y},${q.z} ${before.name} -> ${now.name}`);
+            };
+            bot.on('blockUpdate', onChange);
+            const onPath = r => story.push(`${at()} path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} `
+                + `cells ${r.path?.slice(0, 12).map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ')}`);
+            bot.on('path_update', onPath);
+            const breachesBefore = handle.legs.replanWhy.breach ?? 0;
+            const trip = await walk({ x: 15, y: G + 9, z: Z }, { deadlineMs: 150000 });
+            clearInterval(sampler);
+            bot.off('blockUpdate', onChange);
+            bot.off('path_update', onPath);
+            console.log(`scene 6 story (G ${G}):\n  ` + story.slice(0, 400).join('\n  '));
+            bot.off('death', onDeath); bot.off('breath', onAir); bot.off('move', onAir);
+            const breaches = (handle.legs.replanWhy.breach ?? 0) - breachesBefore;
+            // Water left where the pond's bed was dug through, outside the pond itself: a hole left open.
+            const leaks = [];
+            for (let x = 10; x <= 20; x++) for (let y = G; y <= G + 5; y++) for (let z = Z - 5; z <= Z + 5; z++) {
+                if (!pondCell(x, y, z) && /water/.test(rawName(x, y, z) ?? '')) leaks.push(`${x},${y},${z}`);
+            }
+            assert.equal(died, false, `the bot did not die (${trip.text})`);
+            assert.ok(lowestAir > 0, `it never ran out of air (lowest ${lowestAir})`);
+            assert.deepEqual(leaks, [], 'no hole into the pond was left open');
+            const { firstRoute, ...rest } = trip;
+            return { ...rest, breaches, lowestAir };
         });
     }
 

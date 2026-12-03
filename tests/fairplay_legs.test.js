@@ -970,6 +970,74 @@ test('a dug step is looked at the moment its dig ends: one that opened onto a ca
     }
 });
 
+test('water running into a cell the bot has just dug is plugged, the cell is not dug again, and the route is planned again', () => {
+    // Underground in a pocket of dirt, with a lake over the dirt the bot has never seen. The step under way goes
+    // east, digging two blocks; the upper one was the lake's bed, and the lake runs into it. A player who opens a
+    // hole into water puts a block back into it and goes another way. A bot that dug up into a frozen lake let
+    // the lake run down its tunnel, dug on along it under the water, and drowned.
+    const build = w => {
+        w.fill('dirt', [-8, 1, -8], [8, 12, 8]);
+        w.fill('water', [-8, 13, -8], [8, 14, 8]);
+        w.fill('air', [-1, 10, -1], [0, 11, 1]);
+    };
+    for (const blocks of [true, false]) {
+        const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 10, 0.5] });
+        const dirtItem = world.registry.itemsByName.dirt;
+        if (blocks) bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+        lookAround();
+        let replans = 0;
+        const setMovements = bot.pathfinder.setMovements;
+        bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+        bot.pathfinder.setGoal(near(6, 10, 0, 0));
+        replans = 0;
+        const step = { hash: '1,10,0', x: 1.5, y: 10, z: 0.5, cost: 4, toBreak: [{ x: 1, y: 10, z: 0 }], toPlace: [] };
+        bot.emit('path_update', { status: 'success', path: [step, { hash: '2,10,0', x: 2.5, y: 10, z: 0.5, cost: 8, toBreak: [], toPlace: [] }] });
+        const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+        const digWest = () => movesFrom(new pf.Movements(bot), -1, 10, 0)['-2,10,0'];
+        const westBefore = digWest();
+        // The upper block is dug; then the lake runs into it.
+        world.set('air', 1, 11, 0);
+        bot.emit('blockUpdate', { type: dirt, position: new Vec3(1, 11, 0) }, { type: air, position: new Vec3(1, 11, 0) });
+        world.set('water', 1, 11, 0);
+        bot.emit('blockUpdate', { type: air, position: new Vec3(1, 11, 0) }, { type: water, name: 'water', position: new Vec3(1, 11, 0) });
+
+        const m = new pf.Movements(bot);
+        legs.planning = true;
+        const digAgain = m.safeToBreak({ ...bot.blockAt(new Vec3(1, 11, 0)), name: 'dirt', type: dirt, position: new Vec3(1, 11, 0) });
+        legs.planning = false;
+        assert.equal(digAgain, false, 'the cell the water came in by is not dug again for a while');
+        const westAfter = digWest();
+        assert.equal(westAfter?.dig, 2, 'the ground round it can still be dug');
+        assert.ok(westAfter.cost > westBefore.cost + 30, `but digging at the height the water came in, near it, costs much more: ${westAfter.cost} against ${westBefore.cost}`);
+        assert.equal(replans, 1, 'the route is planned again at once');
+        assert.equal(legs.replanWhy.breach, 1);
+        // The pathfinder takes up the new route: with a block to plug the hole, it begins by placing it.
+        const next = [{ hash: '0,10,1', x: 0.5, y: 10, z: 1.5, cost: 1, remainingBlocks: 0, toBreak: [], toPlace: [] }];
+        bot.emit('path_update', { status: 'success', path: next });
+        if (!blocks) {
+            assert.equal(next.length, 1, 'no block to plug it with: the new route just goes another way');
+            legs.stop();
+            continue;
+        }
+        assert.equal(next.length, 2, 'a step is put at the head of the new route');
+        const plug = next[0].toPlace[0];
+        assert.equal(next[0].hash, '0,10,0', 'standing where the bot is');
+        assert.equal(next[0].toBreak.length, 0, 'digging nothing');
+        assert.ok(plug, 'and placing a block');
+        assert.deepEqual([plug.x + plug.dx, plug.y + plug.dy, plug.z + plug.dz], [1, 11, 0], 'into the cell the water came in by');
+        assert.equal(world.registry.blocksByName[bot.blockAt(new Vec3(plug.x, plug.y, plug.z)).name].boundingBox, 'block', 'against a solid block');
+        // The plug lands: the route is planned again, with the hole shut, and routes no longer begin with it.
+        world.set('dirt', 1, 11, 0);
+        bot.emit('blockUpdate', { type: water, position: new Vec3(1, 11, 0) }, { type: dirt, name: 'dirt', position: new Vec3(1, 11, 0) });
+        assert.equal(replans, 2, 'planned again once the plug is in');
+        assert.equal(legs.replanWhy.plugged, 1);
+        const after = [{ hash: '0,10,1', x: 0.5, y: 10, z: 1.5, cost: 1, toBreak: [], toPlace: [] }];
+        bot.emit('path_update', { status: 'success', path: after });
+        assert.equal(after.length, 1);
+        legs.stop();
+    }
+});
+
 test('a dug step whose last block was already gone is looked at once its digs are over, with no block update to go by', () => {
     // Underground in a pocket of dirt. East of it, the step's own cell is open already: in one world a cave
     // reaches up into it from far below, in the other it is a pocket with dirt under it.
