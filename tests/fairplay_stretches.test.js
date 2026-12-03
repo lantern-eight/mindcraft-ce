@@ -124,3 +124,15 @@ test('no stretches toward a goal deep in the ground below the bot: a player head
     bot.entity.position = bot.entity.position.offset(0, 60, 0);
     assert.ok(await walkInStretches(bot, new pf.goals.GoalNear(400, 62, 0, 2), undefined, { walk }) > 0);
 });
+
+test('between stretches the travel guide is asked again, and a way it follows to near the goal ends the stretching', async () => {
+    const bot = stoodBot();
+    const calls = [];
+    // The first stretch walks 64 east; then the guide takes the bot along a known way to 60 blocks from the goal.
+    const walk = async b => { b.entity.position = b.entity.position.offset(STRETCH, 0, 0); };
+    const between = async () => { calls.push(Math.round(bot.entity.position.x)); bot.entity.position = bot.entity.position.offset(340 - bot.entity.position.x, 0, 0); };
+    const walked = await walkInStretches(bot, new pf.goals.GoalNear(400, 64, 0, 2), undefined, { walk, between });
+    assert.equal(walked, 1);
+    assert.deepEqual(calls, [STRETCH + 1], 'asked once, after the first stretch, not before it');
+    assert.deepEqual(stretchEndsOf(bot).map(({ why }) => why).at(-1), 'near');
+});

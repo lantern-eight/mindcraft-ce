@@ -57,6 +57,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play and world memory on, a long walk looks again for a way the bot remembers between its stretches,
+  not only when it sets off. A trip back whose trail broke sets off across country, and passes within reach of
+  the part of its trail that leads home only later.
 - With world memory on, a bot that has lost the way it remembers heads back to it. Off the trail and short of a
   place it has stood at, it walks over to the nearest part of its trail that still leads there, from up to 96
   blocks away, counting the walk over and the way on from it, and follows it from there. Trips back whose way

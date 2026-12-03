@@ -68,9 +68,11 @@ function placeOf(goal) {
  * @param {(bot: object, text: string) => void} [log]
  * @param {object} [options]
  * @param {(bot: object, goal: object) => Promise<unknown>} [options.walk] - one stretch's walk; goToGoal by default
+ * @param {() => Promise<unknown>} [options.between] - run before each stretch after the first: the travel guide,
+ *   which takes the bot along a way it knows when one has come within reach
  * @returns {Promise<number>} how many stretches were walked
  */
-export async function walkInStretches(bot, goal, log = () => {}, { walk = null } = {}) {
+export async function walkInStretches(bot, goal, log = () => {}, { walk = null, between = null } = {}) {
     if (bot[STRETCHING] || !fairLegsOf(bot)) return 0;
     const to = placeOf(goal);
     if (!to) return 0;
@@ -85,6 +87,13 @@ export async function walkInStretches(bot, goal, log = () => {}, { walk = null }
         while (walked < MAX_STRETCHES && left() > STRETCH_FROM && stale < 2) {
             if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw new Error('Travel interrupted'); }
             if (fairLegsOf(bot)?.underground?.()) { why = 'underground'; break; }
+            // The way the bot knows is looked for again between stretches, not only when the walk began: a trip
+            // back whose trail broke where it fell down a cliff sets off across country, and passes near the
+            // part of its trail that leads home only later.
+            if (walked && between) {
+                await between();
+                if (left() <= STRETCH_FROM) { why = 'near'; break; }
+            }
             const before = left();
             walked++;
             try {
