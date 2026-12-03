@@ -1632,3 +1632,33 @@ test('from under a frozen pond the route breaks the ice overhead and climbs out 
     assert.ok(dug.length > 0 && dug.every(cell => Number(cell.split(',')[1]) === G + 5 && Number(cell.split(',')[0]) < 18),
         `only the ice is broken on the way out, not the basin: ${dug.join(' ')}`);
 });
+
+test('digging a block near water the bot knows of costs more, out of the water', () => {
+    // A pond in a stone basin, full to the brim, its wall three blocks thick, and the bot on the wall. A step that
+    // digs into the wall near the water may let the pond out onto the bot. A bot that had climbed out of a frozen
+    // pond dug back down the pond's wall, let the pond out, and had to plug it. A player who knows the water is
+    // there goes down somewhere else, and digs there only if there is no other way. How near is a band, not the
+    // block: one or two blocks from the water cost the same, three cost nothing more. The same steps with stone
+    // in the basin are the prices to compare with.
+    const G = 1;
+    const prices = pond => {
+        const { bot, lookAround, legs } = setup(w => {
+            w.fill('stone', [10, G, -4], [20, G + 5, 4]);
+            w.fill(pond, [11, G + 1, -3], [17, G + 5, 3]);
+        }, { position: [20.5, G + 6, 0.5] });
+        lookAround();
+        legs.planning = true;
+        try {
+            const m = new pf.Movements(bot);
+            return [18, 19, 20].map(x => {
+                const step = { x, y: G + 5, z: 1, cost: 2, toBreak: [new Vec3(x, G + 5, 1)], toPlace: [] };
+                legs.priceSteps(m, { x, y: G + 6, z: 0 }, [step]);
+                return step.cost;
+            });
+        } finally { legs.planning = false; }
+    };
+    const dry = prices('stone'), wet = prices('water');
+    assert.ok(wet[0] >= dry[0] + 15, `beside the water the dig costs more: ${JSON.stringify({ dry, wet })}`);
+    assert.ok(wet[1] >= dry[1] + 15, `two blocks from it too: ${JSON.stringify({ dry, wet })}`);
+    assert.equal(wet[2], dry[2], `three blocks from it, nothing more: ${JSON.stringify({ dry, wet })}`);
+});

@@ -535,10 +535,18 @@ try {
             await delay(1500);
             assert.equal(rawName(14, G + 5, Z), 'ice', 'ice over its head');
             const trip = await walkAlive({ x: 24, y: G, z: Z });
-            if (trip.died || trip.lowestAir <= 0 || trip.left > 2) console.log(`scene 8 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            // Out of the water, it went down without digging into the basin's walls beside the pond, which it saw
+            // through the ice: a dig there lets the pond out onto the bot.
+            const opened = [];
+            for (let y = G + 1; y <= G + 4; y++) {
+                for (let z = Z - 3; z <= Z + 3; z++) for (const x of [10, 18]) if (rawName(x, y, z) !== 'stone') opened.push(`${x},${y},${z}`);
+                for (let x = 11; x <= 17; x++) for (const z of [Z - 4, Z + 4]) if (rawName(x, y, z) !== 'stone') opened.push(`${x},${y},${z}`);
+            }
+            if (trip.died || trip.lowestAir <= 0 || trip.left > 2 || opened.length) console.log(`scene 8 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
             assert.equal(trip.died, false, `the bot did not die (${trip.text})`);
             assert.ok(trip.lowestAir > 0, `it never ran out of air (lowest ${trip.lowestAir})`);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.deepEqual(opened, [], 'the walls beside the pond are whole');
             const { story, ...rest } = trip;
             return rest;
         });

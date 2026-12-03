@@ -95,6 +95,9 @@ const WATER_OVERHEAD_BAND = 4;
 // long way round under dry ground for it, opening the same lake again column after column. Water that came in
 // says the lake is right there, at that height; the bot digs there again only when there is no other way at all.
 const BREACH_LEVEL_PRICE = 40;
+// A step out of the water that digs a block with water the bot knows of close beside it, or over it, costs this
+// much on top: the water may come out into the hole, onto the bot (waterBeside).
+const WATER_BESIDE_PRICE = 20;
 // A goal under this height (sea level is 63), and this far or more below the bot, is deep in the ground: a route
 // toward it may dig a staircase down onto ground not yet seen, as it may underground (withoutBlindDrops).
 const DEEP_GOAL_Y = 40;
@@ -991,6 +994,31 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return price;
     }
+    // Is there water the bot knows of near a block a step digs, with the bot out of the water: up to
+    // WATER_BESIDE_BAND blocks to either side of it in a straight line, a block higher, level or a block lower?
+    // Then the dig may let the water out, into the hole and onto the bot, and the step costs more
+    // (WATER_BESIDE_PRICE). Fair legs lets a route dig beside water (safeToBreak, above), since a bot in a pocket
+    // of water in a cave's rock has no other way on, but a price says what a player knows: a bot that had climbed
+    // out of a frozen pond dug back down the pond's wall, let the pond out and had to plug it, where building out
+    // over the drop kept it dry. A band, not the block: water the bot remembers, or takes to be under ice, tells it
+    // a pond is right there, not which block is the last before it (waterOverhead's band is the same for water
+    // overhead), and a flat price over the band is the same for water in view. A bot already in the water lets in
+    // no more than it swims in.
+    const WATER_BESIDE_BAND = 2;
+    function waterBeside(movements, node, move) {
+        if (isWater(movements.getBlock(node, 0, 0, 0))) return 0;
+        for (const block of move.toBreak) {
+            for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                for (let out = 1; out <= WATER_BESIDE_BAND; out++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        if (isWater(movements.getBlock(block, dx * out, dy, dz * out))) return WATER_BESIDE_PRICE;
+                    }
+                }
+            }
+            if (isWater(movements.getBlock(block, 0, 1, 0))) return WATER_BESIDE_PRICE;
+        }
+        return 0;
+    }
     // Is there water the bot knows of, not in view, a few blocks over a block a step digs? Then the lake (or sea)
     // is overhead, near, and the step costs more (WATER_OVERHEAD_PRICE): a route goes round under dry ground
     // where it can, as a player keeps clear of the lake they know is up there. Where there is no other way, the
@@ -1046,6 +1074,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.toBreak?.length) {
                 move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
                 move.cost += wetDigPrice(movements, node, move);
+                move.cost += waterBeside(movements, node, move);
                 for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
             }
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;

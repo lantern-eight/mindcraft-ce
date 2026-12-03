@@ -224,6 +224,12 @@ assume I can walk there, and look when I get to it."
   not which block is its bed: a step that digs a block with such water up to four blocks over it costs
   more, so routes keep under dry ground where they can, and dig on where there is no other way. A lake it
   has never seen is not known at all, and it can dig into one, as a player can.
+  Out of the water, a step that digs a block within two blocks of water the bot knows of, to the side at
+  about the same height, or right over it, costs more too: the water may come out into the hole, onto the
+  bot. A bot that had climbed out of a frozen pond dug back down the pond's wall and let the pond out. It is
+  a band with one price, not a line at the last block before the water, so what the bot remembers counts as
+  much as what it sees. A route goes down somewhere dry where it can. A bot already in the water lets in no
+  more than it swims in, and pays nothing extra.
   Collecting blocks keeps the pathfinder's rule as it is.
 - **Water that breaks in is plugged.** A lake the bot never saw is open ground to it, and a route can dig
   into one. When water runs into a cell its route dug a moment ago, the route is planned again at once, and

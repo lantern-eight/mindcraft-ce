@@ -83,6 +83,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot under a frozen pond swam about its floor toward walls it hadn't seen, planning again as
   each came into view, until it ran out of air: only the water just under the ice was priced as under a roof. The
   whole depth under a roof now is.
+- With fair play on, a bot that had climbed out of a frozen pond dug back down the pond's wall and let the pond out
+  onto itself. A dig made from out of the water, within a couple of blocks of water the bot knows of, now costs
+  more, and a route goes down somewhere dry where it can.
 - With fair play on, a bot buried in a gravel deposit suffocated there, or stood in the shaft it had dug with no
   way on: the pathfinder digs no block with sand or gravel over it, and in a deposit that is every block. Such a
   block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a
