@@ -111,6 +111,13 @@ const FALLING_PRICE = 8;
 // foot of the face for minutes. A player climbs where they can see the slope. Up through land not yet seen a
 // route still goes, when that is the only way or much the shortest.
 const UNSEEN_CLIMB_PRICE = 2;
+// A step of the route that goes wrong farther ahead than this, in blocks, is planned round at once only when the
+// last plan asked for is FAR_REPLAN_GAP_MS old; nearer, at once. A new plan stops the bot while it is searched, and
+// across a mountain's slopes, where the cells under the route far ahead are mostly guessed, one of them turned out
+// to be air about once a second: the bot stopped as often, and stood more than it walked. A wrong step far ahead
+// comes nearer as the bot walks on and is planned round then, from where more of the way is in view.
+const NEAR_REPLAN = 6;
+const FAR_REPLAN_GAP_MS = 3000;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -1474,6 +1481,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
             if (cost <= to.cost + COST_SLACK) continue;
+            // Far ahead, it waits for a quiet moment (NEAR_REPLAN).
+            if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > NEAR_REPLAN
+                && t - lastForced < FAR_REPLAN_GAP_MS) return false;
             // What the cells round the step are now taken to be, from under the landing to over the head at the
             // start, so a record of a stalled trip says what made the step go (? never seen, ~ inferred).
             const note = (x, y, z) => { const b = believed(x, y, z); return `${b?.name}${b?.unseen ? '?' : ''}${b?.inferred ? '~' : ''}`; };

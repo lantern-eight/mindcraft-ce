@@ -11,6 +11,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- With fair play on, a step of the route that turns out wrong far ahead waits a few seconds after the last new
+  plan before the route is planned again; one near the bot is planned round at once. Across a mountain's slopes
+  a step far ahead went wrong about once a second, and the bot stopped for a new plan as often.
 - With fair play on, a route climbs onto ground the bot has never seen only when that is much the shorter way.
   Taken for a stair, the unseen cells up a mountain's face turned out to be air one by one as the bot came near,
   and it paced the foot of the face for minutes; a player climbs where they can see the slope.

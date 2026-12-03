@@ -768,6 +768,48 @@ test('the route is planned again when the way ahead turns out not to be as belie
     assert.equal(replans, 2);
 });
 
+test('a step gone wrong far ahead is planned round only when the last new plan is a few seconds old; one near, at once', () => {
+    const { world, bot, legs, now, standAt, lookAround } = setup(undefined, { position: [0.5, 1, 0.5] });
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    const route = planRoute(bot, bot.pathfinder.movements, near(30, 1, 0));
+    assert.ok(route.cells.includes('10,1,0') && route.cells.includes('3,1,0'), `straight east: ${route.cells.join(' ')}`);
+    bot.pathfinder.setGoal(near(30, 1, 0));
+    bot.emit('path_update', route);
+    legs.check();
+    assert.equal(replans, 0, 'the route stands');
+
+    // Ten blocks on, the bot sees a wall across the route. With no new plan for a while, it is planned round.
+    world.fill('stone', [10, 1, -1], [10, 2, 1]);
+    standAt(0.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.check(), true);
+    assert.equal(replans, 1);
+
+    // Another step that far ahead goes wrong a second later. A new plan stops the bot, so this one waits: the bot
+    // walks on toward it meanwhile, and it is planned round once the last plan is a few seconds old.
+    bot.emit('path_update', route);
+    world.fill('stone', [12, 1, -1], [12, 2, 1]);
+    standAt(0.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.check(), false, 'far ahead, just after a new plan: it waits');
+    assert.equal(replans, 1);
+    now.advance(2500);
+    lookAround();
+    assert.equal(legs.check(), true, 'three seconds on, it is planned round');
+    assert.equal(replans, 2);
+
+    // A step that goes wrong near the bot is planned round at once, however recent the last plan.
+    bot.emit('path_update', route);
+    world.fill('stone', [3, 1, -1], [3, 2, 1]);
+    standAt(0.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.check(), true, 'near: at once');
+    assert.equal(replans, 3);
+});
+
 test('a mob the bot cannot see adds nothing to the cost of a route; one in view does', () => {
     const mob = (id, x, z) => ({ id, type: 'hostile', name: 'zombie', position: new Vec3(x + 0.5, 1, z + 0.5), height: 1.95, width: 0.6 });
     const scene = w => w.fill('stone', [5, 1, -3], [5, 4, 3]);
