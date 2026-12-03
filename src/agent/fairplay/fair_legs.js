@@ -497,6 +497,37 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return Object.assign(earthCell(x, y, z, shadowKinds[(entry >> 4) - 1]), { shadow: entry & 15 });
     }
 
+    // Open space the bot sees run on to the edge of its sight goes on past it. A player looking down a tunnel or
+    // across a cave that fades into the dark takes it to go on, not to end in a wall just where their sight gives
+    // out. Taken for rock there (the rock behind a face it saw from elsewhere, or the rock of being underground),
+    // the far half of a long tunnel the bot stood at the mouth of was solid: a route to its end went back the way
+    // the bot came and dug through the wall beside it, when walking down the tunnel was the way. So a cell past
+    // the edge of sight is taken for open ground, never seen, when the next cell from it toward the bot's eye is
+    // open space it sees, or open ground taken this way: the chain runs back to open space in view. Only past the
+    // edge: a cell nearer that the bot doesn't see is hidden behind something, not too far off to make out. Only
+    // so far: about as far again as the bot can see, past the last open cell seen. Past that a cave is as likely to
+    // close as to go on, and a route there digs, as before. At sixteen, the end of a tunnel forty blocks long, a
+    // little past that, was still rock from its other end, and walks to it found no way at all.
+    // The ground under such a tunnel and the rock round it stay what they were: their chain runs back to rock.
+    const BEYOND_DEPTH = sightRange;
+    function openBeyond(x, y, z) {
+        const p = bot.entity?.position;
+        if (!p) return null;
+        // From the eye to the middle of the cell, as perception measures what is in view; a block short of the
+        // edge too, where the look thins out and the last cells of a tunnel in view can go unseen.
+        if (Math.hypot(x + 0.5 - p.x, y + 0.5 - (p.y + 1.62), z + 0.5 - p.z) <= sightRange - 1) return null;
+        const ex = Math.floor(p.x), ey = Math.floor(p.y + 1.62), ez = Math.floor(p.z);
+        const dx = ex - x, dy = ey - y, dz = ez - z, ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        // One step toward the eye, as for the shadow behind a face.
+        const [nx, ny, nz] = ax >= ay && ax >= az ? [x + Math.sign(dx), y, z] : ay >= az ? [x, y + Math.sign(dy), z] : [x, y, z + Math.sign(dz)];
+        const next = believed(nx, ny, nz);
+        // Open air seen (or seen before), or open ground taken this way: not water, not a cell merely never seen.
+        if (!airTypes.has(next.type) || (next.unseen && !next.beyond) || next.inferred) return null;
+        const depth = (next.beyond ?? 0) + 1;
+        if (depth > BEYOND_DEPTH) return null;
+        return Object.assign(emptyCell(x, y, z, true), { beyond: depth });
+    }
+
     // Underground, what hasn't been seen is rock. On the surface a cell never seen is taken for open ground, as a
     // person crossing land takes the land beyond the next rise to be walkable: most of it is, and what isn't is
     // seen before the bot gets there. Down in a cave it is the other way round: the open space is the cave the
@@ -639,10 +670,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // the ice were a floor to walk on, and bots walked in under the ice and drowned.
             block = cover && water && (isWater(cover) || javaName(cover) === 'ice') ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
-                : (walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
+                : openBeyond(x, y, z)
+                ?? ((walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
                 : shadowNoted(x, y, z) ?? shadowOf(x, y, z)
                 ?? ((walls = deepRock()) ? earthCell(x, y, z, walls)
-                : emptyCell(x, y, z, true));
+                : emptyCell(x, y, z, true)));
         }
         if (listed) view.cache.set(number, block);
         return block;

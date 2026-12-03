@@ -343,6 +343,35 @@ test('underground, a cell never seen is taken for rock; on the surface, for open
     assert.ok(land.legs.believed(40, 1, 40).unseen, 'far land, never seen: open ground');
 });
 
+test('underground, a tunnel the bot sees run on to the edge of its sight goes on past it, in rock', () => {
+    // A straight tunnel in a mass of stone, longer than the bot can see. Taken for rock where the bot's sight gave
+    // out, the far half of a tunnel was solid, and a route to its end went back the way the bot came and dug
+    // through the wall beside it.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-12, 1, -6], [60, 8, 6]);
+        w.fill('air', [0, 1, 0], [38, 2, 0]);
+    });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'the bot is underground');
+    for (const x of [30, 36]) {
+        for (const y of [1, 2]) {
+            const cell = legs.believed(x, y, 0);
+            assert.ok(cell.boundingBox === 'empty' && cell.unseen, `past the edge of sight, the tunnel goes on (${x}, ${y})`);
+        }
+        // The rock round it and the ground under it stay rock.
+        for (const [y, z] of [[0, 0], [3, 0], [1, 1], [1, -1]]) {
+            assert.equal(legs.believed(x, y, z).boundingBox, 'block', `round the tunnel: rock (${x}, ${y}, ${z})`);
+        }
+    }
+    // Not without end: far past the last open cell seen, the rock of being underground again.
+    assert.equal(legs.believed(50, 1, 0).boundingBox, 'block', 'far past the edge: rock');
+    // So a way to the end of the tunnel walks down it, digging nothing.
+    const route = planRoute(bot, new pf.Movements(bot), near(36, 1, 0));
+    assert.equal(route.status, 'success');
+    const dug = route.path.reduce((n, step) => n + step.toBreak.length, 0);
+    assert.equal(dug, 0, 'nothing dug');
+});
+
 test('a dark hollow open to daylight a few blocks away is not underground: what it has not seen stays open ground', () => {
     // The same room in the same stone, but its east side opens onto open air, as a hollow under an overhang at
     // the foot of a mountain opens onto the lake beside it. The bot in it sees the daylight outside. Judged by
