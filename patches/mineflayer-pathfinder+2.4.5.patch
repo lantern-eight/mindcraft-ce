@@ -1,8 +1,8 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index fba2059..f2839b6 100644
+index 8fa0c22..b11d012 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
-@@ -87,6 +87,7 @@ function inject (bot) {
+@@ -92,6 +92,7 @@ function inject (bot) {
    }
  
    bot.pathfinder.getPathTo = (movements, goal, timeout) => {
@@ -10,7 +10,7 @@ index fba2059..f2839b6 100644
      const generator = bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout })
      const { value: { result, astarContext: context } } = generator.next()
      astarContext = context
-@@ -206,6 +207,9 @@ function inject (bot) {
+@@ -212,6 +213,9 @@ function inject (bot) {
    }
  
    bot.pathfinder.stop = () => {
@@ -20,7 +20,7 @@ index fba2059..f2839b6 100644
      stopPathing = true
    }
  
-@@ -214,9 +218,16 @@ function inject (bot) {
+@@ -220,9 +224,16 @@ function inject (bot) {
    function postProcessPath (path) {
      for (let i = 0; i < path.length; i++) {
        const curPoint = path[i]
@@ -39,7 +39,7 @@ index fba2059..f2839b6 100644
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -649,6 +660,7 @@ function inject (bot) {
+@@ -694,6 +705,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -47,7 +47,7 @@ index fba2059..f2839b6 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -693,6 +705,7 @@ function inject (bot) {
+@@ -738,6 +750,7 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -55,7 +55,7 @@ index fba2059..f2839b6 100644
                  if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -749,6 +762,9 @@ function inject (bot) {
+@@ -798,6 +811,9 @@ function inject (bot) {
        if (Math.abs(dx) <= 0.35 && Math.abs(dz) <= 0.35) bot.setControlState('forward', false)
        bot.setControlState('jump', true)
        bot.setControlState('sprint', false)
@@ -122,7 +122,7 @@ index 0b8b9de..994129f 100644
        // otherwise chaining waypoints does not work properly.
        setTimeout(() => {
 diff --git a/node_modules/mineflayer-pathfinder/lib/movements.js b/node_modules/mineflayer-pathfinder/lib/movements.js
-index 86fd8a7..69d02d2 100644
+index 1e04a60..369b7a2 100644
 --- a/node_modules/mineflayer-pathfinder/lib/movements.js
 +++ b/node_modules/mineflayer-pathfinder/lib/movements.js
 @@ -50,7 +50,7 @@ class Movements {
@@ -211,7 +211,7 @@ index 86fd8a7..69d02d2 100644
      cost2 += this.safeOrBreak(blockB2, toBreak2)
      cost2 += this.safeOrBreak(blockC2, toBreak2)
      if (blockD2.height - block0.height > 1.2) cost2 += this.safeOrBreak(blockD2, toBreak2)
-@@ -689,6 +695,12 @@ class Movements {
+@@ -709,6 +715,12 @@ class Movements {
  
      return neighbors
    }

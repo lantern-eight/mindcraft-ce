@@ -37,6 +37,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot buried in gravel or sand digs its way out instead of planning its route again at every block that falls
+  back into the cell it is digging. Each new plan stopped the dig under way and could set off another way, and
+  a buried bot dug at two columns by turns for twenty seconds. The pathfinder is pinned to a fix that digs again
+  what falls in, as a player does until it stops falling.
 - With fair play on Bedrock, a bot in the water of a frozen pond took itself for deep underground, and everything
   it hadn't seen past the pond, the open bank above the ice included, for rock: every way out dug, and it dug out
   through the pond's wall. Ice now lets the daylight through, as glass and leaves do.
