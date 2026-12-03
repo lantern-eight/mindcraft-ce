@@ -5,7 +5,7 @@
 // where a head-to-head record says it did. No model calls, free to run.
 //   node tests/live/routing_replay.js --route=lake --at=-124,92,891 [--back] [--seconds=120] [--tour]
 //        [--give=dirt:32] [--tp] [--there-first] [--first-seconds=900] [--edition=java|bedrock] [--port=56990]
-//        [--steps=6]
+//        [--steps=6] [--beliefs=x0,y0,z0,x1,y1,z1 [--belief-every=30] [--look-first]]
 // --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
 // start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
 // the route's start instead of its end, as a trip back does. --tour walks the route's tour first, as
@@ -96,7 +96,13 @@ console.log('starting at', bot.entity.position.toString());
 const t0 = Date.now();
 const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 const step = p => `${p.x},${p.y},${p.z}${p.toBreak?.length ? ` dig${p.toBreak.map(b => `(${b.x},${b.y},${b.z})`).join('')}` : ''}${p.toPlace?.length ? ` place${p.toPlace.length}` : ''}`;
-bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | ')));
+// After the first steps, where the route ends and what the whole of it asks: how far it climbs, how many blocks
+// it digs and places. A route planned through a mountain shows as one that digs a lot, wherever it starts.
+const routeEnd = path => path.length ? ['|| END', step(path.at(-1)),
+    'up', path.reduce((n, p, i) => n + Math.max(0, p.y - (path[i - 1]?.y ?? p.y)), 0),
+    'digs', path.reduce((n, p) => n + (p.toBreak?.length ?? 0), 0),
+    'places', path.reduce((n, p) => n + (p.toPlace?.length ?? 0), 0)] : [];
+bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | '), ...routeEnd(r.path)));
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
 // When no route is found at all, what the bot has to work with and what boxes it in, once for each spot: the
 // pickaxe it digs with (and its wear), the blocks it builds with, and the cells round its feet and head.
@@ -167,6 +173,39 @@ if (edition !== 'bedrock') {
 if (edition === 'bedrock') {
     bot._client.on('correct_player_move_prediction', packet => console.log(at(), 'server corrected the bot to',
         packet.position.x.toFixed(2), (packet.position.y - 1.62).toFixed(2), packet.position.z.toFixed(2), 'ground', packet.on_ground, '| bot thought', bot.entity.position.toString()));
+}
+// What fair legs believe of a box (--beliefs=), drawn a slice per z, top row highest, at the start and every
+// --belief-every= seconds: '#' seen solid, 'E' ground guessed under what was seen, '.' seen open, ',' never
+// seen (open ground to the planner), '~' water. A route that runs into a mountain is planned over what the bot
+// believes is there, and this shows whether the mountain is in that belief at all. --look-first has the bot
+// look round once before setting out, and draws the box again, to show what one look adds.
+const beliefBox = option('beliefs', null)?.split(',').map(Number);
+const dumpBeliefs = label => {
+    if (!beliefBox) return;
+    const [x0, y0, z0, x1, y1, z1] = beliefBox, legs = contest.handle?.legs;
+    if (!legs?.believed) return;
+    console.log(at(), 'BELIEFS', label, `x ${x0}..${x1}`);
+    for (let z = z0; z <= z1; z++) {
+        const rows = [];
+        for (let y = y1; y >= y0; y--) {
+            let row = '';
+            for (let x = x0; x <= x1; x++) {
+                const b = legs.believed(x, y, z);
+                row += /water/.test(b.name) ? '~' : b.boundingBox === 'block' ? (b.inferred ? 'E' : '#') : (b.unseen ? ',' : '.');
+            }
+            rows.push(`${String(y).padStart(4)} ${row}`);
+        }
+        console.log(`  z ${z}\n` + rows.join('\n'));
+    }
+};
+if (beliefBox) {
+    dumpBeliefs('start');
+    if (flag('look-first')) {
+        const { lookAround } = await import('../../src/agent/fairplay/look_around.js');
+        await lookAround(bot, {}).catch(error => console.log('look failed', error?.message));
+        dumpBeliefs('after a look round');
+    }
+    setInterval(() => dumpBeliefs('now'), Number(option('belief-every', 30)) * 1000).unref?.();
 }
 let deadEndsSaid = '[]', replanWhySaid = '{}';
 const each = setInterval(() => {
