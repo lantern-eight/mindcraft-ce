@@ -122,6 +122,8 @@ const STUCK_STEP_MS = 120000;
 // How many times a step may fail before it is set aside: a miss can be bad luck (a jump timed a tick late), and
 // a step that fails this often from the same spot will fail again.
 const STUCK_TRIES = 3;
+// How long a drop whose foot the bot couldn't see from its rim is kept from routes (peekOver).
+const BLIND_HOLD_MS = 60000;
 
 // Believed blocks are kept per cell while the bot stays in one cell. Cells are numbered from where the
 // bot stood when the list was started, so the number fits the whole numbers JavaScript keeps exactly.
@@ -732,6 +734,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // from under it, a deposit of gravel buried the bot over and over.
             if (move.toBreak?.some(block => block.x === node.x && block.z === node.z && block.y > node.y + 1
                 && movements.getBlock(block, 0, 1, 0).canFall)) return false;
+            // A step down into a drop whose foot the bot couldn't see from its rim lands only on ground it has seen.
+            if (move.y < node.y && !move.toBreak?.length && blindColumns.size && blindColumn(move.x, move.z, node.y)
+                && !lookedAt(movements.getBlock(move, 0, -1, 0))) return false;
             // Straight up is left alone otherwise: the bot looks at what it digs. Digging out the block under its own feet
             // drops it onto whatever is under that, which nobody can see until the block above it is gone, so it is
             // planned only onto ground the bot has seen (back down a pillar it built, say). A player doesn't dig
@@ -1389,9 +1394,60 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (cost <= to.cost + COST_SLACK) continue;
             lastReplan = { step: i, from: `${from.x},${from.y},${from.z}`, to: to.hash, was: Math.round(to.cost * 10) / 10,
                 now: Math.round(cost * 10) / 10, digs: to.toBreak?.length ?? 0, places: to.toPlace?.length ?? 0 };
+            if (cost === Infinity) peekOver(to);
             return replan(t, cost === Infinity ? 'stepGone' : 'stepDearer');
         }
         return false;
+    }
+
+    // A step down next to the bot is kept only onto ground it has looked at (withoutBlindDrops), but nothing made
+    // it look, and far off the same step is kept on ground believed. On top of a mass of rock, routes went off its
+    // edge onto ground taken to lie behind the face below the rim; at the rim each was refused, the next went to
+    // the column beside it, refused there in turn, and the bot paced the rim for a minute, back and forth. A player
+    // at an edge looks over it, and when they can't see the foot of the drop from where they stand, they don't go
+    // looking for it along the whole rim: they take the drop for a drop and go down some other way.
+    //
+    // So the landing of a step down refused this way is looked at while the route is planned again: the first
+    // cell under it the bot hasn't seen, once for each column from where it stands (as lookAhead's glance down a
+    // drop). And that column and the columns round it are held to be a drop with its foot unseen, for a while:
+    // no step down into them lands on ground the bot hasn't looked at, near or far (withoutBlindDrops).
+    const blindColumns = new Map(); // "x,z" -> { y, at }: no blind step down into the column from y or below it
+    function peekOver(to) {
+        const p = bot.entity?.position;
+        if (!p) return;
+        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+        const cell = cellOf(to);
+        if (cell.y >= y || Math.hypot(cell.x + 0.5 - p.x, cell.z + 0.5 - p.z) > STEP_LOOK) return;
+        const fall = (bot.pathfinder?.movements?.maxDropDown ?? 4) + 1;
+        for (let down = 1; down <= fall; down++) {
+            const block = believed(cell.x, cell.y - down, cell.z);
+            if (lookedAt(block)) {
+                if (block.boundingBox === 'block' || isWater(block)) return;
+                continue;
+            }
+            for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+                const key = `${cell.x + dx},${cell.z + dz}`;
+                blindColumns.delete(key);
+                if (blindColumns.size >= 256) blindColumns.delete(blindColumns.keys().next().value); // the oldest goes
+                blindColumns.set(key, { y, at: clock() });
+            }
+            const at = `${x},${y},${z}`, column = `${cell.x},${cell.z}`;
+            if (glanced.at !== at) glanced = { at, columns: new Set() };
+            if (glanced.columns.has(column) || typeof bot.look !== 'function') return;
+            glanced.columns.add(column);
+            const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
+            const ex = cell.x + 0.5 - p.x, ez = cell.z + 0.5 - p.z;
+            Promise.resolve(bot.look(Math.atan2(-ex, -ez), Math.atan2(cell.y - down + 1 - eye, Math.hypot(ex, ez)))).catch(() => {});
+            changed = true;
+            return;
+        }
+    }
+    // Is a step down from height y into this column one onto a foot of a drop the bot couldn't see (peekOver)?
+    function blindColumn(x, z, y) {
+        const key = `${x},${z}`, held = blindColumns.get(key);
+        if (!held) return false;
+        if (clock() - held.at >= BLIND_HOLD_MS) { blindColumns.delete(key); return false; }
+        return y >= held.y;
     }
 
     // Handing the pathfinder its own settings back is its one way of being told to plan again.

@@ -66,6 +66,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a
   staircase up through gravel, as a player does, opening the way beside it first so what falls lands on the step
   ahead.
+- With fair play on, a bot on top of a mass of rock paced its rim for a minute: each route went down the face onto
+  ground it took to lie below, was refused at the rim because the bot hadn't looked, and the next tried the
+  column beside it. The bot now looks over the edge, and when it can't see the foot of the drop it keeps off
+  blind drops into that stretch of rim for a minute and goes down another way.
 - With fair play on, route searches underground ran about four times faster. They were often too slow to
   finish before the next replan, so a bot digging a staircase down walked partial routes and stood while it
   searched again. Fair legs keep what perception said of each cell while their believed list stands, and the
