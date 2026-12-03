@@ -208,6 +208,10 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
         await delay(3000);
     }
     if (!atStart()) throw new Error(`the bot could not be moved to the start; it is at ${bot.entity?.position}`);
+    // What walks the bot while it is set down: the goals it is given, by kind and place, for the message below.
+    const walkedBy = [];
+    const onGoal = goal => { if (goal && walkedBy.length < 8) walkedBy.push(`${goal.constructor?.name ?? 'goal'}@${['x', 'y', 'z'].map(k => (Number.isFinite(goal[k]) ? Math.round(goal[k]) : '')).join(',')}`); };
+    bot.on('goal_updated', onGoal);
     if (!await waitUntil(() => bot.entity && bot.blockAt(bot.entity.position.offset(0, -1, 0)) !== null, 60000)) throw new Error('the ground at the start never arrived');
     await bot.waitForChunksToLoad?.();
     await delay(1500);
@@ -227,7 +231,12 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     }
     // Still there, and alive: a start inside rock (an end that isn't open on this edition's land) kills the bot,
     // and it comes back at the world's spawn, far off. A trip from there would measure some other trip.
-    if (!atStart() || !(bot.health > 0)) throw new Error(`the bot did not stay at the start; it is at ${bot.entity?.position}, health ${bot.health}`);
+    bot.removeListener('goal_updated', onGoal);
+    if (!atStart() || !(bot.health > 0)) {
+        const p = bot.entity?.position;
+        const near = p ? Object.values(bot.entities).filter(e => e !== bot.entity && e.position.distanceTo(p) < 16).map(e => e.name).slice(0, 8) : [];
+        throw new Error(`the bot did not stay at the start; it is at ${p}, health ${bot.health}; walked by ${walkedBy.join(' ') || 'nothing'}; near it ${near.join(' ') || 'nothing'}`);
+    }
 }
 
 // Blocks over the bot's head that don't make it underground: a tree's canopy, plants, water.
