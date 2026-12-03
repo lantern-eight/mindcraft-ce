@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
+  cell is kept between searches until something within its sight changes, it walks a few blocks on, or a new
+  plan is asked for, instead of being worked out again after every change anywhere in the loaded world and every
+  look ahead. Searches that ran out of time and handed the bot half a route now finish.
 - With fair play on, a step of the route that turns out wrong far ahead waits a few seconds after the last new
   plan before the route is planned again; one near the bot is planned round at once. Across a mountain's slopes
   a step far ahead went wrong about once a second, and the bot stopped for a new plan as often.

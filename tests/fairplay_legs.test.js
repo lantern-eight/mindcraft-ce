@@ -768,6 +768,46 @@ test('the route is planned again when the way ahead turns out not to be as belie
     assert.equal(replans, 2);
 });
 
+test('what the bot believes is kept through changes out of its sight, and started afresh by one in it', () => {
+    const { bot, legs } = setup(undefined, { position: [0.5, 1, 0.5] });
+    const before = legs.believed(3, 0, 0);
+    assert.equal(legs.believed(3, 0, 0), before, 'kept while nothing changes');
+    // Grass spreading, water running, a chunk loading at the edge of the loaded land: far out of sight.
+    bot.emit('blockUpdate', null, { position: new Vec3(90, 1, 0) });
+    bot.emit('chunkColumnLoad', new Vec3(160, 0, 160));
+    assert.equal(legs.believed(3, 0, 0), before, 'nothing out of sight changes what it believes');
+    // A block changing a few blocks off, in view.
+    bot.emit('blockUpdate', null, { position: new Vec3(4, 1, 0) });
+    assert.notEqual(legs.believed(3, 0, 0), before, 'a change in view starts the list afresh');
+    const again = legs.believed(3, 0, 0);
+    bot.emit('chunkColumnLoad', new Vec3(16, 0, 0));
+    assert.notEqual(legs.believed(3, 0, 0), again, 'and so does a chunk loading within sight');
+});
+
+test('a search keeps what it worked out through a look at the way ahead and a moment passing; a new plan starts afresh', () => {
+    const { world, bot, legs, now, lookAround } = setup(undefined, { position: [0.5, 1, 0.5] });
+    lookAround();
+    const route = planRoute(bot, bot.pathfinder.movements, near(30, 1, 0));
+    bot.pathfinder.setGoal(near(30, 1, 0));
+    bot.emit('path_update', route);
+    const before = legs.believed(20, 0, 0);
+    // The way ahead is looked at with fresh eyes, several times: the search's own list stands.
+    for (let i = 0; i < 4; i++) { now.advance(300); legs.check(); }
+    assert.equal(legs.believed(20, 0, 0), before, 'a look at the way ahead keeps its own list');
+    now.advance(600);
+    assert.notEqual(legs.believed(20, 0, 0), before, 'a second and a half on, it is started afresh');
+    // A step goes wrong near the bot: the look asks for a new plan, and the search starts from what the bot sees.
+    const kept = legs.believed(20, 0, 0);
+    world.fill('stone', [2, 1, -1], [2, 2, 1]);
+    bot.emit('path_update', route);
+    now.advance(500);
+    assert.equal(legs.check(), true);
+    assert.notEqual(legs.believed(20, 0, 0), kept, 'a new plan starts from a fresh list');
+    const again = legs.believed(20, 0, 0);
+    bot.pathfinder.setGoal(near(-30, 1, 0));
+    assert.notEqual(legs.believed(20, 0, 0), again, 'and so does a new goal');
+});
+
 test('a step gone wrong far ahead is planned round only when the last new plan is a few seconds old; one near, at once', () => {
     const { world, bot, legs, now, standAt, lookAround } = setup(undefined, { position: [0.5, 1, 0.5] });
     lookAround();

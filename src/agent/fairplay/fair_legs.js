@@ -117,6 +117,10 @@ const UNSEEN_CLIMB_PRICE = 2;
 // to be air about once a second: the bot stopped as often, and stood more than it walked. A wrong step far ahead
 // comes nearer as the bot walks on and is planned round then, from where more of the way is in view.
 const NEAR_REPLAN = 6;
+// How long a route search keeps what it has worked out the bot believes, and how far the bot may walk from where
+// that list was started, when there is no news (see newView in installFairLegs).
+const PLAN_CACHE_MS = 1500;
+const PLAN_CACHE_REACH = 8;
 const FAR_REPLAN_GAP_MS = 3000;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
@@ -231,38 +235,89 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     // ---- What the bot believes is in a cell ----
 
-    const cache = new Map();        // cell number -> believed block, while the bot stays in one cell
-    const seenCache = new Map();    // cell number -> what perception said of it (seen), kept as long
+    // What the bot believes is kept in a list, with what it was worked out from (what perception said of each cell,
+    // the cover over it, the roofs, the dark, lava round it), and started afresh when there is news. There are two
+    // lists, one for each kind of asking. A route search asks of tens of thousands of cells, a slice of the search
+    // each tick, and most of what it works out it asks again a moment later: its list is started afresh only for
+    // news (a change in sight, the bot looking somewhere new) or every PLAN_CACHE_MS, or once the bot has walked well
+    // away from where it was started. The look at the way ahead (check) asks of a few dozen cells, and wants the
+    // freshest answers: its list is started afresh each time it looks, at every cell the bot steps into, and every
+    // cacheMs. With one list for both, every look threw away all a search had worked out, several times a second,
+    // and searches went three times slower: the bot stood for seconds between steps on a mountain, and underground
+    // searches ran out of time.
+    const newView = () => ({
+        cache: new Map(),           // cell number -> believed block
+        seen: new Map(),            // cell number -> what perception said of it (seen)
+        covers: new Map(),          // cell number -> { block, at }: the cover over it and its height (coverOver)
+        roofs: new Map(),           // cell number -> the height of the nearest roof seen over it (nearestRoof)
+        dark: new Map(),            // cell number -> dark (isDark)
+        lava: new Map(),            // cell number -> lava seen round it (lavaNear)
+        rockAround: undefined,      // what the bot takes unseen cells for while it is underground (see deepRock)
+        cellX: NaN, cellY: NaN, cellZ: NaN, freshUntil: -Infinity, news: -1, stale: true,
+    });
+    const planView = newView(), lookView = newView();
+    let view = planView;
+    // Runs fn with the look's own list, started afresh: the freshest view of the way ahead.
+    function looking(fn) {
+        const before = view;
+        view = lookView;
+        lookView.stale = true;
+        try { return fn(); } finally { view = before; }
+    }
     const openCubes = new Map();    // cube number -> one bit a cell: air the bot saw this session
     const shadowCubes = new Map();  // cube number -> one entry a cell: ground taken to be behind a face (noteShadow)
     const shadowKinds = [], shadowKindOf = new Map();
-    let cellX = NaN, cellY = NaN, cellZ = NaN, freshUntil = -Infinity, changed = true;
-    let rockAround;                 // what the bot takes unseen cells for while it is underground (see deepRock)
+    let news = 0;                   // counts what the bot has come to see: a change in sight, a new look somewhere
+    const noteNews = () => { news++; };
     let dimension = bot.game?.dimension;
-    const onWorldChange = () => { changed = true; };
-    const worldEvents = ['blockUpdate', 'chunkColumnLoad', 'chunkColumnUnload'];
-    for (const event of worldEvents) bot.on(event, onWorldChange);
+    // A change within sight starts the believed list afresh at once: a block there, or a chunk loaded or unloaded
+    // there. A cell farther off is answered from memory, which a change the bot didn't see leaves as it was (and
+    // where the bot sees all around, the list is started afresh every cacheMs anyway, so a change far off is
+    // seen a moment later). Changes far off are many: grass spreading, water running, snow falling, chunks coming
+    // and going at the edge of the loaded land. Each one threw the whole list away, several times a second, and a
+    // route search, run a slice each tick, worked out most of the same cells again from nothing each time: on a
+    // mountain it went slow enough that the bot stood for seconds between steps.
+    const withinSight = (x, z, size = 1) => {
+        const p = bot.entity?.position;
+        if (!p || !Number.isFinite(x) || !Number.isFinite(z)) return true;
+        const dx = Math.max(x - p.x, 0, p.x - (x + size)), dz = Math.max(z - p.z, 0, p.z - (z + size));
+        return Math.hypot(dx, dz) <= sightRange + 1;
+    };
+    const onSeenBlockChange = (oldBlock, newBlock) => {
+        const at = newBlock?.position ?? oldBlock?.position;
+        if (!at || withinSight(at.x, at.z)) noteNews();
+    };
+    const onColumnChange = corner => { if (!corner || withinSight(corner.x, corner.z, 16)) noteNews(); };
+    const worldListeners = [['blockUpdate', onSeenBlockChange], ['chunkColumnLoad', onColumnChange], ['chunkColumnUnload', onColumnChange]];
+    for (const [event, listener] of worldListeners) bot.on(event, listener);
 
-    // Starts the list of believed blocks afresh when the bot has moved to another cell, the world has
-    // changed, or a moment has passed (memory fills in as the bot looks around, without saying so).
+    // Starts the list of believed blocks in use afresh when there is news, when the bot has moved away (the look's,
+    // at every cell; a search's, once it is PLAN_CACHE_REACH off), or when a moment has passed (memory fills in as
+    // the bot looks around, without saying so).
     function freshen() {
         const p = bot.entity?.position;
         const x = p ? Math.floor(p.x) : 0, y = p ? Math.floor(p.y) : 0, z = p ? Math.floor(p.z) : 0;
-        const t = clock();
-        if (!changed && t < freshUntil && x === cellX && y === cellY && z === cellZ) return;
-        cache.clear();
-        seenCache.clear();
-        covers.clear();
-        roofs.clear();
-        rockAround = undefined;
-        changed = false;
-        freshUntil = t + cacheMs;
-        cellX = x; cellY = y; cellZ = z;
+        const t = clock(), v = view, planning = v === planView;
+        const moved = planning ? Math.max(Math.abs(x - v.cellX), Math.abs(y - v.cellY), Math.abs(z - v.cellZ)) > PLAN_CACHE_REACH
+            : x !== v.cellX || y !== v.cellY || z !== v.cellZ;
+        if (!v.stale && v.news === news && t < v.freshUntil && !moved) return;
+        v.cache.clear();
+        v.seen.clear();
+        v.covers.clear();
+        v.roofs.clear();
+        v.dark.clear();
+        v.lava.clear();
+        v.rockAround = undefined;
+        v.stale = false;
+        v.news = news;
+        v.freshUntil = t + (planning ? PLAN_CACHE_MS : cacheMs);
+        v.cellX = x; v.cellY = y; v.cellZ = z;
         // Another dimension is another world with the same coordinates: what was open there says nothing here.
         if (bot.game?.dimension !== dimension) {
             dimension = bot.game?.dimension;
             openCubes.clear();
             shadowCubes.clear();
+            noteNews();
         }
     }
 
@@ -306,15 +361,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // past the pathfinder's time limit, ending the walk. So the answer is kept for every cell looked up
     // through, while the believed list stands (it is cleared with it): the cells over one cell are, but for
     // one, the cells over the cell above it.
-    const covers = new Map();               // cell number -> { block, at }: the cover and its height
-    const roofs = new Map();                // cell number -> the height of the nearest roof seen over it (nearestRoof)
     const NO_COVER = { block: null, at: Infinity };
     function coverOver(x, y, z) {
         const climbed = [];                 // cell numbers looked up through, from this cell up
         let cover;
         for (let cell = y; ; cell++) {
             const number = cellNumber(x, cell, z);
-            const known = number >= 0 ? covers.get(number) : undefined;
+            const known = number >= 0 ? view.covers.get(number) : undefined;
             if (known) { cover = known; break; }
             climbed.push(number);
             if (cell + 1 - y > COVER_DEPTH) break;
@@ -324,12 +377,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         if (!cover) {
             // Nothing seen as deep as it looks: no cover for this cell. The cells above it look further up.
-            if (climbed[0] >= 0) covers.set(climbed[0], NO_COVER);
+            if (climbed[0] >= 0) view.covers.set(climbed[0], NO_COVER);
             return null;
         }
         // Every cell looked up through has the same cover, if it is near enough to it; else none.
         for (let i = 0; i < climbed.length; i++) {
-            if (climbed[i] >= 0) covers.set(climbed[i], cover.at - (y + i) <= COVER_DEPTH ? cover : NO_COVER);
+            if (climbed[i] >= 0) view.covers.set(climbed[i], cover.at - (y + i) <= COVER_DEPTH ? cover : NO_COVER);
         }
         return cover.at - y <= COVER_DEPTH ? cover.block : null;
     }
@@ -456,8 +509,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // such a hollow: rock while in it, open ground a block outside. Each flip made a different route, into the
     // hollow and back out, and bots spent whole trips at the foot of a mountain doing that.
     function deepRock() {
-        if (rockAround !== undefined) return rockAround;
-        rockAround = null;              // while it is worked out: the cells looked at here are judged without it
+        if (view.rockAround !== undefined) return view.rockAround;
+        view.rockAround = null;              // while it is worked out: the cells looked at here are judged without it
         const p = bot.entity?.position;
         if (!p) return null;
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
@@ -469,7 +522,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // The rock it is in: what it stands on, or else the first natural ground it touches.
         for (const [dx, dy, dz] of [...SIDES, [0, 2, 0]]) { // SIDES starts with the cell underfoot
             const block = seen(x + dx, y + dy, z + dz);
-            if (block && isEarth(block)) return (rockAround = block);
+            if (block && isEarth(block)) return (view.rockAround = block);
         }
         return null;
     }
@@ -517,7 +570,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         let found = Infinity, known = false;
         for (let h = c; h < c + ROOF_REACH; h++) {
             const number = cellNumber(x, h, z);
-            const kept = number >= 0 ? roofs.get(number) : undefined;
+            const kept = number >= 0 ? view.roofs.get(number) : undefined;
             if (kept !== undefined) { found = kept; known = true; break; }
             climbed.push(number);
             const above = seenAt(x, h, z);
@@ -527,8 +580,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // the first cell, or near any of them when the look ended at a cell already known to have none.
         for (let i = 0; i < climbed.length; i++) {
             if (climbed[i] < 0) continue;
-            if (found < Infinity) roofs.set(climbed[i], found < c + i + ROOF_REACH ? found : Infinity);
-            else if (known || i === 0) roofs.set(climbed[i], Infinity);
+            if (found < Infinity) view.roofs.set(climbed[i], found < c + i + ROOF_REACH ? found : Infinity);
+            else if (known || i === 0) view.roofs.set(climbed[i], Infinity);
         }
         return found < c + ROOF_REACH ? found : Infinity;
     }
@@ -536,7 +589,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     /** The block the bot believes is at a cell. Never null: a cell it knows nothing of comes back marked `unseen`. */
     // A cell's number in the believed list, or -1 for one too far from where the list was started.
     function cellNumber(x, y, z) {
-        const dx = x - cellX + HALF, dz = z - cellZ + HALF;
+        const dx = x - view.cellX + HALF, dz = z - view.cellZ + HALF;
         return dx >= 0 && dx < SPAN && dz >= 0 && dz < SPAN && y >= -512 && y < 512 ? (dx * SPAN + dz) * 1024 + (y + 512) : -1;
     }
 
@@ -549,11 +602,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     function seen(x, y, z) {
         const number = cellNumber(x, y, z);
         if (number >= 0) {
-            const kept = seenCache.get(number);
+            const kept = view.seen.get(number);
             if (kept !== undefined) return kept;
         }
         const block = getPerception()?.believedAt(x, y, z, sightRange) ?? null;
-        if (number >= 0) seenCache.set(number, block);
+        if (number >= 0) view.seen.set(number, block);
         return block;
     }
 
@@ -563,7 +616,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const number = cellNumber(x, y, z);
         const listed = number >= 0;
         if (listed) {
-            const known = cache.get(number);
+            const known = view.cache.get(number);
             if (known !== undefined) return known;
         }
         let block = seen(x, y, z);
@@ -585,7 +638,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 ?? ((walls = deepRock()) ? earthCell(x, y, z, walls)
                 : emptyCell(x, y, z, true));
         }
-        if (listed) cache.set(number, block);
+        if (listed) view.cache.set(number, block);
         return block;
     }
 
@@ -823,8 +876,6 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     // ---- What a step costs a player in their head: drops they can't climb back, and the dark ----
 
-    const darkCache = new Map();    // cell number -> dark, for as long as the believed list is kept
-    let darkCacheFor = -1;
     // Blocks that give light, and how much: from the game data's `emitLight`. Only strong ones keep mobs off.
     const lampLight = new Map();
     for (const block of Object.values(bot.registry.blocks ?? {})) if ((block.emitLight ?? 0) >= 8) lampLight.set(block.id, block.emitLight);
@@ -1071,24 +1122,27 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     // Lava the bot has seen in the eight cells round a cell, at the feet or the ground's height. Kept per cell
     // while the believed list stands, as the darkness is: a search weighs the same cells from several sides.
-    const lavaNearCache = new Map();
+    // Asked of what perception has seen there, not of the believed cell: only a cell seen can be lava (what the
+    // bot takes an unseen cell for is ground, water or open space), and working out what it takes the sixteen
+    // cells round every step for, cells the search would not look at otherwise, was most of a search's time.
+    const seenLava = (x, y, z) => { const block = seen(x, y, z); return block !== null && isLava(block); };
     function lavaNear(x, y, z) {
         const number = cellNumber(x, y, z);
-        const kept = number < 0 ? undefined : lavaNearCache.get(number);
+        const kept = number < 0 ? undefined : view.lava.get(number);
         if (kept !== undefined) return kept;
         let near = false;
         for (let dx = -1; dx <= 1 && !near; dx++) {
             for (let dz = -1; dz <= 1 && !near; dz++) {
                 if (dx === 0 && dz === 0) continue;
-                near = isLava(believed(x + dx, y, z + dz)) || isLava(believed(x + dx, y - 1, z + dz));
+                near = seenLava(x + dx, y, z + dz) || seenLava(x + dx, y - 1, z + dz);
             }
         }
-        if (number >= 0) lavaNearCache.set(number, near);
+        if (number >= 0) view.lava.set(number, near);
         return near;
     }
 
     function priceSteps(movements, node, neighbors) {
-        if (darkCacheFor !== freshUntil) { darkCache.clear(); lavaNearCache.clear(); darkCacheFor = freshUntil; }
+        freshen(); // the dark and the lava kept are numbered as the believed list is
         for (const move of neighbors) {
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
@@ -1104,10 +1158,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             }
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
-            let dark = number < 0 ? undefined : darkCache.get(number);
+            let dark = number < 0 ? undefined : view.dark.get(number);
             if (dark === undefined) {
                 dark = isDark(move.x, move.y, move.z);
-                if (number >= 0) darkCache.set(number, dark);
+                if (number >= 0) view.dark.set(number, dark);
             }
             if (dark) move.cost += DARK_PRICE;
             if (deadEnds.length && inDeadEnd(move.x, move.y, move.z)) move.cost += DEAD_END_PRICE;
@@ -1191,6 +1245,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const GAVE_UP = new Set(['stuck', 'place_error', 'dig_error']);
     const stuckSteps = new Map(); // key -> { tries, at }
     const onReset = reason => {
+        // A new search starts from what the bot sees now. After a look at the way ahead found a step gone (with its
+        // own fresh list), a search from what it believed a moment before would plan the same way again.
+        planView.stale = true;
         const p = bot.entity?.position, next = route?.[0];
         if (GAVE_UP.has(reason) && p && next?.hash) {
             const { x, y, z } = cellOf(next);
@@ -1238,7 +1295,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             z + Math.round(Math.sin(ahead + turn))).unseen);
         if (unseen) {
             await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
-            changed = true; // what it sees now is news
+            noteNews(); // what it sees now is news
             return true;
         }
         const landing = unseenLanding(x, y, z, ahead);
@@ -1246,7 +1303,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
         const dx = landing.x + 0.5 - p.x, dz = landing.z + 0.5 - p.z;
         await bot.look(Math.atan2(-dx, -dz), Math.atan2(landing.y + 1 - eye, Math.hypot(dx, dz)));
-        changed = true;
+        noteNews();
         return true;
     }
 
@@ -1279,7 +1336,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return null;
     }
-    const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute]];
+    const onGoal = () => { planView.stale = true; };
+    const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute], ['goal_updated', onGoal]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);
 
     // A step that digs its way is looked at again the moment a block near the bot is dug out. The regular look at
@@ -1320,8 +1378,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     function afterDig() {
         const step = route?.[0], here = bot.entity?.position, movements = bot.pathfinder?.movements;
         if (!step || !here || !movements || !bot.pathfinder.goal || step.toBreak?.length || bot.pathfinder.isMining?.()) return false;
-        changed = true;
-        if (!landingGone(movements, step, here)) return false;
+        if (!looking(() => { lookView.stale = true; return landingGone(movements, step, here); })) return false;
         lastReplan = { step: 0, from: 'dug', to: step.hash };
         return replan(clock(), 'dugOpen');
     }
@@ -1429,7 +1486,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      * the route planned afresh when one of them is gone or has become dearer.
      * @returns {boolean} whether a new plan was asked for
      */
-    function check() {
+    // The look at the way ahead asks with its own list of what the bot believes (see newView).
+    function check() { return looking(checkWay); }
+    function checkWay() {
         const path = route, here = bot.entity?.position, movements = bot.pathfinder?.movements;
         if (movements && bot.pathfinder.goal && watchForDeadEnd()) return replan(clock(), 'deadEnd');
         if (!path || !here || !movements) return false;
@@ -1454,6 +1513,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             lastForced = t;
             replans++;
             replanWhy.ranOut = (replanWhy.ranOut ?? 0) + 1;
+            planView.stale = true;
             bot.pathfinder.setMovements(movements);
             return true;
         }
@@ -1464,10 +1524,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // Nothing new to see since the last look: the same route, from the same spot, in an unchanged
         // world. Memory can still fill in for a moment after the bot stops, so it is looked at again
         // once a second all the same.
-        if (looked && looked.path === path && looked.length === path.length && !changed && t - looked.at < 1000
+        if (looked && looked.path === path && looked.length === path.length && looked.news === news && t - looked.at < 1000
             && Math.hypot(here.x - looked.x, here.y - looked.y, here.z - looked.z) < 0.5) return false;
-        looked = { path, length: path.length, at: t, x: here.x, y: here.y, z: here.z };
-        changed = true; // look with fresh eyes: this is the moment news is wanted
+        looked = { path, length: path.length, at: t, x: here.x, y: here.y, z: here.z, news };
+        lookView.stale = true; // look with fresh eyes: this is the moment news is wanted
         // The step under way, from where the bot stands to the first cell of the route, is looked at too: the
         // loop below starts from that cell. Its landing must still be something to stand on (or water to swim
         // in). Ground the step was planned onto that has turned out to be air, the lip of a ledge or a guess
@@ -1544,7 +1604,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
             const ex = cell.x + 0.5 - p.x, ez = cell.z + 0.5 - p.z;
             Promise.resolve(bot.look(Math.atan2(-ex, -ez), Math.atan2(cell.y - down + 1 - eye, Math.hypot(ex, ez)))).catch(() => {});
-            changed = true;
+            noteNews();
             return;
         }
     }
@@ -1559,6 +1619,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Handing the pathfinder its own settings back is its one way of being told to plan again.
     function replan(t, why) {
         lastForced = t;
+        planView.stale = true; // as onReset does: the library tells of no reset while it has no path yet
         replans++;
         replanWhy[why] = (replanWhy[why] ?? 0) + 1;
         route = null;
@@ -1631,7 +1692,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         stop() {
             clearInterval(timer);
             if (pathfinder && pathfinder.thinkTimeout === THINK_MS && thinkBefore !== undefined) pathfinder.thinkTimeout = thinkBefore;
-            for (const event of worldEvents) bot.off(event, onWorldChange);
+            for (const [event, listener] of worldListeners) bot.off(event, listener);
             bot.off('blockUpdate', onBlockChange);
             bot.off('physicsTick', onTick);
             for (const [event, listener] of pathEvents) bot.off(event, listener);
