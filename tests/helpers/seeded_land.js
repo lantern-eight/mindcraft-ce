@@ -22,10 +22,21 @@ export function landDir(seed) {
  * @param {(line: object) => void} [report]
  */
 export async function makeLand(server, radius, report = () => {}) {
-    // The server allows 256 chunks a command, so the square is made a 16 x 16 chunk tile at a time. A tile is
-    // let go once its corners answer as loaded, which is when the server has finished making it.
     const tiles = [];
     for (let x = -radius; x < radius; x += 256) for (let z = -radius; z < radius; z += 256) tiles.push([x, z]);
+    await makeTiles(server, tiles, report);
+}
+
+/**
+ * Has a running server make the given 256-block square tiles, each named by its north-west corner, and save
+ * them: for land wanted somewhere other than round spawn, such as round a route that leaves the kept square.
+ * @param {object} server - a vanillaFixture
+ * @param {number[][]} tiles - [x, z] corners
+ * @param {(line: object) => void} [report]
+ */
+export async function makeTiles(server, tiles, report = () => {}) {
+    // The server allows 256 chunks a command, so the land is made a 16 x 16 chunk tile at a time. A tile is
+    // let go once its corners answer as loaded, which is when the server has finished making it.
     const started = Date.now();
     for (const [i, [x, z]] of tiles.entries()) {
         await server.command(`forceload add ${x} ${z} ${x + 255} ${z + 255}`);
