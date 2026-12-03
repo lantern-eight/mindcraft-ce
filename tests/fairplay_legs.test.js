@@ -726,6 +726,30 @@ test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead
     assert.deepEqual(legs.deadEnds(), [], 'walking toward the goal finds no dead end');
 });
 
+test('when the route is planned again, steps on the way given up cost less, so the new one keeps on round what changed', () => {
+    // Over ground not yet seen, bots at a mountain's foot turned from one guessed way to another and back for minutes.
+    const { bot, legs, standAt, lookAround } = setup(w => w.fill('air', [34, -9, -1], [36, 0, 1]));
+    lookAround();
+    bot.pathfinder.setGoal(near(50, 1, 0));
+    const route = planRoute(bot, bot.pathfinder.movements, near(50, 1, 0));
+    bot.emit('path_update', route);
+    const cost = () => movesFrom(bot.pathfinder.movements, 39, 1, 0)['40,1,0'].cost;
+    const offTheWay = () => movesFrom(bot.pathfinder.movements, 39, 1, 5)['40,1,5'].cost;
+    const before = cost();
+    assert.equal(offTheWay(), before);
+    // At the pit's edge it sees the pit: the route is planned again.
+    route.path.splice(0, 32);
+    standAt(32.5, 1, 0.5);
+    lookAround();
+    legs.check();
+    assert.equal(legs.replans, 1);
+    assert.ok(cost() < before, `a step on the far side of the pit, on the way it was going, costs less (${before} -> ${cost()})`);
+    assert.equal(offTheWay(), before, 'a step off it does not');
+    // A new goal is a new way.
+    bot.pathfinder.setGoal(near(60, 1, 0));
+    assert.equal(cost(), before, 'with a new goal, nothing is kept');
+});
+
 test('the route is planned again when the way ahead turns out not to be as believed', () => {
     const { bot, legs, now, standAt, lookAround } = setup(w => w.fill('air', [34, -9, -1], [36, 0, 1]));
     lookAround();

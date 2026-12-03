@@ -65,6 +65,10 @@ const COST_SLACK = 0.5;
 const DROP_PRICE = 8;
 // Each dark step costs this much on top of the step: a lit way up to about twice as long is taken instead.
 const DARK_PRICE = 1.5;
+// A step on the way the bot was going, when the route is planned again for something it has just seen, costs
+// this much of what it would: the new route goes round what changed and on the same way, unless another is
+// clearly better.
+const WAY_KEPT = 0.75;
 // Powder snow holds nobody up: a player who walks onto it sinks in, wades through it slowly and starts to freeze.
 // Neither the pathfinder nor the bot's physics knows it, and both take it for air. So a step into it digs it
 // out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
@@ -1178,6 +1182,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             }
             if (dark) move.cost += DARK_PRICE;
             if (deadEnds.length && inDeadEnd(move.x, move.y, move.z)) move.cost += DEAD_END_PRICE;
+            if (keptWay?.has(`${move.x},${move.y},${move.z}`)) move.cost *= WAY_KEPT;
         }
         return neighbors;
     }
@@ -1231,6 +1236,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // ---- Watching the way ahead ----
 
     let route = null;               // the list of steps the pathfinder is walking; it drops each one as it is passed
+    // The cells of the route given up at the last plan asked for, as "x,y,z". Over ground not yet seen every route
+    // is a guess, and a look at a few more cells can make another guess the cheapest: at the foot of a mountain,
+    // bots set off up a passage under an overhang, turned for the face, then for a slope behind them, then back,
+    // each plan a little cheaper than the last, and went to and fro for minutes, once long enough to take the
+    // passage's mouth for a dead end. A player who finds the way ahead not quite as they thought goes round
+    // what is in the way and keeps on, and turns back only for a way that is clearly better. So steps on the way
+    // given up cost less (WAY_KEPT). Kept until the next plan asked for, and dropped with a new goal, or when the
+    // way led into a dead end. Never expired on time: a step planned on it would then look dearer, and be
+    // planned again.
+    let keptWay = null;
     let lastForced = -Infinity;
     let replans = 0;
     const replanWhy = {};           // how many plans were asked for, by reason: for a stalled trip's record
@@ -1349,7 +1364,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return null;
     }
-    const onGoal = () => { planView.stale = true; };
+    const onGoal = () => { planView.stale = true; keptWay = null; };
     const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute], ['goal_updated', onGoal]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);
 
@@ -1636,6 +1651,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         planView.stale = true; // as onReset does: the library tells of no reset while it has no path yet
         replans++;
         replanWhy[why] = (replanWhy[why] ?? 0) + 1;
+        if (why === 'deadEnd') keptWay = null;
+        else if (route?.length) keptWay = new Set(route.map(step => {
+            const { x, y, z } = cellOf(step);
+            return `${x},${y},${z}`;
+        }));
         route = null;
         bot.pathfinder.setMovements(bot.pathfinder.movements);
         return true;
