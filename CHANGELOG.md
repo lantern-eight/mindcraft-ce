@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play and the good-neighbor rules on, ground fair legs only guess at (behind a face the bot saw) no
+  longer counts as a block the bot knows is there. A guess of bedrock behind a room's wall outlived the room, and a
+  tree that grew there was taken for a player's build and left standing.
 - With fair play on, a bot climbing up out of a sealed cave steps out at the top of the staircase it dug. A climb
   digs a staircase now, never straight up, so the pit at the top is open on the stair's side, and the bot took it
   for no pit at all: it stood a block down in the ground, taking it for the surface.

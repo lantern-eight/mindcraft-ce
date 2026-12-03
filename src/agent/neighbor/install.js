@@ -47,8 +47,12 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
         const fp = fair();
         if (!fp) return bot.blockAt?.(new Vec3(x, y, z)) ?? null;
         if (fp.legs) {
+            // Not what fair legs only take a cell to be for planning (ground guessed to go on behind a face the
+            // bot saw, kept until the cell is seen): that is a guess, not something the bot knows is there. Ground
+            // guessed behind the wall of a room the bot had looked at stayed bedrock after the room was gone, under
+            // the leaves of a tree that grew there, and the tree, touching bedrock, was taken for someone's build.
             const block = fp.legs.believed(x, y, z);
-            return block?.unseen ? null : block;
+            return block?.unseen || block?.inferred ? null : block;
         }
         return fp.perception?.believedAt(x, y, z, SIGHT_RANGE) ?? null;
     };
