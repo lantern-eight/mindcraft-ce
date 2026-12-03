@@ -22,6 +22,16 @@ holds the fix and nothing else.
 
 | Pull request | Fix |
 |---|---|
+| [#163](https://github.com/mindcraft-ce/mindcraft-ce/pull/163) | A walk stops for a block the held tool can't harvest only when it would also take more than two seconds to break, so snow without a shovel no longer ends a walk |
+| [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
+
+### Merged, Not Yet Taken In
+
+Merged into `develop` since this fork last took it in. This fork already has each of them, so the next merge of
+`develop` brings changes it has, and their lines come out with the release that has that merge.
+
+| Pull request | Fix |
+|---|---|
 | [#116](https://github.com/mindcraft-ce/mindcraft-ce/pull/116) | Position packets stay in their own tick once the client sends `tick_end` |
 | [#147](https://github.com/mindcraft-ce/mindcraft-ce/pull/147) | `putInChest`, `takeFromChest` and `viewChest` use the nearest chest, trapped chest or barrel, not chests alone |
 | [#150](https://github.com/mindcraft-ce/mindcraft-ce/pull/150) | With native tools on, the system prompt no longer holds a second copy of the tool list, which already goes in the request's tools field: about 7,000 tokens less a call |
@@ -33,8 +43,6 @@ holds the fix and nothing else.
 | [#156](https://github.com/mindcraft-ce/mindcraft-ce/pull/156) | Collecting a crop takes only fully grown plants, and says the crop is not grown yet when nothing else is there |
 | [#157](https://github.com/mindcraft-ce/mindcraft-ce/pull/157) | Collecting walks up to a plant (it has no collision box for the line-of-sight goal), and that walk and its pickup never dig, place or leap |
 | [#159](https://github.com/mindcraft-ce/mindcraft-ce/pull/159) | Collecting sugar cane, bamboo or cactus leaves the bottom block of each plant to grow back |
-| [#163](https://github.com/mindcraft-ce/mindcraft-ce/pull/163) | A walk stops for a block the held tool can't harvest only when it would also take more than two seconds to break, so snow without a shovel no longer ends a walk |
-| [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
 
 ### Merged, With a Difference Kept
 
