@@ -14,6 +14,7 @@ import { tripsOf, pathOf, positionAt, timeSpent, along, groupTrips, chooseGroupi
 import { shadeLand, groundAlong } from './helpers/route_map/terrain.js';
 import { routeMap, profile, heat, difference, timeline, closeUp } from './helpers/route_map/draw.js';
 import { viewerPage } from './helpers/route_map/viewer.js';
+import { blockColour } from './helpers/route_map/theme.js';
 
 /** Packs 256 heights the way a saved chunk does: 9 bits each, 7 to a long, as [high, low] halves. */
 function pack(heights, minY = -64) {
@@ -165,9 +166,24 @@ test('every picture draws from a small land and a trip', async () => {
     assert.ok(difference({ land, box, route, now: groups[0], before: groups[1], title: 'Dry' }).width > 0);
     assert.ok(timeline({ groups, title: 'All' }).height > 0);
     const stall = trips[0].events.find(e => e.kind === 'stall');
-    assert.ok((await closeUp({ land, event: stall, trip: trips[0], others: [trips[1]], title: 'stall' })).width > 0);
+    const plain = await closeUp({ land, event: stall, trip: trips[0], others: [trips[1]], title: 'stall' });
+    assert.ok(plain.width > 0);
+    // A replay's snapshot of the blocks round the bot, near the stall's time, goes beside it.
+    const [replayed] = tripsOf({ trips: [headToHeadTrip({ snapshots: [{ t: 12, at: [20.5, 64, 0.5], feet: [20, 64, 0], yaw: 0, why: 'stuck',
+        palette: ['stone', 'water', 'short_grass'], cells: [[0, -1, 0, 0], [1, -1, 0, 0], [0, 0, 1, 1], [-1, 0, 0, 2]] }],
+        plans: [{ t: 9, path: [[20, 64, 0], [21, 65, 0]] }] })] }, 'replay');
+    assert.ok(replayed.events.some(e => e.kind === 'snapshot'));
+    const withBlocks = await closeUp({ land, event: replayed.events.find(e => e.kind === 'stall'), trip: replayed, title: 'stall' });
+    assert.ok(withBlocks.height >= plain.height);
     // As SVG too.
     assert.match(routeMap({ land, box, route, groups, title: 'Dry', svg: true }).toBuffer().toString().slice(0, 200), /<svg/);
+});
+
+test('snapshot blocks are coloured by kind, and plants left out', () => {
+    assert.equal(blockColour('sandstone'), blockColour('sand'), 'sandstone is sand-coloured, not stone');
+    assert.notEqual(blockColour('deepslate'), blockColour('stone'));
+    assert.equal(blockColour('short_grass'), null);
+    assert.ok(blockColour('grass_block'));
 });
 
 test('the route page carries its data so nothing in it can end its script', async () => {

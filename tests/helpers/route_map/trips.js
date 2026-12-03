@@ -63,7 +63,8 @@ export function positionAt(points, t) {
 
 /**
  * What happened on a trip, each with a place: stalls, dithers (moving without getting nearer), long falls,
- * deaths, refused blocks, where stretching toward the goal ended, the replay's photos, and where a trip that
+ * deaths, refused blocks, where stretching toward the goal ended, the replay's snapshots of the blocks round the
+ * bot, and where a trip that
  * didn't arrive ended. `rank` orders them for close-ups, worst first.
  */
 export function eventsOf(trip) {
@@ -93,7 +94,9 @@ export function eventsOf(trip) {
     }
     for (const fail of trip.placeFails ?? []) add('refused', 5, fail.t, point(fail.cell), { kind: fail.kind, against: fail.against, error: fail.error });
     for (const end of trip.stretchEnds ?? []) add('stretch', 6, end.t, at(end.t), { why: end.why, left: end.left, walked: end.walked });
-    for (const photo of trip.photos ?? []) add('photo', 7, photo.t, point(photo.at), { why: photo.why, file: photo.file });
+    for (const shot of trip.snapshots ?? []) {
+        add('snapshot', 7, shot.t, point(shot.at), { why: shot.why, yaw: shot.yaw, feet: shot.feet, palette: shot.palette, cells: shot.cells });
+    }
     return events;
 }
 
@@ -191,4 +194,16 @@ export function smooth(values, width, height, radius = 2) {
 /** A trip's name for keys and lists: route, leg, run, and its set. */
 export function tripName(trip) {
     return `${trip.route} ${trip.leg} #${trip.run ?? '?'} ${trip.edition}${trip.contender && trip.contender !== 'ours' ? ` ${trip.contender}` : ''}${trip.machine ? ` (${trip.machine})` : ''}`;
+}
+
+/** The snapshot nearest an event's time, within ten seconds, from the same trip: what was round the bot then. */
+export function snapshotNear(trip, event) {
+    if (event.kind === 'snapshot') return event;
+    return trip.events.filter(e => e.kind === 'snapshot' && Math.abs((e.t ?? 0) - (event.t ?? 0)) <= 10)
+        .sort((a, b) => Math.abs(a.t - event.t) - Math.abs(b.t - event.t))[0] ?? null;
+}
+
+/** The route planned last before a time, from a replay's plans: [[x, y, z]...], or []. */
+export function planAt(trip, t) {
+    return (trip.plans ?? []).filter(plan => plan.t <= (t ?? 0)).at(-1)?.path ?? [];
 }

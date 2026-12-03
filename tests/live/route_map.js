@@ -16,8 +16,9 @@
 //   diff       with --compare: where this round spent more (red) or less (blue) time than the other
 //   timeline   one picture for all routes: every trip as a bar over its time (speed, modes, stalls, falls)
 //   closeups   the worst events of each route (deaths first, then trips that ended short, then the longest
-//              stalls, falls, dithers), a few blocks round each, with the planned route and what fair legs
-//              believed wrong there (--closeups= how many a route, 6 by default)
+//              stalls, falls, dithers, and a replay's snapshots), a few blocks round each, with the planned route
+//              and what fair legs believed wrong there, and a replay's snapshot of the blocks round the bot in 3D
+//              (--closeups= how many a route, 6 by default)
 //   html       a page for each route to look round in: pan and zoom, trips on and off, a time slider that
 //              moves every bot at once, the record behind each marker, and the land in 3D
 // The trips are put in sets, each its own colour: by round when several are given, else by contender, else
@@ -100,8 +101,11 @@ for (const route of routes) {
         if (now && then) await write(`${route.name}-diff.png`, difference({ land, box, route, now, before: then, title: `${route.label}: where the time went, against ${then.key}`, svg, scale }));
     }
     if (kinds.includes('closeups')) {
-        const events = routeTrips.flatMap(trip => trip.events.filter(e => ['death', 'short', 'stall', 'fall', 'dither'].includes(e.kind)).map(event => ({ event, trip })))
-            .sort((a, b) => a.event.rank - b.event.rank);
+        const events = routeTrips.flatMap(trip => trip.events.filter(e => ['death', 'short', 'stall', 'fall', 'dither', 'snapshot'].includes(e.kind)).map(event => ({ event, trip })))
+            .sort((a, b) => a.event.rank - b.event.rank)
+            // A snapshot already shown beside a worse event of its trip (within ten seconds) gets no close-up of its own.
+            .filter(({ event, trip }, i, all) => event.kind !== 'snapshot'
+                || !all.slice(0, i).some(other => other.trip === trip && other.event.kind !== 'snapshot' && Math.abs((other.event.t ?? 0) - (event.t ?? 0)) <= 10));
         for (const [i, { event, trip }] of events.slice(0, closeupCount).entries()) {
             const title = `${route.label}: ${event.kind} · ${tripName(trip)}`;
             const canvas = await closeUp({ land, event, trip, others: routeTrips.filter(other => other !== trip), title, svg });

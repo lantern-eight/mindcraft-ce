@@ -82,13 +82,13 @@
     const KINDS = {
         stall: ['stall (stood still 30 s+)', C.STATUS.warning], dither: ['dither (moved, got no nearer)', C.STATUS.warning],
         fall: ['long fall (5 blocks+)', C.STATUS.serious], death: ['death', C.STATUS.critical], short: ['ended short', C.TEXT],
-        refused: ['block refused', C.STATUS.serious], stretch: ['stretch toward the goal ended', C.TEXT_DIM], photo: ['photo', C.TEXT],
+        refused: ['block refused', C.STATUS.serious], stretch: ['stretch toward the goal ended', C.TEXT_DIM], snapshot: ['blocks round the bot kept (replay): click for them in 3D', C.TEXT],
     };
     function marker(g, kind, x, y) {
         const colour = KINDS[kind][1];
         g.lineWidth = 2;
         g.beginPath();
-        if (kind === 'stall' || kind === 'photo') { g.arc(x, y, 5, 0, Math.PI * 2); }
+        if (kind === 'stall' || kind === 'snapshot') { g.arc(x, y, 5, 0, Math.PI * 2); }
         else if (kind === 'dither') { g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.closePath(); }
         else if (kind === 'fall') { g.moveTo(x, y + 6); g.lineTo(x - 6, y - 5); g.lineTo(x + 6, y - 5); g.closePath(); }
         else if (kind === 'short') { g.rect(x - 5, y - 5, 10, 10); }
@@ -242,15 +242,65 @@
         if (found.event) {
             const ev = found.event;
             html += `<p><b>${KINDS[ev.kind][0]}</b> at ${ev.t ?? '?'} s</p>`;
-            if (ev.photo) html += `<img src="${ev.photo}" alt="what the bot saw">`;
+            // The blocks round the bot then, if a replay kept them at this moment or within ten seconds of it.
+            const shot = ev.snapshot ? ev : trip.events.filter(e => e.snapshot && Math.abs((e.t ?? 0) - (ev.t ?? 0)) <= 10)
+                .sort((a, b) => Math.abs(a.t - ev.t) - Math.abs(b.t - ev.t))[0];
+            if (shot) html += `<div id="snapshot" style="height:280px;border-radius:4px;overflow:hidden"></div><p class="note">The blocks round the bot at ${shot.t} s (drag to turn): the bot in its colour, white the route planned then.</p>`;
             html += `<pre></pre>`;
             details.innerHTML = html;
             details.querySelector('pre').textContent = JSON.stringify(ev.detail, null, 1);
+            if (shot) showSnapshot(document.getElementById('snapshot'), shot.snapshot, colourOf(trip));
             setTime(ev.t ?? state.time);
         } else {
             details.innerHTML = html;
             setTime(found.point[0]);
         }
+    }
+
+    // ---- A replay's snapshot of the blocks round the bot, in 3D, in the details box ----
+    let snapshotView = null;
+    function showSnapshot(holder, shot, colour) {
+        if (snapshotView) { snapshotView.stop = true; snapshotView.renderer.dispose(); }
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio || 1);
+        const r = holder.getBoundingClientRect();
+        renderer.setSize(r.width, r.height);
+        holder.appendChild(renderer.domElement);
+        const scene = new THREE.Scene(); scene.background = new THREE.Color(C.PANEL);
+        const camera = new THREE.PerspectiveCamera(45, r.width / r.height, 0.1, 500);
+        camera.position.set(14, 14, 14);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(-1, 3, 2); scene.add(sun);
+        // Each kind of block as one set of cubes; water and lava see-through; plants left out (no colour).
+        const byKind = new Map();
+        for (const [x, y, z, i] of shot.cells) {
+            if (!shot.colours[i]) continue;
+            if (!byKind.has(i)) byKind.set(i, []);
+            byKind.get(i).push([x, y, z]);
+        }
+        const cube = new THREE.BoxGeometry(1, 1, 1), place = new THREE.Object3D();
+        for (const [i, cells] of byKind) {
+            const wet = /water|lava/.test(shot.names[i]);
+            const material = new THREE.MeshLambertMaterial({ color: shot.colours[i], transparent: wet, opacity: wet ? 0.4 : 1, depthWrite: !wet });
+            const mesh = new THREE.InstancedMesh(cube, material, cells.length);
+            cells.forEach(([x, y, z], k) => { place.position.set(x + 0.5, y + 0.5, z + 0.5); place.updateMatrix(); mesh.setMatrixAt(k, place.matrix); });
+            scene.add(mesh);
+        }
+        const bot = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 0.6), new THREE.MeshBasicMaterial({ color: colour }));
+        bot.position.set(0.5, 0.9, 0.5); scene.add(bot);
+        const yaw = shot.yaw ?? 0;
+        scene.add(new THREE.ArrowHelper(new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), new THREE.Vector3(0.5, 1.9, 0.5), 2, 0xffffff));
+        const [fx, fy, fz] = shot.feet;
+        const steps = (shot.plan ?? []).map(([x, y, z]) => new THREE.Vector3(x - fx + 0.5, y - fy + 0.1, z - fz + 0.5))
+            .filter(v => Math.abs(v.x) < 9 && Math.abs(v.z) < 9 && v.y > -5 && v.y < 6);
+        if (steps.length > 1) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(steps), new THREE.LineBasicMaterial({ color: 0xffffff })));
+        for (const v of steps) { const dot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.position.copy(v); scene.add(dot); }
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.target.set(0.5, 1, 0.5); controls.update();
+        snapshotView = { renderer, stop: false };
+        const view = snapshotView;
+        const loop = () => { if (view.stop) return; renderer.render(scene, camera); requestAnimationFrame(loop); };
+        loop();
     }
 
     // ---- The 3D view ----

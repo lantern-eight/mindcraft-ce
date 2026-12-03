@@ -39,3 +39,22 @@ export function along(colours, value) {
     const a = rgb(colours[i]), b = rgb(colours[i + 1]);
     return a.map((c, k) => Math.round(c + (b[k] - c) * f));
 }
+
+// Block colours for the replay's snapshots of the blocks round the bot: roughly each block's own colour, so a
+// reader knows stone from dirt from water at a glance. Plants and other blocks the bot walks through are left
+// out of the pictures (`null`): what matters is what it was up against.
+const BLOCKS = [
+    [/^(short_grass|tall_grass|grass|fern|large_fern|dead_bush|.*_flower|dandelion|poppy|.*tulip|azure_bluet|oxeye_daisy|cornflower|allium|blue_orchid|lily_of_the_valley|.*_sapling|seagrass|tall_seagrass|kelp|kelp_plant|vine|.*_vines(_plant)?|sugar_cane|sweet_berry_bush|snow|torch|.*_carpet|bush|firefly_bush|leaf_litter|.*_petals|short_dry_grass|tall_dry_grass)$/, null],
+    [/water|bubble_column/, '#3f76e4'], [/lava|magma/, '#d4600f'], [/leaves/, '#3e7a2e'],
+    [/grass_block|moss/, '#5d9b3a'], [/podzol|mycelium/, '#6b5a3a'],
+    [/dirt|farmland|mud|path|rooted/, '#8b5a2b'], [/deepslate|tuff|basalt|blackstone/, '#4f4f57'],
+    [/sand/, '#dbcf8e'], [/stone|andesite|diorite|granite|cobble|ore|calcite/, '#828282'], [/gravel/, '#8a8580'],
+    [/snow|powder/, '#eef3f7'], [/ice/, '#9ab8e8'], [/log|wood|stem|hyphae/, '#6b4f2a'], [/planks|bookshelf|crafting/, '#a8874e'],
+    [/clay/, '#9fa4b0'], [/terracotta/, '#a0643f'], [/glass/, '#cfe8f0'], [/bedrock/, '#333333'],
+];
+
+/** A block's colour in a snapshot, or null for one left out (plants, snow layers, torches...). */
+export function blockColour(name) {
+    for (const [pattern, colour] of BLOCKS) if (pattern.test(name)) return colour;
+    return '#a0a0a0';
+}

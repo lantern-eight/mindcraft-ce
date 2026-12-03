@@ -2,22 +2,20 @@
 // A page to look round one route in: a single HTML file with everything inside it (the land as a picture and
 // as heights, the trips, three.js for the 3D view), so it opens from disk in any browser and can be passed
 // on as it is. What the page does is in viewer_client.js, which goes in as it is; this file gathers the data.
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { landCanvas } from './draw.js';
 import { NO_DATA } from './land.js';
-import { SERIES, MAX_SERIES, STATUS, SURFACE, PANEL, GRID, TEXT, TEXT_DIM } from './theme.js';
-import { tripName } from './trips.js';
+import { SERIES, MAX_SERIES, STATUS, SURFACE, PANEL, GRID, TEXT, TEXT_DIM, blockColour } from './theme.js';
+import { tripName, planAt } from './trips.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
 /** Most points the 3D land is made of: more is slow to turn in a browser. */
 const MOST_POINTS = 160000;
-/** Most bytes of photos put in a page; past it, photos are named but not shown. */
-const MOST_PHOTO_BYTES = 8 * 1024 * 1024;
 
 /** The heights the 3D land is made of: the water's top where there is water, else the ground, every `step` blocks. */
 function heightsFor3d(land) {
@@ -37,7 +35,7 @@ function heightsFor3d(land) {
 
 /** An event's record, trimmed to what a reader looks at, for the page's details box. */
 function detailOf(event) {
-    const { way, ...rest } = event.detail ?? {};
+    const { way, palette, cells, ...rest } = event.detail ?? {};
     const json = JSON.stringify(rest);
     return json.length > 4000 ? `${json.slice(0, 4000)}…` : rest;
 }
@@ -47,21 +45,15 @@ function detailOf(event) {
  * @returns {Promise<string>} the HTML
  */
 export async function viewerPage({ land, box, route, groups, title, note = '' }) {
-    let photoBytes = 0;
-    const photoOf = file => {
-        if (!file || !existsSync(file)) return null;
-        const bytes = readFileSync(file);
-        if (photoBytes + bytes.length > MOST_PHOTO_BYTES) return null;
-        photoBytes += bytes.length;
-        return `data:image/jpeg;base64,${bytes.toString('base64')}`;
-    };
     const sets = groups.map((group, i) => ({ key: group.key, colour: SERIES[i % MAX_SERIES], count: group.trips.length }));
     const trips = groups.flatMap((group, i) => group.trips.map(trip => ({
         id: trip.id, name: tripName(trip), set: i, leg: trip.leg, arrived: Boolean(trip.arrived), seconds: trip.seconds ?? trip.path.at(-1).t,
         left: trip.left ?? null, walked: trip.walked ?? null, climb: trip.climb ?? null, deaths: trip.deaths ?? 0, dug: trip.dug ?? null,
         path: trip.path.map(p => [p.t, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10, p.doing || '']),
         events: trip.events.map(event => ({ kind: event.kind, t: event.t, x: event.x, y: event.y ?? null, z: event.z, detail: detailOf(event),
-            photo: event.kind === 'photo' ? photoOf(event.detail.file) : null,
+            // A replay's snapshot of the blocks round the bot, with each block's colour, for the page's 3D look at it.
+            snapshot: event.kind === 'snapshot' ? { colours: event.detail.palette.map(blockColour), names: event.detail.palette,
+                cells: event.detail.cells, feet: event.detail.feet, yaw: event.detail.yaw, plan: planAt(trip, event.t) } : null,
             box: event.kind === 'dither' ? event.detail.box ?? null : null, from: event.kind === 'fall' ? event.detail.from ?? null : null })),
     })));
     const data = {

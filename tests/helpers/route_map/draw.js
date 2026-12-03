@@ -9,10 +9,10 @@
 //   difference   where time went more or less than in another round
 //   timeline     every trip as a bar over its time: how fast it went, and when it stalled, fell or died
 //   closeUp      one event, a few blocks round it, with the route it was planned and what it believed
-import { createCanvas, loadImage } from 'canvas';
-import { SURFACE, PANEL, GRID, TEXT, TEXT_DIM, SERIES, MAX_SERIES, STATUS, SEQUENTIAL, DIVERGING, along as colourAlong } from './theme.js';
+import { createCanvas } from 'canvas';
+import { SURFACE, PANEL, GRID, TEXT, TEXT_DIM, SERIES, MAX_SERIES, STATUS, SEQUENTIAL, DIVERGING, along as colourAlong, blockColour, rgb } from './theme.js';
 import { shadeLand, groundAlong, cropLand } from './terrain.js';
-import { along, timeSpent, smooth, tripName } from './trips.js';
+import { along, timeSpent, smooth, tripName, snapshotNear, planAt } from './trips.js';
 
 const FONT = 'sans-serif';
 const TITLE = 40, KEY_ROW = 22;
@@ -68,9 +68,9 @@ const MARKERS = {
     short: { label: 'ended short of the target', draw: (g, x, y) => { square(g, x, y, 5, TEXT); } },
     refused: { label: 'block refused', draw: (g, x, y) => { plus(g, x, y, 4, STATUS.serious); } },
     stretch: { label: 'stretch toward the goal ended', draw: (g, x, y) => { tick(g, x, y, 4, TEXT_DIM); } },
-    photo: { label: 'photo', draw: (g, x, y) => { ring(g, x, y, 4, TEXT, true); } },
+    snapshot: { label: 'blocks round the bot kept (replay)', draw: (g, x, y) => { ring(g, x, y, 4, TEXT, true); } },
 };
-const ON_MAPS = ['stall', 'dither', 'fall', 'death', 'short', 'photo'];
+const ON_MAPS = ['stall', 'dither', 'fall', 'death', 'short', 'snapshot'];
 
 function halo(g, path, width) { g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = width + 2; path(); g.stroke(); }
 function ring(g, x, y, r, colour, hollow = false) {
@@ -463,6 +463,64 @@ export function timeline({ groups, title, svg = false }) {
     return canvas;
 }
 
+/**
+ * A replay's snapshot of the blocks round the bot, drawn as cubes seen from above the south-east, with the
+ * corner nearest the eye cut away down to the bot's feet so the bot shows inside, the bot itself as a column in
+ * the trip's colour with an arrow the way it faced, and the route planned then as white dots.
+ */
+export function snapshotCanvas(shot, plan, width) {
+    const d = shot.detail ?? shot, palette = d.palette.map(blockColour);
+    const a = Math.max(6, Math.floor(width / 36)), height = Math.round(a * 26);
+    const canvas = createCanvas(width, height), g = canvas.getContext('2d');
+    g.fillStyle = PANEL; g.fillRect(0, 0, width, height);
+    const ox = width / 2, oy = height * 0.52;
+    const P = (x, y, z) => [ox + (x - z) * a, oy + (x + z) * a / 2 - y * a];
+    const solid = new Set();
+    for (const [x, y, z, i] of d.cells) if (palette[i] && !/water|lava/.test(d.palette[i])) solid.add(`${x},${y},${z}`);
+    // The corner toward the eye, at and above the feet, is cut away.
+    const cut = (x, y, z) => x >= 1 && z >= 1 && y >= 0;
+    const cells = d.cells.filter(([x, y, z, i]) => palette[i] && !cut(x, y, z)).sort((p, q) => (p[0] + p[2]) - (q[0] + q[2]) || p[1] - q[1]);
+    const face = (points, colour, shade, alpha = 1) => {
+        const [r, gg, b] = rgb(colour);
+        g.beginPath(); points.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+        g.fillStyle = `rgba(${Math.round(r * shade)},${Math.round(gg * shade)},${Math.round(b * shade)},${alpha})`; g.fill();
+        g.strokeStyle = `rgba(0,0,0,${0.25 * alpha})`; g.lineWidth = 0.6; g.stroke();
+    };
+    const drawBot = () => {
+        // A column two blocks high where the feet were, and the way it faced (yaw 0 faces north, -z).
+        const colour = SERIES[0];
+        for (const y of [0, 1]) {
+            face([P(0, y + 1, 0), P(1, y + 1, 0), P(1, y + 1, 1), P(0, y + 1, 1)], colour, 1.1);
+            face([P(1, y + 1, 0), P(1, y + 1, 1), P(1, y, 1), P(1, y, 0)], colour, 0.8);
+            face([P(0, y + 1, 1), P(1, y + 1, 1), P(1, y, 1), P(0, y, 1)], colour, 0.65);
+        }
+        const yaw = d.yaw ?? 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        const [sx, sy] = P(0.5, 2.05, 0.5), [ex, ey] = P(0.5 + fx * 2, 2.05, 0.5 + fz * 2);
+        g.strokeStyle = TEXT; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+        g.beginPath(); g.arc(ex, ey, 3, 0, Math.PI * 2); g.fillStyle = TEXT; g.fill();
+    };
+    let botDrawn = false;
+    for (const [x, y, z, i] of cells) {
+        // The bot goes in among the blocks where it stands, so blocks in front of it cover it.
+        if (!botDrawn && (x + z > 0 || (x + z === 0 && y >= 0))) { drawBot(); botDrawn = true; }
+        const colour = palette[i], wet = /water|lava/.test(d.palette[i]), alpha = wet ? 0.45 : 1;
+        if (!solid.has(`${x},${y + 1},${z}`)) face([P(x, y + 1, z), P(x + 1, y + 1, z), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)], colour, 1.05, alpha);
+        if (!solid.has(`${x + 1},${y},${z}`) || cut(x + 1, y, z)) face([P(x + 1, y + 1, z), P(x + 1, y + 1, z + 1), P(x + 1, y, z + 1), P(x + 1, y, z)], colour, 0.78, alpha);
+        if (!solid.has(`${x},${y},${z + 1}`) || cut(x, y, z + 1)) face([P(x, y + 1, z + 1), P(x + 1, y + 1, z + 1), P(x + 1, y, z + 1), P(x, y, z + 1)], colour, 0.62, alpha);
+    }
+    if (!botDrawn) drawBot();
+    // The route planned then, as dots where the feet would go, inside the snapshot's box.
+    const [fx0, fy0, fz0] = d.feet;
+    for (const [x, y, z] of plan) {
+        const dx = x - fx0, dy = y - fy0, dz = z - fz0;
+        if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || dy < -4 || dy > 5) continue;
+        const [px, py] = P(dx + 0.5, dy + 0.1, dz + 0.5);
+        g.beginPath(); g.arc(px, py, 2.6, 0, Math.PI * 2); g.fillStyle = TEXT; g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 1; g.stroke();
+    }
+    return canvas;
+}
+
 /** Words about an event, for the side of its close-up. */
 function eventWords(event, trip) {
     const d = event.detail, lines = [`${tripName(trip)}`, `${event.kind} at ${event.t ?? '?'} s, at ${[event.x, event.y, event.z].map(v => Math.round(v * 10) / 10).join(', ')}`];
@@ -480,8 +538,10 @@ function eventWords(event, trip) {
         add('message', d.said); add('fell', d.fell); add('doing', d.doing);
     } else if (event.kind === 'short') {
         add('blocks short', d.left); add('after', `${d.seconds} s`); add('last results', d.texts?.slice(-2).join(' | '));
+    } else if (event.kind === 'snapshot') {
+        add('kept because', d.why); add('blocks kept', d.cells?.length);
     } else {
-        for (const [name, value] of Object.entries(d)) if (name !== 'file') add(name, value);
+        for (const [name, value] of Object.entries(d)) add(name, value);
     }
     return lines;
 }
@@ -489,18 +549,17 @@ function eventWords(event, trip) {
 /**
  * One event, close: the trip's way through the few blocks round it (with its time every so often), the other
  * trips' ways faint, the route the pathfinder had planned (dotted), the cells round the bot that fair legs
- * believed wrong (from a stall's record), and the words of the record beside it. A replay's photo near the
- * time goes beside it too.
+ * believed wrong (from a stall's record), and the words of the record beside it. A replay's snapshot of the
+ * blocks round the bot near the time goes beside it too, drawn in 3D.
  */
 export async function closeUp({ land, event, trip, others = [], title, radius = 28, svg = false }) {
     const s = 10, box = { x0: Math.floor(event.x) - radius, z0: Math.floor(event.z) - radius, x1: Math.floor(event.x) + radius, z1: Math.floor(event.z) + radius };
     const part = cropLand(land, box);
     const mapW = part.width * s, side = 420;
-    const photo = (trip.photos ?? []).filter(p => p.file && Math.abs(p.t - (event.t ?? 0)) <= 10).sort((a, b) => Math.abs(a.t - event.t) - Math.abs(b.t - event.t))[0];
-    let image = null;
-    if (photo) { try { image = await loadImage(photo.file); } catch { /* the photo is gone: the close-up stands without it */ } }
-    // The side's height: its words a line each (long ones wrap), the key, and the photo.
-    const sideH = eventWords(event, trip).reduce((n, line) => n + Math.ceil(line.length / 58), 0) * 17 + 80 + (image ? (side - 8) * image.height / image.width + 30 : 0);
+    const shot = snapshotNear(trip, event);
+    const blocks = shot ? snapshotCanvas(shot, planAt(trip, shot.t), side - 8) : null;
+    // The side's height: its words a line each (long ones wrap), the key, and the snapshot.
+    const sideH = eventWords(event, trip).reduce((n, line) => n + Math.ceil(line.length / 58), 0) * 17 + 80 + (blocks ? blocks.height + 50 : 0);
     const canvas = makeCanvas(mapW + side + 48, TITLE + 20 + Math.max(mapW, sideH) + 16, svg);
     const g = canvas.getContext('2d');
     g.fillStyle = SURFACE; g.fillRect(0, 0, canvas.width, canvas.height);
@@ -529,16 +588,20 @@ export async function closeUp({ land, event, trip, others = [], title, radius = 
         lastLabel = p.t;
     }
     // The planned route: a stall's or fall's own, a death's, or a replay's last plan before the event.
-    const plan = event.detail.route?.length ? event.detail.route : event.detail.planned?.length ? event.detail.planned
-        : (trip.plans ?? []).filter(p => p.t <= (event.t ?? 0)).at(-1)?.path ?? [];
+    const plan = event.detail.route?.length ? event.detail.route : event.detail.planned?.length ? event.detail.planned : planAt(trip, event.t);
     if (plan.length) {
         g.setLineDash([3, 4]); g.strokeStyle = TEXT; g.lineWidth = 2; g.beginPath();
         plan.forEach(([x, , z], i) => { const [px, py] = centre(x, z); if (i) g.lineTo(px, py); else g.moveTo(px, py); });
         g.stroke(); g.setLineDash([]);
+        // Dots on its first steps, and their heights only where the height changes, so the numbers don't pile up.
+        let said = null;
         for (const [x, y, z] of plan.slice(0, 12)) {
             const [px, py] = centre(x, z);
             g.beginPath(); g.arc(px, py, 2.5, 0, Math.PI * 2); g.fillStyle = TEXT; g.fill();
+            if (said && said.y === y) continue;
+            if (said && Math.hypot(px - said.px, py - said.py) < 14) continue;
             text(g, String(y), px + 4, py + 10, { size: 9, colour: TEXT });
+            said = { y, px, py };
         }
     }
     // What fair legs believed wrong round the bot, at the height it walks: unseen, guessed, or seen as something else.
@@ -557,7 +620,7 @@ export async function closeUp({ land, event, trip, others = [], title, radius = 
     }
     drawEvents(g, [{ ...trip, events: trip.events.filter(e => Math.abs(e.x - event.x) <= radius && Math.abs(e.z - event.z) <= radius) }], centre, Object.keys(MARKERS));
     g.restore();
-    // Beside it: the record's words, a key, and a photo if a replay took one near the time.
+    // Beside it: the record's words, a key, and the blocks round the bot if a replay kept them near the time.
     let y = top + 6;
     for (const line of eventWords(event, trip)) for (const piece of wrap(g, line, side - 8, 12)) { text(g, piece, mapW + 40, y + 10); y += 17; }
     y += 10;
@@ -565,10 +628,12 @@ export async function closeUp({ land, event, trip, others = [], title, radius = 
         ['believed wrong / guessed / never seen', () => { [STATUS.critical, STATUS.warning, TEXT_DIM].forEach((c, i) => { g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(mapW + 40 + i * 9, y - 9, 7, 7); }); }],
         ['this trip, time every 20 s; others faint', () => { g.fillStyle = SERIES[0]; g.fillRect(mapW + 40, y - 6, 22, 3); }]];
     for (const [words, mark] of key) { mark(); text(g, words, mapW + 70, y, { size: 11, colour: TEXT_DIM }); y += 18; }
-    if (image) {
-        const w = side - 8, h = w * image.height / image.width;
-        y += 6; g.drawImage(image, mapW + 40, y, w, h);
-        text(g, `what the bot saw at ${photo.t} s (${photo.why})`, mapW + 40, y + h + 14, { size: 11, colour: TEXT_DIM });
+    if (blocks) {
+        y += 6; g.drawImage(blocks, mapW + 40, y);
+        const caption = `the blocks round the bot at ${shot.t} s (${shot.detail?.why ?? shot.why}), seen from the south-east, the near corner cut away; `
+            + 'the bot in its colour, an arrow the way it faced, white dots the route planned then';
+        let line = y + blocks.height + 14;
+        for (const piece of wrap(g, caption, side - 8, 11)) { text(g, piece, mapW + 40, line, { size: 11, colour: TEXT_DIM }); line += 14; }
     }
     return canvas;
 }

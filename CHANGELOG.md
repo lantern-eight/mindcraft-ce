@@ -18,6 +18,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   look round a route in, with the trips played back over time and the land in 3D. The land is read from the
   kept world, and land a route runs past is made once and kept beside it. Nothing is drawn unless asked for.
 - `tests/live/fleet.js --maps` draws a round's pictures when it ends, or later for a round already run.
+- A replay of a stuck spot (`tests/live/routing_replay.js`) can save its trip and draw it like a round's, with
+  where the bot was every second and every route it planned. With `--snapshots` it also keeps the blocks round
+  the bot wherever it got stuck or gave up, drawn beside its close-ups and turnable in 3D in its page: pictures
+  of the game itself can't be taken on this game version.
 
 ### Changed
 
