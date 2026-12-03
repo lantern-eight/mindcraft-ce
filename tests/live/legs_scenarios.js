@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of fair legs against a real server (no model calls, free to run).
-//   node tests/live/legs_scenarios.js [--port=55932] [--only=7,8]
+//   node tests/live/legs_scenarios.js [--port=55932] [--only=7,8] [--story]
 // Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
@@ -43,6 +43,8 @@ const NAME = 'Strider';
 const results = [];
 // --only=7,8 runs only the scenes named (by the number their steps start with), to look into one of them.
 const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1].split(',');
+// --story prints the story of scenes 7 and 8 (what happened, second by second) even when they pass.
+const STORY = process.argv.includes('--story');
 const step = async (name, fn) => {
     if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || name.startsWith(`${n}b:`))) return;
     const started = Date.now();
@@ -461,8 +463,10 @@ try {
             story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} ${cell(0.01)}/${cell(1.6)} ground ${bot.entity.onGround} `
                 + `water ${bot.entity.isInWater} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
         }, 1000);
-        const onDig = kind => block => story.push(`${at()} ${kind} ${block?.name} ${block?.position}`);
+        const onDig = kind => block => story.push(`${at()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position}`);
         const digEvents = ['diggingCompleted', 'diggingAborted'].map(kind => [kind, onDig(kind)]);
+        let lastHealth = bot.health;
+        digEvents.push(['health', () => { if (bot.health !== lastHealth) story.push(`${at()} health ${lastHealth?.toFixed(1)} -> ${bot.health?.toFixed(1)}`); lastHealth = bot.health; }]);
         for (const [kind, fn] of digEvents) bot.on(kind, fn);
         let lastPath = '';
         const onPath = r => {
@@ -506,7 +510,7 @@ try {
             await delay(1500);
             assert.equal(rawName(14, G + 1, Z), 'gravel', 'its head is in the gravel');
             const trip = await walkAlive({ x: 24, y: G, z: Z });
-            if (trip.died || trip.left > 2) console.log(`scene 7 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            if (STORY || trip.died || trip.left > 2) console.log(`scene 7 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
             assert.equal(trip.died, false, `the bot did not die (${trip.text})`);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             const { story, ...rest } = trip;
@@ -542,7 +546,7 @@ try {
                 for (let z = Z - 3; z <= Z + 3; z++) for (const x of [10, 18]) if (rawName(x, y, z) !== 'stone') opened.push(`${x},${y},${z}`);
                 for (let x = 11; x <= 17; x++) for (const z of [Z - 4, Z + 4]) if (rawName(x, y, z) !== 'stone') opened.push(`${x},${y},${z}`);
             }
-            if (trip.died || trip.lowestAir <= 0 || trip.left > 2 || opened.length) console.log(`scene 8 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            if (STORY || trip.died || trip.lowestAir <= 0 || trip.left > 2 || opened.length) console.log(`scene 8 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
             assert.equal(trip.died, false, `the bot did not die (${trip.text})`);
             assert.ok(trip.lowestAir > 0, `it never ran out of air (lowest ${trip.lowestAir})`);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
