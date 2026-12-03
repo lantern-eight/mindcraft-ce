@@ -904,11 +904,20 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      * left alone), a step onto dark ground, a step through powder snow or into something that hurts, a step
      * beside lava, and a running jump across a gap.
      */
-    // Is a cell under water and under a roof: water at the feet and the head, and something solid over the head?
-    // A bot that swam in under the ice of a frozen lake rose against it, found no way on from there, and drowned.
+    // Is a cell under water and under a roof: water at the feet and the head, and over the head water that ends,
+    // within a breath's swim, in something solid? A bot that swam in under the ice of a frozen lake rose against
+    // it, found no way on from there, and drowned. The whole depth under the ice is under its roof: a pond floor
+    // two blocks under the ice is no nearer air than the water just beneath it. Priced only in the top layer,
+    // routes went along the floor, and a bot under a frozen pond swam about the bottom toward walls it hadn't
+    // seen, planning again as each came into view, until it ran out of air. Water deeper than a breath's swim
+    // has its top out of reach anyway, roofed or not.
     function roofedWater(movements, cell) {
-        return movements.getBlock(cell, 0, 0, 0).liquid && movements.getBlock(cell, 0, 1, 0).liquid
-            && movements.getBlock(cell, 0, 2, 0).physical;
+        if (!movements.getBlock(cell, 0, 0, 0).liquid || !movements.getBlock(cell, 0, 1, 0).liquid) return false;
+        for (let up = 2; up <= BREATH_SWIM; up++) {
+            const above = movements.getBlock(cell, 0, up, 0);
+            if (!above.liquid) return above.physical === true;
+        }
+        return false;
     }
 
     const isLava = block => !block.unseen && (edition?.javaNameOf?.(bot.registry, block.name) ?? block.name) === 'lava';

@@ -373,6 +373,21 @@ test('a cell never seen inside an iceberg is taken for more ice, and swimming un
     };
     const frozen = pond('ice'), open = pond('air');
     assert.ok(frozen['1,0,0'].cost >= open['1,0,0'].cost + 8, `under the ice ${frozen['1,0,0'].cost}, in open water ${open['1,0,0'].cost}`);
+    // Along the pond's floor too, three blocks under the ice: the whole pond is under its roof. Priced only just
+    // under the ice, routes went along the floor, and a bot under a frozen pond swam about the bottom until it ran
+    // out of air.
+    const floor = roof => {
+        const scene = setup(w => {
+            w.fill('stone', [-10, -3, -10], [10, -3, 10]);
+            w.fill('water', [-8, -2, -8], [8, 1, 8]);
+            w.fill(roof, [-8, 2, -8], [8, 2, 8]);
+        }, { position: [0.5, -2, 0.5] });
+        scene.lookAround();
+        return movesFrom(new pf.Movements(scene.bot), 0, -2, 0);
+    };
+    const frozenFloor = floor('ice'), openFloor = floor('air');
+    assert.ok(frozenFloor['1,-2,0'].cost >= openFloor['1,-2,0'].cost + 8,
+        `on the floor under the ice ${frozenFloor['1,-2,0'].cost}, under open water ${openFloor['1,-2,0'].cost}`);
 });
 
 test('a cell never seen under lake ice is taken for water, not for a floor or for the bank\'s rock', () => {
@@ -1593,4 +1608,27 @@ test('a block dug from under water costs what the dig takes there', () => {
     const dry = side(false), wet = side(true);
     assert.ok(dry?.dig === 1 && wet?.dig === 1, `both dig the ice: ${JSON.stringify({ dry, wet })}`);
     assert.ok(wet.cost > dry.cost + 10, `from the water the dig costs more: ${JSON.stringify({ dry, wet })}`);
+});
+
+test('from under a frozen pond the route breaks the ice overhead and climbs out over its edge', () => {
+    // A pond four deep in a stone basin standing on the floor, frozen over, the bot in the water under the ice and
+    // the goal on the floor beyond the basin. A player breaks the ice over their head and climbs out onto it. Routes
+    // swam along the pond's floor toward walls not yet seen, or dug out the basin's top block from the water, which
+    // takes a floating bot fourteen seconds with a stone pickaxe: bots ran out of air.
+    const G = 1;
+    const { bot, lookAround, legs } = setup(w => {
+        w.fill('stone', [10, G, -4], [18, G + 5, 4]);
+        w.fill('water', [11, G + 1, -3], [17, G + 4, 3]);
+        w.fill('ice', [11, G + 5, -3], [17, G + 5, 3]);
+    }, { position: [14.5, G + 3, 0.5] });
+    bot.entity.onGround = false;
+    lookAround();
+    legs.planning = true;
+    let route;
+    try { route = planRoute(bot, new pf.Movements(bot), near(24, G, 0), { timeoutMs: 2000 }); } finally { legs.planning = false; }
+    const out = route.path.findIndex(step => step.y > G + 5);
+    assert.ok(out >= 0 && out <= 2, `out over the ice within a step or two: ${route.cells.join(' ')}`);
+    const dug = route.path.slice(0, out + 1).flatMap(step => step.toBreak.map(b => `${b.x},${b.y},${b.z}`));
+    assert.ok(dug.length > 0 && dug.every(cell => Number(cell.split(',')[1]) === G + 5 && Number(cell.split(',')[0]) < 18),
+        `only the ice is broken on the way out, not the basin: ${dug.join(' ')}`);
 });

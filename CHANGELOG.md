@@ -80,6 +80,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a bot that had plugged a hole water broke in by could stop its whole process: the step that
   places the plug wasn't the kind of step the pathfinder measures a route with, and a block changing near the
   route threw. The step is now one.
+- With fair play on, a bot under a frozen pond swam about its floor toward walls it hadn't seen, planning again as
+  each came into view, until it ran out of air: only the water just under the ice was priced as under a roof. The
+  whole depth under a roof now is.
 - With fair play on, a bot buried in a gravel deposit suffocated there, or stood in the shaft it had dug with no
   way on: the pathfinder digs no block with sand or gravel over it, and in a deposit that is every block. Such a
   block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a
