@@ -530,11 +530,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Does daylight reach any open cell the bot has seen near its head? The cells looked at are a coarse grid
     // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
     // passes). Java's server sends the sky light of each cell, so it is any of them with sky light at all, as
-    // a player sees the light fall in. Bedrock sends no light, and Java's can come through with none for open
-    // ground, so it is also any of them with no roof the bot has seen over it, up to ROOF_REACH; leaves, glass and
-    // ice aren't a roof (LETS_DAYLIGHT). The bot's own cell is one of them, so with nothing else seen it comes to
-    // what is over its head. A wide overhang has a roof over every open cell a few blocks round, so the look
-    // reaches twelve blocks: a player under one sees the daylight at its rim.
+    // a player sees the light fall in. Bedrock sends no light, so there it is any of them with no roof the bot
+    // has seen over it, up to ROOF_REACH; leaves, glass and ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
+    // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over
+    // every open cell a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight
+    // at its rim. Java's light can read no daylight for some cells of open ground (isDark says more), but among
+    // all the cells looked at here some read it; in a cave, where none does, a roof out of sight is no daylight.
     // Only what was seen counts, asked of perception
     // itself: the believed list would keep, for each cell asked about here, what it made of it before this
     // answer was known, and unseen rock round a cave would stay open ground in it.
@@ -547,10 +548,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                     const cx = x + dx, cy = y + dy, cz = z + dz;
                     const cell = seenAt(cx, cy, cz);
                     if (!cell || cell.boundingBox === 'block') continue;
-                    // Daylight the server sends counts; none sent is taken for none only under a roof the bot has
-                    // seen, as isDark does: the sky's light can come through missing for open ground.
                     const light = edition?.lightAt(bot, new Vec3(cx, cy, cz)) ?? null;
-                    if (light?.sky > 0) return true;
+                    if (light) { if (light.sky > 0) return true; continue; }
                     if (!roofOver(cx, cy, cz)) return true;
                 }
         return false;
@@ -908,8 +907,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const feet = believed(x, y, z), ground = believed(x, y - 1, z);
         if (feet.unseen || ground.unseen) return null;
         let light = edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
-        // The sky's light as the server sent it can be missing for a stretch of open ground: on a mountain's open
-        // slopes at noon cells read no daylight at all. A step there turned dear as each came into view, the route
+        // The sky's light as the server sent it can read none for cells of open ground: on a mountain's open
+        // slopes at noon, cell after cell read no daylight, with full daylight a few blocks over them. A step there turned dear as each came into view, the route
         // was planned again for it, and the bot turned back from the way up a mountain over and over. A player
         // sees the open sky over a cell, so the sky lights a cell unless the bot has seen a roof over it, or is
         // deep in the rock; what the server sends still says how a cell under a roof is lit.
