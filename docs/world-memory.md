@@ -152,6 +152,11 @@ Nothing new to ask for. Every command and skill that walks does this by itself.
 - **Where the trail stops joining, it is followed as far as it does.** A way there that went down a cliff
   has no way back up it: the trail is followed back to the cliff's foot, when that is a fairly direct way
   to get much closer, and ordinary travel finds a way up from there.
+- **A bot off its trail heads back to it.** Short of a place it has stood at, with no part of the trail at its
+  feet that leads there (it fell down a cliff on the way out, or a stretch turned out blocked), it walks over
+  to the part that does, from up to 96 blocks away, and follows it on. Which part counts both the walk over
+  and the way on from it, and a way much longer than the straight line is left to ordinary travel. It says so:
+  "Back on a way you walked before, near ...". A spot it couldn't reach is left alone for a couple of minutes.
 - **Ordinary travel finishes the trip.** Where the trail stops short of the target, the rest is planned
   as before. Where the bot knows no way, nothing changes. Ordinary travel plans over the blocks the bot
   remembers too, so a wall it has seen is walked round even where it has never walked.
@@ -168,7 +173,11 @@ Nothing new to ask for. Every command and skill that walks does this by itself.
   it knows, and **the rest of the trip digs nothing**, ordinary travel included, so it can't tunnel round
   the wall into what was built. If no walk is left, the trip stops there and says so: ask whoever built
   it, or go another way. With good-neighbor rules off, every blocker is handled as natural ground.
-- **A blocked stretch is avoided** for a day, or until the bot walks it again.
+- **A stretch that won't plan is checked again before it is called blocked.** The first check is quick; one
+  that fails is asked once more with time to think. Past a blocker that may dig, the bot also tries the spots
+  a little further along, as a player digs round a plugged stair and joins it lower down.
+- **A blocked stretch is avoided** for a day, or until the bot walks it again, when the bot remembers what
+  blocks it; for ten minutes when it doesn't, since nothing known stands there.
 
 When the trail is used:
 

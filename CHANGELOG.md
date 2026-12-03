@@ -57,6 +57,16 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With world memory on, a bot that has lost the way it remembers heads back to it. Off the trail and short of a
+  place it has stood at, it walks over to the nearest part of its trail that still leads there, from up to 96
+  blocks away, counting the walk over and the way on from it, and follows it from there. Trips back whose way
+  broke where the bot fell down a cliff on the way out, or stopped at a stretch it couldn't walk, set off
+  straight for the goal across country instead, and spent whole trips in the hollow under a mountain forty
+  blocks from the way they had come by.
+- With world memory on, a stretch of a remembered way that the bot's quick check can't plan is checked once more
+  with time to think, and when nothing the bot remembers stands in the way, it is avoided for ten minutes rather
+  than a day. A single 200 ms check that ran out of time cut bots off from their own way back for the rest of
+  the trip.
 - With world memory on, a way back whose next few spots can't be reached is joined again a little further along,
   by a short path that may dig. A staircase dug up out of a cave that broke into a pond at the top was plugged
   behind the bot to keep the water out, and the plug, with the pond on it, became the only remembered way down:

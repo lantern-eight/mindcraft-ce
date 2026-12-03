@@ -110,7 +110,7 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
     const linkTo = (from, to) => from.links.find(link => link.to === to);
 
     function newLink(from, to, cost, ledge = false) {
-        const link = { to, cost, uses: 0, lastUsed: 0, blockedAt: null, ledge };
+        const link = { to, cost, uses: 0, lastUsed: 0, blockedAt: null, blockedFor: null, ledge };
         from.links.push(link);
         return link;
     }
@@ -125,6 +125,7 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
         forward.uses++;
         forward.lastUsed = t;
         forward.blockedAt = null;
+        forward.blockedFor = null;
         if (forward.ledge && !oneWay) forward.ledge = false; // walked straight up: it is a plain link after all
         if (oneWay) {
             if (a.y - b.y <= LEDGE && !linkTo(b, a)) newLink(b, a, cost + LEDGE_SECONDS, true);
@@ -133,6 +134,7 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
         const back = linkTo(b, a) ?? newLink(b, a, cost);
         back.cost = Math.min(back.cost, cost);
         back.blockedAt = null;
+        back.blockedFor = null;
     }
 
     function arrive(crumb, t, { oneWay = false } = {}) {
@@ -144,7 +146,8 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
         dirty = true;
     }
 
-    const isBlocked = (link, t) => link.blockedAt !== null && t - link.blockedAt < blockedForMs;
+    // A link is avoided for as long as it was marked for, or `blockedForMs` when the mark said nothing.
+    const isBlocked = (link, t) => link.blockedAt !== null && t - link.blockedAt < (link.blockedFor ?? blockedForMs);
     const snapshot = crumb => ({ id: crumb.id, x: crumb.x, y: crumb.y, z: crumb.z, kind: crumb.kind });
 
     // A* search from a crumb, until `isGoal` says yes. The guess for what is left must never overestimate,
@@ -335,17 +338,50 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
 
 
         /**
+         * How long the quickest known way from each crumb to the nearest of `toIds` takes, in seconds, for every
+         * crumb that has one: a map from crumb id. For a bot off its trail, which crumbs within reach still lead
+         * where it is going, and how far along that way each one is. Blocked links are left out as for `route`.
+         * @returns {Map<number, number>}
+         */
+        costsTo(toIds, { useBlocked = false } = {}) {
+            const t = now();
+            // The links into each crumb: the search runs backwards, from the ends.
+            const into = new Map();
+            for (const crumb of crumbs.values())
+                for (const link of crumb.links)
+                    if (useBlocked || !isBlocked(link, t)) (into.get(link.to) ?? into.set(link.to, []).get(link.to)).push({ from: crumb, cost: link.cost });
+            const cheapest = new Map();
+            const open = createHeap();
+            for (const id of toIds) {
+                const end = crumbs.get(id);
+                if (end && !cheapest.has(end)) { cheapest.set(end, 0); open.push(0, 0, end); }
+            }
+            while (open.size) {
+                const { cost, item: crumb } = open.pop();
+                if (cost > cheapest.get(crumb)) continue;
+                for (const { from, cost: step } of into.get(crumb) ?? NONE) {
+                    const next = cost + step;
+                    if (next >= (cheapest.get(from) ?? Infinity)) continue;
+                    cheapest.set(from, next);
+                    open.push(next, next, from);
+                }
+            }
+            return new Map([...cheapest].map(([crumb, cost]) => [crumb.id, cost]));
+        },
+
+        /**
          * The way between two neighbouring crumbs turned out to be shut (a wall, a filled tunnel). Both
          * directions are marked, unless `both` is false: a ledge with no step up near it is no reason to
          * stop jumping down it. Routes avoid it for a while, then try it again: things get reopened.
+         * `forMs` sets how long, for a link found shut for a reason that may not last (`blockedForMs` otherwise).
          */
-        markBlocked(aId, bId, { both = true } = {}) {
+        markBlocked(aId, bId, { both = true, forMs = null } = {}) {
             const a = crumbs.get(aId), b = crumbs.get(bId);
             if (!a || !b) return false;
             const t = now();
             let marked = false;
             for (const link of both ? [linkTo(a, b), linkTo(b, a)] : [linkTo(a, b)]) {
-                if (link) { link.blockedAt = t; marked = true; }
+                if (link) { link.blockedAt = t; link.blockedFor = forMs; marked = true; }
             }
             dirty ||= marked;
             return marked;
@@ -355,7 +391,7 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
             const links = [];
             for (const crumb of crumbs.values())
                 for (const link of crumb.links)
-                    links.push([crumb.id, link.to.id, Math.round(link.cost * 100) / 100, link.uses, link.lastUsed, link.blockedAt ?? 0, link.ledge ? 1 : 0]);
+                    links.push([crumb.id, link.to.id, Math.round(link.cost * 100) / 100, link.uses, link.lastUsed, link.blockedAt ?? 0, link.ledge ? 1 : 0, link.blockedFor ?? 0]);
             return {
                 version: FORMAT_VERSION, scope, savedAt: now(), nextId,
                 crumbs: [...crumbs.values()].map(c => [c.id, c.x, c.y, c.z, c.kind, c.firstVisit, c.lastVisit, c.visits]),
@@ -379,11 +415,12 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
                 index(crumb);
                 nextId = Math.max(nextId, id + 1);
             }
-            // A trail saved before ledges were kept has six fields a link, and no ledges.
-            for (const [fromId, toId, cost, uses, lastUsed, blockedAt, ledge] of data.links ?? []) {
+            // A trail saved before ledges were kept has six fields a link, and no ledges; one saved before blocks
+            // had their own length has seven, and every block lasts `blockedForMs`.
+            for (const [fromId, toId, cost, uses, lastUsed, blockedAt, ledge, blockedFor] of data.links ?? []) {
                 const from = crumbs.get(fromId), to = crumbs.get(toId);
                 if (!from || !to || from === to) continue; // a link to a crumb that isn't there is dropped
-                Object.assign(newLink(from, to, cost, Boolean(ledge)), { uses, lastUsed, blockedAt: blockedAt || null });
+                Object.assign(newLink(from, to, cost, Boolean(ledge)), { uses, lastUsed, blockedAt: blockedAt || null, blockedFor: blockedFor || null });
             }
             nextId = Math.max(nextId, data.nextId ?? 1);
         },
