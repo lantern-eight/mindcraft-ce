@@ -55,6 +55,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot looks down at the ground of its first steps before it sets off whenever it hasn't seen
+  that ground, not only when it knows nothing of it. Ground only taken to be there, behind a face seen from
+  somewhere it stood before, stays so until seen; standing on such ground, the bot never glanced down, every
+  plain step was refused, and walks ended at once with no route, or dug through walls instead of walking the floor.
 - With fair play and world memory on, a long walk looks again for a way the bot remembers between its stretches,
   not only when it sets off. A trip back whose trail broke sets off across country, and passes within reach of
   the part of its trail that leads home only later.

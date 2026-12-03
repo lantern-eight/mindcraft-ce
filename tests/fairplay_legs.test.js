@@ -1573,6 +1573,32 @@ test('a bot that has not seen the ground at its feet looks down toward the goal 
     assert.equal(bot.entity.pitch, 0);
 });
 
+test('a bot looks down before it sets off when the ground at its feet is only taken for ground', async () => {
+    // From behind a stone wall, the floor past it is taken for stone behind the wall's face, and kept so until it
+    // is seen. Carried past the wall, eyes on the horizon, the bot has that guess under every first step.
+    const { bot, legs, lookAround, standAt } = setup(world => world.fill('stone', [-4, 1, -3], [-3, 3, 3]),
+        { position: [-10.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    lookAround();
+    for (let x = -4; x <= 3; x++) for (let z = -2; z <= 2; z++) legs.believed(x, 0, z); // as a route search asks
+    standAt(0.5, 1, 0.5);
+    bot.entity.yaw = -Math.PI / 2; bot.entity.pitch = 0;
+    lookAround();
+    for (const z of [-1, 0, 1]) {
+        const ground = legs.believed(1, 0, z);
+        assert.ok(!ground.unseen && ground.inferred, `the ground of a first step is taken for ground, not seen (z ${z})`);
+    }
+    const movements = new pf.Movements(bot);
+    movements.canDig = false;
+    assert.equal(planRoute(bot, movements, near(12, 1, 0, 0)).status, 'noPath', 'no first step is on ground looked at');
+    // It looks down toward the goal, and can then go.
+    assert.equal(await legs.lookAhead(near(12, 1, 0, 0)), true);
+    assert.ok(bot.entity.pitch < -0.3, 'it looked down');
+    lookAround();
+    assert.ok(!legs.believed(1, 0, 0).inferred, 'and has now seen the ground a step ahead');
+    assert.equal(planRoute(bot, movements, near(12, 1, 0, 0)).status, 'success');
+});
+
 test('a bot at the edge of a ledge looks down at the ground under the drops beside it before it sets off', async () => {
     // A short walled path out to the edge of a ledge, its walls going on down into a pit two blocks deep past
     // it, and the goal across the pit's floor: the only way on is the drop straight ahead. The bot came up the path looking ahead and a little down, and saw the air over the pit from

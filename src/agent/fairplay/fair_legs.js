@@ -1316,11 +1316,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!goal || !p || typeof bot.look !== 'function' || !Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return false;
         const toward = { x: goal.x + 0.5 - p.x, z: goal.z + 0.5 - p.z };
         if (Math.hypot(toward.x, toward.z) < 1) return false;
-        // The ground of the first step that way, and of the steps either side of it.
+        // The ground of the first step that way, and of the steps either side of it, not looked at: never seen,
+        // or only taken for ground. The step rule takes neither for ground to step on, so both need the glance.
+        // Ground taken to be behind a face, from somewhere the bot stood before, is kept until it is seen: on
+        // ground the bot had been carried to, every cell round its feet was such ground, and with only `unseen`
+        // looked for here the bot never glanced down. Every plain step was refused, a walk that might not dig
+        // ended at once with no route, and one that might dig went through walls rather than along the floor.
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
         const ahead = Math.atan2(toward.z, toward.x);
-        const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => believed(x + Math.round(Math.cos(ahead + turn)), y - 1,
-            z + Math.round(Math.sin(ahead + turn))).unseen);
+        const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => !lookedAt(believed(x + Math.round(Math.cos(ahead + turn)), y - 1,
+            z + Math.round(Math.sin(ahead + turn)))));
         if (unseen) {
             await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
             noteNews(); // what it sees now is news
