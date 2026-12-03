@@ -38,6 +38,11 @@ let bot, origin;
 const at = (dx, dy, dz) => origin.offset(dx, dy, dz);
 const xyz = position => `${position.x} ${position.y} ${position.z}`;
 const fill = (a, b, block) => cmd(`fill ${xyz(at(...a))} ${xyz(at(...b))} ${block}`);
+// A Bedrock console fills at most 32768 blocks a command, so a bigger box goes in layers.
+async function fillBox(a, b, block) {
+    const layer = (b[0] - a[0] + 1) * (b[2] - a[2] + 1), deep = Math.max(1, Math.floor(32768 / layer));
+    for (let y = a[1]; y <= b[1]; y += deep) await fill([a[0], y, a[2]], [b[0], Math.min(b[1], y + deep - 1), b[2]], block);
+}
 const set = (a, block) => cmd(`setblock ${xyz(at(...a))} ${block}`);
 // The middle of a cell, with the way to face: 0 is south, 90 west, 180 north, -90 east.
 const tpTo = (cell, yaw = 0, settle = 1200) => cmd(`tp ${NAME} ${at(...cell).x + 0.5} ${at(...cell).y} ${at(...cell).z + 0.5} ${yaw} 0`, settle);
@@ -52,7 +57,11 @@ async function waitFor(check, ms, why) {
 }
 
 // Everything is placed relative to the middle of a stone platform high above the ground, where the bot
-// starts, facing east.
+// starts, facing east. The platform reaches EDGE blocks out each way. Backing away from the zombie (V5), the
+// bot keeps to ground it has seen, and the platform's edges are drops forty blocks deep: on a platform 29
+// blocks across there was no spot far enough from the zombie to back off to, and the bot stayed where it
+// was. Short of the powder snow field south of it (z 30 on).
+const EDGE = 28;
 const LUMP = [[5, 1, -2], [9, 5, 2]];                   // east: a lump of stone...
 const BURIED = [[7, 3, 0], [8, 2, -1], [7, 2, 1]];      // ...with three diamonds buried inside
 const IN_VIEW = [5, 2, 0];                              // and later one on its face, in plain view
@@ -60,8 +69,8 @@ const CHEST = [0, 1, 8];                                // south: a sealed stone
 const PIT = [[-1, -1, -8], [1, 0, -6]];                 // north: a pit two blocks deep, for a zombie
 
 async function buildScene() {
-    await fill([-14, 1, -14], [14, 12, 14], 'air');
-    await fill([-14, 0, -14], [14, 0, 14], 'stone');
+    await fillBox([-EDGE, 1, -EDGE], [EDGE, 12, EDGE], 'air');
+    await fill([-EDGE, 0, -EDGE], [EDGE, 0, EDGE], 'stone');
     await fill(...LUMP, 'stone');
     for (const cell of BURIED) await set(cell, 'diamond_ore');
     await fill([-2, 1, 6], [2, 4, 10], 'stone');
@@ -335,7 +344,7 @@ try {
             return { text: result.text.trim() };
         } finally {
             await fill([-2, -6, -2], [8, -1, 2], 'air');
-            await fill([-14, 0, -14], [14, 0, 14], 'stone'); // the platform, where the staircase began
+            await fill([-EDGE, 0, -EDGE], [EDGE, 0, EDGE], 'stone'); // the platform, where the staircase began
             await tpTo([0, 1, 0], -90);
         }
     });
@@ -419,7 +428,7 @@ try {
         if (origin) {
             await cmd('difficulty peaceful');
             await cmd('time set noon');
-            await fill([-14, -2, -14], [14, 12, 14], 'air');
+            await fillBox([-EDGE, -2, -EDGE], [EDGE, 12, EDGE], 'air');
             await fill([-2, 0, 30], [24, 8, 56], 'air'); // the powder snow field
         }
     } catch (error) { console.error('Tear-down failed:', error.message); }
