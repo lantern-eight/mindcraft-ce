@@ -221,7 +221,7 @@ try {
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             assert.ok(trip.firstRoute?.includes(`30,${G},${Z}`), 'it set out straight for the goal, through where the wall is');
-            assert.ok(trip.replans >= 1, 'and planned again when it saw the wall');
+            assert.ok(trip.replans >= 1, `and planned again when it saw the wall: ${JSON.stringify({ ...trip, firstRoute: trip.firstRoute.length, why: handle.legs?.replanWhy })}`);
             assert.deepEqual(changed(-6, Z - 16, 48, Z + 16, expected), [], 'nothing was dug or placed');
             assert.equal(handle.memory.cells.read(30, G, Z), 'stone', 'the wall is in memory now');
             const { firstRoute, ...rest } = trip;
@@ -374,10 +374,26 @@ try {
             // What happened, second by second, and every water or plug change in the stone: printed, for a
             // failure to be read from.
             const started = Date.now(), story = [];
+            // Water outside the pond, as the bot's world has it: the holes open at this moment.
+            const leaksNow = () => {
+                const cells = [];
+                for (let x = 10; x <= 20; x++) for (let y = G; y <= G + 5; y++) for (let z = Z - 5; z <= Z + 5; z++)
+                    if (!pondCell(x, y, z) && /water/.test(rawName(x, y, z) ?? '')) cells.push(`${x},${y},${z}`);
+                return cells;
+            };
+            let lastLeaks = '';
+            // When each hole was first seen open, by the second.
+            const openSince = new Map();
             const at = () => ((Date.now() - started) / 1000).toFixed(1);
             const sampler = setInterval(() => {
                 const p = bot.entity.position;
                 story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} head ${rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z))} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} breach ${handle.legs.replanWhy.breach ?? 0}`);
+                const open = leaksNow();
+                for (const cell of open) if (!openSince.has(cell)) openSince.set(cell, Date.now());
+                for (const cell of openSince.keys()) if (!open.includes(cell)) openSince.delete(cell);
+                const leaking = open.join(' ');
+                if (leaking !== lastLeaks) story.push(`${at()} open ${leaking || 'none'}`);
+                lastLeaks = leaking;
             }, 1000);
             const onChange = (before, now) => {
                 const q = now?.position;
@@ -386,27 +402,38 @@ try {
                     story.push(`${at()} block ${q.x},${q.y},${q.z} ${before.name} -> ${now.name}`);
             };
             bot.on('blockUpdate', onChange);
-            const onPath = r => story.push(`${at()} path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} `
-                + `cells ${r.path?.slice(0, 12).map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ')}`);
+            // A route is printed when it changes: the pathfinder hands the same one on every tick while it works.
+            let lastPath = '';
+            const onPath = r => {
+                const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} `
+                    + `cells ${r.path?.slice(0, 12).map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ')}`;
+                if (text !== lastPath) story.push(`${at()} ${text}`);
+                lastPath = text;
+            };
             bot.on('path_update', onPath);
             const breachesBefore = handle.legs.replanWhy.breach ?? 0;
             const trip = await walk({ x: 15, y: G + 9, z: Z }, { deadlineMs: 150000 });
             clearInterval(sampler);
             bot.off('blockUpdate', onChange);
             bot.off('path_update', onPath);
-            console.log(`scene 6 story (G ${G}):\n  ` + story.slice(0, 400).join('\n  '));
+            console.log(`scene 6 story (G ${G}):\n  ` + story.slice(0, 600).join('\n  '));
             bot.off('death', onDeath); bot.off('breath', onAir); bot.off('move', onAir);
             const breaches = (handle.legs.replanWhy.breach ?? 0) - breachesBefore;
-            // Water left where the pond's bed was dug through, outside the pond itself: a hole left open.
-            const leaks = [];
-            for (let x = 10; x <= 20; x++) for (let y = G; y <= G + 5; y++) for (let z = Z - 5; z <= Z + 5; z++) {
-                if (!pondCell(x, y, z) && /water/.test(rawName(x, y, z) ?? '')) leaks.push(`${x},${y},${z}`);
-            }
+            // Water left where the pond's bed was dug through, outside the pond itself: a hole left open. Only
+            // while the bot is still under the stone. With the goal on the ice, swimming up through the pond and
+            // breaking out is a way a player takes too, two blocks of water deep; the pond then runs down into the
+            // tunnels left behind, where nobody is.
+            const wentUp = bot.entity.position.y > G + 7;
+            // A hole opened in the last moments may be one the bot was plugging when the scene's deadline stopped
+            // it: only one open for more than the second or two a plug takes counts.
+            const ended = Date.now();
+            const leaks = leaksNow().filter(cell => openSince.has(cell) && ended - openSince.get(cell) > 2000);
             assert.equal(died, false, `the bot did not die (${trip.text})`);
             assert.ok(lowestAir > 0, `it never ran out of air (lowest ${lowestAir})`);
-            assert.deepEqual(leaks, [], 'no hole into the pond was left open');
+            if (!wentUp) assert.deepEqual(leaks, [], 'no hole into the pond was left open');
+            assert.ok(breaches >= 1, 'the water broke in, and the bot saw it');
             const { firstRoute, ...rest } = trip;
-            return { ...rest, breaches, lowestAir };
+            return { ...rest, breaches, lowestAir, wentUp, leaks: leaks.length };
         });
     }
 
