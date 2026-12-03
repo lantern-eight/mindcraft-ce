@@ -1568,7 +1568,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             lastReplan = { step: i, from: `${from.x},${from.y},${from.z}`, to: to.hash, was: Math.round(to.cost * 10) / 10,
                 now: Math.round(cost * 10) / 10, digs: to.toBreak?.length ?? 0, places: to.toPlace?.length ?? 0,
                 cells: { fromHead: note(from.x, from.y + 2, from.z), under: note(at.x, at.y - 1, at.z), feet: note(at.x, at.y, at.z),
-                    head: note(at.x, at.y + 1, at.z), over: note(at.x, at.y + 2, at.z) }, library };
+                    head: note(at.x, at.y + 1, at.z), over: note(at.x, at.y + 2, at.z) }, library,
+                light: edition?.lightAt?.(bot, new Vec3(at.x, at.y, at.z)) ?? null, dark: isDark(at.x, at.y, at.z) };
             if (cost === Infinity) peekOver(to);
             return replan(t, cost === Infinity ? 'stepGone' : 'stepDearer');
         }
