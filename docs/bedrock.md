@@ -158,7 +158,7 @@ one line of JSON for each step:
 export BEDROCK_TEST_HOST=<address> BEDROCK_TEST_PORT=19132
 export BEDROCK_TEST_CONSOLE="docker exec bedrock-test send-command"
 
-node tests/live/bedrock_all.js                         # all fifteen below, one after another
+node tests/live/bedrock_all.js                         # all sixteen below, one after another
 node tests/live/bedrock_smoke.js                       # the layer under the skills
 node tests/live/bedrock_skills.js                      # every skill, a scene each
 node tests/live/bedrock_skills.js --only=craftRecipe,goToBed   # only the scenes whose names start so
@@ -175,6 +175,7 @@ node tests/live/bedrock_turning.js                     # work that turns a lot, 
 node tests/live/bedrock_explore.js                     # exploring
 node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/bedrock_hazards.js                     # walking past blocks that hurt, slow or trap
+node tests/live/bedrock_legs.js                        # digging out of gravel, climbing out from under ice
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in bedrock_all.js)
 node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in bedrock_all.js)
 ```
