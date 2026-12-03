@@ -319,14 +319,20 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const navigator = agent.fairPlay?.navigator;
     const follow = navigator?.follow;
     const follows = [];
+    let followsIdle = 0;
     const followStarted = Date.now();
     if (follow) {
         navigator.follow = async (...args) => {
             const result = await follow.apply(navigator, args);
-            if (follows.length < 20) {
+            // Travel asks again between stretches, so most asks find no known way and try nothing: those are only
+            // counted, and the rest kept, up to 20.
+            const idle = !result?.followed && !result?.rejoins && result?.reason === 'no known way';
+            if (idle) followsIdle++;
+            else if (follows.length < 20) {
                 const p = bot.entity?.position;
                 follows.push({ t: Math.round((Date.now() - followStarted) / 1000), at: p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null,
-                    followed: result?.followed ?? null, reached: result?.reached ?? null, reason: result?.reason ?? null, hops: result?.hops ?? null });
+                    followed: result?.followed ?? null, reached: result?.reached ?? null, reason: result?.reason ?? null, hops: result?.hops ?? null,
+                    ...(result?.rejoins ? { rejoins: result.rejoins } : {}) });
             }
             return result;
         };
@@ -755,7 +761,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, track,
-        toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows,
+        toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
         stretchEnds: stretchEndsOf(bot).filter(end => end.at >= started)
             .map(({ at, ...end }) => ({ t: Math.round((at - started) / 1000), ...end })),
