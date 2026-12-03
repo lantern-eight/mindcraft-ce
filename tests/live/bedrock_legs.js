@@ -134,7 +134,14 @@ try {
             story.push(`${stamp()} feet ${local.x.toFixed(1)},${local.y.toFixed(1)},${local.z.toFixed(1)} ${cell(0.01)}/${cell(1.6)} ground ${bot.entity.onGround} `
                 + `water ${bot.entity.isInWater} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
         }, 1000);
-        const onDig = kind => block => story.push(`${stamp()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position?.minus(origin)}`);
+        // What a dug cell turned into, then and a moment later: ice over water, say, leaves water on one edition
+        // and may leave air or water that drains on the other.
+        const cellNow = pos => { const b = bot.blockAt(pos); return b ? `${b.name}${b.getProperties ? JSON.stringify(b.getProperties()) : ''}` : 'unloaded'; };
+        const onDig = kind => block => {
+            story.push(`${stamp()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position?.minus(origin)}`
+                + (kind === 'diggingCompleted' && block?.position ? ` now ${cellNow(block.position)}` : ''));
+            if (kind === 'diggingCompleted' && block?.position) setTimeout(() => story.push(`${stamp()} dug cell ${block.position.minus(origin)} is ${cellNow(block.position)}`), 500);
+        };
         const digEvents = ['diggingCompleted', 'diggingAborted'].map(kind => [kind, onDig(kind)]);
         let lastHealth = bot.health;
         digEvents.push(['health', () => { if (bot.health !== lastHealth) story.push(`${stamp()} health ${lastHealth?.toFixed(1)} -> ${bot.health?.toFixed(1)}`); lastHealth = bot.health; }]);
@@ -231,6 +238,8 @@ try {
     } catch (error) { console.error('Tear-down failed:', error.message); }
     bot?.quit();
     const result = summary();
+    // An --only that names no scene ran nothing, which is not a pass.
+    if (ONLY && result.status === 'passed' && !result.steps) Object.assign(result, { status: 'failed', error: `--only=${ONLY} names no scene` });
     console.log(JSON.stringify(result));
     if (result.status !== 'passed') process.exitCode = 1;
     setTimeout(() => process.exit(), 1000).unref();
