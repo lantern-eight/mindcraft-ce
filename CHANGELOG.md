@@ -17,6 +17,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   each trip's timeline; close-ups of the worst moments with the route that was planned there; and a page to
   look round a route in, with the trips played back over time and the land in 3D. The land is read from the
   kept world, and land a route runs past is made once and kept beside it. Nothing is drawn unless asked for.
+- `tests/live/fleet.js --maps` draws a round's pictures when it ends, or later for a round already run.
 
 ### Changed
 
