@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, exploring looks down at the ground ahead before each leg, as travel does. With its eyes on
+  the horizon after turning, every first step on open ground was refused, and the bot turned aside from a way that
+  was open.
 - On Java, open air the server sent no sky light for (high over the land, or round anything built up there) is lit
   by the sky, as the game's client reads it. It read as pitch dark, and fair play took a bot standing in it for
   deep underground, with everything it hadn't seen for rock: walks across an open arena found no way.
