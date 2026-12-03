@@ -37,12 +37,24 @@ const server = bedrockTestServer();
 if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
 
-let bot, origin;
+// `origin` is the corner of the arena the scene under way is built in; `home` is the first one, over the bot.
+let bot, origin, home;
 const at = (dx, dy, dz) => origin.offset(dx, dy, dz);
 const xyz = position => `${position.x} ${position.y} ${position.z}`;
 const fill = (a, b, block) => cmd(`fill ${xyz(at(...a))} ${xyz(at(...b))} ${block}`);
 // The arena's extent: the scenes and the ground round them, cleared before each scene and at the end.
 const LOW = [-6, -3, -10], HIGH = [26, 9, 10];
+// Each scene has an arena of its own, this far along z from the last, as the Java scenes each have their own
+// stretch of ground. Built where the last scene was, a scene met what the bot remembered of that one: the
+// gravel and stone it had seen there, and the ground fair legs took to go on behind their faces, kept until
+// seen. Over the frozen pond, the stone and gravel of the gravel scene, on the same spot a block higher, stood
+// in for the way down the pond's corner, and the bot built out into the open air for the rest of the trip.
+const ARENA_GAP = 40;
+const arenas = [];
+function arena(index) {
+    origin = home.offset(0, 0, index * ARENA_GAP);
+    if (!arenas.some(o => o.equals(origin))) arenas.push(origin);
+}
 
 try {
     setSettings({ ...rootSettings, ...bedrockTestSettings(server), ...fairPlaySettings(), world_memory: true });
@@ -60,7 +72,8 @@ try {
     await freshStart(server, [bot]); // the world as a script expects it, whatever the last run left
     // A platform high above the ground, straight above the bot, in chunks it already has. Its top layer is at
     // the origin's height, so a bot standing on it has its feet one block up.
-    origin = bot.entity.position.floored().offset(0, 40, 0);
+    home = bot.entity.position.floored().offset(0, 40, 0);
+    arena(0);
     await cmd('gamerule domobspawning false');
     await cmd('difficulty peaceful');
     await cmd('time set noon');
@@ -179,6 +192,7 @@ try {
     // block round it. The pathfinder alone digs nothing with gravel over it, and a bot buried this way in a cave had
     // no step it could take, and suffocated.
     await step('buried in gravel, the bot digs its way out', async () => {
+        arena(0);
         await build([
             [[6, 1, -4], [14, 7, 4], 'stone'],
             [[9, 2, -1], [11, 7, 1], 'gravel'],
@@ -201,6 +215,7 @@ try {
     // A pond four blocks deep in a stone basin, frozen over, and the bot in the water just under the ice, with the
     // goal on the ground beside the basin. There is no air anywhere under the ice: the way out is up through it.
     await step('in water under ice, the bot breaks through and climbs out', async () => {
+        arena(1);
         await build([
             [[6, 1, -4], [14, 6, 4], 'stone'],
             [[7, 2, -3], [13, 5, 3], 'water'],
@@ -234,7 +249,7 @@ try {
     process.exitCode = 1;
 } finally {
     try {
-        if (origin) await fill(LOW, HIGH, 'air');
+        for (const corner of arenas) { origin = corner; await fill(LOW, HIGH, 'air'); }
     } catch (error) { console.error('Tear-down failed:', error.message); }
     bot?.quit();
     const result = summary();
