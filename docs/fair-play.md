@@ -159,7 +159,10 @@ assume I can walk there, and look when I get to it."
   a ledge it looks down the drops beside it too, as far as a drop goes, at the first cell of each it hasn't
   seen, the ways toward the goal first: the air beside its feet can be seen while the ground a few blocks
   under it never was. It looks down each one once from where it stands, since the lip of the ledge can keep a
-  landing out of view.
+  landing out of view. And when the first few cells toward the goal, at the body's height, are only taken for
+  ground (behind a face it saw from somewhere else), it looks level that way, once from where it stands: at the
+  corner of a corridor, the next passage was otherwise earth to the route, which dug through the wall instead.
+  Exploring looks the same way before each leg.
 - **It jumps from high up only into a pool it can see is deep.** The pathfinder lets a route drop any
   height into water. Fair legs keep a drop longer than the pathfinder's usual four blocks only when it
   lands in still water (a source, not a stream running or falling down a wall) with more water seen under

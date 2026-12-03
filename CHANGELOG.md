@@ -55,6 +55,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot about to set off looks level along its way when the cells there are only taken for
+  ground, as a player at a corner looks down the next passage before walking it. Round the corner of a U-shaped
+  corridor the second arm was taken for the earth behind the wall the bot had walked beside, and the route went
+  back along the first arm and dug through the wall. And in a corridor it no longer looks down at the floor under
+  the walls beside it before every walk.
 - With fair play and the good-neighbor rules on, ground fair legs only guess at (behind a face the bot saw) no
   longer counts as a block the bot knows is there. A guess of bedrock behind a room's wall outlived the room, and a
   tree that grew there was taken for a player's build and left standing.

@@ -1356,20 +1356,63 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // ended at once with no route, and one that might dig went through walls rather than along the floor.
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
         const ahead = Math.atan2(toward.z, toward.x);
-        const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => !lookedAt(believed(x + Math.round(Math.cos(ahead + turn)), y - 1,
-            z + Math.round(Math.sin(ahead + turn)))));
+        // A way with a wall the bot sees standing in it is no first step, and the ground under that wall is never in
+        // view: in a corridor it had the bot look down before every walk.
+        const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => {
+            const cx = x + Math.round(Math.cos(ahead + turn)), cz = z + Math.round(Math.sin(ahead + turn));
+            const body = believed(cx, y, cz);
+            if (lookedAt(body) && body.boundingBox === 'block') return false;
+            return !lookedAt(believed(cx, y - 1, cz));
+        });
+        let looked = false;
         if (unseen) {
             await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
             noteNews(); // what it sees now is news
-            return true;
+            looked = true;
+        } else {
+            const landing = unseenLanding(x, y, z, ahead);
+            if (landing) {
+                const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
+                const dx = landing.x + 0.5 - p.x, dz = landing.z + 0.5 - p.z;
+                await bot.look(Math.atan2(-dx, -dz), Math.atan2(landing.y + 1 - eye, Math.hypot(dx, dz)));
+                noteNews();
+                looked = true;
+            }
         }
-        const landing = unseenLanding(x, y, z, ahead);
-        if (!landing) return false;
-        const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
-        const dx = landing.x + 0.5 - p.x, dz = landing.z + 0.5 - p.z;
-        await bot.look(Math.atan2(-dx, -dz), Math.atan2(landing.y + 1 - eye, Math.hypot(dx, dz)));
-        noteNews();
-        return true;
+        // Then along the way, level. A cell at the body's height toward the goal that is only taken for ground
+        // (behind a face seen from somewhere else, kept until seen) makes a route go round it, or dig through it.
+        // Round the corner of a U-shaped corridor, the second arm was taken for the earth behind the wall the
+        // bot had walked beside, and with its eyes still on the first arm, the route went back along that arm and
+        // dug through the wall. A player at the corner looks down the way they are going first. So when such a
+        // cell is in the first few toward the goal, before anything seen stands in the way, the bot looks level
+        // that way once from where it stands, and the walk plans with what it sees.
+        if (await lookAlongTheWay(x, y, z, ahead, toward)) looked = true;
+        return looked;
+    }
+
+    // How far along the way toward a goal the bot looks for cells only taken for ground (blocks), and the
+    // headings already looked along level from where it stands, so a cell that stays out of sight (round a bend,
+    // say) doesn't have the bot look that way before every walk from there.
+    const LEVEL_LOOK = 6;
+    let glancedLevel = { at: '', headings: new Set() };
+    async function lookAlongTheWay(x, y, z, ahead, toward) {
+        const at = `${x},${y},${z}`;
+        if (glancedLevel.at !== at) glancedLevel = { at, headings: new Set() };
+        const heading = Math.round(ahead / (Math.PI / 4));
+        if (glancedLevel.headings.has(heading)) return false;
+        for (let d = 1; d <= LEVEL_LOOK; d++) {
+            const cx = x + Math.round(Math.cos(ahead) * d), cz = z + Math.round(Math.sin(ahead) * d);
+            const body = [believed(cx, y, cz), believed(cx, y + 1, cz)];
+            if (body.some(cell => cell.inferred)) {
+                glancedLevel.headings.add(heading);
+                await bot.look(Math.atan2(-toward.x, -toward.z), 0);
+                noteNews();
+                return true;
+            }
+            // A wall the bot has seen: what is behind it is out of sight from here whichever way it looks.
+            if (body.some(cell => lookedAt(cell) && cell.boundingBox === 'block')) return false;
+        }
+        return false;
     }
 
     // The columns looked down from where the bot stands, so each is looked at once from there.
