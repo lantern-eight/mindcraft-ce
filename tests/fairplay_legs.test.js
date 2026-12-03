@@ -1588,7 +1588,7 @@ test('gravel over a block is dug under at a price, and a bot buried in gravel di
     assert.ok(moves['1,1,0'].cost >= moves['-1,1,0'].cost + 7, `under the gravel costs more: ${JSON.stringify(moves)}`);
 });
 
-test('the bot digs a staircase up through gravel, never under it', () => {
+test('the bot digs a staircase up, never straight up, and never under gravel', () => {
     // A shaft two blocks high with rock over it: gravel in one world, stone in the other. Dug straight up, the
     // gravel falls on the bot's head.
     const shaft = roof => setup(w => {
@@ -1604,7 +1604,9 @@ test('the bot digs a staircase up through gravel, never under it', () => {
         try { return movesFrom(new pf.Movements(bot), 0, 1, 0, 8); } finally { legs.planning = false; }
     };
     const stone = under(false);
-    assert.ok(stone['0,2,0'] && stone['1,2,0'], `up through stone, straight up and up the side are steps: ${JSON.stringify(stone)}`);
+    // Through stone the way up is a stair, up the side. Straight up digs into what nobody can see over it.
+    assert.ok(stone['1,2,0'], `up through stone, up the side is a step: ${JSON.stringify(stone)}`);
+    assert.ok(!stone['0,2,0'], `never straight up through the block over its head: ${JSON.stringify(stone)}`);
     // Every way up digs the block over the bot's head, the room a step up needs: under gravel, none of them is
     // taken. The way out starts to the side, under no gravel.
     const moves = under(true);

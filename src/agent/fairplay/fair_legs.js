@@ -746,18 +746,23 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // A step down into a drop whose foot the bot couldn't see from its rim lands only on ground it has seen.
             if (move.y < node.y && !move.toBreak?.length && blindColumns.size && blindColumn(move.x, move.z, node.y)
                 && !lookedAt(movements.getBlock(move, 0, -1, 0))) return false;
-            // Straight up is left alone otherwise: the bot looks at what it digs. Digging out the block under its own feet
-            // drops it onto whatever is under that, which nobody can see until the block above it is gone, so it is
-            // planned only onto ground the bot has seen (back down a pillar it built, say). A player doesn't dig
-            // straight down. Coming back down to a deep cave, bots dug straight down from the ground over it, into
-            // its roof, and fell forty blocks to their death.
+            // Digging out the block under its own feet drops it onto whatever is under that, which nobody can see
+            // until the block above it is gone, so it is planned only onto ground the bot has seen (back down a
+            // pillar it built, say). A player doesn't dig straight down. Coming back down to a deep cave, bots dug
+            // straight down from the ground over it, into its roof, and fell forty blocks to their death.
             // Straight down with nothing to dig, through cells never seen, is how a route gets downhill across
             // land the bot hasn't seen, and far ahead it stays: open ground is both air to walk through and
             // ground to stand on. Next to the bot it is a fall. Down a column of them beside the rim of a drop
             // whose top alone it had seen, the library made a stair with a free step at each cell, and the bot
             // went down it and fell 28 blocks. So next to the bot, however far down, such a step lands only on
             // ground it has seen, as a drop to the side does. Swimming down through water is left alone.
+            // Nor straight up through a block over its head: what is over that block is out of sight until it
+            // is gone, and sand or gravel there falls on the bot, as lava or water pours in. A player digs a
+            // staircase up, as down, so what falls lands on the step ahead. Building a pillar up an open shaft
+            // digs nothing and is left alone, as is breaking the ice over water the bot is swimming in: a
+            // swimmer has no stair to dig, and the water breaks the fall of whatever comes down.
             if (move.x === node.x && move.z === node.z) {
+                if (move.y > node.y && move.toBreak?.length) return movements.getBlock(node, 0, 0, 0).liquid === true;
                 if (move.y >= node.y) return true;
                 if (move.toBreak?.length) return lookedAt(movements.getBlock(move, 0, -1, 0));
                 const into = movements.getBlock(move, 0, 0, 0);

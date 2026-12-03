@@ -11,6 +11,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- With fair play on, a route digs up through the ground by a staircase, never straight up: what is over the
+  block above the bot's head is out of sight until it is dug, and sand, gravel, lava or water there comes
+  down on the bot. Building a pillar up an open shaft, and breaking the ice over water, are left as they were.
 - With fair play on, the bot turns only as far as the nearest part of a block it is about to dig, as a player
   moves the crosshair just onto it, not to the block's middle. Digging a staircase up through rock, the turns
   took most of a second for each block.

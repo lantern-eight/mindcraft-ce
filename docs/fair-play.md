@@ -134,6 +134,11 @@ assume I can walk there, and look when I get to it."
   straight down with nothing to dig, next to the bot, is a drop too, however deep: down a column of cells
   never seen beside the rim of a drop, each taken for ground to stand on and then stepped through, a bot fell
   28 blocks. Far ahead it stays, as the way a route goes downhill over land not yet seen.
+- **Up through the ground it digs by steps too, never straight up.** What is over the block above the bot's
+  head is out of sight until that block is gone, and sand or gravel there falls on the bot, as lava or water
+  pours in. A player digs a staircase up, as down, so what falls lands on the step ahead, and is dug again
+  there until it stops falling. Building a pillar up an open shaft digs nothing, and stays. So does breaking
+  the ice over water the bot is swimming in: a swimmer has no stair to dig.
 - **Nor onto a spike.** Pointed dripstone and the sulfur spikes of sulfur caves are never ground a step lands on:
   a spike's top is a point, and one hanging from a roof can be stood on only once the block it hangs from is dug,
   when it falls, with the bot on it. Digging down through a cave's roof onto a spike it had seen from the cave
