@@ -390,6 +390,23 @@ test('the light at a cell on Java is the block and sky light the server sent; no
     assert.equal(javaEdition.lightAt({ world }, new Vec3(-3, 70, 3)), null, 'no chunk there');
 });
 
+test('the sky light of a section the Java server sent none for is the light over it, as the game client reads it', () => {
+    // A real chunk column of the pinned library: sky light sent for the sections round the ground only, as a
+    // flat world's are, and none for the open air over them.
+    const Chunk = chunkFactory(registryFactory(GAME_VERSION));
+    const column = new Chunk({ minY: -64, worldHeight: 384 });
+    const at = (x, y, z) => new Vec3(x, y, z);
+    const lit = (y, value) => { for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) column.setSkyLight(at(x, y, z), value); };
+    for (let y = -64; y < -32; y++) lit(y, y < -60 ? 0 : 15);   // two sections sent: dark ground, daylight over it
+    for (let y = 33; y < 48; y++) lit(y, 9);                      // and one high up, under something built there
+    const world = { getColumnAt: () => column, getBlockLight: p => column.getBlockLight(p), getSkyLight: p => column.getSkyLight(p) };
+    assert.equal(column.getSkyLight(at(3, 70, 3)), 0, 'the library reads a section it has no light for as dark');
+    assert.equal(javaEdition.lightAt({ world }, at(3, 70, 3)).sky, 15, 'open air with nothing sent over it: the open sky');
+    assert.equal(javaEdition.lightAt({ world }, at(3, 0, 3)).sky, 0, 'under a section that was sent: its lowest layer');
+    assert.equal(javaEdition.lightAt({ world }, at(3, -40, 3)).sky, 15, 'a section sent is read as sent');
+    assert.equal(javaEdition.lightAt({ world }, at(3, -62, 3)).sky, 0, 'dark ground stays dark');
+});
+
 test('still water on Java is water at level 0; running and falling water are not', () => {
     const water = level => ({ name: 'water', getProperties: () => ({ level }) });
     assert.equal(javaEdition.stillWater(water(0)), true);

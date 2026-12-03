@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- On Java, open air the server sent no sky light for (high over the land, or round anything built up there) is lit
+  by the sky, as the game's client reads it. It read as pitch dark, and fair play took a bot standing in it for
+  deep underground, with everything it hadn't seen for rock: walks across an open arena found no way.
 - With fair play on, a bot looks down at the ground of its first steps before it sets off whenever it hasn't seen
   that ground, not only when it knows nothing of it. Ground only taken to be there, behind a face seen from
   somewhere it stood before, stays so until seen; standing on such ground, the bot never glanced down, every

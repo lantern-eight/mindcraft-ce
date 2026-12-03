@@ -200,6 +200,26 @@ export function shelfClickAt(facing, slot) {
 // The blocks that fall when nothing holds them up (see fallsUnheld).
 const JAVA_FALLING = /^(sand|red_sand|gravel|suspicious_sand|suspicious_gravel|[a-z_]+_concrete_powder|anvil|chipped_anvil|damaged_anvil|dragon_egg)$/;
 
+// The sky's light at a cell, as the game's own client works it out from what the server sent. The server sends
+// sky light only for the sections of a chunk it has something to say about: up to just over the highest blocks,
+// and wherever the light is not simply the open sky's. A section it said nothing of takes the light of the
+// first section above it that it did send, at that section's lowest layer, and full daylight when there is none
+// above: the open sky over the land. The chunk library keeps no light for such a section and reads it as 0, so
+// the open air over a flat world, high over a mountain's lower slopes, or round anything built up there, read as
+// pitch dark at noon, and fair play took a bot standing in it for deep underground. A section the server says is
+// dark all through is kept, as zeros, and stays dark.
+function skyLightAt(world, column, pos) {
+    const sections = column.skyLightSections;
+    if (!Array.isArray(sections) || !Number.isFinite(column.minY)) return world.getSkyLight?.(pos);
+    // The library keeps one light section under the world's lowest and one over its highest.
+    let index = Math.floor((pos.y - column.minY) / 16) + 1;
+    if (index < 0 || index >= sections.length || sections[index]) return world.getSkyLight?.(pos);
+    while (++index < sections.length) {
+        if (sections[index]) return world.getSkyLight?.(new Vec3(pos.x, column.minY + (index - 1) * 16, pos.z));
+    }
+    return 15;
+}
+
 export const javaEdition = Object.freeze({
     name: 'java',
 
@@ -599,8 +619,9 @@ export const javaEdition = Object.freeze({
      * @returns {{block: number, sky: number}|null}
      */
     lightAt(bot, pos) {
-        if (!bot.world?.getColumnAt?.(pos)) return null;
-        const block = bot.world.getBlockLight?.(pos), sky = bot.world.getSkyLight?.(pos);
+        const column = bot.world?.getColumnAt?.(pos);
+        if (!column) return null;
+        const block = bot.world.getBlockLight?.(pos), sky = skyLightAt(bot.world, column, pos);
         return Number.isInteger(block) && Number.isInteger(sky) ? { block, sky } : null;
     },
 
