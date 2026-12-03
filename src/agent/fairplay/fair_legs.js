@@ -1474,8 +1474,22 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
             if (cost <= to.cost + COST_SLACK) continue;
+            // What the cells round the step are now taken to be, from under the landing to over the head at the
+            // start, so a record of a stalled trip says what made the step go (? never seen, ~ inferred).
+            const note = (x, y, z) => { const b = believed(x, y, z); return `${b?.name}${b?.unseen ? '?' : ''}${b?.inferred ? '~' : ''}`; };
+            const at = cellOf(to);
+            // And whether the library's own steps still have it: if they do, one of fair legs' rules took it away.
+            let library = null;
+            const self = legsOf.get(bot);
+            if (self && libraryNeighbors) {
+                self.planning = true;
+                try { library = libraryNeighbors.call(movements, { ...from, remainingBlocks: path[i].remainingBlocks }).some(move => move.hash === to.hash); }
+                catch { library = null; } finally { self.planning = false; }
+            }
             lastReplan = { step: i, from: `${from.x},${from.y},${from.z}`, to: to.hash, was: Math.round(to.cost * 10) / 10,
-                now: Math.round(cost * 10) / 10, digs: to.toBreak?.length ?? 0, places: to.toPlace?.length ?? 0 };
+                now: Math.round(cost * 10) / 10, digs: to.toBreak?.length ?? 0, places: to.toPlace?.length ?? 0,
+                cells: { fromHead: note(from.x, from.y + 2, from.z), under: note(at.x, at.y - 1, at.z), feet: note(at.x, at.y, at.z),
+                    head: note(at.x, at.y + 1, at.z), over: note(at.x, at.y + 2, at.z) }, library };
             if (cost === Infinity) peekOver(to);
             return replan(t, cost === Infinity ? 'stepGone' : 'stepDearer');
         }
