@@ -1356,6 +1356,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // ended at once with no route, and one that might dig went through walls rather than along the floor.
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
         const ahead = Math.atan2(toward.z, toward.x);
+        // Under water with no open surface in sight, first a look round (lookRoundUnderWater).
+        const roundUnder = await lookRoundUnderWater(x, y, z);
         // A way with a wall the bot sees standing in it is no first step, and the ground under that wall is never in
         // view: in a corridor it had the bot look down before every walk.
         const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => {
@@ -1364,7 +1366,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (lookedAt(body) && body.boundingBox === 'block') return false;
             return !lookedAt(believed(cx, y - 1, cz));
         });
-        let looked = false;
+        let looked = roundUnder;
         if (unseen) {
             await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
             noteNews(); // what it sees now is news
@@ -1413,6 +1415,40 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (body.some(cell => lookedAt(cell) && cell.boundingBox === 'block')) return false;
         }
         return false;
+    }
+
+    // A player who finds themself under water with no surface in sight looks round for the way up before they
+    // swim anywhere. A bot in a pond under ice, its eyes on the goal, saw ice over the water ahead, and nothing of
+    // the water behind it: that was open ground to the planner, with air over it, and the route swam back there.
+    // Each patch of the roof it turned to see made the route dearer and had it planned again, and ten plans later
+    // it had spent most of its breath before it settled on breaking the ice over its head. So, before a walk plans
+    // with the bot's head in water and no open surface in view near it (air seen over water, within a breath's
+    // swim up), the bot looks round, level and a little up, once from where it is, and plans with what it saw.
+    // In open water it sees the surface ahead, and doesn't stop to look. Nor does a bot that sees all around:
+    // turning shows it nothing new, and under the ice the turns cost it breath.
+    const ROUND_PITCH = 0.3;
+    let glancedRound = '';
+    async function lookRoundUnderWater(x, y, z) {
+        if (!isWater(believed(x, y + 1, z))) return false;
+        if (!getPerception()?.screenNow?.()) return false;
+        const at = `${x},${y},${z}`;
+        if (glancedRound === at) return false;
+        for (let dx = -3; dx <= 3; dx++) {
+            for (let dz = -3; dz <= 3; dz++) {
+                for (let up = 1; up <= BREATH_SWIM; up++) {
+                    const cell = believed(x + dx, y + up, z + dz);
+                    if (!lookedAt(cell) || cell.boundingBox !== 'empty' || isWater(cell)) continue;
+                    if (isWater(believed(x + dx, y + up - 1, z + dz))) return false;
+                }
+            }
+        }
+        glancedRound = at;
+        const yaw = bot.entity.yaw ?? 0;
+        for (const turn of [1, 2, 3]) {
+            await bot.look(yaw + turn * Math.PI / 2, ROUND_PITCH);
+            noteNews();
+        }
+        return true;
     }
 
     // The columns looked down from where the bot stands, so each is looked at once from there.

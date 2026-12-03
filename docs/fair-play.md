@@ -162,7 +162,10 @@ assume I can walk there, and look when I get to it."
   landing out of view. And when the first few cells toward the goal, at the body's height, are only taken for
   ground (behind a face it saw from somewhere else), it looks level that way, once from where it stands: at the
   corner of a corridor, the next passage was otherwise earth to the route, which dug through the wall instead.
-  Exploring looks the same way before each leg.
+  With its head under water and no open surface in view near it, it first looks round, once from where it is:
+  under the ice of a pond, the water behind it was open air to the route, which swam back there and planned
+  again as each patch of ice came into view, until the bot was out of breath. Exploring looks the same way
+  before each leg.
 - **It jumps from high up only into a pool it can see is deep.** The pathfinder lets a route drop any
   height into water. Fair legs keep a drop longer than the pathfinder's usual four blocks only when it
   lands in still water (a source, not a stream running or falling down a wall) with more water seen under

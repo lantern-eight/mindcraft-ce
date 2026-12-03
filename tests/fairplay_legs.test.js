@@ -1666,6 +1666,53 @@ test('round the corner of a U-shaped corridor, the bot looks down the next arm b
     assert.equal(await legs.lookAhead(goal), false);
 });
 
+test('under the ice of a pond, the bot looks round before it plans; in open water it does not', async () => {
+    // A pond in a stone basin, the bot in it just under the surface, its eyes east toward the goal past the basin.
+    // Under ice, the water behind it was never seen, and was open ground with air over it to the planner: the
+    // route swam back there, planned again as each patch of the roof came into view, and the bot ran out of air.
+    const pond = (roof, fov = 70) => {
+        const scene = setup(w => {
+            w.fill('stone', [-5, 1, -5], [5, 6, 5]);
+            w.fill('water', [-4, 2, -4], [4, 5, 4]);
+            w.fill(roof, [-4, 6, -4], [4, 6, 4]);
+        }, { position: [0.5, 4, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: fov } });
+        const { bot, lookAround } = scene;
+        bot.entity.pitch = 0;
+        // The recorder looks a few times a second in the game; here, after every turn of the head.
+        const look = bot.look.bind(bot);
+        bot.look = async (...args) => { await look(...args); lookAround(); };
+        lookAround();
+        return scene;
+    };
+    const goal = near(12, 7, 0, 0);
+
+    const frozen = pond('ice');
+    assert.ok(frozen.legs.believed(-3, 4, 0).unseen, 'under ice, the water behind it is unseen');
+    assert.equal(await frozen.legs.lookAhead(goal), true);
+    for (const [x, y, z] of [[-3, 4, 0], [0, 5, -3], [0, 5, 3]]) {
+        assert.equal(frozen.legs.believed(x, y, z).name, 'water', `it has looked round, and seen the water at ${x},${y},${z}`);
+    }
+    assert.equal(frozen.legs.believed(-3, 6, 0).name, 'ice', 'and the ice over it');
+    // From the same spot, it doesn't look round again before the next walk.
+    frozen.bot.entity.yaw = -Math.PI / 2;
+    const yaw = frozen.bot.entity.yaw;
+    await frozen.legs.lookAhead(goal);
+    assert.equal(frozen.bot.entity.yaw, yaw, 'no second look round');
+
+    // In open water the surface is in sight ahead, and it sets off as it is.
+    const open = pond('air');
+    await open.legs.lookAhead(goal);
+    assert.ok(open.legs.believed(-3, 4, 0).unseen, 'in open water, no look round');
+
+    // Seeing all around, turning shows it nothing new, and under the ice it would only cost breath.
+    const allRound = pond('ice', 360);
+    let turns = 0;
+    const look = allRound.bot.look;
+    allRound.bot.look = async (...args) => { turns++; return look(...args); };
+    await allRound.legs.lookAhead(goal);
+    assert.equal(turns, 0, 'seeing all around, it does not turn to look round');
+});
+
 test('a bot at the edge of a ledge looks down at the ground under the drops beside it before it sets off', async () => {
     // A short walled path out to the edge of a ledge, its walls going on down into a pit two blocks deep past
     // it, and the goal across the pit's floor: the only way on is the drop straight ahead. The bot came up the path looking ahead and a little down, and saw the air over the pit from

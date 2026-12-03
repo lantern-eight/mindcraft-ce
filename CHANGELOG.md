@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot under water with no open surface in view looks round before it swims anywhere. Under
+  the ice of a pond, eyes on the goal, it took the water behind it for open air, swam back there and planned again
+  as each patch of ice came into view, and was out of breath before it broke the ice over its head.
 - A walk to a block buried in stone, such as ore being mined, no longer stalls once it has dug its way in. The
   pinned pathfinder kept a route search that was still running going after the path's own dig, from what it had
   worked out before the block went, until it ran out of time; it is now planned again in that case.
