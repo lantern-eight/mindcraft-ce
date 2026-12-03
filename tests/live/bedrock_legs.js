@@ -101,6 +101,24 @@ try {
     }
 
     /**
+     * Teleports the bot into a scene and returns once it is there, without the usual wait to settle: in the
+     * gravel or under the ice, the bot is losing health or air from the moment it lands, as a player is from the
+     * moment the gravel falls on them, and waiting cost it half its health before it could act.
+     */
+    async function dropInto(x, y, z) {
+        const target = new Vec3(origin.x + x, origin.y + y, origin.z + z);
+        const there = () => bot.entity.position.distanceTo(target) < 1;
+        const landed = new Promise(resolve => {
+            const check = () => { if (there()) { bot.off('move', check); bot.off('forcedMove', check); resolve(); } };
+            bot.on('move', check); bot.on('forcedMove', check);
+            setTimeout(() => { bot.off('move', check); bot.off('forcedMove', check); resolve(); }, 3000);
+        });
+        await cmd(`tp ${NAME} ${target.x} ${target.y} ${target.z} -90 0`, 0);
+        await landed;
+        await delay(200); // the chunk round the bot as the server sends it after a teleport
+    }
+
+    /**
      * Walks to a spot with the travel skill, and says what happened: whether the bot died, the least air it
      * had, how far short it stopped, and a story of the walk second by second, printed when a scene fails.
      */
@@ -162,7 +180,7 @@ try {
         await cmd(`clear ${NAME}`);
         await cmd(`effect ${NAME} clear`);
         for (const item of ['stone_pickaxe', 'stone_shovel', 'cobblestone 64']) await cmd(`give ${NAME} ${item}`, 700);
-        await cmd(`tp ${NAME} ${origin.x + 10.5} ${origin.y + 1} ${origin.z + 0.5} -90 0`, 2500);
+        await dropInto(10.5, 1, 0.5);
         assert.equal(rawName(10, 2, 0), 'gravel', 'its head is in the gravel');
         const trip = await walkAlive([20, 1, 0]);
         if (STORY || trip.died || trip.left > 2) console.log(`gravel story (origin ${origin}):\n  ${trip.story.slice(0, 400).join('\n  ')}`);
@@ -184,7 +202,7 @@ try {
         await cmd(`clear ${NAME}`);
         await cmd(`effect ${NAME} clear`);
         for (const item of ['stone_pickaxe', 'cobblestone 64']) await cmd(`give ${NAME} ${item}`, 700);
-        await cmd(`tp ${NAME} ${origin.x + 10.5} ${origin.y + 4} ${origin.z + 0.5} -90 0`, 2500);
+        await dropInto(10.5, 4, 0.5);
         assert.equal(rawName(10, 6, 0), 'ice', 'ice over its head');
         const trip = await walkAlive([20, 1, 0]);
         // Out of the water, it went down without digging into the basin's walls beside the pond, which it saw
