@@ -14,6 +14,7 @@ import path from 'node:path';
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { editionOf } from '../../src/agent/edition/index.js';
+import { stretchEndsOf } from '../../src/agent/fairplay/stretches.js';
 import { faceExactly } from '../helpers/live_view.js';
 import { startMemoryFeed } from '../helpers/memory_feed.js';
 import { startLoadedFeed } from '../helpers/loaded_feed.js';
@@ -755,6 +756,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows,
+        // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
+        stretchEnds: stretchEndsOf(bot).filter(end => end.at >= started)
+            .map(({ at, ...end }) => ({ t: Math.round((at - started) / 1000), ...end })),
     };
 }
 

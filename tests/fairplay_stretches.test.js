@@ -9,7 +9,7 @@ import { walkerBot } from './helpers/walker_bot.js';
 import { createPerception } from '../src/agent/fairplay/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { installFairLegs } from '../src/agent/fairplay/fair_legs.js';
-import { walkInStretches, STRETCH, STRETCH_FROM } from '../src/agent/fairplay/stretches.js';
+import { walkInStretches, stretchEndsOf, STRETCH, STRETCH_FROM } from '../src/agent/fairplay/stretches.js';
 
 function stoodBot({ legs = true } = {}) {
     const world = fixtureWorld({ min: [-16, -4, -16], max: [16, 8, 16] });
@@ -67,6 +67,8 @@ test('stretching stops after two stretches that get the bot no nearer, and a nea
     const bot = stoodBot();
     const stuck = standInWalk(0);
     assert.equal(await walkInStretches(bot, new pf.goals.GoalNear(400, 64, 0, 2), undefined, { walk: stuck.walk }), 2);
+    // Why it stopped is kept, for a trip's record.
+    assert.deepEqual(stretchEndsOf(bot).map(({ why, walked, left }) => [why, walked, left]), [['stale', 2, 400]]);
     const near = standInWalk();
     assert.equal(await walkInStretches(bot, new pf.goals.GoalNear(STRETCH_FROM - 10, 64, 0, 2), undefined, { walk: near.walk }), 0);
     // A failed stretch counts by how far it got: one that threw is not the end of the trip.

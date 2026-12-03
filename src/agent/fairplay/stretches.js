@@ -38,6 +38,21 @@ const DEEP_BELOW = 24;       // ...when it is also this far below the bot
 
 const STRETCHING = Symbol('stretching');
 
+// Why each stretching of a bot's walks ended, the last few. When stretching ends, the walk is planned to the goal
+// itself, and a trip that went wrong after that is told apart from one that went wrong during the stretches by
+// this record. The bot's own words about it are no help there: they are lost when the action is cancelled, as
+// it often is in exactly those trips. Read by the live trips' meter.
+const endsOf = new WeakMap();
+const MAX_ENDS = 20;
+/** The last few ends of stretching: { at (ms), why, left (blocks), walked (stretches) }. */
+export const stretchEndsOf = bot => endsOf.get(bot) ?? [];
+function noteEnd(bot, why, left, walked) {
+    let ends = endsOf.get(bot);
+    if (!ends) endsOf.set(bot, ends = []);
+    ends.push({ at: Date.now(), why, left: Math.round(left), walked });
+    if (ends.length > MAX_ENDS) ends.shift();
+}
+
 /** Where a goal is on the map, for the goals a walk to a place uses; null for one that moves or has no place. */
 function placeOf(goal) {
     if (!goal || goal.entity || typeof goal.x !== 'number' || typeof goal.z !== 'number') return null;
@@ -62,14 +77,14 @@ export async function walkInStretches(bot, goal, log = () => {}, { walk = null }
     const left = () => { const p = bot.entity.position; return Math.hypot(to.x - p.x, to.z - p.z); };
     if (left() <= STRETCH_FROM) return 0;
     const deep = () => typeof goal.y === 'number' && goal.y < DEEP_GOAL_Y && bot.entity.position.y - goal.y > DEEP_BELOW;
-    if (deep()) return 0;
+    if (deep()) { noteEnd(bot, 'deep', left(), 0); return 0; }
     walk ??= async (b, g) => (await import('../library/skills.js')).goToGoal(b, g);
-    let walked = 0, stale = 0;
+    let walked = 0, stale = 0, why = null;
     bot[STRETCHING] = true;
     try {
         while (walked < MAX_STRETCHES && left() > STRETCH_FROM && stale < 2) {
-            if (bot.interrupt_code) throw new Error('Travel interrupted');
-            if (fairLegsOf(bot)?.underground?.()) break;
+            if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw new Error('Travel interrupted'); }
+            if (fairLegsOf(bot)?.underground?.()) { why = 'underground'; break; }
             const before = left();
             walked++;
             try {
@@ -78,11 +93,13 @@ export async function walkInStretches(bot, goal, log = () => {}, { walk = null }
                 // amount from every cell, so the search goes just as it would toward a spot on the circle.
                 await walk(bot, new pf.goals.GoalNearXZ(to.x, to.z, before - STRETCH));
             } catch (error) {
-                if (bot.interrupt_code) throw error;
+                if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
                 // A stretch that couldn't be walked all the way is judged, as any, by how far it got.
             }
             stale = before - left() >= GAINS ? 0 : stale + 1;
         }
+        why ??= left() <= STRETCH_FROM ? 'near' : stale >= 2 ? 'stale' : 'most';
+        noteEnd(bot, why, left(), walked);
         if (walked) log(bot, `Walked ${walked} stretches toward the goal; ${Math.round(left())} blocks left.`);
         return walked;
     } finally {
