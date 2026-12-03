@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Exploring underground, a side passage seen only a few blocks in round a corner is a way on. Where a stretch
+  ends was looked for two blocks at a time, and when the stretch's length came out even, the mouth of the
+  passage was skipped and the bot took the way for blocked.
 - With fair play on, a bot that had looked over a rim and couldn't see the foot of the drop no longer paces the
   rim. Routes went off it just past the stretch it had seen it couldn't go down, and walked on along under the
   rim over the same unseen ground, to be refused again as the bot came near; on the ice of a frozen pond a bot
