@@ -11,10 +11,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
-- With fair play on, each stretch of a long walk ends anywhere 64 blocks nearer the goal, not at one spot on the
-  straight line to it. When that spot was on a mountain's face, bots spent whole trips going round under the
-  face and up the slope beside it, to stand on that one spot; a player heads that way, and any spot that much
-  nearer will do.
 - With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
   cell is kept between searches until something within its sight changes, it walks a few blocks on, or a new
   plan is asked for, instead of being worked out again after every change anywhere in the loaded world and every
@@ -49,11 +45,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, a route planned again for something the bot has just seen keeps to the way it was going:
   steps on the route given up cost a quarter less, so it goes round what changed and carries on. At a mountain's
   foot, bots turned from one guessed way to another and back for minutes, and ran out of time.
-- With fair play on, a walk to a goal more than 96 blocks away goes a stretch at a time: 64 blocks toward a point
-  on the straight line to the goal, then the next, and then to the goal itself once it is near. A search for a
-  goal hundreds of blocks off, over a mountain the bot had only seen the foot of, didn't finish in time, and bots
-  spent whole trips in a hollow at its foot. Not underground, where a straight line is a tunnel and a player
-  follows the cave.
+- With fair play on, a walk to a goal more than 96 blocks away goes a stretch at a time: each stretch ends
+  anywhere 64 blocks nearer the goal, then the next, and then the walk goes to the goal itself once it is near. A
+  search for a goal hundreds of blocks off, over a mountain the bot had only seen the foot of, didn't finish in
+  time, and bots spent whole trips in a hollow at its foot. A stretch ends at any spot that much nearer, not at
+  one on the straight line, as a player heads that way: bots sent to a spot on a mountain's face went round
+  under it and up the slope beside it for whole trips. Not underground, where a straight line is a tunnel and a
+  player follows the cave.
 
 ### Fixed
 
