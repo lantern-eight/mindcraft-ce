@@ -338,6 +338,29 @@ test('a dark hollow open to daylight a few blocks away is not underground: what 
     assert.ok(hollow.legs.believed(-30, 2, 0).unseen, 'far off, open ground');
 });
 
+test('a bot in a frozen pond is not underground: the daylight comes through the ice', () => {
+    // A pond in a stone basin, frozen over, the bot on its floor. The test world sends no light, as Bedrock
+    // doesn't, so it is judged by the roofs the bot has seen. Ice let the daylight through, as glass does: taken
+    // for a roof, it put the bot underground, and the open bank above the ice was taken for rock.
+    const pond = setup(w => {
+        w.fill('stone', [-4, 1, -4], [4, 6, 4]);
+        w.fill('water', [-3, 2, -3], [3, 5, 3]);
+        w.fill('ice', [-3, 6, -3], [3, 6, 3]);
+    }, { position: [0.5, 2, 0.5] });
+    pond.lookAround();
+    assert.equal(pond.legs.believed(0, 6, 0).name, 'ice', 'it sees the ice over its head');
+    assert.equal(pond.legs.underground(), null, 'not underground');
+    assert.notEqual(pond.legs.believed(9, 8, 0).name, 'stone', 'what it has not seen past the pond is not taken for rock');
+
+    // Under a stone roof over the same water, it is.
+    const cave = setup(w => {
+        w.fill('stone', [-12, 1, -12], [12, 10, 12]);
+        w.fill('water', [-3, 2, -3], [3, 5, 3]);
+    }, { position: [0.5, 2, 0.5] });
+    cave.lookAround();
+    assert.ok(cave.legs.underground(), 'a pool in a closed cave is underground');
+});
+
 test('a cell never seen inside a mass of sulfur-cave rock is taken for more rock', () => {
     // Cinnabar and sulfur, the rock of the sulfur caves, came with the game version this fork plays. Left off the
     // list of natural ground, the rock round them was taken for open space, and a bot deep in a sulfur cave

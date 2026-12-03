@@ -465,8 +465,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
     // passes). Java's server sends the sky light of each cell, so it is any of them with sky light at all, as
     // a player sees the light fall in. Bedrock sends no light, so there it is any of them with no roof the bot
-    // has seen over it, up to ROOF_REACH; leaves and glass aren't a roof. The bot's own cell is one of them,
-    // so with nothing else seen it comes to what is over its head. A wide overhang has a roof over every open cell
+    // has seen over it, up to ROOF_REACH; leaves, glass and ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
+    // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over every open cell
     // a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight at its rim.
     // Only what was seen counts, asked of perception
     // itself: the believed list would keep, for each cell asked about here, what it made of it before this
@@ -486,6 +486,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 }
         return false;
     }
+    // Blocks the daylight comes through, which are no roof to the light: leaves, glass, and the clear ice a pond
+    // freezes over with. A player in a frozen pond sees the daylight through the ice. Taken for a roof, the ice
+    // over a bot in the water put it underground on Bedrock (which sends no light to judge by), and every cell it
+    // hadn't seen past the pond, the open bank above the ice included, was taken for rock: each way out dug
+    // through it, and the bot dug out through the pond's wall instead, and drowned.
+    const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$/;
     function roofOver(x, y, z) {
         freshen(); // the roofs kept are numbered as the believed list is
         return nearestRoof(x, y + 1, z) < Infinity;
@@ -502,7 +508,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (kept !== undefined) { found = kept; known = true; break; }
             climbed.push(number);
             const above = seenAt(x, h, z);
-            if (above?.boundingBox === 'block' && !/leaves|glass/.test(above.name)) { found = h; break; }
+            if (above?.boundingBox === 'block' && !LETS_DAYLIGHT.test(above.name)) { found = h; break; }
         }
         // A cell looked up through has the roof found, if that is near enough to it. None found means none near
         // the first cell, or near any of them when the look ended at a cell already known to have none.

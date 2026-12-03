@@ -37,6 +37,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on Bedrock, a bot in the water of a frozen pond took itself for deep underground, and everything
+  it hadn't seen past the pond, the open bank above the ice included, for rock: every way out dug, and it dug out
+  through the pond's wall. Ice now lets the daylight through, as glass and leaves do.
 - With fair play on, a route could dig down through a cave's roof onto a spike hanging under it, seen from the
   cave below. The spike hung from the dug block, so it fell, and the bot with it: fifteen blocks, and the spike
   killed it. A spike (pointed dripstone or sulfur spike) is no longer ground a step lands on.
