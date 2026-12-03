@@ -105,6 +105,12 @@ const DEEP_BELOW = 24;
 // Each block a step digs with sand or gravel the bot has seen over it costs this much on top: what falls fills
 // the hole again, or buries the bot, and is dug again. A way round up to this many blocks longer is taken instead.
 const FALLING_PRICE = 8;
+// A step up onto a floor the bot has never seen costs this much on top. Cells never seen are open ground, floor
+// as well as air, so a route can climb them like a stair into the sky, and up a mountain's face it did: as the bot
+// came near, each step of that stair turned out to be air, the route was planned again, and the bot paced the
+// foot of the face for minutes. A player climbs where they can see the slope. Up through land not yet seen a
+// route still goes, when that is the only way or much the shortest.
+const UNSEEN_CLIMB_PRICE = 2;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -1081,6 +1087,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
+            if (move.y > node.y && believed(move.x, move.y - 1, move.z)?.unseen) move.cost += UNSEEN_CLIMB_PRICE;
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             if (move.toBreak?.length) {
                 move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));

@@ -11,6 +11,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- With fair play on, a route climbs onto ground the bot has never seen only when that is much the shorter way.
+  Taken for a stair, the unseen cells up a mountain's face turned out to be air one by one as the bot came near,
+  and it paced the foot of the face for minutes; a player climbs where they can see the slope.
 - With fair play on, a route digs up through the ground by a staircase, never straight up: what is over the
   block above the bot's head is out of sight until it is dug, and sand, gravel, lava or water there comes
   down on the bot. Building a pillar up an open shaft, and breaking the ice over water, are left as they were.

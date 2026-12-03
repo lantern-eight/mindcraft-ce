@@ -127,7 +127,7 @@ test('a cell never seen counts as open ground: fit to walk through and fit to st
     const flat = Number(Math.SQRT2.toFixed(3));
     for (const [cell, cost] of [['31,6,30', 1], ['29,6,30', 1], ['30,6,31', 1], ['30,6,29', 1],          // straight on
         ['31,6,31', flat], ['29,6,29', flat], ['31,6,29', flat], ['29,6,31', flat],                     // slantwise
-        ['31,7,30', 2], ['30,7,29', 2],                                                                 // a step up
+        ['31,7,30', 4], ['30,7,29', 4],                                                                 // a step up (onto ground never seen: 2 more)
         ['30,5,30', 1]]) {                                                                              // straight down
         assert.deepEqual(moves[cell], { cost, dig: 0, place: 0 }, `to ${cell}`);
     }
@@ -1686,4 +1686,18 @@ test('digging a block near water the bot knows of costs more, out of the water',
     assert.ok(wet[0] >= dry[0] + 15, `beside the water the dig costs more: ${JSON.stringify({ dry, wet })}`);
     assert.ok(wet[1] >= dry[1] + 15, `two blocks from it too: ${JSON.stringify({ dry, wet })}`);
     assert.equal(wet[2], dry[2], `three blocks from it, nothing more: ${JSON.stringify({ dry, wet })}`);
+});
+
+test('a step up onto ground never seen costs more than one up ground the bot has seen', () => {
+    // A block of dirt beside the bot, in view, and far off, land never seen. Cells never seen are open ground,
+    // floor as well as air, so up there a route could climb a stair of them into the sky: up a mountain's face,
+    // each step of it turned out to be air as the bot came near, and the bot paced the foot of the face.
+    const { bot, lookAround, legs } = setup(w => { w.fill('dirt', [2, 1, 0], [2, 1, 0]); });
+    lookAround();
+    assert.ok(!legs.believed(2, 1, 0).unseen && legs.believed(41, 1, 40).unseen, 'the dirt is seen, the far land not');
+    const movements = new pf.Movements(bot);
+    const seen = movesFrom(movements, 1, 1, 0)['2,2,0'];
+    const unseen = movesFrom(movements, 40, 1, 40)['41,2,40'];
+    assert.ok(seen && unseen, `both steps up are listed: ${JSON.stringify({ seen, unseen })}`);
+    assert.ok(unseen.cost >= seen.cost + 2, `up onto ground never seen costs more: ${JSON.stringify({ seen, unseen })}`);
 });
