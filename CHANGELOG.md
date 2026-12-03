@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot climbing up out of a sealed cave steps out at the top of the staircase it dug. A climb
+  digs a staircase now, never straight up, so the pit at the top is open on the stair's side, and the bot took it
+  for no pit at all: it stood a block down in the ground, taking it for the surface.
 - With fair play on, exploring looks down at the ground ahead before each leg, as travel does. With its eyes on
   the horizon after turning, every first step on open ground was refused, and the bot turned aside from a way that
   was open.
