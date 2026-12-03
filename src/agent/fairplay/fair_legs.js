@@ -99,6 +99,9 @@ const BREACH_LEVEL_PRICE = 40;
 // toward it may dig a staircase down onto ground not yet seen, as it may underground (withoutBlindDrops).
 const DEEP_GOAL_Y = 40;
 const DEEP_BELOW = 24;
+// Each block a step digs with sand or gravel the bot has seen over it costs this much on top: what falls fills
+// the hole again, or buries the bot, and is dug again. A way round up to this many blocks longer is taken instead.
+const FALLING_PRICE = 8;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -722,7 +725,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
             if (node.y - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
-            // Straight up is left alone: the bot looks at what it digs. Digging out the block under its own feet
+            // Nothing over the bot's head is dug with sand or gravel over it: what is over it falls on the bot, and
+            // the next block of the column after it. That is digging straight up, or the room over its head that a
+            // step up needs. A player digs a staircase up through gravel, as down through anything, opening the way
+            // beside them first, so what falls lands on the step ahead and is dug again there (FALLING_PRICE). Dug
+            // from under it, a deposit of gravel buried the bot over and over.
+            if (move.toBreak?.some(block => block.x === node.x && block.z === node.z && block.y > node.y + 1
+                && movements.getBlock(block, 0, 1, 0).canFall)) return false;
+            // Straight up is left alone otherwise: the bot looks at what it digs. Digging out the block under its own feet
             // drops it onto whatever is under that, which nobody can see until the block above it is gone, so it is
             // planned only onto ground the bot has seen (back down a pillar it built, say). A player doesn't dig
             // straight down. Coming back down to a deep cave, bots dug straight down from the ground over it, into
@@ -904,12 +914,20 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block round it beside the water, and stood there with no step it could take for the rest of the trip. So
     // while a route is planned, only lava beside a block keeps it from being dug; every other rule is the
     // library's. (Other callers, such as collecting blocks, keep the library's rule whole.)
+    //
+    // The library also won't dig a block with sand or gravel over it, so that nothing falls into the hole. A bot
+    // in a gravel deposit, gravel over every block round it, had no step at all: buried, it suffocated there, and
+    // once it had dug the gravel over its head away it stood in the shaft with no way on. A player digs, and digs
+    // again what falls in, until it stops falling. So while a route is planned that rule is lifted too, and a
+    // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
+    // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
     function safeToBreak(movements, library, block) {
         if (breachAt(block.position)) return false;
-        if (!movements.dontCreateFlow) return library.call(movements, block);
-        movements.dontCreateFlow = false;
+        if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
+        const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
+        for (const rule of lifted) movements[rule] = false;
         let safe;
-        try { safe = library.call(movements, block); } finally { movements.dontCreateFlow = true; }
+        try { safe = library.call(movements, block); } finally { for (const rule of lifted) movements[rule] = true; }
         if (!safe) return false;
         for (const [dx, dy, dz] of [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]]) {
             if (isLava(movements.getBlock(block.position, dx, dy, dz))) return false;
@@ -988,7 +1006,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
-            if (move.toBreak?.length) move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
+            if (move.toBreak?.length) {
+                move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
+                for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
+            }
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
             const number = cellNumber(move.x, move.y, move.z);
             let dark = number < 0 ? undefined : darkCache.get(number);

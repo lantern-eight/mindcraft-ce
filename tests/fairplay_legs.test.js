@@ -1513,3 +1513,59 @@ test('a block that falls when dug under is not dug under: red sand too, which th
     assert.equal(movements.safeToBreak(movements.getBlock({ x: 3, y: 1, z: 0 }, 0, 0, 0)), false, 'red sand would drop into the hole');
     assert.equal(movements.safeToBreak(movements.getBlock({ x: 3, y: 1, z: 2 }, 0, 0, 0)), true, 'stone stays where it is');
 });
+
+test('gravel over a block is dug under at a price, and a bot buried in gravel digs its way out', () => {
+    // A deposit of gravel in the rock, three blocks across, and the bot inside it, gravel at its feet and its
+    // head. Every block round it has gravel over it, so the pathfinder's own rule digs none of them.
+    const deposit = w => {
+        w.fill('stone', [-3, 1, -3], [3, 6, 3]);
+        w.fill('gravel', [-1, 2, -1], [1, 6, 1]);
+        w.fill('gravel', [0, 1, 0], [0, 1, 0]);
+    };
+    const { bot, lookAround, legs } = setup(deposit);
+    lookAround();
+    const movements = new pf.Movements(bot);
+    legs.planning = true;
+    try {
+        assert.equal(movements.safeToBreak(movements.getBlock({ x: 1, y: 1, z: 0 }, 0, 0, 0)), true, 'the stone beside its feet is dug');
+    } finally { legs.planning = false; }
+    assert.equal(movements.safeToBreak(movements.getBlock({ x: 1, y: 1, z: 0 }, 0, 0, 0)), false, 'other callers keep the library\'s rule');
+    const out = planRoute(bot, movements, near(8, 1, 0));
+    assert.equal(out.status, 'success', 'and there is a way out');
+
+    // In a shaft with gravel over the stone on one side and stone over it on the other, the step that digs under
+    // gravel costs more.
+    const shaft = setup(w => {
+        w.fill('stone', [-3, 1, -3], [3, 6, 3]);
+        w.fill('air', [0, 1, 0], [0, 6, 0]);
+        w.fill('gravel', [1, 3, 0], [1, 6, 0]);
+    });
+    shaft.lookAround();
+    const moves = movesFrom(new pf.Movements(shaft.bot), 0, 1, 0);
+    assert.ok(moves['1,1,0'] && moves['-1,1,0'], 'both steps are listed');
+    assert.ok(moves['1,1,0'].cost >= moves['-1,1,0'].cost + 7, `under the gravel costs more: ${JSON.stringify(moves)}`);
+});
+
+test('the bot digs a staircase up through gravel, never under it', () => {
+    // A shaft two blocks high with rock over it: gravel in one world, stone in the other. Dug straight up, the
+    // gravel falls on the bot's head.
+    const shaft = roof => setup(w => {
+        w.fill('stone', [-3, 1, -3], [3, 8, 3]);
+        w.fill('air', [0, 1, 0], [0, 2, 0]);
+        w.fill(roof, [0, 3, 0], [0, 8, 0]);
+    });
+    const under = gravel => {
+        const { bot, lookAround, legs } = shaft(gravel ? 'gravel' : 'stone');
+        lookAround();
+        // As a route search asks: with the library's own rule against digging under gravel lifted.
+        legs.planning = true;
+        try { return movesFrom(new pf.Movements(bot), 0, 1, 0, 8); } finally { legs.planning = false; }
+    };
+    const stone = under(false);
+    assert.ok(stone['0,2,0'] && stone['1,2,0'], `up through stone, straight up and up the side are steps: ${JSON.stringify(stone)}`);
+    // Every way up digs the block over the bot's head, the room a step up needs: under gravel, none of them is
+    // taken. The way out starts to the side, under no gravel.
+    const moves = under(true);
+    assert.deepEqual(Object.keys(moves).filter(hash => hash.split(',')[1] === '2'), [], `not up under gravel: ${JSON.stringify(moves)}`);
+    assert.ok(moves['1,1,0'], 'a step to the side is left');
+});

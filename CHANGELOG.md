@@ -61,6 +61,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot that came up into water while digging its way, such as into the bottom of a frozen lake, could float
   against the ice holding jump until it drowned: its next step had a block to dig, and the dig waited for it to
   land. The pathfinder is pinned to a fix that lets go of the keys while it waits, so the bot sinks and digs.
+- With fair play on, a bot buried in a gravel deposit suffocated there, or stood in the shaft it had dug with no
+  way on: the pathfinder digs no block with sand or gravel over it, and in a deposit that is every block. Such a
+  block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a
+  staircase up through gravel, as a player does, opening the way beside it first so what falls lands on the step
+  ahead.
 - With fair play on, route searches underground ran about four times faster. They were often too slow to
   finish before the next replan, so a bot digging a staircase down walked partial routes and stood while it
   searched again. Fair legs keep what perception said of each cell while their believed list stands, and the
