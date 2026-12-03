@@ -59,7 +59,10 @@ Details that matter:
   look behind takes time, and what it passes over on the way is what it sees. While its head comes round it
   walks the way it means to go on the keys (a step back, aside, a diagonal), as a player does, rather than
   the way it faces; and it looks down before it jumps to build a pillar under itself. A turn ends where the
-  server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to.
+  server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to. To
+  dig a block it turns only as far as the nearest part of the block it can see, a little in from the edge,
+  as a player moves the crosshair just onto it, not to the block's middle: digging a staircase, that was
+  most of a second each block.
 - **While it walks, it looks a little down,** 25° below level, at the ground a few steps ahead, as a player
   does. Looking level, the ground closer than about 2.3 blocks is below the screen, and the bot would step
   onto ground it had never seen. Touch covers the cells around its feet either way. On a step up it looks
@@ -403,6 +406,7 @@ All of it lives in `src/agent/fairplay/`:
 | `policy.js` | Turns the settings into one frozen object of rules |
 | `fair_queries.js` | The provider plugged into `world.js`, where the through-walls switches are applied |
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
+| `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
 | `fair_legs.js` | What the pathfinder is told while it plans a route, and the watch on the way ahead |
 | `fair_bot.js`, `code_runner.js` | The stand-in bot and the compartment for model-written code |
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |

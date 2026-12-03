@@ -11,6 +11,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- With fair play on, the bot turns only as far as the nearest part of a block it is about to dig, as a player
+  moves the crosshair just onto it, not to the block's middle. Digging a staircase up through rock, the turns
+  took most of a second for each block.
 - With fair play on, a route prices two things a player weighs: a drop of two blocks or more, which the bot
   can't climb back up, costs about eight blocks of walking, so a one-block step down near by is taken instead;
   and each step onto ground dark enough for hostile mobs to spawn costs more, so a lit way up to about twice
