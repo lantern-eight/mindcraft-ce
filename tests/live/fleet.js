@@ -63,6 +63,12 @@ if (!machines.length) throw new Error('No machines: check --machines= and --only
 
 // The jobs: one a run.
 const SCRIPTS = { java: 'tests/live/routing_head_to_head.js', bedrock: 'tests/live/bedrock_routing_head_to_head.js' };
+// --table=a.json,b.json only prints the table for rounds already run (server_data/<name>.json), together, to
+// read old rounds by the measures added since.
+if (option('table', null)) {
+    printTable(option('table').split(',').flatMap(file => { const round = JSON.parse(readFileSync(file, 'utf8')); return [...round.trips ?? [], ...round.sceneRuns ?? []]; }));
+    process.exit(0);
+}
 const jobs = [];
 const routeJobs = option('jobs', '');
 for (const spec of process.argv.filter(a => a.startsWith('--scene=')).map(a => a.slice('--scene='.length))) {
@@ -355,31 +361,36 @@ process.on('SIGINT', () => { releaseAll(); process.exit(130); });
 process.on('SIGTERM', () => { releaseAll(); process.exit(143); });
 await Promise.all(slots.map(work));
 
-// The table: each edition's routes, there and back, then what went wrong.
-for (const edition of Object.keys(SCRIPTS)) {
-    const scenes = results.filter(r => r.kind === 'scene' && r.edition === edition);
-    if (scenes.length) {
-        console.log(`\n${edition} scenes`);
-        for (const label of new Set(scenes.map(r => r.label))) {
-            const group = scenes.filter(r => r.label === label);
-            console.log(`  ${label.padEnd(40)} passed ${group.filter(r => r.passed).length}/${group.length}`);
-            const failures = {};
-            for (const r of group) for (const step of r.steps.filter(s => s.status === 'failed')) failures[step.name] = (failures[step.name] ?? 0) + 1;
-            for (const [step, count] of Object.entries(failures)) console.log(`    failed ${count}x: ${step}`);
-        }
-    }
-    const trips = results.filter(trip => trip.edition === edition && trip.kind !== 'scene');
-    if (!trips.length) continue;
-    console.log(`\n${edition}`);
-    const table = summarize(trips);
-    for (const [key, row] of Object.entries(table)) {
-        const group = trips.filter(trip => `${trip.route}/${trip.leg}` === key);
-        const deaths = group.reduce((sum, trip) => sum + (trip.deaths ?? 0), 0);
-        const falls = group.reduce((sum, trip) => sum + (trip.falls?.length ?? 0), 0);
-        console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${String(row.seconds ?? '-').padStart(4)} s  deaths ${deaths}  long falls ${falls}`);
-    }
-    const failed = trips.filter(trip => trip.error);
-    if (failed.length) console.log(`  runs with no trip: ${failed.map(trip => `${trip.route} ${trip.run} on ${trip.machine} (${trip.error.slice(0, 60)})`).join('; ')}`);
-}
+printTable(results);
 console.log(`\nAll trips: ${out}`);
 process.exit(0);
+
+// The table: each edition's routes, there and back, then what went wrong.
+function printTable(results) {
+    for (const edition of Object.keys(SCRIPTS)) {
+        const scenes = results.filter(r => r.kind === 'scene' && r.edition === edition);
+        if (scenes.length) {
+            console.log(`\n${edition} scenes`);
+            for (const label of new Set(scenes.map(r => r.label))) {
+                const group = scenes.filter(r => r.label === label);
+                console.log(`  ${label.padEnd(40)} passed ${group.filter(r => r.passed).length}/${group.length}`);
+                const failures = {};
+                for (const r of group) for (const step of r.steps.filter(s => s.status === 'failed')) failures[step.name] = (failures[step.name] ?? 0) + 1;
+                for (const [step, count] of Object.entries(failures)) console.log(`    failed ${count}x: ${step}`);
+            }
+        }
+        const trips = results.filter(trip => trip.edition === edition && trip.kind !== 'scene');
+        if (!trips.length) continue;
+        console.log(`\n${edition}`);
+        const table = summarize(trips);
+        for (const [key, row] of Object.entries(table)) {
+            const group = trips.filter(trip => `${trip.route}/${trip.leg}` === key);
+            const deaths = group.reduce((sum, trip) => sum + (trip.deaths ?? 0), 0);
+            const falls = group.reduce((sum, trip) => sum + (trip.falls?.length ?? 0), 0);
+            const secs = value => String(value ?? '-').padStart(4);
+            console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${secs(row.seconds)} s  all ${secs(row.allSeconds)} s  slowest tenth ${secs(row.slowSeconds)} s  walked ${secs(row.walked)}  deaths ${deaths}  long falls ${falls}`);
+        }
+        const failed = trips.filter(trip => trip.error);
+        if (failed.length) console.log(`  runs with no trip: ${failed.map(trip => `${trip.route} ${trip.run} on ${trip.machine} (${trip.error.slice(0, 60)})`).join('; ')}`);
+    }
+}

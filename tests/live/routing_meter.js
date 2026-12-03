@@ -769,10 +769,16 @@ export function summarize(list) {
         if (!trip.leg) continue;
         (groups[`${trip.route}/${trip.leg}`] ??= []).push(trip);
     }
-    const middle = values => { const sorted = [...values].sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null; };
+    const share = (values, part) => { const sorted = [...values].sort((a, b) => a - b); return sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * part))] : null; };
+    const middle = values => share(values, 0.5);
     return Object.fromEntries(Object.entries(groups).map(([key, group]) => {
         const ok = group.filter(trip => trip.arrived);
-        return [key, { arrived: `${ok.length}/${group.length}`, seconds: middle(ok.map(t => t.seconds)), straight: middle(group.map(t => t.straight)), walked: middle(ok.map(t => t.walked)),
+        // Times over every trip, a miss counted at the time it ran (its deadline): unlike the arrivals' median,
+        // these move when a change makes misses rarer or slow trips faster, so a change can be judged by
+        // fewer trips than arrivals alone need when nearly all of them arrive.
+        const all = group.filter(trip => !trip.error).map(t => t.seconds);
+        return [key, { arrived: `${ok.length}/${group.length}`, seconds: middle(ok.map(t => t.seconds)), allSeconds: middle(all), slowSeconds: share(all, 0.9),
+            straight: middle(group.map(t => t.straight)), walked: middle(ok.map(t => t.walked)),
             climb: middle(ok.map(t => t.climb)), waterSeconds: middle(ok.map(t => t.waterSeconds)), dug: middle(group.map(t => t.dug)) }];
     }));
 }
