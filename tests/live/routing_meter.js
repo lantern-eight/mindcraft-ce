@@ -371,7 +371,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const started = Date.now();
     const stats = { walked: 0, climb: 0, waterSeconds: 0, undergroundSeconds: 0, darkSeconds: null, lowest: Infinity, highest: -Infinity,
         deaths: 0, dug: 0, placed: 0, modes: {}, resets: {} };
-    // Where the bot was every 5 s, and what it was doing: where a trip that didn't arrive got stuck.
+    // Where the bot was every second, and what it was doing: where a trip that didn't arrive got stuck.
     const track = [];
     const lately = [];  // [time, x, y, z] for the last ten seconds, finer than the track
     let ticks = 0;
@@ -399,7 +399,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (now !== label && now?.startsWith('mode:')) stats.modes[now] = (stats.modes[now] ?? 0) + 1;
         label = now;
         if (ticks % 4 === 0) watchForStall(p);
-        if (ticks++ % 20 === 0) track.push([Math.round((Date.now() - started) / 1000), Math.round(p.x), Math.round(p.y), Math.round(p.z), now ?? '']);
+        if (ticks++ % 4 === 0) track.push([Math.round((Date.now() - started) / 1000), Math.round(p.x), Math.round(p.y), Math.round(p.z), now ?? '']);
     }, 250);
     // Where the bot stood still for half a minute or more, in close-up: exactly where it stood, whether on the
     // ground, which keys it held, the route it was given (with what each step digs or places), what fair legs
