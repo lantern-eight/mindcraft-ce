@@ -8,8 +8,12 @@
 // of a mountain that was a hollow under its face, and bots spent whole trips there, searching again from it
 // each time. A player doesn't plan three hundred blocks over a mountain in one go: they head for a point that
 // way, see the land as they go, and pick the next. So when the goal is more than STRETCH_FROM blocks off, the
-// bot first walks stretches of STRETCH blocks toward it, each an ordinary walk to a point on the straight line
-// to the goal, at whatever height it turns out to be. A stretch search is small enough to finish. When the
+// bot first walks stretches of STRETCH blocks toward it, each an ordinary walk that ends anywhere STRETCH blocks
+// nearer the goal than it set out from, at whatever height that turns out to be. A stretch search is small
+// enough to finish. A stretch was once a walk to a point on the straight line to the goal, give or take a few
+// blocks; when that point was on a mountain's face, the bot spent whole trips going round under it, up onto the
+// slope above and back down, to stand on that one spot. A player heads that way, and any spot that much nearer
+// will do: the walk round the face that gets them on is as good as the line. When the
 // goal is near enough, or two stretches in a row get it no nearer, the walk is planned to the goal itself as
 // before, from wherever the stretches left it. Not underground, though: there a straight line to a point is a
 // tunnel through rock, and a player in a cave follows the cave. Bots coming back through a cave system dug
@@ -66,11 +70,13 @@ export async function walkInStretches(bot, goal, log = () => {}, { walk = null }
         while (walked < MAX_STRETCHES && left() > STRETCH_FROM && stale < 2) {
             if (bot.interrupt_code) throw new Error('Travel interrupted');
             if (fairLegsOf(bot)?.underground?.()) break;
-            const before = left(), p = bot.entity.position, k = STRETCH / before;
-            const end = { x: Math.round(p.x + (to.x - p.x) * k), z: Math.round(p.z + (to.z - p.z) * k) };
+            const before = left();
             walked++;
             try {
-                await walk(bot, new pf.goals.GoalNearXZ(end.x, end.z, 4));
+                // Within this much of the goal, across: STRETCH blocks nearer than now. The pathfinder's guess for
+                // the way left is the distance to the goal itself, more than the way to the circle by the same
+                // amount from every cell, so the search goes just as it would toward a spot on the circle.
+                await walk(bot, new pf.goals.GoalNearXZ(to.x, to.z, before - STRETCH));
             } catch (error) {
                 if (bot.interrupt_code) throw error;
                 // A stretch that couldn't be walked all the way is judged, as any, by how far it got.

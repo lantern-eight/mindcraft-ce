@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- With fair play on, each stretch of a long walk ends anywhere 64 blocks nearer the goal, not at one spot on the
+  straight line to it. When that spot was on a mountain's face, bots spent whole trips going round under the
+  face and up the slope beside it, to stand on that one spot; a player heads that way, and any spot that much
+  nearer will do.
 - With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
   cell is kept between searches until something within its sight changes, it walks a few blocks on, or a new
   plan is asked for, instead of being worked out again after every change anywhere in the loaded world and every

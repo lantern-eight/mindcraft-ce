@@ -192,8 +192,9 @@ assume I can walk there, and look when I get to it."
   left to carry on: started over each time, in a hollow where the best part so far was a step or none, it
   never finished.
 - **A long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
-  of 64 blocks, each toward a point on the straight line to the goal, at whatever height that turns out to
-  be, and plans to the goal itself once it is near. A search for a goal hundreds of blocks off, over a
+  of 64 blocks, each ending anywhere 64 blocks nearer the goal, at whatever height that turns out to be, and
+  plans to the goal itself once it is near. A stretch that had to end at one point on the straight line
+  sent bots round and round under a mountain's face for whole trips when that point was on the face. A search for a goal hundreds of blocks off, over a
   mountain the bot had seen the foot of, didn't finish in time, and the best part-route found so far ended
   in a hollow under the mountain's face, where bots spent whole trips. A player crossing country heads for
   a point on the way and picks the next as they see the land. Two stretches in a row that get it no nearer,

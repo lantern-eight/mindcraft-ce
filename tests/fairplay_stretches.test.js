@@ -23,13 +23,15 @@ function stoodBot({ legs = true } = {}) {
     return bot;
 }
 
-// A walk that gets the bot `share` of the way to each stretch's goal, and notes the goals it was given.
+// A walk that gets the bot `share` of the way to each stretch's goal, straight toward the place the goal is round,
+// and notes where each stretch ended.
 function standInWalk(share = 1) {
     const goals = [];
     const walk = async (bot, goal) => {
-        goals.push([goal.x, goal.z]);
-        const p = bot.entity.position;
-        bot.entity.position = p.offset((goal.x - p.x) * share, 0, (goal.z - p.z) * share);
+        const p = bot.entity.position, range = Math.sqrt(goal.rangeSq ?? 0);
+        const left = Math.hypot(goal.x - p.x, goal.z - p.z), k = left > range ? (left - range) / left * share : 0;
+        bot.entity.position = p.offset((goal.x - p.x) * k, 0, (goal.z - p.z) * k);
+        goals.push([bot.entity.position.x, bot.entity.position.z]);
     };
     return { goals, walk };
 }
@@ -40,11 +42,25 @@ test('a far goal is walked to a stretch at a time, toward it, until it is near e
     const walked = await walkInStretches(bot, new pf.goals.GoalNear(400, 64, 0, 2), undefined, { walk });
     assert.ok(walked >= 4, `${walked} stretches`);
     // Each stretch heads straight at the goal, about STRETCH blocks on from where the last one ended.
-    for (const [x, z] of goals) assert.equal(z, 0);
+    for (const [, z] of goals) assert.ok(Math.abs(z) < 1);
     assert.ok(Math.abs(goals[0][0] - STRETCH) <= 1, `the first stretch ends ${goals[0][0]} blocks on`);
     // And it stops while the goal is still a stretch or so off, for the walk itself to plan to.
     const left = 400 - bot.entity.position.x;
     assert.ok(left <= STRETCH_FROM && left > STRETCH_FROM - STRETCH - 2, `${left} blocks left`);
+});
+
+test('a stretch ends anywhere a stretch nearer the goal, not only on the straight line to it', async () => {
+    const bot = stoodBot();
+    const given = [];
+    const walk = async (b, goal) => { given.push(goal); b.entity.position = b.entity.position.offset(STRETCH, 0, 0); };
+    await walkInStretches(bot, new pf.goals.GoalNear(400, 64, 0, 2), undefined, { walk });
+    const first = given[0];
+    // Round a mountain's face: well off the line, but as near the goal as a stretch along it would be.
+    assert.ok(first.isEnd({ x: STRETCH + 6, y: 30, z: 30 }), 'a spot off to the side that much nearer');
+    assert.ok(first.isEnd({ x: STRETCH + 1, y: 5, z: -12 }));
+    // Not short of it, on the line or off it.
+    assert.ok(!first.isEnd({ x: STRETCH - 8, y: 5, z: 0 }));
+    assert.ok(!first.isEnd({ x: STRETCH, y: 5, z: 40 }));
 });
 
 test('stretching stops after two stretches that get the bot no nearer, and a near goal is not stretched to', async () => {
