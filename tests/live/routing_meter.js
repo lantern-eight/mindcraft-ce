@@ -218,6 +218,13 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
         await delay(800);
     }
     await settled();
+    // A mode may have walked the bot a few blocks off while it looked round: to pick up an item lying near the
+    // start, say. It is moved back once (the item is picked up by then), and given a moment to land.
+    if (!atStart() && bot.health > 0) {
+        await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
+        await delay(3000);
+        await settled();
+    }
     // Still there, and alive: a start inside rock (an end that isn't open on this edition's land) kills the bot,
     // and it comes back at the world's spawn, far off. A trip from there would measure some other trip.
     if (!atStart() || !(bot.health > 0)) throw new Error(`the bot did not stay at the start; it is at ${bot.entity?.position}, health ${bot.health}`);
