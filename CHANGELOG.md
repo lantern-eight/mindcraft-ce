@@ -77,6 +77,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   and coming up for air: the pathfinder prices every dig as if done on dry ground, but one made with the eye in
   water takes five times as long, and twenty-five times while floating. A dig made from water is now priced at
   what it takes there.
+- With fair play on, a bot that had plugged a hole water broke in by could stop its whole process: the step that
+  places the plug wasn't the kind of step the pathfinder measures a route with, and a block changing near the
+  route threw. The step is now one.
 - With fair play on, a bot buried in a gravel deposit suffocated there, or stood in the shaft it had dug with no
   way on: the pathfinder digs no block with sand or gravel over it, and in a deposit that is every block. Such a
   block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a

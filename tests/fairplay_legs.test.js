@@ -1024,6 +1024,10 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
         assert.equal(next[0].hash, '0,10,0', 'standing where the bot is');
         assert.equal(next[0].toBreak.length, 0, 'digging nothing');
         assert.ok(plug, 'and placing a block');
+        // A vector, as the pathfinder's steps are: it measures along the route with them when a block changes near
+        // it, and a plain object threw there and stopped the bot.
+        assert.equal(typeof next[0].min, 'function', 'the step is a vector');
+        assert.equal(next[0].min(new Vec3(4, 10, 4)).x, 0.5);
         assert.deepEqual([plug.x + plug.dx, plug.y + plug.dy, plug.z + plug.dz], [1, 11, 0], 'into the cell the water came in by');
         assert.equal(world.registry.blocksByName[bot.blockAt(new Vec3(plug.x, plug.y, plug.z)).name].boundingBox, 'block', 'against a solid block');
         // The plug lands: the route is planned again, with the hole shut, and routes no longer begin with it.

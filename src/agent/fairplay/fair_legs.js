@@ -1321,8 +1321,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const p = bot.entity?.position;
         if (!p || clock() > plug.until) { plug = null; return; }
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
-        path.unshift({ x: x + 0.5, y, z: z + 0.5, hash: `${x},${y},${z}`, cost: 0, remainingBlocks: path[0].remainingBlocks,
-            toBreak: [], toPlace: [{ ...plug.place }] });
+        // A vector, as the pathfinder's own steps are: it measures along the route with them (min, max, distances)
+        // when a block changes near it, and a plain object there threw and stopped the bot's whole process.
+        path.unshift(Object.assign(new Vec3(x + 0.5, y, z + 0.5), { hash: `${x},${y},${z}`, cost: 0,
+            remainingBlocks: path[0].remainingBlocks, toBreak: [], toPlace: [{ ...plug.place }] }));
     }
     // Where to put a block into the cell `at`: against a solid block the bot has seen beside it, as the
     // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). Null when
