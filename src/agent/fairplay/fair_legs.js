@@ -814,6 +814,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // A step down into a drop whose foot the bot couldn't see from its rim lands only on ground it has seen.
             if (move.y < node.y && !move.toBreak?.length && blindColumns.size && blindColumn(move.x, move.z, node.y)
                 && !lookedAt(movements.getBlock(move, 0, -1, 0))) return false;
+            // No step up a waterfall. Down a mountain's stepped face the water runs across each ledge and falls again,
+            // so ground was always close under the next step up, and routes swam up the falls: bots came out on a
+            // ledge twenty blocks up with no way on, or lost the stream forty blocks up and fell. A player goes
+            // up beside a waterfall, not in it.
+            if (move.y > node.y && edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true) return false;
             // Digging out the block under its own feet drops it onto whatever is under that, which nobody can see
             // until the block above it is gone, so it is planned only onto ground the bot has seen (back down a
             // pillar it built, say). A player doesn't dig straight down. Coming back down to a deep cave, bots dug

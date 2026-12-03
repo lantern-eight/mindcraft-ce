@@ -54,6 +54,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a route never swims up a waterfall. Down a mountain's stepped face the water runs across a
+  ledge every few blocks, so a route always had ground close under its next step up: bots swam up the falls to
+  a ledge twenty blocks up with no way on and stood there for minutes, or lost the stream forty blocks up and
+  fell to their death.
 - With fair play on Java, open ground the server sent no daylight for is taken as lit by the sky, unless the bot
   has seen a roof over it. On a mountain's open slopes at noon the server's light can read dark, and the price
   for dark ground turned steps up the slope dear one by one as they came into view, so the bot turned back.

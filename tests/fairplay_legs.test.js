@@ -232,6 +232,27 @@ test('a waterfall is swum into only with ground seen close under it', () => {
     assert.equal(legs.withoutBlindDrops(movements(3), node, [step]).length, 1, 'into falls onto a ledge just below');
 });
 
+test('a waterfall is never swum up, even where it runs across a ledge every few blocks', () => {
+    // Down a mountain's stepped face the water runs across each ledge and falls again, so ground was always close
+    // under the next step up, and routes swam up the falls: bots came out on a ledge twenty blocks up with no way
+    // on, or lost the stream forty blocks up and fell. A cascade at x 21: falling water, with a ledge of running
+    // water two blocks down.
+    const { legs } = setup();
+    const falling = { name: 'water', liquid: true, safe: true, getProperties: () => ({ level: 8 }) };
+    const running = { name: 'water', liquid: true, safe: true, getProperties: () => ({ level: 3 }) };
+    const stone = { name: 'stone', physical: true };
+    const movements = { maxDropDown: 4, getBlock: (pos, dx, dy) => {
+        const y = pos.y + dy;
+        return pos.x !== 21 ? stone : y === -1 ? running : y < -1 ? stone : falling;
+    } };
+    const node = { x: 21, y: 1, z: 0 };
+    const up = { x: 21, y: 2, z: 0, toBreak: [], toPlace: [] };
+    assert.deepEqual(legs.withoutBlindDrops(movements, node, [up]), [], 'not up the falls');
+    // Into it from the side, level, with the ledge close under: as before.
+    const side = { x: 21, y: 1, z: 0, toBreak: [], toPlace: [] };
+    assert.equal(legs.withoutBlindDrops(movements, { x: 20, y: 1, z: 0 }, [side]).length, 1, 'into the falls over the ledge');
+});
+
 test('next to the bot, a step straight down through cells never seen is a fall: it lands only on ground seen', () => {
     // A pit from x 4, twelve deep, and the bot on its rim. It sees the air at the top of the pit, but not far down
     // the wall under its feet, which the rim hides. Cells never seen are open ground, both air and floor, and the

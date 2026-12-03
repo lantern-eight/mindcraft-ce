@@ -164,7 +164,10 @@ assume I can walk there, and look when I get to it."
   lands in still water (a source, not a stream running or falling down a wall) with more water seen under
   it: a trickle on the floor of a shaft, or a waterfall down its side, doesn't break a fall of fifty blocks.
   Nor does it swim into a waterfall with no ground seen close under it: falling water carries a swimmer
-  down with it.
+  down with it. And it never swims up a waterfall: down a mountain's stepped face the water runs across a
+  ledge every few blocks, so there was always ground close under the next step up, and bots swam up the
+  falls to a ledge twenty blocks up with no way on, or lost the stream forty blocks up and fell to their
+  death. A player goes up beside a waterfall, not in it.
 
 - **A trip into country the bot has not seen is planned straight at the goal,** at once, even to beyond
   the chunks the server has sent.
