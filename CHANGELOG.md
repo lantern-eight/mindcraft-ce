@@ -54,6 +54,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on Java, open ground the server sent no daylight for is taken as lit by the sky, unless the bot
+  has seen a roof over it. On a mountain's open slopes at noon the server's light can read dark, and the price
+  for dark ground turned steps up the slope dear one by one as they came into view, so the bot turned back.
 - A bot buried in gravel or sand digs its way out instead of planning its route again at every block that falls
   back into the cell it is digging. Each new plan stopped the dig under way and could set off another way, and
   a buried bot dug at two columns by turns for twenty seconds. The pathfinder is pinned to a fix that digs again

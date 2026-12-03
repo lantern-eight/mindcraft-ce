@@ -1240,6 +1240,25 @@ test('dark ground costs more: a lit way round is taken, and with no lit way the 
     assert.ok(through.cells.includes('9,1,0'));
 });
 
+test('light the server sends with no daylight is taken for dark only under a roof the bot has seen', () => {
+    // The sky's light can come through missing for a stretch of open ground: on a mountain's open slopes at noon cells
+    // read no daylight. Each step there turned dear as it came into view, and the bot turned back from the way up.
+    const { bot, lookAround, legs } = setup(w => {
+        w.fill('stone', [3, 1, -2], [16, 4, 2]);
+        w.fill('air', [3, 1, 0], [16, 2, 0]);                        // a roofed tunnel, along z 0
+    });
+    bot.world.getColumnAt = () => ({});
+    bot.world.getSkyLight = () => 0;                                 // no daylight anywhere, as sent
+    bot.world.getBlockLight = () => 0;
+    lookAround();
+    assert.equal(legs.isDark(1, 1, 6), false, 'open ground, with no roof seen over it, has the sky\'s light');
+    const far = legs.believed(40, 1, 40);
+    assert.ok(far.unseen && !far.inferred, 'nor is the bot underground: land it has not seen is open ground, not rock');
+    assert.equal(legs.isDark(9, 1, 0), true, 'the tunnel the bot saw roofed over is as dark as the light sent says');
+    bot.world.getBlockLight = () => 12;
+    assert.equal(legs.isDark(9, 1, 0), false, 'and a lamp\'s light sent for it still counts');
+});
+
 test('a roof seen over a cell is found the same, however many cells of its column were asked about before', () => {
     // A route search asks for the roof over every step it weighs, and each answer is kept for the cells looked up
     // through. Asked in any order, the kept answers must be the ones a look straight up would give.
