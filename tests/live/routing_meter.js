@@ -49,6 +49,11 @@ export const ROUTES = [
     { name: 'bay', label: 'A 261-block bay, 1000 blocks', from: [544, 71, -432], to: [544, 63, 568] },
     { name: 'mountain', label: 'A mountain, never seen, 1000 blocks', from: [-992, 63, -816], to: [-992, 62, 184] },
     { name: 'mountain-seen', label: 'The same mountain, seen first', from: [-992, 63, -816], to: [-992, 62, 184], tour: ring(-992, -205, 170, 8) },
+    // A second mountain, held out: every fix to the pathing was made watching the one above, so this one tells
+    // whether they hold for mountains in general. The seed's frozen peaks, about 1850 blocks west of spawn and
+    // 1000 north, rise from y 66 to about 141 and down to 75, with packed ice near the top, a pond on the far
+    // side and hills to the end. Outside the kept land, so the server makes it as the bot goes.
+    { name: 'peaks', label: 'Frozen peaks, never seen, 992 blocks', from: [-1856, 66, 784], to: [-1856, 86, 1776] },
     // This land's best ravine is a deep hole about 30 blocks across, in flat ground.
     { name: 'ravine', label: 'A deep hole on the line, 200 blocks', from: [-48, 74, 48], to: [152, 63, 48] },
     // Through the trees, for leaves overhead and trunks in the way: an oak and birch forest, under trees for
