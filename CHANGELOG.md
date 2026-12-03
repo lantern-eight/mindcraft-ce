@@ -61,10 +61,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot that came up into water while digging its way, such as into the bottom of a frozen lake, could float
   against the ice holding jump until it drowned: its next step had a block to dig, and the dig waited for it to
   land. The pathfinder is pinned to a fix that lets go of the keys while it waits, so the bot sinks and digs.
+- A bot in water under a roof, as in a pond under ice or a lake it had dug up into from below, had no way up and
+  drowned: the pathfinder's ways out of water never broke a block over the head, and a dig waited for the bot to
+  stand on the bottom. The pathfinder is pinned to a fix that breaks the roof as part of swimming up, dug while
+  swimming from the top of the water, and climbs out over the roof's edge onto the bank beside it.
 - Digging ice over water, a bot waited for the block to turn into air, which ice over water never does: it turns
   into water. Each block was taken for a failed dig five seconds after it was gone, and a bot under the ice of a
   frozen lake spent that time from its air. Mineflayer is pinned to a fix that takes a dig as done when its block
   turns into water too.
+- A route searched before a block of ice broke still said to dig that cell once it had turned into water, and the
+  bot tried, failed and dropped its path. The pinned pathfinder now passes by a block to dig that has turned into
+  water, as it does one already gone
+  ([PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427)).
 - With fair play on, a bot buried in a gravel deposit suffocated there, or stood in the shaft it had dug with no
   way on: the pathfinder digs no block with sand or gravel over it, and in a deposit that is every block. Such a
   block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a
