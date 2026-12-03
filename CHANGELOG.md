@@ -57,6 +57,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With world memory on, a way back whose next few spots can't be reached is joined again a little further along,
+  by a short path that may dig. A staircase dug up out of a cave that broke into a pond at the top was plugged
+  behind the bot to keep the water out, and the plug, with the pond on it, became the only remembered way down:
+  bots left that way and dug a new shaft a hundred blocks straight down. Now they dig a few steps beside the plug
+  and carry on down the old stair, and say so.
 - With fair play on, a route never swims up a waterfall. Down a mountain's stepped face the water runs across a
   ledge every few blocks, so a route always had ground close under its next step up: bots swam up the falls to
   a ledge twenty blocks up with no way on and stood there for minutes, or lost the stream forty blocks up and

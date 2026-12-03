@@ -203,6 +203,19 @@ test('N7b: past a blockage it aims for the farthest spot ahead that is close, no
     assert.ok(Math.max(...body.walked.map(hop => hop.to.x)) < 21, 'and never went round to the far side of the wall');
 });
 
+test('N7c: when the next spots past a blockage can\'t be reached either, it joins the way further on', async () => {
+    // The top of a staircase plugged with a pond over it: the next spots are under the plug, and only a short
+    // way dug beside it reaches the way, some spots lower down.
+    const memory = laid([at(0, 0), at(60, 0)]);
+    const wall = crossesX(22, -3, 3);
+    const body = legs(stand(memory, at(0, 0)), { open: (a, b) => !wall(a, b), through: (a, b) => b.x >= 34 });
+    const result = await createNavigator({ memory, legs: body }).follow({ x: 60, y: 64, z: 0, range: 1 });
+
+    assert.equal(result.reached, 'end');
+    const push = body.walked.find(hop => hop.dug);
+    assert.ok(push && push.to.x >= 34, `it joined the way further on, at ${JSON.stringify(push?.to)}`);
+});
+
 test('N8: blocked with no way round and no way through, it stops where it is and says how far it got', async () => {
     const memory = laid([at(0, 0), at(60, 0)]);
     const wall = crossesX(22, -3, 3);

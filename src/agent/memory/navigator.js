@@ -26,6 +26,10 @@ const spot = p => `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
 const FALLS = /^(gravel|sand|red_sand|suspicious_sand|suspicious_gravel|[a-z_]*concrete_powder)$/;
 // How many times a trip re-plans round links that memory says are walled up, before it sets off anyway.
 const WALL_CHECKS = 4;
+// When the way can't be pushed through to the next spots, how many spots further along it an ordinary path (one
+// that may dig) is tried to, and how long each is thought about. See `follow`.
+const REJOIN_AHEAD = [4, 8, 16];
+const REJOIN_MS = 3000;
 
 /**
  * Reads a fixed spot out of a pathfinder goal, or null when the goal has none: following something that
@@ -403,6 +407,24 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     for (const index of noDigging ? [] : new Set([ahead, at + 1])) {
                         if (index <= at) continue;
                         if (await legs.pushThrough(points[index], thinkFor(points, at, index))) { at = index; hops++; pushed = true; break; }
+                        if (legs.interrupted()) throw new Error('Travel interrupted');
+                    }
+                    // Then a way to the trail further on. A staircase dug up out of a cave that broke into a pond at
+                    // the top was plugged behind the bot to stop the water: the plug, with the pond on it, is now
+                    // the way down, and the next spots are under it. Digging through would let the pond in, so
+                    // that was refused, and the bot left the trail it knew and dug a new shaft straight down,
+                    // a hundred blocks, wearing out its pickaxe. A player digs a few steps down beside the plug
+                    // and joins the old stair lower down. So the spots a little further along are tried too,
+                    // with the thinking time a short dug way needs.
+                    const tried = new Set([ahead, at + 1]);
+                    for (const step of noDigging || pushed ? [] : REJOIN_AHEAD) {
+                        const index = Math.min(at + step, points.length - 1);
+                        if (index <= at || tried.has(index)) continue;
+                        tried.add(index);
+                        if (await legs.pushThrough(points[index], REJOIN_MS)) {
+                            say('Got round the blocked part and back on the way further along.');
+                            at = index; hops++; pushed = true; break;
+                        }
                         if (legs.interrupted()) throw new Error('Travel interrupted');
                     }
                     if (pushed) continue;
