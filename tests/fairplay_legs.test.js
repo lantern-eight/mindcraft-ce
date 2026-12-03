@@ -1569,3 +1569,24 @@ test('the bot digs a staircase up through gravel, never under it', () => {
     assert.deepEqual(Object.keys(moves).filter(hash => hash.split(',')[1] === '2'), [], `not up under gravel: ${JSON.stringify(moves)}`);
     assert.ok(moves['1,1,0'], 'a step to the side is left');
 });
+
+test('a block dug from under water costs what the dig takes there', () => {
+    // Ice over the bot's head, the cell beside it open: in one world the bot floats in a pond under the ice, in
+    // the other it stands on stone in the air. Digging the ice over the next cell takes a floating bot
+    // twenty-five times as long, and a route prices it so: a channel dug along under a frozen lake isn't the
+    // cheap way out that breaking one block and coming up for air is.
+    const side = wet => {
+        const { bot, lookAround, legs } = setup(w => {
+            w.fill('stone', [-3, 0, -3], [3, 5, 3]);
+            if (wet) w.fill('water', [-1, 1, -1], [1, 3, 1]);
+            else w.fill('air', [-1, 3, -1], [1, 3, 1]);
+            w.fill('ice', [-1, 4, -1], [1, 4, 1]);
+        });
+        lookAround();
+        legs.planning = true;
+        try { return movesFrom(new pf.Movements(bot), 0, 3, 0, 8)['1,3,0']; } finally { legs.planning = false; }
+    };
+    const dry = side(false), wet = side(true);
+    assert.ok(dry?.dig === 1 && wet?.dig === 1, `both dig the ice: ${JSON.stringify({ dry, wet })}`);
+    assert.ok(wet.cost > dry.cost + 10, `from the water the dig costs more: ${JSON.stringify({ dry, wet })}`);
+});

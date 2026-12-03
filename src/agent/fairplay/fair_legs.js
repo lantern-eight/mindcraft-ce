@@ -959,6 +959,29 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return true;
     }
+    // What digging a step's blocks costs on top when the bot digs them from water. The pathfinder prices a dig by
+    // how long it takes on dry ground. With the eye under water a dig takes five times as long, and floating, with
+    // nothing to stand on, five times that again: ice a pickaxe breaks in a fifth of a second on land took a bot
+    // floating under it nearly five. Priced as dry, a channel dug along under the ice of a frozen lake looked as
+    // cheap as breaking one block and coming up, and the bot ran out of air digging it. A player breaks the one
+    // block over their head and comes up for air. The bot digs from the cell the step starts in: under water when
+    // its feet are in water and its head isn't in air, and floating when no solid block is under its feet.
+    function wetDigPrice(movements, node, move) {
+        if (!isWater(movements.getBlock(node, 0, 0, 0))) return 0;
+        const head = movements.getBlock(node, 0, 1, 0);
+        if (head.boundingBox === 'empty' && !isWater(head)) return 0;
+        const slower = movements.getBlock(node, 0, -1, 0).boundingBox === 'block' ? 5 : 25;
+        let price = 0;
+        for (const position of move.toBreak) {
+            const block = movements.getBlock(position, 0, 0, 0);
+            if (typeof block.digTime !== 'function') continue;
+            const tool = bot.pathfinder?.bestHarvestTool?.(block);
+            const seconds = block.digTime(tool ? tool.type : null, false, false, false, [], bot.entity?.effects ?? {}) / 1000;
+            // The pathfinder's price for a dig is 1 + 3 per second it takes (times digCost): the rest of the time.
+            price += 3 * seconds * (slower - 1) * (movements.digCost ?? 1);
+        }
+        return price;
+    }
     // Is there water the bot knows of, not in view, a few blocks over a block a step digs? Then the lake (or sea)
     // is overhead, near, and the step costs more (WATER_OVERHEAD_PRICE): a route goes round under dry ground
     // where it can, as a player keeps clear of the lake they know is up there. Where there is no other way, the
@@ -1013,6 +1036,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             if (move.toBreak?.length) {
                 move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
+                move.cost += wetDigPrice(movements, node, move);
                 for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
             }
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
