@@ -177,7 +177,8 @@ const each = setInterval(() => {
     if (why !== replanWhySaid) { replanWhySaid = why; console.log(at(), 'plans asked for', why); }
     const p = bot.entity.position, c = bot.controlState;
     console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',
-        'in', bot.blockAt(p.floored())?.name, 'on', bot.blockAt(p.offset(0, -0.5, 0).floored())?.name);
+        'in', bot.blockAt(p.floored())?.name, 'on', bot.blockAt(p.offset(0, -0.5, 0).floored())?.name,
+        ...(edition === 'bedrock' ? [] : ['sky', bot.world?.getSkyLight?.(p.floored()), 'skyOver', bot.world?.getSkyLight?.(p.floored().offset(0, 3, 0))]));
 }, 1000);
 // The travel is asked for as a trip asks for it: again whenever it comes back short, until the bot is there or
 // the time is up. What the trip's record would hold (stalls, falls, refused blocks) is printed at the end.
