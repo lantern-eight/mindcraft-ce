@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A walk to a block buried in stone, such as ore being mined, no longer stalls once it has dug its way in. The
+  pinned pathfinder kept a route search that was still running going after the path's own dig, from what it had
+  worked out before the block went, until it ran out of time; it is now planned again in that case.
 - With fair play on, a bot about to set off looks level along its way when the cells there are only taken for
   ground, as a player at a corner looks down the next passage before walking it. Round the corner of a U-shaped
   corridor the second arm was taken for the earth behind the wall the bot had walked beside, and the route went
