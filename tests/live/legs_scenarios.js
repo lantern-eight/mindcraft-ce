@@ -191,11 +191,15 @@ try {
             assert.equal(hollow.cost, solid.cost);
             assert.equal(handle.memory.cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
             // Behind the face it sees, the bot takes the bank to go on (a player can't see into it either), so a
-            // route through it digs every block of the way; it never walks through the hollow as though it knew.
+            // route through it digs its way; it never walks through the hollow as though it knew. The bank is taken
+            // to go on only so deep behind its face (eight blocks), and past that it is open ground the bot has
+            // never seen, as land past a ridge is: a route seeing all round may cut a far corner of a long bank
+            // there. Such a cell is walked through as unknown, never as known to be hollow, in both banks alike.
             const dug = new Set(solid.dug);
             const walkedIn = solid.cells.filter(cell => inBank(...cell.split(',').map(Number))
                 && !(dug.has(cell) && dug.has(cell.replace(/^(-?\d+),(-?\d+),/, (all, x, y) => `${x},${Number(y) + 1},`))));
-            assert.deepEqual(walkedIn, [], `every cell of the route inside the bank is dug: ${solid.dug}`);
+            const known = walkedIn.filter(cell => !handle.legs.believed(...cell.split(',').map(Number)).unseen);
+            assert.deepEqual(known, [], `every cell of the route inside the bank is dug, or never seen: ${solid.dug}`);
 
             // For contrast, the same two searches as stock Mindcraft makes them, over every loaded block.
             handle.legs.stop();
