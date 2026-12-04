@@ -5,7 +5,7 @@
 //   node tests/live/route_map.js server_data/round87.json [more rounds...] [--compare=round86.json[,...]]
 //        [--routes=mountain,lake] [--kinds=map,profile,heat,diff,timeline,closeups,html] [--by=edition|contender|source]
 //        [--closeups=6] [--out-dir=server_data/route-maps/<round>] [--svg] [--scale=2] [--land=<world folder>]
-//        [--no-make-land]
+//        [--no-make-land] [--machines=fleet.json] [--machine-names]
 //
 // The files are fleet rounds (server_data/<round>.json), runs of routing_head_to_head.js (--out=) and replays
 // (routing_replay.js --out=). What it draws, a set of pictures for each route:
@@ -24,15 +24,19 @@
 // The trips are put in sets, each its own colour: by round when several are given, else by contender, else
 // by edition (--by= to choose). With --compare, the rounds named there are one set and the others another.
 //
+// Fleet rounds name the machine each trip ran on. The pictures and pages show a number for it instead, so
+// they can be passed on without giving away anyone's machines: its place in the fleet file (--machines=, as
+// fleet.js takes it), or a "label" given it there, the same in every round. --machine-names shows the names.
+//
 // The land comes from the head-to-head's kept land (tests/helpers/seeded_land.js), copied once to
 // server_data/route-map-land-<version>-<seed>/ for the maps alone. Where a route leaves it, more land is made
 // there, once, when a server can be started (MC_TEST_JAVA, MC_TEST_SERVER_JAR, as for the live scripts);
 // --no-make-land draws that land blank instead. Bedrock trips are drawn over the same land: the routes'
 // heights are within a block of each other on both editions (routing_meter.js).
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROUTES, SEED } from './routing_meter.js';
-import { loadRounds, chooseGrouping, groupTrips, boxOf, tripName } from '../helpers/route_map/trips.js';
+import { loadRounds, chooseGrouping, groupTrips, boxOf, tripName, labelMachines } from '../helpers/route_map/trips.js';
 import { landForMaps, readLand } from '../helpers/route_map/land.js';
 import { routeMap, profile, heat, difference, timeline, closeUp } from '../helpers/route_map/draw.js';
 
@@ -59,6 +63,12 @@ if (compareFiles.length) {
     trips = trips.map(trip => ({ ...trip, source: roundName }));
     before = loadRounds(compareFiles).map(trip => ({ ...trip, source: beforeName }));
 }
+// Machines by number, the same in every round, unless their names are asked for.
+const fleetFile = path.resolve(option('machines', 'fleet.json'));
+const fleetMachines = existsSync(fleetFile) ? JSON.parse(readFileSync(fleetFile, 'utf8')).machines ?? [] : [];
+const realNames = flag('machine-names');
+trips = labelMachines(trips, fleetMachines, { realNames });
+before = labelMachines(before, fleetMachines, { realNames });
 const everything = [...trips, ...before];
 const by = option('by', compareFiles.length ? 'source' : chooseGrouping(everything));
 const wanted = option('routes', null)?.split(',');

@@ -4,11 +4,13 @@
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
 //        [--kit=dirt] [--view=all] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:bedrock_legs:2 ...] [--scene-minutes=40]
-//        [--maps[=map,profile,heat,timeline,closeups,html]]
+//        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names]
 //
 // --maps draws the round's pictures when it ends (tests/live/route_map.js, which says what each is), in
 // server_data/route-maps/<name>/; with kinds after it, only those. Off by default: a round is measured the
-// same with or without it. With --table, it draws the rounds named there instead.
+// same with or without it. With --table, it draws the rounds named there instead. The pictures call each
+// machine by its number in fleet.json (or the "label" given it there), so they can be passed on as they are;
+// --machine-names shows the names instead.
 // Each job is an edition, a route and how many runs of it. Every run is a job of its own (one run of
 // routing_head_to_head.js or bedrock_routing_head_to_head.js, there and back), handed to the next free slot of
 // a machine that runs that edition, so a long route on a slow machine doesn't hold up the rest. A run on Java
@@ -70,7 +72,9 @@ const SCRIPTS = { java: 'tests/live/routing_head_to_head.js', bedrock: 'tests/li
 // --maps, or --maps=kinds: the round's pictures, drawn here once the round's results are in.
 const mapKinds = flag('maps') ? '' : option('maps', null);
 const drawMaps = files => {
-    const args = ['tests/live/route_map.js', ...files, ...(mapKinds ? [`--kinds=${mapKinds}`] : [])];
+    // The pictures number the machines by their place in this fleet file, unless --machine-names asks for names.
+    const args = ['tests/live/route_map.js', ...files, ...(mapKinds ? [`--kinds=${mapKinds}`] : []),
+        `--machines=${path.resolve(option('machines', 'fleet.json'))}`, ...(flag('machine-names') ? ['--machine-names'] : [])];
     // Land a route leaves is made with a server here: this machine's Java and server jar, as fleet.json gives them.
     const here = config.machines.find(machine => machine.local)?.env ?? {};
     const done = spawnSync(process.execPath, args, { stdio: 'inherit', env: { ...here, ...process.env } });

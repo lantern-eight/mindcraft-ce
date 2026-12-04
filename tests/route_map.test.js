@@ -10,7 +10,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import nbt from 'prismarine-nbt';
 import { unpackHeightmap, readLand, missingTiles, NO_DATA } from './helpers/route_map/land.js';
-import { tripsOf, pathOf, positionAt, timeSpent, along, groupTrips, chooseGrouping, boxOf } from './helpers/route_map/trips.js';
+import { tripsOf, pathOf, positionAt, timeSpent, along, groupTrips, chooseGrouping, boxOf, labelMachines, tripName } from './helpers/route_map/trips.js';
 import { shadeLand, groundAlong } from './helpers/route_map/terrain.js';
 import { routeMap, profile, heat, difference, timeline, closeUp } from './helpers/route_map/draw.js';
 import { viewerPage } from './helpers/route_map/viewer.js';
@@ -149,6 +149,24 @@ test('sets of trips keep a fixed order, so each keeps its colour', () => {
     assert.equal(chooseGrouping(trips), 'edition');
     assert.deepEqual(groupTrips(trips, 'edition').map(g => g.key), ['java', 'bedrock']);
     assert.equal(chooseGrouping([...trips, { edition: 'java', source: 'b', contender: 'ours' }]), 'source');
+});
+
+test('machines are labelled by their place in the fleet file, never by name unless asked', () => {
+    const fleet = [{ name: 'alpha' }, { name: 'beta', label: 'pc b' }, { name: 'gamma' }];
+    const trip = machine => ({ route: 'dry', leg: 'there', run: 1, edition: 'java', machine });
+    // The same machine has the same number whichever round it is in, and whatever else ran in that round.
+    const one = labelMachines([trip('gamma'), trip('alpha')], fleet);
+    const two = labelMachines([trip('alpha')], fleet);
+    assert.deepEqual(one.map(t => t.machine), ['machine 3', 'machine 1']);
+    assert.equal(two[0].machine, 'machine 1');
+    assert.equal(labelMachines([trip('beta')], fleet)[0].machine, 'pc b');
+    // A machine the file doesn't list, or no file at all, never shows its name.
+    assert.equal(labelMachines([trip('delta')], fleet)[0].machine, 'machine ?');
+    assert.equal(labelMachines([trip('alpha')])[0].machine, 'machine ?');
+    assert.ok(!tripName(labelMachines([trip('delta')], fleet)[0]).includes('delta'));
+    // A trip with no machine (a replay, a single run) is left as it is; real names only when asked.
+    assert.equal(labelMachines([trip(undefined)], fleet)[0].machine, undefined);
+    assert.equal(labelMachines([trip('alpha')], fleet, { realNames: true })[0].machine, 'alpha');
 });
 
 test('every picture draws from a small land and a trip', async () => {

@@ -207,3 +207,19 @@ export function snapshotNear(trip, event) {
 export function planAt(trip, t) {
     return (trip.plans ?? []).filter(plan => plan.t <= (t ?? 0)).at(-1)?.path ?? [];
 }
+
+/**
+ * The trips with each machine's name swapped for a label that says nothing about who runs it, so the pictures
+ * and pages can be passed on as they are. A machine is labelled by its place in the fleet file ("machine 2" for
+ * the second listed), so the same machine has the same number in every round; a machine can pin its own
+ * label there instead ("label"), which then stays put when the file's order changes. A machine the file doesn't
+ * list is "machine ?", never its name. With `realNames`, the names are kept, for looking alone.
+ * @param {object[]} trips
+ * @param {Array<{name: string, label?: string}>} machines - the fleet file's machines, in its order
+ * @param {{realNames?: boolean}} [options]
+ */
+export function labelMachines(trips, machines = [], { realNames = false } = {}) {
+    if (realNames) return trips;
+    const labels = new Map(machines.map((machine, i) => [machine.name, machine.label ?? `machine ${i + 1}`]));
+    return trips.map(trip => (trip.machine ? { ...trip, machine: labels.get(trip.machine) ?? 'machine ?' } : trip));
+}
