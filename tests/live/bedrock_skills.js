@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Mindcraft's stock skills, one at a time, on a real Bedrock Dedicated Server (no model calls, free to run).
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_skills.js
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
-// The server needs a flat world, survival mode, offline mode and a console. NEVER a world you care about.
+//   node tests/live/bedrock_skills.js
+// It starts a throwaway server of its own, in Docker, or uses the one BEDROCK_TEST_HOST names
+// (bedrock_fixture.js explains the variables).
+// A server BEDROCK_TEST_HOST names needs a flat world, survival mode, offline mode and a console. NEVER a world you care about.
 //
 // The skills were written for Java Edition and there is one copy of them. This calls each the way the
 // agent does, with fair play off, and checks what it did in the world. Each skill gets its own scene,
@@ -22,7 +23,7 @@ const NAME = 'BedrockSkills';
 const FRIEND = 'BedrockFriend';
 const only = process.argv.find(arg => arg.startsWith('--only='))?.split('=')[1]?.split(',');
 const report = createReport();
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 if (!server.hasConsole) throw new Error('The skills walk builds its scenes from the server console: set BEDROCK_TEST_CONSOLE');
 
 let bot, friend, skills, initBot, villagerOf, getCommand, origin;

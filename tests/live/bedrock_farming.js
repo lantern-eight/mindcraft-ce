@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Farming on a real Bedrock Dedicated Server (no model calls, free to run).
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_farming.js
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
+//   node tests/live/bedrock_farming.js
+// It starts a throwaway server of its own, in Docker, or uses the one BEDROCK_TEST_HOST names
+// (bedrock_fixture.js explains the variables).
 // NEVER a world you care about: the scene is built and torn down from the console, and random ticks are
 // turned off while it runs.
 //
@@ -21,7 +22,7 @@ import { fairPlaySettings } from '../helpers/live_view.js';
 
 const NAME = 'BedrockFarmer';
 const { step, summary } = createReport();
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
 

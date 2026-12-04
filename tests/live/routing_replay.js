@@ -15,8 +15,9 @@
 // way, as a trip back is.
 //
 // On Java it makes its own server on a fresh copy of the seeded land (MC_TEST_JAVA, MC_TEST_SERVER_JAR, as for
-// routing_head_to_head.js). On Bedrock it uses the throwaway test server named by bedrock_fixture.js's
-// variables, and resets it first if BEDROCK_TEST_RESET is set; it runs on the bedrock branch's libraries.
+// routing_head_to_head.js). On Bedrock it starts a throwaway server on the same land (bedrock_fixture.js), or
+// uses the one BEDROCK_TEST_HOST names, reset first if BEDROCK_TEST_RESET is set; it runs on the bedrock
+// branch's libraries.
 // --out saves the trip as a head-to-head records it, with more than a head-to-head keeps: where the bot was every
 // second, and every route the pathfinder planned. tests/live/route_map.js draws it. --snapshots also keeps the
 // blocks really round the bot (17 x 17 across, 4 down to 5 up) whenever it is stuck, finds no route, or ends
@@ -53,10 +54,10 @@ const routeSteps = Number(option('steps', 6));
 let server, settings;
 if (edition === 'bedrock') {
     const { bedrockTestServer, bedrockTestSettings } = await import('./bedrock_fixture.js');
-    server = bedrockTestServer();
+    server = await bedrockTestServer({ world: { levelType: 'DEFAULT', seed: SEED, viewDistance: 10 } });
     if (!server.hasConsole) throw new Error('A replay is set up from the server console: set BEDROCK_TEST_CONSOLE');
-    if (process.env.BEDROCK_TEST_RESET) {
-        spawnSync('sh', ['-c', process.env.BEDROCK_TEST_RESET], { stdio: 'inherit', timeout: 180000 });
+    if (!server.throwaway && process.env.BEDROCK_TEST_RESET) {
+        await server.fresh();
         await delay(10000);
     }
     settings = bedrockTestSettings(server);
@@ -294,5 +295,5 @@ if (outFile) {
 contest.stop();
 try { bot.quit(); } catch { /* gone already */ }
 await delay(1000);
-if (edition !== 'bedrock') await server.stop();
+await server.stop();
 process.exit(0);

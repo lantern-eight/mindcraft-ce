@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: CC0-1.0
 // Where the Bedrock live scripts find their server.
 //
-// The Java scripts start a throwaway server themselves, from a jar. That isn't possible here: the Bedrock
-// Dedicated Server only runs on Linux (x86-64) and Windows, and the machine running the tests is often
-// neither. So these scripts are pointed at a server that is already running, on this machine or another,
-// and are told how to type into its console. docs/bedrock.md shows a throwaway server that fits.
+// Each script starts a throwaway server of its own, as the Java scripts do: a fresh flat world in a Docker
+// container, on ports no other run uses, removed when the script ends (tests/helpers/bedrock_server.js). Only
+// Docker is needed. Scripts can run side by side, on any machine with Docker, and no run sees what another
+// built.
 //
-//   BEDROCK_TEST_HOST     the server's address. Required.
+// To point a script at a server that is already running instead (on another machine, say), set:
+//   BEDROCK_TEST_HOST     the server's address. Setting it turns off the throwaway server.
 //   BEDROCK_TEST_PORT     its game port. 19132 if not set.
-//   BEDROCK_TEST_VERSION  the Bedrock version to speak, such as 1.26.60, or "auto". "auto" if not set.
 //   BEDROCK_TEST_CONSOLE  a command that sends one line to the server's console, the line being added as its
 //                         last argument. For a server in the itzg/minecraft-bedrock-server image:
 //                           docker exec <container> send-command
@@ -17,10 +17,16 @@
 //                         send-command doesn't (an Apple silicon Mac).
 //                         Without it the smoke test still runs and skips the steps that need the console.
 //                         The skills walk builds every scene from the console and does not run without it.
+//   BEDROCK_TEST_RESET    a command that puts that server's world back as it was made and starts the server
+//                         again, for the scripts that want a fresh world partway (the routing head-to-head).
+// Either way:
+//   BEDROCK_TEST_VERSION  the Bedrock version to speak, such as 1.26.60, or "auto". "auto" if not set.
+//   BEDROCK_TEST_DOCKER   the docker program, if `docker` is not on the PATH.
 //
 // NEVER point these at a world you care about. They dig, build, hand out items and move players around.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { exitOnSignals, startContainer } from '../helpers/bedrock_server.js';
 
 export const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -34,13 +40,52 @@ export const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 // relative ones start with ~.
 const SAFE_LINE = /^[A-Za-z0-9 _.:\-[\]",=@]+$/;
 
-/** Read the server from the environment. Throws, with what to set, when there is none. */
-export function bedrockTestServer(env = process.env) {
+/**
+ * The script's server: a throwaway one started for it, or the one BEDROCK_TEST_HOST names.
+ * @param {object} [options]
+ * @param {object} [options.world] - for a throwaway server, the world to make: { levelType: 'FLAT' | 'DEFAULT',
+ *   seed, viewDistance }. A flat world with a view distance of 8 if left out, the world every scene is built for.
+ * @param {object} [options.env] - the environment to read, process.env if left out
+ * @returns {Promise<object>} { host, port, version, hasConsole, throwaway, command(line, settleMs), fresh(), stop() }:
+ *   `fresh()` gives the world back as it was made (a new server for a throwaway one, BEDROCK_TEST_RESET for
+ *   another; without one it throws), and `stop()` removes a throwaway server (it also goes when the process exits).
+ */
+export async function bedrockTestServer({ world = {}, env = process.env } = {}) {
+    if (env.BEDROCK_TEST_HOST) return namedServer(env);
+    return throwawayServer(world, env);
+}
+
+/** A throwaway server, started for this script alone, and how to reach it and type into its console. */
+async function throwawayServer(world, env) {
+    exitOnSignals();
+    let container = await startContainer({ world, env });
+    const server = {
+        host: '127.0.0.1',
+        port: container.port,
+        version: env.BEDROCK_TEST_VERSION || 'auto',
+        hasConsole: true,
+        throwaway: true,
+        async command(line, settleMs = 400) {
+            if (!SAFE_LINE.test(line)) throw new Error(`Console line has characters a shell could change: ${line}`);
+            await container.command(line);
+            await delay(settleMs);
+        },
+        // A new world: this server goes and a new one takes its place, on the same port if it is still free.
+        async fresh() {
+            await container.remove();
+            container = await startContainer({ world, env, port: container.port });
+            server.port = container.port;
+        },
+        async stop() {
+            await container.remove();
+        },
+    };
+    return server;
+}
+
+/** The server BEDROCK_TEST_HOST names, already running, and how to type into its console if it can be. */
+function namedServer(env) {
     const host = env.BEDROCK_TEST_HOST;
-    if (!host) {
-        throw new Error('Set BEDROCK_TEST_HOST (and BEDROCK_TEST_PORT) to a throwaway Bedrock Dedicated Server. ' +
-            'docs/bedrock.md shows how to run one.');
-    }
     const port = Number(env.BEDROCK_TEST_PORT || 19132);
     const version = env.BEDROCK_TEST_VERSION || 'auto';
     const consoleCommand = (env.BEDROCK_TEST_CONSOLE || '').trim().split(/\s+/).filter(Boolean);
@@ -61,7 +106,15 @@ export function bedrockTestServer(env = process.env) {
         await delay(settleMs);
     }
 
-    return { host, port, version, hasConsole: consoleCommand.length > 0, command };
+    /** Run BEDROCK_TEST_RESET, which puts the world back and starts the server again. */
+    async function fresh() {
+        const reset = (env.BEDROCK_TEST_RESET || '').trim();
+        if (!reset) throw new Error('No way to start a fresh world on this server: set BEDROCK_TEST_RESET, or unset BEDROCK_TEST_HOST');
+        const done = spawnSync('sh', ['-c', reset], { encoding: 'utf8', timeout: 180000 });
+        if (done.status !== 0) throw new Error(`the reset failed: ${(done.stderr || done.stdout || '').trim().slice(-300)}`);
+    }
+
+    return { host, port, version, hasConsole: consoleCommand.length > 0, throwaway: false, command, fresh, stop: async () => {} };
 }
 
 /** The settings a bot needs to join that server, to be laid over the repo's own. */
@@ -70,13 +123,14 @@ export function bedrockTestSettings(server) {
 }
 
 // The world rules every script starts from: the game's own defaults, which a script may then change for its
-// run. They are set again at every start because the world is shared between runs, and a run that was killed,
-// or one that changed a rule and didn't put it back, would otherwise hand the change to the next script.
+// run. They are set again at every start because a server BEDROCK_TEST_HOST names keeps its world between runs,
+// and a run that was killed, or one that changed a rule and didn't put it back, would otherwise hand the change
+// to the next script. On a throwaway server they are already so, and setting them costs a moment.
 const DEFAULT_RULES = ['keepinventory false', 'doimmediaterespawn false', 'dodaylightcycle true', 'doweathercycle true',
     'domobspawning true', 'domobloot true', 'mobgriefing true', 'naturalregeneration true'];
 
 /**
- * Puts the shared test world and these bots back the way every script expects them, before it sets up its own
+ * Puts the test world and these bots back the way every script expects them, before it sets up its own
  * scene: the game's default rules, peaceful, noon, clear weather; each bot in survival with nothing in its
  * inventory and no effects; and each bot back down on the world's own ground if a run left it standing on
  * something it built (the scripts build 40 blocks above the bot, so a bot left up there would build the next
@@ -96,7 +150,7 @@ export async function freshStart(server, bots) {
 /**
  * Stops the script at once unless the server's world is a flat one. The scenes are built for the flat world
  * `tests/live/bedrock-server/` makes: they stand the bot on its grass and expect plains around it. Pointed at a
- * world with terrain (a copy of the server kept for long trips, say), scenes failed one by one for reasons that
+ * world with terrain (a server BEDROCK_TEST_HOST names, kept for long trips, say), scenes failed one by one for reasons that
  * had nothing to do with the bot: a biome that wasn't plains, ground that wasn't where a scene put it. The
  * server says which kind of world it is as the bot joins.
  * @param {object[]} bots - joined and spawned
@@ -106,7 +160,7 @@ export function assertFlatWorld(bots) {
         const kind = bot.game?.levelType;
         if (kind && kind !== 'flat') {
             throw new Error(`The test server's world is not a flat one (it is "${kind}"). These scenes need the flat world ` +
-                'that tests/live/bedrock-server/ makes: point BEDROCK_TEST_HOST and BEDROCK_TEST_PORT at a server with one.');
+                'a throwaway server makes: unset BEDROCK_TEST_HOST, or point it and BEDROCK_TEST_PORT at a server with one.');
         }
     }
 }

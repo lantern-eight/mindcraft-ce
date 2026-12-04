@@ -13,16 +13,17 @@
 // --machine-names shows the names instead.
 // Each job is an edition, a route and how many runs of it. Every run is a job of its own (one run of
 // routing_head_to_head.js or bedrock_routing_head_to_head.js, there and back), handed to the next free slot of
-// a machine that runs that edition, so a long route on a slow machine doesn't hold up the rest. A run on Java
-// starts its own server; a run on Bedrock uses the test server its slot names, which the script resets
-// before each trip (bedrock_routing_head_to_head.js says what that server must be). NEVER point a Bedrock slot
-// at a world worth keeping.
+// a machine that runs that edition, so a long route on a slow machine doesn't hold up the rest. Every run
+// starts its own server, on either edition (a Bedrock one in Docker, so a machine that runs Bedrock needs it). A
+// Bedrock slot can instead name a test server of its own in `slotEnv` (BEDROCK_TEST_HOST and the rest), which
+// the script resets before each trip (bedrock_routing_head_to_head.js says what that server must be). NEVER
+// point a Bedrock slot at a world worth keeping.
 //
 // A scene job (--scene=edition:script:runs[:arguments], as many as wanted) runs any other live script of
 // tests/live/ whole, that many times, in the same slots: a Java one is given the slot's own server port
-// (--port=), a Bedrock one is pointed at the slot's test server, whose world it builds on and tears down (the
-// slot's reset command, when it has one, puts that world back and starts the server first; the routes reset it
-// before each trip too, so a scene leaves nothing they see). The arguments after the third
+// (--port=), a Bedrock one starts its own server, or is pointed at the slot's test server when it names one,
+// whose world it builds on and tears down (the slot's reset command, when it has one, puts that world back and
+// starts the server first; the routes reset it before each trip too, so a scene leaves nothing they see). The arguments after the third
 // colon are passed on, split at spaces. What comes back is the script's own JSON lines: each step's and its
 // summary. Scenes are handed out before the routes, since they are short and usually what is being waited on.
 //

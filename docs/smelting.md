@@ -210,5 +210,5 @@ node tests/live/smelting_scenarios.js                                    # on a 
 ```
 
 The live script starts its own throwaway server and makes no model calls. Its Bedrock twin,
-`tests/live/bedrock_smelting.js`, runs against a throwaway Bedrock server ([bedrock.md](bedrock.md)), and
+`tests/live/bedrock_smelting.js`, starts a throwaway Bedrock server of its own ([bedrock.md](bedrock.md)), and
 `bedrock_skills.js` smelts and clears a furnace there through the same skills.
