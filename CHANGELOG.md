@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.38.0-bedrock.1.40.0] - 2026-12-04
+
+Pictures of the routing head-to-head's trips, for both editions: each route's trips drawn over the land they
+crossed, with where they stalled, fell or ended short, the height along the way, where the time went, one round
+against another, close-ups of the worst moments, and a page to look round a route in, in 3D too. A replay of a
+stuck spot can keep the blocks round the bot and draw them. Test tools only, and nothing is drawn unless asked
+for; the bot itself is unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
 ### Added
 
 - Pictures of the routing head-to-head's trips, drawn over the land they crossed: `tests/live/route_map.js`
@@ -2051,7 +2059,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...HEAD
+[1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
 [1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
 [1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
 [1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
