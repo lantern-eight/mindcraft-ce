@@ -86,10 +86,29 @@ const DEFAULT_RULES = ['keepinventory false', 'doimmediaterespawn false', 'doday
  * @param {object[]} bots - the bots of this script, joined and spawned
  */
 export async function freshStart(server, bots) {
+    assertFlatWorld(bots);
     if (!server.hasConsole) return;
     for (const rule of DEFAULT_RULES) await server.command(`gamerule ${rule}`, 100);
     for (const line of ['difficulty peaceful', 'time set noon', 'weather clear']) await server.command(line, 100);
     for (const bot of bots) await freshBot(server, bot);
+}
+
+/**
+ * Stops the script at once unless the server's world is a flat one. The scenes are built for the flat world
+ * `tests/live/bedrock-server/` makes: they stand the bot on its grass and expect plains around it. Pointed at a
+ * world with terrain (a copy of the server kept for long trips, say), scenes failed one by one for reasons that
+ * had nothing to do with the bot: a biome that wasn't plains, ground that wasn't where a scene put it. The
+ * server says which kind of world it is as the bot joins.
+ * @param {object[]} bots - joined and spawned
+ */
+export function assertFlatWorld(bots) {
+    for (const bot of bots) {
+        const kind = bot.game?.levelType;
+        if (kind && kind !== 'flat') {
+            throw new Error(`The test server's world is not a flat one (it is "${kind}"). These scenes need the flat world ` +
+                'that tests/live/bedrock-server/ makes: point BEDROCK_TEST_HOST and BEDROCK_TEST_PORT at a server with one.');
+        }
+    }
 }
 
 /**

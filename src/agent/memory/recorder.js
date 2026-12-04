@@ -465,10 +465,13 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
                 if (!seen) continue;
                 record(x, y, z, stateId);
                 if (seen !== true) {
-                    // The cell in front of the face it saw: the bot looked straight through it.
+                    // The cell in front of the face it saw: the bot looked straight through it. Seeing the top
+                    // of a block, it looked down through the air over it from as high as its eye (as the look
+                    // was tested); seeing the underside, up through the air under it from as low as its eye;
+                    // seeing a side, only across, as along a tunnel.
                     const fx = x + seen[0], fy = y + seen[1], fz = z + seen[2];
                     const front = readState(fx, fy, fz);
-                    if (front != null && isAir.get(front)) cells.sawEmpty(fx, fy, fz);
+                    if (front != null && isAir.get(front)) cells.sawEmpty(fx, fy, fz, seen[1] !== 0 ? Math.floor(eye.y) : null);
                 }
             } else if (pass.cube) {
                 finishCube(pass.cube);

@@ -9,7 +9,7 @@ How a fix is made and offered is in [CLAUDE.md](../CLAUDE.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.36.0-bedrock.1.38.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.37.0-bedrock.1.39.0`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -19,6 +19,17 @@ branch this fork is built on. Each comes from a `fix/...` branch of this reposit
 holds the fix and nothing else.
 
 ### Open
+
+| Pull request | Fix |
+|---|---|
+| [#163](https://github.com/mindcraft-ce/mindcraft-ce/pull/163) | A walk stops for a block the held tool can't harvest only when it would also take more than two seconds to break, so snow without a shovel no longer ends a walk |
+| [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
+| [#175](https://github.com/mindcraft-ce/mindcraft-ce/pull/175) | Asking whether the bot can walk to a mob or an item reads the whole path search, not only its first 40 ms, so a monster seen near by is fled or fought |
+
+### Merged, Not Yet Taken In
+
+Merged into `develop` since this fork last took it in. This fork already has each of them, so the next merge of
+`develop` brings changes it has, and their lines come out with the release that has that merge.
 
 | Pull request | Fix |
 |---|---|
@@ -52,9 +63,26 @@ there is.
 |---|---|---|
 | mineflayer | [PrismarineJS/mineflayer#4231](https://github.com/PrismarineJS/mineflayer/pull/4231) | `_syncWindow` waits for the answer to its own click, not an older copy of the window still on its way. This fork's chest sorting waits for the last copy itself |
 | mineflayer | [PrismarineJS/mineflayer#4232](https://github.com/PrismarineJS/mineflayer/pull/4232) | `moveSlotItem` checks the open window's cursor, not the inventory's. This fork's chest sorting makes its own clicks |
+| mineflayer | [PrismarineJS/mineflayer#4257](https://github.com/PrismarineJS/mineflayer/pull/4257) | A dig finishes when its block turns into water (ice over water, a waterlogged block), not only air, instead of being aborted after five seconds |
 | minecraft-data | [PrismarineJS/minecraft-data#1348](https://github.com/PrismarineJS/minecraft-data/pull/1348) | 26.3's entity attributes listed in the game's own order (stacked on #1345, the 26.3 data) |
 | minecraft-data | [PrismarineJS/minecraft-data#1349](https://github.com/PrismarineJS/minecraft-data/pull/1349) | Bedrock 1.21.60 biomes numbered by Bedrock's own ids |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#406](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/406) | `fullStop()` doesn't shift a Bedrock bot to the middle of its block |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#417](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/417) | Resetting the path drops the walk back after placing a block, and a walk back that gets nowhere is stuck |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#418](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/418) | Once a block placed from the edge is there, the bot stops backing up to the edge |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#420](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/420) | A node whose block is being dug stays where it is until the block is gone, instead of being moved a block up on every partial path update |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#421](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/421) | The blocks the path digs itself don't reset it |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#422](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/422) | A bot that stops is moved to the middle of its block only when there is ground under that middle, not out over a drop it was held back from by the block beside it |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#423](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/423) | What a dig or a placement does after its path is reset no longer resets the next path, unlocks its locks or sets its keys |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#425](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/425) | A dig doesn't start while a block is being placed, so a new part of a route still being searched doesn't take the hand the placement clicks with |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#426](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/426) | Bedrock's spreading water and lava (`flowing_water`, `flowing_lava`) are liquids, and spreading lava is avoided as lava is, not walked into as air |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427) | A block a step was to dig that is already gone, or has turned into water, is passed by, instead of a failed dig that drops the path |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#428](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/428) | Every node of a route already reached at the bot's own spot is passed by, so a bot digging down while the search runs doesn't stop before each dig |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#429](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/429) | A node with nothing to stand on in its cell or under it is lowered once, not a block further on every partial path update |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#430](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/430) | While the bot waits to land before a dig it lets go of the keys, so a swimming bot sinks to the floor and digs instead of floating with jump held |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#431](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/431) | The best tool for each kind of block is kept while the items and effects stay the same, instead of every item being tried on every block a search might break |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#432](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/432) | A bot builds a pillar from the middle of its cell, so it doesn't jump from the edge of the block it stepped onto, under the ceiling of the cell it came from, where the server refuses the block under it |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#433](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/433) | A swimmer under a roof breaks it to get up out of water, and climbs out onto its edge, and the walk digs it while swimming instead of waiting to stand on the bottom |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#434](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/434) | Sand or gravel that falls back into a cell the step under way dug is dug again, and what can't block the path doesn't reset it, so a bot buried in gravel digs its way out instead of planning again at every block that falls |
 | prismarine-block | [PrismarineJS/prismarine-block#136](https://github.com/PrismarineJS/prismarine-block/pull/136) | Bedrock `getSignText` reads `FrontText` and `BackText`, and no longer throws |
 | mineflayer-util-plugin | [nxg-org/mineflayer-util-plugin#109](https://github.com/nxg-org/mineflayer-util-plugin/pull/109) | Version checks don't throw on a Bedrock registry. A report only: the library is GPL-3.0, so nothing from it is used here |
 | bedrock-protocol | [PrismarineJS/bedrock-protocol#846](https://github.com/PrismarineJS/bedrock-protocol/issues/846) (issue) | `ping()` ignores `raknetBackend` |
@@ -92,6 +120,9 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#20](https://github.com/Pix3lPirat3/mineflayer/pull/20) | `craft` closes the screen it opened. Also put right on the bot in `java_shapes.js` |
 | [#21](https://github.com/Pix3lPirat3/mineflayer/pull/21) | A whole stack clicked into or out of a barrel or a shulker box names their slots as #8 does |
 | [#22](https://github.com/Pix3lPirat3/mineflayer/pull/22) | A blast furnace and a smoker get the furnace window calls, with their own name for the input slot |
+| [#23](https://github.com/Pix3lPirat3/mineflayer/pull/23) | One input per tick, and a server correction replayed from its tick instead of setting the bot back to it. Builds on #7 and replaces its two-tick cap |
+| [#24](https://github.com/Pix3lPirat3/mineflayer/pull/24) | Says ready to respawn in answer to the server's search for a spawn point. Said only at the moment of death, it came too early when the server reported the death first, and the bot stayed dead |
+| [#25](https://github.com/Pix3lPirat3/mineflayer/pull/25) | A dig is done when its block turns into water, not only air. Ice dug over water turns into water, and the dig waited for air until it was stopped as aborted |
 
 ### Found, Not Offered
 

@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: CC0-1.0
+// Placing a block under itself in mid-jump.
+//
+// The pathfinder builds a pillar by jumping and placing a block where its feet were. It places as soon as the
+// feet have risen past the bottom of that cell, while the bot's body still fills most of it. A server won't put
+// a block inside a player, on either edition, and refuses it. A jump carries the feet about a block and a
+// quarter up, so near its top the cell is clear for a few game ticks. A player places then. Refused, the
+// pathfinder plans again at once and asks for the same block in the same jump, while the bot is still in the
+// cell: on Bedrock a bot climbing out of a hole was refused hundreds of times a trip, and on Java a bot building
+// up a cliff was refused three hundred times in one spot, asking again a few times a second.
+//
+// The pathfinder also asks for the next block of a pillar at the top of the jump that placed the last one,
+// before the bot has landed on it. That jump can't clear the next cell; the one after it can, and the pathfinder
+// holds the jump key while it builds, so the bot lands and jumps again by itself.
+//
+// The pathfinder also decides to place as soon as the feet rise above the block below, but equips the block
+// first, which on Bedrock takes a few ticks: by the time it asks, the bot has often landed again, in the cell.
+// It still holds the jump key, so the next jump clears the cell.
+//
+// So when a block is to go into a cell the bot's own body is in, and the bot is in mid-jump or the block goes on
+// top of the one below (a pillar's, which only a jump makes room for), the placing waits
+// for the feet to clear the top of that cell (a little over it, as the server's idea of where the bot is can be
+// a tick behind), through a landing and the next jump if need be, and goes ahead then. If that doesn't come in
+// time, it goes ahead anyway and the server answers as it would have. Every other placing is left as it was.
+//
+// The click doesn't go out the moment the placing goes ahead: mineflayer's placing first looks at the point it
+// clicks, and on Bedrock then waits 120 ms for the look to reach the server, three game ticks or so; on Java the
+// click follows the look in about a tick. The feet are clear of the cell for only about four ticks of a jump, so
+// a placing let go once they were clear sent its click as the bot came down into the cell again, and was
+// refused: over a hundred times a trip at the foot of a cliff on Bedrock. So the placing goes ahead when the jump
+// will have carried the feet clear by the time the click goes out, worked out from how fast the bot is rising,
+// and the bot looks at the point it will click while it waits, so that the look before the click is already done.
+//
+// On Java the click goes out the moment the look is done, but mineflayer's look first turns to the very middle
+// of the face clicked, and fair play turns the head no faster than a player can (turn_speed.js). Looking
+// straight down, as a bot building a pillar does, the middle of the face below is often round the other way in
+// yaw, a long turn by the measure of a player's mouse though the view hardly moves, and the click went out most
+// of a second after the placing went ahead, with the feet back down in the cell. The server refused it. A
+// player looking straight down doesn't aim at the middle of the block under them: it is under the crosshair
+// already, and they click it. So a pillar's placing looks straight down while it waits, and when it goes ahead
+// with the face it means to click under the crosshair, it clicks there, at once, with no turn first. Only where
+// the crosshair is somewhere else does it turn to the face as before. And it waits for the face to be under the
+// crosshair, as well as for the feet to clear the cell, so the look down is done before it clicks. That covers
+// a bot dropping onto the cell from above too, a step down that lands where the next block goes: let go at
+// once, its placing turned to the face as it fell, and the click went out with the bot landed in the cell.
+import { Vec3 } from 'vec3';
+
+// How far above the top of the cell the feet must be: the server can be a tick or so behind the bot.
+const CLEARANCE = 0.08;
+// Game ticks from going ahead with a placing to its click going out, unless the loader says otherwise: Java's,
+// none, for a click at the crosshair (above).
+const CLICK_LAG_TICKS = 0;
+// How the game moves a body in the air each tick: its rise is added to it, then gravity and drag act on the rise.
+const GRAVITY = 0.08, DRAG = 0.98;
+// The longest a placing waits for the bot to clear the cell: the rest of one jump and the whole of the next.
+const MAX_WAIT_MS = 1500;
+// A player's body, as the game measures it: 0.6 blocks across, 1.8 tall.
+const HALF_WIDTH = 0.3, HEIGHT = 1.8;
+// How far a player reaches to place a block, as mineflayer's ray from the eye measures it.
+const REACH = 4.5;
+
+/** Does the bot's body, standing at `feet`, reach into this cell? */
+export function bodyInCell(feet, cell) {
+    return feet.x + HALF_WIDTH > cell.x && feet.x - HALF_WIDTH < cell.x + 1
+        && feet.z + HALF_WIDTH > cell.z && feet.z - HALF_WIDTH < cell.z + 1
+        && feet.y + HEIGHT > cell.y && feet.y < cell.y + 1;
+}
+
+/** Is the bot's body, standing at `feet`, over or under this cell, overlapping its column? */
+export function bodyOverCell(feet, cell) {
+    return feet.x + HALF_WIDTH > cell.x && feet.x - HALF_WIDTH < cell.x + 1
+        && feet.z + HALF_WIDTH > cell.z && feet.z - HALF_WIDTH < cell.z + 1;
+}
+
+/** Where feet at height `y`, rising `vy` a tick, are `ticks` game ticks on, in the air. */
+export function feetAfter(y, vy, ticks) {
+    for (let i = 0; i < ticks; i++) {
+        y += vy;
+        vy = (vy - GRAVITY) * DRAG;
+    }
+    return y;
+}
+
+/**
+ * A plugin that has the bot's placeBlock wait, in mid-jump, until its feet are clear of the cell the block goes in.
+ * `bot.loadPlugin(placeClearWith({ clickLagTicks: 3 }))`.
+ * @param {object} [options]
+ * @param {number} [options.clickLagTicks] - game ticks from asking mineflayer to place to its click going out
+ */
+export function placeClearWith(options = {}) {
+    return bot => placeClear(bot, options);
+}
+
+/**
+ * Is the face of `referenceBlock` that `faceVector` points out of under the bot's crosshair, within reach?
+ * @returns {Vec3|null} the point on it the crosshair is on, from the block's corner
+ */
+export function faceAtCrosshair(bot, referenceBlock, faceVector) {
+    let hit = null;
+    try { hit = bot.blockAtCursor?.(REACH); } catch { return null; }
+    if (!hit?.position?.equals?.(referenceBlock.position) || !hit.intersect) return null;
+    const face = hit.intersect.minus(referenceBlock.position);
+    const along = (d, v) => d === 1 ? Math.abs(v - 1) < 1e-6 : d === -1 ? Math.abs(v) < 1e-6 : v > -1e-6 && v < 1 + 1e-6;
+    return along(faceVector.x, face.x) && along(faceVector.y, face.y) && along(faceVector.z, face.z) ? face : null;
+}
+
+/**
+ * Has the bot's placeBlock wait, in mid-jump, until its feet are clear of the cell the block goes in.
+ * A mineflayer plugin: `bot.loadPlugin(placeClear)`, with Java's click lag.
+ * @param {object} [options]
+ * @param {number} [options.clickLagTicks] - game ticks from asking mineflayer to place to its click going out
+ * @param {boolean} [options.clickAtCrosshair] - click the face where the crosshair is on it, without a turn first;
+ *   only where the placing can be told not to look (mineflayer's `forceLook: 'ignore'`)
+ */
+export function placeClear(bot, { clickLagTicks = CLICK_LAG_TICKS, clickAtCrosshair = true } = {}) {
+    const place = bot.placeBlock?.bind(bot);
+    if (!place) return;
+    const tick = () => new Promise(resolve => bot.once('physicsTick', resolve));
+    bot.placeBlock = async function (referenceBlock, faceVector, ...rest) {
+        const entity = bot.entity;
+        const cell = referenceBlock?.position && faceVector ? referenceBlock.position.plus(new Vec3(faceVector.x, faceVector.y, faceVector.z)) : null;
+        // A pillar's block, on top of the one under the feet, clicked where the crosshair is (above).
+        const atCrosshair = faceVector?.y === 1 && clickAtCrosshair && typeof bot._placeBlockWithOptions === 'function';
+        const inCell = cell && entity?.position && (!entity.onGround || faceVector.y === 1) && bodyInCell(entity.position, cell);
+        const droppingOnto = atCrosshair && cell && entity?.position && !entity.onGround && entity.position.y >= cell.y && bodyOverCell(entity.position, cell);
+        if (inCell || droppingOnto) {
+            // The point the placing will click: the middle of the face clicked.
+            const point = referenceBlock.position.offset(0.5 + faceVector.x * 0.5, 0.5 + faceVector.y * 0.5, 0.5 + faceVector.z * 0.5);
+            // Straight down, the way the bot is turning to jump anyway (turn_speed.js), has the top of the block
+            // under it under the crosshair. Anything else, the face itself.
+            if (atCrosshair && typeof bot.look === 'function') Promise.resolve(bot.look(entity.yaw, -Math.PI / 2, true)).catch(() => {});
+            else if (typeof bot.lookAt === 'function') Promise.resolve(bot.lookAt(point, true)).catch(() => {});
+            const top = cell.y + 1 + CLEARANCE;
+            const clearByClick = () => feetAfter(entity.position.y, entity.velocity?.y ?? 0, clickLagTicks) >= top;
+            const until = Date.now() + MAX_WAIT_MS;
+            const held = bot.heldItem?.type ?? null;
+            let sighted = null;
+            const ready = () => clearByClick() && (!atCrosshair || (sighted = faceAtCrosshair(bot, referenceBlock, faceVector)));
+            while (Date.now() < until && bot.entity === entity && !ready()) await tick();
+            if ((bot.heldItem?.type ?? null) !== held) throw new Error('The block to place is no longer in hand');
+            if (sighted) return bot._placeBlockWithOptions(referenceBlock, faceVector, { swingArm: 'right', forceLook: 'ignore', delta: sighted });
+        }
+        return place(referenceBlock, faceVector, ...rest);
+    };
+}

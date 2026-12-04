@@ -11,13 +11,30 @@
 //   - in view right now, or touched: the block that is there;
 //   - seen before: the block as it was last seen (from world memory, when that is on);
 //   - seen to be empty, now or earlier: air;
-//   - never seen: OPEN GROUND, a cell the bot may walk through and may stand on.
+//   - never seen: OPEN GROUND, a cell the bot may walk through and may stand on;
+//   - never seen, but under water the bot has seen: WATER. A lake's surface hides its depth, and a person
+//     looking at one takes it for deep water, not for a floor just under the surface. Taken for open
+//     ground, it had routes walk across a bay on a floor that wasn't there, and the bot sank and drowned.
+//     Taken for water, a route across swims at the surface, or goes round when that is quicker;
+//   - never seen, but under natural ground the bot has seen: THAT GROUND. A person knows there is more earth
+//     under the earth they walk on. Taken for open ground, it made a tunnel as cheap as a walk: routes went
+//     down into the ground and on through it, and the bot dug itself into sandstone it couldn't dig by hand.
 //
 // That last rule is the whole policy for the unknown, and it is the optimistic one a person uses: "I
 // have not been over that ridge, so I will assume I can walk there, and look when I get to it." A search
 // through unseen country therefore heads straight for the goal. The price of optimism is that a wall is
 // believed to be only as thick as what the bot has seen of it, so digging in can look cheaper than it
 // turns out to be.
+//
+// Two prices a player pays in their head are added to the steps:
+//   - A DROP OF TWO BLOCKS OR MORE is a way the bot can't come back up. A player looks along the edge for a
+//     one-block step down, so they can return the way they came, and drops only when there is none near.
+//   - A DARK STEP is one onto ground where a hostile mob could spawn: no lamp lights it and the sky's light
+//     is too dim (underground, or anywhere at night). A player can see where it is dark and keeps to the
+//     light when there is a lit way. It is a price on every dark step, not a wall: with no lit way, or at
+//     night when it is dark everywhere, the bot still goes, and one already in the dark can always walk on.
+//     How dark a cell is comes from the light the server sends, where it sends any (Java), and otherwise
+//     from what the bot saw: a roof over the cell, and lamps near it. Ground never seen is not priced.
 //
 // Optimism needs a second half: looking. As the bot walks, the way ahead comes into view, and a step
 // the route counted on may turn out to be a drop or a rock face. A few times a second the next steps of
@@ -34,6 +51,7 @@ import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
 import { patchRoutePricing } from '../library/place_costs.js';
+import { editionOf } from '../edition/index.js';
 
 const legsOf = new WeakMap();      // bot -> its fair legs
 const VIEW = Symbol('believedView'); // on a Movements object: a copy of it that reads the believed world
@@ -42,20 +60,112 @@ const AIR_NAMES = ['air', 'cave_air', 'void_air'];
 // A step the route planned may cost this much more under what the bot now believes before it counts as
 // changed. Walking is 1 a step, digging or placing adds 1 at the very least, so half is a safe line.
 const COST_SLACK = 0.5;
+// A drop of two blocks or more costs as much as this many blocks of walking: a one-block step down within
+// a few blocks of it is taken instead.
+const DROP_PRICE = 8;
+// Each dark step costs this much on top of the step: a lit way up to about twice as long is taken instead.
+const DARK_PRICE = 1.5;
+const UNSEEN_DARK_NEAR = 8;
+// A step on the way the bot was going, when the route is planned again for something it has just seen, costs
+// this much of what it would: the new route goes round what changed and on the same way, unless another is
+// clearly better.
+const WAY_KEPT = 0.75;
+// Powder snow holds nobody up: a player who walks onto it sinks in, wades through it slowly and starts to freeze.
+// Neither the pathfinder nor the bot's physics knows it, and both take it for air. So a step into it digs it
+// out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
+// holds, or on bare ground, up to a few times as long is taken instead.
+const POWDER_PRICE = 3;
+// A step that would hurt: into a ripe berry bush or a wither rose, or onto magma or a lit campfire (the edition
+// seam's `hurtsAt`). The pathfinder takes them all for harmless, and walked the bot through a berry patch and
+// across a magma floor beside open ground. A player goes round, and crosses only where there is no other way:
+// a hurtful step costs as much as this many blocks of walking. A bush or a rose in the way is broken instead
+// where the walk may dig (they break at a touch), for this much on top.
+const HURT_PRICE = 10;
+const CLEAR_PRICE = 3;
+// A step beside lava the bot has seen, level with the feet or with the ground under them, costs this much on top.
+// The pathfinder keeps out of lava but walks right along its edge, and a bot is carried on: it slides on ice, it
+// is knocked aside, the walk lets go of its keys when a route is planned again. On Bedrock bots crossing the ice
+// by a lava flow were carried a block over into it and burned. A player keeps a block away from lava, and goes
+// along its edge only where there is no other way.
+const LAVA_NEAR_PRICE = 10;
+// Each step swimming under a roof (water over the head, and something solid over that) costs this much on top:
+// with no air to come up for, a player swims under a block or two of ice, not across a frozen lake.
+const ROOFED_WATER_PRICE = 8;
+// A step that digs a block with water the bot knows of up to this many blocks over it costs this much on top. The
+// band is wide on purpose: the bot knows a lake is up there, not exactly how deep its bed lies (waterOverhead).
+const WATER_OVERHEAD_PRICE = 8;
+const WATER_OVERHEAD_BAND = 4;
+// A step that digs at the height where the bot has just seen water break in, near where it did, costs this much on
+// top. It is steep on purpose: the price above is a nudge, and a route a column over, at the same height, beat a
+// long way round under dry ground for it, opening the same lake again column after column. Water that came in
+// says the lake is right there, at that height; the bot digs there again only when there is no other way at all.
+const BREACH_LEVEL_PRICE = 40;
+// A step out of the water that digs a block with water the bot knows of close beside it, or over it, costs this
+// much on top: the water may come out into the hole, onto the bot (waterBeside).
+const WATER_BESIDE_PRICE = 20;
+// A goal under this height (sea level is 63), and this far or more below the bot, is deep in the ground: a route
+// toward it may dig a staircase down onto ground not yet seen, as it may underground (withoutBlindDrops).
+const DEEP_GOAL_Y = 40;
+const DEEP_BELOW = 24;
+// Each block a step digs with sand or gravel the bot has seen over it costs this much on top: what falls fills
+// the hole again, or buries the bot, and is dug again. A way round up to this many blocks longer is taken instead.
+const FALLING_PRICE = 8;
+// A step up onto a floor the bot has never seen costs this much on top. Cells never seen are open ground, floor
+// as well as air, so a route can climb them like a stair into the sky, and up a mountain's face it did: as the bot
+// came near, each step of that stair turned out to be air, the route was planned again, and the bot paced the
+// foot of the face for minutes. A player climbs where they can see the slope. Up through land not yet seen a
+// route still goes, when that is the only way or much the shortest.
+const UNSEEN_CLIMB_PRICE = 2;
+// A step of the route that goes wrong farther ahead than this, in blocks, is planned round at once only when the
+// last plan asked for is FAR_REPLAN_GAP_MS old; nearer, at once. A new plan stops the bot while it is searched, and
+// across a mountain's slopes, where the cells under the route far ahead are mostly guessed, one of them turned out
+// to be air about once a second: the bot stopped as often, and stood more than it walked. A wrong step far ahead
+// comes nearer as the bot walks on and is planned round then, from where more of the way is in view.
+const NEAR_REPLAN = 6;
+// How long a route search keeps what it has worked out the bot believes, and how far the bot may walk from where
+// that list was started, when there is no news (see newView in installFairLegs).
+const PLAN_CACHE_MS = 1500;
+const PLAN_CACHE_REACH = 8;
+const FAR_REPLAN_GAP_MS = 3000;
+// A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
+// whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
+const LEAP_PRICE = 2;
+// Hostile mobs spawn where no lamp lights the block and the sky's light, after night has dimmed it, is below 8.
+const SPAWN_SKY_LIGHT = 8;
+// How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
+const ROOF_REACH = 24;
+// How near the bot a step must be for the ground it lands on to need seeing (blocks, flat): the next few
+// steps, about half a second at a sprint, so a check (a few a second) is sure to catch one before it is taken.
+const STEP_LOOK = 3;
+// How far down the bot glances at the ground ahead before it sets off (radians below level, about 35 degrees):
+// enough to bring the ground from a block in front of its feet to several blocks on into view.
+const GLANCE_PITCH = -0.6;
+// How long a route search may run before the pathfinder gives the walk up (its own default is 5 seconds).
+const THINK_MS = 30_000;
+// How long a step the bot got stuck on is left out of its routes (ms): long enough for a route another way.
+const STUCK_STEP_MS = 120000;
+// How many times a step may fail before it is set aside: a miss can be bad luck (a jump timed a tick late), and
+// a step that fails this often from the same spot will fail again.
+const STUCK_TRIES = 3;
+// How long a drop whose foot the bot couldn't see from its rim is kept from routes (peekOver).
+const BLIND_HOLD_MS = 60000;
 
 // Believed blocks are kept per cell while the bot stays in one cell. Cells are numbered from where the
 // bot stood when the list was started, so the number fits the whole numbers JavaScript keeps exactly.
 const SPAN = 65536, HALF = SPAN / 2;
 // Air seen this session, as one bit a cell in 16-block cubes: 512 bytes a cube, and at most this many cubes.
 const MAX_OPEN_CUBES = 4096;
+// Ground taken to be behind a face (see shadowOf), one entry a cell in 16-block cubes: 8 KB a cube, at most this many.
+const MAX_SHADOW_CUBES = 512;
 const cubeNumber = (x, y, z) => (((x >> 4) + 2097152) * 4194304 + ((z >> 4) + 2097152)) * 64 + ((y >> 4) + 32);
 const bitInCube = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
 
 let patched = false;
+let libraryNeighbors = null;    // the library's own getNeighbors, kept for explainSteps
 
-// Replaces three Movements methods, once for the whole process: the one that reads a block, the one that
-// lists the steps from a cell, and the one that notes where mobs stand (a route costs more through
-// them). Each asks whether the bot it is planning for has fair legs, and is exactly the library's own
+// Replaces four Movements methods, once for the whole process: the one that reads a block, the one that
+// lists the steps from a cell, the one that says whether a block may be dug on the way, and the one that
+// notes where mobs stand (a route costs more through them). Each asks whether the bot it is planning for has fair legs, and is exactly the library's own
 // method when it has not.
 function patchMovements() {
     if (patched) return;
@@ -63,17 +173,25 @@ function patchMovements() {
     const proto = pf.Movements.prototype;
     const libraryGetBlock = proto.getBlock;
     const libraryGetNeighbors = proto.getNeighbors;
+    libraryNeighbors = libraryGetNeighbors;
     const libraryUpdateCollisionIndex = proto.updateCollisionIndex;
+    const librarySafeToBreak = proto.safeToBreak;
     proto.getBlock = function (pos, dx, dy, dz) {
         const legs = pos ? legsOf.get(this.bot) : null;
         return legs ? legs.getBlock(this, libraryGetBlock, pos, dx, dy, dz) : libraryGetBlock.call(this, pos, dx, dy, dz);
     };
     proto.getNeighbors = function (node) {
-        const neighbors = libraryGetNeighbors.call(this, node);
         const legs = legsOf.get(this.bot);
-        if (!legs) return neighbors;
+        if (!legs) return libraryGetNeighbors.call(this, node);
+        let neighbors;
+        legs.planning = true;
+        try { neighbors = libraryGetNeighbors.call(this, node); } finally { legs.planning = false; }
         legs.addUnseenDiagonals(this, node, neighbors);
-        return legs.withoutBlindDrops(this, node, neighbors);
+        return legs.priceSteps(this, node, legs.withoutBlindDrops(this, node, neighbors));
+    };
+    proto.safeToBreak = function (block) {
+        const legs = legsOf.get(this.bot);
+        return legs?.planning ? legs.safeToBreak(this, librarySafeToBreak, block) : librarySafeToBreak.call(this, block);
     };
     proto.updateCollisionIndex = function () {
         const legs = legsOf.get(this.bot);
@@ -116,33 +234,95 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     patchMovements();
 
     const air = bot.registry.blocksByName.air;
+    const water = bot.registry.blocksByName.water;
+    const edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })();
     const airTypes = new Set(AIR_NAMES.map(name => bot.registry.blocksByName[name]?.id).filter(id => id != null));
 
     // ---- What the bot believes is in a cell ----
 
-    const cache = new Map();        // cell number -> believed block, while the bot stays in one cell
+    // What the bot believes is kept in a list, with what it was worked out from (what perception said of each cell,
+    // the cover over it, the roofs, the dark, lava round it), and started afresh when there is news. There are two
+    // lists, one for each kind of asking. A route search asks of tens of thousands of cells, a slice of the search
+    // each tick, and most of what it works out it asks again a moment later: its list is started afresh only for
+    // news (a change in sight, the bot looking somewhere new) or every PLAN_CACHE_MS, or once the bot has walked well
+    // away from where it was started. The look at the way ahead (check) asks of a few dozen cells, and wants the
+    // freshest answers: its list is started afresh each time it looks, at every cell the bot steps into, and every
+    // cacheMs. With one list for both, every look threw away all a search had worked out, several times a second,
+    // and searches went three times slower: the bot stood for seconds between steps on a mountain, and underground
+    // searches ran out of time.
+    const newView = () => ({
+        cache: new Map(),           // cell number -> believed block
+        seen: new Map(),            // cell number -> what perception said of it (seen)
+        covers: new Map(),          // cell number -> { block, at }: the cover over it and its height (coverOver)
+        roofs: new Map(),           // cell number -> the height of the nearest roof seen over it (nearestRoof)
+        dark: new Map(),            // cell number -> dark (isDark)
+        lava: new Map(),            // cell number -> lava seen round it (lavaNear)
+        rockAround: undefined,      // what the bot takes unseen cells for while it is underground (see deepRock)
+        cellX: NaN, cellY: NaN, cellZ: NaN, freshUntil: -Infinity, news: -1, stale: true,
+    });
+    const planView = newView(), lookView = newView();
+    let view = planView;
+    // Runs fn with the look's own list, started afresh: the freshest view of the way ahead.
+    function looking(fn) {
+        const before = view;
+        view = lookView;
+        lookView.stale = true;
+        try { return fn(); } finally { view = before; }
+    }
     const openCubes = new Map();    // cube number -> one bit a cell: air the bot saw this session
-    let cellX = NaN, cellY = NaN, cellZ = NaN, freshUntil = -Infinity, changed = true;
+    const shadowCubes = new Map();  // cube number -> one entry a cell: ground taken to be behind a face (noteShadow)
+    const shadowKinds = [], shadowKindOf = new Map();
+    let news = 0;                   // counts what the bot has come to see: a change in sight, a new look somewhere
+    const noteNews = () => { news++; };
     let dimension = bot.game?.dimension;
-    const onWorldChange = () => { changed = true; };
-    const worldEvents = ['blockUpdate', 'chunkColumnLoad', 'chunkColumnUnload'];
-    for (const event of worldEvents) bot.on(event, onWorldChange);
+    // A change within sight starts the believed list afresh at once: a block there, or a chunk loaded or unloaded
+    // there. A cell farther off is answered from memory, which a change the bot didn't see leaves as it was (and
+    // where the bot sees all around, the list is started afresh every cacheMs anyway, so a change far off is
+    // seen a moment later). Changes far off are many: grass spreading, water running, snow falling, chunks coming
+    // and going at the edge of the loaded land. Each one threw the whole list away, several times a second, and a
+    // route search, run a slice each tick, worked out most of the same cells again from nothing each time: on a
+    // mountain it went slow enough that the bot stood for seconds between steps.
+    const withinSight = (x, z, size = 1) => {
+        const p = bot.entity?.position;
+        if (!p || !Number.isFinite(x) || !Number.isFinite(z)) return true;
+        const dx = Math.max(x - p.x, 0, p.x - (x + size)), dz = Math.max(z - p.z, 0, p.z - (z + size));
+        return Math.hypot(dx, dz) <= sightRange + 1;
+    };
+    const onSeenBlockChange = (oldBlock, newBlock) => {
+        const at = newBlock?.position ?? oldBlock?.position;
+        if (!at || withinSight(at.x, at.z)) noteNews();
+    };
+    const onColumnChange = corner => { if (!corner || withinSight(corner.x, corner.z, 16)) noteNews(); };
+    const worldListeners = [['blockUpdate', onSeenBlockChange], ['chunkColumnLoad', onColumnChange], ['chunkColumnUnload', onColumnChange]];
+    for (const [event, listener] of worldListeners) bot.on(event, listener);
 
-    // Starts the list of believed blocks afresh when the bot has moved to another cell, the world has
-    // changed, or a moment has passed (memory fills in as the bot looks around, without saying so).
+    // Starts the list of believed blocks in use afresh when there is news, when the bot has moved away (the look's,
+    // at every cell; a search's, once it is PLAN_CACHE_REACH off), or when a moment has passed (memory fills in as
+    // the bot looks around, without saying so).
     function freshen() {
         const p = bot.entity?.position;
         const x = p ? Math.floor(p.x) : 0, y = p ? Math.floor(p.y) : 0, z = p ? Math.floor(p.z) : 0;
-        const t = clock();
-        if (!changed && t < freshUntil && x === cellX && y === cellY && z === cellZ) return;
-        cache.clear();
-        changed = false;
-        freshUntil = t + cacheMs;
-        cellX = x; cellY = y; cellZ = z;
+        const t = clock(), v = view, planning = v === planView;
+        const moved = planning ? Math.max(Math.abs(x - v.cellX), Math.abs(y - v.cellY), Math.abs(z - v.cellZ)) > PLAN_CACHE_REACH
+            : x !== v.cellX || y !== v.cellY || z !== v.cellZ;
+        if (!v.stale && v.news === news && t < v.freshUntil && !moved) return;
+        v.cache.clear();
+        v.seen.clear();
+        v.covers.clear();
+        v.roofs.clear();
+        v.dark.clear();
+        v.lava.clear();
+        v.rockAround = undefined;
+        v.stale = false;
+        v.news = news;
+        v.freshUntil = t + (planning ? PLAN_CACHE_MS : cacheMs);
+        v.cellX = x; v.cellY = y; v.cellZ = z;
         // Another dimension is another world with the same coordinates: what was open there says nothing here.
         if (bot.game?.dimension !== dimension) {
             dimension = bot.game?.dimension;
             openCubes.clear();
+            shadowCubes.clear();
+            noteNews();
         }
     }
 
@@ -172,26 +352,332 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // knows nothing about; getBlock turns those into open ground.
     const emptyCell = (x, y, z, unseen) => ({ name: air.name, type: air.id, stateId: air.defaultState ?? air.minStateId,
         boundingBox: 'empty', shapes: [], position: new Vec3(x, y, z), unseen });
+    // Still water made up for an unseen cell under water the bot saw: `inferred`, so nothing takes it for seen.
+    const waterCell = (x, y, z) => ({ name: water.name, type: water.id, stateId: water.defaultState ?? water.minStateId,
+        boundingBox: 'empty', shapes: [], position: new Vec3(x, y, z), inferred: true });
+    // The first block the bot has seen above this cell, with only cells it never saw in between, or null when
+    // it saw that the way up is open (or saw nothing). Looked for up to 32 blocks above: deep enough for any
+    // lake or bay a bot swims across, and for the ground it walks over, and a bound on the looking.
+    const COVER_DEPTH = 32;
+    const isWater = block => block.type === water.id || block.name === 'water' || block.name === 'flowing_water';
+    //
+    // A route search asks this of thousands of cells, most of them in the same few columns, and each asking
+    // looked at up to 32 cells above: in a cave, where little is seen, the search spent its time there and ran
+    // past the pathfinder's time limit, ending the walk. So the answer is kept for every cell looked up
+    // through, while the believed list stands (it is cleared with it): the cells over one cell are, but for
+    // one, the cells over the cell above it.
+    const NO_COVER = { block: null, at: Infinity };
+    function coverOver(x, y, z) {
+        const climbed = [];                 // cell numbers looked up through, from this cell up
+        let cover;
+        for (let cell = y; ; cell++) {
+            const number = cellNumber(x, cell, z);
+            const known = number >= 0 ? view.covers.get(number) : undefined;
+            if (known) { cover = known; break; }
+            climbed.push(number);
+            if (cell + 1 - y > COVER_DEPTH) break;
+            if (wasOpen(x, cell + 1, z)) { cover = NO_COVER; break; }
+            const above = seen(x, cell + 1, z);
+            if (above) { cover = { block: above, at: cell + 1 }; break; }
+        }
+        if (!cover) {
+            // Nothing seen as deep as it looks: no cover for this cell. The cells above it look further up.
+            if (climbed[0] >= 0) view.covers.set(climbed[0], NO_COVER);
+            return null;
+        }
+        // Every cell looked up through has the same cover, if it is near enough to it; else none.
+        for (let i = 0; i < climbed.length; i++) {
+            if (climbed[i] >= 0) view.covers.set(climbed[i], cover.at - (y + i) <= COVER_DEPTH ? cover : NO_COVER);
+        }
+        return cover.at - y <= COVER_DEPTH ? cover.block : null;
+    }
+    // Natural ground, by its Java name (the edition seam's `javaNameOf`): what a person takes to go on down
+    // under the ground they see. Not leaves, wood, snow or anything built, which stand over open space. The
+    // packed and blue ice of an iceberg is a mass of ice, like rock: taken for open space, the inside of an
+    // iceberg the bot hadn't seen was a way through, and bots wandered for minutes in the pockets of water
+    // between its blocks. A game version can bring new rock (the sulfur and cinnabar of the sulfur caves): a
+    // natural block left off this list is taken for something built, and the rock round it for open space, so
+    // a bot deep in a sulfur cave planned its way through rock it had never seen as if through air.
+    const EARTH = /^(stone|granite|diorite|andesite|deepslate|tuff|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|[a-z_]+_terracotta|moss_block|pale_moss_block|netherrack|end_stone|blackstone|basalt|smooth_basalt|bedrock|[a-z_]*_ore|packed_ice|blue_ice|suspicious_sand|suspicious_gravel|infested_[a-z_]+|magma_block|obsidian|amethyst_block|budding_amethyst|soul_sand|soul_soil|crimson_nylium|warped_nylium|sulfur|potent_sulfur|cinnabar)$/;
+    const javaName = block => edition?.javaNameOf?.(bot.registry, block.name) ?? block.name;
+    // Asked of thousands of cells a search, and a block's name says it: kept by name.
+    const earthNames = new Map();
+    const isEarth = block => {
+        if (block.boundingBox !== 'block') return false;
+        let earth = earthNames.get(block.name);
+        if (earth === undefined) earthNames.set(block.name, earth = EARTH.test(javaName(block)));
+        return earth;
+    };
+    // Ground made up for an unseen cell under ground the bot saw: a block like the one it saw, `inferred`. It is
+    // made on top of the block it is like rather than a copy of it: a search makes thousands of these, and
+    // copying every field of a block for each took a tenth of a route search's time underground. The library
+    // writes what it works out about a cell (safe, physical, height...) onto the cell's own object, so nothing
+    // it says about one cell carries over to another. Made on top of the seen block, never of another made-up
+    // one, so the chain stays one long.
+    const earthCell = (x, y, z, like) => {
+        const base = like.inferred ? Object.getPrototypeOf(like) : like;
+        const cell = Object.create(base);
+        cell.position = new Vec3(x, y, z);
+        cell.inferred = true;
+        return cell;
+    };
+    // A cell walled in by ground: never seen, with natural ground seen against it and no air seen against it.
+    // Air the bot looks through is noted as seen, so a cell with open space beside it, that the bot looked
+    // across, isn't walled in. One with none has nothing to see it through: it is in the rock behind a face
+    // the bot saw. A person digging a staircase up out of a cave knows the rock goes on past the faces they
+    // can see. Taken for open ground, the next step of the stair went through rock that no ray could reach
+    // until the bot had dug to it, so the route never learned of it: the bot pushed against the rock it was
+    // sent into until the pathfinder gave up as stuck, and was sent into it again. The block like the first
+    // ground seen beside it, or null.
+    const SIDES = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
+    function walledIn(x, y, z) {
+        let like = null;
+        for (const [dx, dy, dz] of SIDES) {
+            if (wasOpen(x + dx, y + dy, z + dz)) return null;
+            const beside = seen(x + dx, y + dy, z + dz);
+            if (!beside) continue;
+            if (!isEarth(beside)) return null; // air, water, leaves, a build: something a cell can be seen past
+            like ??= beside;
+        }
+        return like;
+    }
+
+    // Behind a face of natural ground the bot sees is more of that ground. A player looking at a stone cliff takes
+    // the mountain to be solid behind it; taken for open ground, the inside of a mountain was air a layer behind
+    // its face (walledIn only reaches that one layer), and routes from a hollow at a mountain's foot dug one or two
+    // blocks into the face and went on through the mountain as if through a cave. The bot dug in, met rock, and
+    // planned the same tunnel again, for whole trips. So a cell never seen is taken for ground when the next cell
+    // from it toward the bot's eye is natural ground, seen or taken for ground this way: the chain runs back to
+    // a face the bot sees. Only so far: up to SHADOW_DEPTH blocks behind the face, past which land beyond a
+    // ridge is still the open ground a person walking expects, and within SHADOW_REACH of the eye, which bounds
+    // the chain. Cells above the line of sight are left open: no face stands between them and the eye.
+    const SHADOW_DEPTH = 8, SHADOW_REACH = 40;
+    function shadowOf(x, y, z) {
+        const p = bot.entity?.position;
+        if (!p) return null;
+        const ex = Math.floor(p.x), ey = Math.floor(p.y + 1.62), ez = Math.floor(p.z);
+        const dx = ex - x, dy = ey - y, dz = ez - z, ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        if (ax + ay + az <= 1 || ax + ay + az > SHADOW_REACH) return null;
+        // One step toward the eye, along the way it is farthest off: the chain closes in on the eye every step.
+        const [nx, ny, nz] = ax >= ay && ax >= az ? [x + Math.sign(dx), y, z] : ay >= az ? [x, y + Math.sign(dy), z] : [x, y, z + Math.sign(dz)];
+        const next = believed(nx, ny, nz);
+        if (next.unseen || !isEarth(next)) return null;
+        const depth = (next.shadow ?? 0) + 1;
+        if (depth > SHADOW_DEPTH) return null;
+        noteShadow(x, y, z, next, depth);
+        return Object.assign(earthCell(x, y, z, next), { shadow: depth });
+    }
+
+    // A cell taken for ground behind a face stays ground until it is seen. Which cells the chain above reaches
+    // depends on where the eye is, and a person's idea of the rock inside a mountain doesn't change as they walk
+    // along its foot. Worked out afresh from each spot, a cell on a route came and went: open ground from one
+    // step, rock from the next. A route planned up through it was found gone a step later and planned again
+    // through another cell, which went the next step, and so on: a search was thrown away every few seconds and
+    // never finished, and bots stood in a hollow under a mountain's face for minutes. Kept as the open air is,
+    // in 16-block cubes, with the ground it was taken for (one of a few kinds) and how deep behind the face.
+    function noteShadow(x, y, z, like, depth) {
+        const number = cubeNumber(x, y, z);
+        let cells = shadowCubes.get(number);
+        if (!cells) {
+            if (shadowCubes.size >= MAX_SHADOW_CUBES) shadowCubes.delete(shadowCubes.keys().next().value); // the oldest goes
+            shadowCubes.set(number, cells = new Uint16Array(4096));
+        }
+        let kind = shadowKindOf.get(like.name);
+        if (kind === undefined) {
+            if (shadowKinds.length >= 255) return;
+            shadowKindOf.set(like.name, kind = shadowKinds.length);
+            shadowKinds.push(like);
+        }
+        const cell = bitInCube(x, y, z), was = cells[cell];
+        // The shallowest depth it was found at: a chain through it then reaches as far as it can.
+        if (!was || (was & 15) > depth) cells[cell] = ((kind + 1) << 4) | depth;
+    }
+    function shadowNoted(x, y, z) {
+        const entry = shadowCubes.get(cubeNumber(x, y, z))?.[bitInCube(x, y, z)];
+        if (!entry) return null;
+        return Object.assign(earthCell(x, y, z, shadowKinds[(entry >> 4) - 1]), { shadow: entry & 15 });
+    }
+
+    // Open space the bot sees run on to the edge of its sight goes on past it. A player looking down a tunnel or
+    // across a cave that fades into the dark takes it to go on, not to end in a wall just where their sight gives
+    // out. Taken for rock there (the rock behind a face it saw from elsewhere, or the rock of being underground),
+    // the far half of a long tunnel the bot stood at the mouth of was solid: a route to its end went back the way
+    // the bot came and dug through the wall beside it, when walking down the tunnel was the way. So a cell past
+    // the edge of sight is taken for open ground, never seen, when the next cell from it toward the bot's eye is
+    // open space it sees, or open ground taken this way: the chain runs back to open space in view. Only past the
+    // edge: a cell nearer that the bot doesn't see is hidden behind something, not too far off to make out. Only
+    // so far: about as far again as the bot can see, past the last open cell seen. Past that a cave is as likely to
+    // close as to go on, and a route there digs, as before. At sixteen, the end of a tunnel forty blocks long, a
+    // little past that, was still rock from its other end, and walks to it found no way at all.
+    // The ground under such a tunnel and the rock round it stay what they were: their chain runs back to rock.
+    const BEYOND_DEPTH = sightRange;
+    function openBeyond(x, y, z) {
+        const p = bot.entity?.position;
+        if (!p) return null;
+        // From the eye to the middle of the cell, as perception measures what is in view; a block short of the
+        // edge too, where the look thins out and the last cells of a tunnel in view can go unseen.
+        if (Math.hypot(x + 0.5 - p.x, y + 0.5 - (p.y + 1.62), z + 0.5 - p.z) <= sightRange - 1) return null;
+        const ex = Math.floor(p.x), ey = Math.floor(p.y + 1.62), ez = Math.floor(p.z);
+        const dx = ex - x, dy = ey - y, dz = ez - z, ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        // One step toward the eye, as for the shadow behind a face.
+        const [nx, ny, nz] = ax >= ay && ax >= az ? [x + Math.sign(dx), y, z] : ay >= az ? [x, y + Math.sign(dy), z] : [x, y, z + Math.sign(dz)];
+        const next = believed(nx, ny, nz);
+        // Open air seen (or seen before), or open ground taken this way: not water, not a cell merely never seen.
+        if (!airTypes.has(next.type) || (next.unseen && !next.beyond) || next.inferred) return null;
+        const depth = (next.beyond ?? 0) + 1;
+        if (depth > BEYOND_DEPTH) return null;
+        return Object.assign(emptyCell(x, y, z, true), { beyond: depth });
+    }
+
+    // Underground, what hasn't been seen is rock. On the surface a cell never seen is taken for open ground, as a
+    // person crossing land takes the land beyond the next rise to be walkable: most of it is, and what isn't is
+    // seen before the bot gets there. Down in a cave it is the other way round: the open space is the cave the
+    // bot can see, and the rest is rock. Taken for open ground there, the rock it hadn't seen made tunnels
+    // that weren't there: a bot climbing out of a cave planned down and sideways through them, dug in, found
+    // rock, and planned again, for minutes. So while the bot is underground, a cell it knows nothing of is taken
+    // for rock it would have to dig, like the ground under its feet, and a route keeps to the caves it has seen
+    // or digs its own way. Null on the surface. Worked out once for each believed list, as the bot moves.
+    //
+    // Underground is where a player sees no daylight anywhere near: not in the bot's own cell alone, but in none
+    // of the open cells around it (daylightNear). A dark hollow under an overhang, a few blocks from a lit lake,
+    // is not underground: the player in it sees the daylight outside, and knows the land beyond is open. Judged
+    // by the bot's own cell alone, the bot's belief about every unseen cell flipped with each step in and out of
+    // such a hollow: rock while in it, open ground a block outside. Each flip made a different route, into the
+    // hollow and back out, and bots spent whole trips at the foot of a mountain doing that.
+    function deepRock() {
+        if (view.rockAround !== undefined) return view.rockAround;
+        view.rockAround = null;              // while it is worked out: the cells looked at here are judged without it
+        const p = bot.entity?.position;
+        if (!p) return null;
+        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+        // Under something first: no sky light where its head is (Java sends light), or a roof seen over its head
+        // (Bedrock doesn't). With nothing seen round it, as in a narrow view, there is nothing to go on but that.
+        const light = edition?.lightAt(bot, new Vec3(x, y + 1, z)) ?? null;
+        const under = light ? light.sky === 0 : roofOver(x, y + 1, z);
+        if (!under || daylightNear(x, y + 1, z)) return null;
+        // The rock it is in: what it stands on, or else the first natural ground it touches.
+        for (const [dx, dy, dz] of [...SIDES, [0, 2, 0]]) { // SIDES starts with the cell underfoot
+            const block = seen(x + dx, y + dy, z + dz);
+            if (block && isEarth(block)) return (view.rockAround = block);
+        }
+        return null;
+    }
+
+    // Does daylight reach any open cell the bot has seen near its head? The cells looked at are a coarse grid
+    // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
+    // passes). Java's server sends the sky light of each cell, so it is any of them with sky light at all, as
+    // a player sees the light fall in. Bedrock sends no light, so there it is any of them with no roof the bot
+    // has seen over it, up to ROOF_REACH; leaves, glass and ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
+    // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over
+    // every open cell a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight
+    // at its rim. Java's light can read no daylight for some cells of open ground (isDark says more), but among
+    // all the cells looked at here some read it; in a cave, where none does, a roof out of sight is no daylight.
+    // Only what was seen counts, asked of perception
+    // itself: the believed list would keep, for each cell asked about here, what it made of it before this
+    // answer was known, and unseen rock round a cave would stay open ground in it.
+    const seenAt = seen;
+    const DAYLIGHT_REACH = 12, DAYLIGHT_STEP = 3;
+    function daylightNear(x, y, z) {
+        for (let dy = 0; dy <= DAYLIGHT_STEP; dy += DAYLIGHT_STEP)
+            for (let dx = -DAYLIGHT_REACH; dx <= DAYLIGHT_REACH; dx += DAYLIGHT_STEP)
+                for (let dz = -DAYLIGHT_REACH; dz <= DAYLIGHT_REACH; dz += DAYLIGHT_STEP) {
+                    const cx = x + dx, cy = y + dy, cz = z + dz;
+                    const cell = seenAt(cx, cy, cz);
+                    if (!cell || cell.boundingBox === 'block') continue;
+                    const light = edition?.lightAt(bot, new Vec3(cx, cy, cz)) ?? null;
+                    if (light) { if (light.sky > 0) return true; continue; }
+                    if (!roofOver(cx, cy, cz)) return true;
+                }
+        return false;
+    }
+    // Blocks the daylight comes through, which are no roof to the light: leaves, glass, and the clear ice a pond
+    // freezes over with. A player in a frozen pond sees the daylight through the ice. Taken for a roof, the ice
+    // over a bot in the water put it underground on Bedrock (which sends no light to judge by), and every cell it
+    // hadn't seen past the pond, the open bank above the ice included, was taken for rock: each way out dug
+    // through it, and the bot dug out through the pond's wall instead, and drowned.
+    const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$/;
+    function roofOver(x, y, z) {
+        freshen(); // the roofs kept are numbered as the believed list is
+        return nearestRoof(x, y + 1, z) < Infinity;
+    }
+    // The height of the nearest roof the bot has seen at or above a cell, within ROOF_REACH of it, or Infinity.
+    // Asked of every step a route search weighs on Bedrock (isDark), each time looking up to 24 cells: kept for
+    // every cell looked up through, while the believed list stands, as the cover over a cell is (coverOver).
+    function nearestRoof(x, c, z) {
+        const climbed = [];
+        let found = Infinity, known = false;
+        for (let h = c; h < c + ROOF_REACH; h++) {
+            const number = cellNumber(x, h, z);
+            const kept = number >= 0 ? view.roofs.get(number) : undefined;
+            if (kept !== undefined) { found = kept; known = true; break; }
+            climbed.push(number);
+            const above = seenAt(x, h, z);
+            if (above?.boundingBox === 'block' && !LETS_DAYLIGHT.test(above.name)) { found = h; break; }
+        }
+        // A cell looked up through has the roof found, if that is near enough to it. None found means none near
+        // the first cell, or near any of them when the look ended at a cell already known to have none.
+        for (let i = 0; i < climbed.length; i++) {
+            if (climbed[i] < 0) continue;
+            if (found < Infinity) view.roofs.set(climbed[i], found < c + i + ROOF_REACH ? found : Infinity);
+            else if (known || i === 0) view.roofs.set(climbed[i], Infinity);
+        }
+        return found < c + ROOF_REACH ? found : Infinity;
+    }
 
     /** The block the bot believes is at a cell. Never null: a cell it knows nothing of comes back marked `unseen`. */
+    // A cell's number in the believed list, or -1 for one too far from where the list was started.
+    function cellNumber(x, y, z) {
+        const dx = x - view.cellX + HALF, dz = z - view.cellZ + HALF;
+        return dx >= 0 && dx < SPAN && dz >= 0 && dz < SPAN && y >= -512 && y < 512 ? (dx * SPAN + dz) * 1024 + (y + 512) : -1;
+    }
+
+    // What perception says is in a cell: the live block, a remembered one, or null. A search asks this of the
+    // same cells over and over, for the cells themselves and for the cells round and over the ones it weighs
+    // (coverOver, walledIn, the daylight and roofs), and each asking checks the cell is in view and looks it
+    // up in memory: a fifth of a route search's time underground went to asking again. So the answer is kept
+    // while the believed list stands, and cleared with it. Only ever asked while that list is fresh (from
+    // believed or after freshen), so the cell numbers match it.
+    function seen(x, y, z) {
+        const number = cellNumber(x, y, z);
+        if (number >= 0) {
+            const kept = view.seen.get(number);
+            if (kept !== undefined) return kept;
+        }
+        const block = getPerception()?.believedAt(x, y, z, sightRange) ?? null;
+        if (number >= 0) view.seen.set(number, block);
+        return block;
+    }
+
     function believed(x, y, z) {
         x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
         freshen();
-        const dx = x - cellX + HALF, dz = z - cellZ + HALF;
-        const listed = dx >= 0 && dx < SPAN && dz >= 0 && dz < SPAN && y >= -512 && y < 512;
-        const number = listed ? (dx * SPAN + dz) * 1024 + (y + 512) : -1;
+        const number = cellNumber(x, y, z);
+        const listed = number >= 0;
         if (listed) {
-            const known = cache.get(number);
+            const known = view.cache.get(number);
             if (known !== undefined) return known;
         }
-        let block = getPerception()?.believedAt(x, y, z, sightRange) ?? null;
+        let block = seen(x, y, z);
         if (block) {
             // A block perception read from the world just now (one from memory carries `rememberedAt`).
             if (block.rememberedAt === undefined) noteOpen(x, y, z, airTypes.has(block.type));
+        } else if (wasOpen(x, y, z)) {
+            block = emptyCell(x, y, z, false);
         } else {
-            block = emptyCell(x, y, z, !wasOpen(x, y, z));
+            const cover = coverOver(x, y, z);
+            let walls;
+            // Under lake ice is water, as under water: a person knows a frozen lake goes on under its ice. Taken
+            // for open ground there (or, beside the bank, for the bank's rock behind its face), the cells under
+            // the ice were a floor to walk on, and bots walked in under the ice and drowned.
+            block = cover && water && (isWater(cover) || javaName(cover) === 'ice') ? waterCell(x, y, z)
+                : cover && isEarth(cover) ? earthCell(x, y, z, cover)
+                : openBeyond(x, y, z)
+                ?? ((walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
+                : shadowNoted(x, y, z) ?? shadowOf(x, y, z)
+                ?? ((walls = deepRock()) ? earthCell(x, y, z, walls)
+                : emptyCell(x, y, z, true)));
         }
-        if (listed) cache.set(number, block);
+        if (listed) view.cache.set(number, block);
         return block;
     }
 
@@ -200,6 +686,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Movements object whose `bot` answers from the believed world, so those rules stay the library's
     // and are not written out a second time here.
     const believer = { blockAt: pos => believed(pos.x, pos.y, pos.z) };
+    // Asked of every cell a search looks at, and the seam answers by name: kept by name.
+    const fallingNames = new Map();
+    const fallsUnheld = block => {
+        let falls = fallingNames.get(block.name);
+        if (falls === undefined) fallingNames.set(block.name, falls = edition?.fallsUnheld?.(block) === true);
+        return falls;
+    };
     function getBlock(movements, libraryGetBlock, pos, dx, dy, dz) {
         let view = movements[VIEW];
         if (view?.bot !== believer) { // none yet, or one left by legs the bot had before these
@@ -207,6 +700,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             Object.defineProperty(movements, VIEW, { value: view, writable: true, configurable: true });
         }
         const block = libraryGetBlock.call(view, pos, dx, dy, dz);
+        // The library knows only sand and gravel fall, and won't dig under them. A Bedrock snow layer falls too,
+        // into each cell dug under it: a bot dug, the snow dropped, it dug again, for minutes. Red sand and
+        // concrete powder fall on both editions. The edition seam says which blocks fall.
+        if (!block.canFall && fallsUnheld(block)) block.canFall = true;
         if (block.unseen) {
             // Open ground: the library has just judged it as air (walk through it), and this adds
             // that it will bear the bot's weight, with its top where a full block's would be.
@@ -251,10 +748,540 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // looks down. Taken for open ground, they had routes drop off ledges and cliffs onto ground that wasn't
     // there: a bot leaving a creeper behind ran off a floor 40 blocks up. A player looks before they drop.
     // So a step down to the side, whichever move the library made it with, is kept only when the ground it
-    // lands on has been seen. Straight down is digging down where the bot stands, and is left alone.
+    // lands on has been seen. Straight down is digging down where the bot stands, and has a rule of its own (below).
+    //
+    // Open ground is taken on trust only while it is still ahead, too. Next to the bot, a step must land on
+    // ground it has seen: a player looks where they put their feet. Through a player's screen the ground
+    // beside and behind the bot is out of view, and a route that turned that way had the bot step off the
+    // rim of a shaft at its own level, onto air it had never looked at, and fall sixty blocks. Once a step is
+    // this near, check() (below) finds it gone and has the route planned again, by ground the bot has seen;
+    // the walking gaze has usually seen the ground straight ahead by then. A step that digs its way or places
+    // its own ground is left alone: the bot looks at what it digs, and it stands on what it places.
+    //
+    // And a long drop is kept only into still water seen to be deep. The library lets a route drop any height
+    // into water, and from the rim of a shaft the bot could see a trickle on its floor and a stream falling down
+    // its wall fifty blocks below: it jumped for them and was killed. A player jumps from high up only into a
+    // pool they can see is deep, so the landing must be still water (a source, not water running or falling:
+    // the edition seam's `stillWater`), with water seen under it too, not water the water rule took on trust.
+
+    // Ground the bot has looked at, as these rules need it: not a cell never seen, and not one only taken for
+    // ground because of ground seen above it (the ground rule). That guess is good for planning far ahead, but
+    // the top of an overhang hides the drop under it: a bot walked off a ledge onto rock it had only guessed
+    // at and fell thirty blocks.
+    const lookedAt = block => !block.unseen && !block.inferred;
+
+    // Is there seen ground (or water that isn't falling) close under a cell: within the pathfinder's own drop
+    // height, below the cell at `y`? Falling water is looked through, as it lands somewhere further down.
+    function floorBelow(movements, x, y, z) {
+        for (let down = 1; down <= movements.maxDropDown + 1; down++) {
+            const block = movements.getBlock({ x, y, z }, 0, -down, 0);
+            if (!lookedAt(block)) return false;
+            if (block.physical) return true;
+            if (block.liquid && edition?.fallingWater?.(block) !== true) return true;
+        }
+        return false;
+    }
+
+    // Is there seen ground close under every cell of a gap a jump crosses?
+    function floorUnder(movements, node, move) {
+        const steps = Math.max(Math.abs(move.x - node.x), Math.abs(move.z - node.z));
+        for (let k = 1; k < steps; k++) {
+            const x = node.x + Math.round((move.x - node.x) * k / steps), z = node.z + Math.round((move.z - node.z) * k / steps);
+            if (!floorBelow(movements, x, node.y, z)) return false;
+        }
+        return true;
+    }
+
+    // A block is placed against another, and the game puts it on the face clicked, unless the block clicked is
+    // one a placed block replaces (a thin snow layer, grass): then it goes into that block's own cell. Nor can a
+    // block go against air or water. The pathfinder checks neither: it planned pillars against the snow under
+    // the bot, and, planning from where the bot was in mid-jump, against the air under it. The server put the
+    // block somewhere else or nowhere, and the same step was planned again and again. So a step that places
+    // needs something solid to place against. Further along a route an empty cell is let be: an earlier step
+    // of the same route puts a block there (a pillar's next block goes on the one below it). From where the
+    // bot stands now, nothing has been placed yet, so there it must be solid.
+    function placeable(movements, ownCell, move) {
+        for (const place of move.toPlace) {
+            if (place.useOne) continue;
+            const against = movements.getBlock(place, 0, 0, 0);
+            if (against.physical) continue;
+            if (ownCell || !/^(air|cave_air|void_air)$/.test(against.name)) return false;
+        }
+        return true;
+    }
+
+    // Is the walk's goal deep in the ground below the bot: under DEEP_GOAL_Y, and DEEP_BELOW or more under its feet?
+    // A player heading down to a deep cave from the ground over it digs a staircase down, and so may a route.
+    function deepGoal() {
+        const goal = bot.pathfinder?.goal, y = bot.entity?.position?.y;
+        return typeof goal?.y === 'number' && typeof y === 'number' && goal.y < DEEP_GOAL_Y && y - goal.y >= DEEP_BELOW;
+    }
+    // Is a step no lower than the walk's goal? Yes for a goal with no height (a place on the map, say).
+    function notBelowGoal(move) {
+        const goalY = bot.pathfinder?.goal?.y;
+        return typeof goalY !== 'number' || move.y >= goalY;
+    }
+
+    // A spike (pointed dripstone, or a sulfur cave's sulfur spike) is never ground a step lands on. Its top is a
+    // point, not a floor. One hanging from a roof can only be stood on once the block it hangs from is dug, and
+    // then it falls, with the bot on it: digging down through a cave's roof onto a spike seen from the cave
+    // below, bots fell fifteen blocks, and the spike that fell with them killed them. A remembered spike comes
+    // back in its default state, which says nothing of which way it pointed, so this goes by its name alone.
+    // Both editions use the same names.
+    const SPIKE = /^(pointed_dripstone|sulfur_spike)$/;
+
     function withoutBlindDrops(movements, node, neighbors) {
-        return neighbors.filter(move => move.y >= node.y || (move.x === node.x && move.z === node.z)
-            || !movements.getBlock(move, 0, -1, 0).unseen);
+        const here = bot.entity?.position;
+        const seenWater = block => !block.unseen && !block.inferred && isWater(block);
+        const pool = (top, under) => seenWater(top) && seenWater(under) && (edition ? edition.stillWater(top) === true : true);
+        const ownCell = here && node.x === Math.floor(here.x) && node.y === Math.floor(here.y) && node.z === Math.floor(here.z);
+        return neighbors.filter(move => {
+            if (stuckSteps.size && wasStuckOn(node, move)) return false;
+            if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
+            if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
+            if (node.y - move.y > movements.maxDropDown
+                && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
+            // Nothing over the bot's head is dug with sand or gravel over it: what is over it falls on the bot, and
+            // the next block of the column after it. That is digging straight up, or the room over its head that a
+            // step up needs. A player digs a staircase up through gravel, as down through anything, opening the way
+            // beside them first, so what falls lands on the step ahead and is dug again there (FALLING_PRICE). Dug
+            // from under it, a deposit of gravel buried the bot over and over.
+            if (move.toBreak?.some(block => block.x === node.x && block.z === node.z && block.y > node.y + 1
+                && movements.getBlock(block, 0, 1, 0).canFall)) return false;
+            // A step into a drop whose foot the bot couldn't see from its rim, under the rim, lands only on ground it
+            // has seen: a step down off the rim, and a level step along under it too. A route that went off the rim just
+            // past the stretch held, onto unseen ground there, walked on under the rim along the same unseen ground,
+            // and was refused when the bot came near it, as the step down had been: a bot on the ice of a frozen pond
+            // paced from one end of its rim to the other for the rest of a trip. A step that digs its way, or places
+            // its own ground, doesn't stand on the unseen ground.
+            if (blindColumns.size && !move.toBreak?.length && !move.toPlace?.length && blindColumn(move.x, move.z, move.y)
+                && !lookedAt(movements.getBlock(move, 0, -1, 0))) return false;
+            // No step up a waterfall. Down a mountain's stepped face the water runs across each ledge and falls again,
+            // so ground was always close under the next step up, and routes swam up the falls: bots came out on a
+            // ledge twenty blocks up with no way on, or lost the stream forty blocks up and fell. A player goes
+            // up beside a waterfall, not in it.
+            if (move.y > node.y && edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true) return false;
+            // Digging out the block under its own feet drops it onto whatever is under that, which nobody can see
+            // until the block above it is gone, so it is planned only onto ground the bot has seen (back down a
+            // pillar it built, say). A player doesn't dig straight down. Coming back down to a deep cave, bots dug
+            // straight down from the ground over it, into its roof, and fell forty blocks to their death.
+            // Straight down with nothing to dig, through cells never seen, is how a route gets downhill across
+            // land the bot hasn't seen, and far ahead it stays: open ground is both air to walk through and
+            // ground to stand on. Next to the bot it is a fall. Down a column of them beside the rim of a drop
+            // whose top alone it had seen, the library made a stair with a free step at each cell, and the bot
+            // went down it and fell 28 blocks. So next to the bot, however far down, such a step lands only on
+            // ground it has seen, as a drop to the side does. Swimming down through water is left alone.
+            // Nor straight up through a block over its head: what is over that block is out of sight until it
+            // is gone, and sand or gravel there falls on the bot, as lava or water pours in. A player digs a
+            // staircase up, as down, so what falls lands on the step ahead. Building a pillar up an open shaft
+            // digs nothing and is left alone, as is breaking the ice over water the bot is swimming in: a
+            // swimmer has no stair to dig, and the water breaks the fall of whatever comes down.
+            if (move.x === node.x && move.z === node.z) {
+                if (move.y > node.y && move.toBreak?.length) return movements.getBlock(node, 0, 0, 0).liquid === true;
+                if (move.y >= node.y) return true;
+                if (move.toBreak?.length) return lookedAt(movements.getBlock(move, 0, -1, 0));
+                const into = movements.getBlock(move, 0, 0, 0);
+                if (into.liquid) return true;
+                const beside = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK && move.y < here.y;
+                return !beside || (!into.unseen && lookedAt(movements.getBlock(move, 0, -1, 0)));
+            }
+            const near = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK
+                && Math.abs(move.y - here.y) <= 2 && !move.toBreak?.length && !move.toPlace?.length;
+            // A jump across a gap (the library's parkour, up to four blocks) lands only on ground the bot has
+            // seen, however far ahead: a player never jumps for ground they haven't looked at. Routes jumped
+            // a shaft for open ground on its far side and fell in.
+            const leap = Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1;
+            // Nor across a gap that would kill on a miss: a jump the pathfinder plans can still fall short,
+            // and a player jumps only a gap with a floor they can see not far below it. Routes jumped the
+            // corners of a shaft fifty blocks deep, and missed.
+            if (leap && !floorUnder(movements, node, move)) return false;
+            // Nor up a block across a gap. The pathfinder allows it, but the bot misses it often (routes up snowy
+            // slopes zigzagged by such jumps and the bot stood jumping at one for minutes), and a player climbs
+            // there by the slope instead.
+            if (leap && move.y > node.y) return false;
+            // Nor into a waterfall with no ground seen close under it: falling water carries a swimmer down
+            // with it, off whatever ledge it falls from. Routes swam down the falls in a shaft and went over.
+            if (edition?.fallingWater?.(movements.getBlock(move, 0, 0, 0)) === true && !floorBelow(movements, move.x, move.y, move.z)) return false;
+            if (move.y >= node.y && !near && !leap) return true;
+            // A step down a block to the side that digs out the cell it goes into may land on ground never seen,
+            // underground or on the way down to a goal deep in the ground. Once that block is gone the floor under
+            // it is in view before the bot steps down, and the walk looks at the step again the moment the dig
+            // ends (afterDig, below): one whose floor turns out to be air is planned again. That is how a player
+            // digs their way down, a staircase, and the safe way: digging straight down drops the bot onto ground
+            // nobody can see (above). Not on the surface otherwise: there the cells under a hillside the bot has seen
+            // are only guessed at, and with every one of them a way down, routes at the foot of a mountain dug and
+            // wandered for minutes where they had walked through. And only down to the goal's height: a player digs
+            // down by steps to get lower, never on the way to somewhere higher up. Below the goal, a route through
+            // the unseen rock may dig down as freely as along, and a search that runs out of time hands the bot the
+            // part of a route nearest the goal so far, which ran down and on through the rock: coming back up out
+            // of a cave, from a side passage the way out wasn't in, bots dug down by steps away from the way they
+            // had come in, and spent their trips in the rock under it.
+            if (!leap && move.y === node.y - 1 && move.toBreak?.some(b => b.x === move.x && b.y === move.y && b.z === move.z)
+                && notBelowGoal(move) && (deepRock() || deepGoal())) return true;
+            const ground = movements.getBlock(move, 0, -1, 0);
+            return lookedAt(ground) || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);
+        });
+    }
+
+    // ---- What a step costs a player in their head: drops they can't climb back, and the dark ----
+
+    // Blocks that give light, and how much: from the game data's `emitLight`. Only strong ones keep mobs off.
+    const lampLight = new Map();
+    for (const block of Object.values(bot.registry.blocks ?? {})) if ((block.emitLight ?? 0) >= 8) lampLight.set(block.id, block.emitLight);
+    let lamps = [], lampsAt = -Infinity;
+    function lampsNear() {
+        const t = clock();
+        if (t - lampsAt < 2000) return lamps;
+        lampsAt = t;
+        try {
+            lamps = (getPerception()?.findBlocks({ matching: [...lampLight.keys()], maxDistance: 48, count: 256 }) ?? [])
+                .map(pos => ({ pos, light: lampLight.get(believed(pos.x, pos.y, pos.z).type) ?? 15 }));
+        } catch { lamps = []; }
+        return lamps;
+    }
+
+    // How much night has taken off the sky's light: none by day, 11 at midnight, in between at dusk and dawn.
+    function nightDimming() {
+        const t = ((bot.time?.timeOfDay ?? 6000) % 24000 + 24000) % 24000;
+        if (t < 12000) return 0;
+        if (t < 13800) return Math.round(11 * (t - 12000) / 1800);
+        if (t < 22200) return 11;
+        return Math.round(11 * (24000 - t) / 1800);
+    }
+
+    /**
+     * Could a hostile mob spawn on this cell, as far as the bot can tell? At night a cell it
+     * hasn't seen near it is judged from what it knows (the time of day, a roof or lamps it saw), as a seen cell
+     * with no light from the server is: priced as nothing, the unseen air over a bot's head at night was the cheap
+     * way, and a bot fleeing a zombie built a pillar into it instead of walking away. Null for an unseen cell
+     * farther off than UNSEEN_DARK_NEAR: its light is a guess until it comes into view, and judging it dark all the
+     * way out made a search across land at night go through a thousand times the cells. By day an unseen cell is
+     * left unpriced: judged dark for a roof the bot had seen over it (the top of a mass of stone,
+     * or the blocks of its own bridge), the ground beside a bot dug out of gravel cost more than the stone it stood
+     * on, and it built a bridge out from the stone, five blocks over the goal, instead of going down to it.
+     */
+    function isDark(x, y, z) {
+        const feet = believed(x, y, z), ground = believed(x, y - 1, z);
+        const unseen = feet.unseen || ground.unseen;
+        if (unseen) {
+            if (nightDimming() === 0) return null;
+            const p = bot.entity?.position;
+            if (!p || Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > UNSEEN_DARK_NEAR || Math.abs(y - p.y) > UNSEEN_DARK_NEAR) return null;
+        }
+        let light = unseen ? null : edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
+        // The sky's light as the server sent it can read none for cells of open ground: on a mountain's open
+        // slopes at noon, cell after cell read no daylight, with full daylight a few blocks over them. A step there turned dear as each came into view, the route
+        // was planned again for it, and the bot turned back from the way up a mountain over and over. A player
+        // sees the open sky over a cell, so the sky lights a cell unless the bot has seen a roof over it, or is
+        // deep in the rock; what the server sends still says how a cell under a roof is lit.
+        if (light && light.sky < 15 && !roofOver(x, y + 1, z) && deepRock() === null) light = { block: light.block, sky: 15 };
+        if (!light) {
+            // Judged from what was seen: a roof the bot saw over the cell keeps the sky out, as the rock round it
+            // does underground, and a lamp near enough lights it (a lamp's light falls by one a block). The roof
+            // is looked for in what the bot saw, not in all it believes: working out a belief for each of the
+            // cells over every step a search weighed made a route search on Bedrock six times slower than on
+            // Java, and at the foot of a mountain a search that didn't finish in time left the bot in a hollow
+            // under its face for minutes.
+            const roofed = roofOver(x, y + 1, z) || deepRock() !== null;
+            let lit = 0;
+            for (const lamp of lampsNear()) {
+                lit = Math.max(lit, lamp.light - (Math.abs(lamp.pos.x - x) + Math.abs(lamp.pos.y - y) + Math.abs(lamp.pos.z - z)));
+            }
+            light = { block: Math.max(0, lit), sky: roofed ? 0 : 15 };
+        }
+        return light.block === 0 && light.sky - nightDimming() < SPAWN_SKY_LIGHT;
+    }
+
+    const isPowder = block => !block.unseen && (edition?.javaNameOf?.(bot.registry, block.name) ?? block.name) === 'powder_snow';
+
+    /**
+     * Powder snow the bot has seen where a step puts its body: where its feet and head go, and over its head
+     * when it jumps up. Each block is dug on the way (when the walk may dig) and priced, so a route goes round
+     * powder snow when it can, and a bot that has sunk into it digs its own way out. A player sunk in powder
+     * snow can't jump out of it (on Bedrock the server holds them in it), so the first step from where the bot
+     * stands also digs the snow it stands in: only there, since the snow on later steps is dug by the steps
+     * into them, and digging a cell already open would fail.
+     */
+    function digPowder(movements, node, move) {
+        const cells = [[move.x, move.y + 1, move.z], [move.x, move.y, move.z]];
+        if (move.y > node.y) cells.unshift([node.x, node.y + 2, node.z]);
+        const p = bot.entity?.position;
+        if (p && node.x === Math.floor(p.x) && node.y === Math.floor(p.y) && node.z === Math.floor(p.z)) {
+            cells.unshift([node.x, node.y + 1, node.z], [node.x, node.y, node.z]);
+        }
+        for (const [x, y, z] of cells) {
+            if (!isPowder(believed(x, y, z))) continue;
+            move.cost += POWDER_PRICE;
+            if (movements.canDig && !move.toBreak.some(b => b.x === x && b.y === y && b.z === z)) move.toBreak.push(new Vec3(x, y, z));
+        }
+    }
+
+    /**
+     * Blocks the bot has seen that would hurt it on a step: in the cells its body goes through (a berry bush, a
+     * wither rose), broken out of the way where the walk may dig and priced either way, and the ground it
+     * lands on (magma, a lit campfire), priced.
+     */
+    function priceHurt(movements, node, move) {
+        if (!edition?.hurtsAt) return;
+        for (const [x, y, z] of [[move.x, move.y, move.z], [move.x, move.y + 1, move.z]]) {
+            const block = believed(x, y, z);
+            if (block.unseen || edition.hurtsAt(block) !== 'touch') continue;
+            if (movements.canDig && block.diggable !== false) {
+                move.cost += CLEAR_PRICE;
+                if (!move.toBreak.some(b => b.x === x && b.y === y && b.z === z)) move.toBreak.push(new Vec3(x, y, z));
+            } else {
+                move.cost += HURT_PRICE;
+            }
+        }
+        const ground = believed(move.x, move.y - 1, move.z);
+        if (!ground.unseen && edition.hurtsAt(ground) === 'stand') move.cost += HURT_PRICE;
+        // A slantwise step cuts the corner between two cells, and the bot's body, which is wider than half a
+        // block, brushes both: a bush in either pricks it, as a player cutting a corner past one is pricked. And
+        // it passes over the corner of the ground under each, so magma there burns it: going round a magma floor,
+        // a bot cut its corner and was burnt.
+        if (move.x !== node.x && move.z !== node.z && Math.abs(move.x - node.x) === 1 && Math.abs(move.z - node.z) === 1) {
+            for (const [x, z] of [[move.x, node.z], [node.x, move.z]]) {
+                const under = believed(x, Math.min(node.y, move.y) - 1, z);
+                const hurts = [move.y, move.y + 1].some(y => {
+                    const block = believed(x, y, z);
+                    return !block.unseen && edition.hurtsAt(block) === 'touch';
+                }) || (!under.unseen && edition.hurtsAt(under) === 'stand');
+                if (hurts) move.cost += HURT_PRICE;
+            }
+        }
+    }
+
+    /**
+     * Adds the prices to the steps from a cell: a drop of two blocks or more (straight down is digging, and
+     * left alone), a step onto dark ground, a step through powder snow or into something that hurts, a step
+     * beside lava, and a running jump across a gap.
+     */
+    // Is a cell under water and under a roof: water at the feet and the head, and over the head water that ends,
+    // within a breath's swim, in something solid? A bot that swam in under the ice of a frozen lake rose against
+    // it, found no way on from there, and drowned. The whole depth under the ice is under its roof: a pond floor
+    // two blocks under the ice is no nearer air than the water just beneath it. Priced only in the top layer,
+    // routes went along the floor, and a bot under a frozen pond swam about the bottom toward walls it hadn't
+    // seen, planning again as each came into view, until it ran out of air. Water deeper than a breath's swim
+    // has its top out of reach anyway, roofed or not.
+    function roofedWater(movements, cell) {
+        if (!movements.getBlock(cell, 0, 0, 0).liquid || !movements.getBlock(cell, 0, 1, 0).liquid) return false;
+        for (let up = 2; up <= BREATH_SWIM; up++) {
+            const above = movements.getBlock(cell, 0, up, 0);
+            if (!above.liquid) return above.physical === true;
+        }
+        return false;
+    }
+
+    const isLava = block => !block.unseen && (edition?.javaNameOf?.(bot.registry, block.name) ?? block.name) === 'lava';
+
+    // Whether a block on the way may be dug. The pathfinder won't dig a block beside any liquid (its
+    // dontCreateFlow), so that nothing runs onto the bot. For lava that is right, but water running does a player
+    // no harm: they swim, and dig on. A bot building up out of a cave dug into a pocket of water in the rock, every
+    // block round it beside the water, and stood there with no step it could take for the rest of the trip. So
+    // while a route is planned, only lava beside a block keeps it from being dug; every other rule is the
+    // library's. (Other callers, such as collecting blocks, keep the library's rule whole.)
+    //
+    // The library also won't dig a block with sand or gravel over it, so that nothing falls into the hole. A bot
+    // in a gravel deposit, gravel over every block round it, had no step at all: buried, it suffocated there, and
+    // once it had dug the gravel over its head away it stood in the shaft with no way on. A player digs, and digs
+    // again what falls in, until it stops falling. So while a route is planned that rule is lifted too, and a
+    // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
+    // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
+    function safeToBreak(movements, library, block) {
+        if (breachAt(block.position)) return false;
+        if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
+        const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
+        for (const rule of lifted) movements[rule] = false;
+        let safe;
+        try { safe = library.call(movements, block); } finally { for (const rule of lifted) movements[rule] = true; }
+        if (!safe) return false;
+        for (const [dx, dy, dz] of [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]]) {
+            if (isLava(movements.getBlock(block.position, dx, dy, dz))) return false;
+        }
+        return !waterWithNoAirOver(movements, block);
+    }
+    // Is there water over a block, in view now, with no air over the water: something solid, such as a frozen
+    // lake's ice, or more water than a player swims up through on one breath? Digging the block lets that water
+    // down onto the bot, and the only way out is up through it, dug while swimming, many times slower than on dry
+    // ground. Only water the bot sees right now marks the block: a pocket of water in a cave's wall, in plain
+    // sight. Water it only remembers, or takes to be under ice it walked over, tells it a lake is up there
+    // somewhere, not which block is the last between it and the water. A player under a lake they crossed
+    // knows the lake is overhead, and digs up warily; they can't count the blocks to its bed. That is
+    // waterOverhead below, a price, not a line drawn at the exact block.
+    const BREATH_SWIM = 8;
+    const inView = block => !block.unseen && !block.inferred && block.rememberedAt === undefined;
+    function waterWithNoAirOver(movements, block) {
+        const over = movements.getBlock(block.position, 0, 1, 0);
+        if (!over.liquid || !inView(over)) return false;
+        for (let up = 2; up <= BREATH_SWIM; up++) {
+            const above = movements.getBlock(block.position, 0, up, 0);
+            if (above.liquid) continue;
+            return above.physical && !above.unseen;
+        }
+        return true;
+    }
+    // What digging a step's blocks costs on top when the bot digs them from water. The pathfinder prices a dig by
+    // how long it takes on dry ground. With the eye under water a dig takes five times as long, and floating, with
+    // nothing to stand on, five times that again: ice a pickaxe breaks in a fifth of a second on land took a bot
+    // floating under it nearly five. Priced as dry, a channel dug along under the ice of a frozen lake looked as
+    // cheap as breaking one block and coming up, and the bot ran out of air digging it. A player breaks the one
+    // block over their head and comes up for air. The bot digs from the cell the step starts in: under water when
+    // its feet are in water and its head isn't in air, and floating when no solid block is under its feet.
+    function wetDigPrice(movements, node, move) {
+        if (!isWater(movements.getBlock(node, 0, 0, 0))) return 0;
+        const head = movements.getBlock(node, 0, 1, 0);
+        if (head.boundingBox === 'empty' && !isWater(head)) return 0;
+        const slower = movements.getBlock(node, 0, -1, 0).boundingBox === 'block' ? 5 : 25;
+        let price = 0;
+        for (const position of move.toBreak) {
+            const block = movements.getBlock(position, 0, 0, 0);
+            if (typeof block.digTime !== 'function') continue;
+            const tool = bot.pathfinder?.bestHarvestTool?.(block);
+            const seconds = block.digTime(tool ? tool.type : null, false, false, false, [], bot.entity?.effects ?? {}) / 1000;
+            // The pathfinder's price for a dig is 1 + 3 per second it takes (times digCost): the rest of the time.
+            price += 3 * seconds * (slower - 1) * (movements.digCost ?? 1);
+        }
+        return price;
+    }
+    // Is there water the bot knows of near a block a step digs, with the bot out of the water: up to
+    // WATER_BESIDE_BAND blocks to either side of it in a straight line, a block higher, level or a block lower?
+    // Then the dig may let the water out, into the hole and onto the bot, and the step costs more
+    // (WATER_BESIDE_PRICE). Fair legs lets a route dig beside water (safeToBreak, above), since a bot in a pocket
+    // of water in a cave's rock has no other way on, but a price says what a player knows: a bot that had climbed
+    // out of a frozen pond dug back down the pond's wall, let the pond out and had to plug it, where building out
+    // over the drop kept it dry. A band, not the block: water the bot remembers, or takes to be under ice, tells it
+    // a pond is right there, not which block is the last before it (waterOverhead's band is the same for water
+    // overhead), and a flat price over the band is the same for water in view. A bot already in the water lets in
+    // no more than it swims in.
+    const WATER_BESIDE_BAND = 2;
+    function waterBeside(movements, node, move) {
+        if (isWater(movements.getBlock(node, 0, 0, 0))) return 0;
+        for (const block of move.toBreak) {
+            for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                for (let out = 1; out <= WATER_BESIDE_BAND; out++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        if (isWater(movements.getBlock(block, dx * out, dy, dz * out))) return WATER_BESIDE_PRICE;
+                    }
+                }
+            }
+            if (isWater(movements.getBlock(block, 0, 1, 0))) return WATER_BESIDE_PRICE;
+        }
+        return 0;
+    }
+    // Is there water the bot knows of, not in view, a few blocks over a block a step digs? Then the lake (or sea)
+    // is overhead, near, and the step costs more (WATER_OVERHEAD_PRICE): a route goes round under dry ground
+    // where it can, as a player keeps clear of the lake they know is up there. Where there is no other way, the
+    // bot digs on, and if the water breaks in, it plugs the hole (see the breach, below).
+    // Water the bot saw break in by a cell it dug (the breach, below) says more of the ground round that cell: the
+    // lake is right there, at that height. Digging there again, a block or two over, costs BREACH_LEVEL_PRICE;
+    // lower down, under it, the band's price, as for water remembered. A player who has just plugged a hole into
+    // a lake doesn't dig up again a block over.
+    // Returns what the dig costs on top: 0 where no water is known overhead.
+    function waterOverhead(movements, block) {
+        let price = 0;
+        for (const [key, when] of breaches) {
+            if (clock() - when >= BREACH_HOLD_MS) continue;
+            const [x, y, z] = key.split(',').map(Number);
+            if (Math.abs(x - block.x) > BREACH_NEAR || Math.abs(z - block.z) > BREACH_NEAR) continue;
+            const under = y - block.y;
+            if (under >= -1 && under <= 1) return BREACH_LEVEL_PRICE;
+            if (under > 1 && under <= WATER_OVERHEAD_BAND) price = WATER_OVERHEAD_PRICE;
+        }
+        if (price) return price;
+        for (let up = 1; up <= WATER_OVERHEAD_BAND; up++) {
+            const above = movements.getBlock(block, 0, up, 0);
+            if (above.liquid && !isLava(above)) return WATER_OVERHEAD_PRICE;
+        }
+        return 0;
+    }
+    // Lava the bot has seen in the eight cells round a cell, at the feet or the ground's height. Kept per cell
+    // while the believed list stands, as the darkness is: a search weighs the same cells from several sides.
+    // Asked of what perception has seen there, not of the believed cell: only a cell seen can be lava (what the
+    // bot takes an unseen cell for is ground, water or open space), and working out what it takes the sixteen
+    // cells round every step for, cells the search would not look at otherwise, was most of a search's time.
+    const seenLava = (x, y, z) => { const block = seen(x, y, z); return block !== null && isLava(block); };
+    function lavaNear(x, y, z) {
+        const number = cellNumber(x, y, z);
+        const kept = number < 0 ? undefined : view.lava.get(number);
+        if (kept !== undefined) return kept;
+        let near = false;
+        for (let dx = -1; dx <= 1 && !near; dx++) {
+            for (let dz = -1; dz <= 1 && !near; dz++) {
+                if (dx === 0 && dz === 0) continue;
+                near = seenLava(x + dx, y, z + dz) || seenLava(x + dx, y - 1, z + dz);
+            }
+        }
+        if (number >= 0) view.lava.set(number, near);
+        return near;
+    }
+
+    function priceSteps(movements, node, neighbors) {
+        freshen(); // the dark and the lava kept are numbered as the believed list is
+        for (const move of neighbors) {
+            digPowder(movements, node, move);
+            priceHurt(movements, node, move);
+            if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
+            if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
+            if (move.y > node.y && believed(move.x, move.y - 1, move.z)?.unseen) move.cost += UNSEEN_CLIMB_PRICE;
+            if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
+            if (move.toBreak?.length) {
+                move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
+                move.cost += wetDigPrice(movements, node, move);
+                move.cost += waterBeside(movements, node, move);
+                for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
+            }
+            if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;
+            const number = cellNumber(move.x, move.y, move.z);
+            let dark = number < 0 ? undefined : view.dark.get(number);
+            if (dark === undefined) {
+                dark = isDark(move.x, move.y, move.z);
+                if (number >= 0) view.dark.set(number, dark);
+            }
+            if (dark) move.cost += DARK_PRICE;
+            if (deadEnds.length && inDeadEnd(move.x, move.y, move.z)) move.cost += DEAD_END_PRICE;
+            if (keptWay?.has(`${move.x},${move.y},${move.z}`)) move.cost *= WAY_KEPT;
+        }
+        return neighbors;
+    }
+
+    // ---- Dead ends ----
+
+    // A place the bot has gone round and round in without getting any nearer the goal. The search ends each time
+    // in the cell it got nearest the goal, and when the goal is far and the way to it long, that can be a pocket
+    // that leads nowhere: a hollow under a mountain's face, a few blocks nearer the goal than the slope that goes
+    // over it. Bots went in and out of one for whole trips, each new search ending there again. A player who has
+    // gone a minute without getting any nearer takes the pocket for a dead end and tries another way. So when
+    // DEAD_END_MS go by without the bot getting NEARER blocks nearer the goal than it has been, however it moves
+    // meanwhile, the spot where it got nearest (where the searches end) is a dead end for DEAD_END_FOR: a step
+    // within DEAD_END_RADIUS of it costs more, and the route is planned again, and goes round. A moment with a goal
+    // that has no place (the unstuck reflex walking it away from where it stands) doesn't start the minute over.
+    const DEAD_END_MS = 60_000, DEAD_END_RADIUS = 6, DEAD_END_FOR = 180_000, DEAD_END_PRICE = 20, NEARER = 4;
+    let deadWatch = null;           // the goal watched, since when, how far off it was then, and the nearest since
+    const deadEnds = [];            // { x, y, z, until }
+    // Watches the bot's going: true when it has just found a dead end.
+    function watchForDeadEnd() {
+        const here = bot.entity?.position, goal = bot.pathfinder?.goal;
+        if (!here || !goal || goal.entity || typeof goal.x !== 'number' || typeof goal.z !== 'number') return false;
+        const left = Math.hypot(goal.x - here.x, goal.z - here.z), t = clock();
+        if (!deadWatch || Math.hypot(goal.x - deadWatch.gx, goal.z - deadWatch.gz) > 8 || left < deadWatch.from - NEARER) {
+            deadWatch = { gx: goal.x, gz: goal.z, at: t, from: left, best: left, x: here.x, y: here.y, z: here.z };
+            return false;
+        }
+        if (left < deadWatch.best) Object.assign(deadWatch, { best: left, x: here.x, y: here.y, z: here.z });
+        if (t - deadWatch.at < DEAD_END_MS) return false;
+        if (deadEnds.length >= 16) deadEnds.shift();
+        deadEnds.push({ x: Math.floor(deadWatch.x), y: Math.floor(deadWatch.y), z: Math.floor(deadWatch.z), until: t + DEAD_END_FOR });
+        deadWatch = null;
+        return true;
+    }
+    function inDeadEnd(x, y, z) {
+        const t = clock();
+        for (let i = deadEnds.length - 1; i >= 0; i--) {
+            const end = deadEnds[i];
+            if (end.until < t) { deadEnds.splice(i, 1); continue; }
+            if (Math.abs(x - end.x) <= DEAD_END_RADIUS && Math.abs(y - end.y) <= DEAD_END_RADIUS && Math.abs(z - end.z) <= DEAD_END_RADIUS) return true;
+        }
+        return false;
     }
 
     // A route costs more through a cell a mob stands in. The library notes where every mob the server
@@ -266,14 +1293,359 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // ---- Watching the way ahead ----
 
     let route = null;               // the list of steps the pathfinder is walking; it drops each one as it is passed
+    // The cells of the route given up at the last plan asked for, as "x,y,z". Over ground not yet seen every route
+    // is a guess, and a look at a few more cells can make another guess the cheapest: at the foot of a mountain,
+    // bots set off up a passage under an overhang, turned for the face, then for a slope behind them, then back,
+    // each plan a little cheaper than the last, and went to and fro for minutes, once long enough to take the
+    // passage's mouth for a dead end. A player who finds the way ahead not quite as they thought goes round
+    // what is in the way and keeps on, and turns back only for a way that is clearly better. So steps on the way
+    // given up cost less (WAY_KEPT). Kept until the next plan asked for, and dropped with a new goal, or when the
+    // way led into a dead end. Never expired on time: a step planned on it would then look dearer, and be
+    // planned again.
+    let keptWay = null;
     let lastForced = -Infinity;
     let replans = 0;
+    const replanWhy = {};           // how many plans were asked for, by reason: for a stalled trip's record
+    let lastReplan = null;          // the last step found gone or dearer, for the same record
     let looked = null;              // what the last look at the way ahead was of, so that nothing is looked at twice
     // Kept as the pathfinder's own list, which it empties step by step, so an empty one means the route is walked.
-    const onPathUpdate = result => { route = Array.isArray(result?.path) && result.path.length ? result.path : null; };
-    const dropRoute = () => { route = null; };
-    const pathEvents = [['path_update', onPathUpdate], ['path_reset', dropRoute], ['path_stop', dropRoute], ['goal_reached', dropRoute]];
+    // And whether the search that gave it is still going: a search that hasn't finished in one tick hands over the
+    // best part of a route it has found so far ('partial'), and goes on searching, a little each tick.
+    let searching = false;
+    const onPathUpdate = result => {
+        withPlug(result?.path);
+        route = Array.isArray(result?.path) && result.path.length ? result.path : null;
+        searching = result?.status === 'partial';
+    };
+    const dropRoute = () => { route = null; searching = false; };
+
+    // Steps the bot got stuck on: from its cell to the next step of its route, as "x,y,z>x,y,z", with when.
+    // The pathfinder gives a step 3.5 seconds and then plans again; a step its walking can't make (a running
+    // jump it works out it would miss, so it lets go of the keys and waits) is planned again first every time,
+    // and the bot stood at one for the rest of a trip. A player who can't make a move tries another way, so a
+    // step the bot got stuck on a few times over is left out of its routes for a while (withoutBlindDrops,
+    // above). So is one whose block wouldn't place or dig: on Bedrock a step up onto a placed block was refused
+    // nine hundred times a trip. Each step's failures are counted from the first, for as long as it would be set
+    // aside; once it has failed STUCK_TRIES times, it is set aside from the last.
+    const GAVE_UP = new Set(['stuck', 'place_error', 'dig_error']);
+    const stuckSteps = new Map(); // key -> { tries, at }
+    const onReset = reason => {
+        // A new search starts from what the bot sees now. After a look at the way ahead found a step gone (with its
+        // own fresh list), a search from what it believed a moment before would plan the same way again.
+        planView.stale = true;
+        const p = bot.entity?.position, next = route?.[0];
+        if (GAVE_UP.has(reason) && p && next?.hash) {
+            const { x, y, z } = cellOf(next);
+            const key = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}>${x},${y},${z}`;
+            const seen = stuckSteps.get(key);
+            const fresh = !seen || clock() - seen.at >= STUCK_STEP_MS;
+            if (fresh && stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);
+            stuckSteps.set(key, { tries: fresh ? 1 : seen.tries + 1, at: fresh ? clock() : seen.tries + 1 >= STUCK_TRIES ? clock() : seen.at });
+        }
+        route = null;
+    };
+    function wasStuckOn(node, move) {
+        const key = `${node.x},${node.y},${node.z}>${move.x},${move.y},${move.z}`;
+        const seen = stuckSteps.get(key);
+        if (!seen) return false;
+        if (clock() - seen.at < STUCK_STEP_MS) return seen.tries >= STUCK_TRIES;
+        stuckSteps.delete(key);
+        return false;
+    }
+
+    // A player about to set off looks at the ground in front of them first. A bot standing still with its
+    // eyes on the horizon has not seen the ground at its feet, and every first step needs seen ground (the
+    // step-look rule above), so with no look no route could start: it was refused before it was begun, and a
+    // walk that may dig found its only way out was straight down. So before a walk plans (travel calls this,
+    // see travel_guide.js), if the ground of the first step toward the goal is not seen, the bot looks down
+    // that way, at a player's turning speed, and the walk plans once it has looked.
+    //
+    // A step off a ledge needs its landing seen too, a few blocks down (the drop rules above), and the glance
+    // over level ground doesn't look there: the cell beside the feet is seen to be air, so nothing ahead seemed
+    // unseen, while the ground two or three blocks under it was never in view. Standing by a lake's bank with
+    // only drops for a way on, a bot had every one of them refused and planned no route, over and over, for
+    // twelve minutes. So a cell next to the bot with air underfoot has its column looked down too, as far as a
+    // drop goes, and the bot looks at the first cell of it it hasn't seen: the ways nearest the goal first, and
+    // each column once from where it stands, so a landing the lip of the ledge keeps out of view doesn't hold
+    // its eyes while there are others to look at.
+    async function lookAhead(goal) {
+        const p = bot.entity?.position;
+        if (!goal || !p || typeof bot.look !== 'function' || !Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return false;
+        const toward = { x: goal.x + 0.5 - p.x, z: goal.z + 0.5 - p.z };
+        if (Math.hypot(toward.x, toward.z) < 1) return false;
+        // The ground of the first step that way, and of the steps either side of it, not looked at: never seen,
+        // or only taken for ground. The step rule takes neither for ground to step on, so both need the glance.
+        // Ground taken to be behind a face, from somewhere the bot stood before, is kept until it is seen: on
+        // ground the bot had been carried to, every cell round its feet was such ground, and with only `unseen`
+        // looked for here the bot never glanced down. Every plain step was refused, a walk that might not dig
+        // ended at once with no route, and one that might dig went through walls rather than along the floor.
+        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+        const ahead = Math.atan2(toward.z, toward.x);
+        // Under water with no open surface in sight, first a look round (lookRoundUnderWater).
+        const roundUnder = await lookRoundUnderWater(x, y, z);
+        // A way with a wall the bot sees standing in it is no first step, and the ground under that wall is never in
+        // view: in a corridor it had the bot look down before every walk.
+        const unseen = [-Math.PI / 4, 0, Math.PI / 4].some(turn => {
+            const cx = x + Math.round(Math.cos(ahead + turn)), cz = z + Math.round(Math.sin(ahead + turn));
+            const body = believed(cx, y, cz);
+            if (lookedAt(body) && body.boundingBox === 'block') return false;
+            return !lookedAt(believed(cx, y - 1, cz));
+        });
+        let looked = roundUnder;
+        if (unseen) {
+            await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
+            noteNews(); // what it sees now is news
+            looked = true;
+        } else {
+            const landing = unseenLanding(x, y, z, ahead);
+            if (landing) {
+                const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
+                const dx = landing.x + 0.5 - p.x, dz = landing.z + 0.5 - p.z;
+                await bot.look(Math.atan2(-dx, -dz), Math.atan2(landing.y + 1 - eye, Math.hypot(dx, dz)));
+                noteNews();
+                looked = true;
+            }
+        }
+        // Then along the way, level. A cell at the body's height toward the goal that is only taken for ground
+        // (behind a face seen from somewhere else, kept until seen) makes a route go round it, or dig through it.
+        // Round the corner of a U-shaped corridor, the second arm was taken for the earth behind the wall the
+        // bot had walked beside, and with its eyes still on the first arm, the route went back along that arm and
+        // dug through the wall. A player at the corner looks down the way they are going first. So when such a
+        // cell is in the first few toward the goal, before anything seen stands in the way, the bot looks level
+        // that way once from where it stands, and the walk plans with what it sees.
+        if (await lookAlongTheWay(x, y, z, ahead, toward)) looked = true;
+        return looked;
+    }
+
+    // How far along the way toward a goal the bot looks for cells only taken for ground (blocks), and the
+    // headings already looked along level from where it stands, so a cell that stays out of sight (round a bend,
+    // say) doesn't have the bot look that way before every walk from there.
+    const LEVEL_LOOK = 6;
+    let glancedLevel = { at: '', headings: new Set() };
+    async function lookAlongTheWay(x, y, z, ahead, toward) {
+        const at = `${x},${y},${z}`;
+        if (glancedLevel.at !== at) glancedLevel = { at, headings: new Set() };
+        const heading = Math.round(ahead / (Math.PI / 4));
+        if (glancedLevel.headings.has(heading)) return false;
+        for (let d = 1; d <= LEVEL_LOOK; d++) {
+            const cx = x + Math.round(Math.cos(ahead) * d), cz = z + Math.round(Math.sin(ahead) * d);
+            const body = [believed(cx, y, cz), believed(cx, y + 1, cz)];
+            if (body.some(cell => cell.inferred)) {
+                glancedLevel.headings.add(heading);
+                await bot.look(Math.atan2(-toward.x, -toward.z), 0);
+                noteNews();
+                return true;
+            }
+            // A wall the bot has seen: what is behind it is out of sight from here whichever way it looks.
+            if (body.some(cell => lookedAt(cell) && cell.boundingBox === 'block')) return false;
+        }
+        return false;
+    }
+
+    // A player who finds themself under water with no surface in sight looks round for the way up before they
+    // swim anywhere. A bot in a pond under ice, its eyes on the goal, saw ice over the water ahead, and nothing of
+    // the water behind it: that was open ground to the planner, with air over it, and the route swam back there.
+    // Each patch of the roof it turned to see made the route dearer and had it planned again, and ten plans later
+    // it had spent most of its breath before it settled on breaking the ice over its head. So, before a walk plans
+    // with the bot's head in water and no open surface in view near it (air seen over water, within a breath's
+    // swim up), the bot looks round, level and a little up, once from where it is, and plans with what it saw.
+    // In open water it sees the surface ahead, and doesn't stop to look. Nor does a bot that sees all around:
+    // turning shows it nothing new, and under the ice the turns cost it breath.
+    const ROUND_PITCH = 0.3;
+    let glancedRound = '';
+    async function lookRoundUnderWater(x, y, z) {
+        if (!isWater(believed(x, y + 1, z))) return false;
+        if (!getPerception()?.screenNow?.()) return false;
+        const at = `${x},${y},${z}`;
+        if (glancedRound === at) return false;
+        for (let dx = -3; dx <= 3; dx++) {
+            for (let dz = -3; dz <= 3; dz++) {
+                for (let up = 1; up <= BREATH_SWIM; up++) {
+                    const cell = believed(x + dx, y + up, z + dz);
+                    if (!lookedAt(cell) || cell.boundingBox !== 'empty' || isWater(cell)) continue;
+                    if (isWater(believed(x + dx, y + up - 1, z + dz))) return false;
+                }
+            }
+        }
+        glancedRound = at;
+        const yaw = bot.entity.yaw ?? 0;
+        for (const turn of [1, 2, 3]) {
+            await bot.look(yaw + turn * Math.PI / 2, ROUND_PITCH);
+            noteNews();
+        }
+        return true;
+    }
+
+    // The columns looked down from where the bot stands, so each is looked at once from there.
+    let glanced = { at: '', columns: new Set() };
+    // The first cell not looked at under a drop beside the bot, standing in the cell (x, y, z), turning from
+    // the heading `ahead` (radians, as atan2(z, x)) the least first; null when there is none to look for.
+    function unseenLanding(x, y, z, ahead) {
+        const at = `${x},${y},${z}`;
+        if (glanced.at !== at) glanced = { at, columns: new Set() };
+        const fall = (bot.pathfinder?.movements?.maxDropDown ?? 4) + 1;
+        const solid = block => block.boundingBox === 'block' || isWater(block);
+        const turns = [0, 1, -1, 2, -2, 3, -3, 4].map(k => ahead + k * Math.PI / 4);
+        for (const heading of turns) {
+            const cx = x + Math.round(Math.cos(heading)), cz = z + Math.round(Math.sin(heading));
+            const column = `${cx},${cz}`;
+            if (glanced.columns.has(column)) continue;
+            // Room to step into, and air underfoot there: a drop, not a step on level ground or a wall.
+            if (solid(believed(cx, y, cz)) || solid(believed(cx, y + 1, cz))) continue;
+            const under = believed(cx, y - 1, cz);
+            if (!lookedAt(under) || solid(under)) continue;
+            for (let down = 2; down <= fall; down++) {
+                const block = believed(cx, y - down, cz);
+                if (!lookedAt(block)) {
+                    glanced.columns.add(column);
+                    return { x: cx, y: y - down, z: cz };
+                }
+                if (solid(block)) break;
+            }
+        }
+        return null;
+    }
+    const onGoal = () => { planView.stale = true; keptWay = null; };
+    const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute], ['goal_updated', onGoal]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);
+
+    // A step that digs its way is looked at again the moment a block near the bot is dug out. The regular look at
+    // the way ahead (check, a few times a second) waits while the bot digs, and the walk steps into the dug cell on
+    // the next tick after the dig ends: a staircase step down whose floor turned out to be the roof of a cave was
+    // taken before anything looked, and the bot fell thirty blocks. A player digging down looks at the floor of
+    // the step they have just opened before they step down. So right after the dig (once the pathfinder has seen
+    // it end, before its next tick), the step under way is looked at with what is in view now, and planned again
+    // when its landing is gone.
+    let afterDigQueued = false;
+    const onBlockChange = (before, now) => {
+        if (before && now && before.type !== now.type) watchBreach(before, now);
+        if (afterDigQueued || !route?.length || !before || !now || before.type === now.type || !airTypes.has(now.type)) return;
+        const p = bot.entity?.position, at = now.position;
+        if (!p || !at || Math.abs(at.x + 0.5 - p.x) > 3 || Math.abs(at.z + 0.5 - p.z) > 3 || Math.abs(at.y - p.y) > 3) return;
+        afterDigQueued = true;
+        setImmediate(() => {
+            afterDigQueued = false;
+            try { afterDig(); } catch (error) { console.warn('[fair legs] Could not look at a dug step:', error.message); }
+        });
+    };
+    bot.on('blockUpdate', onBlockChange);
+    // A step's digs can also end with no block update to look again on: the pathfinder passes by a block on its
+    // list that is already gone. Digging down by steps into the roof of a cave, the last block of a step was the
+    // cave itself, the floor under it was air, and nothing looked before the bot stepped in. So the step under
+    // way is looked at, too, on the first tick its digs are over. The pathfinder's own tick has run by then (it
+    // was installed first), so this comes before the walk's next tick takes the bot into the dug cell.
+    let digStep = null;             // the step under way while it still had blocks to dig
+    const onTick = () => {
+        const step = route?.[0];
+        if (!step) { digStep = null; return; }
+        if (step.toBreak?.length) { digStep = step; return; }
+        if (step !== digStep || bot.pathfinder?.isMining?.()) return;
+        digStep = null;
+        try { afterDig(); } catch (error) { console.warn('[fair legs] Could not look at a dug step:', error.message); }
+    };
+    bot.on('physicsTick', onTick);
+    function afterDig() {
+        const step = route?.[0], here = bot.entity?.position, movements = bot.pathfinder?.movements;
+        if (!step || !here || !movements || !bot.pathfinder.goal || step.toBreak?.length || bot.pathfinder.isMining?.()) return false;
+        if (!looking(() => { lookView.stale = true; return landingGone(movements, step, here); })) return false;
+        lastReplan = { step: 0, from: 'dug', to: step.hash };
+        return replan(clock(), 'dugOpen');
+    }
+
+    // ---- Water breaking in ----
+    //
+    // A route digs through ground it has never seen, and a block it digs can be all that held back a lake: water
+    // runs into the cell a moment after it is opened. A player who opens a hole into water puts a block back into
+    // it at once, and goes another way. A bot that dug up into a frozen lake from below dug on, along its own
+    // tunnel under the water that ran down it, and drowned. So when water runs into a cell the bot's route dug a
+    // moment ago, the route is planned again, and the new one begins with a step that stands where the bot is and
+    // puts a block into that cell (the pathfinder's own block placing, so nothing else drives the bot meanwhile).
+    // The pathfinder drops its route at any block change near it, the water's too, so the plug can't be put on the
+    // step that was under way: it goes at the head of every route planned until the plug is in, or for a few
+    // seconds. Once it is in, the route is planned again with the hole shut. That cell is not dug again for a
+    // while: the bot has seen water come in there. With no block to plug it with, or nothing it knows of within
+    // reach to put one against, the new route simply goes another way.
+    // Water running into a hole the bot opened within arm's reach a moment ago is in plain sight and hearing.
+    // Ice the bot breaks over water turns to water, and a server can report that as air and then water: that is
+    // the water the bot is in, not water breaking in. Plugging it, a bot under a pond's ice shut the hole it had
+    // just broken to climb out, and ran out of air.
+    const BREACH_SPOT_MS = 4000;    // water in a cell dug this recently came in through the bot's own dig
+    const BREACH_HOLD_MS = 60000;   // the cell water came in by is not dug again for this long
+    const PLUG_WAIT_MS = 3000;      // how long routes keep beginning with the plug before it is given up
+    const PLUG_REACH = 4.5;
+    const BREACH_NEAR = 3;          // the ground this many blocks round a breach is taken to have the water over it too
+    const recentDigs = new Map();   // "x,y,z" -> { at, ice }: when a route dug it, and whether it was ice
+    const breaches = new Map();     // "x,y,z" -> when water came in by it
+    let plug = null;                // { key, place, until }: the plug still to put in
+    const cellKey = at => `${at.x},${at.y},${at.z}`;
+    function watchBreach(before, now) {
+        const at = now.position, p = bot.entity?.position;
+        if (!at || !p) return;
+        const key = cellKey(at);
+        if (airTypes.has(now.type)) {
+            if (!route?.length || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
+            if (recentDigs.size >= 32) recentDigs.delete(recentDigs.keys().next().value);
+            recentDigs.set(key, { at: clock(), ice: /^(frosted_)?ice$/.test(javaName(before)) });
+            return;
+        }
+        if (!isWater(now)) {
+            if (key !== plug?.key) return;
+            // The plug is in: plan again, with the hole shut.
+            plug = null;
+            lastReplan = { step: 0, from: 'plugged', to: key };
+            replan(clock(), 'plugged');
+            return;
+        }
+        const dug = recentDigs.get(key);
+        if (dug === undefined || clock() - dug.at > BREACH_SPOT_MS) return;
+        recentDigs.delete(key);
+        if (dug.ice) return;
+        if (breaches.size >= 32) breaches.delete(breaches.keys().next().value);
+        breaches.set(key, clock());
+        const place = plugFor(at);
+        if (place && !plug) plug = { key, place, until: clock() + PLUG_WAIT_MS };
+        lastReplan = { step: 0, from: 'breach', to: key };
+        replan(clock(), 'breach');
+    }
+    // Puts the plug still to put in at the head of a route the pathfinder has just taken up: a step that stands
+    // in the bot's own cell and places it. The pathfinder walks the very list it hands out, so this changes it.
+    function withPlug(path) {
+        if (!plug || !Array.isArray(path) || !path.length) return;
+        const p = bot.entity?.position;
+        if (!p || clock() > plug.until) { plug = null; return; }
+        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+        // A vector, as the pathfinder's own steps are: it measures along the route with them (min, max, distances)
+        // when a block changes near it, and a plain object there threw and stopped the bot's whole process.
+        path.unshift(Object.assign(new Vec3(x + 0.5, y, z + 0.5), { hash: `${x},${y},${z}`, cost: 0,
+            remainingBlocks: path[0].remainingBlocks, toBreak: [], toPlace: [{ ...plug.place }] }));
+    }
+    // Where to put a block into the cell `at`: against a solid block the bot has seen beside it, as the
+    // pathfinder lists a placement ({ x, y, z } of the block placed against, { dx, dy, dz } the face). Null when
+    // the bot has no block to place, stands in the cell, or has nothing to put one against within reach.
+    function plugFor(at) {
+        const p = bot.entity.position, eye = p.y + (bot.entity.eyeHeight ?? 1.62);
+        if (!bot.pathfinder?.movements?.getScaffoldingItem?.()) return null;
+        const half = (bot.entity.width ?? 0.6) / 2;
+        const inCell = p.x + half > at.x && p.x - half < at.x + 1 && p.z + half > at.z && p.z - half < at.z + 1
+            && p.y + (bot.entity.height ?? 1.8) > at.y && p.y < at.y + 1;
+        if (inCell || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - eye, at.z + 0.5 - p.z) > PLUG_REACH) return null;
+        for (const [dx, dy, dz] of [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) {
+            // The walls of a hole the bot has just dug are rock it dug into: known, if not yet looked at side on
+            // (seen, remembered, or taken for the ground behind a face it saw). Never a cell it knows nothing of.
+            const against = believed(at.x + dx, at.y + dy, at.z + dz);
+            if (against.unseen || against.boundingBox !== 'block') continue;
+            return { x: at.x + dx, y: at.y + dy, z: at.z + dz, dx: -dx, dy: -dy, dz: -dz };
+        }
+        return null;
+    }
+    // Was water seen coming in by this cell a short while ago?
+    function breachAt(at) {
+        const key = cellKey(at), when = breaches.get(key);
+        if (when === undefined) return false;
+        if (clock() - when < BREACH_HOLD_MS) return true;
+        breaches.delete(key);
+        return false;
+    }
 
     // The cell a step of the route stands for. The pathfinder rewrites a step's x, y and z into the
     // exact spot to stand on, sometimes a block lower, but `hash` keeps the cell the search chose.
@@ -287,8 +1659,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      * the route planned afresh when one of them is gone or has become dearer.
      * @returns {boolean} whether a new plan was asked for
      */
-    function check() {
+    // The look at the way ahead asks with its own list of what the bot believes (see newView).
+    function check() { return looking(checkWay); }
+    function checkWay() {
         const path = route, here = bot.entity?.position, movements = bot.pathfinder?.movements;
+        if (movements && bot.pathfinder.goal && watchForDeadEnd()) return replan(clock(), 'deadEnd');
         if (!path || !here || !movements) return false;
         // The pathfinder is not going anywhere: whatever route was kept is over.
         if (!bot.pathfinder.goal) { route = null; return false; }
@@ -298,11 +1673,20 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // seen, taken for open ground, from which the goal was in reach; walking there, the bot found it was
         // not (floor it had not seen, say, under the edge of its view). The pathfinder plans only once for a
         // route and then waits at its end for good, so it is asked to plan again, once for each route.
+        //
+        // Not while the search is still going, though. Its best part-route can be a step or two, or none, when the
+        // bot already stands where the search has got nearest the goal: in a hollow under a mountain's face, the
+        // way up leads away first. The bot walks that step, the list is empty, and the search goes on by itself;
+        // asking for a plan then started it over from nothing. Every few seconds it was started over and never
+        // finished, and Bedrock bots stood in the hollow for minutes.
         if (path.length === 0) {
             route = null;
+            if (searching) return false;
             if (bot.pathfinder.goal.isEnd?.(here.floored?.() ?? { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) })) return false;
             lastForced = t;
             replans++;
+            replanWhy.ranOut = (replanWhy.ranOut ?? 0) + 1;
+            planView.stale = true;
             bot.pathfinder.setMovements(movements);
             return true;
         }
@@ -313,26 +1697,212 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // Nothing new to see since the last look: the same route, from the same spot, in an unchanged
         // world. Memory can still fill in for a moment after the bot stops, so it is looked at again
         // once a second all the same.
-        if (looked && looked.path === path && looked.length === path.length && !changed && t - looked.at < 1000
+        if (looked && looked.path === path && looked.length === path.length && looked.news === news && t - looked.at < 1000
             && Math.hypot(here.x - looked.x, here.y - looked.y, here.z - looked.z) < 0.5) return false;
-        looked = { path, length: path.length, at: t, x: here.x, y: here.y, z: here.z };
-        changed = true; // look with fresh eyes: this is the moment news is wanted
+        looked = { path, length: path.length, at: t, x: here.x, y: here.y, z: here.z, news };
+        lookView.stale = true; // look with fresh eyes: this is the moment news is wanted
+        // The step under way, from where the bot stands to the first cell of the route, is looked at too: the
+        // loop below starts from that cell. Its landing must still be something to stand on (or water to swim
+        // in). Ground the step was planned onto that has turned out to be air, the lip of a ledge or a guess
+        // under an overhang, would drop the bot on past where the route meant it to land: bots stepped off
+        // three blocks to ground that wasn't there and fell twelve.
+        if (landingGone(movements, path[0], here)) return replan(t, 'landingGone');
+        let glancedDown = false;
         for (let i = 0; i < Math.min(path.length - 1, maxSteps); i++) {
             const from = cellOf(path[i]), to = path[i + 1];
             if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > horizon) break;
             let cost = Infinity;
             for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
-            if (cost <= to.cost + COST_SLACK) continue;
-            // Handing the pathfinder its own settings back is its one way of being told to plan again.
-            lastForced = t;
-            replans++;
-            route = null;
-            bot.pathfinder.setMovements(movements);
-            return true;
+            if (cost <= to.cost + COST_SLACK) {
+                // A way down a few steps ahead onto ground not looked at yet: the bot looks at it (lookDownAhead).
+                if (!glancedDown) glancedDown = lookDownAhead(from, to);
+                continue;
+            }
+            // Far ahead, it waits for a quiet moment (NEAR_REPLAN).
+            if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > NEAR_REPLAN
+                && t - lastForced < FAR_REPLAN_GAP_MS) return false;
+            // What the cells round the step are now taken to be, from under the landing to over the head at the
+            // start, so a record of a stalled trip says what made the step go (? never seen, ~ inferred).
+            const note = (x, y, z) => { const b = believed(x, y, z); return `${b?.name}${b?.unseen ? '?' : ''}${b?.inferred ? '~' : ''}`; };
+            const at = cellOf(to);
+            // And whether the library's own steps still have it: if they do, one of fair legs' rules took it away.
+            let library = null;
+            const self = legsOf.get(bot);
+            if (self && libraryNeighbors) {
+                self.planning = true;
+                try { library = libraryNeighbors.call(movements, { ...from, remainingBlocks: path[i].remainingBlocks }).some(move => move.hash === to.hash); }
+                catch { library = null; } finally { self.planning = false; }
+            }
+            lastReplan = { step: i, from: `${from.x},${from.y},${from.z}`, to: to.hash, was: Math.round(to.cost * 10) / 10,
+                now: Math.round(cost * 10) / 10, digs: to.toBreak?.length ?? 0, places: to.toPlace?.length ?? 0,
+                cells: { fromHead: note(from.x, from.y + 2, from.z), under: note(at.x, at.y - 1, at.z), feet: note(at.x, at.y, at.z),
+                    head: note(at.x, at.y + 1, at.z), over: note(at.x, at.y + 2, at.z) }, library,
+                light: edition?.lightAt?.(bot, new Vec3(at.x, at.y, at.z)) ?? null, dark: isDark(at.x, at.y, at.z) };
+            if (cost === Infinity) peekOver(to);
+            return replan(t, cost === Infinity ? 'stepGone' : 'stepDearer');
         }
         return false;
     }
+
+    // A step down next to the bot is kept only onto ground it has looked at (withoutBlindDrops), but nothing made
+    // it look, and far off the same step is kept on ground believed. On top of a mass of rock, routes went off its
+    // edge onto ground taken to lie behind the face below the rim; at the rim each was refused, the next went to
+    // the column beside it, refused there in turn, and the bot paced the rim for a minute, back and forth. A player
+    // at an edge looks over it, and when they can't see the foot of the drop from where they stand, they don't go
+    // looking for it along the whole rim: they take the drop for a drop and go down some other way.
+    //
+    // So the landing of a step down refused this way is looked at while the route is planned again: the first
+    // cell under it the bot hasn't seen, once for each column from where it stands (as lookAhead's glance down a
+    // drop). And that column and the columns round it are held to be a drop with its foot unseen, for a while:
+    // no step into them under the rim, down off it or along under it, lands on ground the bot hasn't looked at,
+    // near or far (withoutBlindDrops).
+    const blindColumns = new Map(); // "x,z" -> { y, at }: no blind step into the column below y, the rim's height
+    function peekOver(to) {
+        const p = bot.entity?.position;
+        if (!p) return;
+        const cell = cellOf(to);
+        if (cell.y >= Math.floor(p.y) || Math.hypot(cell.x + 0.5 - p.x, cell.z + 0.5 - p.z) > STEP_LOOK) return;
+        const down = unseenFoot(cell);
+        if (down === null) return;
+        holdBlind(cell, Math.floor(p.y));
+        glanceDown(cell, down);
+    }
+    // How far down under a cell the first cell is that the bot hasn't looked at, within a drop's reach; null when
+    // it has looked at all of them, or at something to land on (ground or water) above the first it hasn't.
+    function unseenFoot(cell) {
+        const fall = (bot.pathfinder?.movements?.maxDropDown ?? 4) + 1;
+        for (let down = 1; down <= fall; down++) {
+            const block = believed(cell.x, cell.y - down, cell.z);
+            if (!lookedAt(block)) return down;
+            if (block.boundingBox === 'block' || isWater(block)) return null;
+        }
+        return null;
+    }
+    // Holds a column and the columns round it as a drop with its foot unseen, from the height y down (blindColumn).
+    function holdBlind(cell, y) {
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+            const key = `${cell.x + dx},${cell.z + dz}`;
+            blindColumns.delete(key);
+            if (blindColumns.size >= 256) blindColumns.delete(blindColumns.keys().next().value); // the oldest goes
+            blindColumns.set(key, { y, at: clock() });
+        }
+    }
+    // Looks at the cell `down` blocks under a cell, once for each column from where the bot stands. Returns the
+    // look under way (a promise), or null when the bot has looked down that column from here already.
+    function glanceDown(cell, down) {
+        const p = bot.entity?.position;
+        if (!p || typeof bot.look !== 'function') return null;
+        const at = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`, column = `${cell.x},${cell.z}`;
+        if (glanced.at !== at) glanced = { at, columns: new Set() };
+        if (glanced.columns.has(column)) return null;
+        glanced.columns.add(column);
+        const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
+        const ex = cell.x + 0.5 - p.x, ez = cell.z + 0.5 - p.z;
+        const look = Promise.resolve(bot.look(Math.atan2(-ex, -ez), Math.atan2(cell.y - down + 1 - eye, Math.hypot(ex, ez)))).catch(() => {});
+        noteNews();
+        return look;
+    }
+
+    // A way down a few steps ahead of the bot, onto ground it hasn't looked at, is looked at before the bot gets
+    // there. Far ahead, a route goes down through cells never seen, open ground being both air and floor, and next
+    // to the bot such a step is refused unless the ground under it has been seen (withoutBlindDrops), which has the
+    // bot look over the edge (peekOver). But a bot building its way out over a drop plans again for each block it
+    // places, and each new route goes down a few blocks past the end of what it has built: never near enough to be
+    // refused, so nothing ever made it look down. Building out from the top of a frozen pond's basin, a bot built
+    // on into the open air for the rest of its trip. A player at the end of what they have built looks down where
+    // they are about to go down.
+    //
+    // So when a step down in the route, a few steps ahead (NEAR_REPLAN), lands on ground the bot hasn't looked
+    // at, it looks down that column, once from where it stands. Seen, the ground is planned on as it is. When the
+    // look has been made and the foot of the drop is still out of sight (under the lip of what the bot stands on,
+    // say), the column is held as peekOver holds one, so the next route doesn't take it on faith. A look and then
+    // a hold: what planning itself refuses is unchanged.
+    const lookedDown = new Map(); // "x,z" -> { spot, done }: the look down that column, from where, and when it ended
+    function lookDownAhead(from, to) {
+        const p = bot.entity?.position;
+        if (!p || typeof bot.look !== 'function') return false;
+        const cell = cellOf(to), y = Math.floor(p.y);
+        if (cell.y >= from.y || cell.y >= y || to.toBreak?.length || to.toPlace?.length) return false;
+        if (Math.hypot(cell.x + 0.5 - p.x, cell.z + 0.5 - p.z) > NEAR_REPLAN) return false;
+        const down = unseenFoot(cell);
+        if (down === null) return false;
+        const spot = `${Math.floor(p.x)},${y},${Math.floor(p.z)}`, column = `${cell.x},${cell.z}`;
+        const looked = lookedDown.get(column);
+        if (looked?.spot === spot) {
+            if (!looked.done) return true; // the look is still under way
+            // Looked down from here, and still unseen: a drop whose foot is out of sight from where the bot is.
+            lookedDown.delete(column);
+            holdBlind(cell, y);
+            return true;
+        }
+        const look = glanceDown(cell, down);
+        if (!look) {
+            // Already looked down from here, as the bot set off (lookAhead) or at a step refused (peekOver).
+            holdBlind(cell, y);
+            return true;
+        }
+        const entry = { spot, done: 0 };
+        lookedDown.delete(column);
+        if (lookedDown.size >= 64) lookedDown.delete(lookedDown.keys().next().value);
+        lookedDown.set(column, entry);
+        look.then(() => { entry.done = clock(); });
+        return true;
+    }
+    // Is a cell at height y in this column under the rim of a drop whose foot the bot couldn't see (peekOver)?
+    function blindColumn(x, z, y) {
+        const key = `${x},${z}`, held = blindColumns.get(key);
+        if (!held) return false;
+        if (clock() - held.at >= BLIND_HOLD_MS) { blindColumns.delete(key); return false; }
+        return y < held.y;
+    }
+
+    // Handing the pathfinder its own settings back is its one way of being told to plan again.
+    function replan(t, why) {
+        lastForced = t;
+        planView.stale = true; // as onReset does: the library tells of no reset while it has no path yet
+        replans++;
+        replanWhy[why] = (replanWhy[why] ?? 0) + 1;
+        if (why === 'deadEnd') keptWay = null;
+        else if (route?.length) keptWay = new Set(route.map(step => {
+            const { x, y, z } = cellOf(step);
+            return `${x},${y},${z}`;
+        }));
+        route = null;
+        bot.pathfinder.setMovements(bot.pathfinder.movements);
+        return true;
+    }
+
+    // Is the first cell of the route no longer one to go to? Its landing may have turned out to be air, or the cell
+    // itself rock: a step planned through cells taken for open ground, underground, met the wall of the tunnel
+    // the bot was digging, and with no dig on the step the bot walked into the rock until the pathfinder gave up
+    // on it as stuck, seconds later. Not when its step places the ground or digs its way (the bot looks at what
+    // it works on), nor when the bot is already in that cell.
+    // A step's digs are taken off its list as each begins, so once the last is under way it is looked at as any other.
+    function landingGone(movements, step, here) {
+        if (!step || step.toPlace?.length || step.toBreak?.length) return false;
+        const cell = cellOf(step);
+        if (cell.x === Math.floor(here.x) && cell.z === Math.floor(here.z) && Math.abs(cell.y - here.y) < 1) return false;
+        if (Math.hypot(cell.x + 0.5 - here.x, cell.y - here.y, cell.z + 0.5 - here.z) > horizon) return false;
+        const at = movements.getBlock(cell, 0, 0, 0), under = movements.getBlock(cell, 0, -1, 0);
+        // In the way as the library judges it (safeOrBreak): not passable, and not a door it would open.
+        const inTheWay = block => !block.safe && !(movements.canOpenDoors && block.openable);
+        if (inTheWay(at) || inTheWay(movements.getBlock(cell, 0, 1, 0))) return true;
+        // Lava run into the cell, or under it: a dug step opened onto a pocket of it.
+        if (isLava(at) || isLava(under)) return true;
+        return !at.liquid && !under.physical && !under.liquid && !at.climbable;
+    }
+
+    // The pathfinder gives a search 5 seconds, then ends the walk ("Took to long to decide path"), though the bot
+    // was walking the best part of the route found so far all that time. Over the believed world a search toward
+    // a goal far off underground seldom finishes: around the bot is a cave it has seen, and every way out of it
+    // digs, so the search goes over the cave before it pays to dig. Replans start it afresh as the bot learns
+    // the way; but none come while the bot digs, and a dig or two outlasted the 5 seconds: the walk was ended
+    // and begun again, seconds lost every few blocks of a staircase up out of a cave. So under fair legs a
+    // search has longer, while the bot walks on.
+    const pathfinder = bot.pathfinder;
+    const thinkBefore = pathfinder?.thinkTimeout;
+    if (pathfinder && !(thinkBefore >= THINK_MS)) pathfinder.thinkTimeout = THINK_MS;
 
     let timer = null;
     if (checkEveryMs > 0) {
@@ -341,13 +1911,36 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     const legs = {
-        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops,
+        believed, getBlock, addUnseenDiagonals, updateCollisionIndex, check, withoutBlindDrops, priceSteps, safeToBreak, isDark, roofOver, lookAhead,
+        /** True while the pathfinder lists the steps from a cell (safeToBreak's rule holds only then). */
+        planning: false,
+        /** The places taken for dead ends now, for a stalled trip's record. */
+        deadEnds: () => (inDeadEnd(NaN, NaN, NaN), deadEnds.map(end => [end.x, end.y, end.z])),
+        /** What unseen cells are taken for where the bot is: the rock's name underground, or null on the surface. */
+        underground() { freshen(); return deepRock()?.name ?? null; },
+        /**
+         * Why a walk can't leave a cell, for a stalled trip's record: each step the library offers from it (with
+         * this bot's believed blocks), its cost, how many blocks it digs and places, and whether these legs
+         * keep it. A search that finds no way at all from where the bot stands shows here what refused it.
+         */
+        explainSteps(movements, node) {
+            if (!libraryNeighbors) return [];
+            const offered = libraryNeighbors.call(movements, node);
+            addUnseenDiagonals(movements, node, offered);
+            const kept = new Set(withoutBlindDrops(movements, node, offered));
+            return offered.map(move => [move.hash, Math.round(move.cost * 10) / 10, move.toBreak?.length ?? 0, move.toPlace?.length ?? 0, kept.has(move)]);
+        },
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
+        /** How many plans were asked for, by why: { ranOut, landingGone, stepGone, stepDearer, deadEnd, dugOpen, breach, plugged }. */
+        get replanWhy() { return { ...replanWhy, last: lastReplan }; },
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */
         stop() {
             clearInterval(timer);
-            for (const event of worldEvents) bot.off(event, onWorldChange);
+            if (pathfinder && pathfinder.thinkTimeout === THINK_MS && thinkBefore !== undefined) pathfinder.thinkTimeout = thinkBefore;
+            for (const [event, listener] of worldListeners) bot.off(event, listener);
+            bot.off('blockUpdate', onBlockChange);
+            bot.off('physicsTick', onTick);
             for (const [event, listener] of pathEvents) bot.off(event, listener);
             if (legsOf.get(bot) === legs) legsOf.delete(bot);
         },

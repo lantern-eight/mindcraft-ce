@@ -197,6 +197,29 @@ export function shelfClickAt(facing, slot) {
     }
 }
 
+// The blocks that fall when nothing holds them up (see fallsUnheld).
+const JAVA_FALLING = /^(sand|red_sand|gravel|suspicious_sand|suspicious_gravel|[a-z_]+_concrete_powder|anvil|chipped_anvil|damaged_anvil|dragon_egg)$/;
+
+// The sky's light at a cell, as the game's own client works it out from what the server sent. The server sends
+// sky light only for the sections of a chunk it has something to say about: up to just over the highest blocks,
+// and wherever the light is not simply the open sky's. A section it said nothing of takes the light of the
+// first section above it that it did send, at that section's lowest layer, and full daylight when there is none
+// above: the open sky over the land. The chunk library keeps no light for such a section and reads it as 0, so
+// the open air over a flat world, high over a mountain's lower slopes, or round anything built up there, read as
+// pitch dark at noon, and fair play took a bot standing in it for deep underground. A section the server says is
+// dark all through is kept, as zeros, and stays dark.
+function skyLightAt(world, column, pos) {
+    const sections = column.skyLightSections;
+    if (!Array.isArray(sections) || !Number.isFinite(column.minY)) return world.getSkyLight?.(pos);
+    // The library keeps one light section under the world's lowest and one over its highest.
+    let index = Math.floor((pos.y - column.minY) / 16) + 1;
+    if (index < 0 || index >= sections.length || sections[index]) return world.getSkyLight?.(pos);
+    while (++index < sections.length) {
+        if (sections[index]) return world.getSkyLight?.(new Vec3(pos.x, column.minY + (index - 1) * 16, pos.z));
+    }
+    return 15;
+}
+
 export const javaEdition = Object.freeze({
     name: 'java',
 
@@ -586,6 +609,78 @@ export const javaEdition = Object.freeze({
      */
     survivalReach() {
         return SURVIVAL_REACH;
+    },
+
+    /**
+     * The light at a cell, as the server sent it: `block` from lamps, torches, lava and the like, and
+     * `sky` from the sky, both 0 to 15. The sky's is the daylight value; how much night takes off it is
+     * the caller's to work out from the time. Java's server sends both with every chunk and keeps them
+     * up to date. Null for a cell in no loaded chunk.
+     * @returns {{block: number, sky: number}|null}
+     */
+    lightAt(bot, pos) {
+        const column = bot.world?.getColumnAt?.(pos);
+        if (!column) return null;
+        const block = bot.world.getBlockLight?.(pos), sky = skyLightAt(bot.world, column, pos);
+        return Number.isInteger(block) && Number.isInteger(sky) ? { block, sky } : null;
+    },
+
+    /**
+     * Whether a block is still water: a source, as a lake or a pool is made of, and not water running off
+     * one or falling down a wall. Java names both `water`; `level` is 0 for a source, 1 to 7 as it runs
+     * thinner, and 8 or more while it falls.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null for anything but water, or water whose state can't be read
+     */
+    stillWater(block) {
+        if (block?.name !== 'water') return null;
+        let level;
+        try { level = Number(block.getProperties?.()?.level); } catch { level = NaN; }
+        return Number.isFinite(level) ? level === 0 : null;
+    },
+
+    /**
+     * Whether a block is water falling: a stream down a wall or off a ledge, `level` 8 or more on Java. A
+     * waterfall carries a swimmer down with it, to wherever it lands.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null for anything but water, or water whose state can't be read
+     */
+    fallingWater(block) {
+        if (block?.name !== 'water') return null;
+        let level;
+        try { level = Number(block.getProperties?.()?.level); } catch { level = NaN; }
+        return Number.isFinite(level) ? level >= 8 : null;
+    },
+
+    /**
+     * Whether a block falls when nothing holds it up, as sand does: dig under it and it drops into the hole.
+     * On Java: sand and red sand, gravel, their suspicious kinds, concrete powder, anvils and the dragon egg.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null when there is no block
+     */
+    fallsUnheld(block) {
+        if (!block?.name) return null;
+        return JAVA_FALLING.test(block.name);
+    },
+
+    /**
+     * Whether a block hurts a player, and how: 'touch' when walking into it does (a sweet berry bush once it
+     * has grown past a sprout, a wither rose), 'stand' when standing on it does (a magma block, a lit
+     * campfire of either kind), false when it does neither. Fire, lava and cactus are left out: the pathfinder
+     * already keeps out of the first two, and cactus is a solid block no route walks into.
+     *
+     * @param {object} block - a prismarine block
+     * @returns {'touch'|'stand'|false|null} null when there is no block
+     */
+    hurtsAt(block) {
+        if (!block?.name) return null;
+        let props = {};
+        try { props = block.getProperties?.() ?? {}; } catch { /* a shape without properties: none known */ }
+        if (block.name === 'sweet_berry_bush') return Number(props.age ?? 0) > 0 ? 'touch' : false;
+        if (block.name === 'wither_rose') return 'touch';
+        if (block.name === 'magma_block') return 'stand';
+        if (block.name === 'campfire' || block.name === 'soul_campfire') return props.lit === false || props.lit === 'false' ? false : 'stand';
+        return false;
     },
 
     /**

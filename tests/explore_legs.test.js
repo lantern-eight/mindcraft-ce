@@ -139,6 +139,20 @@ test('underground, a leg ends at the farthest spot that way the bot has seen roo
     assert.deepEqual([goal.x, goal.y, goal.z], [20, 64, 0], 'the end of what was seen of the tunnel');
 });
 
+test('underground, a side passage seen only a few blocks in round a corner is still a way on', async () => {
+    const { bot, goals } = pretendBot();
+    // A stone roof over the head, at the end of a passage; round the corner to the north, the mouth of a passage
+    // east is seen, three blocks along and four to the side, and nothing past it. The leg's end is exactly 32
+    // blocks off, so stepping two at a time from there tried 32, 30, ... 4 and never 3: the mouth was missed, and
+    // the way was taken for blocked.
+    bot.blockAt = pos => (pos.y >= 68 ? { name: 'stone', boundingBox: 'block', position: pos } : { name: 'air', boundingBox: 'empty', position: pos });
+    const mouth = (x, y, z) => (x >= 2 && x <= 3 && z === -4 ? (y === 63 ? 'stone' : y === 64 || y === 65 ? 'air' : null) : null);
+    const legs = realLegs(bot, { ...quick, memory: pretendMemory(mouth) });
+    bot.pathfinder.walkMs = 5;
+    assert.equal(await legs.walk({ x: 32.5, y: 64, z: 0.5 }), 'arrived');
+    assert.deepEqual([goals.at(-1).x, goals.at(-1).y, goals.at(-1).z], [3, 64, -4], 'the mouth of the passage');
+});
+
 test('underground with no room seen that way, the way counts as blocked without a walk', async () => {
     const { bot, goals } = pretendBot();
     bot.blockAt = pos => (pos.y >= 68 ? { name: 'stone', boundingBox: 'block', position: pos } : { name: 'air', boundingBox: 'empty', position: pos });

@@ -50,7 +50,10 @@ function makeBot({ stride = 0.3 } = {}) {
             setMovements() {},
             setGoal(g) { goal = g; },
             stop() { goal = null; },
-            getPathTo: async () => ({ status: 'success' }),
+            // The pathfinder's answer, as one ask (getPathTo) and as the slices of a search (getPathFromTo).
+            answer: 'success',
+            getPathTo: async () => ({ status: bot.pathfinder.answer }),
+            getPathFromTo: function* () { yield { result: { status: bot.pathfinder.answer, path: [] } }; },
         },
     };
     // Away from every point of an inverted goal: GoalNear, or a GoalCompositeAny of them.
@@ -210,7 +213,7 @@ test('a lone zombie is fought; two are not; one that has not come for the bot is
 
 test('a zombie the bot can\'t walk to is not fought', async () => {
     const { agent, bot, installed } = makeAgent();
-    bot.pathfinder.getPathTo = async () => ({ status: 'noPath' });
+    bot.pathfinder.answer = 'noPath';
     put(bot, zombie(-3.5));
     await installed.fight.round(agent);
     assert.equal(agent.actions.executing, false);

@@ -256,6 +256,9 @@ function faces(entity, at, degrees) {
     return dot >= Math.cos(degrees * Math.PI / 180);
 }
 
+// The blocks that fall when nothing holds them up (see fallsUnheld): Java's, and the snow layer.
+const BEDROCK_FALLING = /^(sand|red_sand|gravel|suspicious_sand|suspicious_gravel|[a-z_]+_concrete_powder|anvil|chipped_anvil|damaged_anvil|deprecated_anvil|dragon_egg|snow_layer)$/;
+
 export const bedrockEdition = Object.freeze({
     name: 'bedrock',
 
@@ -598,6 +601,72 @@ export const bedrockEdition = Object.freeze({
      */
     survivalReach() {
         return SURVIVAL_REACH;
+    },
+
+    /**
+     * A Bedrock server sends no light: the game works it out on the player's own device. So there is
+     * none to read here, and a caller that needs to know how dark a place is judges it from what the
+     * bot has seen (open sky above, a lamp near), as fair legs do.
+     */
+    lightAt() {
+        return null;
+    },
+
+    /**
+     * Whether a block is still water: a source, and not water running or falling. Bedrock names running
+     * water `flowing_water` and a settled source `water`, and counts `liquid_depth` as Java counts `level`:
+     * 0 for a source (a source being updated is `flowing_water` at 0 for a moment), 1 to 7 running, 8 or
+     * more falling.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null for anything but water, or water whose state can't be read
+     */
+    stillWater(block) {
+        if (block?.name !== 'water' && block?.name !== 'flowing_water') return null;
+        let depth;
+        try { depth = Number(block.getProperties?.()?.liquid_depth); } catch { depth = NaN; }
+        return Number.isFinite(depth) ? depth === 0 : null;
+    },
+
+    /**
+     * Whether a block is water falling: `liquid_depth` 8 or more, counted as Java's `level`, under either of
+     * Bedrock's names for water.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null for anything but water, or water whose state can't be read
+     */
+    fallingWater(block) {
+        if (block?.name !== 'water' && block?.name !== 'flowing_water') return null;
+        let depth;
+        try { depth = Number(block.getProperties?.()?.liquid_depth); } catch { depth = NaN; }
+        return Number.isFinite(depth) ? depth >= 8 : null;
+    },
+
+    /**
+     * Whether a block falls when nothing holds it up. The same blocks as on Java, under Bedrock's names, and
+     * a snow layer too: on Bedrock a layer of snow drops into a hole dug under it, as sand does, where on Java
+     * it breaks. Checked live on 1.26.63: dig the block under a snow layer and the server moves the snow down
+     * into the dug cell, again at each dig.
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {boolean|null} null when there is no block
+     */
+    fallsUnheld(block) {
+        if (!block?.name) return null;
+        return BEDROCK_FALLING.test(block.name);
+    },
+
+    /**
+     * Whether a block hurts a player, and how (see Java's). Bedrock's names and states: a berry bush's
+     * `growth` (0 a sprout, which doesn't prick), the magma block's name `magma`, and a campfire that is
+     * `extinguished` rather than not `lit`.
+     */
+    hurtsAt(block) {
+        if (!block?.name) return null;
+        let props = {};
+        try { props = block.getProperties?.() ?? {}; } catch { /* a shape without properties: none known */ }
+        if (block.name === 'sweet_berry_bush') return Number(props.growth ?? 0) > 0 ? 'touch' : false;
+        if (block.name === 'wither_rose') return 'touch';
+        if (block.name === 'magma') return 'stand';
+        if (block.name === 'campfire' || block.name === 'soul_campfire') return props.extinguished === true || props.extinguished === 'true' || props.extinguished === 1 ? false : 'stand';
+        return false;
     },
 
     /**

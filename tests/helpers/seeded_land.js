@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: CC0-1.0
+// Land made once from a seed and kept, for the live scripts that walk long distances over natural terrain.
+//
+// A server makes land the first time a player comes near it, and a long walk over land not made yet is a
+// walk the server is busy making as it goes. So the land round spawn is made once, a square at a time, saved,
+// and kept under server_data/; each run then starts its server on a fresh copy of it, so nothing one run dug
+// or placed is there for the next.
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { vanillaFixture, delay, waitFor } from '../live/vanilla_fixture.js';
+import { GAME_VERSION } from './game_version.js';
+
+/** Where the kept land for a seed lives. */
+export function landDir(seed) {
+    return path.resolve(`server_data/seeded-land-${GAME_VERSION}-${seed}`);
+}
+
+/**
+ * Has a running server make every chunk of a square round spawn, and save them.
+ * @param {object} server - a vanillaFixture
+ * @param {number} radius - half the square's side, in blocks
+ * @param {(line: object) => void} [report]
+ */
+export async function makeLand(server, radius, report = () => {}) {
+    // The server allows 256 chunks a command, so the square is made a 16 x 16 chunk tile at a time. A tile is
+    // let go once its corners answer as loaded, which is when the server has finished making it.
+    const tiles = [];
+    for (let x = -radius; x < radius; x += 256) for (let z = -radius; z < radius; z += 256) tiles.push([x, z]);
+    const started = Date.now();
+    for (const [i, [x, z]] of tiles.entries()) {
+        await server.command(`forceload add ${x} ${z} ${x + 255} ${z + 255}`);
+        const probe = async () => {
+            const before = server.log.length;
+            await server.command(`execute if loaded ${x + 255} 64 ${z + 255} if loaded ${x} 64 ${z} run say tile-ready`);
+            return server.log.slice(before).includes('tile-ready');
+        };
+        let ready = false;
+        for (const until = Date.now() + 180000; !ready && Date.now() < until;) { ready = await probe(); if (!ready) await delay(500); }
+        if (!ready) throw new Error(`tile ${x},${z} never finished`);
+        await server.command('forceload remove all');
+        report({ tile: i + 1, of: tiles.length, x, z, seconds: Math.round((Date.now() - started) / 1000) });
+    }
+    const savedAt = server.log.length;
+    await server.command('save-all flush');
+    await waitFor(() => server.log.slice(savedAt).includes('Saved the game'), 120000, () => 'the save never finished');
+}
+
+/**
+ * The kept land for a seed, made first if it isn't there yet.
+ * @returns {Promise<string>} the world folder
+ */
+export async function seededLand({ seed, radius = 1024, port = 55949, report = () => {} }) {
+    const dir = landDir(seed);
+    const world = path.join(dir, 'world');
+    if (existsSync(path.join(world, 'level.dat'))) return world;
+    const server = await vanillaFixture(port, { properties: {
+        'level-type': 'minecraft:normal', 'level-seed': seed, 'view-distance': 4, 'simulation-distance': 4,
+    } });
+    try {
+        await makeLand(server, radius, report);
+    } finally {
+        await server.stop();
+    }
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    renameSync(path.join(server.dir, 'world'), world);
+    rmSync(path.join(world, 'session.lock'), { force: true });
+    return world;
+}
+
+/**
+ * Starts a server on a fresh copy of the kept land.
+ * @param {string} land - the kept world folder
+ * @param {number} port
+ * @param {object} [properties] - more server.properties lines
+ */
+export async function serverOnLand(land, port, properties = {}) {
+    const copy = path.resolve(`server_data/land-run-${Date.now()}-${port}`);
+    cpSync(land, path.join(copy, 'world'), { recursive: true });
+    const server = await vanillaFixture(port, { properties: {
+        'level-type': 'minecraft:normal', 'level-name': path.join(copy, 'world'), ...properties,
+    } });
+    const stop = server.stop;
+    return { ...server, get log() { return server.log; }, copy, stop: async () => { await stop(); rmSync(copy, { recursive: true, force: true }); } };
+}

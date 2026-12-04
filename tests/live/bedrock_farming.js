@@ -375,9 +375,27 @@ try {
         await delay(500);
         const book = createFieldBook({ scope: 'live' });
         const before = have('bone_meal');
-        const result = await act('test:bonemeal', () => boneMealField(bot, { count: 8, book, behind: { asked: true, by: 'Alex' }, memory: handle.memory }));
+        // The walks, as the pathfinder tells them: each goal, each change in what it reports, where the bot stands
+        // each second. Listeners only, nothing that turns or asks the bot anything; printed if the step fails.
+        const walks = [], t0 = Date.now();
+        const at = () => { const p = bot.entity.position; return `${((Date.now() - t0) / 1000).toFixed(1)} ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`; };
+        let lastPath = '';
+        const onGoal = g => walks.push(`${at()} goal ${g ? `${g.constructor?.name} ${g.x},${g.y},${g.z}` : 'none'}`);
+        const onPath = r => { const t = `path ${r.status} ${r.path?.length}`; if (t !== lastPath) walks.push(`${at()} ${t}`); lastPath = t; };
+        const onReached = () => walks.push(`${at()} reached`);
+        const onReset = why => walks.push(`${at()} reset ${why}`);
+        const walkEvents = [['goal_updated', onGoal], ['path_update', onPath], ['goal_reached', onReached], ['path_reset', onReset]];
+        for (const [event, listener] of walkEvents) bot.on(event, listener);
+        const ticker = setInterval(() => walks.push(at()), 1000);
+        let result;
+        try {
+            result = await act('test:bonemeal', () => boneMealField(bot, { count: 8, book, behind: { asked: true, by: 'Alex' }, memory: handle.memory }));
+        } finally {
+            clearInterval(ticker);
+            for (const [event, listener] of walkEvents) bot.off(event, listener);
+        }
         const said = String(result.text ?? '').replace(/\n/g, ' | ');
-        assert.equal(result.status, 'ok', said);
+        assert.equal(result.status, 'ok', `${said} walks: ${walks.slice(0, 300).join(' | ')} replans: ${JSON.stringify(handle.legs?.replanWhy ?? null)}`);
         assert.equal(before - have('bone_meal'), 8, `it used the eight it was asked to: ${said}`);
         const ripened = [];
         for (let x = X0; x <= X1; x++) if (growthAt([x, 1, -1]) === 7) ripened.push(x);

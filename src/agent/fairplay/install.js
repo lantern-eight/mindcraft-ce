@@ -35,6 +35,7 @@ import { createCodeRunner } from './code_runner.js';
 import { createReachGuard, installReachGuard } from './reach_guard.js';
 import { installWalkingGaze } from './walking_gaze.js';
 import { installTurnSpeed } from './turn_speed.js';
+import { installDigAim } from './dig_aim.js';
 import { lookAroundCommand, lookBeforeSearching, watchLooks } from './look_around.js';
 import { setSearchLook } from '../library/search_look.js';
 import { setDropLook } from '../library/drop_look.js';
@@ -300,6 +301,9 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
         registerFairPlay(bot, { perception: handle.perception, policy });
         setWorldQueries(fairQueries);
         // By the first spawn the bot's plugins are loaded, so its methods exist to be wrapped.
+        // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
+        // Before the reach guard wraps dig, so the guard's checks come first.
+        installDigAim(bot);
         handle.reach ??= createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry });
         installReachGuard(bot, handle.reach);
         // Through a player's screen the bot looks a little down as it walks, at the ground it is about to
