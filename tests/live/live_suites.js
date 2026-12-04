@@ -42,5 +42,6 @@ export const TYPICAL_MINUTES = {
 // nothing else takes that share while it runs. Every script not named here takes one run's share. Named on
 // evidence: a script that failed in a crowded round and passed when rerun on quiet machines.
 //   danger_scenarios: the walk round a danger zone must keep 16 blocks off; a starved route search settles for
-//     a nearer way. navigator_scenarios: the walk back must find the planks just built across its way.
-export const SIZES = { danger_scenarios: 'half', navigator_scenarios: 'half' };
+//     a nearer way. navigator_scenarios, bedrock_neighbor: the walk back must find the planks just built across
+//     its way. narration_scenarios: the server must answer a torch's placement within 5 s.
+export const SIZES = { danger_scenarios: 'half', navigator_scenarios: 'half', narration_scenarios: 'half', bedrock_neighbor: 'half' };
