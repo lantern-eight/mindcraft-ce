@@ -343,6 +343,35 @@ test('underground, a cell never seen is taken for rock; on the surface, for open
     assert.ok(land.legs.believed(40, 1, 40).unseen, 'far land, never seen: open ground');
 });
 
+test('underground, a tunnel the bot sees run on to the edge of its sight goes on past it, in rock', () => {
+    // A straight tunnel in a mass of stone, longer than the bot can see. Taken for rock where the bot's sight gave
+    // out, the far half of a tunnel was solid, and a route to its end went back the way the bot came and dug
+    // through the wall beside it.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-12, 1, -6], [60, 8, 6]);
+        w.fill('air', [0, 1, 0], [38, 2, 0]);
+    });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'the bot is underground');
+    for (const x of [30, 36]) {
+        for (const y of [1, 2]) {
+            const cell = legs.believed(x, y, 0);
+            assert.ok(cell.boundingBox === 'empty' && cell.unseen, `past the edge of sight, the tunnel goes on (${x}, ${y})`);
+        }
+        // The rock round it and the ground under it stay rock.
+        for (const [y, z] of [[0, 0], [3, 0], [1, 1], [1, -1]]) {
+            assert.equal(legs.believed(x, y, z).boundingBox, 'block', `round the tunnel: rock (${x}, ${y}, ${z})`);
+        }
+    }
+    // Not without end: far past the last open cell seen, the rock of being underground again.
+    assert.equal(legs.believed(50, 1, 0).boundingBox, 'block', 'far past the edge: rock');
+    // So a way to the end of the tunnel walks down it, digging nothing.
+    const route = planRoute(bot, new pf.Movements(bot), near(36, 1, 0));
+    assert.equal(route.status, 'success');
+    const dug = route.path.reduce((n, step) => n + step.toBreak.length, 0);
+    assert.equal(dug, 0, 'nothing dug');
+});
+
 test('a dark hollow open to daylight a few blocks away is not underground: what it has not seen stays open ground', () => {
     // The same room in the same stone, but its east side opens onto open air, as a hollow under an overhang at
     // the foot of a mountain opens onto the lake beside it. The bot in it sees the daylight outside. Judged by
@@ -1207,6 +1236,39 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
     }
 });
 
+test('ice the bot breaks over water turning to water is not water breaking in', () => {
+    // The bot swims under the ice of a pond and breaks the ice over its head to climb out. Broken ice over water
+    // turns to water, and a server can say so in two steps: the cell goes to air, then to water. That is the
+    // water the bot is swimming in, not a lake breaking in through its dig; plugging it shut the bot's way out,
+    // and it ran out of air under the ice.
+    const build = w => {
+        w.fill('stone', [-8, 1, -8], [8, 4, 8]);
+        w.fill('water', [-4, 5, -4], [4, 8, 4]);
+        w.fill('ice', [-4, 9, -4], [4, 9, 4]);
+    };
+    const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 7, 0.5] });
+    const dirtItem = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    bot.pathfinder.setGoal(near(6, 10, 0, 0));
+    replans = 0;
+    const step = { hash: '0,8,0', x: 0.5, y: 8, z: 0.5, cost: 4, toBreak: [{ x: 0, y: 9, z: 0 }], toPlace: [] };
+    bot.emit('path_update', { status: 'success', path: [step, { hash: '0,9,0', x: 0.5, y: 9, z: 0.5, cost: 8, toBreak: [], toPlace: [] }] });
+    const ice = world.registry.blocksByName.ice.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    world.set('air', 0, 9, 0);
+    bot.emit('blockUpdate', { type: ice, name: 'ice', position: new Vec3(0, 9, 0) }, { type: air, name: 'air', position: new Vec3(0, 9, 0) });
+    world.set('water', 0, 9, 0);
+    bot.emit('blockUpdate', { type: air, name: 'air', position: new Vec3(0, 9, 0) }, { type: water, name: 'water', position: new Vec3(0, 9, 0) });
+    assert.equal(legs.replanWhy.breach ?? 0, 0, 'no breach');
+    const next = [{ hash: '0,9,0', x: 0.5, y: 9, z: 0.5, cost: 1, remainingBlocks: 16, toBreak: [], toPlace: [] }];
+    bot.emit('path_update', { status: 'success', path: next });
+    assert.equal(next.length, 1, 'and no plug put at the head of the next route');
+    legs.stop();
+});
+
 test('a dug step whose last block was already gone is looked at once its digs are over, with no block update to go by', () => {
     // Underground in a pocket of dirt. East of it, the step's own cell is open already: in one world a cave
     // reaches up into it from far below, in the other it is a pocket with dirt under it.
@@ -1283,6 +1345,66 @@ test('dark ground costs more: a lit way round is taken, and with no lit way the 
     const through = planRoute(only.bot, m3, near(20, 1, 0, 0));
     assert.equal(through.status, 'success', 'it still goes');
     assert.ok(through.cells.includes('9,1,0'));
+});
+
+test('at night, ground near the bot that it has not seen is dark too, so a way out of sight is no cheaper', () => {
+    // On flat ground at midnight, through a player's screen, facing north at a zombie: the ground round its feet
+    // seen, the air over its head not. The ground it has seen is dark; the cells overhead it hasn't were priced
+    // as nothing, and a flight from the zombie (which takes height for distance) built a pillar into them and
+    // walked along on the unseen air at its top, instead of walking away. A player knows it is night overhead
+    // too. Far off, the light of ground not seen yet is left unpriced: the route is planned again as it comes into
+    // view, and a far search priced dark all the way went through a thousand times the cells.
+    const { bot, lookAround, legs } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
+    const dirt = bot.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirt.id, name: 'dirt', count: 64 }];
+    bot.entity.pitch = -0.9;
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0]) { bot.entity.yaw = yaw; lookAround(); }
+    bot.entity.pitch = 0;
+    lookAround();
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 18000 };
+    assert.ok(legs.believed(0, 4, 0).unseen, 'the air over its head is out of sight');
+    assert.equal(legs.isDark(0, 4, 0), true, 'and near it, at night, taken for dark');
+    assert.equal(legs.isDark(40, 1, 0), null, 'far off, unseen ground is not priced');
+    const zombie = { position: new Vec3(0.5, 1, -6.5) };
+    const flight = planRoute(bot, new pf.Movements(bot), new pf.goals.GoalInvert(new pf.goals.GoalFollow(zombie, 25)));
+    assert.equal(flight.status, 'success');
+    assert.ok(flight.path.slice(0, 4).every(step => !step.toPlace?.length && step.y === 1), `it walks away: ${flight.cells.slice(0, 4).join(' ')}`);
+    const far = planRoute(bot, new pf.Movements(bot), near(60, 1, 0, 1));
+    assert.equal(far.status, 'success');
+    assert.ok(far.visited < 2000, `a far walk at night still plans quickly (${far.visited} cells)`);
+    // By day the same unseen cells are left unpriced, as ground not yet seen always was.
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 6000 };
+    legs.stop();
+    const day = setup(() => {}, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
+    day.lookAround();
+    assert.equal(day.legs.isDark(0, 4, 0), null);
+    day.legs.stop();
+});
+
+test('by day, ground near the bot that it has not seen is not priced dark, even under a roof it saw', () => {
+    // Dug out of gravel onto a mass of stone, a bot saw the stone's top and the blocks it placed, but not the ground
+    // under them beside the stone. Judged dark by day for the roof it saw over it, every step down there cost more
+    // than one along the top it had seen, and the bot built a bridge out from the stone, five blocks over the goal,
+    // instead of going down to it. Ground not seen yet is priced for the dark only at night, when it is dark
+    // whatever is over it.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-6, 4, -6], [6, 4, 6]);                    // a roof over the bot and round it
+    }, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0.6;                                           // looking a little up, northward
+    lookAround();
+    const p = bot.entity.position;
+    const roofedUnseen = [];
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+        const cx = Math.floor(p.x) + x, cz = Math.floor(p.z) + z;
+        const feet = legs.believed(cx, 1, cz), roof = legs.believed(cx, 4, cz);
+        if (feet.unseen && !roof.unseen && roof.boundingBox === 'block') roofedUnseen.push([cx, 1, cz]);
+    }
+    assert.ok(roofedUnseen.length > 0, 'some ground near the bot is out of sight under the roof it saw');
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 6000 };
+    for (const cell of roofedUnseen) assert.equal(legs.isDark(...cell), null, `by day, unseen ${cell} is not priced`);
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 18000 };
+    for (const cell of roofedUnseen) assert.equal(legs.isDark(...cell), true, `at night, unseen ${cell} near the bot is dark`);
+    legs.stop();
 });
 
 test('light the server sends with no daylight is taken for dark only under a roof the bot has seen', () => {
@@ -1430,6 +1552,12 @@ test('a step that would hurt costs more: round a magma floor and a ripe berry pa
     const cost = (scene, from, to) => movesFrom(new pf.Movements(scene.bot), ...from)[to.join(',')]?.cost;
     assert.ok(cost(corner, [3, 1, 0], [4, 1, 1]) >= cost(plain, [3, 1, 0], [4, 1, 1]) + 10, 'the corner by the bush is priced');
     assert.equal(cost(corner, [3, 1, -1], [4, 1, -2]), cost(plain, [3, 1, -1], [4, 1, -2]), 'a step clear of it is not');
+    // So is one that cuts the corner over a block of magma in the floor: the body passes over the corner of it,
+    // and stood on there, it burns. A bot going round a magma floor cut its corner and was burnt.
+    const magmaCorner = setup(w => w.set('magma_block', 4, 0, 0));
+    magmaCorner.lookAround();
+    assert.ok(cost(magmaCorner, [3, 1, 0], [4, 1, 1]) >= cost(plain, [3, 1, 0], [4, 1, 1]) + 10, 'the corner over the magma is priced');
+    assert.equal(cost(magmaCorner, [3, 1, -1], [4, 1, -2]), cost(plain, [3, 1, -1], [4, 1, -2]), 'a step clear of it is not');
 
     // A sprout doesn't prick: a patch of them is walked through like grass.
     const sprouts = setup(w => { for (let x = 4; x <= 10; x++) for (let z = -2; z <= 2; z++) w.set('sweet_berry_bush', x, 1, z, { age: 0 }); });
@@ -1597,6 +1725,169 @@ test('a bot looks down before it sets off when the ground at its feet is only ta
     lookAround();
     assert.ok(!legs.believed(1, 0, 0).inferred, 'and has now seen the ground a step ahead');
     assert.equal(planRoute(bot, movements, near(12, 1, 0, 0)).status, 'success');
+});
+
+test('round the corner of a U-shaped corridor, the bot looks down the next arm before it plans, and walks it', async () => {
+    // Two arms of a stone corridor, z 0 and z 2, joined at the east end, a dirt wall between them. Walked east
+    // along the first arm, the bot took the second, behind the wall's face, for more earth. At the corner, its
+    // eyes still on the first arm, the cheapest way back west to the far end of the second arm went back along
+    // the first and dug through the wall.
+    const L = 16;
+    const { bot, legs, lookAround, standAt } = setup(world => {
+        world.fill('stone', [-3, 0, -3], [L + 3, 3, 5]);
+        world.fill('air', [0, 1, 0], [L, 2, 0]);
+        world.fill('air', [0, 1, 2], [L, 2, 2]);
+        world.fill('air', [L, 1, 1], [L, 2, 1]);
+        world.fill('dirt', [0, 1, 1], [L - 1, 2, 1]);
+    }, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    for (let x = 0; x <= L - 2; x += 2) {
+        standAt(x + 0.5, 1, 0.5); bot.entity.yaw = -Math.PI / 2; bot.entity.pitch = 0;
+        lookAround();
+        for (let cx = 0; cx <= L; cx++) for (let cz = 0; cz <= 2; cz++) for (const cy of [1, 2]) legs.believed(cx, cy, cz);
+    }
+    standAt(L + 0.5, 1, 2.5);
+    bot.entity.yaw = Math.PI; bot.entity.pitch = -0.9; // facing south and down, the way it came round the corner
+    lookAround();
+    assert.ok(legs.believed(L - 3, 1, 2).inferred, 'the second arm is taken for the earth behind the wall');
+    const goal = near(0, 1, 2, 0);
+    // It looks west along the second arm, level, and sees it is open.
+    assert.equal(await legs.lookAhead(goal), true);
+    assert.ok(Math.abs(bot.entity.yaw - Math.PI / 2) < 0.2, `it looked west (yaw ${bot.entity.yaw})`);
+    assert.ok(Math.abs(bot.entity.pitch) < 0.1, 'level');
+    lookAround();
+    assert.ok(!legs.believed(L - 3, 1, 2).inferred, 'and has seen the arm is open');
+    const route = planRoute(bot, new pf.Movements(bot), goal);
+    assert.equal(route.status, 'success');
+    assert.ok(route.path.every(step => !step.toBreak?.length), 'a route along the arm, digging nothing');
+    // From the same spot, it doesn't look that way again before the next walk.
+    bot.entity.yaw = Math.PI;
+    assert.equal(await legs.lookAhead(goal), false);
+});
+
+test('under the ice of a pond, the bot looks round before it plans; in open water it does not', async () => {
+    // A pond in a stone basin, the bot in it just under the surface, its eyes east toward the goal past the basin.
+    // Under ice, the water behind it was never seen, and was open ground with air over it to the planner: the
+    // route swam back there, planned again as each patch of the roof came into view, and the bot ran out of air.
+    const pond = (roof, fov = 70) => {
+        const scene = setup(w => {
+            w.fill('stone', [-5, 1, -5], [5, 6, 5]);
+            w.fill('water', [-4, 2, -4], [4, 5, 4]);
+            w.fill(roof, [-4, 6, -4], [4, 6, 4]);
+        }, { position: [0.5, 4, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: fov } });
+        const { bot, lookAround } = scene;
+        bot.entity.pitch = 0;
+        // The recorder looks a few times a second in the game; here, after every turn of the head.
+        const look = bot.look.bind(bot);
+        bot.look = async (...args) => { await look(...args); lookAround(); };
+        lookAround();
+        return scene;
+    };
+    const goal = near(12, 7, 0, 0);
+
+    const frozen = pond('ice');
+    assert.ok(frozen.legs.believed(-3, 4, 0).unseen, 'under ice, the water behind it is unseen');
+    assert.equal(await frozen.legs.lookAhead(goal), true);
+    for (const [x, y, z] of [[-3, 4, 0], [0, 5, -3], [0, 5, 3]]) {
+        assert.equal(frozen.legs.believed(x, y, z).name, 'water', `it has looked round, and seen the water at ${x},${y},${z}`);
+    }
+    assert.equal(frozen.legs.believed(-3, 6, 0).name, 'ice', 'and the ice over it');
+    // From the same spot, it doesn't look round again before the next walk.
+    frozen.bot.entity.yaw = -Math.PI / 2;
+    const yaw = frozen.bot.entity.yaw;
+    await frozen.legs.lookAhead(goal);
+    assert.equal(frozen.bot.entity.yaw, yaw, 'no second look round');
+
+    // In open water the surface is in sight ahead, and it sets off as it is.
+    const open = pond('air');
+    await open.legs.lookAhead(goal);
+    assert.ok(open.legs.believed(-3, 4, 0).unseen, 'in open water, no look round');
+
+    // Seeing all around, turning shows it nothing new, and under the ice it would only cost breath.
+    const allRound = pond('ice', 360);
+    let turns = 0;
+    const look = allRound.bot.look;
+    allRound.bot.look = async (...args) => { turns++; return look(...args); };
+    await allRound.legs.lookAhead(goal);
+    assert.equal(turns, 0, 'seeing all around, it does not turn to look round');
+});
+
+test('under a rim it could not see the foot of, no step lands on that unseen ground, level or down, near or far', () => {
+    // A frozen basin of built stone (nothing is guessed behind a build), its rim level with the ice, and the bot on
+    // the ice by the east rim. Outside the rim the wall goes down out of sight, and the cells there, never seen, are
+    // open ground to a route: floor as well as air. Off the rim next to the bot a step down onto them is refused, so
+    // the bot looks over, can't see the foot of the wall past the rim, and takes that stretch of rim for a drop
+    // whose foot it hasn't seen, for a while. A route that went off the rim just past that stretch and then walked
+    // along under it, level, at the height of the unseen ground, was refused again when the bot came near, and the
+    // next went off past the other end: a bot climbing out of a frozen pond paced its ice for the rest of its trip.
+    const { bot, legs, lookAround, standAt, now } = setup(w => {
+        w.fill('stone_bricks', [0, 1, -4], [8, 5, 4]);
+        w.fill('water', [1, 2, -3], [7, 4, 3]);
+        w.fill('ice', [1, 5, -3], [7, 5, 3]);
+    }, { position: [7.5, 6, 0.5] });
+    lookAround();
+    assert.ok(legs.believed(9, 3, 0).unseen, 'the foot of the wall outside the rim is out of sight');
+    const movements = bot.pathfinder.movements;
+    // The route it was walking: along the rim, then off it, two blocks down onto the unseen ground outside.
+    const step = (x, y, z, cost) => ({ x, y, z, hash: `${x},${y},${z}`, cost, remainingBlocks: 0, toBreak: [], toPlace: [] });
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = m => { replans++; return setMovements(m); };
+    bot.pathfinder.setGoal(near(16, 1, 0, 0));
+    bot.emit('path_update', { status: 'success', path: [step(8, 6, 0, 1), step(9, 4, 0, 2), step(10, 4, 0, 3)] });
+    assert.equal(legs.check(), true, 'next to the bot, the step off the rim onto ground it has not seen is refused');
+    assert.equal(replans, 1);
+
+    // Back across the ice, far from that stretch of rim, the route is planned again.
+    standAt(1.5, 6, -2.5);
+    lookAround();
+    now.advance(1000);
+    assert.equal(movesFrom(movements, 8, 6, 0)['9,4,0'], undefined, 'no step down off that stretch of rim');
+    // Off the rim just past it, outside the wall, a step along under it is no better: it lands on the same unseen
+    // ground.
+    assert.equal(movesFrom(movements, 9, 4, 2)['9,4,1'], undefined, 'no step along under it either');
+    // Further along, past the stretch held, the unseen ground is still open ground to a route far off.
+    assert.ok(movesFrom(movements, 9, 4, 3)['9,4,4'], 'outside it, as before');
+});
+
+test('a way down a few steps ahead onto ground not looked at is looked at first, and held when it stays out of sight', async () => {
+    // A deck of stone bricks over open air, the bot on it a few blocks back from its east end, looking east. The
+    // deck's lip hides what is under its end: those cells are never seen, and never guessed (bricks are no natural
+    // ground). A route builds out a block past the end and goes straight down there, through cells never seen,
+    // which far ahead is how a route goes downhill over land not yet seen. Building out over the rim of a frozen
+    // pond's basin, a bot planned again for each block it placed, each route went down a few blocks past what it
+    // had built, never near enough to be refused, and nothing made it look down: it built on into the open air.
+    const { world, bot, legs, lookAround, now } = setup(w => w.fill('stone_bricks', [0, 3, -3], [6, 3, 3]),
+        { position: [2.5, 4, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    const dirt = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirt.id, name: 'dirt', count: 16 }];
+    lookAround();
+    assert.ok(legs.believed(7, 2, 0).unseen, 'what is under the end of the deck is out of sight');
+    const movements = bot.pathfinder.movements;
+    const goal = near(12, 1, 0, 0);
+    assert.ok(movesFrom(movements, 7, 4, 0)['7,3,0'], 'from a block built past the end, a step straight down there is planned');
+    const looks = [];
+    const look = bot.look.bind(bot);
+    bot.look = async (yaw, pitch) => { looks.push({ yaw, pitch }); await look(yaw, pitch); lookAround(); };
+    const node = (x, y, z, extra = {}) => ({ hash: `${x},${y},${z}`, x: x + 0.5, y, z: z + 0.5, cost: 10, toBreak: [], toPlace: [], ...extra });
+    const route = { status: 'success', path: [node(6, 4, 0), node(7, 4, 0, { toPlace: [{ x: 7, y: 3, z: 0, dx: 1, dy: 0, dz: 0 }] }), node(7, 3, 0), node(7, 2, 0)] };
+    bot.pathfinder.setGoal(goal);
+    bot.emit('path_update', route);
+    now.advance(1000);
+    legs.check();
+    // It looks down past the end of the deck, the way it is going down, before it gets there.
+    assert.equal(looks.length, 1, 'it looks down the way it is going down');
+    assert.ok(looks[0].pitch < -0.3, `down (pitch ${looks[0].pitch.toFixed(2)})`);
+    await new Promise(resolve => setImmediate(resolve));
+    // The deck's lip hides the foot of the drop from up here: that way down is held, and the next route doesn't
+    // take it on faith, from near or far.
+    assert.ok(legs.believed(7, 2, 0).unseen, 'still out of sight after the look');
+    now.advance(1000);
+    bot.emit('path_update', route);
+    legs.check();
+    assert.equal(movesFrom(movements, 7, 4, 0)['7,3,0'], undefined, 'that way down is no longer planned');
+    assert.equal(looks.length, 1, 'and it looked once from where it stands');
 });
 
 test('a bot at the edge of a ledge looks down at the ground under the drops beside it before it sets off', async () => {

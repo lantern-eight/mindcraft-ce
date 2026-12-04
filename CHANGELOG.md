@@ -25,6 +25,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the bot wherever it got stuck or gave up, drawn beside its close-ups and turnable in 3D in its page: pictures
   of the game itself can't be taken on this game version.
 
+## [1.37.0-bedrock.1.39.0] - 2026-12-04
+
+Fair play's walking, for both editions: routes weigh what a player weighs (a drop, the dark, powder snow, magma,
+water and ice over it), plan a good deal faster, and take a long trip a stretch at a time, measured against
+Mindcraft-CE's own travel. Many ways a bot got stuck, fell, drowned or paced underground are fixed. Built on the
+same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
 ### Changed
 
 - With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
@@ -71,6 +78,43 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot with a monster in sight runs from it, or fights it, whenever it can walk to it, not only when the way
+  is found within the first 40 ms of the search. Asking whether a mob can be reached read only the first slice
+  of the pathfinder's search, and took a way that needed longer to find for none, though the search had 100 ms.
+  The reflex that runs passed over the monster, and the bot fought one it should have fled.
+- With fair play on, a bot fleeing a mob at night walks away from it again. Dark ground it had seen cost more,
+  but the cells near it it hadn't seen cost nothing extra, so in the narrow view the air over its head was the
+  cheap way: it built a pillar there, walked along on the unseen air at its top, and stopped a few blocks off.
+  At night, unseen cells near the bot are now judged dark or lit as the ones it has seen are.
+- With fair play on, a bot that breaks the ice over its head under a pond no longer plugs the hole. On Bedrock
+  Edition the broken ice turns to air and then water, which was taken for water breaking in through the bot's own
+  dig: it put a block back into its way out and ran out of air.
+- With fair play on, a bot going round a magma floor no longer cuts its corner and gets burnt. A slantwise step
+  past the corner of one costs more, as one past a berry bush already did: the bot passes over the corner of the
+  ground beside its way as well as brushing the blocks there.
+- Exploring underground, a side passage seen only a few blocks in round a corner is a way on. Where a stretch
+  ends was looked for two blocks at a time, and when the stretch's length came out even, the mouth of the
+  passage was skipped and the bot took the way for blocked.
+- With fair play on, a bot that had looked over a rim and couldn't see the foot of the drop no longer paces the
+  rim. Routes went off it just past the stretch it had seen it couldn't go down, and walked on along under the
+  rim over the same unseen ground, to be refused again as the bot came near; on the ice of a frozen pond a bot
+  went from one end of its rim to the other for the rest of a trip. Under that stretch of rim, no step lands on
+  ground it hasn't seen.
+- With fair play on, a bot building out over a drop looks down where its route goes down before it gets there.
+  Each block it placed planned the route again, each went down a few blocks past the end of what it had built,
+  never near enough to be refused, and nothing had it look: from the rim of a frozen pond's basin a bot built on
+  into the open air. When the foot of that drop stays out of sight, that way down is held like a rim looked over.
+- With fair play on, a bot under water with no open surface in view looks round before it swims anywhere. Under
+  the ice of a pond, eyes on the goal, it took the water behind it for open air, swam back there and planned again
+  as each patch of ice came into view, and was out of breath before it broke the ice over its head.
+- A walk to a block buried in stone, such as ore being mined, no longer stalls once it has dug its way in. The
+  pinned pathfinder kept a route search that was still running going after the path's own dig, from what it had
+  worked out before the block went, until it ran out of time; it is now planned again in that case.
+- With fair play on, a bot about to set off looks level along its way when the cells there are only taken for
+  ground, as a player at a corner looks down the next passage before walking it. Round the corner of a U-shaped
+  corridor the second arm was taken for the earth behind the wall the bot had walked beside, and the route went
+  back along the first arm and dug through the wall. And in a corridor it no longer looks down at the floor under
+  the walls beside it before every walk.
 - With fair play and the good-neighbor rules on, ground fair legs only guess at (behind a face the bot saw) no
   longer counts as a block the bot knows is there. A guess of bedrock behind a room's wall outlived the room, and a
   tree that grew there was taken for a player's build and left standing.
@@ -83,6 +127,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - On Java, open air the server sent no sky light for (high over the land, or round anything built up there) is lit
   by the sky, as the game's client reads it. It read as pitch dark, and fair play took a bot standing in it for
   deep underground, with everything it hadn't seen for rock: walks across an open arena found no way.
+- With fair play on, a tunnel or cave the bot sees run on to the edge of its sight underground is taken to go on
+  past it, about as far again, as a player takes a tunnel fading into the dark to go on. It was taken for rock
+  where the bot's sight gave out: a route to the end of a long tunnel went back the way the bot came and dug
+  through the wall beside it, and a walk to the far end of one found no way at all.
 - With fair play on, a bot looks down at the ground of its first steps before it sets off whenever it hasn't seen
   that ground, not only when it knows nothing of it. Ground only taken to be there, behind a face seen from
   somewhere it stood before, stays so until seen; standing on such ground, the bot never glanced down, every
@@ -2003,7 +2051,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...HEAD
+[1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
 [1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
 [1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
 [1.34.0-bedrock.1.36.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.33.0-bedrock.1.35.0...v1.34.0-bedrock.1.36.0

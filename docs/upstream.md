@@ -9,7 +9,7 @@ How a fix is made and offered is in [CLAUDE.md](../CLAUDE.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.36.0-bedrock.1.38.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.37.0-bedrock.1.39.0`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -24,6 +24,7 @@ holds the fix and nothing else.
 |---|---|
 | [#163](https://github.com/mindcraft-ce/mindcraft-ce/pull/163) | A walk stops for a block the held tool can't harvest only when it would also take more than two seconds to break, so snow without a shovel no longer ends a walk |
 | [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
+| [#175](https://github.com/mindcraft-ce/mindcraft-ce/pull/175) | Asking whether the bot can walk to a mob or an item reads the whole path search, not only its first 40 ms, so a monster seen near by is fled or fought |
 
 ### Merged, Not Yet Taken In
 

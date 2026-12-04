@@ -166,6 +166,17 @@ try {
         return cells;
     };
     const ground = y => (y === G - 1 ? 'grass_block' : y < G - 1 ? 'dirt' : 'air');
+    /**
+     * Waits for the server to have sent every chunk of a box. A scene's far edge can be in the last chunk the
+     * server's view distance reaches, and on a busy machine that chunk came a few seconds after the bot was put
+     * in place: its blocks read as nothing, and the scene was taken for not built.
+     */
+    const sent = (x0, z0, x1, z1) => waitFor(() => {
+        for (let x = x0; x <= x1 + 15; x += 16) for (let z = z0; z <= z1 + 15; z += 16) {
+            if (rawName(Math.min(x, x1), G - 1, Math.min(z, z1)) === undefined) return false;
+        }
+        return true;
+    }, 20000, () => `the chunks from ${x0}, ${z0} to ${x1}, ${z1} never came`);
 
     // ---- 1. The bank: hollow or solid, the plan is the same ----
     {
@@ -191,11 +202,15 @@ try {
             assert.equal(hollow.cost, solid.cost);
             assert.equal(handle.memory.cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
             // Behind the face it sees, the bot takes the bank to go on (a player can't see into it either), so a
-            // route through it digs every block of the way; it never walks through the hollow as though it knew.
+            // route through it digs its way; it never walks through the hollow as though it knew. The bank is taken
+            // to go on only so deep behind its face (eight blocks), and past that it is open ground the bot has
+            // never seen, as land past a ridge is: a route seeing all round may cut a far corner of a long bank
+            // there. Such a cell is walked through as unknown, never as known to be hollow, in both banks alike.
             const dug = new Set(solid.dug);
             const walkedIn = solid.cells.filter(cell => inBank(...cell.split(',').map(Number))
                 && !(dug.has(cell) && dug.has(cell.replace(/^(-?\d+),(-?\d+),/, (all, x, y) => `${x},${Number(y) + 1},`))));
-            assert.deepEqual(walkedIn, [], `every cell of the route inside the bank is dug: ${solid.dug}`);
+            const known = walkedIn.filter(cell => !handle.legs.believed(...cell.split(',').map(Number)).unseen);
+            assert.deepEqual(known, [], `every cell of the route inside the bank is dug, or never seen: ${solid.dug}`);
 
             // For contrast, the same two searches as stock Mindcraft makes them, over every loaded block.
             handle.legs.stop();
@@ -224,6 +239,7 @@ try {
         await settled();
 
         await step('2: a wall too far off to see is planned straight through, then seen, and walked round', async () => {
+            await sent(-6, Z - 16, 48, Z + 16);
             assert.deepEqual(changed(-6, Z - 16, 48, Z + 16, expected), [], 'the scene is as built');
             assert.equal(handle.memory.cells.read(30, G, Z), null, 'the bot has not seen the wall');
             const trip = await walk(goal);
@@ -264,6 +280,7 @@ try {
         await settled();
 
         await step('3: a trench across the way is seen in time and walked round, not fallen into', async () => {
+            await sent(-6, Z - 16, 50, Z + 16);
             assert.deepEqual(changed(-6, Z - 16, 50, Z + 16, expected), [], 'the scene is as built');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
