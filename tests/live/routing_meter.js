@@ -63,20 +63,24 @@ export const ROUTES = [
     // This land's swamps are flooded; at their edge, ground and shallow water take turns, half and half, with
     // stretches of water up to 33 blocks.
     { name: 'marsh', label: 'Ground and shallow water by turns, 224 blocks', from: [-112, 64, -880], to: [-112, 63, -656] },
-    // Underground, with a pickaxe and some dirt, as a player going into a cave takes. Both ends of the cave
-    // route are on the floor of one lush cave system, joined by open cave the whole way; the other route starts
-    // on that system's deepest floor and ends on the grass above it. Java's only: Bedrock makes the caves from
-    // the seed differently, and on its land the cave's start is solid rock. Climbing out from the deepest floor
-    // takes iron pickaxes, as a player that far down carries: digging its way 117 blocks up wore a stone one out
+    // Underground, with a pickaxe and some dirt, as a player going into a cave takes. The two editions make the
+    // big caves of a seed alike and the smaller ones each their own way, so the ends are floors that both have,
+    // in one cave system that both have (tests/live/cave_scout.js finds them): the same trip on either, though
+    // the way between the ends differs. Both ends of the cave route are on wide floors of that system, level
+    // with each other, with no drop beside them and open cave between them the whole way, a way of some 300
+    // blocks on Java and 490 on Bedrock; the other route starts on the system's deepest floor and ends on the
+    // grass above it. Climbing out from the deepest floor takes iron pickaxes, as a player that far down
+    // carries: digging its way 117 blocks up wore a stone one out
     // (131 blocks) about halfway, in a shaft it could no longer dig out of, and a single iron one (250 blocks) at
     // y 34. The route measures whether the bot finds its way up; weighing tool wear in choosing a climb is
     // left for later, so it carries spares, as a player would. So does the trip through the cave: the bot can't
-    // see where the cave goes, takes the rock it hasn't seen for rock, and digs about a hundred blocks on the way
-    // there, which leaves a single stone pickaxe a few digs for the way back. Up from the deepest floor it digs a
+    // see where the cave goes, takes the rock it hasn't seen for rock, and tunnels 60 blocks and more of the way
+    // there. That deep the rock is deepslate, which wore two stone pickaxes out with 33 blocks still to go,
+    // so its pickaxes are iron too. Up from the deepest floor it digs a
     // staircase, as a player does, never straight up into what it can't see: three blocks for each block it
     // rises, so that climb is given 13 minutes, where digging straight up had taken about 7.
-    { name: 'cave', label: 'Through a cave system, 207 blocks', from: [-596, 4, -724], to: [-389, -5, -730], give: [['stone_pickaxe', 2], ['dirt', 32]], minutes: 10, editions: ['java'] },
-    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 13, editions: ['java'] },
+    { name: 'cave', label: 'Through a cave system, 198 blocks', from: [-576, -26, -866], to: [-464, -25, -703], give: [['iron_pickaxe', 2], ['dirt', 32]], minutes: 10 },
+    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 13 },
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 

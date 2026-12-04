@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- The routing head-to-head's two cave routes run on Bedrock too, with the same ends as on Java. The two editions
+  make a seed's big caves alike and its smaller ones each their own way, so the routes' ends are floors both
+  have, in one cave system both have: the climb from a deep cave to the surface keeps its ends, and the trip
+  through a cave moved to ends that Bedrock's land has as well.
 - `tests/live/cave_scout.js` finds cave routes in either edition's land: it saves what a box of the seeded land
   holds, lists its cave systems with the two floors of each farthest apart, says how alike two editions' boxes
   are, and lists route ends both have, joined by open cave in both.
