@@ -203,7 +203,7 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   Then that memory is saved and that no command was sent. The Bedrock twin of `memory_scenarios.js`.
 - **`bedrock_fair_play.js`** installs fair play the way the agent does, with world memory, and runs
   Mindcraft's real skills and reflexes on such a platform: diamonds buried in rock and one in view, a chest
-  in a sealed room, a zombie in a pit under a lid. It checks that the bot finds and digs only what it has
+  in a sealed room, a zombie held still behind a wall. It checks that the bot finds and digs only what it has
   seen, can't open the chest through the wall, flees the zombie only once it sees it, runs model-written
   code that sees no more than it does, refuses to act while an operator or in creative mode, and never
   sends a command. The Bedrock twin of `fairplay_scenarios.js`.

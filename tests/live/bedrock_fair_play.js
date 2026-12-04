@@ -13,11 +13,14 @@
 // with no help from the server.
 //
 // Where the Java scenes lean on something a Bedrock console can't do, the scene is changed and says so:
-// a mob can't be summoned without its wits (Java's NoAI), so the zombie is penned instead; and there is no
-// server log to read, so what the bot sends is watched as it leaves the client.
+// a mob can't be summoned without its wits (Java's NoAI), so the zombie is held still by slowness at its
+// strongest instead; and there is no server log to read, so what the bot sends is watched as it leaves the
+// client.
 //
-// Mindcraft's reflex to flee a hostile mob fires only when the bot could walk to it, so the zombie stands
-// at the bottom of a pit two blocks deep, which it can't climb out of and the bot could drop into.
+// Mindcraft's reflex to flee a hostile mob fires only when the bot could walk to it, so the zombie stands on
+// the platform itself, as on Java: behind a wall, then in plain sight through a gap opened in it. A zombie
+// penned at the bottom of a pit instead was below the platform's top, and dropped out of sight under the
+// pit's rim a few blocks back, which ended the flight before the bot had gone far.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
@@ -66,7 +69,9 @@ const LUMP = [[5, 1, -2], [9, 5, 2]];                   // east: a lump of stone
 const BURIED = [[7, 3, 0], [8, 2, -1], [7, 2, 1]];      // ...with three diamonds buried inside
 const IN_VIEW = [5, 2, 0];                              // and later one on its face, in plain view
 const CHEST = [0, 1, 8];                                // south: a sealed stone room with a chest in it
-const PIT = [[-1, -1, -8], [1, 0, -6]];                 // north: a pit two blocks deep, for a zombie
+const WALL = [[-3, 1, -6], [3, 4, -6]];                 // north: a wall, with a zombie behind it
+const GAP = [[-1, 1, -6], [1, 2, -6]];                  // ...and the gap opened in it
+const ZOMBIE = [0, 1, -9];                              // where the zombie stands
 
 async function buildScene() {
     await fillBox([-EDGE, 1, -EDGE], [EDGE, 12, EDGE], 'air');
@@ -250,30 +255,29 @@ try {
 
     // Java's scene summons the zombie without its wits and opens a gap in a wall. A Bedrock console can't
     // do the first, so the zombie stands in a pit it can't climb out of, under a lid that is then lifted.
-    await step('V5: a zombie under a lid triggers no reflex; once the lid is lifted and it is seen, the bot backs away', async () => {
-        const [low, high] = PIT;
-        await fill([low[0] - 1, low[1] - 1, low[2] - 1], [high[0] + 1, high[1], high[2] + 1], 'stone');
-        await fill(low, high, 'air');
-        await fill([low[0], 1, low[2]], [high[0], 1, high[2]], 'stone'); // the lid, on the platform
+    await step('V5: a zombie behind a wall triggers no reflex; once there is a gap to see it through, the bot backs away', async () => {
+        await fill(...WALL, 'stone');
         await cmd('difficulty easy');
         await cmd('time set midnight'); // so it doesn't burn
         await tpTo([0, 1, -3], 180);
-        const bottom = at(0, low[1], (low[2] + high[2]) / 2);
-        await cmd(`summon zombie ${bottom.x + 0.5} ${bottom.y} ${bottom.z + 0.5} 0 0 minecraft:as_adult`, 1500);
-        const zombies = () => Object.values(bot.entities).filter(e => e.name === 'zombie' && e.position.distanceTo(bottom) < 3);
+        const spot = at(...ZOMBIE);
+        // Held still at once, before it can walk round the wall: slowness at its strongest leaves a mob no speed.
+        await cmd(`summon zombie ${spot.x + 0.5} ${spot.y} ${spot.z + 0.5} 0 0 minecraft:as_adult`, 200);
+        await cmd('effect @e[type=zombie] slowness 99999 255 true', 1300);
+        const zombies = () => Object.values(bot.entities).filter(e => e.name === 'zombie' && e.position.distanceTo(spot) < 3);
         assert.equal(zombies().length, 1, 'the raw bot knows about the zombie');
         const start = bot.entity.position.clone();
         await bot.modes.update();
         await delay(300);
         assert.equal(agent.actions.executing, false, 'no reflex fired');
-        // It may hear the zombie groan under the lid, and say so, but it must not list it as seen.
+        // It may hear the zombie groan through the wall, and say so, but it must not list it as seen.
         const report = getCommand('!entities').perform(agent);
         assert.doesNotMatch(report, /entities: \d+ zombie/, report);
-        await fill([low[0], 1, low[2]], [high[0], 1, high[2]], 'air');
-        // The bot looks down into the opened pit, as a player who heard the lid go would.
-        await faceToward(bot, bottom.offset(0.5, 1, 0.5));
+        await fill(...GAP, 'air');
+        await faceToward(bot, spot.offset(0.5, 1, 0.5)); // looking through it
         await delay(800);
         assert.match(getCommand('!entities').perform(agent), /entities: 1 zombie/, 'now it is seen');
+        assert.ok(zombies()[0].position.distanceTo(spot.offset(0.5, 0, 0.5)) < 1, 'the zombie stayed where it was put');
         // Mindcraft's first reflex to a hostile mob in view is "cowardice": back away from it.
         await bot.modes.update();
         await waitFor(() => agent.actions.executing, 3000, () => 'no reflex fired once the zombie was in view');
@@ -283,8 +287,7 @@ try {
         assert.ok(moved > 5, `the bot moved away (${moved.toFixed(1)} blocks)`);
         await cmd('difficulty peaceful'); // which takes the zombie away
         await cmd('time set noon');
-        await fill([low[0] - 1, low[1] - 1, low[2] - 1], [high[0] + 1, high[1] - 1, high[2] + 1], 'air');
-        await fill([low[0], 0, low[2]], [high[0], 0, high[2]], 'stone');
+        await fill(...WALL, 'air');
         await tpTo([0, 1, 0], -90);
         return { reflex, moved: Number(moved.toFixed(1)), heardBeforeSeen: /heard: zombie/.test(report) };
     });
