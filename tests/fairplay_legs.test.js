@@ -1236,6 +1236,39 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
     }
 });
 
+test('ice the bot breaks over water turning to water is not water breaking in', () => {
+    // The bot swims under the ice of a pond and breaks the ice over its head to climb out. Broken ice over water
+    // turns to water, and a server can say so in two steps: the cell goes to air, then to water. That is the
+    // water the bot is swimming in, not a lake breaking in through its dig; plugging it shut the bot's way out,
+    // and it ran out of air under the ice.
+    const build = w => {
+        w.fill('stone', [-8, 1, -8], [8, 4, 8]);
+        w.fill('water', [-4, 5, -4], [4, 8, 4]);
+        w.fill('ice', [-4, 9, -4], [4, 9, 4]);
+    };
+    const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 7, 0.5] });
+    const dirtItem = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    bot.pathfinder.setGoal(near(6, 10, 0, 0));
+    replans = 0;
+    const step = { hash: '0,8,0', x: 0.5, y: 8, z: 0.5, cost: 4, toBreak: [{ x: 0, y: 9, z: 0 }], toPlace: [] };
+    bot.emit('path_update', { status: 'success', path: [step, { hash: '0,9,0', x: 0.5, y: 9, z: 0.5, cost: 8, toBreak: [], toPlace: [] }] });
+    const ice = world.registry.blocksByName.ice.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    world.set('air', 0, 9, 0);
+    bot.emit('blockUpdate', { type: ice, name: 'ice', position: new Vec3(0, 9, 0) }, { type: air, name: 'air', position: new Vec3(0, 9, 0) });
+    world.set('water', 0, 9, 0);
+    bot.emit('blockUpdate', { type: air, name: 'air', position: new Vec3(0, 9, 0) }, { type: water, name: 'water', position: new Vec3(0, 9, 0) });
+    assert.equal(legs.replanWhy.breach ?? 0, 0, 'no breach');
+    const next = [{ hash: '0,9,0', x: 0.5, y: 9, z: 0.5, cost: 1, remainingBlocks: 16, toBreak: [], toPlace: [] }];
+    bot.emit('path_update', { status: 'success', path: next });
+    assert.equal(next.length, 1, 'and no plug put at the head of the next route');
+    legs.stop();
+});
+
 test('a dug step whose last block was already gone is looked at once its digs are over, with no block update to go by', () => {
     // Underground in a pocket of dirt. East of it, the step's own cell is open already: in one world a cave
     // reaches up into it from far below, in the other it is a pocket with dirt under it.

@@ -267,7 +267,8 @@ assume I can walk there, and look when I get to it."
   the bot saw the lake come in there, so it knows the lake is right there, as a player who just plugged
   such a hole would. With no block to place, or nothing to put one against, the new route goes without the
   plug. A bot that dug up into a frozen lake dug on along its own flooding tunnel, under the water, and
-  drowned.
+  drowned. Ice the bot breaks over water turns to water (on Bedrock Edition by way of air), and that is not
+  water breaking in: plugging it, a bot under a pond's ice shut its own way out.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still

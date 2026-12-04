@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot that breaks the ice over its head under a pond no longer plugs the hole. On Bedrock
+  Edition the broken ice turns to air and then water, which was taken for water breaking in through the bot's own
+  dig: it put a block back into its way out and ran out of air.
 - With fair play on, a bot going round a magma floor no longer cuts its corner and gets burnt. A slantwise step
   past the corner of one costs more, as one past a berry bush already did: the bot passes over the corner of the
   ground beside its way as well as brushing the blocks there.

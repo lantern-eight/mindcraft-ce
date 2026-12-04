@@ -1502,7 +1502,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // when its landing is gone.
     let afterDigQueued = false;
     const onBlockChange = (before, now) => {
-        if (before && now && before.type !== now.type) watchBreach(now);
+        if (before && now && before.type !== now.type) watchBreach(before, now);
         if (afterDigQueued || !route?.length || !before || !now || before.type === now.type || !airTypes.has(now.type)) return;
         const p = bot.entity?.position, at = now.position;
         if (!p || !at || Math.abs(at.x + 0.5 - p.x) > 3 || Math.abs(at.z + 0.5 - p.z) > 3 || Math.abs(at.y - p.y) > 3) return;
@@ -1550,23 +1550,26 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // while: the bot has seen water come in there. With no block to plug it with, or nothing it knows of within
     // reach to put one against, the new route simply goes another way.
     // Water running into a hole the bot opened within arm's reach a moment ago is in plain sight and hearing.
+    // Ice the bot breaks over water turns to water, and a server can report that as air and then water: that is
+    // the water the bot is in, not water breaking in. Plugging it, a bot under a pond's ice shut the hole it had
+    // just broken to climb out, and ran out of air.
     const BREACH_SPOT_MS = 4000;    // water in a cell dug this recently came in through the bot's own dig
     const BREACH_HOLD_MS = 60000;   // the cell water came in by is not dug again for this long
     const PLUG_WAIT_MS = 3000;      // how long routes keep beginning with the plug before it is given up
     const PLUG_REACH = 4.5;
     const BREACH_NEAR = 3;          // the ground this many blocks round a breach is taken to have the water over it too
-    const recentDigs = new Map();   // "x,y,z" -> when a route dug it
+    const recentDigs = new Map();   // "x,y,z" -> { at, ice }: when a route dug it, and whether it was ice
     const breaches = new Map();     // "x,y,z" -> when water came in by it
     let plug = null;                // { key, place, until }: the plug still to put in
     const cellKey = at => `${at.x},${at.y},${at.z}`;
-    function watchBreach(now) {
+    function watchBreach(before, now) {
         const at = now.position, p = bot.entity?.position;
         if (!at || !p) return;
         const key = cellKey(at);
         if (airTypes.has(now.type)) {
             if (!route?.length || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
             if (recentDigs.size >= 32) recentDigs.delete(recentDigs.keys().next().value);
-            recentDigs.set(key, clock());
+            recentDigs.set(key, { at: clock(), ice: /^(frosted_)?ice$/.test(javaName(before)) });
             return;
         }
         if (!isWater(now)) {
@@ -1577,9 +1580,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             replan(clock(), 'plugged');
             return;
         }
-        const dugAt = recentDigs.get(key);
-        if (dugAt === undefined || clock() - dugAt > BREACH_SPOT_MS) return;
+        const dug = recentDigs.get(key);
+        if (dug === undefined || clock() - dug.at > BREACH_SPOT_MS) return;
         recentDigs.delete(key);
+        if (dug.ice) return;
         if (breaches.size >= 32) breaches.delete(breaches.keys().next().value);
         breaches.set(key, clock());
         const place = plugFor(at);
