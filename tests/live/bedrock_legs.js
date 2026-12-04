@@ -114,6 +114,29 @@ try {
     }
 
     /**
+     * Empties the bot's inventory and gives it a scene's kit ("name" or "name count" each), and returns once the
+     * bot holds all of it. The server says it gave the items even when they never reach the bot's inventory: in
+     * some runs of the pond scene the bot held neither its pickaxe nor its cobblestone, and the same items lay on
+     * the ground below the platform at the next scene. With nothing to build with, it couldn't bridge out over the
+     * basin's rim, and its walk ended with no way found. So each give is checked, and made again if it doesn't arrive.
+     */
+    async function giveKit(items) {
+        await cmd(`clear ${NAME}`);
+        await cmd(`effect ${NAME} clear`);
+        const have = name => bot.inventory.items().filter(i => i.name === name).reduce((n, i) => n + i.count, 0);
+        const wanted = items.map(item => { const [name, count = '1'] = item.split(' '); return { item, name, count: Number(count) }; });
+        let missing = wanted;
+        for (let tries = 0; tries < 3 && missing.length; tries++) {
+            if (tries) console.log(`gave again: ${missing.map(w => w.item).join(', ')}`);
+            for (const { item } of missing) await cmd(`give ${NAME} ${item}`, 700);
+            const until = Date.now() + 3000;
+            while (Date.now() < until && wanted.some(w => have(w.name) < w.count)) await delay(200);
+            missing = wanted.filter(w => have(w.name) < w.count);
+        }
+        assert.deepEqual(missing.map(w => w.item), [], 'the bot holds its kit');
+    }
+
+    /**
      * Teleports the bot into a scene and returns once it is there, without the usual wait to settle: in the
      * gravel or under the ice, the bot is losing health or air from the moment it lands, as a player is from the
      * moment the gravel falls on them, and waiting cost it half its health before it could act.
@@ -198,9 +221,7 @@ try {
             [[9, 2, -1], [11, 7, 1], 'gravel'],
             [[10, 1, 0], [10, 1, 0], 'gravel'],
         ]);
-        await cmd(`clear ${NAME}`);
-        await cmd(`effect ${NAME} clear`);
-        for (const item of ['stone_pickaxe', 'stone_shovel', 'cobblestone 64']) await cmd(`give ${NAME} ${item}`, 700);
+        await giveKit(['stone_pickaxe', 'stone_shovel', 'cobblestone 64']);
         await dropInto(10.5, 1, 0.5);
         assert.equal(rawName(10, 2, 0), 'gravel', 'its head is in the gravel');
         const trip = await walkAlive([20, 1, 0]);
@@ -221,9 +242,7 @@ try {
             [[7, 2, -3], [13, 5, 3], 'water'],
             [[7, 6, -3], [13, 6, 3], 'ice'],
         ]);
-        await cmd(`clear ${NAME}`);
-        await cmd(`effect ${NAME} clear`);
-        for (const item of ['stone_pickaxe', 'cobblestone 64']) await cmd(`give ${NAME} ${item}`, 700);
+        await giveKit(['stone_pickaxe', 'cobblestone 64']);
         await dropInto(10.5, 4, 0.5);
         assert.equal(rawName(10, 6, 0), 'ice', 'ice over its head');
         const trip = await walkAlive([20, 1, 0]);
