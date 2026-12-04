@@ -42,10 +42,10 @@ export const TYPICAL_MINUTES = {
 // evidence: a script that failed in a crowded round and passed when rerun on quiet machines.
 //   danger_scenarios: the walk round a danger zone must keep 16 blocks off; a starved route search settles for
 //     a nearer way. navigator_scenarios, bedrock_neighbor: the walk back must find the planks just built across
-//     its way. legs_scenarios, bedrock_legs: the bot under ice must break through before its air runs out, and
-//     a long trip must be planned whole at once. bedrock_threats: the shield must be up between the sound of a
-//     skeleton's shot and its arrow landing. narration_scenarios (all of a machine, since it still failed
-//     with half): the server must answer a torch's placement within 5 s.
+//     its way. legs_scenarios, bedrock_legs: the bot under ice must break through before its air runs out.
+//     bedrock_threats: the shield must be up between the sound of a skeleton's shot and its arrow landing.
+//     narration_scenarios (all of a machine, since it still failed with half): the server must answer a
+//     torch's placement within 5 s.
 export const SIZES = {
     danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', bedrock_legs: 'half', bedrock_neighbor: 'half',
     bedrock_threats: 'half',

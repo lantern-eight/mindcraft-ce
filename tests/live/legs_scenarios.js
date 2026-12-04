@@ -136,9 +136,15 @@ try {
      * the pathfinder took up, how often the route was planned again and why, how low the bot got.
      */
     const walk = async (spot, { deadlineMs = 90000 } = {}) => {
-        let firstRoute = null, lowest = Infinity;
+        // The first route the pathfinder hands out, and the first one that is a search's whole answer: a search
+        // that takes longer than one tick hands out how far it has got first, and goes on.
+        let firstRoute = null, firstWhole = null, lowest = Infinity;
         const resets = {};
-        const onUpdate = result => { firstRoute ??= result.path.map(node => node.hash); };
+        const onUpdate = result => {
+            const cells = result.path.map(node => node.hash);
+            firstRoute ??= cells;
+            if (result.status !== 'partial') firstWhole ??= cells;
+        };
         const onReset = reason => { resets[reason] = (resets[reason] ?? 0) + 1; };
         const onMove = () => { lowest = Math.min(lowest, bot.entity.position.y); };
         bot.on('path_update', onUpdate); bot.on('path_reset', onReset); bot.on('move', onMove);
@@ -150,7 +156,7 @@ try {
         clearTimeout(timer);
         bot.off('path_update', onUpdate); bot.off('path_reset', onReset); bot.off('move', onMove);
         return {
-            text: (result.text ?? result.message ?? '').trim(), firstRoute, resets, lowest: Number(lowest.toFixed(2)),
+            text: (result.text ?? result.message ?? '').trim(), firstRoute, firstWholeSteps: firstWhole?.length ?? null, resets, lowest: Number(lowest.toFixed(2)),
             replans: (handle.legs?.replans ?? 0) - replansBefore, seconds: Number(((Date.now() - started) / 1000).toFixed(1)),
             left: Number(distanceTo(spot).toFixed(1)),
         };
@@ -305,7 +311,9 @@ try {
             const trip = await walk(goal, { deadlineMs: 120000 });
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             assert.match(trip.text, /Found non-destructive path/);
-            assert.ok(trip.firstRoute.length >= 80, `the first route already led to the goal (${trip.firstRoute.length} steps)`);
+            // One search, to the goal: not a route to the edge of the loaded chunks and another from there. How
+            // many ticks the search took is the machine's speed, so it is the first whole answer that counts.
+            assert.ok(trip.firstWholeSteps >= 80, `the first search already led to the goal (${trip.firstWholeSteps} steps; ${trip.firstRoute?.length} in its first tick)`);
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute.length };
         });
