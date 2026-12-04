@@ -950,17 +950,21 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     /**
-     * Could a hostile mob spawn on this cell, as far as the bot can tell? A cell it hasn't seen near it is judged
-     * from what it knows (the time of day, deep rock, a roof or lamps it saw), as a seen cell with no light from the
-     * server is: priced as nothing, the unseen air over a bot's head at night was the cheap way, and a bot fleeing
-     * a zombie built a pillar into it instead of walking away. Null for an unseen cell farther off than
-     * UNSEEN_DARK_NEAR: its light is a guess until it comes into view, and judging it dark all the way out made a
-     * search across land at night go through a thousand times the cells.
+     * Could a hostile mob spawn on this cell, as far as the bot can tell? At night a cell it
+     * hasn't seen near it is judged from what it knows (the time of day, a roof or lamps it saw), as a seen cell
+     * with no light from the server is: priced as nothing, the unseen air over a bot's head at night was the cheap
+     * way, and a bot fleeing a zombie built a pillar into it instead of walking away. Null for an unseen cell
+     * farther off than UNSEEN_DARK_NEAR: its light is a guess until it comes into view, and judging it dark all the
+     * way out made a search across land at night go through a thousand times the cells. By day an unseen cell is
+     * left unpriced: judged dark for a roof the bot had seen over it (the top of a mass of stone,
+     * or the blocks of its own bridge), the ground beside a bot dug out of gravel cost more than the stone it stood
+     * on, and it built a bridge out from the stone, five blocks over the goal, instead of going down to it.
      */
     function isDark(x, y, z) {
         const feet = believed(x, y, z), ground = believed(x, y - 1, z);
         const unseen = feet.unseen || ground.unseen;
         if (unseen) {
+            if (nightDimming() === 0) return null;
             const p = bot.entity?.position;
             if (!p || Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > UNSEEN_DARK_NEAR || Math.abs(y - p.y) > UNSEEN_DARK_NEAR) return null;
         }

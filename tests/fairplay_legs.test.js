@@ -1372,13 +1372,39 @@ test('at night, ground near the bot that it has not seen is dark too, so a way o
     const far = planRoute(bot, new pf.Movements(bot), near(60, 1, 0, 1));
     assert.equal(far.status, 'success');
     assert.ok(far.visited < 2000, `a far walk at night still plans quickly (${far.visited} cells)`);
-    // By day the same unseen cells are lit.
+    // By day the same unseen cells are left unpriced, as ground not yet seen always was.
     bot.time = { ...(bot.time ?? {}), timeOfDay: 6000 };
     legs.stop();
     const day = setup(() => {}, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
     day.lookAround();
-    assert.equal(day.legs.isDark(0, 4, 0), false);
+    assert.equal(day.legs.isDark(0, 4, 0), null);
     day.legs.stop();
+});
+
+test('by day, ground near the bot that it has not seen is not priced dark, even under a roof it saw', () => {
+    // Dug out of gravel onto a mass of stone, a bot saw the stone's top and the blocks it placed, but not the ground
+    // under them beside the stone. Judged dark by day for the roof it saw over it, every step down there cost more
+    // than one along the top it had seen, and the bot built a bridge out from the stone, five blocks over the goal,
+    // instead of going down to it. Ground not seen yet is priced for the dark only at night, when it is dark
+    // whatever is over it.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-6, 4, -6], [6, 4, 6]);                    // a roof over the bot and round it
+    }, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0.6;                                           // looking a little up, northward
+    lookAround();
+    const p = bot.entity.position;
+    const roofedUnseen = [];
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+        const cx = Math.floor(p.x) + x, cz = Math.floor(p.z) + z;
+        const feet = legs.believed(cx, 1, cz), roof = legs.believed(cx, 4, cz);
+        if (feet.unseen && !roof.unseen && roof.boundingBox === 'block') roofedUnseen.push([cx, 1, cz]);
+    }
+    assert.ok(roofedUnseen.length > 0, 'some ground near the bot is out of sight under the roof it saw');
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 6000 };
+    for (const cell of roofedUnseen) assert.equal(legs.isDark(...cell), null, `by day, unseen ${cell} is not priced`);
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 18000 };
+    for (const cell of roofedUnseen) assert.equal(legs.isDark(...cell), true, `at night, unseen ${cell} near the bot is dark`);
+    legs.stop();
 });
 
 test('light the server sends with no daylight is taken for dark only under a roof the bot has seen', () => {
