@@ -568,7 +568,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Does daylight reach any open cell the bot has seen near its head? The cells looked at are a coarse grid
     // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
     // passes). The edition knows the sky light of each cell (Java's server sends it, Bedrock's is worked out from
-    // the blocks over the cell), so it is any of them with sky light at all, as a player sees the light fall in.
+    // the blocks, as the game does), so it is any of them with sky light at all, as a player sees the light fall in.
     // Going by the roofs the bot had seen instead, up to ROOF_REACH, a bot on the floor of a tall cavern, its roof
     // out of sight, took itself for standing in daylight, and the rock it hadn't seen for open ground. Only where
     // the edition has no light to give is it any of them with no roof seen over it; leaves, glass and ice aren't a

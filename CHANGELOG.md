@@ -24,8 +24,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - On Bedrock, a bot on the floor of a tall cave knows it is underground. A Bedrock server sends no light, and
   the bot went by the roofs it had seen within 24 blocks: in a cavern higher than that it took itself for
   standing in daylight and the rock it hadn't seen for open ground, and tunnelled sideways for minutes instead
-  of digging its way up. The daylight over a cell is now worked out from the blocks over it, as the game does on
-  the player's own device; lamps are still judged from the ones the bot has seen.
+  of digging its way up. The daylight in a cell is now worked out from the blocks, as the game does on the
+  player's own device: straight down from the sky, then spread sideways a block dimmer each step, so the ground
+  under a ledge or in a cave's mouth is lit as it is on Java. Lamps are still judged from the ones the bot has
+  seen.
 - Water a route digs into is plugged on a long climb too. The plug went only to a dig made with a route in
   hand, and on a long climb, where the route search is still running, the pathfinder drops the route at every
   block dug. A bot climbing out of a deep cave dug up into a flooded pocket near the surface, let it run down

@@ -195,13 +195,16 @@ function airOf(registry) {
 
 // ---- Daylight ----
 
-// The daylight over each cell, worked out from the blocks of its column (see lightAt). Kept for each bot by
-// chunk: a route search asks about every step it weighs, and a column is read from the top of the world down.
+// The daylight in each cell, worked out from the blocks as the game works it out on a player's device (see
+// lightAt): first straight down each column, then spread sideways. Kept for each bot by chunk: a route search
+// asks about every step it weighs.
 const SKY_FULL = 15;
-const skies = new WeakMap();   // bot -> Map of a chunk's number -> an array of 256 columns, each null until asked
+// How far daylight spreads from where it falls: it loses one of its 15 with each block.
+const SPREAD = SKY_FULL - 1;
+const skies = new WeakMap();   // bot -> what skiesOf keeps
 const filters = new WeakMap(); // registry -> Map of state number -> how much light the block takes
 
-/** How much of the light passing down through a block it takes, 0 to 15, as the game data gives it. */
+/** How much of the light passing through a block it takes, 0 to 15, as the game data gives it. */
 function filterOf(registry, stateId) {
     let known = filters.get(registry);
     if (!known) filters.set(registry, known = new Map());
@@ -237,23 +240,148 @@ function dimmingOf(column, x, z) {
 /** One number for the chunk a block is in. */
 const chunkNumber = (x, z) => (x >> 4) * 4194304 + (z >> 4);
 
-/** The chunks' columns worked out so far for a bot, dropped as the blocks in them change. */
+/**
+ * What is kept for a bot: `columns`, a chunk's number -> its 256 columns' dimming, each null until asked; and
+ * `spreads`, a chunk's number -> the light of its cells once spread (spreadOver). Both are dropped as the
+ * blocks change: a column when a block in it does, a chunk's spread when one within the light's reach of it
+ * does. Null for a bot that says nothing of changes: its light is worked out each time.
+ */
 function skiesOf(bot) {
-    if (typeof bot.on !== 'function') return null; // nothing would say when a block changed: work it out each time
-    let chunks = skies.get(bot);
-    if (chunks) return chunks;
-    skies.set(bot, chunks = new Map());
-    const dropChunk = corner => { if (corner) chunks.delete(chunkNumber(corner.x, corner.z)); };
+    if (typeof bot.on !== 'function') return null;
+    let kept = skies.get(bot);
+    if (kept) return kept;
+    skies.set(bot, kept = { columns: new Map(), spreads: new Map() });
+    const { columns, spreads } = kept;
+    const dropSpreads = (x, z, reach) => {
+        for (const dx of [-reach, 0, reach]) for (const dz of [-reach, 0, reach]) spreads.delete(chunkNumber(x + dx, z + dz));
+    };
+    const dropChunk = corner => {
+        if (!corner) return;
+        columns.delete(chunkNumber(corner.x, corner.z));
+        dropSpreads(corner.x, corner.z, 16);
+    };
     bot.on('chunkColumnLoad', dropChunk);
     bot.on('chunkColumnUnload', dropChunk);
     bot.on('blockUpdate', (before, after) => {
         const pos = (after ?? before)?.position;
-        const columns = pos && chunks.get(chunkNumber(pos.x, pos.z));
-        if (columns) columns[(pos.z & 15) * 16 + (pos.x & 15)] = null;
+        if (!pos) return;
+        // Most changes take the same light as what was there (water running, a crop growing): nothing to do.
+        const took = before?.stateId, takes = after?.stateId;
+        if (Number.isInteger(took) && Number.isInteger(takes) && filterOf(bot.registry, took) === filterOf(bot.registry, takes)) return;
+        const column = columns.get(chunkNumber(pos.x, pos.z));
+        if (column) column[(pos.z & 15) * 16 + (pos.x & 15)] = null;
+        dropSpreads(pos.x, pos.z, SPREAD);
     });
     // Another dimension has other land at the same places.
-    bot.on('respawn', () => chunks.clear());
-    return chunks;
+    bot.on('respawn', () => { columns.clear(); spreads.clear(); });
+    return kept;
+}
+
+/** One column's dimming, kept once worked out. */
+function stepsOf(columns, column, x, z) {
+    if (!columns) return dimmingOf(column, x & 15, z & 15);
+    const key = chunkNumber(x, z), index = (z & 15) * 16 + (x & 15);
+    let chunk = columns.get(key);
+    if (!chunk) columns.set(key, chunk = new Array(256).fill(null));
+    return chunk[index] ?? (chunk[index] = dimmingOf(column, x & 15, z & 15));
+}
+
+/**
+ * The daylight of every cell of one chunk: `light` holds it for the cells from `bottom` up to `top`, sixteen
+ * rows of sixteen to a layer; over `top` is the open sky. Each column starts with the light that comes straight
+ * down it. Then the light spreads, as it does in the game: a cell takes the light of the brightest cell beside,
+ * over or under it, less one, or less what its own block takes when that is more. So the ground under a ledge
+ * or a tree, and the mouth of a cave, are lit from the side, and only a cell fifteen blocks of open way from
+ * the sky is dark. The chunk is worked out with the land SPREAD blocks round it, since light comes in from
+ * there; a column whose chunk has not come gives and takes none.
+ */
+function spreadOver(bot, columns, chunkX, chunkZ) {
+    const side = 16 + 2 * SPREAD, layer = side * side;
+    const x0 = chunkX * 16 - SPREAD, z0 = chunkZ * 16 - SPREAD;
+    const chunks = new Array(layer).fill(null), dimming = new Array(layer).fill(null);
+    let top = -Infinity, bottom = 0, registry = null;
+    for (let j = 0, c = 0; j < side; j++) {
+        for (let i = 0; i < side; i++, c++) {
+            const x = x0 + i, z = z0 + j;
+            const column = bot.world.getColumn(x >> 4, z >> 4);
+            if (!column) continue;
+            chunks[c] = column;
+            dimming[c] = stepsOf(columns, column, x, z);
+            bottom = column.minY;
+            registry = column.registry;
+            if (dimming[c].length && dimming[c][0][0] >= top) top = dimming[c][0][0] + 1;
+        }
+    }
+    if (top <= bottom) return { bottom, top: bottom, light: new Uint8Array(0) }; // nothing takes any light here
+    const height = top - bottom;
+    const light = new Uint8Array(layer * height);
+    for (let c = 0; c < layer; c++) {
+        if (!dimming[c]) continue;
+        let y = top - 1, sky = SKY_FULL;
+        for (const [from, dimmed] of dimming[c]) {
+            for (; y > from; y--) light[(y - bottom) * layer + c] = sky;
+            sky = dimmed;
+        }
+        if (sky > 0) for (; y >= bottom; y--) light[(y - bottom) * layer + c] = sky;
+    }
+
+    // What the block of a cell takes, read when the light first comes to it.
+    const taken = new Uint8Array(light.length).fill(255);
+    const at = { x: 0, y: 0, z: 0 };
+    const takes = (n, c, k) => {
+        if (taken[n] !== 255) return taken[n];
+        const column = chunks[c];
+        let filter = SKY_FULL;
+        if (column) {
+            at.x = (x0 + c % side) & 15; at.y = bottom + k; at.z = (z0 + Math.floor(c / side)) & 15;
+            const stateId = column.getBlockStateId(at);
+            filter = stateId === undefined || stateId === null ? 0 : filterOf(registry, stateId);
+        }
+        return (taken[n] = filter);
+    };
+
+    // The spread, brightest cells first, so that each cell is settled the first time the light reaches it.
+    // It starts from every cell brighter than a cell beside it has light for.
+    const waiting = Array.from({ length: SKY_FULL + 1 }, () => []);
+    for (let k = 0, n = 0; k < height; k++) {
+        for (let j = 0; j < side; j++) {
+            for (let i = 0; i < side; i++, n++) {
+                const lit = light[n] - 1;
+                if (lit < 1) continue;
+                if ((i > 0 && light[n - 1] < lit) || (i < side - 1 && light[n + 1] < lit)
+                    || (j > 0 && light[n - side] < lit) || (j < side - 1 && light[n + side] < lit)) waiting[lit + 1].push(n);
+            }
+        }
+    }
+    const pass = (n, c, k, from) => {
+        if (light[n] >= from - 1) return;
+        const filter = takes(n, c, k);
+        const lit = from - (filter > 1 ? filter : 1);
+        if (lit <= light[n]) return;
+        light[n] = lit;
+        if (lit > 1) waiting[lit].push(n);
+    };
+    for (let from = SKY_FULL; from > 1; from--) {
+        for (const n of waiting[from]) {
+            if (light[n] !== from) continue;
+            const c = n % layer, k = (n - c) / layer, i = c % side, j = (c - i) / side;
+            if (i > 0) pass(n - 1, c - 1, k, from);
+            if (i < side - 1) pass(n + 1, c + 1, k, from);
+            if (j > 0) pass(n - side, c - side, k, from);
+            if (j < side - 1) pass(n + side, c + side, k, from);
+            if (k > 0) pass(n - layer, c, k - 1, from);
+            if (k < height - 1) pass(n + layer, c, k + 1, from);
+        }
+    }
+
+    const own = new Uint8Array(256 * height);
+    for (let k = 0; k < height; k++) {
+        for (let z = 0; z < 16; z++) {
+            const start = k * layer + (z + SPREAD) * side + SPREAD;
+            own.set(light.subarray(start, start + 16), (k * 16 + z) * 16);
+        }
+    }
+    return { bottom, top, light: own };
 }
 
 // ---- Block names in Java's terms ----
@@ -668,31 +796,28 @@ export const bedrockEdition = Object.freeze({
 
     /**
      * The light at a cell. A Bedrock server sends none: the game works it out on the player's own device,
-     * from the blocks. So `sky`, the daylight, is worked out here the same way at its simplest: 15 under the
-     * open sky, less what each block over the cell takes of it (the game data's `filterLight`: all of it
-     * for stone, 1 for leaves and water, 3 for ice, none for glass), straight down. The game also lets the
-     * light spread sideways, a block dimmer each step, under a ledge or into a cave's mouth; that is left
-     * out, so a cell just under cover reads 0 here where the game shows a little. No dimension but the
-     * overworld has a sky. `block`, the light of lamps, is null: a caller judges it from the lamps the bot
-     * has seen, as fair legs do. Null for a cell in no loaded chunk.
+     * from the blocks. So `sky`, the daylight, is worked out here the same way: 15 under the open sky, less
+     * what each block over the cell takes of it (the game data's `filterLight`: all of it for stone, 1 for
+     * leaves and water, 3 for ice, none for glass), and from there spread sideways, up and down, a block
+     * dimmer each step (spreadOver). So it reads as Java's does: the ground under a ledge is lit, and only a
+     * cell deep in a cave reads 0. No dimension but the overworld has a sky. `block`, the light of lamps, is
+     * null: a caller judges it from the lamps the bot has seen, as fair legs do. Null for a cell in no
+     * loaded chunk.
      * @returns {{block: null, sky: number}|null}
      */
     lightAt(bot, pos) {
         const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
-        const column = bot.world?.getColumn?.(x >> 4, z >> 4);
-        if (!column) return null;
+        if (!bot.world?.getColumn?.(x >> 4, z >> 4)) return null;
         if ((bot.game?.dimension ?? 'overworld') !== 'overworld') return { block: null, sky: 0 };
-        const chunks = skiesOf(bot), key = chunkNumber(x, z), index = (z & 15) * 16 + (x & 15);
-        let columns = chunks?.get(key);
-        if (chunks && !columns) chunks.set(key, columns = new Array(256).fill(null));
-        const steps = columns?.[index] ?? dimmingOf(column, x & 15, z & 15);
-        if (columns) columns[index] = steps;
-        let sky = SKY_FULL;
-        for (const [from, light] of steps) {
-            if (y > from) break;
-            sky = light;
+        const kept = skiesOf(bot), key = chunkNumber(x, z);
+        let spread = kept?.spreads.get(key);
+        if (!spread) {
+            spread = spreadOver(bot, kept?.columns ?? null, x >> 4, z >> 4);
+            kept?.spreads.set(key, spread);
         }
-        return { block: null, sky };
+        if (y >= spread.top) return { block: null, sky: SKY_FULL };
+        if (y < spread.bottom) return { block: null, sky: 0 };
+        return { block: null, sky: spread.light[((y - spread.bottom) * 16 + (z & 15)) * 16 + (x & 15)] };
     },
 
     /**
