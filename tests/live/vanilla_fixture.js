@@ -7,6 +7,8 @@ import {jarCacheArgs} from '../helpers/server_jar_cache.js';
 import {GAME_VERSION} from '../helpers/game_version.js';
 // Fork hook: clear away the worlds of earlier runs (see the helper).
 import {pruneTestWorlds} from '../helpers/test_worlds.js';
+// Fork hook: the server goes with this script, however it ends (see the helper).
+import {assertPortFree,pruneLeftoverServers,releaseOnExit} from '../helpers/test_servers.js';
 export const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export async function waitFor(check,timeout=30000,detail=()=> '') {
     const started=Date.now();
@@ -17,7 +19,7 @@ export async function waitFor(check,timeout=30000,detail=()=> '') {
 }
 // Fork hook: `properties` overrides server.properties lines, e.g. normal terrain and a seed for the timing bench.
 export async function vanillaFixture(port=55918,{properties={}}={}) {
-    pruneTestWorlds();
+    await pruneLeftoverServers();pruneTestWorlds();await assertPortFree(port);
     const dir=path.resolve(`server_data/agent-verification-${Date.now()}`);
     const jar=path.resolve(process.env.MC_TEST_SERVER_JAR||'server_data/local-test/server.jar');
     if(!existsSync(jar)) throw new Error(`Set MC_TEST_SERVER_JAR to a Minecraft Java ${GAME_VERSION} server jar`);
@@ -27,6 +29,7 @@ export async function vanillaFixture(port=55918,{properties={}}={}) {
     writeFileSync(path.join(dir,'server.properties'),Object.entries({...lines,...properties}).map(([key,value])=>`${key}=${value}`).join('\n')+'\n');
     const server=spawn(process.env.MC_TEST_JAVA||'/usr/lib/jvm/java-25-openjdk-amd64/bin/java',
         ['-Djava.net.preferIPv4Stack=true',...jarCacheArgs(),'-Xms256M','-Xmx1G','-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});
+    releaseOnExit(server,dir);
     let log='';server.stdout.on('data',data=>{log+=data;});server.stderr.on('data',data=>{log+=data;});
     await waitFor(()=>log.includes('Done ('),90000,()=>log.slice(-1800));
     return {dir,port,get log(){return log;},command:async text=>{server.stdin.write(`${text}\n`);await delay(180);},

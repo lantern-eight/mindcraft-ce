@@ -9,8 +9,12 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+// Fork hooks: the shared jar cache, and a server that goes with this script however it ends (see the helpers).
+import { jarCacheArgs } from '../helpers/server_jar_cache.js';
+import { assertPortFree, pruneLeftoverServers, releaseOnExit } from '../helpers/test_servers.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55918);
+await pruneLeftoverServers(); await assertPortFree(port);
 const dir = path.resolve(`server_data/verification-${Date.now()}`);
 const jar = path.resolve(process.env.MC_TEST_SERVER_JAR || 'server_data/local-test/server.jar');
 if (!existsSync(jar)) throw new Error(`Set MC_TEST_SERVER_JAR to a Minecraft Java ${GAME_VERSION} server jar.`);
@@ -18,7 +22,8 @@ mkdirSync(dir, {recursive:true});
 writeFileSync(path.join(dir,'eula.txt'),'eula=true\n');
 writeFileSync(path.join(dir,'server.properties'), `server-ip=127.0.0.1\nserver-port=${port}\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nlevel-type=minecraft:flat\ngamemode=survival\ndifficulty=peaceful\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\nmax-tick-time=120000\npause-when-empty-seconds=0\n`);
 const java=process.env.MC_TEST_JAVA || '/usr/lib/jvm/java-25-openjdk-amd64/bin/java';
-const server=spawn(java,['-Djava.net.preferIPv4Stack=true','-Xms256M','-Xmx1G','-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});
+const server=spawn(java,['-Djava.net.preferIPv4Stack=true',...jarCacheArgs(),'-Xms256M','-Xmx1G','-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});
+releaseOnExit(server, dir);
 let log='',bot;
 const results=[];
 server.stdout.on('data',data=>{log+=data;});

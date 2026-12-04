@@ -18,6 +18,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - The Bedrock routing head-to-head and `routing_replay.js --edition=bedrock` start their own server on the
   seeded land too, and give each trip a new one, so they no longer need a server kept for them or a reset
   command. A Bedrock slot in `fleet.js` needs only a count of slots.
+- A Java live script's server goes with it, however the script ends: it is killed when the script exits (also on
+  Ctrl-C), and one left by a script killed outright is killed by the next start. Before, it kept running with its
+  1 GB heap and held its port, and the next script there waited 90 s and failed with an unrelated line from the
+  server's log. A port already in use now says so at once.
+- `mining_scenarios.js` uses the shared jar cache like the other Java scripts, instead of unpacking the server jar
+  every run.
 
 ## [1.38.0-bedrock.1.40.0] - 2026-12-04
 

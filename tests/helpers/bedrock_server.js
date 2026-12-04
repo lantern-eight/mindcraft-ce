@@ -22,6 +22,9 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createSocket } from 'node:dgram';
 import { hostname } from 'node:os';
+import { alive } from './test_servers.js';
+
+export { exitOnSignals } from './test_servers.js';
 
 export const IMAGE = 'itzg/minecraft-bedrock-server:stable';
 // The server version the live tests last passed on. Kept the same as VERSION in
@@ -173,16 +176,6 @@ async function pickPort() {
     throw new Error(`No free pair of ports found between ${PORT_LOW} and ${PORT_HIGH + 1}`);
 }
 
-/** Whether a process of this machine is still running. */
-function alive(pid) {
-    try {
-        process.kill(pid, 0);
-        return true;
-    } catch (error) {
-        return error.code === 'EPERM';
-    }
-}
-
 /**
  * Removes the test servers of this machine whose process is gone: killed before it could remove its own.
  * Others' servers, still running for scripts of their own, are left alone.
@@ -317,14 +310,4 @@ export async function startContainer({ world = {}, port: wanted = null, env = pr
         };
     }
     throw lastError;
-}
-
-// Ctrl-C or a kill ends a script without its 'exit' event, so it would leave its server running until the next
-// start cleared it. With these, it exits the ordinary way and its server goes with it. Added once, and only by
-// a script that starts a server.
-let signalsHooked = false;
-export function exitOnSignals() {
-    if (signalsHooked) return;
-    signalsHooked = true;
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => process.exit(128 + ({ SIGINT: 2, SIGTERM: 15, SIGHUP: 1 })[signal]));
 }
