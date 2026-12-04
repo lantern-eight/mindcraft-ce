@@ -503,8 +503,10 @@ try {
         for (const [kind, fn] of digEvents) bot.on(kind, fn);
         let lastPath = '';
         const onPath = r => {
-            const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} `
-                + `cells ${r.path?.slice(0, 10).map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ')}`;
+            const cellsOf = nodes => nodes.map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ');
+            // Where a long route begins and where it ends: a route that leads away is told by its far end.
+            const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} cells ${cellsOf(r.path?.slice(0, 10) ?? [])}`
+                + (r.path?.length > 10 ? ` ... ${cellsOf(r.path.slice(Math.max(10, r.path.length - 8)))}` : '');
             if (text !== lastPath) story.push(`${at()} ${text}`);
             lastPath = text;
         };
