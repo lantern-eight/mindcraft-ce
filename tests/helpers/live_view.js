@@ -9,7 +9,7 @@
 // And how fast the bot turns, to measure what a player's turning costs a scene:
 //   MC_TEST_TURN=instant   (or --turn=instant)   the facing changes at once, as mineflayer turns
 //   anything else                                strict's, a player on a controller
-// Environment variables, so that java_all.js and bedrock_all.js pass them on to every script they start.
+// Environment variables, so that a runner (fleet.js) can set them for every script it starts.
 const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const chosen = option('view') ?? process.env.MC_TEST_VIEW;
 const turn = option('turn') ?? process.env.MC_TEST_TURN;

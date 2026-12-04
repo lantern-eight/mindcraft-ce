@@ -6,8 +6,7 @@ import { createHash } from 'node:crypto';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from '../live/live_suites.js';
 
 /**
- * One scene job for each script of each suite, with each view: the whole suite spread over the fleet, as
- * java_all.js and bedrock_all.js run it on one machine.
+ * One scene job for each script of each suite, with each view: the whole suite, spread over the fleet.
  * @param {string[]} suites - 'java', 'bedrock'
  * @param {string[]} views - 'narrow', 'all'
  */
@@ -88,7 +87,7 @@ export function orderJobs(jobs, { sceneMinutes, routeMinutes }) {
 /**
  * Whether a scene passed, from its exit code and the JSON lines it printed, and why not. The scripts end in
  * different ways (a count of steps, of scenarios, of smelts passed, or no summary at all), so the exit code
- * decides, as in java_all.js; a summary that says failed fails it too. The steps are the lines with a name and
+ * decides; a summary that says failed fails it too. The steps are the lines with a name and
  * a status; the summary is the last line with a status or a summary and no name.
  * @param {number|null} code - null when the run was given up
  * @param {object[]} lines

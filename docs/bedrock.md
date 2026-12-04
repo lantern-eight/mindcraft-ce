@@ -156,8 +156,7 @@ Docker with a fresh flat world, removed when the script ends ([A Throwaway Serve
 So they need Docker, and nothing to set. They make no model calls, and print one line of JSON for each step:
 
 ```bash
-node tests/live/bedrock_all.js                         # all sixteen below, one after another
-node tests/live/fleet.js --suite=bedrock               # the same, both views, spread over several machines
+node tests/live/fleet.js --suite=bedrock               # all sixteen below, both views, side by side
 node tests/live/bedrock_smoke.js                       # the layer under the skills
 node tests/live/bedrock_skills.js                      # every skill, a scene each
 node tests/live/bedrock_skills.js --only=craftRecipe,goToBed   # only the scenes whose names start so
@@ -175,8 +174,8 @@ node tests/live/bedrock_explore.js                     # exploring
 node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/bedrock_hazards.js                     # walking past blocks that hurt, slow or trap
 node tests/live/bedrock_legs.js                        # digging out of gravel, climbing out from under ice
-node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in bedrock_all.js)
-node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in bedrock_all.js)
+node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in the suite)
+node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in the suite)
 ```
 
 - **`bedrock_smoke.js`** joins through the repo's own start-up code and checks what every skill leans on:
@@ -228,7 +227,7 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   `fight_arena.js` on Java (zombies, skeletons and spiders against bare hands up to an iron kit), each run
   several times, with wins, time, damage and swings per kill (`--runs`, `--only`, `--kit`, `--out`). A
   zombie is summoned with the event that makes it an adult. It is a yardstick for changes to how the bot
-  fights, so `bedrock_all.js` doesn't run it. It changes the world's rules for its run (the bot keeps its
+  fights, so the suite leaves it out. It changes the world's rules for its run (the bot keeps its
   inventory, respawns at once) and puts them back when it ends; on a server `BEDROCK_TEST_HOST` names, if it
   was killed before that, start the other scripts on a fresh world.
 - **`bedrock_routing_head_to_head.js`** measures long trips over natural land, the same routes and the same four
@@ -238,7 +237,7 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   (`BEDROCK_TEST_HOST`), that server must play such a world, and `BEDROCK_TEST_RESET` must be a command that puts
   it back as it was made and starts the server again, run before each trip. Mindcraft-CE's
   chunk feed reads Java's chunks only, so on Bedrock the map is fed by a stand-in that reads every loaded chunk
-  through the edition seam (`tests/helpers/loaded_feed.js`). A yardstick, so `bedrock_all.js` doesn't run it.
+  through the edition seam (`tests/helpers/loaded_feed.js`). A yardstick, so the suite leaves it out.
 - **`bedrock_stow.js`** puts things away and fetches them in a storage room of the bot's own chests, a
   shared one, a player's and one nobody has claimed, and reads the chests back with the test's own hands.
   The Bedrock twin of `stow_scenarios.js`. On Bedrock a move between a chest and the bot is an item stack
@@ -319,8 +318,11 @@ From the repo's root:
 docker compose -f tests/live/bedrock-server/docker-compose.yml up -d
 export BEDROCK_TEST_HOST=127.0.0.1 BEDROCK_TEST_PORT=19132
 export BEDROCK_TEST_CONSOLE=tests/live/bedrock-server/console.sh
-node tests/live/bedrock_all.js
+node tests/live/fleet.js --suite=bedrock
 ```
+
+With `BEDROCK_TEST_HOST` set and no `fleet.json`, the fleet runs the scripts one at a time on that server, since
+runs sharing a world would meet each other's builds.
 
 It listens on 127.0.0.1 only, on game port 19132. `BEDROCK_TEST_HOST` and `BEDROCK_TEST_PORT`, set when it
 starts, move it: for tests run from another machine, start it with `BEDROCK_TEST_HOST` set to the IP address
@@ -394,6 +396,6 @@ tests: run the script again.
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
 | `tests/live/bedrock_smoke.js`, `tests/live/bedrock_skills.js`, `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js`, `tests/live/bedrock_neighbor.js`, `tests/live/bedrock_explore.js` | The live tests: the layer under the skills, the skills, fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming, good-neighbor rules, and exploring |
-| `tests/live/bedrock_all.js`, `tests/live/bedrock_spawn_check.js` | Running all of them in turn; what stands at the world spawn, and clearing it |
+| `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |
 | [core-hooks.md](core-hooks.md#hooks-for-bedrock-edition) | The edits to inherited files. The `bedrock` branch's copy also lists the libraries it pins |

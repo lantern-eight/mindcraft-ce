@@ -187,10 +187,10 @@ node tests/live/fairplay_scenarios.js
 The scripts that run fair play use strict's view, a player's screen. `MC_TEST_VIEW=all` (or `--view=all`)
 runs them seeing all around instead, which tells a failure that comes from the view apart from one in what
 the scene is about; a release runs them both ways. `narrow_view_scenarios.js` is about the view itself and
-always uses the screen. `java_all.js` runs every script here both ways, one after another, with a line for each
-and a log in a folder of its own (`--views=narrow` or `--views=all` for one way, `--only=` for some scripts, `--port=` to run beside another
-run on ports of its own). With several machines, `fleet.js --suite=java` runs the same scripts both ways spread
-over them, each script in the next free slot, so the suite takes about as long as its longest script.
+always uses the screen. `fleet.js --suite=java` runs every script here both ways, each in the next free slot,
+with a line for each and its whole log kept (`--views=narrow` or `--views=all` for one way). It spreads them
+over the machines in `fleet.json`, or, without one, side by side on the machine it is started on, so the suite
+takes about as long as its longest script.
 `MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer does, instead of
 at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both switches too.
 
@@ -199,7 +199,7 @@ configured model instead. Each run leaves its server's folder under `server_data
 
 `prompt_cache_check.js` is the one paid script, and needs no server: with `--paid` it plays a short task on
 Claude and checks that the requests are read from Claude's prompt cache (see
-[docs/prompt-caching.md](docs/prompt-caching.md)). `java_all.js` leaves it out.
+[docs/prompt-caching.md](docs/prompt-caching.md)). The suite leaves it out.
 
 `fairplay_perception_bench.js` times fair play's perception rather than checking it, once per release. It
 makes a world of normal terrain from a fixed seed, takes each timing five times, and compares the middle

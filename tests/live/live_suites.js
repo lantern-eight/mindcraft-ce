@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// The live scripts that make up each edition's suite, for every runner that runs a whole suite: java_all.js and
-// bedrock_all.js one after another on one machine, and fleet.js --suite= spread over the fleet's machines. One
-// list for each edition, so a script added here is run by all of them.
+// The live scripts that make up each edition's suite, as fleet.js --suite= runs them: a script added here is in
+// every release's run.
 
 // The quickest and most basic first, so a server that won't start or a broken sense shows up in a minute,
 // before the long agent and reflex scenes. The perception bench and the fight arenas are left out: they

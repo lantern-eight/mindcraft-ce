@@ -16,7 +16,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   its longest script instead of hours one after another. The longest go out first, by their times in earlier
   rounds. A round with a failed scene exits 1. With no `fleet.json`, it runs on the machine it is started on,
   as many at once as its cores and memory allow (Bedrock one at a time on a server `BEDROCK_TEST_HOST` names), so
-  a single computer runs the suites too.
+  a single computer runs the suites too. It is the release check now.
 - A machine in `fleet.json` can cap its runs at once over both editions and every round (`maxRuns`), so it can
   have slots for both and run whatever is waiting without being overloaded; `--scene-cap=` caps the scenes on
   each machine, for timed scenes a crowded machine can fail.
@@ -33,10 +33,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   maps older than 30 days are cleared away when a round starts, or with `--prune`; `--keep` keeps a round longer.
   Logs whose connection dropped, and worlds left by killed trips, are cleared from the machines after a while.
 
+### Removed
+
+- `tests/live/java_all.js` and `tests/live/bedrock_all.js`, which ran each suite one script after another:
+  `fleet.js --suite=java,bedrock` runs the same scripts, side by side, on one machine or several.
+
 ### Fixed
 
 - `fleet.js` reported scenes that end without a count of steps (mining, smelting, villager, agent, narration,
-  storage with an agent) as failed when they passed: a scene now passes on its exit code, as in `java_all.js`.
+  storage with an agent) as failed when they passed: a scene now passes on its exit code.
   Java scenes get a port of their own for a MindServer, so two agent scenes on one machine no longer collide,
   and a scene runs with the view it was given.
 - `fleet.js` runs each job from the round's own copy of the code. The scenes that start the whole bot
