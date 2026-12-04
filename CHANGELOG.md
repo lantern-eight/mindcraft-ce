@@ -30,6 +30,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   hand, and on a long climb, where the route search is still running, the pathfinder drops the route at every
   block dug. A bot climbing out of a deep cave dug up into a flooded pocket near the surface, let it run down
   its staircase, and spent the rest of its time in the water; it now plugs the hole and digs round.
+- On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
+  list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
+  snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as
+  they go round stone the bot has no pickaxe for.
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 

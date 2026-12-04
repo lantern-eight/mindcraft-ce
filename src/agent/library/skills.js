@@ -1176,6 +1176,7 @@ export async function searchPath(bot, movements, goal, timeoutMs) {
 // another block the tool can't harvest still stops the walk, however quickly it would break, since digging it
 // wastes it (diamond ore with a gold pickaxe breaks in about a second and drops nothing).
 const SNOW = new Set(['snow', 'snow_block', 'powder_snow']);
+const isSnow = block => SNOW.has(mc.javaNameOf(block.name)); // the list is in Java's names (edition seam)
 
 /**
  * Would goToPosition stop a walk that digs this block with the best tool the bot has: one it can't harvest, and
@@ -1183,7 +1184,7 @@ const SNOW = new Set(['snow', 'snow_block', 'powder_snow']);
  * of planning through it and being stopped at the first block, again on every try.
  */
 function walkStopsAt(bot, block) {
-    if (!block?.type || typeof block.canHarvest !== 'function' || SNOW.has(block.name)) return false;
+    if (!block?.type || typeof block.canHarvest !== 'function' || isSnow(block)) return false;
     const tool = bot.pathfinder?.bestHarvestTool?.(block) ?? null;
     return !block.canHarvest(tool ? tool.type : null);
 }
@@ -1347,7 +1348,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         if (bot.targetDigBlock) {
             const targetBlock = bot.targetDigBlock;
             const itemId = bot.heldItem ? bot.heldItem.type : null;
-            if (!targetBlock.canHarvest(itemId) && !SNOW.has(targetBlock.name)) {
+            if (!targetBlock.canHarvest(itemId) && !isSnow(targetBlock)) {
                 log(bot, `Pathfinding stopped: Cannot break ${targetBlock.name} with current tools.`);
                 bot.pathfinder.stop();
                 bot.stopDigging();
