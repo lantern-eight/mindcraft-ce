@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.40.0-bedrock.1.42.0] - 2026-12-04
+
+Whole live suites spread over the fleet: `fleet.js --suite=java,bedrock` runs every live script of both editions,
+both views, each in the next free slot of any machine, with the code and libraries of the round taken to each,
+and its results and logs brought back. A release check that took hours one script after another takes about as
+long as its longest script, and it runs on a single computer too. `java_all.js` and `bedrock_all.js` go. Test
+tools only; the bot itself is unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
 ### Added
 
 - `tests/live/fleet.js --suite=java,bedrock` runs whole live suites across the fleet's machines: every script,
@@ -2124,7 +2132,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...HEAD
+[1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0
 [1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
 [1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
 [1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
