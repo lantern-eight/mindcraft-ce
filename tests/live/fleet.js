@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
-// Runs the routing head-to-head across several machines at once, and gathers the results into one table.
-// No model calls, free to run.
+// Runs the routing head-to-head and the live scenes across several machines at once, and gathers the results
+// into one table. No model calls, free to run.
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
 //        [--kit=dirt] [--view=all] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:bedrock_legs:2 ...] [--scene-minutes=40]
+//        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names]
+//
+// --suite= runs whole suites, as java_all.js and bedrock_all.js do on one machine, but spread over the fleet:
+// every script of each suite named (tests/live/live_suites.js) is a scene job of its own, once with each view
+// in --views= (both if left out). The round exits 1 if any scene failed.
 //
 // --maps draws the round's pictures when it ends (tests/live/route_map.js, which says what each is), in
 // server_data/route-maps/<name>/; with kinds after it, only those. Off by default: a round is measured the
@@ -25,7 +30,11 @@
 // whose world it builds on and tears down (the slot's reset command, when it has one, puts that world back and
 // starts the server first; the routes reset it before each trip too, so a scene leaves nothing they see). The arguments after the third
 // colon are passed on, split at spaces. What comes back is the script's own JSON lines: each step's and its
-// summary. Scenes are handed out before the routes, since they are short and usually what is being waited on.
+// summary. A scene passed when it exited 0 and its summary doesn't say failed (the scripts end in different
+// ways). Each runs with the view --view= names (narrow if left out), and a Java one is given the port after
+// the slot's for a MindServer too. Scenes are handed out before the routes, since they are short and usually
+// what is being waited on, the longest first: the middle of a scene's runs in the rounds kept in server_data/,
+// or its typical length (live_suites.js) before it has any.
 //
 // The machines are in a JSON file kept out of the repository (fleet.json is in .gitignore), since it names
 // them; tests/live/fleet.example.json shows the shape. Each machine is reached over ssh, or is this one
@@ -41,7 +50,10 @@
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
 // is busy while a head-to-head run on its ports is going on its machine (asked of the machine itself, so a
 // round started by an older copy of this script counts too), or while another round on this machine holds
-// its lock in server_data/fleet-locks/. A slot that is busy is asked again every 20 s, so a round starts on
+// its lock in server_data/fleet-locks/. A machine can also have a limit on its runs at once (`maxRuns` in
+// fleet.json), counted over both editions and every round, so it has more slots than it runs at once and they
+// take whatever work is waiting; and --scene-cap= keeps the scenes on any one machine to that many, for timed
+// scenes a crowded machine can fail. A slot that is busy is asked again every 20 s, so a round starts on
 // the slots that are free and takes on the others as the round before lets them go. The longest routes are
 // handed out first, so that the short ones fill in at the end instead of leaving machines idle while one
 // long run finishes.
@@ -52,9 +64,11 @@
 // is fetched back as each run ends and added to server_data/fleet-<name>.json here, with which machine and
 // slot ran it. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
+import { VIEWS } from './live_suites.js';
+import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, pickJob } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -90,13 +104,20 @@ if (option('table', null)) {
 }
 const jobs = [];
 const routeJobs = option('jobs', '');
+// A --scene= job runs with the view --view= names (narrow if left out), as the routes do.
+const sceneView = option('view', 'narrow') === 'all' ? 'all' : 'narrow';
 for (const spec of process.argv.filter(a => a.startsWith('--scene=')).map(a => a.slice('--scene='.length))) {
     const [edition, script, runs = '1', ...rest] = spec.split(':');
     if (!SCRIPTS[edition]) throw new Error(`${spec}: the edition is java or bedrock`);
     if (!existsSync(`tests/live/${script}.js`)) throw new Error(`${spec}: no tests/live/${script}.js`);
     const args = rest.join(':').split(' ').filter(Boolean);
     const label = [script, ...args].join(' ');
-    for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, scene: script, args, label, run });
+    for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, scene: script, args, label, view: sceneView, run });
+}
+// --suite=java,bedrock: every script of those suites, once with each of --views= (both if left out).
+if (option('suite', null)) {
+    const views = option('views', VIEWS.join(',')).split(',').filter(Boolean);
+    jobs.push(...suiteJobs(option('suite').split(',').filter(Boolean), views));
 }
 for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
     const [edition, route, runs = '1'] = spec.split(':');
@@ -105,12 +126,23 @@ for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
     if (ROUTES.find(r => r.name === route).editions?.includes(edition) === false) throw new Error(`${spec}: the route ${route} is only for ${ROUTES.find(r => r.name === route).editions.join(', ')}`);
     for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, route, run });
 }
-if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), or --scene=');
-// Longest first: a route's time limit is how long its runs can take. Short runs handed out last fill the
-// slots the long ones free, instead of a long run started last keeping the round going alone.
-const longest = job => (job.scene ? Infinity : deadlineFor(ROUTES.find(r => r.name === job.route)));
-const jobName = job => (job.scene ? job.label : job.route);
-jobs.sort((a, b) => longest(b) - longest(a));
+if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --scene= or --suite=');
+// Scenes first, then routes, the longest of each first (fleet_plan.js says why). A scene's length is the middle
+// of its runs in the rounds kept in server_data/ (its typical length before it has any); a route's is its time
+// limit, how long its runs can take.
+const history = sceneHistory(readdirSync('server_data', { withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith('.json'))
+    .map(entry => { try { return JSON.parse(readFileSync(path.join('server_data', entry.name), 'utf8')); } catch { return {}; } }));
+const ordered = orderJobs(jobs, {
+    sceneMinutes: job => expectedMinutes(job, history),
+    routeMinutes: job => deadlineFor(ROUTES.find(r => r.name === job.route)),
+});
+ordered.forEach((job, index) => { job.id = index + 1; });
+const jobName = job => (job.scene ? `${job.label} (${job.view})` : job.route);
+// --scene-cap=N: at most N scenes at once on any one machine, routes besides. Some scenes are timed (a reflex
+// fires within so long), and a machine busy with other runs can make them fail when nothing is wrong.
+const sceneCap = option('scene-cap', null) === null ? Infinity : Number(option('scene-cap'));
+if (!(sceneCap > 0)) throw new Error('--scene-cap= takes a number of scenes, 1 or more');
 
 // The slots: each machine's runs for each edition, and what each needs set.
 const slots = [];
@@ -190,8 +222,10 @@ async function sync(machine, dir) {
 }
 
 /**
- * Which of a machine's slots a head-to-head run is using now, whoever started it: the map ports in the
- * running scripts' arguments (each slot has its own). Asked again at most every 10 s for each machine.
+ * Which of a machine's slots a run is using now, whoever started it, and whether each is a scene or a route:
+ * the map ports in the running scripts' arguments (each slot has its own). Asked again at most every 10 s for
+ * each machine.
+ * @returns {Promise<Map<number, 'scene'|'route'>>}
  */
 const busyCache = new Map();
 async function busyPorts(machine) {
@@ -199,11 +233,25 @@ async function busyPorts(machine) {
     if (cached && Date.now() - cached.at < 10000) return cached.ports;
     // A scene job carries the slot's number as --fleet-slot=, since a scene script has no map port.
     const { out } = await onMachine(machine, "ps -eo args | grep -E 'routing_head_to_head\\.js|--fleet-slot=' | grep -v grep || true");
-    const ports = new Set([...out.matchAll(/--(?:map-port|fleet-slot)=(\d+)/g)].map(m => Number(m[1])));
+    const ports = new Map();
+    for (const line of out.split('\n')) {
+        const scene = /--fleet-slot=(\d+)/.exec(line), route = /--map-port=(\d+)/.exec(line);
+        if (scene) ports.set(Number(scene[1]), 'scene');
+        else if (route) ports.set(Number(route[1]), 'route');
+    }
     busyCache.set(machine.name, { at: Date.now(), ports });
     return ports;
 }
 const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
+
+// The runs this round has handed out on each machine and not yet seen end, by slot port: a run just started may
+// not show on its machine yet, and the machine's limits must count it from the moment it is taken.
+const active = new Map();
+const activeOn = machine => { if (!active.has(machine.name)) active.set(machine.name, new Map()); return active.get(machine.name); };
+/** Everything running on a machine now: what it reports, and what this round has just handed it. */
+async function runsOn(machine) {
+    return new Map([...await busyPorts(machine), ...activeOn(machine)]);
+}
 
 // A lock for each slot on this machine, so that two rounds started from here never start runs in the same
 // slot at the same moment, before either run shows on the machine. A lock whose round has ended is taken over.
@@ -228,8 +276,10 @@ const unlock = slot => rmSync(lockOf(slot), { recursive: true, force: true });
 /** One scene job in one slot: the script whole, then its JSON lines fetched. */
 async function runScene(job, slot) {
     const { machine, edition, n, side } = slot;
-    const tag = `${name}-${edition}-${job.scene}-${job.run}`;
-    const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`] : [];
+    const tag = `${name}-${edition}-${job.scene}-${job.view}-${job.id}`;
+    // Java: the slot's server port, and the next one for the MindServer of a script that starts one (two such
+    // scripts on one machine would otherwise both take its default port).
+    const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--mind-port=${30000 + 10 * n + 1}`] : [];
     const args = [...job.args, ...portArgs, `--fleet-slot=${mapPort(slot)}`];
     const file = `tests/live/${job.scene}.js`;
     const script = [
@@ -237,6 +287,7 @@ async function runScene(job, slot) {
         `cd ${quote(side.dir)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
+        `export MC_TEST_VIEW=${quote(job.view)}`,
         'mkdir -p server_data/fleet-logs',
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
         // rounds it may be stopped, and a fresh world leaves nothing from the last run for the scene to meet.
@@ -245,24 +296,22 @@ async function runScene(job, slot) {
         'code=$?',
         'echo "exit $code"',
         `grep '^{' server_data/fleet-logs/${tag}.log | tail -100`,
+        // The end of the log too when it failed, for a failure that printed no result of its own.
+        `[ $code -eq 0 ] || tail -4 server_data/fleet-logs/${tag}.log | sed 's/^/[tail] /'`,
         'exit $code',
     ].join('\n');
     const started = Date.now();
     const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', 40)) * 60000);
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (code === 255 && Date.now() - started < 60000 && !out.includes('exit ')) {
-        say(`${machine.name}/${edition}${n} ${job.label} run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
+        say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
         return null;
     }
     const lines = out.split('\n').filter(line => line.startsWith('{')).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
-    // The summary is the last line with a count of steps; the lines before it with a name are the steps.
-    const summary = [...lines].reverse().find(line => 'steps' in line || 'passedSteps' in line) ?? null;
-    const steps = lines.filter(line => line.name && line.status);
-    const passed = code === 0 && summary?.status === 'passed';
-    const failedSteps = steps.filter(step => step.status === 'failed').map(step => `${step.name}: ${String(step.error ?? '').slice(0, 120)}`);
-    const why = passed ? '' : failedSteps.length ? failedSteps.join('; ') : (summary?.error ?? `exit ${code ?? 'none, given up'}`);
-    say(`${machine.name}/${edition}${n} ${job.label} run ${job.run}: ${passed ? 'passed' : `FAILED ${why.slice(0, 300)}`} (${minutes} min; log server_data/fleet-logs/${tag}.log there)`);
-    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, run: job.run, machine: machine.name, slot: n, passed, minutes: Number(minutes), summary, steps, log: `server_data/fleet-logs/${tag}.log` }];
+    const tail = out.split('\n').filter(line => line.startsWith('[tail] ')).map(line => line.slice(7));
+    const { passed, summary, steps, why } = readScene(code, lines, tail);
+    say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: ${passed ? 'passed' : `FAILED ${why.slice(0, 300)}`} (${minutes} min; log server_data/fleet-logs/${tag}.log there)`);
+    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, run: job.run, machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log: `server_data/fleet-logs/${tag}.log` }];
 }
 
 /** One run in one slot: the script, there and back, then its JSON fetched. */
@@ -309,7 +358,8 @@ async function run(job, slot) {
 }
 
 if (flag('dry-run')) {
-    say(`${jobs.length} runs over ${slots.length} slots, in this order: ${jobs.map(job => `${job.edition}:${jobName(job)}`).join(' ')}`);
+    say(`${jobs.length} runs over ${slots.length} slots, in this order: ${ordered.map(job => `${job.edition}:${jobName(job)}`).join(' ')}`);
+    for (const machine of machines.filter(machine => machine.maxRuns)) say(`  ${machine.name} runs at most ${machine.maxRuns} at once`);
     for (const slot of slots) {
         const busy = (await busyPorts(slot.machine)).has(mapPort(slot));
         say(`  ${slot.machine.name} ${slot.edition} ${slot.n} in ${slot.side.dir}${busy ? ' (busy with another round)' : ''}`);
@@ -333,9 +383,9 @@ mkdirSync('server_data', { recursive: true });
 const out = path.resolve(`server_data/${name}.json`);
 const results = [];
 const lastStart = new Map();
-const queue = [...jobs];
+const queue = [...ordered];
 const save = () => writeFileSync(out, JSON.stringify({
-    name, contender, jobs: routeJobs, scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}`))],
+    name, contender, jobs: routeJobs, scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
     trips: results.filter(trip => trip.kind !== 'scene'), sceneRuns: results.filter(trip => trip.kind === 'scene'),
 }, null, 1));
 say(`${jobs.length} runs over ${slots.length} slots; results in ${out}`);
@@ -345,14 +395,17 @@ const waiting = new Set();
 async function work(slot) {
     for (;;) {
         if (!queue.some(job => job.edition === slot.edition)) return;
-        // Free: no other round from here holds it, and nothing runs on its ports on its machine.
+        // Free: no other round from here holds it, nothing runs on its ports on its machine, and the machine is
+        // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
         if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
-        if ((await busyPorts(slot.machine)).has(mapPort(slot))) { unlock(slot); waiting.add(slot); await sleep(20000); continue; }
+        const inUse = await runsOn(slot.machine);
+        const index = inUse.has(mapPort(slot)) ? -1 : pickJob(queue, slot.edition, { inUse, maxRuns: slot.machine.maxRuns ?? Infinity, sceneCap });
+        if (index < 0) { unlock(slot); waiting.add(slot); await sleep(20000); continue; }
         if (waiting.delete(slot)) say(`${slot.machine.name}/${slot.edition}${slot.n} is free now`);
+        // Taken and counted on its machine at once, before anything else can ask whether the machine has room.
+        const [job] = queue.splice(index, 1);
+        activeOn(slot.machine).set(mapPort(slot), job.scene ? 'scene' : 'route');
         try {
-            const index = queue.findIndex(job => job.edition === slot.edition);
-            if (index < 0) return;
-            const [job] = queue.splice(index, 1);
             const stagger = (slot.machine.stagger ?? (slot.edition === 'java' ? 30 : 10)) * 1000;
             for (;;) {
                 const wait = (lastStart.get(slot.machine.name) ?? 0) + stagger - Date.now();
@@ -371,6 +424,8 @@ async function work(slot) {
             results.push(...trips);
             save();
         } finally {
+            activeOn(slot.machine).delete(mapPort(slot));
+            busyCache.delete(slot.machine.name); // the run has ended there: don't count it from an older answer
             unlock(slot);
         }
     }
@@ -383,20 +438,24 @@ await Promise.all(slots.map(work));
 printTable(results);
 console.log(`\nAll trips: ${out}`);
 if (mapKinds !== null && results.some(trip => trip.kind !== 'scene')) drawMaps([out]);
-process.exit(0);
+// A round with a failed scene exits 1, as java_all.js and bedrock_all.js do; routes are measured, not passed.
+process.exit(results.some(trip => trip.kind === 'scene' && !trip.passed) ? 1 : 0);
 
 // The table: each edition's routes, there and back, then what went wrong.
 function printTable(results) {
     for (const edition of Object.keys(SCRIPTS)) {
         const scenes = results.filter(r => r.kind === 'scene' && r.edition === edition);
         if (scenes.length) {
-            console.log(`\n${edition} scenes`);
-            for (const label of new Set(scenes.map(r => r.label))) {
-                const group = scenes.filter(r => r.label === label);
-                console.log(`  ${label.padEnd(40)} passed ${group.filter(r => r.passed).length}/${group.length}`);
+            console.log(`\n${edition} scenes: ${scenes.filter(r => r.passed).length} of ${scenes.length} runs passed`);
+            const key = r => `${r.label}\n${r.view ?? 'narrow'}`;
+            for (const group of Map.groupBy(scenes, key).values()) {
+                const minutes = group.map(r => r.minutes).sort((a, b) => a - b)[Math.floor(group.length / 2)];
+                console.log(`  ${group[0].label.padEnd(40)} ${(group[0].view ?? 'narrow').padEnd(6)} passed ${group.filter(r => r.passed).length}/${group.length}  ${String(minutes).padStart(5)} min`);
                 const failures = {};
                 for (const r of group) for (const step of r.steps.filter(s => s.status === 'failed')) failures[step.name] = (failures[step.name] ?? 0) + 1;
                 for (const [step, count] of Object.entries(failures)) console.log(`    failed ${count}x: ${step}`);
+                // A run that failed with no step failing (it stopped, or ended without a result): its reason.
+                for (const r of group.filter(r => !r.passed && !r.steps.some(s => s.status === 'failed'))) console.log(`    failed on ${r.machine}: ${String(r.why ?? '').slice(0, 160)}`);
             }
         }
         const trips = results.filter(trip => trip.edition === edition && trip.kind !== 'scene');

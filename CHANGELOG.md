@@ -9,6 +9,23 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- `tests/live/fleet.js --suite=java,bedrock` runs whole live suites across the fleet's machines: every script,
+  once with each view (`--views=`), is a job of its own for the next free slot, so a suite takes about as long as
+  its longest script instead of hours one after another. The longest go out first, by their times in earlier
+  rounds. A round with a failed scene exits 1.
+- A machine in `fleet.json` can cap its runs at once over both editions and every round (`maxRuns`), so it can
+  have slots for both and run whatever is waiting without being overloaded; `--scene-cap=` caps the scenes on
+  each machine, for timed scenes a crowded machine can fail.
+
+### Fixed
+
+- `fleet.js` reported scenes that end without a count of steps (mining, smelting, villager, agent, narration,
+  storage with an agent) as failed when they passed: a scene now passes on its exit code, as in `java_all.js`.
+  Java scenes get a port of their own for a MindServer, so two agent scenes on one machine no longer collide,
+  and a scene runs with the view it was given.
+
 ## [1.39.0-bedrock.1.41.0] - 2026-12-04
 
 Throwaway servers for the Bedrock live scripts: each starts a fresh flat world of its own in Docker and removes it

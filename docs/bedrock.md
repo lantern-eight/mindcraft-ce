@@ -157,6 +157,7 @@ So they need Docker, and nothing to set. They make no model calls, and print one
 
 ```bash
 node tests/live/bedrock_all.js                         # all sixteen below, one after another
+node tests/live/fleet.js --suite=bedrock               # the same, both views, spread over several machines
 node tests/live/bedrock_smoke.js                       # the layer under the skills
 node tests/live/bedrock_skills.js                      # every skill, a scene each
 node tests/live/bedrock_skills.js --only=craftRecipe,goToBed   # only the scenes whose names start so
