@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.37.0-bedrock.1.39.0] - 2026-12-04
+
+Fair play's walking, for both editions: routes weigh what a player weighs (a drop, the dark, powder snow, magma,
+water and ice over it), plan a good deal faster, and take a long trip a stretch at a time, measured against
+Mindcraft-CE's own travel. Many ways a bot got stuck, fell, drowned or paced underground are fixed. Built on the
+same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
 ### Changed
 
 - With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
@@ -2028,7 +2035,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...HEAD
+[1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
 [1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
 [1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
 [1.34.0-bedrock.1.36.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.33.0-bedrock.1.35.0...v1.34.0-bedrock.1.36.0
