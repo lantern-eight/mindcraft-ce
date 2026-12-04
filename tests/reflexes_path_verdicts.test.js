@@ -12,7 +12,13 @@ import { keepPathVerdicts } from '../src/agent/library/path_verdicts.js';
 const registry = minecraftData(GAME_VERSION);
 function makeBot() {
     const bot = { registry, entity: { position: new Vec3(0, 64, 0) }, searches: 0, answer: 'success' };
-    bot.pathfinder = { getPathTo: async () => { bot.searches++; return { status: bot.answer }; } };
+    // The pathfinder's search, as one ask (getPathTo) and as the slices it is made of (getPathFromTo): one slice
+    // here, with the answer the test sets.
+    const search = () => { bot.searches++; return { status: bot.answer }; };
+    bot.pathfinder = {
+        getPathTo: async () => search(),
+        getPathFromTo: function* () { yield { result: search() }; },
+    };
     return bot;
 }
 const zombie = (x = 5) => ({ id: 9, name: 'zombie', position: new Vec3(x, 64, 0) });

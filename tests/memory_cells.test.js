@@ -55,12 +55,13 @@ test('open air is only recorded where a block was remembered', () => {
 
 test('seenOpen: open space is what was seen empty, and what lies over it with nothing known between', () => {
     const cells = createCells();
-    cells.write(0, 60, 0, 'stone');   // ground the bot looked down on...
-    cells.sawEmpty(0, 61, 0);         // ...through the air just above it
+    cells.write(0, 60, 0, 'stone');   // ground the bot looked down on, from an eye in cell 80...
+    cells.sawEmpty(0, 61, 0, 80);     // ...through the air just above it
     assert.equal(cells.seenOpen(0, 61, 0), true, 'the cell it saw empty');
     assert.equal(cells.seenOpen(0, 70, 0), false, 'a cell over it is not asked about unless a depth is given');
     assert.equal(cells.seenOpen(0, 70, 0, 24), true, 'the air over ground it looked down on');
-    assert.equal(cells.seenOpen(0, 90, 0, 24), false, 'but only so far up');
+    assert.equal(cells.seenOpen(0, 80, 0, 24), true, 'up to its eye');
+    assert.equal(cells.seenOpen(0, 81, 0, 24), false, 'and no higher: it never looked through that');
     assert.equal(cells.seenOpen(0, 60, 0, 24), false, 'the ground itself is a block');
     assert.equal(cells.seenOpen(0, 59, 0, 24), false, 'and under it nothing is known');
 
@@ -76,8 +77,59 @@ test('seenOpen: open space is what was seen empty, and what lies over it with no
     assert.equal(cells.seenOpen(8, 61, 8, 24), false, 'a block with nothing seen over it says nothing about the air');
 
     // It works across cube edges, downwards through cubes nothing is remembered in.
-    cells.sawEmpty(-3, 3, -3);
+    cells.sawEmpty(-3, 3, -3, 25);
     assert.equal(cells.seenOpen(-3, 20, -3, 24), true);
+});
+
+test('seenOpen: in a tunnel, the floor seen at eye level says nothing of the rock over the tunnel', () => {
+    const cells = createCells();
+    // The bot stands in a tunnel two high with its feet in cell 71, its eye in cell 72, and looks along
+    // the floor: it sees the top of the floor ahead, and the side of the rock at the end.
+    cells.write(5, 70, 0, 'stone');
+    cells.sawEmpty(5, 71, 0, 72);
+    cells.write(6, 72, 0, 'stone');
+    cells.sawEmpty(5, 72, 0);          // the side of that rock, seen across
+    assert.equal(cells.seenOpen(5, 72, 0, 24), true, 'the tunnel itself is open');
+    assert.equal(cells.seenOpen(5, 73, 0, 24), false, 'the cell over the tunnel was never looked through');
+    // A cell seen empty only across, with no eye height, opens nothing over it either.
+    cells.sawEmpty(9, 71, 0);
+    assert.equal(cells.seenOpen(9, 72, 0, 24), false);
+    // Looked at again from higher up, from the top of a shaft, the same floor opens the air up to that eye.
+    cells.sawEmpty(5, 71, 0, 76);
+    assert.equal(cells.seenOpen(5, 73, 0, 24), false, 'the tunnel cell seen across still ends it');
+});
+
+test('seenOpen: a roof seen from below opens the air under it, down to the eye', () => {
+    const cells = createCells();
+    // A cavern: the bot stands with its eye in cell 10 and looks up at the underside of the roof at 30.
+    cells.write(4, 30, 4, 'stone');
+    cells.sawEmpty(4, 29, 4, 10);
+    assert.equal(cells.seenOpen(4, 20, 4, 24), true, 'the air it looked up through');
+    assert.equal(cells.seenOpen(4, 10, 4, 24), true, 'down to its eye');
+    assert.equal(cells.seenOpen(4, 9, 4, 24), false, 'and no lower');
+    assert.equal(cells.seenOpen(4, 31, 4, 24), false, 'over the roof nothing is known');
+    // In a tunnel the roof is seen from the eye just under it: nothing below the tunnel is opened by it.
+    cells.write(6, 73, 0, 'stone');
+    cells.sawEmpty(6, 72, 0, 72);
+    assert.equal(cells.seenOpen(6, 71, 0, 24), false);
+});
+
+test('seenOpen: the eye height a floor was seen from is saved and loaded with it', () => {
+    const storage = memoryStorage();
+    const cells = createCells({ storage });
+    cells.write(0, 60, 0, 'stone');
+    cells.sawEmpty(0, 61, 0, 70);
+    cells.save();
+    cells.write(0, 90, 0, 'stone');
+    cells.sawEmpty(0, 89, 0, 75);
+    cells.save();
+    const loaded = createCells({ storage });
+    assert.equal(loaded.seenOpen(0, 80, 0, 24), true, 'the air under a roof seen from below is kept too');
+    assert.equal(loaded.seenOpen(0, 70, 0, 24), true);
+    assert.equal(loaded.seenOpen(0, 71, 0, 24), false);
+    // A block that turns up on the floor ends the open air there.
+    loaded.write(0, 61, 0, 'dirt');
+    assert.equal(loaded.seenOpen(0, 65, 0, 24), false);
 });
 
 test('C2: the summary of a cube matches its cells: counts, boxes and an example', () => {

@@ -131,16 +131,18 @@ const solid = block => Boolean(block) && !OPEN.has(block.name) && block.bounding
 
 /**
  * Under open sky, the bot may still stand at the bottom of a pit: the shaft it dug its way up, say, with
- * its head just level with the ground. That is when all four sides are solid at head height. Then the way
- * out is to rise until one side is open: the feet height above the lowest of the four walls. Returns that
- * height, or null when the bot isn't walled in.
+ * its head just level with the ground. That is when the sides are solid at head height: all four, or three
+ * with the fourth open where the staircase it dug its way up by comes in (a climb out digs a staircase, as
+ * a route never digs straight up, and its top step is open on that one side). Then the way out is to rise
+ * until a wall is open: the feet height above the lowest of the walls. Returns that height, or null when
+ * the bot isn't walled in.
  */
 function pitExit(bot) {
     const feet = cellOf(bot.entity.position);
-    let exit = Infinity;
+    let exit = Infinity, open = 0;
     for (const [dx, dz] of SIDEWAYS) {
         let y = feet.y + 1;
-        if (!solid(knownBlockAt(bot, new Vec3(feet.x + dx, y, feet.z + dz)))) return null;
+        if (!solid(knownBlockAt(bot, new Vec3(feet.x + dx, y, feet.z + dz)))) { if (++open > 1) return null; continue; }
         while (solid(knownBlockAt(bot, new Vec3(feet.x + dx, y, feet.z + dz)))) y++;
         exit = Math.min(exit, y);
     }
@@ -184,18 +186,21 @@ async function lookUp(bot) {
 
 /**
  * A bot standing in a hole one block deep, walled in at its feet but not at its head, can step up and out.
- * Returns the cell to step up to, on ground the bot knows of with room to stand, or null when it isn't in
- * such a hole or knows of no way out.
+ * So can one on the top step of a staircase it dug up out of the ground: walled in on three sides, with the
+ * step it came up by open on the fourth, its head just over the ground. A climb out digs such a staircase
+ * (a route never digs straight up), and taken for the surface the bot stood there, a block down in the
+ * ground. Returns the cell to step up to, on ground the bot knows of with room to stand, or null when it
+ * isn't so walled in (open on two sides or more) or knows of no way out.
  */
 function stepOut(bot) {
     const feet = cellOf(bot.entity.position);
     const sides = SIDEWAYS.map(([dx, dz]) => new Vec3(feet.x + dx, feet.y, feet.z + dz));
-    if (!sides.every(side => solid(knownBlockAt(bot, side)))) return null;
+    if (sides.filter(side => solid(knownBlockAt(bot, side))).length < 3) return null;
     const room = side => [1, 2].every(up => {
         const block = knownBlockAt(bot, side.offset(0, up, 0));
         return block && !solid(block) && block.boundingBox === 'empty';
     });
-    const way = sides.find(room);
+    const way = sides.find(side => solid(knownBlockAt(bot, side)) && room(side));
     return way ? way.offset(0, 1, 0) : null;
 }
 

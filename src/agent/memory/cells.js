@@ -73,7 +73,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
     function newCube(cx, cy, cz) {
         // `cells` stays null until a block is written. A cube of open air that the bot has looked
         // through is worth remembering ("I looked here and it was empty") but not worth 4 KB.
-        return { cx, cy, cz, cells: null, names: [], nameIndex: new Map(), looked: 0, from: [], own: null, summary: null };
+        return { cx, cy, cz, cells: null, names: [], nameIndex: new Map(), looked: 0, from: [], own: null, openTo: null, openFrom: null, summary: null };
     }
 
     function getRegion(key, create) {
@@ -199,6 +199,8 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
                 at: [cube.cx, cube.cy, cube.cz], names: cube.names, looked: cube.looked, from: cube.from,
                 ...(cube.cells ? {} : { hollow: true }),
                 ...(cube.own?.size ? { own: [...cube.own] } : {}),
+                ...(cube.openTo?.size ? { openTo: [...cube.openTo] } : {}),
+                ...(cube.openFrom?.size ? { openFrom: [...cube.openFrom] } : {}),
             })),
         };
         const head = Buffer.from(JSON.stringify(header));
@@ -222,6 +224,8 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
             cube.looked = saved.looked ?? 0;
             cube.from = saved.from ?? [];
             if (saved.own) cube.own = new Map(saved.own);
+            if (saved.openTo) cube.openTo = new Map(saved.openTo);
+            if (saved.openFrom) cube.openFrom = new Map(saved.openFrom);
             if (!saved.hollow) {
                 if (offset + VOLUME > raw.length) throw new Error('file is cut short');
                 cube.cells = new Uint8Array(raw.subarray(offset, offset + VOLUME)); // a copy, so the big buffer can go
@@ -270,6 +274,24 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
         if (lastCube?.region === oldest) lastCube = null;
     }
 
+    /**
+     * seenOpen's walk from a cell, down (`step` -1) to ground seen from above or up (`step` 1) to a roof
+     * seen from below: open when the first remembered cell is empty and was looked through as far as this one.
+     */
+    function openFrom(x, y, z, depth, step) {
+        for (let at = y; Math.abs(at - y) <= depth;) {
+            const cube = getCube(x >> 4, at >> 4, z >> 4, false);
+            // Nothing is remembered anywhere in this cube: on to the next one.
+            if (!cube?.cells) { at = step < 0 ? (at >> 4) * 16 - 1 : (at >> 4) * 16 + 16; continue; }
+            const i = cellIndex(x, at, z);
+            const value = cube.cells[i];
+            if (value === EMPTY) return at === y || (step < 0 ? (cube.openTo?.get(i) ?? -Infinity) >= y : (cube.openFrom?.get(i) ?? Infinity) <= y);
+            if (value !== NEVER) return false;
+            at += step;
+        }
+        return false;
+    }
+
     return {
         /** How many regions are in memory right now. */
         get loadedRegions() { return regions.size; },
@@ -293,6 +315,8 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
             // The old name is read first: making room for a new name can renumber the cube's cells.
             const before = old === NEVER ? null : nameOf(cube, old);
             const value = empty ? EMPTY : valueFor(cube, name);
+            // A block where empty space was: the open air once seen over it no longer starts here.
+            if (!empty) { cube.openTo?.delete(i); cube.openFrom?.delete(i); }
             if (cube.cells[i] !== value) {
                 cube.cells[i] = value;
                 touch(cube);
@@ -309,38 +333,50 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
          * The bot saw this cell empty: it looked straight through it at the block behind. Only a cell
          * never seen before is marked; a remembered block is left for `write` to correct. This is what
          * lets a block that later turns up there be known as new, from whichever side it is seen.
+         *
+         * `eyeAt`, the cell the bot's eye was in, says how far the look went through air not recorded cell
+         * by cell (see `seenOpen`): looking down into this cell at the top of the block under it, the air
+         * over it up to the eye; looking up into it at the underside of a roof, the air under it down to
+         * the eye. Looking across, at the side of a block, it says nothing about the cells over or under.
          */
-        sawEmpty(x, y, z) {
+        sawEmpty(x, y, z, eyeAt = null) {
             const cube = getCube(x >> 4, y >> 4, z >> 4, true);
             cube.cells ??= new Uint8Array(VOLUME);
             const i = cellIndex(x, y, z);
-            if (cube.cells[i] !== NEVER) return;
-            cube.cells[i] = EMPTY;
+            if (cube.cells[i] === NEVER) {
+                cube.cells[i] = EMPTY;
+                cube.region.dirty = true;
+            }
+            if (eyeAt === null || eyeAt === y || cube.cells[i] !== EMPTY) return;
+            if (eyeAt > y) {
+                cube.openTo ??= new Map();
+                if ((cube.openTo.get(i) ?? -Infinity) >= eyeAt) return;
+                cube.openTo.set(i, eyeAt);
+            } else {
+                cube.openFrom ??= new Map();
+                if ((cube.openFrom.get(i) ?? Infinity) <= eyeAt) return;
+                cube.openFrom.set(i, eyeAt);
+            }
             cube.region.dirty = true;
         },
 
         /**
          * Does the bot remember open space at this cell? Either it saw the cell itself empty, or, when a
-         * `depth` is given, it never saw the cell but saw empty space straight below it, within that
-         * many cells, and remembers nothing in between.
+         * `depth` is given, it never saw the cell but looked through it, within that many cells: down
+         * through it at the ground below, or up through it at a roof above, with its eye on the far side
+         * of this cell, and remembers nothing in between.
          *
          * The second part is how air the bot merely looked through is known at all, since that air is
          * not recorded cell by cell. A bot that looked down on lower ground saw the top of that ground,
-         * which marks the cell just above it as empty; everything over that, up to where the bot stood,
-         * was the air it looked through. A block remembered in between ends it: what is over a roof is
-         * not known to be open because the room under the roof was seen.
+         * which marks the cell just above it as empty; everything over that, up to its eye, was the air it
+         * looked through. A bot in a cavern that looked up at the roof saw the air under it, down to its
+         * eye, the same way. Only as far as the eye: a bot in a tunnel sees the floor and the roof at the
+         * height it stands, and the rock over and under the tunnel is no more open for that. A block
+         * remembered in between ends it too: what is over a roof is not known to be open because the room
+         * under the roof was seen.
          */
         seenOpen(x, y, z, depth = 0) {
-            for (let at = y; at >= y - depth;) {
-                const cube = getCube(x >> 4, at >> 4, z >> 4, false);
-                // Nothing is remembered anywhere in this cube: on to the one below.
-                if (!cube?.cells) { at = (at >> 4) * 16 - 1; continue; }
-                const value = cube.cells[cellIndex(x, at, z)];
-                if (value === EMPTY) return true;
-                if (value !== NEVER) return false;
-                at--;
-            }
-            return false;
+            return openFrom(x, y, z, depth, -1) || (depth > 0 && openFrom(x, y, z, depth, 1));
         },
 
         /** Does the bot remember any cell in this cube? */

@@ -10,8 +10,20 @@
 // nothing: an ordinary path that may dig would tunnel round their wall into what they built. goToGoal hands
 // its movements to keepToWay below, which makes them dig nothing after such a verdict.
 //
+// And before goToGoal plans, a bot with fair legs looks at the ground it is about to step on, if it hasn't
+// seen it (fair_legs.js, lookAhead): its first steps must land on ground it has seen. This is done here, after
+// any guide has moved the bot and before the planning, so that it needs no hook of its own in skills.js.
+//
+// And a long walk by a bot with fair legs is made a stretch at a time before goToGoal plans to the goal itself
+// (fairplay/stretches.js): a search for a goal hundreds of blocks off over land the bot has only partly seen
+// doesn't finish in time, and a player crossing country heads for a point on the way instead. Between
+// stretches the guide is asked again, since the bot may have come within reach of a way it knows.
+//
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code,
 // so a setter there would let that code swap the guide.
+
+import { fairLegsOf } from '../fairplay/fair_legs.js';
+import { walkInStretches } from '../fairplay/stretches.js';
 
 let guide = null;
 
@@ -30,8 +42,13 @@ export function setTravelGuide(fn) {
  * @returns {Promise<{noDigging?: boolean}|null>}
  */
 export async function followKnownWay(bot, goal, log) {
-    if (!guide) return null;
-    return (await guide(bot, goal, log)) ?? null;
+    const way = guide ? (await guide(bot, goal, log)) ?? null : null;
+    // Between stretches, the guide is asked again: the bot may have come near a way it knows. Not once the way
+    // turned out to be blocked by someone's build: the guide said so already, and that verdict stands.
+    const between = guide && !way?.noDigging ? async () => { await guide(bot, goal, log); } : null;
+    await walkInStretches(bot, goal, log, { between });
+    await fairLegsOf(bot)?.lookAhead(goal);
+    return way;
 }
 
 /**

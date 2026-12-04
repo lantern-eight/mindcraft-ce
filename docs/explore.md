@@ -71,7 +71,8 @@ You remember sand 180 blocks west, at -40, 63, 2. Go there, or explore another w
 - **Underground, it follows the open air it has seen.** Under a roof (something solid over its head that
   isn't leaves), a level line runs into rock the bot has never seen. A stretch there ends at the farthest
   spot towards its heading where the bot has seen room to stand, as a person in a cave follows the passage
-  they can see, however short. It never goes back to a spot it has stood on during the walk, so it doesn't
+  they can see, however short: every block along that way is looked at, so the mouth of a side passage seen
+  only a few blocks in round a corner counts. It never goes back to a spot it has stood on during the walk, so it doesn't
   step back and forth round a bend. A way it can see no room along is shut from that spot only: a few steps
   on, round a corner, it may open up. This needs world memory; without it, a stretch underground is a level
   line as on the surface.

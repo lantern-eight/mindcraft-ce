@@ -12,6 +12,22 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.37.0-bedrock.1.39.0] - 2026-12-04
+
+Released with `main`'s 1.37.0-bedrock.1.39.0, which it brings to `bedrock`: these are the pins that came with it.
+
+### Changed
+
+- The pinned pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `de251fc`) has the fixes
+  `main`'s pathfinder pin brings for Java, made again on the Bedrock branch: a bot that digs up into water or
+  under ice climbs out over the edge of the hole, a block that falls back into a cell the walk dug is dug again,
+  a dug block is planned for again while the search still runs, and a bot that has placed a block from the
+  edge of its cell stops backing up to it. Mindcraft-CE's pathfinder patch is redone for its line numbers.
+- The pinned Bedrock adapter (`lantern-eight/mineflayer` `bedrock-combined`, now at `794f616`) sends one input
+  for each tick and plays its ticks on from a correction, so a jumping bot and the server agree where it is;
+  answers the server's search for a spawn point with ready, so a bot that died twice in a row can respawn; and
+  takes a dig for done when its block turns into water, as ice over water does.
+
 ## [1.21.0-bedrock.1.23.0] - 2026-11-26
 
 Released with `main`'s 1.21.0-bedrock.1.23.0, which it brings to `bedrock`: this is the pin that came with it.
@@ -50,5 +66,5 @@ above this one.
   ([Pix3lPirat3/mineflayer#17](https://github.com/Pix3lPirat3/mineflayer/pull/17)). The bot already let go of its
   keys that way since 1.9.0-bedrock.1.10.0, so nothing changes for a player.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.21.0-bedrock.1.23.0...bedrock
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...bedrock
 [1.9.0-bedrock.1.10.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.9.0-bedrock.1.10.1...v1.9.0-bedrock.1.10.2
