@@ -26,6 +26,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `--libs-bedrock=`), installed on a machine the first time a round asks for that set and kept for a week after
   its last use. Every machine runs the same libraries, a pin is tried by changing the package files and starting
   a round, and rounds on different pins can overlap. The round's file records each set and its pins.
+- A fleet round's results and every run's whole log are kept on the machine that started it, in
+  `server_data/fleet-rounds/<name>/`, and the logs are removed from the machines that ran them. Rounds and route
+  maps older than 30 days are cleared away when a round starts, or with `--prune`; `--keep` keeps a round longer.
+  Logs whose connection dropped, and worlds left by killed trips, are cleared from the machines after a while.
 
 ### Fixed
 

@@ -5,7 +5,8 @@
 //        [--kit=dirt] [--view=all] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:bedrock_legs:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
-//        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names]
+//        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
+//   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
 //
 // --suite= runs whole suites, as java_all.js and bedrock_all.js do on one machine, but spread over the fleet:
 // every script of each suite named (tests/live/live_suites.js) is a scene job of its own, once with each view
@@ -69,11 +70,17 @@
 // long run finishes.
 //
 // Starts on one machine are spaced out (`stagger`, seconds): a Java server starting takes a lot of CPU for a
-// while, and two starting together on a slower machine ran past the script's wait for them. Each run's log
-// and JSON stay on its machine, in server_data/fleet-logs/ under its `dir` (git ignores server_data); the JSON
-// is fetched back as each run ends and added to server_data/fleet-<name>.json here, with which machine and
-// slot ran it. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
+// while, and two starting together on a slower machine ran past the script's wait for them. A round's results
+// are kept here, in a folder of its own (git ignores server_data): server_data/fleet-rounds/<name>/<name>.json
+// holds every run's result with which machine and slot ran it, and logs/ each run's whole log, brought back as
+// the run ends and then removed from its machine. So a machine keeps nothing of a run; what it keeps are caches
+// (the server jar, the Docker image, the seeded land, the library sets). A round's folder is removed 30 days
+// after the round, by the next round to start here (or --prune), unless it holds a file named `keep` (--keep
+// makes one); route maps (server_data/route-maps/) go after 30 days the same way. On the machines, a log that
+// never came back (its connection dropped) goes after a week, and a trip's world left by a killed run after a
+// day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
 import { spawn, spawnSync } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -106,8 +113,33 @@ const drawMaps = files => {
     const done = spawnSync(process.execPath, args, { stdio: 'inherit', env: { ...here, ...process.env } });
     if (done.status !== 0) console.log('[fleet] the pictures were not drawn: see above');
 };
-// --table=a.json,b.json only prints the table for rounds already run (server_data/<name>.json), together, to
-// read old rounds by the measures added since.
+// Where rounds are kept, and for how long.
+const ROUNDS = 'server_data/fleet-rounds';
+const KEEP_DAYS = 30;
+/** Removes the rounds and route maps here older than KEEP_DAYS, but for those holding a file named `keep`. */
+function pruneRounds() {
+    const removed = [], cutoff = Date.now() - KEEP_DAYS * 86400000;
+    for (const folder of [ROUNDS, 'server_data/route-maps']) {
+        if (!existsSync(folder)) continue;
+        for (const entry of readdirSync(folder, { withFileTypes: true }).filter(entry => entry.isDirectory())) {
+            const dir = path.join(folder, entry.name);
+            if (existsSync(path.join(dir, 'keep'))) continue;
+            // A round is as old as its results file, last written as its last run ended.
+            const results = path.join(dir, `${entry.name}.json`);
+            if (statSync(existsSync(results) ? results : dir).mtimeMs >= cutoff) continue;
+            rmSync(dir, { recursive: true, force: true });
+            removed.push(dir);
+        }
+    }
+    return removed;
+}
+if (flag('prune')) {
+    const removed = pruneRounds();
+    console.log(removed.length ? `Removed ${removed.join(', ')}` : `Nothing here older than ${KEEP_DAYS} days`);
+    process.exit(0);
+}
+// --table=a.json,b.json only prints the table for rounds already run (server_data/fleet-rounds/<name>/<name>.json,
+// or server_data/<name>.json for rounds from before), together, to read old rounds by the measures added since.
 if (option('table', null)) {
     printTable(option('table').split(',').flatMap(file => { const round = JSON.parse(readFileSync(file, 'utf8')); return [...round.trips ?? [], ...round.sceneRuns ?? []]; }));
     if (mapKinds !== null) drawMaps(option('table').split(','));
@@ -141,9 +173,11 @@ if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (
 // Scenes first, then routes, the longest of each first (fleet_plan.js says why). A scene's length is the middle
 // of its runs in the rounds kept in server_data/ (its typical length before it has any); a route's is its time
 // limit, how long its runs can take.
-const history = sceneHistory(readdirSync('server_data', { withFileTypes: true })
-    .filter(entry => entry.isFile() && entry.name.endsWith('.json'))
-    .map(entry => { try { return JSON.parse(readFileSync(path.join('server_data', entry.name), 'utf8')); } catch { return {}; } }));
+const roundFiles = [
+    ...readdirSync('server_data', { withFileTypes: true }).filter(entry => entry.isFile() && entry.name.endsWith('.json')).map(entry => path.join('server_data', entry.name)),
+    ...(existsSync(ROUNDS) ? readdirSync(ROUNDS).map(round => path.join(ROUNDS, round, `${round}.json`)).filter(file => existsSync(file)) : []),
+];
+const history = sceneHistory(roundFiles.map(file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; } }));
 const ordered = orderJobs(jobs, {
     sceneMinutes: job => expectedMinutes(job, history),
     routeMinutes: job => deadlineFor(ROUTES.find(r => r.name === job.route)),
@@ -250,6 +284,11 @@ async function sync(machine, dir, edition) {
         'set -e', `cd ${quote(dir)}`,
         'mkdir -p server_data/fleet-code',
         'find server_data/fleet-code -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} +',
+        // Logs come back with their runs and go from here; one whose connection dropped goes after a week, and a
+        // trip's world left by a run that was killed (its server never stopped to remove it) after a day.
+        'mkdir -p server_data/fleet-logs',
+        'find server_data/fleet-logs -type f -mtime +7 -delete',
+        "find server_data -maxdepth 1 -type d -name 'land-run-*' -mmin +1440 -exec rm -rf {} +",
         `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)}`, `mkdir -p ${quote(LIBS)}`,
     ].join('\n'));
     if (prepare.code !== 0) return prepare;
@@ -366,7 +405,23 @@ function lock(slot) {
 }
 const unlock = slot => rmSync(lockOf(slot), { recursive: true, force: true });
 
-/** One scene job in one slot: the script whole, then its JSON lines fetched. */
+// A run's script ends by sending back its whole log, packed (gzip, then base64, which never starts a line with
+// "{" and so is never taken for a result) between two markers, and removing it there once it has gone.
+const LOG_START = '[fleet-log-begin]', LOG_END = '[fleet-log-end]';
+const shipLog = file => `{ echo '${LOG_START}' && gzip -c ${file} | base64 && echo '${LOG_END}'; } && rm -f ${file}`;
+/** Saves the log a run's output carries into the round's folder; its path there, or null if none came back. */
+function takeLog(out, tag) {
+    const start = out.indexOf(LOG_START), end = out.indexOf(LOG_END);
+    if (start < 0 || end < start) return null;
+    try {
+        const text = gunzipSync(Buffer.from(out.slice(start + LOG_START.length, end).replace(/\s+/g, ''), 'base64'));
+        mkdirSync(LOGS, { recursive: true });
+        writeFileSync(path.join(LOGS, `${tag}.log`), text);
+        return path.join(LOGS, `${tag}.log`);
+    } catch { return null; }
+}
+
+/** One scene job in one slot: the script whole, then its JSON lines and its log fetched. */
 async function runScene(job, slot) {
     const { machine, edition, n, side } = slot;
     const tag = `${name}-${edition}-${job.scene}-${job.view}-${job.id}`;
@@ -391,6 +446,7 @@ async function runScene(job, slot) {
         `grep '^{' server_data/fleet-logs/${tag}.log | tail -100`,
         // The end of the log too when it failed, for a failure that printed no result of its own.
         `[ $code -eq 0 ] || tail -4 server_data/fleet-logs/${tag}.log | sed 's/^/[tail] /'`,
+        shipLog(`server_data/fleet-logs/${tag}.log`),
         'exit $code',
     ].join('\n');
     const started = Date.now();
@@ -403,15 +459,16 @@ async function runScene(job, slot) {
     const lines = out.split('\n').filter(line => line.startsWith('{')).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
     const tail = out.split('\n').filter(line => line.startsWith('[tail] ')).map(line => line.slice(7));
     const { passed, summary, steps, why } = readScene(code, lines, tail);
-    say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: ${passed ? 'passed' : `FAILED ${why.slice(0, 300)}`} (${minutes} min; log server_data/fleet-logs/${tag}.log there)`);
-    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, size: job.size, weight: job.weight, run: job.run, machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log: `server_data/fleet-logs/${tag}.log` }];
+    const log = takeLog(out, tag) ?? `left on ${machine.name}: server_data/fleet-logs/${tag}.log`;
+    say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: ${passed ? 'passed' : `FAILED ${why.slice(0, 300)}`} (${minutes} min; log ${log})`);
+    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, size: job.size, weight: job.weight, run: job.run, machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log }];
 }
 
 /** One run in one slot: the script, there and back, then its JSON fetched. */
 async function run(job, slot) {
     if (job.scene) return runScene(job, slot);
     const { machine, edition, n, side } = slot;
-    const tag = `${name}-${edition}-${job.route}-${job.run}`;
+    const tag = `${name}-${edition}-${job.route}-${job.run}-${job.id}`;
     // Ports below every system's range for outgoing connections (Linux from 32768, Windows and macOS from 49152):
     // a server that started on a port a moment ago lent out to some program's connection couldn't bind it. On
     // a Windows machine running the tests under WSL the two share their ports.
@@ -426,6 +483,8 @@ async function run(job, slot) {
         `node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
         'code=$?',
         `cat server_data/fleet-logs/${tag}.json 2>/dev/null || echo '{}'`,
+        `rm -f server_data/fleet-logs/${tag}.json`,
+        shipLog(`server_data/fleet-logs/${tag}.log`),
         'exit $code',
     ].join('\n');
     const started = Date.now();
@@ -433,7 +492,9 @@ async function run(job, slot) {
     const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + 10 * 60000;
     const { code, out } = await onMachine(machine, script, limitMs);
     let trips = [];
-    try { trips = JSON.parse(out.slice(out.indexOf('{'))).trips ?? []; } catch { /* nothing came back */ }
+    const result = out.split(LOG_START)[0];
+    try { trips = JSON.parse(result.slice(result.indexOf('{'))).trips ?? []; } catch { /* nothing came back */ }
+    const log = takeLog(out, tag) ?? `left on ${machine.name}: server_data/fleet-logs/${tag}.log`;
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (!trips.length) {
         // ssh's own failure (255) in the first minute: the machine couldn't be reached, and the run never began.
@@ -441,13 +502,13 @@ async function run(job, slot) {
             say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
             return null;
         }
-        say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: no result (exit ${code ?? 'none, given up'}, ${minutes} min); see server_data/fleet-logs/${tag}.log there`);
-        return [{ contender, edition, route: job.route, run: job.run, machine: machine.name, slot: n, error: `no result, exit ${code ?? 'given up'}` }];
+        say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: no result (exit ${code ?? 'none, given up'}, ${minutes} min); log ${log}`);
+        return [{ contender, edition, route: job.route, run: job.run, machine: machine.name, slot: n, error: `no result, exit ${code ?? 'given up'}`, log }];
     }
     const legs = trips.filter(trip => trip.leg).map(trip => `${trip.leg} ${trip.arrived ? 'arrived' : `missed by ${trip.left}`}`);
     const errors = trips.filter(trip => trip.error).map(trip => trip.error.slice(0, 120));
     say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: ${[...legs, ...errors].join(', ')} (${minutes} min)`);
-    return trips.map(trip => ({ ...trip, edition, run: job.run, machine: machine.name, slot: n }));
+    return trips.map(trip => ({ ...trip, edition, run: job.run, machine: machine.name, slot: n, log }));
 }
 
 if (flag('dry-run')) {
@@ -479,8 +540,13 @@ if (!flagged) {
 }
 
 // Hand out the runs. A slot takes the next run of its edition; a machine starts no two runs within its stagger.
-mkdirSync('server_data', { recursive: true });
-const out = path.resolve(`server_data/${name}.json`);
+// The round's folder (a round run again under the same name replaces it), after clearing away old rounds.
+for (const dir of pruneRounds()) say(`Removed ${dir}: more than ${KEEP_DAYS} days old`);
+const ROUND_DIR = path.join(ROUNDS, name), LOGS = path.join(ROUND_DIR, 'logs');
+rmSync(LOGS, { recursive: true, force: true });
+mkdirSync(ROUND_DIR, { recursive: true });
+if (flag('keep')) writeFileSync(path.join(ROUND_DIR, 'keep'), 'Kept past the usual 30 days: remove this file to let it go.\n');
+const out = path.resolve(ROUND_DIR, `${name}.json`);
 const results = [];
 const lastStart = new Map();
 const queue = [...ordered];
