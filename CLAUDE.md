@@ -227,10 +227,11 @@ declined.
 
 1. On the working branch, every commit passes `npm test` and every live script passes on its tip (Java,
    and Bedrock on `bedrock`'s libraries when the change reaches Bedrock), with the narrow view and seeing
-   all around: `node tests/live/java_all.js` runs the Java ones both ways, and `node
-   tests/live/bedrock_all.js` runs the Bedrock ones once with `MC_TEST_VIEW` unset and once with
-   `MC_TEST_VIEW=all`. Fair play's view can be either, and people use both. The `fix/` branches it broke off
-   are offered upstream, when the maintainer says so, and their lines are in `docs/upstream.md`.
+   all around: `node tests/live/fleet.js --suite=java,bedrock` runs both editions' scripts both ways, spread
+   over the machines in `fleet.json` (or the machine running it, without one), with each edition's libraries taken to
+   them (Bedrock's from `origin/bedrock`: fetch first). Fair play's view can be either, and people use both.
+   The `fix/` branches it broke off are offered upstream, when the maintainer says so, and their lines are in
+   `docs/upstream.md`.
 2. A last commit, "Release X": the Unreleased lines move under a heading with the version and the date,
    with its compare link at the bottom of `CHANGELOG.md`; the version goes in `package.json` and in both
    places at the top of `package-lock.json`. With the version set, run `node
@@ -267,7 +268,7 @@ declined.
   throwaway Bedrock server in Docker, as the Java ones start theirs, so they need Docker
   (`tests/helpers/bedrock_server.js`; `docs/bedrock.md`, "A Throwaway Server"). `BEDROCK_TEST_HOST` points them
   at a server that is already running instead (`tests/live/bedrock-server/` has one ready to start). Never
-  point them at a world worth keeping. `tests/live/bedrock_all.js` runs them all. They make no model calls either.
+  point them at a world worth keeping. `node tests/live/fleet.js --suite=bedrock` runs them all. They make no model calls either.
 - **Ask first** before anything that calls a paid model API. Model behavior is random, so tests that involve
   a model report a success rate over several runs, not a single pass or fail.
 

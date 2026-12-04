@@ -1,5 +1,5 @@
 {
-    "_comment": "Copy to fleet.json at the top of the checkout (it is gitignored) and fill in your machines. A machine is reached with `ssh <ssh> <shell>`, or is this one (\"local\": true). `dir` is the absolute path of its checkout for that edition; `path` is put before PATH (a folder holding Node 22). Every slot runs its own server, a Bedrock one in Docker; a Bedrock slot can name a test server of its own in `slotEnv` instead (bedrock_fixture.js explains the variables). `stagger` is how many seconds apart runs start on that machine (30 for Java, 10 for Bedrock if left out). `rsyncPath` is what to run as rsync there, if not `rsync`. Route maps (fleet.js --maps, route_map.js) call each machine by its place in this list, \"machine 1\" and on, not its name; `label` gives one a fixed label instead, which stays put if the list's order changes.",
+    "_comment": "Copy to fleet.json at the top of the checkout (it is gitignored) and fill in your machines. A machine is reached with `ssh <ssh> <shell>`, or is this one (\"local\": true). `dir` is the absolute path of its checkout for that edition; `path` is put before PATH (a folder holding Node 22). Every slot runs its own server, a Bedrock one in Docker; a Bedrock slot can name a test server of its own in `slotEnv` instead (bedrock_fixture.js explains the variables). `stagger` is how many seconds apart runs start on that machine (30 for Java, 10 for Bedrock if left out). `rsyncPath` is what to run as rsync there, if not `rsync`. `maxRuns` is how many runs it takes at once, of both editions and from every round together; with it, give each edition as many slots as it could run alone, and the slots take whatever work is waiting. Route maps (fleet.js --maps, route_map.js) call each machine by its place in this list, \"machine 1\" and on, not its name; `label` gives one a fixed label instead, which stays put if the list's order changes.",
     "machines": [
         {
             "name": "here",
@@ -17,6 +17,7 @@
             "shell": "bash -s",
             "path": "/home/tester/mindcraft-tests/node/bin",
             "stagger": 30,
+            "maxRuns": 5,
             "java": {
                 "slots": 3,
                 "dir": "/home/tester/mindcraft-tests/java-repo",
