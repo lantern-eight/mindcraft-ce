@@ -2,7 +2,7 @@
 // The fleet runner's planning (tests/live/fleet.js), kept apart from its ssh and process handling so it can be
 // tested: which scene jobs a suite makes, the order jobs go out in, whether a scene passed, and whether a
 // machine may start another run.
-import { SUITES, VIEWS, TYPICAL_MINUTES } from '../live/live_suites.js';
+import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from '../live/live_suites.js';
 
 /**
  * One scene job for each script of each suite, with each view: the whole suite spread over the fleet, as
@@ -16,10 +16,23 @@ export function suiteJobs(suites, views) {
     const jobs = [];
     for (const edition of suites) {
         for (const view of views) {
-            for (const scene of SUITES[edition]) jobs.push({ edition, scene, args: [], label: scene, view, run: 1 });
+            for (const scene of SUITES[edition]) jobs.push({ edition, scene, args: [], label: scene, view, size: sizeOf(scene), run: 1 });
         }
     }
     return jobs;
+}
+
+/** How much of a machine a script needs to itself: 1 (one run's share), 'half' or 'all' (live_suites.js). */
+export const sizeOf = script => SIZES[script] ?? 1;
+
+/**
+ * A job's share of a machine that runs `capacity` at once: one run, or half (rounded up) or all of them. A
+ * machine smaller than a job's share is the whole machine, so a quiet slow machine still runs it.
+ */
+export function weightOf(size, capacity) {
+    if (size === 'all') return capacity;
+    if (size === 'half') return Math.max(1, Math.ceil(capacity / 2));
+    return 1;
 }
 
 /**
@@ -58,15 +71,17 @@ export function expectedMinutes(job, history) {
 }
 
 /**
- * The order the jobs go out in: scenes before routes (they are usually what is being waited on), and within
- * each the longest first, so the short ones fill the slots the long ones free at the end instead of a long one
- * started last keeping the round going alone. A new list; the one given is left as it is.
+ * The order the jobs go out in: scenes before routes (they are usually what is being waited on); the ones that
+ * need a whole machine first, then those that need half, while the machines are still empty; and then the
+ * longest first, so the short ones fill the slots the long ones free at the end instead of a long one started
+ * last keeping the round going alone. A new list; the one given is left as it is.
  * @param {object[]} jobs
  * @param {{sceneMinutes: (job: object) => number, routeMinutes: (job: object) => number}} lengths
  */
 export function orderJobs(jobs, { sceneMinutes, routeMinutes }) {
     const length = job => (job.scene ? sceneMinutes(job) : routeMinutes(job));
-    return [...jobs].sort((a, b) => (Boolean(b.scene) - Boolean(a.scene)) || (length(b) - length(a)));
+    const rank = job => ({ all: 2, half: 1 })[job.size] ?? 0;
+    return [...jobs].sort((a, b) => (Boolean(b.scene) - Boolean(a.scene)) || (rank(b) - rank(a)) || (length(b) - length(a)));
 }
 
 /**
@@ -89,16 +104,41 @@ export function readScene(code, lines, tail = []) {
 }
 
 /**
- * Which job of the queue a free slot of this edition takes, or -1 to wait. A machine runs at most `maxRuns` at
- * once, of either edition and any round, and at most `sceneCap` scenes among them; at the scene cap a slot can
- * still take a route.
- * @param {object[]} queue
- * @param {string} edition
- * @param {{inUse: Map<number, 'scene'|'route'>, maxRuns?: number, sceneCap?: number}} limits - inUse: the runs
- *   going on the machine now, by slot port
+ * Which job of the queue a free slot of this edition takes. A machine runs at most `capacity` runs' worth at
+ * once (its maxRuns), of either edition and any round, a job that needs half or all of it counting as that
+ * many, and at most `sceneCap` scenes; at the scene cap a slot can still take a route.
+ *
+ * A job that needs more than is free could wait for good while single runs keep taking the room as it frees.
+ * So the first slot to find one that doesn't fit holds its machine for it (`reserve`): the machine takes nothing
+ * else until that job fits there, while the other machines go on. A machine holds for one job at a time, and a
+ * job is held for by one machine.
+ * @param {object[]} queue - jobs with `id`, `edition`, `size` and, for a scene, `scene`
+ * @param {object} state
+ * @param {string} state.edition - the slot's
+ * @param {string} state.machine - the slot's machine's name
+ * @param {number} state.capacity - how many runs the machine takes at once
+ * @param {Map<number, {kind: 'scene'|'route', weight: number}>} state.inUse - the runs going on the machine now,
+ *   by slot port
+ * @param {number} [state.sceneCap]
+ * @param {Map<number, string>} [state.reservations] - job id to the machine holding for it
+ * @returns {{index: number, reserve?: number}} the job's place in the queue (-1 to wait), and a job for this
+ *   machine to start holding for
  */
-export function pickJob(queue, edition, { inUse, maxRuns = Infinity, sceneCap = Infinity }) {
-    if (inUse.size >= maxRuns) return -1;
-    const scenes = [...inUse.values()].filter(kind => kind === 'scene').length;
-    return queue.findIndex(job => job.edition === edition && (!job.scene || scenes < sceneCap));
+export function chooseJob(queue, { edition, machine, capacity, inUse, sceneCap = Infinity, reservations = new Map() }) {
+    const runs = [...inUse.values()];
+    const used = runs.reduce((sum, run) => sum + run.weight, 0);
+    const scenes = runs.filter(run => run.kind === 'scene').length;
+    const fits = job => used + weightOf(job.size, capacity) <= capacity && (!job.scene || scenes < sceneCap);
+    const held = [...reservations].find(([, name]) => name === machine)?.[0];
+    if (held !== undefined) {
+        const index = queue.findIndex(job => job.id === held);
+        if (index >= 0) return { index: queue[index].edition === edition && fits(queue[index]) ? index : -1 };
+    }
+    for (let index = 0; index < queue.length; index++) {
+        const job = queue[index];
+        if (job.edition !== edition) continue;
+        if (fits(job)) return { index };
+        if ((job.size ?? 1) !== 1 && held === undefined && !reservations.has(job.id)) return { index: -1, reserve: job.id };
+    }
+    return { index: -1 };
 }

@@ -53,7 +53,9 @@
 // its lock in server_data/fleet-locks/. A machine can also have a limit on its runs at once (`maxRuns` in
 // fleet.json), counted over both editions and every round, so it has more slots than it runs at once and they
 // take whatever work is waiting; and --scene-cap= keeps the scenes on any one machine to that many, for timed
-// scenes a crowded machine can fail. A slot that is busy is asked again every 20 s, so a round starts on
+// scenes a crowded machine can fail. A script that fails when the CPU is crowded is sized in live_suites.js
+// (SIZES): it takes half or all of a machine's runs at once, so that share stays free while it runs. Those go
+// out first, and a machine without room for one holds for it, taking nothing new until it fits. A slot that is busy is asked again every 20 s, so a round starts on
 // the slots that are free and takes on the others as the round before lets them go. The longest routes are
 // handed out first, so that the short ones fill in at the end instead of leaving machines idle while one
 // long run finishes.
@@ -68,7 +70,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
-import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, pickJob } from '../helpers/fleet_plan.js';
+import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -112,7 +114,7 @@ for (const spec of process.argv.filter(a => a.startsWith('--scene=')).map(a => a
     if (!existsSync(`tests/live/${script}.js`)) throw new Error(`${spec}: no tests/live/${script}.js`);
     const args = rest.join(':').split(' ').filter(Boolean);
     const label = [script, ...args].join(' ');
-    for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, scene: script, args, label, view: sceneView, run });
+    for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, scene: script, args, label, view: sceneView, size: sizeOf(script), run });
 }
 // --suite=java,bedrock: every script of those suites, once with each of --views= (both if left out).
 if (option('suite', null)) {
@@ -138,7 +140,7 @@ const ordered = orderJobs(jobs, {
     routeMinutes: job => deadlineFor(ROUTES.find(r => r.name === job.route)),
 });
 ordered.forEach((job, index) => { job.id = index + 1; });
-const jobName = job => (job.scene ? `${job.label} (${job.view})` : job.route);
+const jobName = job => (job.scene ? `${job.label} (${[job.view, ...(job.size === 1 ? [] : [job.size])].join(', ')})` : job.route);
 // --scene-cap=N: at most N scenes at once on any one machine, routes besides. Some scenes are timed (a reflex
 // fires within so long), and a machine busy with other runs can make them fail when nothing is wrong.
 const sceneCap = option('scene-cap', null) === null ? Infinity : Number(option('scene-cap'));
@@ -160,6 +162,9 @@ slots.sort((a, b) => a.n - b.n);
 for (const edition of new Set(jobs.map(job => job.edition))) {
     if (!slots.some(slot => slot.edition === edition)) throw new Error(`No machine runs ${edition}`);
 }
+// How many runs a machine takes at once: its maxRuns, else as many as it has slots. A job that needs half or
+// all of a machine (live_suites.js, SIZES) counts as that share of this.
+const capacityOf = machine => machine.maxRuns ?? slots.filter(slot => slot.machine === machine).length;
 
 const say = line => console.log(`[${new Date().toTimeString().slice(0, 8)}] ${line}`);
 const quote = value => `'${String(value).replace(/'/g, `'\\''`)}'`;
@@ -225,7 +230,7 @@ async function sync(machine, dir) {
  * Which of a machine's slots a run is using now, whoever started it, and whether each is a scene or a route:
  * the map ports in the running scripts' arguments (each slot has its own). Asked again at most every 10 s for
  * each machine.
- * @returns {Promise<Map<number, 'scene'|'route'>>}
+ * @returns {Promise<Map<number, {kind: 'scene'|'route', weight: number}>>}
  */
 const busyCache = new Map();
 async function busyPorts(machine) {
@@ -233,11 +238,13 @@ async function busyPorts(machine) {
     if (cached && Date.now() - cached.at < 10000) return cached.ports;
     // A scene job carries the slot's number as --fleet-slot=, since a scene script has no map port.
     const { out } = await onMachine(machine, "ps -eo args | grep -E 'routing_head_to_head\\.js|--fleet-slot=' | grep -v grep || true");
+    // A scene carries its share of the machine as --fleet-weight= too, so another round counts it at its size.
     const ports = new Map();
     for (const line of out.split('\n')) {
         const scene = /--fleet-slot=(\d+)/.exec(line), route = /--map-port=(\d+)/.exec(line);
-        if (scene) ports.set(Number(scene[1]), 'scene');
-        else if (route) ports.set(Number(route[1]), 'route');
+        const weight = Number(/--fleet-weight=(\d+)/.exec(line)?.[1] ?? 1);
+        if (scene) ports.set(Number(scene[1]), { kind: 'scene', weight });
+        else if (route) ports.set(Number(route[1]), { kind: 'route', weight: 1 });
     }
     busyCache.set(machine.name, { at: Date.now(), ports });
     return ports;
@@ -247,6 +254,8 @@ const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 // The runs this round has handed out on each machine and not yet seen end, by slot port: a run just started may
 // not show on its machine yet, and the machine's limits must count it from the moment it is taken.
 const active = new Map();
+// Which machine is holding for which big job (job id to machine name): it takes nothing else until the job fits.
+const reservations = new Map();
 const activeOn = machine => { if (!active.has(machine.name)) active.set(machine.name, new Map()); return active.get(machine.name); };
 /** Everything running on a machine now: what it reports, and what this round has just handed it. */
 async function runsOn(machine) {
@@ -280,7 +289,7 @@ async function runScene(job, slot) {
     // Java: the slot's server port, and the next one for the MindServer of a script that starts one (two such
     // scripts on one machine would otherwise both take its default port).
     const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--mind-port=${30000 + 10 * n + 1}`] : [];
-    const args = [...job.args, ...portArgs, `--fleet-slot=${mapPort(slot)}`];
+    const args = [...job.args, ...portArgs, `--fleet-slot=${mapPort(slot)}`, `--fleet-weight=${job.weight}`];
     const file = `tests/live/${job.scene}.js`;
     const script = [
         'set -u',
@@ -311,7 +320,7 @@ async function runScene(job, slot) {
     const tail = out.split('\n').filter(line => line.startsWith('[tail] ')).map(line => line.slice(7));
     const { passed, summary, steps, why } = readScene(code, lines, tail);
     say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: ${passed ? 'passed' : `FAILED ${why.slice(0, 300)}`} (${minutes} min; log server_data/fleet-logs/${tag}.log there)`);
-    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, run: job.run, machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log: `server_data/fleet-logs/${tag}.log` }];
+    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, size: job.size, weight: job.weight, run: job.run, machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log: `server_data/fleet-logs/${tag}.log` }];
 }
 
 /** One run in one slot: the script, there and back, then its JSON fetched. */
@@ -399,12 +408,20 @@ async function work(slot) {
         // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
         if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
         const inUse = await runsOn(slot.machine);
-        const index = inUse.has(mapPort(slot)) ? -1 : pickJob(queue, slot.edition, { inUse, maxRuns: slot.machine.maxRuns ?? Infinity, sceneCap });
+        const capacity = capacityOf(slot.machine);
+        const { index, reserve } = inUse.has(mapPort(slot)) ? { index: -1 }
+            : chooseJob(queue, { edition: slot.edition, machine: slot.machine.name, capacity, inUse, sceneCap, reservations });
+        if (reserve !== undefined) {
+            reservations.set(reserve, slot.machine.name);
+            say(`${slot.machine.name} takes nothing new until ${jobName(queue.find(job => job.id === reserve))} fits there`);
+        }
         if (index < 0) { unlock(slot); waiting.add(slot); await sleep(20000); continue; }
         if (waiting.delete(slot)) say(`${slot.machine.name}/${slot.edition}${slot.n} is free now`);
         // Taken and counted on its machine at once, before anything else can ask whether the machine has room.
         const [job] = queue.splice(index, 1);
-        activeOn(slot.machine).set(mapPort(slot), job.scene ? 'scene' : 'route');
+        reservations.delete(job.id);
+        job.weight = weightOf(job.size ?? 1, capacity);
+        activeOn(slot.machine).set(mapPort(slot), { kind: job.scene ? 'scene' : 'route', weight: job.weight });
         try {
             const stagger = (slot.machine.stagger ?? (slot.edition === 'java' ? 30 : 10)) * 1000;
             for (;;) {

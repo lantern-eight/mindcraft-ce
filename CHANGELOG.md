@@ -18,6 +18,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A machine in `fleet.json` can cap its runs at once over both editions and every round (`maxRuns`), so it can
   have slots for both and run whatever is waiting without being overloaded; `--scene-cap=` caps the scenes on
   each machine, for timed scenes a crowded machine can fail.
+- A live script that fails when other runs crowd the CPU can be given half or all of a machine
+  (`tests/live/live_suites.js`, `SIZES`): the fleet keeps that share of the machine free while it runs, over both
+  editions, and holds a machine for it until it fits. `danger_scenarios.js` and `navigator_scenarios.js` take half.
 
 ### Fixed
 

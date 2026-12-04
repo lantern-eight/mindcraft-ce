@@ -36,3 +36,11 @@ export const TYPICAL_MINUTES = {
     bedrock_storage: 1.5, bedrock_stow: 3.1, bedrock_smelting: 9, bedrock_farming: 7.5, bedrock_neighbor: 1.7,
     bedrock_turning: 1.8, bedrock_explore: 2.2, bedrock_threats: 7, bedrock_hazards: 2.2, bedrock_legs: 1.5, bedrock_skills: 8.3,
 };
+
+// How much of a machine a script needs to itself, for the scripts that fail when other runs crowd the CPU:
+// 'half' or 'all' of what the machine runs at once (its maxRuns in fleet.json), counted over both editions, so
+// nothing else takes that share while it runs. Every script not named here takes one run's share. Named on
+// evidence: a script that failed in a crowded round and passed when rerun on quiet machines.
+//   danger_scenarios: the walk round a danger zone must keep 16 blocks off; a starved route search settles for
+//     a nearer way. navigator_scenarios: the walk back must find the planks just built across its way.
+export const SIZES = { danger_scenarios: 'half', navigator_scenarios: 'half' };
