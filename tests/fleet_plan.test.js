@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: CC0-1.0
+// The fleet runner's planning (tests/helpers/fleet_plan.js): turning a suite into scene jobs, ordering the jobs
+// so the longest go out first, reading a scene's result from its exit code and JSON lines, and the limits on how
+// many runs a machine takes at once. All plain data; nothing is run or reached over the network.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
+import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
+
+test('a suite becomes one scene job for each script and view', () => {
+    const jobs = suiteJobs(['java'], ['narrow', 'all']);
+    assert.equal(jobs.length, SUITES.java.length * 2);
+    assert.deepEqual(jobs[0], { edition: 'java', scene: SUITES.java[0], args: [], label: SUITES.java[0], view: 'narrow', size: 1, run: 1 });
+    assert.equal(jobs.find(job => job.scene === 'danger_scenarios').size, 'half', 'a script named in SIZES takes its size');
+    assert.ok(jobs.some(job => job.scene === 'smelting_scenarios' && job.view === 'all'));
+    const both = suiteJobs(['java', 'bedrock'], VIEWS);
+    assert.equal(both.length, (SUITES.java.length + SUITES.bedrock.length) * 2);
+    assert.throws(() => suiteJobs(['pocket'], VIEWS), /java or bedrock/);
+    assert.throws(() => suiteJobs(['java'], ['wide']), /narrow or all/);
+});
+
+test('every script in the suites has a typical length to order the first round by', () => {
+    for (const script of [...SUITES.java, ...SUITES.bedrock]) assert.ok(TYPICAL_MINUTES[script] > 0, script);
+});
+
+test('a script needs one run, half or all of a machine; half is rounded up, and never more than the machine', () => {
+    for (const [script, size] of Object.entries(SIZES)) assert.ok(['half', 'all'].includes(size), `${script}: ${size}`);
+    assert.equal(sizeOf('mob_scenarios'), 1);
+    assert.equal(weightOf(1, 12), 1);
+    assert.equal(weightOf('half', 12), 6);
+    assert.equal(weightOf('half', 3), 2);
+    assert.equal(weightOf('half', 1), 1);
+    assert.equal(weightOf('all', 14), 14);
+    assert.equal(weightOf('all', 1), 1);
+});
+
+test('a scene is expected to take as long as its past runs did, else its typical length', () => {
+    const rounds = [
+        { sceneRuns: [
+            { edition: 'java', label: 'smelting_scenarios', view: 'narrow', minutes: 10 },
+            { edition: 'java', label: 'smelting_scenarios', view: 'narrow', minutes: 12 },
+            { edition: 'java', label: 'smelting_scenarios', view: 'narrow', minutes: 30 },
+            // Runs from before views were recorded ran with the narrow view.
+            { edition: 'java', label: 'legs_scenarios --only=8', minutes: 2 },
+        ] },
+        { trips: [] },
+    ];
+    const history = sceneHistory(rounds);
+    const job = (scene, view = 'narrow', label = scene) => ({ edition: 'java', scene, label, view, args: [] });
+    assert.equal(expectedMinutes(job('smelting_scenarios'), history), 12, 'the middle run, not the mean');
+    // No run with this view: the other view's runs stand in for it.
+    assert.equal(expectedMinutes(job('smelting_scenarios', 'all'), history), 12);
+    assert.equal(expectedMinutes(job('legs_scenarios', 'narrow', 'legs_scenarios --only=8'), history), 2);
+    assert.equal(expectedMinutes(job('mob_scenarios'), history), TYPICAL_MINUTES.mob_scenarios);
+    // A script with arguments and no runs is unknown: its typical length is for the whole script.
+    assert.equal(expectedMinutes(job('mob_scenarios', 'narrow', 'mob_scenarios --stock'), history), Infinity);
+    assert.equal(expectedMinutes(job('routing_replay'), history), Infinity);
+});
+
+test('scenes go out before routes; the big ones first, then the longest', () => {
+    const scene = (name, minutes, size = 1) => ({ edition: 'java', scene: name, label: name, view: 'narrow', args: [], minutes, size });
+    const route = (name, deadline) => ({ edition: 'java', route: name, deadline });
+    const jobs = [route('ravine', 5), scene('short', 1), route('lake', 20), scene('long', 9), scene('unknown'),
+        scene('half-short', 1, 'half'), scene('all-short', 0.5, 'all')];
+    const minutes = job => job.minutes ?? Infinity;
+    const ordered = orderJobs(jobs, { sceneMinutes: minutes, routeMinutes: job => job.deadline });
+    assert.deepEqual(ordered.map(job => job.scene ?? job.route), ['all-short', 'half-short', 'unknown', 'long', 'short', 'lake', 'ravine']);
+    assert.equal(jobs[0].route, 'ravine', 'the list given is left as it was');
+});
+
+test('a scene passed when it exited 0 and its summary does not say failed', () => {
+    const steps = [{ name: 'a', status: 'passed' }, { name: 'b', status: 'passed' }];
+    // A script whose summary has a count of steps.
+    assert.equal(readScene(0, [...steps, { status: 'passed', steps: 2 }]).passed, true);
+    // Scripts that end another way: a count of scenarios, a count passed, or nothing at all.
+    assert.equal(readScene(0, [...steps, { status: 'passed', scenarios: 2 }]).passed, true);
+    assert.equal(readScene(0, [...steps, { summary: 'smelting scenarios', passed: 2 }]).passed, true);
+    assert.equal(readScene(0, []).passed, true);
+    // Lines that are neither steps nor a summary are passed over.
+    const read = readScene(0, [...steps, { status: 'passed', steps: 2 }, { connection: 'quiet', quietMs: 900 }]);
+    assert.deepEqual(read.summary, { status: 'passed', steps: 2 });
+    assert.equal(read.steps.length, 2);
+});
+
+test('a failed scene says why: its failed steps, else its error, else the end of its log', () => {
+    const failedStep = readScene(1, [{ name: 'a', status: 'passed' }, { name: 'b', status: 'failed', error: 'no path' }, { status: 'failed', steps: 2 }]);
+    assert.equal(failedStep.passed, false);
+    assert.equal(failedStep.why, 'b: no path');
+    assert.equal(readScene(1, [{ status: 'failed', error: 'server never started' }]).why, 'server never started');
+    assert.equal(readScene(1, [], ['Error: boom', '    at x']).why, 'Error: boom | at x');
+    assert.equal(readScene(null, []).why, 'exit none, given up');
+    // Exit 0 with a summary that says failed is a failure too.
+    assert.equal(readScene(0, [{ status: 'failed', error: '--only names no scene' }]).passed, false);
+});
+
+// Runs going on a machine, by slot port: [port, kind, weight].
+const running = (...runs) => new Map(runs.map(([port, kind, weight = 1]) => [port, { kind, weight }]));
+
+test('a slot takes the next job of its edition while its machine is under its limits', () => {
+    const queue = [
+        { id: 1, edition: 'bedrock', scene: 'bedrock_smoke', size: 1 },
+        { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
+        { id: 3, edition: 'java', route: 'lake' },
+    ];
+    const pick = (edition, inUse, more = {}) => chooseJob(queue, { edition, machine: 'pc', capacity: 12, inUse, ...more }).index;
+    assert.equal(pick('java', running()), 1);
+    assert.equal(pick('bedrock', running()), 0);
+    // The machine's limit counts every run on it, either edition, any round.
+    assert.equal(pick('java', running([8361, 'scene'], [8261, 'route']), { capacity: 2 }), -1);
+    assert.equal(pick('java', running([8361, 'scene']), { capacity: 2 }), 1);
+    // A run that took half the machine counts as half of it.
+    assert.equal(pick('java', running([8361, 'scene', 6], [8362, 'scene', 6])), -1);
+    // At the scene cap a slot can still take a route.
+    assert.equal(pick('java', running([8361, 'scene'], [8362, 'scene']), { sceneCap: 2 }), 2);
+    assert.equal(pick('bedrock', running([8361, 'scene'], [8362, 'scene']), { sceneCap: 2 }), -1);
+    assert.equal(pick('java', running([8261, 'route']), { sceneCap: 1 }), 1, 'routes do not count against the scene cap');
+});
+
+test('a script never runs twice at once on one machine, since its runs would share its bot folder', () => {
+    const queue = [
+        { id: 1, edition: 'java', scene: 'storage_agent_scenarios', size: 1 },
+        { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
+        { id: 3, edition: 'java', scene: 'danger_scenarios', size: 'half' },
+    ];
+    const reservations = new Map();
+    const choose = (inUse, machine = 'pc') => chooseJob(queue, { edition: 'java', machine, capacity: 12, inUse, reservations });
+    const scene = (port, script, weight = 1) => [port, { kind: 'scene', script, weight }];
+    // The other view of the same script is running there: the next script is taken instead.
+    assert.deepEqual(choose(new Map([scene(8361, 'storage_agent_scenarios')])), { index: 1 });
+    assert.deepEqual(choose(new Map([scene(8361, 'mob_scenarios')]), 'pc-2'), { index: 0 }, 'another machine, running something else, takes it');
+    // A big job held back only by its own script running is not held for: room is not what it lacks.
+    const big = [queue[2]];
+    assert.deepEqual(chooseJob(big, { edition: 'java', machine: 'pc', capacity: 12, inUse: new Map([scene(8361, 'danger_scenarios', 6)]), reservations }), { index: -1 });
+    // Routes run side by side: many runs of the head-to-head on one machine is what the slots are for.
+    assert.deepEqual(chooseJob([{ id: 4, edition: 'java', route: 'lake' }], { edition: 'java', machine: 'pc', capacity: 12, inUse: new Map([[8261, { kind: 'route', weight: 1 }]]) }), { index: 0 });
+});
+
+test('a job that needs half the machine waits for half of it to be free, and the machine holds for it', () => {
+    const queue = [
+        { id: 1, edition: 'java', scene: 'danger_scenarios', size: 'half' },
+        { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
+        { id: 3, edition: 'bedrock', scene: 'bedrock_smoke', size: 1 },
+    ];
+    const reservations = new Map();
+    const choose = (edition, inUse, machine = 'pc') => chooseJob(queue, { edition, machine, capacity: 12, inUse, reservations });
+    // Room for it: taken first.
+    assert.deepEqual(choose('java', running([8261, 'route'], [8262, 'scene'])), { index: 0 });
+    // No room: the machine starts holding for it, and takes nothing this time.
+    const busy = running(...[1, 2, 3, 4, 5, 6, 7].map(n => [8260 + n, 'scene']));
+    assert.deepEqual(choose('java', busy), { index: -1, reserve: 1 });
+    reservations.set(1, 'pc');
+    // While it holds, neither edition's slots there take anything else...
+    assert.deepEqual(choose('java', busy), { index: -1 });
+    assert.deepEqual(choose('bedrock', running()), { index: -1 }, 'a Bedrock slot keeps off the machine too');
+    // ...until enough has ended for the job to fit.
+    assert.deepEqual(choose('java', running([8261, 'scene'])), { index: 0 });
+    // Another machine goes on: it doesn't hold for a job already held for, and takes what fits.
+    assert.deepEqual(choose('java', busy, 'pc-2'), { index: 1 }, 'the next Java job that fits there');
+    assert.deepEqual(choose('bedrock', busy, 'pc-2'), { index: 2 });
+    // A job for the whole machine on a machine that runs one at a time is the whole of it, and fits when idle.
+    const whole = [{ id: 9, edition: 'java', scene: 'x', size: 'all' }];
+    assert.deepEqual(chooseJob(whole, { edition: 'java', machine: 'slow', capacity: 1, inUse: running() }), { index: 0 });
+});
+
+test('a library set is named by its package files and patches, not by the version a release sets', () => {
+    const lock = version => JSON.stringify({ name: 'm', version, lockfileVersion: 3, packages: {
+        '': { name: 'm', version, dependencies: { mineflayer: 'github:x/mineflayer#abc' } },
+        'node_modules/mineflayer': { version: '4.0.0', resolved: 'git+ssh://git@github.com/x/mineflayer.git#abc1234def' },
+        'node_modules/vec3': { version: '0.1.10', resolved: 'https://registry.npmjs.org/vec3/-/vec3-0.1.10.tgz' },
+        'node_modules/mineflayer-pathfinder/node_modules/mineflayer': { version: '4.0.0', resolved: 'git+ssh://git@github.com/x/mineflayer.git#abc1234def' },
+    } });
+    const set = (version, patch = 'a patch') => new Map([
+        ['package.json', JSON.stringify({ name: 'm', version, dependencies: { mineflayer: 'github:x/mineflayer#abc' } })],
+        ['package-lock.json', lock(version)],
+        ['patches/prismarine-block+1.0.0.patch', patch],
+    ]);
+    assert.match(libraryName(set('1.0.0')), /^[0-9a-f]{12}$/);
+    assert.equal(libraryName(set('1.0.0')), libraryName(set('2.0.0')), 'a release alone keeps the name');
+    assert.notEqual(libraryName(set('1.0.0')), libraryName(set('1.0.0', 'another patch')), 'a patch changes it');
+    const files = set('1.0.0');
+    files.set('package-lock.json', files.get('package-lock.json').replace(/abc1234def/g, 'fff0000aaa'));
+    assert.notEqual(libraryName(set('1.0.0')), libraryName(files), 'a new pin changes it');
+    assert.deepEqual(pinsOf(lock('1.0.0')), ['mineflayer#abc1234'], 'each pin once, releases left out');
+});

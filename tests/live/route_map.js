@@ -2,12 +2,13 @@
 // Pictures of routing head-to-head trips, over the land they crossed. No model calls and no game: it reads
 // the files the head-to-head already writes, so it can be run on any round, old ones included, and only when
 // wanted (nothing else runs it, unless fleet.js is given --maps or a replay --maps).
-//   node tests/live/route_map.js server_data/round87.json [more rounds...] [--compare=round86.json[,...]]
+//   node tests/live/route_map.js server_data/fleet-rounds/round87/round87.json [more rounds...] [--compare=round86.json[,...]]
 //        [--routes=mountain,lake] [--kinds=map,profile,heat,diff,timeline,closeups,html] [--by=edition|contender|source]
 //        [--closeups=6] [--out-dir=server_data/route-maps/<round>] [--svg] [--scale=2] [--land=<world folder>]
 //        [--no-make-land] [--machines=fleet.json] [--machine-names]
 //
-// The files are fleet rounds (server_data/<round>.json), runs of routing_head_to_head.js (--out=) and replays
+// The files are fleet rounds (server_data/fleet-rounds/<round>/<round>.json, or server_data/<round>.json before),
+// runs of routing_head_to_head.js (--out=) and replays
 // (routing_replay.js --out=). What it draws, a set of pictures for each route:
 //   map        every trip over the land (shaded by height, contours every 10 blocks, water, trees), with
 //              stalls, dithers, long falls, deaths and trips that ended short marked
@@ -43,7 +44,7 @@ import { routeMap, profile, heat, difference, timeline, closeUp } from '../helpe
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
 const files = process.argv.slice(2).filter(a => !a.startsWith('--'));
-if (!files.length) throw new Error('Name a round file: node tests/live/route_map.js server_data/<round>.json');
+if (!files.length) throw new Error('Name a round file: node tests/live/route_map.js server_data/fleet-rounds/<round>/<round>.json');
 const KINDS = ['map', 'profile', 'heat', 'diff', 'timeline', 'closeups', 'html'];
 const kinds = option('kinds', KINDS.join(',')).split(',');
 for (const kind of kinds) if (!KINDS.includes(kind)) throw new Error(`--kinds= any of ${KINDS.join(', ')}`);

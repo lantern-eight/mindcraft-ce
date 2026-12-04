@@ -9,6 +9,56 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.40.0-bedrock.1.42.0] - 2026-12-04
+
+Whole live suites spread over the fleet: `fleet.js --suite=java,bedrock` runs every live script of both editions,
+both views, each in the next free slot of any machine, with the code and libraries of the round taken to each,
+and its results and logs brought back. A release check that took hours one script after another takes about as
+long as its longest script, and it runs on a single computer too. `java_all.js` and `bedrock_all.js` go. Test
+tools only; the bot itself is unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- `tests/live/fleet.js --suite=java,bedrock` runs whole live suites across the fleet's machines: every script,
+  once with each view (`--views=`), is a job of its own for the next free slot, so a suite takes about as long as
+  its longest script instead of hours one after another. The longest go out first, by their times in earlier
+  rounds. A round with a failed scene exits 1. With no `fleet.json`, it runs on the machine it is started on,
+  as many at once as its cores and memory allow (Bedrock one at a time on a server `BEDROCK_TEST_HOST` names), so
+  a single computer runs the suites too. It is the release check now.
+- A machine in `fleet.json` can cap its runs at once over both editions and every round (`maxRuns`), so it can
+  have slots for both and run whatever is waiting without being overloaded; `--scene-cap=` caps the scenes on
+  each machine, for timed scenes a crowded machine can fail.
+- A live script that fails when other runs crowd the CPU can be given half or all of a machine
+  (`tests/live/live_suites.js`, `SIZES`): the fleet keeps that share of the machine free while it runs, over both
+  editions, and holds a machine for it until it fits. `danger_scenarios.js`, `navigator_scenarios.js`,
+  `legs_scenarios.js`, `bedrock_legs.js` and `bedrock_neighbor.js` take half, and `narration_scenarios.js` all of it.
+- A fleet round takes its libraries to the machines as it does the code: each edition's package files and
+  patches (this checkout's for its own edition, the other edition's branch for the other, or `--libs-java=` and
+  `--libs-bedrock=`), installed on a machine the first time a round asks for that set and kept for a week after
+  its last use. Every machine runs the same libraries, a pin is tried by changing the package files and starting
+  a round, and rounds on different pins can overlap. The round's file records each set and its pins.
+- A fleet round's results and every run's whole log are kept on the machine that started it, in
+  `server_data/fleet-rounds/<name>/`, and the logs are removed from the machines that ran them. Rounds and route
+  maps older than 30 days are cleared away when a round starts, or with `--prune`; `--keep` keeps a round longer.
+  Logs whose connection dropped, and worlds left by killed trips, are cleared from the machines after a while.
+
+### Removed
+
+- `tests/live/java_all.js` and `tests/live/bedrock_all.js`, which ran each suite one script after another:
+  `fleet.js --suite=java,bedrock` runs the same scripts, side by side, on one machine or several.
+
+### Fixed
+
+- `fleet.js` reported scenes that end without a count of steps (mining, smelting, villager, agent, narration,
+  storage with an agent) as failed when they passed: a scene now passes on its exit code.
+  Java scenes get a port of their own for a MindServer, so two agent scenes on one machine no longer collide,
+  and a scene runs with the view it was given.
+- `fleet.js` never runs a script twice at once on one machine. Both views of an agent scene could run side by
+  side there, sharing the bot's folder, and the first to end cleared it away under the other.
+- `fleet.js` runs each job from the round's own copy of the code. The scenes that start the whole bot
+  (`node main.js`: agent, narration, storage with an agent) ran each machine's own checkout of the bot instead,
+  often older than the code being tested, while the scene itself was the round's.
+
 ## [1.39.0-bedrock.1.41.0] - 2026-12-04
 
 Throwaway servers for the Bedrock live scripts: each starts a fresh flat world of its own in Docker and removes it
@@ -2082,7 +2132,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...HEAD
+[1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0
 [1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
 [1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
 [1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
