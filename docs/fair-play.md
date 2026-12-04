@@ -268,9 +268,13 @@ assume I can walk there, and look when I get to it."
   the cell is not dug again, and digging near it at that height costs far more, lower down a little more:
   the bot saw the lake come in there, so it knows the lake is right there, as a player who just plugged
   such a hole would. With no block to place, or nothing to put one against, the new route goes without the
-  plug. A bot that dug up into a frozen lake dug on along its own flooding tunnel, under the water, and
-  drowned. Ice the bot breaks over water turns to water (on Bedrock Edition by way of air), and that is not
-  water breaking in: plugging it, a bot under a pond's ice shut its own way out.
+  plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
+  the water after: that is the same water, and nothing is done about it (a cell dug with running water known
+  beside it, or within three blocks of a hole just opened, level with the hole or lower). A lake's own still
+  water beside the cell is no such thing: dug into from the side, the lake is let in, and plugged. A bot that
+  dug up into a frozen lake dug on along its own flooding tunnel, under the water, and drowned. Ice the bot
+  breaks over water turns to water (on Bedrock Edition by way of air), and that is not water breaking in:
+  plugging it, a bot under a pond's ice shut its own way out.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still

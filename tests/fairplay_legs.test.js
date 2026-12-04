@@ -1243,6 +1243,67 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
     }
 });
 
+test('water from one hole running on into what the bot has dug is the same water, not another hole', () => {
+    // The bot digs a staircase up under a lake: the step under way digs the cell ahead and the one over it, and the
+    // upper one is the lake's bed. The lake comes in there, and a moment later runs on into the lower cell, dug a
+    // second before. That is one hole, to plug once. Counted again for every cell the water ran into, one hole was
+    // forty: each planned the route again and kept its cell from being dug, a block was put into water running
+    // past, and the bot stood in its flooding staircase plugging until it ran out of air.
+    const build = w => {
+        w.fill('dirt', [-8, 1, -8], [8, 12, 8]);
+        w.fill('water', [-8, 13, -8], [8, 14, 8]);
+        w.fill('air', [-1, 10, -1], [0, 11, 1]);
+    };
+    // The lake's water is still; what runs out of it into the bot's diggings is running, told apart by its state.
+    let still;
+    const byState = { ...javaEdition, stillWater: block => (block?.name === 'water' ? block.stateId === still : null) };
+    const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 10, 0.5], edition: byState });
+    still = world.stateIdOf('water');
+    const dirtItem = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 12, 0, 0));
+    const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const at = (x, y, z) => new Vec3(x, y, z);
+    const dig = (x, y, z) => { world.set('air', x, y, z); bot.emit('blockUpdate', { type: dirt, position: at(x, y, z) }, { type: air, position: at(x, y, z) }); };
+    const flood = (x, y, z) => { world.set('water', x, y, z, { level: 2 }); bot.emit('blockUpdate', { type: air, position: at(x, y, z) }, { type: water, name: 'water', position: at(x, y, z) }); };
+    const mayDig = (x, y, z) => {
+        const m = new pf.Movements(bot);
+        legs.planning = true;
+        try { return m.safeToBreak({ ...bot.blockAt(at(x, y, z)), name: 'dirt', type: dirt, position: at(x, y, z) }); } finally { legs.planning = false; }
+    };
+    dig(1, 10, 0);
+    dig(1, 11, 0);
+    dig(1, 12, 0);
+    flood(1, 12, 0);
+    assert.equal(legs.replanWhy.breach, 1, 'the lake comes in by the top cell: a hole');
+    flood(1, 11, 0);
+    flood(1, 10, 0);
+    assert.equal(legs.replanWhy.breach, 1, 'and runs on down the two cells under it: the same water');
+    assert.equal(mayDig(1, 12, 0), false, 'the hole is not dug again');
+
+    // The bot sees the water standing in its staircase, and digs a cell beside it: the water runs in there too.
+    lookAround();
+    dig(1, 10, 1);
+    flood(1, 10, 1);
+    assert.equal(legs.replanWhy.breach, 1, 'running water the bot knew was beside the cell it dug: no news');
+
+    // Another hole, a few blocks off, is another hole.
+    dig(0, 11, -4);
+    dig(0, 12, -4);
+    flood(0, 12, -4);
+    assert.equal(legs.replanWhy.breach, 2);
+
+    // And so is one dug into the side of a pool, its still water in plain sight beside the cell.
+    world.fill('air', [-2, 10, 2], [-1, 11, 2]);
+    world.fill('water', [-2, 10, 2], [-2, 10, 2]);
+    lookAround();
+    dig(-3, 10, 2);
+    flood(-3, 10, 2);
+    assert.equal(legs.replanWhy.breach, 3, 'still water let in from the side is a hole to plug');
+    legs.stop();
+});
+
 test('ice the bot breaks over water turning to water is not water breaking in', () => {
     // The bot swims under the ice of a pond and breaks the ice over its head to climb out. Broken ice over water
     // turns to water, and a server can say so in two steps: the cell goes to air, then to water. That is the

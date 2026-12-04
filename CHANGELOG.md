@@ -38,6 +38,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   hand, and on a long climb, where the route search is still running, the pathfinder drops the route at every
   block dug. A bot climbing out of a deep cave dug up into a flooded pocket near the surface, let it run down
   its staircase, and spent the rest of its time in the water; it now plugs the hole and digs round.
+- Water running on from one hole is no longer taken for more holes. Under a lake's bed the water from one
+  hole ran down the bot's staircase, and every cell it ran into counted as a hole of its own: the route was
+  planned again for each, blocks went into running water, and the bot stood in its flooding staircase,
+  plugging, until it ran out of air. A hole is now only a cell dug with no running water known beside it,
+  and not just under a hole opened a moment before.
 - On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
   list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
   snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as

@@ -1193,11 +1193,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Returns what the dig costs on top: 0 where no water is known overhead.
     function waterOverhead(movements, block) {
         let price = 0;
-        for (const [key, when] of breaches) {
-            if (clock() - when >= BREACH_HOLD_MS) continue;
-            const [x, y, z] = key.split(',').map(Number);
-            if (Math.abs(x - block.x) > BREACH_NEAR || Math.abs(z - block.z) > BREACH_NEAR) continue;
-            const under = y - block.y;
+        const t = breaches.size ? clock() : 0;
+        for (const hole of breaches.values()) {
+            if (t - hole.at >= BREACH_HOLD_MS) continue;
+            if (Math.abs(hole.x - block.x) > BREACH_NEAR || Math.abs(hole.z - block.z) > BREACH_NEAR) continue;
+            const under = hole.y - block.y;
             if (under >= -1 && under <= 1) return BREACH_LEVEL_PRICE;
             if (under > 1 && under <= WATER_OVERHEAD_BAND) price = WATER_OVERHEAD_PRICE;
         }
@@ -1588,8 +1588,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const PLUG_WAIT_MS = 3000;      // how long routes keep beginning with the plug before it is given up
     const PLUG_REACH = 4.5;
     const BREACH_NEAR = 3;          // the ground this many blocks round a breach is taken to have the water over it too
-    const recentDigs = new Map();   // "x,y,z" -> { at, ice }: when a route dug it, and whether it was ice
-    const breaches = new Map();     // "x,y,z" -> when water came in by it
+    // Water from one hole runs on: down into what the bot dug a moment before, and into what it digs beside the
+    // water after. That is the same water, and one hole to plug. Counted once for every cell the water runs
+    // into, one hole under a lake would be dozens, each planning the route again and putting a block into water
+    // running past, while the bot stands in its flooding staircase. So water is no news in a cell dug with
+    // running water the bot knew of beside it, or within BREACH_RUN blocks of a hole it has just seen open, level
+    // with that hole or lower. Still water beside the cell is the lake itself: dug into from the side, it is a
+    // hole like any other.
+    const BREACH_RUN = 3;
+    const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet }: when a route dug it, whether it was ice, and whether running water was known beside it
+    const breaches = new Map();     // "x,y,z" -> { at, x, y, z }: when water came in by it, and where
     let plug = null;                // { key, place, until }: the plug still to put in
     const cellKey = at => `${at.x},${at.y},${at.z}`;
     function watchBreach(before, now) {
@@ -1602,7 +1610,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // the route for every block dug, so on a long climb there is none by now.
             if (!bot.pathfinder?.goal || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
             if (recentDigs.size >= 32) recentDigs.delete(recentDigs.keys().next().value);
-            recentDigs.set(key, { at: clock(), ice: /^(frosted_)?ice$/.test(javaName(before)) });
+            recentDigs.set(key, { at: clock(), ice: /^(frosted_)?ice$/.test(javaName(before)), wet: runningWaterKnownBeside(at) });
             return;
         }
         if (!isWater(now)) {
@@ -1616,13 +1624,32 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const dug = recentDigs.get(key);
         if (dug === undefined || clock() - dug.at > BREACH_SPOT_MS) return;
         recentDigs.delete(key);
-        if (dug.ice) return;
+        if (dug.ice || dug.wet || runsOnFromHole(at)) return;
         if (breaches.size >= 32) breaches.delete(breaches.keys().next().value);
-        breaches.set(key, clock());
+        breaches.set(key, { at: clock(), x: at.x, y: at.y, z: at.z });
         const place = plugFor(at);
         if (place && !plug) plug = { key, place, until: clock() + PLUG_WAIT_MS };
         lastReplan = { step: 0, from: 'breach', to: key };
         replan(clock(), 'breach');
+    }
+    // Does the bot know of running water in a cell beside this one: water on its way from somewhere, not a
+    // lake's or a pool's own (the edition seam's stillWater)? Asked of what it has seen, as it stands.
+    function runningWaterKnownBeside(at) {
+        const perception = getPerception();
+        if (!perception) return false;
+        for (const [dx, dy, dz] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) {
+            const block = perception.believedAt(at.x + dx, at.y + dy, at.z + dz, sightRange);
+            if (block && isWater(block) && edition?.stillWater?.(block) === false) return true;
+        }
+        return false;
+    }
+    // Did water break in a moment ago by a cell near this one, level with it or higher? Then it has run on to here.
+    function runsOnFromHole(at) {
+        for (const hole of breaches.values()) {
+            if (clock() - hole.at > BREACH_SPOT_MS) continue;
+            if (hole.y >= at.y && Math.abs(hole.x - at.x) <= BREACH_RUN && Math.abs(hole.z - at.z) <= BREACH_RUN) return true;
+        }
+        return false;
     }
     // Puts the plug still to put in at the head of a route the pathfinder has just taken up: a step that stands
     // in the bot's own cell and places it. The pathfinder walks the very list it hands out, so this changes it.
@@ -1657,9 +1684,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     // Was water seen coming in by this cell a short while ago?
     function breachAt(at) {
-        const key = cellKey(at), when = breaches.get(key);
-        if (when === undefined) return false;
-        if (clock() - when < BREACH_HOLD_MS) return true;
+        if (!breaches.size) return false; // asked of every block a search thinks of digging
+        const key = cellKey(at), hole = breaches.get(key);
+        if (hole === undefined) return false;
+        if (clock() - hole.at < BREACH_HOLD_MS) return true;
         breaches.delete(key);
         return false;
     }
