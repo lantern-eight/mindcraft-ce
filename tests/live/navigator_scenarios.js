@@ -92,6 +92,9 @@ try {
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 2 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
     const settled = async () => { await delay(400); await waitFor(() => !handle.recorder.busy, 20000, () => 'the look-around never finished'); await delay(300); };
+    // Waits for blocks the console just put across the way to have reached the bot. A busy server can take
+    // seconds over a command, and a bot sent off before the blocks came would be past them when they did.
+    const arrived = (name, x, z) => waitFor(() => rawName(x, 70, z) === name && rawName(x, 71, z) === name, 30000, () => `the ${name} at ${x}, 70, ${z} never came`);
     const walkTo = async (spot, near = 0) => {
         const result = await act('test:walk', () => skills.goToPosition(bot, spot.x, spot.y, spot.z, near));
         return result.text ?? result.message ?? '';
@@ -127,11 +130,19 @@ try {
     await step('it walks the corridor once, end to end, and back', async () => {
         // In stages, each a straight walk, so this first trip is ordinary travel and nothing else.
         const corners = [{ x: LENGTH, y: 70, z: 0 }, { x: LENGTH, y: 70, z: 2 }, FAR];
-        for (const corner of corners) await walkTo(corner);
+        // What each walk said and where it ended, for the record when one goes wrong: a walk that stops short
+        // leaves the next one to start from the wrong place.
+        const walks = [];
+        const leg = async corner => {
+            const text = await walkTo(corner);
+            const p = bot.entity.position;
+            walks.push({ to: [corner.x, corner.z], at: [p.x, p.y, p.z].map(n => Number(n.toFixed(1))), text: text.replace(/\s+/g, ' ').slice(0, 160) });
+        };
+        for (const corner of corners) await leg(corner);
         assert.ok(distanceTo(FAR) <= 1.5, 'it reached the far end');
-        for (const corner of [corners[1], corners[0], START]) await walkTo(corner);
+        for (const corner of [corners[1], corners[0], START]) await leg(corner);
         assert.ok(distanceTo(START) <= 1.5, 'and came back');
-        assert.deepEqual(changed(), [], 'walking it broke nothing');
+        assert.deepEqual(changed(), [], `walking it broke nothing (the walks: ${JSON.stringify(walks)})`);
         // The way back was already known, so those walks followed the trail. The last one, the length
         // of an arm, is too far for one hop.
         const back = trips.at(-1);
@@ -160,6 +171,7 @@ try {
 
     await step('L2: with the corridor walled up halfway, it says so and still gets back', async () => {
         await cmd('fill 20 70 2 20 71 2 stone'); // across arm B, between the bot and the corner
+        await arrived('stone', 20, 2);
         await delay(800);
         const walled = (x, y, z) => x === 20 && z === 2 && (y === 70 || y === 71);
         const text = await walkTo(START);
@@ -210,6 +222,7 @@ try {
         await layCorridor(Z0);
         await faceEast();
         await cmd(`fill 20 70 ${Z0 + 2} 20 71 ${Z0 + 2} oak_planks`);
+        await arrived('oak_planks', 20, Z0 + 2);
         await delay(800);
         await settled();
         const planks = (x, y, z) => x === 20 && z === Z0 + 2 && (y === 70 || y === 71);
@@ -229,6 +242,7 @@ try {
         await faceEast();
         await cmd(`setblock 20 70 ${Z0 + 2} gravel`);
         await cmd(`setblock 20 71 ${Z0 + 2} gravel`);
+        await arrived('gravel', 20, Z0 + 2);
         await delay(1500);
         await settled();
         const text = await walkTo(START4);
