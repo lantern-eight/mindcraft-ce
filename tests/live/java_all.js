@@ -15,15 +15,10 @@ import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync } f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JAVA_SCRIPTS, VIEWS } from './live_suites.js';
 
-// The quickest and most basic first, so a server that won't start or a broken sense shows up in a minute,
-// before the long agent and reflex scenes. The perception bench and the fight arenas are left out: they
-// measure rather than check, and run on their own.
-const SCRIPTS = ['fairplay_perception_smoke', 'fairplay_scenarios', 'narrow_view_scenarios', 'look_first_scenarios',
-    'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios', 'explore_scenarios', 'turning_scenarios', 'mining_scenarios',
-    'neighbor_scenarios', 'storage_scenarios', 'stow_scenarios', 'storage_agent_scenarios', 'smelting_scenarios', 'farming_scenarios', 'danger_scenarios', 'mob_scenarios', 'threat_scenarios',
-    'villager_scenarios', 'agent_scenarios', 'narration_scenarios'];
-const VIEWS = ['narrow', 'all'];
+// The scripts and the two views are in live_suites.js, shared with fleet.js --suite=.
+const SCRIPTS = JAVA_SCRIPTS;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const option = name => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3);

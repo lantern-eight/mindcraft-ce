@@ -15,11 +15,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bedrockTestServer } from './bedrock_fixture.js';
 import { prepareBedrockServers } from '../helpers/bedrock_server.js';
+import { BEDROCK_SCRIPTS } from './live_suites.js';
 
-// The quickest first: if the bot can't join or the console doesn't answer, the smoke test says so in half a
-// minute, before the skills walk spends seven minutes on it.
-const SCRIPTS = ['bedrock_smoke', 'bedrock_perception', 'bedrock_memory', 'bedrock_memory_scenarios',
-    'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting', 'bedrock_farming', 'bedrock_neighbor', 'bedrock_turning', 'bedrock_explore', 'bedrock_threats', 'bedrock_hazards', 'bedrock_legs', 'bedrock_skills'];
+// The scripts are in live_suites.js, shared with fleet.js --suite=.
+const SCRIPTS = BEDROCK_SCRIPTS;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const logsArg = process.argv.find(arg => arg.startsWith('--logs='))?.slice('--logs='.length);
