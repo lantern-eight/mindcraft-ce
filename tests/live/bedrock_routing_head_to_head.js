@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: CC0-1.0
 // The routing head-to-head on Bedrock: routing_head_to_head.js's long trips over natural land, walked the same
 // four ways, on a real Bedrock Dedicated Server. No model calls, free to run. It records; it doesn't pass or fail.
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." BEDROCK_TEST_RESET="..." \
-//     node tests/live/bedrock_routing_head_to_head.js --contender=ours [--routes=dry,lake] [--runs=2] [--map-port=8260]
+//   node tests/live/bedrock_routing_head_to_head.js --contender=ours [--routes=dry,lake] [--runs=2] [--map-port=8260]
 //     [--view=all] [--kit=dirt] [--night] [--out=file.json]
-// bedrock_fixture.js explains the first three variables; docs/bedrock.md shows a throwaway server to point them
-// at. It runs on the bedrock branch's libraries. The two contenders that use Mindcraft-CE's map need the map
+// It starts a throwaway server of its own (bedrock_fixture.js), so it needs Docker; it runs on the bedrock
+// branch's libraries. The two contenders that use Mindcraft-CE's map need the map
 // program as on Java (MC_TEST_CARTOGRAPHY) and Mindcraft-CE's client (tests/helpers/cartography_client.js).
 //
-// The server must play a world made from seed 8091 (level-seed), with a view distance of 10, cheats on and
-// peaceful: Bedrock makes nearly the same land from it as Java does, so the routes are Java's
-// (routing_meter.js). BEDROCK_TEST_RESET is a command that puts that world back as it was made and starts the
-// server again: it is run before each trip, as each Java trip starts on a fresh copy of its land. Without it
-// every trip plays on what the trips before it dug and placed, and the results say so. A Bedrock server makes
-// its land as players come near, so unlike on Java the land is made as the bot goes.
+// The world is made from seed 8091 (level-seed), with a view distance of 10, cheats on and peaceful: Bedrock
+// makes nearly the same land from it as Java does, so the routes are Java's (routing_meter.js). Each trip
+// starts on a fresh copy of it, as each Java trip does: the server is replaced by a new one between trips. A
+// Bedrock server makes its land as players come near, so unlike on Java the land is made as the bot goes.
+//
+// Pointed at a server of its own instead (BEDROCK_TEST_HOST, bedrock_fixture.js), that server must play such a
+// world, and BEDROCK_TEST_RESET must put it back as it was made and start the server again: it is run before
+// each trip. Without it every trip plays on what the trips before it dug and placed, and the results say so.
 //
 // --night is as on Java: the trip starts at midnight on normal difficulty.
 //
 // NEVER a world you care about: the bot digs and places on the way, and the world is thrown away each trip.
 import { once } from 'node:events';
-import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import rootSettings from '../../settings.js';
@@ -45,10 +45,12 @@ const wanted = option('routes', null)?.split(',');
 const routes = ROUTES.filter(route => (!wanted || wanted.includes(route.name)) && (!route.editions || route.editions.includes('bedrock')));
 const out = path.resolve(option('out', `server_data/bedrock-routing-h2h-${contender}-${Date.now()}.json`));
 
-const server = bedrockTestServer();
+const server = await bedrockTestServer({ world: { levelType: 'DEFAULT', seed: SEED, viewDistance: 10 } });
 if (!server.hasConsole) throw new Error('The trips are set up from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
-const reset = (process.env.BEDROCK_TEST_RESET || '').trim();
+// Whether each trip gets a fresh world: always on a throwaway server, and on another with a reset command.
+const freshWorlds = server.throwaway || Boolean((process.env.BEDROCK_TEST_RESET || '').trim());
+let tripsStarted = 0;
 const NAME = BOT_NAMES[contender];
 const fair = contender === 'ours' || contender === 'together';
 const usesMap = contender === 'theirs' || contender === 'together';
@@ -58,7 +60,7 @@ const trips = [];
 const record = trip => {
     trips.push(trip);
     console.log(JSON.stringify(trip));
-    writeFileSync(out, JSON.stringify({ edition: 'bedrock', contender, kit: KIT, night: NIGHT, view: LIVE_VIEW, version: server.version, seed: SEED, freshWorld: Boolean(reset), client: client?.refs ?? null, trips }, null, 1));
+    writeFileSync(out, JSON.stringify({ edition: 'bedrock', contender, kit: KIT, night: NIGHT, view: LIVE_VIEW, version: server.version, seed: SEED, freshWorld: freshWorlds, client: client?.refs ?? null, trips }, null, 1));
 };
 
 for (let run = 1; run <= RUNS; run++) {
@@ -93,13 +95,14 @@ async function join(initBot) {
     }
 }
 
-/** One run of one route: a fresh world (with BEDROCK_TEST_RESET), memory and map; there, and back if it got there. */
+/** One run of one route: a fresh world, memory and map; there, and back if it got there. */
 async function runRoute(route, run) {
-    if (reset) {
-        const done = spawnSync('sh', ['-c', reset], { encoding: 'utf8', timeout: 180000 });
-        if (done.status !== 0) throw new Error(`the reset failed: ${(done.stderr || done.stdout || '').trim().slice(-300)}`);
-        await delay(10000);
+    // A throwaway server's first world is already fresh; a server of its own is reset before every trip.
+    if (freshWorlds && (tripsStarted > 0 || !server.throwaway)) {
+        await server.fresh();
+        if (!server.throwaway) await delay(10000); // a reset server is still starting; a throwaway one is up
     }
+    tripsStarted++;
     let map = null, bot = null, contest = null;
     try {
         map = usesMap ? await startCartography({ port: mapPort }) : null;

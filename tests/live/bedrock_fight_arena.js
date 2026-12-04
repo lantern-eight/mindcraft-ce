@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
 // The fight arena on a real Bedrock Dedicated Server: how well the bot fights, measured (no model calls,
 // free to run).
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_fight_arena.js
+//   node tests/live/bedrock_fight_arena.js
 //       [--runs=3] [--only=<part of a round's name>] [--kit=<part of a kit's name>] [--orders=none] [--shield=nobeat]
 //       [--out=<file for the results as JSON>]
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
+// It starts a throwaway server of its own, in Docker, or uses the one BEDROCK_TEST_HOST names
+// (bedrock_fixture.js explains the variables).
 // NEVER a world you care about: it builds an arena, fills it with mobs and lets the bot die in it.
 //
 // The Bedrock twin of fight_arena.js, with the same rounds and kits and the same measures (arena_meter.js).
@@ -33,7 +34,7 @@ const NO_BEAT = arg('shield') === 'nobeat';
 // arena shows what its gear lets it take on rather than how a fight it was told to take goes.
 const ORDERS = arg('orders') !== 'none';
 const NAME = 'BedrockFighter';
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 if (!server.hasConsole) throw new Error('The arena is built from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
 

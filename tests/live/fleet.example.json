@@ -1,5 +1,5 @@
 {
-    "_comment": "Copy to fleet.json at the top of the checkout (it is gitignored) and fill in your machines. A machine is reached with `ssh <ssh> <shell>`, or is this one (\"local\": true). `dir` is the absolute path of its checkout for that edition; `path` is put before PATH (a folder holding Node 22). Java slots each run their own server on their own port; each Bedrock slot names a throwaway test server in `slotEnv` (bedrock_fixture.js explains the variables). `stagger` is how many seconds apart runs start on that machine (30 for Java, 10 for Bedrock if left out). `rsyncPath` is what to run as rsync there, if not `rsync`. Route maps (fleet.js --maps, route_map.js) call each machine by its place in this list, \"machine 1\" and on, not its name; `label` gives one a fixed label instead, which stays put if the list's order changes.",
+    "_comment": "Copy to fleet.json at the top of the checkout (it is gitignored) and fill in your machines. A machine is reached with `ssh <ssh> <shell>`, or is this one (\"local\": true). `dir` is the absolute path of its checkout for that edition; `path` is put before PATH (a folder holding Node 22). Every slot runs its own server, a Bedrock one in Docker; a Bedrock slot can name a test server of its own in `slotEnv` instead (bedrock_fixture.js explains the variables). `stagger` is how many seconds apart runs start on that machine (30 for Java, 10 for Bedrock if left out). `rsyncPath` is what to run as rsync there, if not `rsync`. Route maps (fleet.js --maps, route_map.js) call each machine by its place in this list, \"machine 1\" and on, not its name; `label` gives one a fixed label instead, which stays put if the list's order changes.",
     "machines": [
         {
             "name": "here",
@@ -23,12 +23,8 @@
                 "env": { "MC_TEST_JAVA": "/usr/bin/java", "MC_TEST_SERVER_JAR": "server_data/jar-cache/launcher-26.3.jar" }
             },
             "bedrock": {
-                "dir": "/home/tester/mindcraft-tests/bedrock-repo",
-                "env": { "BEDROCK_TEST_HOST": "127.0.0.1" },
-                "slotEnv": [
-                    { "BEDROCK_TEST_PORT": "19332", "BEDROCK_TEST_CONSOLE": "docker exec minecraft-test-routing1 send-command", "BEDROCK_TEST_RESET": "/home/tester/mindcraft-tests/bedrock/routing1/reset.sh" },
-                    { "BEDROCK_TEST_PORT": "19432", "BEDROCK_TEST_CONSOLE": "docker exec minecraft-test-routing2 send-command", "BEDROCK_TEST_RESET": "/home/tester/mindcraft-tests/bedrock/routing2/reset.sh" }
-                ]
+                "slots": 4,
+                "dir": "/home/tester/mindcraft-tests/bedrock-repo"
             }
         }
     ]

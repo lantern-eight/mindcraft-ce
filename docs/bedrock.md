@@ -151,14 +151,11 @@ chest sorting's moves and double chests (`tests/bedrock_storage.test.js`), and t
 model-written code can be set up once the connection's libraries are loaded
 (`tests/bedrock_lockdown.test.js`). None needs a server.
 
-The live tests need a real one, with a flat world (`tests/live/bedrock-server/` makes one; a script stops
-at once on any other kind). They take the same three variables, make no model calls, and print
-one line of JSON for each step:
+The live tests need a real one. Each script starts its own, as the Java scripts do: a throwaway server in
+Docker with a fresh flat world, removed when the script ends ([A Throwaway Server](#a-throwaway-server)).
+So they need Docker, and nothing to set. They make no model calls, and print one line of JSON for each step:
 
 ```bash
-export BEDROCK_TEST_HOST=<address> BEDROCK_TEST_PORT=19132
-export BEDROCK_TEST_CONSOLE="docker exec bedrock-test send-command"
-
 node tests/live/bedrock_all.js                         # all sixteen below, one after another
 node tests/live/bedrock_smoke.js                       # the layer under the skills
 node tests/live/bedrock_skills.js                      # every skill, a scene each
@@ -231,12 +228,14 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   several times, with wins, time, damage and swings per kill (`--runs`, `--only`, `--kit`, `--out`). A
   zombie is summoned with the event that makes it an adult. It is a yardstick for changes to how the bot
   fights, so `bedrock_all.js` doesn't run it. It changes the world's rules for its run (the bot keeps its
-  inventory, respawns at once) and puts them back when it ends; if it was killed before that, start the
-  other scripts on a fresh world.
+  inventory, respawns at once) and puts them back when it ends; on a server `BEDROCK_TEST_HOST` names, if it
+  was killed before that, start the other scripts on a fresh world.
 - **`bedrock_routing_head_to_head.js`** measures long trips over natural land, the same routes and the same four
-  contenders as `routing_head_to_head.js` on Java (`--contender`, `--routes`, `--runs`, `--map-port`, `--out`). It
-  needs a server of its own, on a world made from seed 8091 with a view distance of 10, and `BEDROCK_TEST_RESET`,
-  a command that puts that world back as it was made and starts the server again, run before each trip. Mindcraft-CE's
+  contenders as `routing_head_to_head.js` on Java (`--contender`, `--routes`, `--runs`, `--map-port`, `--out`). Its
+  server makes a world of normal terrain from seed 8091, with a view distance of 10, and a new server takes its
+  place before each trip, so every trip starts on the land as it was made. Pointed at a server of its own
+  (`BEDROCK_TEST_HOST`), that server must play such a world, and `BEDROCK_TEST_RESET` must be a command that puts
+  it back as it was made and starts the server again, run before each trip. Mindcraft-CE's
   chunk feed reads Java's chunks only, so on Bedrock the map is fed by a stand-in that reads every loaded chunk
   through the edition seam (`tests/helpers/loaded_feed.js`). A yardstick, so `bedrock_all.js` doesn't run it.
 - **`bedrock_stow.js`** puts things away and fetches them in a storage room of the bot's own chests, a
@@ -274,10 +273,6 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   which is what it checks. The Bedrock twin of `farming_scenarios.js`; whose field it is is the same code on both
   editions and is left to that one.
 
-For a server on another machine, `BEDROCK_TEST_CONSOLE` starts with `ssh <that machine>`. The scenes
-send hundreds of console lines, and ssh's connection sharing (`-o ControlMaster=auto -o
-ControlPath=<a short path>/%C -o ControlPersist=120`) about halves the time each one takes.
-
 A step marked as a known gap reports what happens and never fails the run, and when it starts passing
 the output says so. `tests/live/bedrock_fixture.js` explains each variable.
 
@@ -287,18 +282,37 @@ themselves.
 
 ### A Throwaway Server
 
-The Bedrock Dedicated Server runs on Linux (x86-64) and Windows, so it often can't run on the machine the
-tests run on. It doesn't have to: the tests only need its address. `tests/live/bedrock-server/` holds one ready
-to start, in the [itzg/minecraft-bedrock-server](https://github.com/itzg/docker-minecraft-bedrock-server)
-image, for any machine with Docker:
+Each script starts a Bedrock Dedicated Server of its own, as the Java scripts start a server from a jar
+(`tests/helpers/bedrock_server.js`). Mojang ships that server for Linux (x86-64) and Windows only, so it runs in
+Docker, in the [itzg/minecraft-bedrock-server](https://github.com/itzg/docker-minecraft-bedrock-server) image:
+Docker Engine on Linux (WSL included), or Docker Desktop on a Mac. Starting one accepts Minecraft's end user
+license agreement, as running any Bedrock server does.
 
-- `docker-compose.yml`: a flat survival world, peaceful, offline, cheats on for the console, on the Bedrock
-  version the tests last passed on. `docker compose up -d` in that folder starts it and `docker compose down`
-  stops it. The world goes in `data/` beside it, which git ignores; delete that folder for a fresh world.
-  Starting it accepts Minecraft's end user license agreement (`EULA` in the file).
+- **A fresh world every script.** A flat survival world, peaceful, offline, cheats on for the console, on the
+  Bedrock version the tests last passed on: no run sees what another built or changed.
+- **Its own ports.** Each server takes two ports next to each other, picked at random between 20000 and
+  29999: the game port, over TCP and UDP, and the one after it for the connection itself (`server-udp-ports`).
+  They listen on 127.0.0.1 only. Scripts can run side by side, on one machine or several.
+- **Downloaded once.** The server program is downloaded the first time, into a Docker volume of its own
+  (`mindcraft-bedrock-server-<version>-<platform>`), and copied into each new server as it starts. A server is
+  up in a second or two on a Linux machine, and a few seconds on a Mac. `docker volume rm` that volume to
+  download it again.
+- **Gone when the script ends,** however it ends: the container and its world are removed. One left behind by
+  a script that was killed outright is removed by the next start on the same machine.
+- **On an Apple silicon Mac** the server runs under Docker Desktop's x86-64 emulation, and all the Bedrock
+  live tests pass on it. `BEDROCK_TEST_PLATFORM=linux/arm64` picks the image's arm64 build instead, which runs
+  the same x86-64 server through Box64; timed with `bedrock_turning.js`, it was no faster. If `docker` isn't
+  on the PATH, the scripts look for it where Docker Desktop keeps it; `BEDROCK_TEST_DOCKER` names it otherwise.
+
+**A server of your own.** To point the scripts at a server that is already running, on this machine or another,
+set `BEDROCK_TEST_HOST` (the variables are explained in `tests/live/bedrock_fixture.js`); the scripts then start
+none. `tests/live/bedrock-server/` holds one ready to start, with the same settings:
+
+- `docker-compose.yml`: `docker compose up -d` in that folder starts it and `docker compose down` stops it. The
+  world goes in `data/` beside it, which git ignores; delete that folder for a fresh world.
 - `console.sh`: types one line into that server's console, for `BEDROCK_TEST_CONSOLE`.
 
-With the server on the machine the tests run on, from the repo's root:
+From the repo's root:
 
 ```bash
 docker compose -f tests/live/bedrock-server/docker-compose.yml up -d
@@ -310,24 +324,17 @@ node tests/live/bedrock_all.js
 It listens on 127.0.0.1 only, on game port 19132. `BEDROCK_TEST_HOST` and `BEDROCK_TEST_PORT`, set when it
 starts, move it: for tests run from another machine, start it with `BEDROCK_TEST_HOST` set to the IP address
 they will reach this machine at, and give the tests `BEDROCK_TEST_CONSOLE="ssh <that machine> docker exec
-bedrock-test send-command"`.
-
-What depends on the machine the server runs on:
-
-- **Docker on x86-64 Linux** runs the server as it is, and the image's own `send-command` is a console that
-  works.
-- **Docker Desktop on an Apple silicon Mac** runs it under x86-64 emulation (the file's `platform:
-  linux/amd64`, which changes nothing on an x86-64 machine), and all the Bedrock live tests pass on it. The
-  image's `send-command` doesn't find the server there: it looks for the server's own program, and under the
-  emulation every program in the container is the emulator. `console.sh` finds the server by its command line
-  instead, so use it as the console.
+bedrock-test send-command"`. The scenes send hundreds of console lines, and ssh's connection sharing (`-o
+ControlMaster=auto -o ControlPath=<a short path>/%C -o ControlPersist=120`) about halves the time each one
+takes. The image's own `send-command` doesn't work under emulation on a Mac (it looks for the server's own
+program, and there every program in the container is the emulator); `console.sh` finds the server by its
+command line instead, and a throwaway server's console does the same.
 
 `BEDROCK_TEST_CONSOLE` is split on spaces, so give the console a path that has none. The relative path above has
 none, even when a folder above the repo does.
 
-The console line passes through a shell on its way, so the tests only send lines made of letters, digits,
-spaces and `_ . : -`, and write coordinates out in full. A line with a selector (`kill @e[type=...]`) can't
-pass that rule; type it into the server's console by hand, with a player near, or it finds nothing.
+The console line may pass through a shell on its way, so the tests only send lines made of letters, digits,
+spaces and `_ . : -` (and what a block state or a selector needs), and write coordinates out in full.
 
 **If the computer sleeps during a run,** Docker Desktop's clock falls behind, and every join after that fails
 with "jwt expired". Wait for its clock to catch up, then run again.
@@ -338,7 +345,8 @@ one time in twenty, so they use the `minecraft:spawn_adult` event.
 
 ### When Several Scripts Fail at Once
 
-A player joining for the first time is put above whatever stands at the world spawn, and the scripts build their
+This is about a server `BEDROCK_TEST_HOST` names, which keeps its world from one script to the next; a
+throwaway server's world is fresh every time. A player joining for the first time is put above whatever stands at the world spawn, and the scripts build their
 scenes where the bot then is, most of them 40 blocks above it. Whatever is left standing there lifts every later
 spawn and the scenes with it: a scene from a run stopped part way through, or something built by hand. Once
 the scenes run into the top of the world, several scripts fail at once while building them: a buried block the
@@ -349,7 +357,7 @@ blocks of the spawn. With `--clear` it fills that space with air from the consol
 does so only on a flat world like the one above (grass at y -61), and stops without changing anything on any
 other.
 
-The world is shared between runs, so each script starts by putting back what it can from the console
+Such a world is shared between runs, so each script starts by putting back what it can from the console
 (`freshStart` in `bedrock_fixture.js`): the game's default rules (a script then changes what it needs for its
 run), peaceful, noon, its bots in survival with empty hands and no effects, and each bot back down on the
 world's own ground if a run left it standing on something built. That keeps a rule, an inventory or a position
@@ -383,7 +391,8 @@ tests: run the script again.
 | `src/agent/bedrock/java_shapes.js` | Where the adapter hands back something of another shape than mineflayer does on Java, the Java shape is put back, once, on the bot. Today: an opened chest, recipes, a click on a block, a villager's trade window, and letting go of every key (through `setControlState`, as on Java, so that an action the agent stopped can't let go of the keys of the one after it). A plain mistake in the adapter is fixed in the adapter and offered upstream; it is put right here only until the pinned adapter has the fix |
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
+| `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
 | `tests/live/bedrock_smoke.js`, `tests/live/bedrock_skills.js`, `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js`, `tests/live/bedrock_neighbor.js`, `tests/live/bedrock_explore.js` | The live tests: the layer under the skills, the skills, fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming, good-neighbor rules, and exploring |
 | `tests/live/bedrock_all.js`, `tests/live/bedrock_spawn_check.js` | Running all of them in turn; what stands at the world spawn, and clearing it |
-| `tests/live/bedrock-server/` | A throwaway server to run them against: its Docker Compose file and a console that works under emulation |
+| `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |
 | [core-hooks.md](core-hooks.md#hooks-for-bedrock-edition) | The edits to inherited files. The `bedrock` branch's copy also lists the libraries it pins |

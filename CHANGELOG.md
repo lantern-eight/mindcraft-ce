@@ -9,6 +9,29 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.39.0-bedrock.1.41.0] - 2026-12-04
+
+Throwaway servers for the Bedrock live scripts: each starts a fresh flat world of its own in Docker and removes it
+when it ends, as the Java scripts do, so the suites run on any machine with Docker, side by side, with no server
+kept for them. Java's test servers now go with their script however it ends. Test tools only; the bot itself is
+unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Changed
+
+- The Bedrock live scripts start a throwaway Bedrock server of their own, as the Java scripts do: a fresh flat
+  world in Docker for each script, on ports no other run uses, removed when the script ends. They need Docker
+  and nothing else set, and can run side by side on any machine with Docker. The server program is downloaded
+  once and kept in a Docker volume. `BEDROCK_TEST_HOST` still points them at a server that is already running.
+- The Bedrock routing head-to-head and `routing_replay.js --edition=bedrock` start their own server on the
+  seeded land too, and give each trip a new one, so they no longer need a server kept for them or a reset
+  command. A Bedrock slot in `fleet.js` needs only a count of slots.
+- A Java live script's server goes with it, however the script ends: it is killed when the script exits (also on
+  Ctrl-C), and one left by a script killed outright is killed by the next start. Before, it kept running with its
+  1 GB heap and held its port, and the next script there waited 90 s and failed with an unrelated line from the
+  server's log. A port already in use now says so at once.
+- `mining_scenarios.js` uses the shared jar cache like the other Java scripts, instead of unpacking the server jar
+  every run.
+
 ## [1.38.0-bedrock.1.40.0] - 2026-12-04
 
 Pictures of the routing head-to-head's trips, for both editions: each route's trips drawn over the land they
@@ -2059,7 +2082,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...HEAD
+[1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
 [1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
 [1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
 [1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
