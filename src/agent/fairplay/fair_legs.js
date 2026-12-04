@@ -258,6 +258,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         roofs: new Map(),           // cell number -> the height of the nearest roof seen over it (nearestRoof)
         dark: new Map(),            // cell number -> dark (isDark)
         lava: new Map(),            // cell number -> lava seen round it (lavaNear)
+        wet: new Map(),             // cell number -> water known beside it (waterNear)
         rockAround: undefined,      // what the bot takes unseen cells for while it is underground (see deepRock)
         cellX: NaN, cellY: NaN, cellZ: NaN, freshUntil: -Infinity, news: -1, stale: true,
     });
@@ -313,6 +314,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         v.roofs.clear();
         v.dark.clear();
         v.lava.clear();
+        v.wet.clear();
         v.rockAround = undefined;
         v.stale = false;
         v.news = news;
@@ -1162,17 +1164,23 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const WATER_BESIDE_BAND = 2;
     function waterBeside(movements, node, move) {
         if (isWater(movements.getBlock(node, 0, 0, 0))) return 0;
-        for (const block of move.toBreak) {
-            for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-                for (let out = 1; out <= WATER_BESIDE_BAND; out++) {
-                    for (let dy = -1; dy <= 1; dy++) {
-                        if (isWater(movements.getBlock(block, dx * out, dy, dz * out))) return WATER_BESIDE_PRICE;
-                    }
-                }
-            }
-            if (isWater(movements.getBlock(block, 0, 1, 0))) return WATER_BESIDE_PRICE;
-        }
+        for (const block of move.toBreak) if (waterNear(movements, block)) return WATER_BESIDE_PRICE;
         return 0;
+    }
+    // Kept for each block while the believed list stands: underground every step digs, and a block is on the
+    // list of many steps, each of which would ask the 25 cells round it again.
+    function waterNear(movements, block) {
+        const number = cellNumber(block.x, block.y, block.z);
+        const kept = number < 0 ? undefined : view.wet.get(number);
+        if (kept !== undefined) return kept;
+        let near = isWater(movements.getBlock(block, 0, 1, 0));
+        for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            for (let out = 1; out <= WATER_BESIDE_BAND && !near; out++) {
+                for (let dy = -1; dy <= 1 && !near; dy++) near = isWater(movements.getBlock(block, dx * out, dy, dz * out));
+            }
+        }
+        if (number >= 0) view.wet.set(number, near);
+        return near;
     }
     // Is there water the bot knows of, not in view, a few blocks over a block a step digs? Then the lake (or sea)
     // is overhead, near, and the step costs more (WATER_OVERHEAD_PRICE): a route goes round under dry ground

@@ -19,6 +19,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   holds, lists its cave systems with the two floors of each farthest apart, says how alike two editions' boxes
   are, and lists route ends both have, joined by open cave in both.
 
+### Changed
+
+- Route searches underground are quicker: whether water lies beside a block a step would dig is worked out
+  once for each block, not again for every step that digs it. On the climb out of a deep cave a search
+  weighs about two fifths more steps in the same time.
+
 ### Fixed
 
 - On Bedrock, a bot on the floor of a tall cave knows it is underground. A Bedrock server sends no light, and
