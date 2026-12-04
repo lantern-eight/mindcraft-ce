@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.39.0-bedrock.1.41.0] - 2026-12-04
+
+Throwaway servers for the Bedrock live scripts: each starts a fresh flat world of its own in Docker and removes it
+when it ends, as the Java scripts do, so the suites run on any machine with Docker, side by side, with no server
+kept for them. Java's test servers now go with their script however it ends. Test tools only; the bot itself is
+unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
 ### Changed
 
 - The Bedrock live scripts start a throwaway Bedrock server of their own, as the Java scripts do: a fresh flat
@@ -2075,7 +2082,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...HEAD
+[1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
 [1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
 [1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
 [1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
