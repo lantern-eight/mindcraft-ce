@@ -564,8 +564,25 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             const block = seen(x + dx, y + dy, z + dz);
             if (block && isEarth(block)) return (view.rockAround = block);
         }
+        // In something built down there (a dungeon's cobblestone room, a mineshaft's planks) it touches none: the
+        // rock is then the nearest natural ground it has seen, out through a gap in the wall. Otherwise a bot
+        // crossing a dungeon's floor in a cave would take itself for being on the surface, and walk on across
+        // country, a stretch at a time at whatever height: a level tunnel through the rock instead of a way up.
+        // With no natural ground seen near at all, it can't say what is round the room.
+        for (let reach = 2; reach <= ROCK_REACH; reach++) {
+            for (let dy = -reach; dy <= reach; dy++)
+                for (let dx = -reach; dx <= reach; dx++)
+                    for (let dz = -reach; dz <= reach; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== reach) continue;
+                        const block = seen(x + dx, y + dy, z + dz);
+                        if (block && isEarth(block)) return (view.rockAround = block);
+                    }
+        }
         return null;
     }
+    // How far from the bot natural ground is looked for when it touches none: across the largest dungeon room
+    // from its middle, and a little way out of a gap in its wall.
+    const ROCK_REACH = 8;
 
     // Does daylight reach any open cell the bot has seen near its head? The cells looked at are a coarse grid
     // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light

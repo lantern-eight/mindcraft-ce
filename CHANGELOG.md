@@ -34,6 +34,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   player's own device: straight down from the sky, then spread sideways a block dimmer each step, so the ground
   under a ledge or in a cave's mouth is lit as it is on Java. Lamps are still judged from the ones the bot has
   seen.
+- A bot in a dungeon, or anything else built underground, knows it is underground. The rock it takes unseen
+  cells for was the ground it touched, and on a dungeon's cobblestone floor it touched none: it took itself
+  for being on the surface, walked on across country a stretch at a time, and dug a level tunnel through the
+  rock for minutes instead of its way up. Touching none, it now goes by the nearest natural ground it has
+  seen.
 - Water a route digs into is plugged on a long climb too. The plug went only to a dig made with a route in
   hand, and on a long climb, where the route search is still running, the pathfinder drops the route at every
   block dug. A bot climbing out of a deep cave dug up into a flooded pocket near the surface, let it run down

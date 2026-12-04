@@ -1525,6 +1525,34 @@ test('on the floor of a tall cavern, its roof out of sight, the bot is undergrou
     assert.equal(lit.legs.isDark(-8, -11, -8), true, 'and dark in the far corner');
 });
 
+test('in a room someone built underground, touching none of the rock, the bot is still underground', () => {
+    // A dungeon in a mass of stone: a room of cobblestone, a cave leading out of its east wall. The bot stands
+    // in the middle of the floor, with cobblestone under it and air on every side. Underground it walks to the
+    // goal itself; on the surface, across country a stretch at a time, at whatever height: a level tunnel, when
+    // the land is rock.
+    const dungeon = w => {
+        w.fill('stone', [-20, -12, -20], [20, 24, 20]);
+        w.fill('cobblestone', [-4, -12, -4], [4, -6, 4]);
+        w.fill('air', [-3, -11, -3], [3, -7, 3]);
+        w.fill('air', [4, -11, -1], [9, -9, 1]);
+    };
+    const inStone = p => Math.abs(p.x) <= 20 && Math.abs(p.z) <= 20 && p.y <= 23;
+    const skyOnly = { ...javaEdition, lightAt: (bot, p) => ({ block: null, sky: inStone(p) ? 0 : 15 }) };
+    const { legs, lookAround } = setup(dungeon, { position: [0.5, -11, 0.5], edition: skyOnly });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'the rock is the cave\'s, seen through the gap in the wall');
+    assert.equal(legs.believed(0, -11, 15).name, 'stone', 'and what it has not seen past the room is rock');
+
+    // With no rock in sight at all, there is nothing to say what the land round the room is made of.
+    const sealed = setup(w => {
+        w.fill('stone', [-20, -12, -20], [20, 24, 20]);
+        w.fill('cobblestone', [-4, -12, -4], [4, -6, 4]);
+        w.fill('air', [-3, -11, -3], [3, -7, 3]);
+    }, { position: [0.5, -11, 0.5], edition: skyOnly });
+    sealed.lookAround();
+    assert.equal(sealed.legs.underground(), null, 'a closed room of cobblestone tells nothing of what is round it');
+});
+
 test('a roof seen over a cell is found the same, however many cells of its column were asked about before', () => {
     // A route search asks for the roof over every step it weighs, and each answer is kept for the cells looked up
     // through. Asked in any order, the kept answers must be the ones a look straight up would give.
