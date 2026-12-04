@@ -40,11 +40,11 @@
 // them; tests/live/fleet.example.json shows the shape. Each machine is reached over ssh, or is this one
 // ("local": true), and has a checkout for each edition it runs: Java's with the libraries `main` installs,
 // Bedrock's with the `bedrock` branch's (see docs/bedrock.md). Before the runs, this checkout's `src/`,
-// `tests/` and `settings.js` are copied (rsync) into a folder of the round's own in each of them,
+// `tests/`, `main.js` and `settings.js` are copied (rsync) into a folder of the round's own in each of them,
 // server_data/fleet-code/<name>/, so every machine runs the code as it is here, uncommitted changes and all;
-// their libraries are left as they are. The runs start in the checkout itself, so its node_modules,
-// server_data and the rest are found as before; the copy links to its other top-level folders (profiles/,
-// bots/) for the code that looks for them beside src/.
+// their libraries are left as they are. The runs start in that folder, so a script that starts the bot with
+// `node main.js` starts the round's code too; the folder links to the checkout's server_data/ (the jar cache,
+// the worlds, the logs), node_modules/ and other top-level folders (profiles/, bots/).
 //
 // Rounds can overlap. A round's code is its own copy, so a second round can start while the first is still
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
@@ -213,6 +213,8 @@ async function sync(machine, dir) {
         copy('src/', `${target}src/`, ['--exclude', 'mindcraft/public/settings_spec.json']),
         copy('tests/', `${target}tests/`, ['--exclude', 'live/bedrock-server']),
         copy('settings.js', target),
+        // Copied, not linked: a link would load the checkout's own src/ beside it, not the round's.
+        copy('main.js', target),
     ]).then(results => results.find(r => r.code !== 0) ?? { code: 0, out: '' });
     if (copied.code !== 0) return copied;
     // The checkout's own settings_spec.json (it differs between the branches), and links to its other folders.
@@ -220,7 +222,7 @@ async function sync(machine, dir) {
         'set -e', `cd ${quote(dir)}`,
         `cp src/mindcraft/public/settings_spec.json ${quote(`${CODE}/src/mindcraft/public/`)}`,
         'for entry in *; do',
-        '  case "$entry" in src|tests|settings.js|server_data|node_modules) continue ;; esac',
+        '  case "$entry" in src|tests|settings.js|main.js) continue ;; esac',
         `  ln -s "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
         'done',
     ].join('\n'));
@@ -293,7 +295,7 @@ async function runScene(job, slot) {
     const file = `tests/live/${job.scene}.js`;
     const script = [
         'set -u',
-        `cd ${quote(side.dir)}`,
+        `cd ${quote(flagged ? side.dir : `${side.dir}/${CODE}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
         `export MC_TEST_VIEW=${quote(job.view)}`,
@@ -301,7 +303,7 @@ async function runScene(job, slot) {
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
         // rounds it may be stopped, and a fresh world leaves nothing from the last run for the scene to meet.
         ...(edition === 'bedrock' ? ['if [ -n "${BEDROCK_TEST_RESET:-}" ]; then sh -c "$BEDROCK_TEST_RESET" || { echo "exit 3 (the reset failed)"; exit 3; }; sleep 15; fi'] : []),
-        `node ${flagged ? file : `${CODE}/${file}`} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
+        `node ${file} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
         'code=$?',
         'echo "exit $code"',
         `grep '^{' server_data/fleet-logs/${tag}.log | tail -100`,
@@ -335,11 +337,11 @@ async function run(job, slot) {
     const args = [`--contender=${contender}`, `--routes=${job.route}`, '--runs=1', ...portArgs, ...passOn, `--out=server_data/fleet-logs/${tag}.json`];
     const script = [
         'set -u',
-        `cd ${quote(side.dir)}`,
+        `cd ${quote(flagged ? side.dir : `${side.dir}/${CODE}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
         'mkdir -p server_data/fleet-logs',
-        `node ${flagged ? SCRIPTS[edition] : `${CODE}/${SCRIPTS[edition]}`} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
+        `node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
         'code=$?',
         `cat server_data/fleet-logs/${tag}.json 2>/dev/null || echo '{}'`,
         'exit $code',
