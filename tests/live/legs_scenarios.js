@@ -432,6 +432,12 @@ try {
                     story.push(`${at()} block ${q.x},${q.y},${q.z} ${before.name} -> ${now.name}`);
             };
             bot.on('blockUpdate', onChange);
+            // Each dig as it ends, and each time the pathfinder drops its route, with why.
+            const onDug = kind => block => story.push(`${at()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position}`);
+            const digEnds = ['diggingCompleted', 'diggingAborted'].map(kind => [kind, onDug(kind)]);
+            for (const [kind, fn] of digEnds) bot.on(kind, fn);
+            const onReset = why => story.push(`${at()} reset ${why}`);
+            bot.on('path_reset', onReset);
             // A route is printed when it changes: the pathfinder hands the same one on every tick while it works.
             let lastPath = '';
             const onPath = r => {
@@ -446,6 +452,8 @@ try {
             clearInterval(sampler);
             bot.off('blockUpdate', onChange);
             bot.off('path_update', onPath);
+            bot.off('path_reset', onReset);
+            for (const [kind, fn] of digEnds) bot.off(kind, fn);
             console.log(`scene 6 story (G ${G}):\n  ` + story.slice(0, 600).join('\n  '));
             bot.off('death', onDeath); bot.off('breath', onAir); bot.off('move', onAir);
             const breaches = (handle.legs.replanWhy.breach ?? 0) - breachesBefore;
