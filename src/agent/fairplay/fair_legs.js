@@ -1687,13 +1687,18 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // under an overhang, would drop the bot on past where the route meant it to land: bots stepped off
         // three blocks to ground that wasn't there and fell twelve.
         if (landingGone(movements, path[0], here)) return replan(t, 'landingGone');
+        let glancedDown = false;
         for (let i = 0; i < Math.min(path.length - 1, maxSteps); i++) {
             const from = cellOf(path[i]), to = path[i + 1];
             if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > horizon) break;
             let cost = Infinity;
             for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
-            if (cost <= to.cost + COST_SLACK) continue;
+            if (cost <= to.cost + COST_SLACK) {
+                // A way down a few steps ahead onto ground not looked at yet: the bot looks at it (lookDownAhead).
+                if (!glancedDown) glancedDown = lookDownAhead(from, to);
+                continue;
+            }
             // Far ahead, it waits for a quiet moment (NEAR_REPLAN).
             if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > NEAR_REPLAN
                 && t - lastForced < FAR_REPLAN_GAP_MS) return false;
@@ -1736,32 +1741,93 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     function peekOver(to) {
         const p = bot.entity?.position;
         if (!p) return;
-        const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
         const cell = cellOf(to);
-        if (cell.y >= y || Math.hypot(cell.x + 0.5 - p.x, cell.z + 0.5 - p.z) > STEP_LOOK) return;
+        if (cell.y >= Math.floor(p.y) || Math.hypot(cell.x + 0.5 - p.x, cell.z + 0.5 - p.z) > STEP_LOOK) return;
+        const down = unseenFoot(cell);
+        if (down === null) return;
+        holdBlind(cell, Math.floor(p.y));
+        glanceDown(cell, down);
+    }
+    // How far down under a cell the first cell is that the bot hasn't looked at, within a drop's reach; null when
+    // it has looked at all of them, or at something to land on (ground or water) above the first it hasn't.
+    function unseenFoot(cell) {
         const fall = (bot.pathfinder?.movements?.maxDropDown ?? 4) + 1;
         for (let down = 1; down <= fall; down++) {
             const block = believed(cell.x, cell.y - down, cell.z);
-            if (lookedAt(block)) {
-                if (block.boundingBox === 'block' || isWater(block)) return;
-                continue;
-            }
-            for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-                const key = `${cell.x + dx},${cell.z + dz}`;
-                blindColumns.delete(key);
-                if (blindColumns.size >= 256) blindColumns.delete(blindColumns.keys().next().value); // the oldest goes
-                blindColumns.set(key, { y, at: clock() });
-            }
-            const at = `${x},${y},${z}`, column = `${cell.x},${cell.z}`;
-            if (glanced.at !== at) glanced = { at, columns: new Set() };
-            if (glanced.columns.has(column) || typeof bot.look !== 'function') return;
-            glanced.columns.add(column);
-            const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
-            const ex = cell.x + 0.5 - p.x, ez = cell.z + 0.5 - p.z;
-            Promise.resolve(bot.look(Math.atan2(-ex, -ez), Math.atan2(cell.y - down + 1 - eye, Math.hypot(ex, ez)))).catch(() => {});
-            noteNews();
-            return;
+            if (!lookedAt(block)) return down;
+            if (block.boundingBox === 'block' || isWater(block)) return null;
         }
+        return null;
+    }
+    // Holds a column and the columns round it as a drop with its foot unseen, from the height y down (blindColumn).
+    function holdBlind(cell, y) {
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+            const key = `${cell.x + dx},${cell.z + dz}`;
+            blindColumns.delete(key);
+            if (blindColumns.size >= 256) blindColumns.delete(blindColumns.keys().next().value); // the oldest goes
+            blindColumns.set(key, { y, at: clock() });
+        }
+    }
+    // Looks at the cell `down` blocks under a cell, once for each column from where the bot stands. Returns the
+    // look under way (a promise), or null when the bot has looked down that column from here already.
+    function glanceDown(cell, down) {
+        const p = bot.entity?.position;
+        if (!p || typeof bot.look !== 'function') return null;
+        const at = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`, column = `${cell.x},${cell.z}`;
+        if (glanced.at !== at) glanced = { at, columns: new Set() };
+        if (glanced.columns.has(column)) return null;
+        glanced.columns.add(column);
+        const eye = p.y + (bot.entity.eyeHeight ?? 1.62);
+        const ex = cell.x + 0.5 - p.x, ez = cell.z + 0.5 - p.z;
+        const look = Promise.resolve(bot.look(Math.atan2(-ex, -ez), Math.atan2(cell.y - down + 1 - eye, Math.hypot(ex, ez)))).catch(() => {});
+        noteNews();
+        return look;
+    }
+
+    // A way down a few steps ahead of the bot, onto ground it hasn't looked at, is looked at before the bot gets
+    // there. Far ahead, a route goes down through cells never seen, open ground being both air and floor, and next
+    // to the bot such a step is refused unless the ground under it has been seen (withoutBlindDrops), which has the
+    // bot look over the edge (peekOver). But a bot building its way out over a drop plans again for each block it
+    // places, and each new route goes down a few blocks past the end of what it has built: never near enough to be
+    // refused, so nothing ever made it look down. Building out from the top of a frozen pond's basin, a bot built
+    // on into the open air for the rest of its trip. A player at the end of what they have built looks down where
+    // they are about to go down.
+    //
+    // So when a step down in the route, a few steps ahead (NEAR_REPLAN), lands on ground the bot hasn't looked
+    // at, it looks down that column, once from where it stands. Seen, the ground is planned on as it is. When the
+    // look has been made and the foot of the drop is still out of sight (under the lip of what the bot stands on,
+    // say), the column is held as peekOver holds one, so the next route doesn't take it on faith. A look and then
+    // a hold: what planning itself refuses is unchanged.
+    const lookedDown = new Map(); // "x,z" -> { spot, done }: the look down that column, from where, and when it ended
+    function lookDownAhead(from, to) {
+        const p = bot.entity?.position;
+        if (!p || typeof bot.look !== 'function') return false;
+        const cell = cellOf(to), y = Math.floor(p.y);
+        if (cell.y >= from.y || cell.y >= y || to.toBreak?.length || to.toPlace?.length) return false;
+        if (Math.hypot(cell.x + 0.5 - p.x, cell.z + 0.5 - p.z) > NEAR_REPLAN) return false;
+        const down = unseenFoot(cell);
+        if (down === null) return false;
+        const spot = `${Math.floor(p.x)},${y},${Math.floor(p.z)}`, column = `${cell.x},${cell.z}`;
+        const looked = lookedDown.get(column);
+        if (looked?.spot === spot) {
+            if (!looked.done) return true; // the look is still under way
+            // Looked down from here, and still unseen: a drop whose foot is out of sight from where the bot is.
+            lookedDown.delete(column);
+            holdBlind(cell, y);
+            return true;
+        }
+        const look = glanceDown(cell, down);
+        if (!look) {
+            // Already looked down from here, as the bot set off (lookAhead) or at a step refused (peekOver).
+            holdBlind(cell, y);
+            return true;
+        }
+        const entry = { spot, done: 0 };
+        lookedDown.delete(column);
+        if (lookedDown.size >= 64) lookedDown.delete(lookedDown.keys().next().value);
+        lookedDown.set(column, entry);
+        look.then(() => { entry.done = clock(); });
+        return true;
     }
     // Is a cell at height y in this column under the rim of a drop whose foot the bot couldn't see (peekOver)?
     function blindColumn(x, z, y) {

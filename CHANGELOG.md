@@ -66,6 +66,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   rim over the same unseen ground, to be refused again as the bot came near; on the ice of a frozen pond a bot
   went from one end of its rim to the other for the rest of a trip. Under that stretch of rim, no step lands on
   ground it hasn't seen.
+- With fair play on, a bot building out over a drop looks down where its route goes down before it gets there.
+  Each block it placed planned the route again, each went down a few blocks past the end of what it had built,
+  never near enough to be refused, and nothing had it look: from the rim of a frozen pond's basin a bot built on
+  into the open air. When the foot of that drop stays out of sight, that way down is held like a rim looked over.
 - With fair play on, a bot under water with no open surface in view looks round before it swims anywhere. Under
   the ice of a pond, eyes on the goal, it took the water behind it for open air, swam back there and planned again
   as each patch of ice came into view, and was out of breath before it broke the ice over its head.

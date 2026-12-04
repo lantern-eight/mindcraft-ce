@@ -152,7 +152,10 @@ assume I can walk there, and look when I get to it."
   its own ground, and swimming, are left alone. A step off a rim refused this way has the bot look over it, and
   when the foot of the drop stays out of sight past the rim, that stretch of rim is a drop with an unseen foot
   for a minute: no step into it under the rim, down off the rim or along under it, lands on ground the bot
-  hasn't seen, near or far, and the route goes down some other way. A jump across a gap (the pathfinder jumps up to four
+  hasn't seen, near or far, and the route goes down some other way. A way down a few steps ahead onto ground
+  not looked at is looked at before the bot gets there, once from where it stands, and held the same way when
+  its foot stays out of sight: building out over a drop, each placed block plans again, and each route went down
+  a few blocks past its end, never near enough to be refused, so the bot built on into the open air. A jump across a gap (the pathfinder jumps up to four
   blocks) lands only on ground the bot has seen, however far ahead it is, and is made only over a gap with a
   floor seen not far below it (the pathfinder's own drop height): a jump can fall short. It never jumps up a
   block across a gap, which the bot misses often, and every jump costs a couple of blocks' walk more than the

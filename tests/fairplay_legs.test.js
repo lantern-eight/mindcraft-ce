@@ -1757,6 +1757,46 @@ test('under a rim it could not see the foot of, no step lands on that unseen gro
     assert.ok(movesFrom(movements, 9, 4, 3)['9,4,4'], 'outside it, as before');
 });
 
+test('a way down a few steps ahead onto ground not looked at is looked at first, and held when it stays out of sight', async () => {
+    // A deck of stone bricks over open air, the bot on it a few blocks back from its east end, looking east. The
+    // deck's lip hides what is under its end: those cells are never seen, and never guessed (bricks are no natural
+    // ground). A route builds out a block past the end and goes straight down there, through cells never seen,
+    // which far ahead is how a route goes downhill over land not yet seen. Building out over the rim of a frozen
+    // pond's basin, a bot planned again for each block it placed, each route went down a few blocks past what it
+    // had built, never near enough to be refused, and nothing made it look down: it built on into the open air.
+    const { world, bot, legs, lookAround, now } = setup(w => w.fill('stone_bricks', [0, 3, -3], [6, 3, 3]),
+        { position: [2.5, 4, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    const dirt = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirt.id, name: 'dirt', count: 16 }];
+    lookAround();
+    assert.ok(legs.believed(7, 2, 0).unseen, 'what is under the end of the deck is out of sight');
+    const movements = bot.pathfinder.movements;
+    const goal = near(12, 1, 0, 0);
+    assert.ok(movesFrom(movements, 7, 4, 0)['7,3,0'], 'from a block built past the end, a step straight down there is planned');
+    const looks = [];
+    const look = bot.look.bind(bot);
+    bot.look = async (yaw, pitch) => { looks.push({ yaw, pitch }); await look(yaw, pitch); lookAround(); };
+    const node = (x, y, z, extra = {}) => ({ hash: `${x},${y},${z}`, x: x + 0.5, y, z: z + 0.5, cost: 10, toBreak: [], toPlace: [], ...extra });
+    const route = { status: 'success', path: [node(6, 4, 0), node(7, 4, 0, { toPlace: [{ x: 7, y: 3, z: 0, dx: 1, dy: 0, dz: 0 }] }), node(7, 3, 0), node(7, 2, 0)] };
+    bot.pathfinder.setGoal(goal);
+    bot.emit('path_update', route);
+    now.advance(1000);
+    legs.check();
+    // It looks down past the end of the deck, the way it is going down, before it gets there.
+    assert.equal(looks.length, 1, 'it looks down the way it is going down');
+    assert.ok(looks[0].pitch < -0.3, `down (pitch ${looks[0].pitch.toFixed(2)})`);
+    await new Promise(resolve => setImmediate(resolve));
+    // The deck's lip hides the foot of the drop from up here: that way down is held, and the next route doesn't
+    // take it on faith, from near or far.
+    assert.ok(legs.believed(7, 2, 0).unseen, 'still out of sight after the look');
+    now.advance(1000);
+    bot.emit('path_update', route);
+    legs.check();
+    assert.equal(movesFrom(movements, 7, 4, 0)['7,3,0'], undefined, 'that way down is no longer planned');
+    assert.equal(looks.length, 1, 'and it looked once from where it stands');
+});
+
 test('a bot at the edge of a ledge looks down at the ground under the drops beside it before it sets off', async () => {
     // A short walled path out to the edge of a ledge, its walls going on down into a pit two blocks deep past
     // it, and the goal across the pit's floor: the only way on is the drop straight ahead. The bot came up the path looking ahead and a little down, and saw the air over the pit from
