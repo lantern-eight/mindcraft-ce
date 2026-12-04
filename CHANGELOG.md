@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- `tests/live/cave_scout.js` finds cave routes in either edition's land: it saves what a box of the seeded land
+  holds, lists its cave systems with the two floors of each farthest apart, says how alike two editions' boxes
+  are, and lists route ends both have, joined by open cave in both.
+
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
 Whole live suites spread over the fleet: `fleet.js --suite=java,bedrock` runs every live script of both editions,
