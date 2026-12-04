@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: CC0-1.0
-// Runs every Bedrock live script, one after another, against the server the BEDROCK_TEST_* variables name
-// (no model calls, free to run).
+// Runs every Bedrock live script, one after another (no model calls, free to run).
 //   node tests/live/bedrock_all.js [--logs=<folder>]
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
-// NEVER a world you care about.
+// Each script starts a throwaway server of its own, in Docker; or all of them use the server BEDROCK_TEST_HOST
+// names (bedrock_fixture.js explains the variables). NEVER a world you care about.
 //
 // Each script's whole output goes to a log of its own in that folder (a new temporary folder if none is
 // given), and one line is printed for each: passed or failed, how long it took, and its own summary. They
-// run one at a time because they share the world: each builds its scene where the bot spawns.
+// run one at a time: some are timed, and scripts running side by side would slow each other down. On a
+// server BEDROCK_TEST_HOST names they also share its world, where each builds its scene where the bot spawns.
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bedrockTestServer } from './bedrock_fixture.js';
+import { prepareBedrockServers } from '../helpers/bedrock_server.js';
 
 // The quickest first: if the bot can't join or the console doesn't answer, the smoke test says so in half a
 // minute, before the skills walk spends seven minutes on it.
@@ -25,10 +26,16 @@ const logsArg = process.argv.find(arg => arg.startsWith('--logs='))?.slice('--lo
 const logs = logsArg ? path.resolve(logsArg) : mkdtempSync(path.join(tmpdir(), 'bedrock-live-'));
 mkdirSync(logs, { recursive: true });
 
-// Fails here, with what to set, rather than once for every script.
-const server = bedrockTestServer();
-if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
-console.log(`Bedrock server ${server.host}:${server.port}; logs in ${logs}`);
+// Fails here, with what to set, rather than once for every script. For throwaway servers, the server program
+// is downloaded here, once, rather than by the first script.
+if (process.env.BEDROCK_TEST_HOST) {
+    const server = await bedrockTestServer();
+    if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
+    console.log(`Bedrock server ${server.host}:${server.port}; logs in ${logs}`);
+} else {
+    await prepareBedrockServers();
+    console.log(`A throwaway Bedrock server for each script; logs in ${logs}`);
+}
 
 /** Run one script with its output going to its log, and settle with its exit code. */
 function run(script, log) {

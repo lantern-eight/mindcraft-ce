@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Work that a player's turning could slow or spoil, on a real Bedrock Dedicated Server (no model calls, free
 // to run). The Bedrock twin of turning_scenarios.js.
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_turning.js
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
+//   node tests/live/bedrock_turning.js
+// It starts a throwaway server of its own, in Docker, or uses the one BEDROCK_TEST_HOST names
+// (bedrock_fixture.js explains the variables).
 // NEVER a world you care about: the scenes are built and torn down from the console.
 //
 // Strict fair play turns the bot's head as a player on a controller does and sees through a player's screen.
@@ -27,7 +28,7 @@ import { fairPlaySettings, faceExactly, LIVE_VIEW, LIVE_TURN } from '../helpers/
 
 const NAME = 'BedrockTurner';
 const report = createReport();
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
 

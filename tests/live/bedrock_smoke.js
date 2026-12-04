@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live smoke test for Bedrock Edition against a real Bedrock Dedicated Server (no model calls, free to run).
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_smoke.js
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
-// The server should have a flat world, survival mode and offline mode. NEVER a world you care about.
+//   node tests/live/bedrock_smoke.js
+// It starts a throwaway server of its own, in Docker, or uses the one BEDROCK_TEST_HOST names
+// (bedrock_fixture.js explains the variables).
+// A server BEDROCK_TEST_HOST names should have a flat world, survival mode and offline mode. NEVER a world you care about.
 //
 // The unit tests check that the bot is started the right way. This checks what only a server can: that the
 // bot gets in at all, and that the first things any skill leans on work there. It goes through the repo's
@@ -23,7 +24,7 @@ const NAME = 'BedrockSmoke';
 
 const { step, skip, summary, passed } = createReport();
 
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 let bot;
 let origin; // the block the bot stands in when the test starts; everything is placed from here
 const names = () => bot.inventory.items().map(item => `${item.name} x${item.count}`);

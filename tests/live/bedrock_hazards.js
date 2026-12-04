@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Walking past the blocks that hurt, slow or trap a player, on a real Bedrock Dedicated Server (no model calls,
 // free to run).
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_hazards.js [--only=<regex>]
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
+//   node tests/live/bedrock_hazards.js [--only=<regex>]
+// It starts a throwaway server of its own, in Docker, or uses the one BEDROCK_TEST_HOST names
+// (bedrock_fixture.js explains the variables).
 // NEVER a world you care about: the scenes are built and torn down from the console.
 //
 // The Bedrock twin of hazard_scenarios.js: the same walks of 16 blocks across a platform with one hazard on
@@ -23,7 +24,7 @@ const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 // Every scene is tried, and a failure doesn't end the run: each hazard is its own question.
 const { attempt, summary } = createReport();
 const step = (name, fn) => (ONLY && !new RegExp(ONLY).test(name) ? Promise.resolve() : attempt(name, fn));
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
 

@@ -132,7 +132,7 @@ on a Bedrock one, with no model calls:
 
 ```bash
 node tests/live/explore_scenarios.js     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR
-node tests/live/bedrock_explore.js       # needs BEDROCK_TEST_HOST and BEDROCK_TEST_CONSOLE (docs/bedrock.md)
+node tests/live/bedrock_explore.js       # needs Docker, for its server (docs/bedrock.md)
 ```
 
 The ideas behind it come from other forks of Mindcraft; [`ATTRIBUTION.md`](../ATTRIBUTION.md) credits them.

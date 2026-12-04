@@ -9,6 +9,16 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- The Bedrock live scripts start a throwaway Bedrock server of their own, as the Java scripts do: a fresh flat
+  world in Docker for each script, on ports no other run uses, removed when the script ends. They need Docker
+  and nothing else set, and can run side by side on any machine with Docker. The server program is downloaded
+  once and kept in a Docker volume. `BEDROCK_TEST_HOST` still points them at a server that is already running.
+- The Bedrock routing head-to-head and `routing_replay.js --edition=bedrock` start their own server on the
+  seeded land too, and give each trip a new one, so they no longer need a server kept for them or a reset
+  command. A Bedrock slot in `fleet.js` needs only a count of slots.
+
 ## [1.38.0-bedrock.1.40.0] - 2026-12-04
 
 Pictures of the routing head-to-head's trips, for both editions: each route's trips drawn over the land they

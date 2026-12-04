@@ -263,10 +263,11 @@ declined.
 - `tests/live/fairplay_perception_bench.js` times perception and is run only when making a release (see
   "Changelog and Versions"). Its results are kept per seed and game version; a new game version starts a
   new line of them, with nothing to compare against until the next release.
-- The Bedrock live scripts, `tests/live/bedrock_*.js`, run on `bedrock`'s libraries, and can't start their
-  own server: they are pointed at a throwaway Bedrock server that is already running (`docs/bedrock.md`,
-  "Testing"; `tests/live/bedrock-server/` has one ready to start, and `tests/live/bedrock_all.js` runs them
-  all). They make no model calls either. Never point them at a world worth keeping.
+- The Bedrock live scripts, `tests/live/bedrock_*.js`, run on `bedrock`'s libraries. Each starts its own
+  throwaway Bedrock server in Docker, as the Java ones start theirs, so they need Docker
+  (`tests/helpers/bedrock_server.js`; `docs/bedrock.md`, "A Throwaway Server"). `BEDROCK_TEST_HOST` points them
+  at a server that is already running instead (`tests/live/bedrock-server/` has one ready to start). Never
+  point them at a world worth keeping. `tests/live/bedrock_all.js` runs them all. They make no model calls either.
 - **Ask first** before anything that calls a paid model API. Model behavior is random, so tests that involve
   a model report a success rate over several runs, not a single pass or fail.
 
