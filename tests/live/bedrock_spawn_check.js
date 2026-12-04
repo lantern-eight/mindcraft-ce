@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Shows what stands at the world spawn of the Bedrock test server, and with --clear takes it away, down to the
 // flat world's own ground (no model calls, free to run).
-//   node tests/live/bedrock_spawn_check.js [--clear]
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
+//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_spawn_check.js [--clear]
+// For a server BEDROCK_TEST_HOST names, which keeps its world from run to run (bedrock_fixture.js explains the
+// variables). A throwaway server, which the scripts start when it is not set, has a fresh world every time.
 // NEVER a world you care about: --clear empties a block of the world 65 wide, from the ground to the sky.
 //
 // Why it matters: a player joining for the first time is put above whatever stands at the world spawn, and the
@@ -26,7 +27,7 @@ const TOP = 319;           // the highest block of the overworld
 const LAYERS_PER_FILL = 7; // 65 x 65 x 7 blocks stays under the 32768 one fill may change
 
 const clear = process.argv.includes('--clear');
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 if (clear && !server.hasConsole) throw new Error('--clear works through the server console: set BEDROCK_TEST_CONSOLE');
 
 let bot;

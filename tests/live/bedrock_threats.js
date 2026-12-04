@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // The threat reflexes on a real Bedrock Dedicated Server (no model calls, free to run).
-//   BEDROCK_TEST_HOST=... BEDROCK_TEST_PORT=... BEDROCK_TEST_CONSOLE="..." node tests/live/bedrock_threats.js [--only=<part of a scene's name>]
-// bedrock_fixture.js explains the variables; docs/bedrock.md shows a throwaway server to point them at.
+//   node tests/live/bedrock_threats.js [--only=<part of a scene's name>]
+// It starts a throwaway server of its own, in Docker, or uses the one BEDROCK_TEST_HOST names
+// (bedrock_fixture.js explains the variables).
 // NEVER a world you care about: creepers explode here, and the scenes are built and torn down from the console.
 //
 // The Bedrock twin of threat_scenarios.js. A Bedrock console can't summon a creeper without its wits or with
@@ -36,7 +37,7 @@ const step = (name, fn) => {
     joined = true;
     return report.step(name, fn);
 };
-const server = bedrockTestServer();
+const server = await bedrockTestServer();
 if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
