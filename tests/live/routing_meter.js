@@ -744,6 +744,12 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             clearTimeout(timer);
             texts.push(String(result?.text ?? result?.message ?? '').trim().slice(0, 300));
             if (!there()) await delay(1000);
+            // A reflex that took the walk over (a mode's own action, such as stepping out from under falling gravel)
+            // finishes before the trip is taken up again, as an agent is asked what to do next only once it has.
+            // Started again a second later instead, the trip stops the reflex, the reflex stops the trip, and a
+            // bot buried in gravel starts the same dig over and over until it suffocates.
+            while (agent.actions.executing && agent.actions.currentActionLabel?.startsWith('mode:')
+                && Date.now() - started < deadlineMs && !stats.deaths) await delay(100);
         }
         reached = there();
     } finally {
