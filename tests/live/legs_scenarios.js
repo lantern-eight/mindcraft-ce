@@ -166,6 +166,17 @@ try {
         return cells;
     };
     const ground = y => (y === G - 1 ? 'grass_block' : y < G - 1 ? 'dirt' : 'air');
+    /**
+     * Waits for the server to have sent every chunk of a box. A scene's far edge can be in the last chunk the
+     * server's view distance reaches, and on a busy machine that chunk came a few seconds after the bot was put
+     * in place: its blocks read as nothing, and the scene was taken for not built.
+     */
+    const sent = (x0, z0, x1, z1) => waitFor(() => {
+        for (let x = x0; x <= x1 + 15; x += 16) for (let z = z0; z <= z1 + 15; z += 16) {
+            if (rawName(Math.min(x, x1), G - 1, Math.min(z, z1)) === undefined) return false;
+        }
+        return true;
+    }, 20000, () => `the chunks from ${x0}, ${z0} to ${x1}, ${z1} never came`);
 
     // ---- 1. The bank: hollow or solid, the plan is the same ----
     {
@@ -228,6 +239,7 @@ try {
         await settled();
 
         await step('2: a wall too far off to see is planned straight through, then seen, and walked round', async () => {
+            await sent(-6, Z - 16, 48, Z + 16);
             assert.deepEqual(changed(-6, Z - 16, 48, Z + 16, expected), [], 'the scene is as built');
             assert.equal(handle.memory.cells.read(30, G, Z), null, 'the bot has not seen the wall');
             const trip = await walk(goal);
@@ -268,6 +280,7 @@ try {
         await settled();
 
         await step('3: a trench across the way is seen in time and walked round, not fallen into', async () => {
+            await sent(-6, Z - 16, 50, Z + 16);
             assert.deepEqual(changed(-6, Z - 16, 50, Z + 16, expected), [], 'the scene is as built');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
