@@ -1347,6 +1347,40 @@ test('dark ground costs more: a lit way round is taken, and with no lit way the 
     assert.ok(through.cells.includes('9,1,0'));
 });
 
+test('at night, ground near the bot that it has not seen is dark too, so a way out of sight is no cheaper', () => {
+    // On flat ground at midnight, through a player's screen, facing north at a zombie: the ground round its feet
+    // seen, the air over its head not. The ground it has seen is dark; the cells overhead it hasn't were priced
+    // as nothing, and a flight from the zombie (which takes height for distance) built a pillar into them and
+    // walked along on the unseen air at its top, instead of walking away. A player knows it is night overhead
+    // too. Far off, the light of ground not seen yet is left unpriced: the route is planned again as it comes into
+    // view, and a far search priced dark all the way went through a thousand times the cells.
+    const { bot, lookAround, legs } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
+    const dirt = bot.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirt.id, name: 'dirt', count: 64 }];
+    bot.entity.pitch = -0.9;
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0]) { bot.entity.yaw = yaw; lookAround(); }
+    bot.entity.pitch = 0;
+    lookAround();
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 18000 };
+    assert.ok(legs.believed(0, 4, 0).unseen, 'the air over its head is out of sight');
+    assert.equal(legs.isDark(0, 4, 0), true, 'and near it, at night, taken for dark');
+    assert.equal(legs.isDark(40, 1, 0), null, 'far off, unseen ground is not priced');
+    const zombie = { position: new Vec3(0.5, 1, -6.5) };
+    const flight = planRoute(bot, new pf.Movements(bot), new pf.goals.GoalInvert(new pf.goals.GoalFollow(zombie, 25)));
+    assert.equal(flight.status, 'success');
+    assert.ok(flight.path.slice(0, 4).every(step => !step.toPlace?.length && step.y === 1), `it walks away: ${flight.cells.slice(0, 4).join(' ')}`);
+    const far = planRoute(bot, new pf.Movements(bot), near(60, 1, 0, 1));
+    assert.equal(far.status, 'success');
+    assert.ok(far.visited < 2000, `a far walk at night still plans quickly (${far.visited} cells)`);
+    // By day the same unseen cells are lit.
+    bot.time = { ...(bot.time ?? {}), timeOfDay: 6000 };
+    legs.stop();
+    const day = setup(() => {}, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
+    day.lookAround();
+    assert.equal(day.legs.isDark(0, 4, 0), false);
+    day.legs.stop();
+});
+
 test('light the server sends with no daylight is taken for dark only under a roof the bot has seen', () => {
     // The sky's light can read none for cells of open ground: on a mountain's open slopes at noon, cell after cell
     // read no daylight with full daylight a few blocks over them. Each step there turned dear as it came into view,

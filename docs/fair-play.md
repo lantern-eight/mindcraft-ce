@@ -276,7 +276,11 @@ assume I can walk there, and look when I get to it."
   that the sky's light counts as full over ground with no roof the bot has seen over it: what the server sends
   can come through with no daylight at all for a mountain's open slopes at noon, and steps up the slope turned
   dear one by one as they came into view, and the bot turned back. A Bedrock server sends none, so there the bot judges it from what it saw: a roof over the ground, and lamps
-  near it. Ground never seen isn't priced. It matters on any difficulty but peaceful.
+  near it. Ground never seen near the bot (within eight blocks) is judged the same way, as a player knows it is
+  night over the ground out of view too: priced as nothing, it was the cheap way at night, and a bot fleeing a
+  zombie built a pillar into the unseen air over its head instead of walking away. Farther off it isn't priced:
+  its light is anyone's guess until it comes into view, and pricing it all the way made a far search at night go
+  through a thousand times the cells. It matters on any difficulty but peaceful.
 - **A step it can't make, it stops trying for a while.** The pathfinder gives a step a few seconds and plans
   again, and the same step comes first again: a running jump its walking works out it would miss (it then lets
   go of the keys and waits), or a block the server won't let it place. A step the walk gave up on three times

@@ -65,6 +65,7 @@ const COST_SLACK = 0.5;
 const DROP_PRICE = 8;
 // Each dark step costs this much on top of the step: a lit way up to about twice as long is taken instead.
 const DARK_PRICE = 1.5;
+const UNSEEN_DARK_NEAR = 8;
 // A step on the way the bot was going, when the route is planned again for something it has just seen, costs
 // this much of what it would: the new route goes round what changed and on the same way, unless another is
 // clearly better.
@@ -948,11 +949,22 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return Math.round(11 * (24000 - t) / 1800);
     }
 
-    /** Could a hostile mob spawn on this cell, as far as the bot can tell? Null when it hasn't seen it. */
+    /**
+     * Could a hostile mob spawn on this cell, as far as the bot can tell? A cell it hasn't seen near it is judged
+     * from what it knows (the time of day, deep rock, a roof or lamps it saw), as a seen cell with no light from the
+     * server is: priced as nothing, the unseen air over a bot's head at night was the cheap way, and a bot fleeing
+     * a zombie built a pillar into it instead of walking away. Null for an unseen cell farther off than
+     * UNSEEN_DARK_NEAR: its light is a guess until it comes into view, and judging it dark all the way out made a
+     * search across land at night go through a thousand times the cells.
+     */
     function isDark(x, y, z) {
         const feet = believed(x, y, z), ground = believed(x, y - 1, z);
-        if (feet.unseen || ground.unseen) return null;
-        let light = edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
+        const unseen = feet.unseen || ground.unseen;
+        if (unseen) {
+            const p = bot.entity?.position;
+            if (!p || Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > UNSEEN_DARK_NEAR || Math.abs(y - p.y) > UNSEEN_DARK_NEAR) return null;
+        }
+        let light = unseen ? null : edition?.lightAt(bot, new Vec3(x, y, z)) ?? null;
         // The sky's light as the server sent it can read none for cells of open ground: on a mountain's open
         // slopes at noon, cell after cell read no daylight, with full daylight a few blocks over them. A step there turned dear as each came into view, the route
         // was planned again for it, and the bot turned back from the way up a mountain over and over. A player

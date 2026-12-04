@@ -55,6 +55,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot fleeing a mob at night walks away from it again. Dark ground it had seen cost more,
+  but the cells near it it hadn't seen cost nothing extra, so in the narrow view the air over its head was the
+  cheap way: it built a pillar there, walked along on the unseen air at its top, and stopped a few blocks off.
+  Unseen cells near the bot are now judged dark or lit as the ones it has seen are.
 - With fair play on, a bot that breaks the ice over its head under a pond no longer plugs the hole. On Bedrock
   Edition the broken ice turns to air and then water, which was taken for water breaking in through the bot's own
   dig: it put a block back into its way out and ran out of air.
