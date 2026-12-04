@@ -55,6 +55,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot with a monster in sight runs from it, or fights it, whenever it can walk to it, not only when the way
+  is found within the first 40 ms of the search. Asking whether a mob can be reached read only the first slice
+  of the pathfinder's search, and took a way that needed longer to find for none, though the search had 100 ms.
+  The reflex that runs passed over the monster, and the bot fought one it should have fled.
 - With fair play on, a bot fleeing a mob at night walks away from it again. Dark ground it had seen cost more,
   but the cells near it it hadn't seen cost nothing extra, so in the narrow view the air over its head was the
   cheap way: it built a pillar there, walked along on the unseen air at its top, and stopped a few blocks off.
