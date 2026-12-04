@@ -48,6 +48,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   planned again for each, blocks went into running water, and the bot stood in its flooding staircase,
   plugging, until it ran out of air. A hole is now only a cell dug with no running water known beside it,
   and not just under a hole opened a moment before.
+- A bot that made bone meal at a composter no longer ends up standing inside it. The bone meal pops out over
+  the composter, and fetching it could take the bot up onto the composter, which is hollow: it dropped in, and
+  no walk led out, so whatever it was asked next (`!boneMealField`, say) failed with every walk stopped
+  by the composter's wall. It now jumps back out, as a player does.
 - On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
   list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
   snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as

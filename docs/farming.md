@@ -213,8 +213,9 @@ asks**; on its own idea it does neither, and says so if the model tries.
 - **`!compost(item, count)`** puts up to `count` of the item the player named into the composter nearest
   the bot, within 16 blocks, looking round for one first when none is in view. Each click takes one item
   whether or not the level rises. When the composter is full it waits the second it takes to ripen, and
-  clicks it once more for the bone meal, which it picks up. It composts nothing the player didn't name, and
-  says how full the composter is at the end:
+  clicks it once more for the bone meal, which it picks up. A composter is hollow, and fetching the bone meal
+  that pops out over it can leave the bot standing inside, where no walk leads out: it jumps back out, as a
+  player does. It composts nothing the player didn't name, and says how full the composter is at the end:
 
 > Put 64 wheat_seeds in the composter at -2, 70, 0 and took 2 bone_meal out. It is at level 3 of 7 now;
 > each wheat_seeds has a 30% chance to raise it. You have 2 bone_meal.
