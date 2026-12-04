@@ -387,7 +387,8 @@ function busyPorts(machine) {
         for (const line of out.split('\n')) {
             const scene = /--fleet-slot=(\d+)/.exec(line), route = /--map-port=(\d+)/.exec(line);
             const weight = Number(/--fleet-weight=(\d+)/.exec(line)?.[1] ?? 1);
-            if (scene) found.set(Number(scene[1]), { kind: 'scene', weight });
+            // And its script's name: a script runs once at a time on a machine (fleet_plan.js, chooseJob).
+            if (scene) found.set(Number(scene[1]), { kind: 'scene', weight, script: /tests\/live\/(\w+)\.js/.exec(line)?.[1] });
             else if (route) found.set(Number(route[1]), { kind: 'route', weight: 1 });
         }
         return found;
@@ -603,7 +604,7 @@ async function work(slot) {
         const [job] = queue.splice(index, 1);
         reservations.delete(job.id);
         job.weight = weightOf(job.size ?? 1, capacity);
-        activeOn(slot.machine).set(mapPort(slot), { kind: job.scene ? 'scene' : 'route', weight: job.weight });
+        activeOn(slot.machine).set(mapPort(slot), { kind: job.scene ? 'scene' : 'route', weight: job.weight, script: job.scene });
         try {
             const stagger = (slot.machine.stagger ?? (slot.edition === 'java' ? 30 : 10)) * 1000;
             for (;;) {

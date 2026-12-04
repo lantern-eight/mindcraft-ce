@@ -112,13 +112,17 @@ export function readScene(code, lines, tail = []) {
  * So the first slot to find one that doesn't fit holds its machine for it (`reserve`): the machine takes nothing
  * else until that job fits there, while the other machines go on. A machine holds for one job at a time, and a
  * job is held for by one machine.
+ *
+ * A script never runs twice at once on one machine (its other view, say): the scripts that start the whole bot
+ * keep it in a folder named for the bot, the same for every run, and one run clearing it away at its end broke
+ * the other. Routes are one script run many times side by side, each in its own world, and are not held back.
  * @param {object[]} queue - jobs with `id`, `edition`, `size` and, for a scene, `scene`
  * @param {object} state
  * @param {string} state.edition - the slot's
  * @param {string} state.machine - the slot's machine's name
  * @param {number} state.capacity - how many runs the machine takes at once
- * @param {Map<number, {kind: 'scene'|'route', weight: number}>} state.inUse - the runs going on the machine now,
- *   by slot port
+ * @param {Map<number, {kind: 'scene'|'route', weight: number, script?: string}>} state.inUse - the runs going on
+ *   the machine now, by slot port, a scene with its script's name
  * @param {number} [state.sceneCap]
  * @param {Map<number, string>} [state.reservations] - job id to the machine holding for it
  * @returns {{index: number, reserve?: number}} the job's place in the queue (-1 to wait), and a job for this
@@ -128,15 +132,17 @@ export function chooseJob(queue, { edition, machine, capacity, inUse, sceneCap =
     const runs = [...inUse.values()];
     const used = runs.reduce((sum, run) => sum + run.weight, 0);
     const scenes = runs.filter(run => run.kind === 'scene').length;
+    const running = new Set(runs.map(run => run.script).filter(Boolean));
+    const clash = job => Boolean(job.scene) && running.has(job.scene);
     const fits = job => used + weightOf(job.size, capacity) <= capacity && (!job.scene || scenes < sceneCap);
     const held = [...reservations].find(([, name]) => name === machine)?.[0];
     if (held !== undefined) {
         const index = queue.findIndex(job => job.id === held);
-        if (index >= 0) return { index: queue[index].edition === edition && fits(queue[index]) ? index : -1 };
+        if (index >= 0) return { index: queue[index].edition === edition && !clash(queue[index]) && fits(queue[index]) ? index : -1 };
     }
     for (let index = 0; index < queue.length; index++) {
         const job = queue[index];
-        if (job.edition !== edition) continue;
+        if (job.edition !== edition || clash(job)) continue;
         if (fits(job)) return { index };
         if ((job.size ?? 1) !== 1 && held === undefined && !reservations.has(job.id)) return { index: -1, reserve: job.id };
     }

@@ -44,6 +44,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   storage with an agent) as failed when they passed: a scene now passes on its exit code.
   Java scenes get a port of their own for a MindServer, so two agent scenes on one machine no longer collide,
   and a scene runs with the view it was given.
+- `fleet.js` never runs a script twice at once on one machine. Both views of an agent scene could run side by
+  side there, sharing the bot's folder, and the first to end cleared it away under the other.
 - `fleet.js` runs each job from the round's own copy of the code. The scenes that start the whole bot
   (`node main.js`: agent, narration, storage with an agent) ran each machine's own checkout of the bot instead,
   often older than the code being tested, while the scene itself was the round's.
