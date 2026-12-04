@@ -312,19 +312,24 @@ async function sync(machine, dir, edition) {
  * @returns {Promise<Map<number, {kind: 'scene'|'route', weight: number}>>}
  */
 const busyCache = new Map();
-async function busyPorts(machine) {
+function busyPorts(machine) {
+    // The question itself is kept, not only its answer: all of a machine's slots ask at once when a round
+    // starts, and that many ssh connections opening together were refused (Windows' ssh server turns away new
+    // ones past ten still being set up), so a run's own connection failed and it went back in the queue.
     const cached = busyCache.get(machine.name);
     if (cached && Date.now() - cached.at < 10000) return cached.ports;
     // A scene job carries the slot's number as --fleet-slot=, since a scene script has no map port.
-    const { out } = await onMachine(machine, "ps -eo args | grep -E 'routing_head_to_head\\.js|--fleet-slot=' | grep -v grep || true");
-    // A scene carries its share of the machine as --fleet-weight= too, so another round counts it at its size.
-    const ports = new Map();
-    for (const line of out.split('\n')) {
-        const scene = /--fleet-slot=(\d+)/.exec(line), route = /--map-port=(\d+)/.exec(line);
-        const weight = Number(/--fleet-weight=(\d+)/.exec(line)?.[1] ?? 1);
-        if (scene) ports.set(Number(scene[1]), { kind: 'scene', weight });
-        else if (route) ports.set(Number(route[1]), { kind: 'route', weight: 1 });
-    }
+    const ports = onMachine(machine, "ps -eo args | grep -E 'routing_head_to_head\\.js|--fleet-slot=' | grep -v grep || true").then(({ out }) => {
+        // A scene carries its share of the machine as --fleet-weight= too, so another round counts it at its size.
+        const found = new Map();
+        for (const line of out.split('\n')) {
+            const scene = /--fleet-slot=(\d+)/.exec(line), route = /--map-port=(\d+)/.exec(line);
+            const weight = Number(/--fleet-weight=(\d+)/.exec(line)?.[1] ?? 1);
+            if (scene) found.set(Number(scene[1]), { kind: 'scene', weight });
+            else if (route) found.set(Number(route[1]), { kind: 'route', weight: 1 });
+        }
+        return found;
+    });
     busyCache.set(machine.name, { at: Date.now(), ports });
     return ports;
 }
