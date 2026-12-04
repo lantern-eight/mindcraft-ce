@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: CC0-1.0
+// The fleet runner's planning (tests/live/fleet.js), kept apart from its ssh and process handling so it can be
+// tested: which scene jobs a suite makes, the order jobs go out in, whether a scene passed, and whether a
+// machine may start another run.
+import { createHash } from 'node:crypto';
+import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from '../live/live_suites.js';
+
+/**
+ * One scene job for each script of each suite, with each view: the whole suite, spread over the fleet.
+ * @param {string[]} suites - 'java', 'bedrock'
+ * @param {string[]} views - 'narrow', 'all'
+ */
+export function suiteJobs(suites, views) {
+    for (const suite of suites) if (!SUITES[suite]) throw new Error(`--suite= takes java or bedrock, not "${suite}"`);
+    for (const view of views) if (!VIEWS.includes(view)) throw new Error(`--views= takes narrow or all, not "${view}"`);
+    const jobs = [];
+    for (const edition of suites) {
+        for (const view of views) {
+            for (const scene of SUITES[edition]) jobs.push({ edition, scene, args: [], label: scene, view, size: sizeOf(scene), run: 1 });
+        }
+    }
+    return jobs;
+}
+
+/** How much of a machine a script needs to itself: 1 (one run's share), 'half' or 'all' (live_suites.js). */
+export const sizeOf = script => SIZES[script] ?? 1;
+
+/**
+ * A job's share of a machine that runs `capacity` at once: one run, or half (rounded up) or all of them. A
+ * machine smaller than a job's share is the whole machine, so a quiet slow machine still runs it.
+ */
+export function weightOf(size, capacity) {
+    if (size === 'all') return capacity;
+    if (size === 'half') return Math.max(1, Math.ceil(capacity / 2));
+    return 1;
+}
+
+/**
+ * How long each scene took in the rounds given (round files, as fleet.js saves them): minutes, by edition,
+ * label and view. A run from before views were recorded ran with the narrow view.
+ * @param {object[]} rounds
+ * @returns {Map<string, number[]>}
+ */
+export function sceneHistory(rounds) {
+    const history = new Map();
+    for (const round of rounds) {
+        for (const run of round.sceneRuns ?? []) {
+            if (!Number.isFinite(run.minutes)) continue;
+            const key = `${run.edition}:${run.label}:${run.view ?? 'narrow'}`;
+            if (!history.has(key)) history.set(key, []);
+            history.get(key).push(run.minutes);
+        }
+    }
+    return history;
+}
+
+const middle = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+/**
+ * How many minutes a scene job is expected to take, to order the jobs by: the middle of its past runs with
+ * the same view, else with the other view (the view changes a scene's length little), else the script's
+ * typical length when it runs whole. Infinity when nothing is known, so an unknown scene goes out early rather
+ * than last.
+ */
+export function expectedMinutes(job, history) {
+    const runs = history.get(`${job.edition}:${job.label}:${job.view ?? 'narrow'}`)
+        ?? VIEWS.map(view => history.get(`${job.edition}:${job.label}:${view}`)).find(Boolean);
+    if (runs?.length) return middle(runs);
+    if (job.label === job.scene && TYPICAL_MINUTES[job.scene]) return TYPICAL_MINUTES[job.scene];
+    return Infinity;
+}
+
+/**
+ * The order the jobs go out in: scenes before routes (they are usually what is being waited on); the ones that
+ * need a whole machine first, then those that need half, while the machines are still empty; and then the
+ * longest first, so the short ones fill the slots the long ones free at the end instead of a long one started
+ * last keeping the round going alone. A new list; the one given is left as it is.
+ * @param {object[]} jobs
+ * @param {{sceneMinutes: (job: object) => number, routeMinutes: (job: object) => number}} lengths
+ */
+export function orderJobs(jobs, { sceneMinutes, routeMinutes }) {
+    const length = job => (job.scene ? sceneMinutes(job) : routeMinutes(job));
+    const rank = job => ({ all: 2, half: 1 })[job.size] ?? 0;
+    return [...jobs].sort((a, b) => (Boolean(b.scene) - Boolean(a.scene)) || (rank(b) - rank(a)) || (length(b) - length(a)));
+}
+
+/**
+ * Whether a scene passed, from its exit code and the JSON lines it printed, and why not. The scripts end in
+ * different ways (a count of steps, of scenarios, of smelts passed, or no summary at all), so the exit code
+ * decides; a summary that says failed fails it too. The steps are the lines with a name and
+ * a status; the summary is the last line with a status or a summary and no name.
+ * @param {number|null} code - null when the run was given up
+ * @param {object[]} lines
+ * @param {string[]} [tail] - the last lines of its log, for a failure with nothing else to show
+ */
+export function readScene(code, lines, tail = []) {
+    const steps = lines.filter(line => line.name && line.status);
+    const summary = [...lines].reverse().find(line => !('name' in line) && ('status' in line || 'summary' in line)) ?? null;
+    const passed = code === 0 && summary?.status !== 'failed';
+    const failedSteps = steps.filter(step => step.status === 'failed').map(step => `${step.name}: ${String(step.error ?? '').slice(0, 120)}`);
+    const why = passed ? '' : failedSteps.join('; ') || summary?.error
+        || tail.map(line => line.trim()).filter(Boolean).join(' | ') || `exit ${code ?? 'none, given up'}`;
+    return { passed, summary, steps, why };
+}
+
+/**
+ * Which job of the queue a free slot of this edition takes. A machine runs at most `capacity` runs' worth at
+ * once (its maxRuns), of either edition and any round, a job that needs half or all of it counting as that
+ * many, and at most `sceneCap` scenes; at the scene cap a slot can still take a route.
+ *
+ * A job that needs more than is free could wait for good while single runs keep taking the room as it frees.
+ * So the first slot to find one that doesn't fit holds its machine for it (`reserve`): the machine takes nothing
+ * else until that job fits there, while the other machines go on. A machine holds for one job at a time, and a
+ * job is held for by one machine.
+ *
+ * A script never runs twice at once on one machine (its other view, say): the scripts that start the whole bot
+ * keep it in a folder named for the bot, the same for every run, and one run clearing it away at its end broke
+ * the other. Routes are one script run many times side by side, each in its own world, and are not held back.
+ * @param {object[]} queue - jobs with `id`, `edition`, `size` and, for a scene, `scene`
+ * @param {object} state
+ * @param {string} state.edition - the slot's
+ * @param {string} state.machine - the slot's machine's name
+ * @param {number} state.capacity - how many runs the machine takes at once
+ * @param {Map<number, {kind: 'scene'|'route', weight: number, script?: string}>} state.inUse - the runs going on
+ *   the machine now, by slot port, a scene with its script's name
+ * @param {number} [state.sceneCap]
+ * @param {Map<number, string>} [state.reservations] - job id to the machine holding for it
+ * @returns {{index: number, reserve?: number}} the job's place in the queue (-1 to wait), and a job for this
+ *   machine to start holding for
+ */
+export function chooseJob(queue, { edition, machine, capacity, inUse, sceneCap = Infinity, reservations = new Map() }) {
+    const runs = [...inUse.values()];
+    const used = runs.reduce((sum, run) => sum + run.weight, 0);
+    const scenes = runs.filter(run => run.kind === 'scene').length;
+    const running = new Set(runs.map(run => run.script).filter(Boolean));
+    const clash = job => Boolean(job.scene) && running.has(job.scene);
+    const fits = job => used + weightOf(job.size, capacity) <= capacity && (!job.scene || scenes < sceneCap);
+    const held = [...reservations].find(([, name]) => name === machine)?.[0];
+    if (held !== undefined) {
+        const index = queue.findIndex(job => job.id === held);
+        if (index >= 0) return { index: queue[index].edition === edition && !clash(queue[index]) && fits(queue[index]) ? index : -1 };
+    }
+    for (let index = 0; index < queue.length; index++) {
+        const job = queue[index];
+        if (job.edition !== edition || clash(job)) continue;
+        if (fits(job)) return { index };
+        if ((job.size ?? 1) !== 1 && held === undefined && !reservations.has(job.id)) return { index: -1, reserve: job.id };
+    }
+    return { index: -1 };
+}
+
+/**
+ * A name for a set of libraries, from what makes it: package.json, package-lock.json and the patches. Each
+ * machine keeps the sets it has installed under these names, and installs one only the first time a round asks
+ * for it. A release changes the version in the package files and nothing else, so the version is left out of
+ * the name: a release alone needs no new install.
+ * @param {Map<string, string>} files - path in the checkout to its text
+ */
+export function libraryName(files) {
+    const hash = createHash('sha256');
+    for (const name of [...files.keys()].sort()) {
+        let text = files.get(name);
+        if (name === 'package.json' || name === 'package-lock.json') {
+            const json = JSON.parse(text);
+            delete json.version;
+            if (json.packages?.['']) delete json.packages[''].version;
+            text = JSON.stringify(json);
+        }
+        hash.update(name).update('\0').update(text).update('\0');
+    }
+    return hash.digest('hex').slice(0, 12);
+}
+
+/**
+ * The libraries a lock file takes from a Git commit rather than a release (the pins), as name#commit, to say
+ * which a round ran on.
+ * @param {string} lockText - package-lock.json
+ */
+export function pinsOf(lockText) {
+    const pins = new Set();
+    for (const [where, entry] of Object.entries(JSON.parse(lockText).packages ?? {})) {
+        if (!where.includes('node_modules/') || !/^git/.test(entry.resolved ?? '')) continue;
+        pins.add(`${where.slice(where.lastIndexOf('node_modules/') + 'node_modules/'.length)}#${(entry.resolved.split('#')[1] ?? '').slice(0, 7)}`);
+    }
+    return [...pins].sort();
+}
