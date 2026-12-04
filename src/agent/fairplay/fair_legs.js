@@ -225,17 +225,18 @@ export function fairLegsOf(bot) {
  * @param {number} [options.checkEveryMs] - how often the way ahead is checked; 0 for never (tests call check())
  * @param {number} [options.cacheMs] - how long a believed block is kept before it is asked for again
  * @param {() => number} [options.clock] - a clock in ms
+ * @param {object} [options.edition] - the edition seam's answers; the ones for the bot's game unless given
  * @returns {{believed: function, check: function, stop: function, replans: number}}
  */
 export function installFairLegs(bot, { getPerception, getEntities = () => getPerception()?.entities() ?? [], sightRange = 24,
-    horizon = 16, maxSteps = 24, minGapMs = 400, checkEveryMs = 150, cacheMs = 250, clock = () => performance.now() } = {}) {
+    horizon = 16, maxSteps = 24, minGapMs = 400, checkEveryMs = 150, cacheMs = 250, clock = () => performance.now(),
+    edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })() } = {}) {
     if (typeof getPerception !== 'function') throw new Error('installFairLegs needs getPerception()');
     legsOf.get(bot)?.stop();
     patchMovements();
 
     const air = bot.registry.blocksByName.air;
     const water = bot.registry.blocksByName.water;
-    const edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })();
     const airTypes = new Set(AIR_NAMES.map(name => bot.registry.blocksByName[name]?.id).filter(id => id != null));
 
     // ---- What the bot believes is in a cell ----
@@ -550,8 +551,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const p = bot.entity?.position;
         if (!p) return null;
         const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
-        // Under something first: no sky light where its head is (Java sends light), or a roof seen over its head
-        // (Bedrock doesn't). With nothing seen round it, as in a narrow view, there is nothing to go on but that.
+        // Under something first: no sky light where its head is, or, where the edition has no light to give, a
+        // roof seen over its head. With nothing seen round it, as in a narrow view, there is nothing to go on but
+        // that.
         const light = edition?.lightAt(bot, new Vec3(x, y + 1, z)) ?? null;
         const under = light ? light.sky === 0 : roofOver(x, y + 1, z);
         if (!under || daylightNear(x, y + 1, z)) return null;
@@ -565,9 +567,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     // Does daylight reach any open cell the bot has seen near its head? The cells looked at are a coarse grid
     // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
-    // passes). Java's server sends the sky light of each cell, so it is any of them with sky light at all, as
-    // a player sees the light fall in. Bedrock sends no light, so there it is any of them with no roof the bot
-    // has seen over it, up to ROOF_REACH; leaves, glass and ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
+    // passes). The edition knows the sky light of each cell (Java's server sends it, Bedrock's is worked out from
+    // the blocks over the cell), so it is any of them with sky light at all, as a player sees the light fall in.
+    // Going by the roofs the bot had seen instead, up to ROOF_REACH, a bot on the floor of a tall cavern, its roof
+    // out of sight, took itself for standing in daylight, and the rock it hadn't seen for open ground. Only where
+    // the edition has no light to give is it any of them with no roof seen over it; leaves, glass and ice aren't a
+    // roof (LETS_DAYLIGHT). The bot's own cell
     // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over
     // every open cell a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight
     // at its rim. Java's light can read no daylight for some cells of open ground (isDark says more), but among
@@ -592,7 +597,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     // Blocks the daylight comes through, which are no roof to the light: leaves, glass, and the clear ice a pond
     // freezes over with. A player in a frozen pond sees the daylight through the ice. Taken for a roof, the ice
-    // over a bot in the water put it underground on Bedrock (which sends no light to judge by), and every cell it
+    // over a bot in the water put it underground where there was no light to judge by, and every cell it
     // hadn't seen past the pond, the open bank above the ice included, was taken for rock: each way out dug
     // through it, and the bot dug out through the pond's wall instead, and drowned.
     const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$/;
@@ -975,19 +980,20 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // sees the open sky over a cell, so the sky lights a cell unless the bot has seen a roof over it, or is
         // deep in the rock; what the server sends still says how a cell under a roof is lit.
         if (light && light.sky < 15 && !roofOver(x, y + 1, z) && deepRock() === null) light = { block: light.block, sky: 15 };
-        if (!light) {
-            // Judged from what was seen: a roof the bot saw over the cell keeps the sky out, as the rock round it
-            // does underground, and a lamp near enough lights it (a lamp's light falls by one a block). The roof
-            // is looked for in what the bot saw, not in all it believes: working out a belief for each of the
-            // cells over every step a search weighed made a route search on Bedrock six times slower than on
-            // Java, and at the foot of a mountain a search that didn't finish in time left the bot in a hollow
-            // under its face for minutes.
-            const roofed = roofOver(x, y + 1, z) || deepRock() !== null;
+        // With no light to read, the sky's is judged from what was seen: a roof the bot saw over the cell keeps
+        // the sky out, as the rock round it does underground. The roof is looked for in what the bot saw, not in
+        // all it believes: working out a belief for each of the cells over every step a search weighed made a
+        // route search six times slower, and at the foot of a mountain a search that didn't finish in time left
+        // the bot in a hollow under its face for minutes.
+        if (!light) light = { block: null, sky: roofOver(x, y + 1, z) || deepRock() !== null ? 0 : 15 };
+        // And with no lamp light to read (Bedrock's server sends none), a lamp the bot has seen near enough
+        // lights the cell: a lamp's light falls by one a block.
+        if (light.block === null) {
             let lit = 0;
             for (const lamp of lampsNear()) {
                 lit = Math.max(lit, lamp.light - (Math.abs(lamp.pos.x - x) + Math.abs(lamp.pos.y - y) + Math.abs(lamp.pos.z - z)));
             }
-            light = { block: Math.max(0, lit), sky: roofed ? 0 : 15 };
+            light = { block: Math.max(0, lit), sky: light.sky };
         }
         return light.block === 0 && light.sky - nightDimming() < SPAWN_SKY_LIGHT;
     }

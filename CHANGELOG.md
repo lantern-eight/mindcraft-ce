@@ -15,6 +15,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   holds, lists its cave systems with the two floors of each farthest apart, says how alike two editions' boxes
   are, and lists route ends both have, joined by open cave in both.
 
+### Fixed
+
+- On Bedrock, a bot on the floor of a tall cave knows it is underground. A Bedrock server sends no light, and
+  the bot went by the roofs it had seen within 24 blocks: in a cavern higher than that it took itself for
+  standing in daylight and the rock it hadn't seen for open ground, and tunnelled sideways for minutes instead
+  of digging its way up. The daylight over a cell is now worked out from the blocks over it, as the game does on
+  the player's own device; lamps are still judged from the ones the bot has seen.
+
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
 Whole live suites spread over the fleet: `fleet.js --suite=java,bedrock` runs every live script of both editions,

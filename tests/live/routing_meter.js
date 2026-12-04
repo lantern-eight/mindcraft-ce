@@ -262,14 +262,14 @@ function underground(bot, p) {
 
 /**
  * Is the light at the bot's feet low enough for a hostile mob to spawn there? Mobs spawn where no lamp
- * lights a block and the sky's light is under 8 (time stands still at day in these trips). Null where the
- * server sends no light (Bedrock).
+ * lights a block and the sky's light is under 8 (time stands still at day in these trips). Bedrock's server
+ * sends no lamp light, so there it is the sky's light alone. Null where there is no light to read.
  */
 function dark(bot, p) {
-    // Through the edition seam: a Bedrock server sends no light, and its blocks then read as dark everywhere.
+    // Through the edition seam: the library's own reading of a Bedrock block is dark everywhere.
     const light = editionOf(bot.registry).lightAt(bot, p);
     if (!light) return null;
-    return light.block === 0 && light.sky < 8;
+    return (light.block ?? 0) === 0 && light.sky < 8;
 }
 
 /**

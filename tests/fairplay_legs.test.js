@@ -18,6 +18,7 @@ import { planRoute, walkerBot } from './helpers/walker_bot.js';
 import { createPerception } from '../src/agent/fairplay/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { fairLegsOf, installFairLegs } from '../src/agent/fairplay/fair_legs.js';
+import { javaEdition } from '../src/agent/edition/java.js';
 import { openMemory } from '../src/agent/memory/store.js';
 import { createRecorder } from '../src/agent/memory/recorder.js';
 import { installFairPlay } from '../src/agent/fairplay/install.js';
@@ -42,8 +43,9 @@ function clock(start = 1_000_000) {
  * @param {boolean} [options.legs] - put the bot under fair legs. Without them it plans as stock Mindcraft does
  * @param {number[]} [options.position] - where the bot stands
  * @param {number} [options.yaw] - which way it faces
+ * @param {object} [options.edition] - the edition seam's answers for fair legs, in place of the test world's own
  */
-function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 1, 0.5], yaw, rules = {} } = {}) {
+function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 1, 0.5], yaw, rules = {}, edition } = {}) {
     const world = fixtureWorld({ min: [-64, -12, -64], max: [64, 24, 64] });
     world.fill('stone', [-64, 0, -64], [64, 0, 64]);
     build(world);
@@ -62,7 +64,7 @@ function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 
         perception = createPerception({ bot, policy, now, ...NO_BUDGETS });
     }
     // The tests call check() themselves, and time stands still unless a test moves it.
-    const handle = legs ? installFairLegs(bot, { getPerception: () => perception, clock: now, checkEveryMs: 0 }) : null;
+    const handle = legs ? installFairLegs(bot, { getPerception: () => perception, clock: now, checkEveryMs: 0, ...(edition ? { edition } : {}) }) : null;
     /** The bot looks over everything around it, as the recorder does a few times a second in the game. */
     const lookAround = () => { bot.emit('blockUpdate', null, { position: bot.entity.position }); recorder?.tick(); };
     /** Puts the bot somewhere else and lets a moment pass, so nothing it believed a moment ago is reused. */
@@ -1433,6 +1435,35 @@ test('a roof seen over a cell is found the same, however many cells of its colum
     // through. Asked in any order, the kept answers must be the ones a look straight up would give.
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+test('on the floor of a tall cavern, its roof out of sight, the bot is underground when the daylight is known', () => {
+    // A cavern 34 blocks high in a mass of stone, the bot on its floor. Bedrock's server sends no light, and its
+    // daylight was judged by the roofs the bot had seen within 24 blocks: here none, so the bot took itself for
+    // standing in daylight and the rock it hadn't seen for open ground, and tunnelled sideways through it
+    // instead of digging its way up. The sky's light is worked out from the blocks over a cell there, with no
+    // lamp light to go with it.
+    const cavern = w => {
+        w.fill('stone', [-20, -12, -20], [20, 24, 20]);
+        w.fill('air', [-8, -11, -8], [8, 22, 8]);
+    };
+    const inStone = p => Math.abs(p.x) <= 20 && Math.abs(p.z) <= 20 && p.y <= 23;
+    const skyOnly = { ...javaEdition, lightAt: (bot, p) => ({ block: null, sky: inStone(p) ? 0 : 15 }) };
+
+    const blind = setup(cavern, { position: [0.5, -11, 0.5] });
+    blind.lookAround();
+    assert.equal(blind.legs.underground(), null, 'with no light to go by, and no roof seen near, it cannot tell');
+
+    const { legs, lookAround } = setup(cavern, { position: [0.5, -11, 0.5], edition: skyOnly });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'no daylight in any cell near: underground');
+    assert.equal(legs.believed(0, -11, 15).name, 'stone', 'and what it has not seen past the wall is rock');
+    assert.equal(legs.isDark(3, -11, 3), true, 'the cavern floor is dark');
+    // A lamp it has seen lights the floor near it, though no lamp light was sent.
+    const lit = setup(w => { cavern(w); w.fill('torch', [5, -11, 3], [5, -11, 3]); }, { position: [0.5, -11, 0.5], edition: skyOnly });
+    lit.lookAround();
+    assert.equal(lit.legs.isDark(3, -11, 3), false, 'lit by the torch two blocks off');
+    assert.equal(lit.legs.isDark(-8, -11, -8), true, 'and dark in the far corner');
+});
+
     const { lookAround, legs, perception, standAt } = setup(w => {
         // Few enough that a look 24 blocks up often finds nothing, and the answers kept for the cells it went
         // through must not stand for more than was looked at. The floor is opened under them, so a column runs

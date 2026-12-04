@@ -193,6 +193,69 @@ function airOf(registry) {
     return air;
 }
 
+// ---- Daylight ----
+
+// The daylight over each cell, worked out from the blocks of its column (see lightAt). Kept for each bot by
+// chunk: a route search asks about every step it weighs, and a column is read from the top of the world down.
+const SKY_FULL = 15;
+const skies = new WeakMap();   // bot -> Map of a chunk's number -> an array of 256 columns, each null until asked
+const filters = new WeakMap(); // registry -> Map of state number -> how much light the block takes
+
+/** How much of the light passing down through a block it takes, 0 to 15, as the game data gives it. */
+function filterOf(registry, stateId) {
+    let known = filters.get(registry);
+    if (!known) filters.set(registry, known = new Map());
+    let filter = known.get(stateId);
+    if (filter === undefined) {
+        const block = registry.blocksByStateId?.[stateId];
+        filter = Number.isInteger(block?.filterLight) ? block.filterLight : (block?.boundingBox === 'block' ? SKY_FULL : 0);
+        known.set(stateId, filter);
+    }
+    return filter;
+}
+
+/**
+ * Where the daylight dims on its way down one column: [y, the light at that cell and under it], from the
+ * highest block that takes any, down to the one that takes the last of it. Over the first, the open sky.
+ */
+function dimmingOf(column, x, z) {
+    const steps = [];
+    let light = SKY_FULL;
+    const at = { x, y: 0, z };
+    for (let y = column.maxY - 1; y >= column.minY && light > 0; y--) {
+        at.y = y;
+        const stateId = column.getBlockStateId(at);
+        if (stateId === undefined || stateId === null) { y -= y & 15; continue; } // a section never made: all air
+        const filter = filterOf(column.registry, stateId);
+        if (filter === 0) continue;
+        light = Math.max(0, light - filter);
+        steps.push([y, light]);
+    }
+    return steps;
+}
+
+/** One number for the chunk a block is in. */
+const chunkNumber = (x, z) => (x >> 4) * 4194304 + (z >> 4);
+
+/** The chunks' columns worked out so far for a bot, dropped as the blocks in them change. */
+function skiesOf(bot) {
+    if (typeof bot.on !== 'function') return null; // nothing would say when a block changed: work it out each time
+    let chunks = skies.get(bot);
+    if (chunks) return chunks;
+    skies.set(bot, chunks = new Map());
+    const dropChunk = corner => { if (corner) chunks.delete(chunkNumber(corner.x, corner.z)); };
+    bot.on('chunkColumnLoad', dropChunk);
+    bot.on('chunkColumnUnload', dropChunk);
+    bot.on('blockUpdate', (before, after) => {
+        const pos = (after ?? before)?.position;
+        const columns = pos && chunks.get(chunkNumber(pos.x, pos.z));
+        if (columns) columns[(pos.z & 15) * 16 + (pos.x & 15)] = null;
+    });
+    // Another dimension has other land at the same places.
+    bot.on('respawn', () => chunks.clear());
+    return chunks;
+}
+
 // ---- Block names in Java's terms ----
 
 // The game data's table from Bedrock's block names to Java's, read once per game version (see javaNameOf).
@@ -604,12 +667,32 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
-     * A Bedrock server sends no light: the game works it out on the player's own device. So there is
-     * none to read here, and a caller that needs to know how dark a place is judges it from what the
-     * bot has seen (open sky above, a lamp near), as fair legs do.
+     * The light at a cell. A Bedrock server sends none: the game works it out on the player's own device,
+     * from the blocks. So `sky`, the daylight, is worked out here the same way at its simplest: 15 under the
+     * open sky, less what each block over the cell takes of it (the game data's `filterLight`: all of it
+     * for stone, 1 for leaves and water, 3 for ice, none for glass), straight down. The game also lets the
+     * light spread sideways, a block dimmer each step, under a ledge or into a cave's mouth; that is left
+     * out, so a cell just under cover reads 0 here where the game shows a little. No dimension but the
+     * overworld has a sky. `block`, the light of lamps, is null: a caller judges it from the lamps the bot
+     * has seen, as fair legs do. Null for a cell in no loaded chunk.
+     * @returns {{block: null, sky: number}|null}
      */
-    lightAt() {
-        return null;
+    lightAt(bot, pos) {
+        const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
+        const column = bot.world?.getColumn?.(x >> 4, z >> 4);
+        if (!column) return null;
+        if ((bot.game?.dimension ?? 'overworld') !== 'overworld') return { block: null, sky: 0 };
+        const chunks = skiesOf(bot), key = chunkNumber(x, z), index = (z & 15) * 16 + (x & 15);
+        let columns = chunks?.get(key);
+        if (chunks && !columns) chunks.set(key, columns = new Array(256).fill(null));
+        const steps = columns?.[index] ?? dimmingOf(column, x & 15, z & 15);
+        if (columns) columns[index] = steps;
+        let sky = SKY_FULL;
+        for (const [from, light] of steps) {
+            if (y > from) break;
+            sky = light;
+        }
+        return { block: null, sky };
     },
 
     /**
