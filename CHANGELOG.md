@@ -21,6 +21,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A live script that fails when other runs crowd the CPU can be given half or all of a machine
   (`tests/live/live_suites.js`, `SIZES`): the fleet keeps that share of the machine free while it runs, over both
   editions, and holds a machine for it until it fits. `danger_scenarios.js` and `navigator_scenarios.js` take half.
+- A fleet round takes its libraries to the machines as it does the code: each edition's package files and
+  patches (this checkout's for its own edition, the other edition's branch for the other, or `--libs-java=` and
+  `--libs-bedrock=`), installed on a machine the first time a round asks for that set and kept for a week after
+  its last use. Every machine runs the same libraries, a pin is tried by changing the package files and starting
+  a round, and rounds on different pins can overlap. The round's file records each set and its pins.
 
 ### Fixed
 

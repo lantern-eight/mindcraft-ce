@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf } from './helpers/fleet_plan.js';
+import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
 
 test('a suite becomes one scene job for each script and view', () => {
@@ -141,4 +141,25 @@ test('a job that needs half the machine waits for half of it to be free, and the
     // A job for the whole machine on a machine that runs one at a time is the whole of it, and fits when idle.
     const whole = [{ id: 9, edition: 'java', scene: 'x', size: 'all' }];
     assert.deepEqual(chooseJob(whole, { edition: 'java', machine: 'slow', capacity: 1, inUse: running() }), { index: 0 });
+});
+
+test('a library set is named by its package files and patches, not by the version a release sets', () => {
+    const lock = version => JSON.stringify({ name: 'm', version, lockfileVersion: 3, packages: {
+        '': { name: 'm', version, dependencies: { mineflayer: 'github:x/mineflayer#abc' } },
+        'node_modules/mineflayer': { version: '4.0.0', resolved: 'git+ssh://git@github.com/x/mineflayer.git#abc1234def' },
+        'node_modules/vec3': { version: '0.1.10', resolved: 'https://registry.npmjs.org/vec3/-/vec3-0.1.10.tgz' },
+        'node_modules/mineflayer-pathfinder/node_modules/mineflayer': { version: '4.0.0', resolved: 'git+ssh://git@github.com/x/mineflayer.git#abc1234def' },
+    } });
+    const set = (version, patch = 'a patch') => new Map([
+        ['package.json', JSON.stringify({ name: 'm', version, dependencies: { mineflayer: 'github:x/mineflayer#abc' } })],
+        ['package-lock.json', lock(version)],
+        ['patches/prismarine-block+1.0.0.patch', patch],
+    ]);
+    assert.match(libraryName(set('1.0.0')), /^[0-9a-f]{12}$/);
+    assert.equal(libraryName(set('1.0.0')), libraryName(set('2.0.0')), 'a release alone keeps the name');
+    assert.notEqual(libraryName(set('1.0.0')), libraryName(set('1.0.0', 'another patch')), 'a patch changes it');
+    const files = set('1.0.0');
+    files.set('package-lock.json', files.get('package-lock.json').replace(/abc1234def/g, 'fff0000aaa'));
+    assert.notEqual(libraryName(set('1.0.0')), libraryName(files), 'a new pin changes it');
+    assert.deepEqual(pinsOf(lock('1.0.0')), ['mineflayer#abc1234'], 'each pin once, releases left out');
 });

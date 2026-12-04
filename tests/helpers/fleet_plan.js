@@ -2,6 +2,7 @@
 // The fleet runner's planning (tests/live/fleet.js), kept apart from its ssh and process handling so it can be
 // tested: which scene jobs a suite makes, the order jobs go out in, whether a scene passed, and whether a
 // machine may start another run.
+import { createHash } from 'node:crypto';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from '../live/live_suites.js';
 
 /**
@@ -141,4 +142,40 @@ export function chooseJob(queue, { edition, machine, capacity, inUse, sceneCap =
         if ((job.size ?? 1) !== 1 && held === undefined && !reservations.has(job.id)) return { index: -1, reserve: job.id };
     }
     return { index: -1 };
+}
+
+/**
+ * A name for a set of libraries, from what makes it: package.json, package-lock.json and the patches. Each
+ * machine keeps the sets it has installed under these names, and installs one only the first time a round asks
+ * for it. A release changes the version in the package files and nothing else, so the version is left out of
+ * the name: a release alone needs no new install.
+ * @param {Map<string, string>} files - path in the checkout to its text
+ */
+export function libraryName(files) {
+    const hash = createHash('sha256');
+    for (const name of [...files.keys()].sort()) {
+        let text = files.get(name);
+        if (name === 'package.json' || name === 'package-lock.json') {
+            const json = JSON.parse(text);
+            delete json.version;
+            if (json.packages?.['']) delete json.packages[''].version;
+            text = JSON.stringify(json);
+        }
+        hash.update(name).update('\0').update(text).update('\0');
+    }
+    return hash.digest('hex').slice(0, 12);
+}
+
+/**
+ * The libraries a lock file takes from a Git commit rather than a release (the pins), as name#commit, to say
+ * which a round ran on.
+ * @param {string} lockText - package-lock.json
+ */
+export function pinsOf(lockText) {
+    const pins = new Set();
+    for (const [where, entry] of Object.entries(JSON.parse(lockText).packages ?? {})) {
+        if (!where.includes('node_modules/') || !/^git/.test(entry.resolved ?? '')) continue;
+        pins.add(`${where.slice(where.lastIndexOf('node_modules/') + 'node_modules/'.length)}#${(entry.resolved.split('#')[1] ?? '').slice(0, 7)}`);
+    }
+    return [...pins].sort();
 }

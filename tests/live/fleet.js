@@ -38,13 +38,21 @@
 //
 // The machines are in a JSON file kept out of the repository (fleet.json is in .gitignore), since it names
 // them; tests/live/fleet.example.json shows the shape. Each machine is reached over ssh, or is this one
-// ("local": true), and has a checkout for each edition it runs: Java's with the libraries `main` installs,
-// Bedrock's with the `bedrock` branch's (see docs/bedrock.md). Before the runs, this checkout's `src/`,
+// ("local": true), and has a checkout for each edition it runs. Before the runs, this checkout's `src/`,
 // `tests/`, `main.js` and `settings.js` are copied (rsync) into a folder of the round's own in each of them,
-// server_data/fleet-code/<name>/, so every machine runs the code as it is here, uncommitted changes and all;
-// their libraries are left as they are. The runs start in that folder, so a script that starts the bot with
-// `node main.js` starts the round's code too; the folder links to the checkout's server_data/ (the jar cache,
-// the worlds, the logs), node_modules/ and other top-level folders (profiles/, bots/).
+// server_data/fleet-code/<name>/, so every machine runs the code as it is here, uncommitted changes and all.
+// The runs start in that folder, so a script that starts the bot with `node main.js` starts the round's code
+// too; the folder links to the checkout's server_data/ (the jar cache, the worlds, the logs) and other
+// top-level folders (profiles/, bots/).
+//
+// The libraries go with the round as well. Each edition's set is its package.json, package-lock.json and
+// patches/, from --libs-java= and --libs-bedrock= (a folder, or a Git ref such as origin/bedrock). Left out,
+// the edition of this checkout's branch takes this checkout's, uncommitted changes and all, and the other
+// edition its branch's on origin (a branch cut from `bedrock` is Bedrock's; fetch first). A set is named by its
+// contents (fleet_plan.js, libraryName) and installed on a machine (npm ci, in server_data/fleet-libs/<name>/)
+// the first time a round asks it for that set, and the round's folder links to it. So every machine runs the
+// same libraries, a pin is tried by changing the package files here, and rounds on different pins can overlap.
+// A set no round has used for a week is removed. --no-sync runs each checkout's own code and libraries.
 //
 // Rounds can overlap. A round's code is its own copy, so a second round can start while the first is still
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
@@ -66,11 +74,12 @@
 // is fetched back as each run ends and added to server_data/fleet-<name>.json here, with which machine and
 // slot ran it. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
-import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf } from '../helpers/fleet_plan.js';
+import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -191,14 +200,57 @@ function onMachine(machine, script, limitMs = 0) {
 const CODE = `server_data/fleet-code/${name}`;
 const flagged = flag('no-sync');
 
-/** Copies this checkout's code into a round's own folder in a machine's checkout of one edition. */
-async function sync(machine, dir) {
+/** The package files and patches in a folder, or at a Git ref, by their path in a checkout. */
+function readLibraries(source) {
+    const files = new Map();
+    if (existsSync(source) && statSync(source).isDirectory()) {
+        for (const file of ['package.json', 'package-lock.json']) files.set(file, readFileSync(path.join(source, file), 'utf8'));
+        const patches = path.join(source, 'patches');
+        if (existsSync(patches)) {
+            for (const file of readdirSync(patches, { recursive: true })) {
+                if (statSync(path.join(patches, file)).isFile()) files.set(`patches/${file}`, readFileSync(path.join(patches, file), 'utf8'));
+            }
+        }
+        return files;
+    }
+    const git = args => {
+        const done = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+        if (done.status !== 0) throw new Error(`Libraries from ${source}: not a folder, and git says ${done.stderr.trim()}`);
+        return done.stdout;
+    };
+    for (const file of ['package.json', 'package-lock.json']) files.set(file, git(['show', `${source}:${file}`]));
+    for (const file of git(['ls-tree', '-r', '--name-only', source, '--', 'patches']).split('\n').filter(Boolean)) files.set(file, git(['show', `${source}:${file}`]));
+    return files;
+}
+
+// Each edition's libraries, for the editions this round runs: where they came from, their name and pins, and a
+// folder here holding their files, to copy to the machines.
+const onBedrockBranch = spawnSync('git', ['merge-base', '--is-ancestor', 'origin/bedrock', 'HEAD']).status === 0;
+const libraries = {};
+for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
+    const source = option(`libs-${edition}`, { java: onBedrockBranch ? 'origin/main' : '.', bedrock: onBedrockBranch ? '.' : 'origin/bedrock' }[edition]);
+    const files = readLibraries(source);
+    const folder = mkdtempSync(path.join(tmpdir(), 'fleet-libs-'));
+    for (const [file, text] of files) {
+        mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
+        writeFileSync(path.join(folder, file), text);
+    }
+    libraries[edition] = { source, name: libraryName(files), pins: pinsOf(files.get('package-lock.json')), folder };
+}
+
+/**
+ * Copies this checkout's code into a round's own folder in a machine's checkout of one edition, and the
+ * edition's libraries into their own folder there, installing them if this is the first round to ask for them.
+ */
+async function sync(machine, dir, edition) {
+    const set = libraries[edition];
+    const LIBS = `server_data/fleet-libs/${set.name}`;
     // The folder, emptied of an earlier round of the same name; copies more than two days old go.
     const prepare = await onMachine(machine, [
         'set -e', `cd ${quote(dir)}`,
         'mkdir -p server_data/fleet-code',
         'find server_data/fleet-code -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} +',
-        `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)}`,
+        `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)}`, `mkdir -p ${quote(LIBS)}`,
     ].join('\n'));
     if (prepare.code !== 0) return prepare;
     const target = machine.local ? `${dir}/${CODE}/` : `${machine.ssh}:${dir}/${CODE}/`;
@@ -215,16 +267,41 @@ async function sync(machine, dir) {
         copy('settings.js', target),
         // Copied, not linked: a link would load the checkout's own src/ beside it, not the round's.
         copy('main.js', target),
+        // The package files and patches only; the libraries themselves are installed there.
+        copy(`${set.folder}/`, machine.local ? `${dir}/${LIBS}/` : `${machine.ssh}:${dir}/${LIBS}/`),
     ]).then(results => results.find(r => r.code !== 0) ?? { code: 0, out: '' });
     if (copied.code !== 0) return copied;
     // The checkout's own settings_spec.json (it differs between the branches), and links to its other folders.
+    // Then the libraries: installed by the first round to ask for them, which holds a lock while it does; a
+    // round that finds the lock waits for that install rather than starting its own.
     return onMachine(machine, [
         'set -e', `cd ${quote(dir)}`,
+        ...(machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : []),
         `cp src/mindcraft/public/settings_spec.json ${quote(`${CODE}/src/mindcraft/public/`)}`,
         'for entry in *; do',
-        '  case "$entry" in src|tests|settings.js|main.js) continue ;; esac',
+        '  case "$entry" in src|tests|settings.js|main.js|node_modules) continue ;; esac',
         `  ln -s "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
         'done',
+        'set +e',
+        `L=${quote(LIBS)}`,
+        'for i in $(seq 1 120); do',
+        '  [ -f "$L/.installed" ] && break',
+        '  if mkdir "$L.lock" 2>/dev/null; then',
+        '    echo "installing $L"',
+        '    (cd "$L" && rm -rf node_modules && SKIP_BUILD=1 npm ci > install.log 2>&1) && touch "$L/.installed"',
+        '    rmdir "$L.lock"',
+        '    [ -f "$L/.installed" ] || { echo "npm ci failed in $L:"; tail -5 "$L/install.log"; exit 1; }',
+        '    break',
+        '  fi',
+        // A lock half an hour old was left by a round that stopped while it installed.
+        '  find server_data/fleet-libs -maxdepth 1 -name "$(basename "$L").lock" -mmin +30 -exec rmdir {} \\;',
+        '  sleep 10',
+        'done',
+        '[ -f "$L/.installed" ] || { echo "another round was still installing $L after 20 minutes"; exit 1; }',
+        'touch "$L/.used"',
+        // Sets no round has used for a week go.
+        'find server_data/fleet-libs -mindepth 2 -maxdepth 2 -name .used -mtime +7 | while read -r used; do rm -rf "$(dirname "$used")"; done',
+        `ln -sfn "$PWD/$L/node_modules" ${quote(`${CODE}/node_modules`)}`,
     ].join('\n'));
 }
 
@@ -369,6 +446,10 @@ async function run(job, slot) {
 }
 
 if (flag('dry-run')) {
+    for (const [edition, set] of Object.entries(libraries)) {
+        say(`${edition} libraries ${set.name}, from ${set.source}${set.pins.length ? `: ${set.pins.join(', ')}` : ''}`);
+        rmSync(set.folder, { recursive: true, force: true });
+    }
     say(`${jobs.length} runs over ${slots.length} slots, in this order: ${ordered.map(job => `${job.edition}:${jobName(job)}`).join(' ')}`);
     for (const machine of machines.filter(machine => machine.maxRuns)) say(`  ${machine.name} runs at most ${machine.maxRuns} at once`);
     for (const slot of slots) {
@@ -378,14 +459,17 @@ if (flag('dry-run')) {
     process.exit(0);
 }
 
-// Copy the code to every checkout that will be used.
+// Copy the code and the libraries to every checkout that will be used.
 if (!flagged) {
+    for (const [edition, set] of Object.entries(libraries)) say(`${edition} libraries ${set.name}, from ${set.source}${set.pins.length ? `: ${set.pins.join(', ')}` : ''}`);
     const used = new Map();
-    for (const slot of slots) used.set(`${slot.machine.name}\n${slot.side.dir}`, [slot.machine, slot.side.dir]);
-    const results = await Promise.all([...used.values()].map(async ([machine, dir]) => [machine.name, dir, await sync(machine, dir)]));
+    for (const slot of slots.filter(slot => libraries[slot.edition])) used.set(`${slot.machine.name}\n${slot.side.dir}`, [slot.machine, slot.side.dir, slot.edition]);
+    const results = await Promise.all([...used.values()].map(async ([machine, dir, edition]) => [machine.name, dir, await sync(machine, dir, edition)]));
     for (const [machineName, dir, result] of results) {
-        if (result.code !== 0) throw new Error(`Copying the code to ${machineName}:${dir} failed: ${result.out.trim()}`);
+        if (result.code !== 0) throw new Error(`Copying the code and libraries to ${machineName}:${dir} failed: ${result.out.trim()}`);
+        if (result.out.includes('installing')) say(`Installed new libraries in ${machineName}:${dir}`);
     }
+    for (const set of Object.values(libraries)) rmSync(set.folder, { recursive: true, force: true });
     say(`Code copied to ${CODE} in ${results.length} checkouts`);
 }
 
@@ -396,7 +480,9 @@ const results = [];
 const lastStart = new Map();
 const queue = [...ordered];
 const save = () => writeFileSync(out, JSON.stringify({
-    name, contender, jobs: routeJobs, scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
+    name, contender, jobs: routeJobs,
+    libraries: Object.fromEntries(Object.entries(libraries).map(([edition, set]) => [edition, { name: set.name, source: set.source, pins: set.pins }])),
+    scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
     trips: results.filter(trip => trip.kind !== 'scene'), sceneRuns: results.filter(trip => trip.kind === 'scene'),
 }, null, 1));
 say(`${jobs.length} runs over ${slots.length} slots; results in ${out}`);
