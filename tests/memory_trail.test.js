@@ -149,7 +149,7 @@ test('T3: two corridors two blocks apart with a wall between them do not merge',
     assert.equal(open.trail.size, 5);
 });
 
-test('T4: a three-block drop is a one-way link, and the way back up goes around', () => {
+test('T4: a three-block drop is a ledge: up it is dear, and a slope walked later is the better way up', () => {
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0, y: 70, z: 0 });
@@ -158,20 +158,70 @@ test('T4: a three-block drop is a one-way link, and the way back up goes around'
     const bottom = bot.fallTo(9.5, 67, 0);
     assert.notEqual(bottom, top);
     assert.deepEqual(trail.get(top).links.map(l => l.to).includes(bottom), true, 'down is known');
-    assert.equal(trail.get(bottom).links.some(l => l.to === top), false, 'up is not');
+    const up = trail.get(bottom).links.find(l => l.to === top);
+    assert.ok(up?.ledge, 'up is a ledge: no jump, a step to find near it');
+    assert.ok(up.seconds >= 15, 'and dear');
 
     bot.to(17.5, 67, 0);
-    assert.equal(trail.route(bottom, top), null, 'no way up yet');
+    const byLedge = trail.route(bot.at, top);
+    assert.ok(byLedge, 'a way back up is known');
+    assert.equal(byLedge.points.at(-1).ledge, true, 'the top is reached up the ledge');
 
     // Then it finds a slope and walks back up to the top of the drop.
     bot.to(17.5, 67, 4);
     bot.to(9.5, 70, 4);
     bot.to(8, 70, 0);
-    const up = trail.route(bottom, top);
-    assert.ok(up, 'the slope is a way up');
-    assert.equal(up.ids.length > 4, true, 'and it is the long way');
+    const slope = trail.route(bottom, top);
+    assert.ok(slope.ids.length > 4, 'the slope is cheaper than finding a step');
+    assert.equal(slope.points.some(point => point.ledge), false);
     const down = trail.route(top, bottom);
     assert.deepEqual(down.ids, [top, bottom], 'down is still the jump');
+});
+
+test('a fall higher than a ledge is one-way: there is no way back up it', () => {
+    const now = clock();
+    const trail = createTrail({ scope: SCOPE, now });
+    const bot = walker(trail, now, { x: 0, y: 75, z: 0 });
+    bot.to(8.5, 75, 0);
+    const top = bot.at;
+    const bottom = bot.fallTo(9.5, 69, 0);
+    assert.equal(trail.get(bottom).links.some(l => l.to === top), false);
+    bot.to(17.5, 69, 0);
+    assert.equal(trail.route(bot.at, top), null);
+});
+
+test('a ledge is kept when the trail is saved, and a ledge with no step near is blocked one way only', () => {
+    const now = clock();
+    const trail = createTrail({ scope: SCOPE, now });
+    const bot = walker(trail, now, { x: 0, y: 70, z: 0 });
+    bot.to(8.5, 70, 0);
+    const top = bot.at;
+    const bottom = bot.fallTo(9.5, 68, 0);
+    const dir = scopeDir(mkdtempSync(path.join(tmpdir(), 'trail-ledge-')), SCOPE);
+    trail.save(dir);
+    const again = loadTrail(dir, { scope: SCOPE, now });
+    assert.equal(again.get(bottom).links.find(l => l.to === top)?.ledge, true);
+    assert.equal(again.get(top).links.find(l => l.to === bottom)?.ledge, false);
+
+    again.markBlocked(bottom, top, { both: false });
+    assert.equal(again.route(bottom, top), null, 'no way up now');
+    assert.deepEqual(again.route(top, bottom).ids, [top, bottom], 'jumping down is still fine');
+});
+
+test('nearestJoined: where the trail stops joining, the spot it joins nearest the target', () => {
+    const now = clock();
+    const trail = createTrail({ scope: SCOPE, now });
+    const bot = walker(trail, now, { x: 0, y: 80, z: 0 });
+    bot.to(20.5, 80, 0);
+    const cliffTop = bot.at;
+    bot.fallTo(21.5, 70, 0);                  // ten blocks: no way back up
+    bot.to(60.5, 70, 0);
+    const far = bot.at;
+    const back = trail.nearestJoined(far, { x: 0, y: 80, z: 0 });
+    assert.ok(back);
+    assert.ok(Math.abs(back.points.at(-1).x - 21.5) < 3, 'as far as the foot of the cliff');
+    assert.notEqual(back.ids.at(-1), cliffTop);
+    assert.equal(trail.nearestJoined(1, { x: -50, y: 80, z: 0 }), null, 'already the nearest: nothing to walk');
 });
 
 test('a one-block step down is two-way: a player can jump back up it', () => {

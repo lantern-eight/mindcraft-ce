@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: CC0-1.0
+// A close-up of one spot on a routing head-to-head route: puts the "ours" bot there and has it travel once
+// toward the route's end, logging every route the pathfinder plans, every time it gives one up and why, every
+// block it places or fails to place, and where it is each second. For finding out why a trip stalled or fell
+// where a head-to-head record says it did. No model calls, free to run.
+//   node tests/live/routing_replay.js --route=lake --at=-124,92,891 [--back] [--seconds=120] [--tour]
+//        [--give=dirt:32] [--tp] [--there-first] [--first-seconds=900] [--edition=java|bedrock] [--port=56990]
+//        [--steps=6] [--beliefs=x0,y0,z0,x1,y1,z1 [--belief-every=30] [--look-first]]
+// --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
+// start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
+// the route's start instead of its end, as a trip back does. --tour walks the route's tour first, as
+// mountain-seen does. It is given what a trip on the route is given (a cave route's pickaxe), and --give hands
+// it more. --there-first travels to the other end first, so that the trip replayed is made from memory of the
+// way, as a trip back is.
+//
+// On Java it makes its own server on a fresh copy of the seeded land (MC_TEST_JAVA, MC_TEST_SERVER_JAR, as for
+// routing_head_to_head.js). On Bedrock it uses the throwaway test server named by bedrock_fixture.js's
+// variables, and resets it first if BEDROCK_TEST_RESET is set; it runs on the bedrock branch's libraries.
+// The land is the same, but a replay isn't the trip: the bot knows only what it sees here, and nothing the trip
+// dug or placed is there, so a stall that came from those may not come back. Run it a few times.
+import Vec3 from 'vec3';
+import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import rootSettings from '../../settings.js';
+import { setSettings } from '../../src/agent/settings.js';
+import { delay } from './vanilla_fixture.js';
+import { fairPlaySettings } from '../helpers/live_view.js';
+import { ROUTES, SEED, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
+
+const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+const flag = name => process.argv.includes(`--${name}`);
+const route = ROUTES.find(r => r.name === option('route', null));
+if (!route) throw new Error(`--route= one of ${ROUTES.map(r => r.name).join(', ')}`);
+const [x, y, z] = (option('at', '') || '').split(',').map(Number);
+if (![x, y, z].every(Number.isFinite)) throw new Error('--at=x,y,z where the bot starts');
+const edition = option('edition', 'java');
+const seconds = Number(option('seconds', 120));
+const NAME = 'H2HOurs';
+// How many of each route's steps to log (--steps=); the first few say where it is headed, all of them say how.
+const routeSteps = Number(option('steps', 6));
+
+let server, settings;
+if (edition === 'bedrock') {
+    const { bedrockTestServer, bedrockTestSettings } = await import('./bedrock_fixture.js');
+    server = bedrockTestServer();
+    if (!server.hasConsole) throw new Error('A replay is set up from the server console: set BEDROCK_TEST_CONSOLE');
+    if (process.env.BEDROCK_TEST_RESET) {
+        spawnSync('sh', ['-c', process.env.BEDROCK_TEST_RESET], { stdio: 'inherit', timeout: 180000 });
+        await delay(10000);
+    }
+    settings = bedrockTestSettings(server);
+} else {
+    const { seededLand, serverOnLand } = await import('../helpers/seeded_land.js');
+    const { GAME_VERSION } = await import('../helpers/game_version.js');
+    const port = Number(option('port', 56990));
+    server = await serverOnLand(await seededLand({ seed: SEED }), port, { 'view-distance': 10, 'simulation-distance': 6 });
+    settings = { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' };
+}
+const cmd = server.command;
+setSettings({ ...rootSettings, ...settings, ...contenderSettings('ours', { fairPlay: fairPlaySettings() }) });
+const { initBot } = await import('../../src/utils/mcdata.js');
+const { ActionManager } = await import('../../src/agent/action_manager.js');
+const { initModes } = await import('../../src/agent/modes.js');
+const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+const { MemoryBank } = await import('../../src/agent/memory_bank.js');
+const skills = await import('../../src/agent/library/skills.js');
+
+// Join, waiting out a Bedrock server that is still starting after a reset.
+let bot = null;
+for (let tries = 0; ; tries++) {
+    bot = initBot(NAME);
+    bot.on('error', error => console.error('Bot error:', error.message));
+    try {
+        await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('no spawn within 30 s'); })]);
+        break;
+    } catch (error) {
+        try { bot.quit(); } catch { /* gone already */ }
+        if (tries >= 20) throw error;
+        await delay(5000);
+    }
+}
+await delay(2500);
+const agent = standInAgent(NAME, bot, { ActionManager, MemoryBank });
+const contest = await setUpContender({ contender: 'ours', agent, modules: { initModes, installFairPlay, skills }, bedrock: edition === 'bedrock' });
+for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, 'difficulty peaceful', 'time set noon', 'weather clear']) await cmd(line, 100);
+const spread = edition === 'bedrock' ? `spreadplayers X Z 0 1 ${NAME}` : `spreadplayers X Z 0 1 false ${NAME}`;
+await tourAndPlace({ bot, name: NAME, route: { ...route, tour: flag('tour') ? route.tour : [], from: [x, y - 1, z] }, handle: contest.handle, cmd, spread });
+// What a trip on the route is given (a cave route's pickaxe and dirt), as routing_head_to_head.js gives it, and
+// --give on top: without the pickaxe a bot in a cave can't dig its way, and stalls where a trip wouldn't.
+for (const [item, count] of route.give ?? []) await cmd(`give ${NAME} ${item} ${count}`, 300);
+const give = option('give', null);
+if (give) { const [item, count] = give.split(':'); await cmd(`give ${NAME} ${item} ${count ?? 32}`, 300); }
+if (flag('tp')) { await cmd(`tp ${NAME} ${x} ${y} ${z}`, 300); await delay(3000); }
+console.log('starting at', bot.entity.position.toString());
+
+const t0 = Date.now();
+const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+const step = p => `${p.x},${p.y},${p.z}${p.toBreak?.length ? ` dig${p.toBreak.map(b => `(${b.x},${b.y},${b.z})`).join('')}` : ''}${p.toPlace?.length ? ` place${p.toPlace.length}` : ''}`;
+// After the first steps, where the route ends and what the whole of it asks: how far it climbs, how many blocks
+// it digs and places. A route planned through a mountain shows as one that digs a lot, wherever it starts.
+const routeEnd = path => path.length ? ['|| END', step(path.at(-1)),
+    'up', path.reduce((n, p, i) => n + Math.max(0, p.y - (path[i - 1]?.y ?? p.y)), 0),
+    'digs', path.reduce((n, p) => n + (p.toBreak?.length ?? 0), 0),
+    'places', path.reduce((n, p) => n + (p.toPlace?.length ?? 0), 0)] : [];
+bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | '), ...routeEnd(r.path)));
+bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
+// When no route is found at all, what the bot has to work with and what boxes it in, once for each spot: the
+// pickaxe it digs with (and its wear), the blocks it builds with, and the cells round its feet and head.
+let noPathAt = null;
+bot.on('path_update', r => {
+    if (r.status !== 'noPath') return;
+    const feet = bot.entity.position.floored(), key = feet.toString();
+    if (key === noPathAt) return;
+    noPathAt = key;
+    const held = bot.inventory.items().map(i => `${i.name}x${i.count}${i.durabilityUsed ? `(worn ${i.durabilityUsed})` : ''}`).join(' ');
+    const box = [];
+    for (let dy = -1; dy <= 2; dy++) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]])
+        box.push(`${dx},${dy},${dz}=${bot.blockAt(feet.offset(dx, dy, dz))?.name}`);
+    console.log(at(), 'NO ROUTE at', key, '| has', held || 'nothing', '|', box.join(' '));
+});
+// At a stuck reset, the cells round the step under way: what the route believed (`?` never seen, `~` a guess),
+// what is really there, and what perception answers (`@` from memory). A bot pushing against something it
+// believes isn't there shows up here.
+let firstSteps = null;
+bot.on('path_update', r => { firstSteps = r.path.slice(0, 2).map(n => n.hash); });
+bot.on('path_reset', reason => {
+    if (reason !== 'stuck' || !firstSteps?.length) return;
+    const cell = (x, y, z) => {
+        const believed = contest.handle?.legs?.believed?.(x, y, z), real = bot.blockAt(new Vec3(x, y, z));
+        const seen = contest.handle?.perception?.believedAt?.(x, y, z, 24);
+        const mark = believed ? `${believed.name}${believed.unseen ? '?' : ''}${believed.inferred ? '~' : ''}` : 'none';
+        return `${x},${y},${z}=${mark}/${real?.name}[${seen ? `${seen.name}${seen.rememberedAt !== undefined ? `@${seen.rememberedAt}` : ''}` : '-'}]`;
+    };
+    const feet = bot.entity.position.floored();
+    const cells = [[feet.x, feet.y + 2, feet.z]];
+    for (const hash of firstSteps) { const [x, y, z] = hash.split(',').map(Number); for (const dy of [-1, 0, 1, 2]) cells.push([x, y + dy, z]); }
+    console.log(at(), 'stuck at', bot.entity.position.toString(), 'yaw', bot.entity.yaw.toFixed(2), 'pitch', bot.entity.pitch.toFixed(2),
+        'next', firstSteps.join(' '), '|', cells.map(c => cell(...c)).join(' '));
+});
+// Each dig, with where the bot stood: a dig that opens the floor under the bot shows up here, and what the route
+// believed was under the dug block (`?` never seen, `~` a guess) against what was really there.
+const dig = bot.dig.bind(bot);
+bot.dig = async (block, ...rest) => {
+    const p = bot.entity.position, b = block?.position;
+    const under = b && contest.handle?.legs?.believed?.(b.x, b.y - 1, b.z);
+    const mark = under ? `${under.name}${under.unseen ? '?' : ''}${under.inferred ? '~' : ''}` : 'none';
+    console.log(at(), 'dig', block?.name, 'at', `${b?.x},${b?.y},${b?.z}`, 'from', `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`,
+        'under it', `${mark}/${b ? bot.blockAt(b.offset(0, -1, 0))?.name : '-'}`);
+    return dig(block, ...rest);
+};
+const place = bot.placeBlock.bind(bot);
+bot.placeBlock = async (reference, face, ...rest) => {
+    const p = bot.entity.position;
+    const what = `against ${reference?.name} at ${reference?.position} face ${face} from ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} ground ${bot.entity.onGround} asked ${at()}`;
+    try { const done = await place(reference, face, ...rest); console.log(at(), 'placed', what); return done; }
+    catch (error) { console.log(at(), 'PLACE FAILED', what, '-', error.message); throw error; }
+};
+// On Java the click is the block_place packet: where the bot's feet were, and how fast it rose, when it went out.
+// A pillar's block is refused if the server still sees the body in the cell then.
+if (edition !== 'bedrock') {
+    const write = bot._client.write.bind(bot._client);
+    bot._client.write = (name, params, ...rest) => {
+        if (name === 'block_place') {
+            const e = bot.entity, p = e.position;
+            console.log(at(), 'click', `${params.location?.x},${params.location?.y},${params.location?.z}`, 'face', params.direction,
+                'feet', `${p.x.toFixed(2)},${p.y.toFixed(3)},${p.z.toFixed(2)}`, 'vy', (e.velocity?.y ?? 0).toFixed(3), 'ground', e.onGround);
+        }
+        return write(name, params, ...rest);
+    };
+    bot._client.on('position', packet => console.log(at(), 'server moved the bot to', JSON.stringify(packet).slice(0, 160)));
+}
+// On Bedrock the server checks each move and sends a correction when it disagrees about where the bot is.
+if (edition === 'bedrock') {
+    bot._client.on('correct_player_move_prediction', packet => console.log(at(), 'server corrected the bot to',
+        packet.position.x.toFixed(2), (packet.position.y - 1.62).toFixed(2), packet.position.z.toFixed(2), 'ground', packet.on_ground, '| bot thought', bot.entity.position.toString()));
+}
+// What fair legs believe of a box (--beliefs=), drawn a slice per z, top row highest, at the start and every
+// --belief-every= seconds: '#' seen solid, 'E' ground guessed under what was seen, '.' seen open, ',' never
+// seen (open ground to the planner), '~' water. A route that runs into a mountain is planned over what the bot
+// believes is there, and this shows whether the mountain is in that belief at all. --look-first has the bot
+// look round once before setting out, and draws the box again, to show what one look adds.
+const beliefBox = option('beliefs', null)?.split(',').map(Number);
+const dumpBeliefs = label => {
+    if (!beliefBox) return;
+    const [x0, y0, z0, x1, y1, z1] = beliefBox, legs = contest.handle?.legs;
+    if (!legs?.believed) return;
+    console.log(at(), 'BELIEFS', label, `x ${x0}..${x1}`);
+    for (let z = z0; z <= z1; z++) {
+        const rows = [];
+        for (let y = y1; y >= y0; y--) {
+            let row = '';
+            for (let x = x0; x <= x1; x++) {
+                const b = legs.believed(x, y, z);
+                row += /water/.test(b.name) ? '~' : b.boundingBox === 'block' ? (b.inferred ? 'E' : '#') : (b.unseen ? ',' : '.');
+            }
+            rows.push(`${String(y).padStart(4)} ${row}`);
+        }
+        console.log(`  z ${z}\n` + rows.join('\n'));
+    }
+};
+if (beliefBox) {
+    dumpBeliefs('start');
+    if (flag('look-first')) {
+        const { lookAround } = await import('../../src/agent/fairplay/look_around.js');
+        await lookAround(bot, {}).catch(error => console.log('look failed', error?.message));
+        dumpBeliefs('after a look round');
+    }
+    setInterval(() => dumpBeliefs('now'), Number(option('belief-every', 30)) * 1000).unref?.();
+}
+let deadEndsSaid = '[]', replanWhySaid = '{}';
+const each = setInterval(() => {
+    const ends = JSON.stringify(contest.handle?.legs?.deadEnds?.() ?? []);
+    if (ends !== deadEndsSaid) { deadEndsSaid = ends; console.log(at(), 'dead ends now', ends); }
+    // Why fair legs asked for new plans so far, whenever that has changed.
+    const why = JSON.stringify(contest.handle?.legs?.replanWhy ?? {});
+    if (why !== replanWhySaid) { replanWhySaid = why; console.log(at(), 'plans asked for', why); }
+    const p = bot.entity.position, c = bot.controlState;
+    console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',
+        'in', bot.blockAt(p.floored())?.name, 'on', bot.blockAt(p.offset(0, -0.5, 0).floored())?.name,
+        ...(edition === 'bedrock' ? [] : ['sky', bot.world?.getSkyLight?.(p.floored()), 'skyOver', bot.world?.getSkyLight?.(p.floored().offset(0, 3, 0))]));
+}, 1000);
+// The travel is asked for as a trip asks for it: again whenever it comes back short, until the bot is there or
+// the time is up. What the trip's record would hold (stalls, falls, refused blocks) is printed at the end.
+const target = flag('back') ? route.from : route.to;
+// A trip back is made by a bot that has just come the other way: it remembers that way, and the world holds what
+// it dug and placed. --there-first makes that trip first (up to --first-seconds, 900 by default), then the one
+// this replay is about.
+if (flag('there-first')) {
+    const first = await walk({ bot, agent, travelOnce: contest.travelOnce, to: flag('back') ? route.to : route.from, deadlineMs: Number(option('first-seconds', 900)) * 1000 });
+    console.log(at(), 'FIRST TRIP', first.arrived ? `arrived in ${first.seconds} s` : `${first.left} blocks short`, '; now the trip itself');
+}
+const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to: target, deadlineMs: seconds * 1000 });
+clearInterval(each);
+const { track, ...record } = trip;
+console.log(at(), trip.arrived ? 'ARRIVED' : `DID NOT ARRIVE, ${trip.left} blocks short`, JSON.stringify(record, null, 1));
+contest.stop();
+try { bot.quit(); } catch { /* gone already */ }
+await delay(1000);
+if (edition !== 'bedrock') await server.stop();
+process.exit(0);

@@ -1,6 +1,6 @@
 {
     "name": "mindcraft",
-    "version": "1.36.0-bedrock.1.38.0",
+    "version": "1.37.0-bedrock.1.39.0",
     "license": "MIT AND CC0-1.0",
     "type": "module",
     "engines": {
@@ -23,11 +23,11 @@
         "groq-sdk": "1.3.0",
         "minecraft-assets": "1.17.0",
         "minecraft-data": "github:lantern-eight/node-minecraft-data#500546874f9ebc3ac1c1a324591c726f34a6ea5f",
-        "mineflayer": "github:lantern-eight/mineflayer#dcb626c1657fbee8cd7090a43ddde2ae6c8c2064",
+        "mineflayer": "github:lantern-eight/mineflayer#c205d3db59fcec26063f38b3a8e74061b15047f5",
         "mineflayer-armor-manager": "2.0.1",
         "mineflayer-auto-eat": "5.0.3",
         "mineflayer-collectblock": "1.6.0",
-        "mineflayer-pathfinder": "2.4.5",
+        "mineflayer-pathfinder": "github:lantern-eight/mineflayer-pathfinder#e08c650b6dada3e186ad86e499a0c7acb31ba5e7",
         "mineflayer-pvp": "1.3.2",
         "node-canvas-webgl": "0.3.0",
         "open": "11.0.0",
@@ -47,6 +47,7 @@
         "gl": "8.1.6",
         "minecraft-data": "$minecraft-data",
         "mineflayer": "$mineflayer",
+        "mineflayer-pathfinder": "$mineflayer-pathfinder",
         "minecraft-protocol": "github:lantern-eight/node-minecraft-protocol#3473413d32ee09af55aa77579000391be3bb9753",
         "prismarine-chunk": "github:lantern-eight/prismarine-chunk#a96fd7050163b5ae3cbce240deab453a03cd3bc2",
         "prismarine-physics": "github:lantern-eight/prismarine-physics#e641ceb574e42e8a3cdc8cecbcf2c0d2bf5d729b"

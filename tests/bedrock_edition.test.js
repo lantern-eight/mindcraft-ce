@@ -297,6 +297,50 @@ test('a survival player on Bedrock reaches half a block farther to a block than 
     assert.deepEqual(bedrockEdition.survivalReach(), { blocks: 5, entities: 3 });
 });
 
+test('a Bedrock server sends no light, so there is none to read', () => {
+    assert.equal(bedrockEdition.lightAt(), null);
+});
+
+test('still water on Bedrock is water at liquid_depth 0, by either of its names', () => {
+    const water = (name, liquid_depth) => ({ name, getProperties: () => ({ liquid_depth }) });
+    assert.equal(bedrockEdition.stillWater(water('water', 0)), true);
+    assert.equal(bedrockEdition.stillWater(water('flowing_water', 0)), true, 'a source being updated');
+    assert.equal(bedrockEdition.stillWater(water('flowing_water', 4)), false);
+    assert.equal(bedrockEdition.stillWater(water('flowing_water', 8)), false, 'falling down a wall');
+    assert.equal(bedrockEdition.stillWater({ name: 'water', getProperties: () => ({ level: 0 }) }), null, 'Java\'s name for it is not Bedrock\'s');
+    assert.equal(bedrockEdition.stillWater({ name: 'stone' }), null);
+});
+
+test('falling water on Bedrock is water at liquid_depth 8 or more', () => {
+    const water = (name, liquid_depth) => ({ name, getProperties: () => ({ liquid_depth }) });
+    assert.equal(bedrockEdition.fallingWater(water('flowing_water', 8)), true);
+    assert.equal(bedrockEdition.fallingWater(water('flowing_water', 3)), false);
+    assert.equal(bedrockEdition.fallingWater(water('water', 0)), false);
+    assert.equal(bedrockEdition.fallingWater({ name: 'water', getProperties: () => ({ level: 8 }) }), null, 'Java\'s name for it is not Bedrock\'s');
+    assert.equal(bedrockEdition.fallingWater({ name: 'stone' }), null);
+});
+
+test('on Bedrock, a snow layer falls when nothing holds it up, as sand and gravel do', () => {
+    // Checked live on 1.26.63: dig the block under a snow layer and the snow drops into the dug cell.
+    for (const name of ['snow_layer', 'sand', 'red_sand', 'gravel', 'white_concrete_powder', 'damaged_anvil', 'dragon_egg']) {
+        assert.equal(bedrockEdition.fallsUnheld({ name }), true, name);
+    }
+    for (const name of ['snow', 'sandstone', 'stone', 'powder_snow']) assert.equal(bedrockEdition.fallsUnheld({ name }), false, name);
+    assert.equal(bedrockEdition.fallsUnheld(null), null);
+});
+
+test('a block that hurts on Bedrock, under its own names and states: growth, magma, extinguished', () => {
+    const block = (name, props = {}) => ({ name, getProperties: () => props });
+    assert.equal(bedrockEdition.hurtsAt(block('sweet_berry_bush', { growth: 0 })), false, 'a sprout doesn\'t prick');
+    assert.equal(bedrockEdition.hurtsAt(block('sweet_berry_bush', { growth: 7 })), 'touch');
+    assert.equal(bedrockEdition.hurtsAt(block('wither_rose')), 'touch');
+    assert.equal(bedrockEdition.hurtsAt(block('magma')), 'stand');
+    assert.equal(bedrockEdition.hurtsAt(block('campfire', { extinguished: 0 })), 'stand');
+    assert.equal(bedrockEdition.hurtsAt(block('soul_campfire', { extinguished: 1 })), false, 'a campfire put out');
+    for (const name of ['grass_block', 'cactus', 'lava', 'magma_block']) assert.equal(bedrockEdition.hurtsAt(block(name)), false, name);
+    assert.equal(bedrockEdition.hurtsAt(null), null);
+});
+
 test('a melee hit on Bedrock: swords hit harder than axes, and every swing counts after the mob\'s half second', () => {
     assert.deepEqual(bedrockEdition.meleeOf('iron_sword'), { damage: 7, rechargeMs: 500 });
     assert.deepEqual(bedrockEdition.meleeOf('iron_axe'), { damage: 6, rechargeMs: 500 });

@@ -9,6 +9,404 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.37.0-bedrock.1.39.0] - 2026-12-04
+
+Fair play's walking, for both editions: routes weigh what a player weighs (a drop, the dark, powder snow, magma,
+water and ice over it), plan a good deal faster, and take a long trip a stretch at a time, measured against
+Mindcraft-CE's own travel. Many ways a bot got stuck, fell, drowned or paced underground are fixed. Built on the
+same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Changed
+
+- With fair play on, route searches run about four times as fast on open ground. What the bot believes of each
+  cell is kept between searches until something within its sight changes, it walks a few blocks on, or a new
+  plan is asked for, instead of being worked out again after every change anywhere in the loaded world and every
+  look ahead. Searches that ran out of time and handed the bot half a route now finish.
+- With fair play on, a step of the route that turns out wrong far ahead waits a few seconds after the last new
+  plan before the route is planned again; one near the bot is planned round at once. Across a mountain's slopes
+  a step far ahead went wrong about once a second, and the bot stopped for a new plan as often.
+- With fair play on, a route climbs onto ground the bot has never seen only when that is much the shorter way.
+  Taken for a stair, the unseen cells up a mountain's face turned out to be air one by one as the bot came near,
+  and it paced the foot of the face for minutes; a player climbs where they can see the slope.
+- With fair play on, a route digs up through the ground by a staircase, never straight up: what is over the
+  block above the bot's head is out of sight until it is dug, and sand, gravel, lava or water there comes
+  down on the bot. Building a pillar up an open shaft, and breaking the ice over water, are left as they were.
+- With fair play on, the bot turns only as far as the nearest part of a block it is about to dig, as a player
+  moves the crosshair just onto it, not to the block's middle. Digging a staircase up through rock, the turns
+  took most of a second for each block.
+- With fair play on, a route prices two things a player weighs: a drop of two blocks or more, which the bot
+  can't climb back up, costs about eight blocks of walking, so a one-block step down near by is taken instead;
+  and each step onto ground dark enough for hostile mobs to spawn costs more, so a lit way up to about twice
+  as long is taken instead. With no other way, the bot still drops, and still walks in the dark (at night, or
+  underground). On Java the light is the server's; on Bedrock, which sends none, the bot judges it from what
+  it saw: a roof over the ground, and lamps near it.
+- With fair play on, a route goes round powder snow, which holds nobody up, where it can, and digs through it
+  where it can't, as a player does: the pathfinder took it for air and walked into it. A bot that has sunk
+  into it digs its own way out.
+- With fair play on, route planning is quicker where the bot has seen little, as underground: what lies under the
+  ground it saw is worked out once for each column of cells instead of once for each cell.
+- With fair play on, a pocket the bot goes round in for a minute without getting any nearer its goal, like a
+  hollow under a mountain's face, is taken for a dead end for three minutes: steps in it cost more, and the route
+  is planned again and goes round. Each search for a far goal ended in the same pocket, and bots went in and out
+  of one for whole trips.
+- With fair play on, a route planned again for something the bot has just seen keeps to the way it was going:
+  steps on the route given up cost a quarter less, so it goes round what changed and carries on. At a mountain's
+  foot, bots turned from one guessed way to another and back for minutes, and ran out of time.
+- With fair play on, a walk to a goal more than 96 blocks away goes a stretch at a time: each stretch ends
+  anywhere 64 blocks nearer the goal, then the next, and then the walk goes to the goal itself once it is near. A
+  search for a goal hundreds of blocks off, over a mountain the bot had only seen the foot of, didn't finish in
+  time, and bots spent whole trips in a hollow at its foot. A stretch ends at any spot that much nearer, not at
+  one on the straight line, as a player heads that way: bots sent to a spot on a mountain's face went round
+  under it and up the slope beside it for whole trips. Not underground, where a straight line is a tunnel and a
+  player follows the cave.
+
+### Fixed
+
+- A bot with a monster in sight runs from it, or fights it, whenever it can walk to it, not only when the way
+  is found within the first 40 ms of the search. Asking whether a mob can be reached read only the first slice
+  of the pathfinder's search, and took a way that needed longer to find for none, though the search had 100 ms.
+  The reflex that runs passed over the monster, and the bot fought one it should have fled.
+- With fair play on, a bot fleeing a mob at night walks away from it again. Dark ground it had seen cost more,
+  but the cells near it it hadn't seen cost nothing extra, so in the narrow view the air over its head was the
+  cheap way: it built a pillar there, walked along on the unseen air at its top, and stopped a few blocks off.
+  At night, unseen cells near the bot are now judged dark or lit as the ones it has seen are.
+- With fair play on, a bot that breaks the ice over its head under a pond no longer plugs the hole. On Bedrock
+  Edition the broken ice turns to air and then water, which was taken for water breaking in through the bot's own
+  dig: it put a block back into its way out and ran out of air.
+- With fair play on, a bot going round a magma floor no longer cuts its corner and gets burnt. A slantwise step
+  past the corner of one costs more, as one past a berry bush already did: the bot passes over the corner of the
+  ground beside its way as well as brushing the blocks there.
+- Exploring underground, a side passage seen only a few blocks in round a corner is a way on. Where a stretch
+  ends was looked for two blocks at a time, and when the stretch's length came out even, the mouth of the
+  passage was skipped and the bot took the way for blocked.
+- With fair play on, a bot that had looked over a rim and couldn't see the foot of the drop no longer paces the
+  rim. Routes went off it just past the stretch it had seen it couldn't go down, and walked on along under the
+  rim over the same unseen ground, to be refused again as the bot came near; on the ice of a frozen pond a bot
+  went from one end of its rim to the other for the rest of a trip. Under that stretch of rim, no step lands on
+  ground it hasn't seen.
+- With fair play on, a bot building out over a drop looks down where its route goes down before it gets there.
+  Each block it placed planned the route again, each went down a few blocks past the end of what it had built,
+  never near enough to be refused, and nothing had it look: from the rim of a frozen pond's basin a bot built on
+  into the open air. When the foot of that drop stays out of sight, that way down is held like a rim looked over.
+- With fair play on, a bot under water with no open surface in view looks round before it swims anywhere. Under
+  the ice of a pond, eyes on the goal, it took the water behind it for open air, swam back there and planned again
+  as each patch of ice came into view, and was out of breath before it broke the ice over its head.
+- A walk to a block buried in stone, such as ore being mined, no longer stalls once it has dug its way in. The
+  pinned pathfinder kept a route search that was still running going after the path's own dig, from what it had
+  worked out before the block went, until it ran out of time; it is now planned again in that case.
+- With fair play on, a bot about to set off looks level along its way when the cells there are only taken for
+  ground, as a player at a corner looks down the next passage before walking it. Round the corner of a U-shaped
+  corridor the second arm was taken for the earth behind the wall the bot had walked beside, and the route went
+  back along the first arm and dug through the wall. And in a corridor it no longer looks down at the floor under
+  the walls beside it before every walk.
+- With fair play and the good-neighbor rules on, ground fair legs only guess at (behind a face the bot saw) no
+  longer counts as a block the bot knows is there. A guess of bedrock behind a room's wall outlived the room, and a
+  tree that grew there was taken for a player's build and left standing.
+- With fair play on, a bot climbing up out of a sealed cave steps out at the top of the staircase it dug. A climb
+  digs a staircase now, never straight up, so the pit at the top is open on the stair's side, and the bot took it
+  for no pit at all: it stood a block down in the ground, taking it for the surface.
+- With fair play on, exploring looks down at the ground ahead before each leg, as travel does. With its eyes on
+  the horizon after turning, every first step on open ground was refused, and the bot turned aside from a way that
+  was open.
+- On Java, open air the server sent no sky light for (high over the land, or round anything built up there) is lit
+  by the sky, as the game's client reads it. It read as pitch dark, and fair play took a bot standing in it for
+  deep underground, with everything it hadn't seen for rock: walks across an open arena found no way.
+- With fair play on, a tunnel or cave the bot sees run on to the edge of its sight underground is taken to go on
+  past it, about as far again, as a player takes a tunnel fading into the dark to go on. It was taken for rock
+  where the bot's sight gave out: a route to the end of a long tunnel went back the way the bot came and dug
+  through the wall beside it, and a walk to the far end of one found no way at all.
+- With fair play on, a bot looks down at the ground of its first steps before it sets off whenever it hasn't seen
+  that ground, not only when it knows nothing of it. Ground only taken to be there, behind a face seen from
+  somewhere it stood before, stays so until seen; standing on such ground, the bot never glanced down, every
+  plain step was refused, and walks ended at once with no route, or dug through walls instead of walking the floor.
+- With fair play and world memory on, a long walk looks again for a way the bot remembers between its stretches,
+  not only when it sets off. A trip back whose trail broke sets off across country, and passes within reach of
+  the part of its trail that leads home only later.
+- With world memory on, a bot that has lost the way it remembers heads back to it. Off the trail and short of a
+  place it has stood at, it walks over to the nearest part of its trail that still leads there, from up to 96
+  blocks away, counting the walk over and the way on from it, and follows it from there. Trips back whose way
+  broke where the bot fell down a cliff on the way out, or stopped at a stretch it couldn't walk, set off
+  straight for the goal across country instead, and spent whole trips in the hollow under a mountain forty
+  blocks from the way they had come by.
+- With world memory on, a stretch of a remembered way that the bot's quick check can't plan is checked once more
+  with time to think, and when nothing the bot remembers stands in the way, it is avoided for ten minutes rather
+  than a day. A single 200 ms check that ran out of time cut bots off from their own way back for the rest of
+  the trip.
+- With world memory on, a way back whose next few spots can't be reached is joined again a little further along,
+  by a short path that may dig. A staircase dug up out of a cave that broke into a pond at the top was plugged
+  behind the bot to keep the water out, and the plug, with the pond on it, became the only remembered way down:
+  bots left that way and dug a new shaft a hundred blocks straight down. Now they dig a few steps beside the plug
+  and carry on down the old stair, and say so.
+- With fair play on, a route never swims up a waterfall. Down a mountain's stepped face the water runs across a
+  ledge every few blocks, so a route always had ground close under its next step up: bots swam up the falls to
+  a ledge twenty blocks up with no way on and stood there for minutes, or lost the stream forty blocks up and
+  fell to their death.
+- With fair play on Java, open ground the server sent no daylight for is taken as lit by the sky, unless the bot
+  has seen a roof over it. On a mountain's open slopes at noon the server's light can read dark, and the price
+  for dark ground turned steps up the slope dear one by one as they came into view, so the bot turned back.
+- A bot buried in gravel or sand digs its way out instead of planning its route again at every block that falls
+  back into the cell it is digging. Each new plan stopped the dig under way and could set off another way, and
+  a buried bot dug at two columns by turns for twenty seconds. The pathfinder is pinned to a fix that digs again
+  what falls in, as a player does until it stops falling.
+- With fair play on Bedrock, a bot in the water of a frozen pond took itself for deep underground, and everything
+  it hadn't seen past the pond, the open bank above the ice included, for rock: every way out dug, and it dug out
+  through the pond's wall. Ice now lets the daylight through, as glass and leaves do.
+- With fair play on, a route could dig down through a cave's roof onto a spike hanging under it, seen from the
+  cave below. The spike hung from the dug block, so it fell, and the bot with it: fifteen blocks, and the spike
+  killed it. A spike (pointed dripstone or sulfur spike) is no longer ground a step lands on.
+- With fair play on, when water runs into a block the bot has just dug on its way, it puts a block back into
+  the hole, leaves that block be for a minute, plans its way again, and keeps from digging near there at that
+  height while it can go another way. A bot that dug up into a frozen lake it had never seen dug on along its
+  own flooding tunnel, under the water, and drowned.
+- With fair play on, a route no longer digs into water it can see when there is no air over the water, as
+  into a pocket of water under ice: the water would run down onto the bot, and the way out is up through the
+  ice, dug while swimming. Water it only remembers, such as a frozen lake it walked over, does not tell it which
+  block is the last before the water, as it would not tell a player: digging a few blocks under such water
+  costs more instead, so routes keep under dry ground where they can.
+- The bot stopped hearing about its own digs once a route had stopped one partway, as when its path was planned
+  again in the middle of a dig. World memory then took the cells it went on to dig for changes someone else
+  made, good neighbor no longer used up a player's leave to break a block, and chest sorting kept a chest the
+  bot had broken. The pathfinder removed every listener for the end of a dig, not only its own; it is pinned to
+  a fix for that.
+- A bot digging its way down could dig out the block it stood on and fall into a cave under it. When a step's
+  floor turned out to be air, the pathfinder lowered the step a block further each time the route came in
+  again while the search ran, until the bot was taken to be past it and went on to the next step, which began
+  under its feet. The pathfinder is pinned to a fix that lowers such a step once.
+- A bot that came up into water while digging its way, such as into the bottom of a frozen lake, could float
+  against the ice holding jump until it drowned: its next step had a block to dig, and the dig waited for it to
+  land. The pathfinder is pinned to a fix that lets go of the keys while it waits, so the bot sinks and digs.
+- A bot in water under a roof, as in a pond under ice or a lake it had dug up into from below, had no way up and
+  drowned: the pathfinder's ways out of water never broke a block over the head, and a dig waited for the bot to
+  stand on the bottom. The pathfinder is pinned to a fix that breaks the roof as part of swimming up, dug while
+  swimming from the top of the water, and climbs out over the roof's edge onto the bank beside it.
+- Digging ice over water, a bot waited for the block to turn into air, which ice over water never does: it turns
+  into water. Each block was taken for a failed dig five seconds after it was gone, and a bot under the ice of a
+  frozen lake spent that time from its air. Mineflayer is pinned to a fix that takes a dig as done when its block
+  turns into water too.
+- A route searched before a block of ice broke still said to dig that cell once it had turned into water, and the
+  bot tried, failed and dropped its path. The pinned pathfinder now passes by a block to dig that has turned into
+  water, as it does one already gone
+  ([PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427)).
+- With fair play on, a bot under a frozen lake dug a channel along under the ice rather than breaking one block
+  and coming up for air: the pathfinder prices every dig as if done on dry ground, but one made with the eye in
+  water takes five times as long, and twenty-five times while floating. A dig made from water is now priced at
+  what it takes there.
+- With fair play on, a bot that had plugged a hole water broke in by could stop its whole process: the step that
+  places the plug wasn't the kind of step the pathfinder measures a route with, and a block changing near the
+  route threw. The step is now one.
+- With fair play on, a bot under a frozen pond swam about its floor toward walls it hadn't seen, planning again as
+  each came into view, until it ran out of air: only the water just under the ice was priced as under a roof. The
+  whole depth under a roof now is.
+- With fair play on, a bot that had climbed out of a frozen pond dug back down the pond's wall and let the pond out
+  onto itself. A dig made from out of the water, within a couple of blocks of water the bot knows of, now costs
+  more, and a route goes down somewhere dry where it can.
+- With fair play on, a bot buried in a gravel deposit suffocated there, or stood in the shaft it had dug with no
+  way on: the pathfinder digs no block with sand or gravel over it, and in a deposit that is every block. Such a
+  block is now dug at a price, so a route goes round where it can, and never one over the bot's head: it digs a
+  staircase up through gravel, as a player does, opening the way beside it first so what falls lands on the step
+  ahead.
+- With fair play on, a bot on top of a mass of rock paced its rim for a minute: each route went down the face onto
+  ground it took to lie below, was refused at the rim because the bot hadn't looked, and the next tried the
+  column beside it. The bot now looks over the edge, and when it can't see the foot of the drop it keeps off
+  blind drops into that stretch of rim for a minute and goes down another way.
+- With fair play on, route searches underground ran about four times faster. They were often too slow to
+  finish before the next replan, so a bot digging a staircase down walked partial routes and stood while it
+  searched again. Fair legs keep what perception said of each cell while their believed list stands, and the
+  pathfinder is pinned to a fix that keeps the best tool for each kind of block.
+- With fair play on, a bot deep in a sulfur cave planned its way through rock it had never seen as if through
+  air: cinnabar and sulfur, new in this game version, weren't on the list of natural ground, and the rock
+  round them was taken for open space. They are now, with other natural blocks that were missing (suspicious
+  sand and gravel, infested stone, magma, obsidian, amethyst, soul sand and soil, the nyliums, pale moss).
+- A bot climbing out of a cave tried to place its pickaxe: while a pillar block waited for the jump to clear
+  the cell, a new route took the pickaxe in hand to dig, and the waiting click went out with it. A placing
+  whose hand has changed while it waited is now given up.
+- With world memory on, route planning took the rock over a tunnel for open air: memory counted every cell
+  above floor the bot had seen as looked through, however low its eye was, and routes dug up into gravel that
+  fell back in, eighty times on one trip. Memory now keeps the height of the eye that saw a cell empty, and
+  counts the air open only up to that eye over a floor seen from above, and down to it under a roof seen from
+  below. A cell seen from the side, as along a tunnel, opens nothing above or below it.
+- A bot sneaking at the rim of a ledge could be moved out over the drop and fall when its path was reset:
+  twenty blocks in a cave. And a placement or dig that failed after its path had been reset reset the next
+  path too, stopping the dig that path had begun, for minutes on a staircase out of a cave. The pinned
+  pathfinder now moves a stopped bot to the middle of its block only when there is ground under it, and leaves
+  alone what an old dig or placement does after its path is reset.
+- A bot building a pillar up out of a cave had about one block in six refused. After a step up onto the edge of
+  the next block it jumped from there, its head under the ceiling of the cell it came from, and couldn't rise
+  clear of the block under it. The pathfinder is pinned to a fix that walks to the middle of the cell first.
+- With fair play on, a Java bot building a pillar had blocks refused when its click went out late: the placing
+  turned to the very middle of the face below at a player's turning speed, which straight down can take most of
+  a second, and by then the bot had come down into the cell again. It now looks straight down while it waits
+  and clicks the block under its crosshair, as a player does, once its feet are clear of the cell, including
+  when it is dropping onto the cell from a step above.
+- A walk could plan straight through stone the bot had no pickaxe for, be stopped at the first block ("cannot
+  break stone with current tools"), and plan the same way again on every try: at the foot of a mountain, a hundred
+  tries a trip. Route planning now leaves out what the walk would stop digging, and goes round it.
+- A bot could walk into a wall for the rest of a trip, or drown at the bottom of a pond, after placing a block:
+  the pathfinder walks back to the middle of its cell after placing from the edge, and a bot that had slipped
+  off could never get there. No new goal was planned meanwhile, and nothing gave up. The pinned pathfinder now
+  drops that walk back when its path is reset, and gives it up as stuck like any other step.
+- After placing a block from the edge of its cell, a bot could walk backwards off the edge behind it, falling 13
+  and 27 blocks on a hillside: the pathfinder backs up to the edge to place, sneaking, and once the block was
+  there it let go of sneak but kept backing up, and a path planned again while it backed up kept it backing up
+  under the next walk. The pinned pathfinder now stops backing up in both cases.
+- On Bedrock, a bot dug under a layer of snow again and again for minutes: there snow falls into a hole dug under
+  it, as sand does. With fair play on, routes no longer dig under a block that would fall in: snow on Bedrock,
+  and on both editions red sand, concrete powder, anvils and the dragon egg, which the pathfinder didn't know
+  fall.
+- With fair play on, the bot walked straight through ripe sweet berry bushes and across magma and lit campfires
+  with open ground beside them, losing health on each: the pathfinder takes them for harmless. A route now goes
+  round blocks that hurt, without cutting the corner by a bush, and breaks a berry bush or wither rose in its way
+  when there is no way round.
+- With fair play on, routes built pillars against a thin layer of snow, and, when planned while the bot was in
+  mid-jump, against the air under it. The game puts such a block somewhere else or nowhere, and on Bedrock the
+  same step was planned again for minutes. A step that places a block now needs something solid to place it
+  against.
+- On Bedrock, a bot building a pillar to climb out of a hole had most of its blocks refused: the pathfinder
+  places the block under the bot as soon as it starts to rise, while its body still fills that cell, and a
+  Bedrock server won't put a block inside a player. The placing now waits until the bot's feet are clear of the
+  cell, through a landing and the next jump if need be. Climbing four blocks up now gets there every time, with
+  about three refusals on the way instead of about eight. The pathfinder takes the block in hand before it
+  places, which on Bedrock takes a few ticks, so it often asks once the bot has landed again: such a block now
+  waits for the next jump too, instead of being refused over a hundred times a trip.
+- With fair play on, a bot stood at a step it couldn't make for the rest of a trip: a running jump the walk
+  worked out it would miss, so it let go of the keys and waited, or a block Bedrock wouldn't let it place, nine
+  hundred times. Each time the pathfinder gave up and planned again, the same step came first. A step the walk
+  gave up on three times from the same spot (one miss can be bad luck) is now left out of routes for two
+  minutes. On Bedrock, the head-to-head's lake is now crossed.
+- With fair play on, routes up snowy slopes were full of running jumps, which the pathfinder prices at one
+  block's walk however long they are, and the bot missed the ones up a block across a gap, sometimes for minutes
+  on end. Those jumps are no longer planned, and every running jump costs a little more, so a route jumps only
+  where it saves a real way round. On the head-to-head's mountain, every trip there and back now arrives on Java.
+- With fair play on, a bot standing with its eyes on the horizon couldn't set off on a walk: it hadn't seen
+  the ground at its feet, every first step needs seen ground, and the only way left was to dig straight down.
+  Before a walk plans, the bot now looks down at the ground of its first steps when it hasn't seen it.
+- With fair play on, a route swam into a waterfall falling down a shaft, and the water carried the bot over
+  the edge. A step into falling water is now planned only with ground (or water that isn't falling) seen
+  close under it.
+- With fair play on, the ground the bot hadn't seen under the ground it had was open ground to its routes, so a
+  tunnel cost no more than a walk: routes went down into the ground and on through it, and on Bedrock the bot
+  dug itself into sandstone it couldn't dig by hand and stood there for the rest of the trip. Ground never
+  seen, under natural ground the bot has seen (stone, dirt, sand and the like, not leaves, wood, ice or
+  anything built), is now taken for more of that ground. On Bedrock the bot now crosses the bay and the lake
+  on the routes the head-to-head measures, where before it never did.
+- With fair play on, a bot walked off a ledge under an overhang and fell thirty blocks: the rock it had seen on
+  top was taken to go on down under it, where there was nothing. That guess now plans only the way ahead: a
+  step near the bot, a jump and a drop land only on ground it has looked at.
+- With world memory on, the way back from a long trip was seldom found on the trail the bot had walked: a
+  hop down of two or three blocks was kept as one way only, and almost every way there over hills had one, so
+  the trail had no way back at all. Such a hop is now a ledge the way back can climb, at a price and with more
+  time to find a step up (set aside quietly where there is none), and where the trail still stops joining it
+  is followed as far as it goes, to the foot of the cliff, before ordinary travel takes over.
+- With fair play on, the bot walked and jumped onto ground it had never seen and fell to its death: off the rim
+  of a deep shaft beside it, out of its view; across a gap for ground on the far side; and down fifty blocks
+  for a trickle of water on a shaft's floor, or a stream falling down its wall, which the pathfinder takes for
+  water to land in. A step within three blocks of the bot, and any jump across a gap, now lands only on ground
+  it has seen, and a drop of more than four blocks only into still water seen to be deep.
+- With fair play on, the bot jumped across the corners of a deep shaft, and a jump that fell short fell fifty
+  blocks. A jump across a gap is now planned only with a floor seen not far under the gap, as a player jumps
+  only a gap they could survive missing. On a route past such a shaft, the falls stopped (none in six trips,
+  against three to five before), and five trips in six crossed and came back.
+- With fair play on, a route across a lake or a bay planned to walk on its floor where the bot hadn't seen it,
+  taking the water it couldn't see the bottom of for ground just under the surface; the bot sank and drowned.
+  Water it has never seen under water it has seen is now taken for deep water, so a way across swims at the
+  surface, or goes round when that is quicker.
+- A walk over snowy ground stopped at the first snow layer in its way, saying it "cannot break snow with current
+  tools": without a shovel snow drops nothing, but it breaks by hand in half a second. Snow is now dug whatever
+  is in hand; any other block the tool can't harvest still stops the walk, so diamond ore isn't dug away with a
+  gold pickaxe. This is a fix to Mindcraft-CE's `goToPosition`, on both editions.
+- With fair play on, a bot could step toward ground that had turned out to be air, and fall past where its route
+  meant it to land, or walk into rock it had planned through as open ground until the pathfinder gave up on it as
+  stuck. The step the bot is taking is now checked against what it sees, like the steps after it, and the route
+  planned again when it can't be walked.
+- With fair play on, a bot digging a staircase up out of a cave pushed against the same rock again and again: rock
+  with no open face can't be seen, and route planning took it for open ground. A cell never seen, walled in by
+  ground the bot saw and by no air it saw, is now taken for more of that ground.
+- With fair play on, a walk underground toward a far goal was ended every few blocks with "Took to long to decide
+  path": the pathfinder gives a search 5 seconds, and over what the bot has seen a search there seldom finishes.
+  Under fair play a search now has 30 seconds, while the bot walks on along the best of the route found so far.
+- With fair play on, a bot climbing a stair it was digging looked down at the ground ahead, as it does on any walk,
+  and never saw the rock over the next step: it jumped into it again and again. On a step up it now looks level,
+  as a player looks up a stair.
+- A bot digging its way could be sent, once a dig was done, to a spot up inside the rock, and stand there until the
+  walk gave up: while the dig went on, the pathfinder moved the step being dug a block higher each time it updated
+  a route it was still searching. And it stopped and planned its route again after every block it dug. The pinned
+  pathfinder now leaves the step where it is until its block is gone, and doesn't plan again for its own digs.
+- With fair play on, a bot at the edge of a ledge, with only drops for a way on, stood planning no route for
+  twelve minutes: it had seen the air beside its feet but not the ground two or three blocks under it, which a
+  drop needs seen, and it didn't look, as it looked only at the ground level with its feet. Before a walk it now
+  looks down the drops beside it, at the ground it hasn't seen.
+- With fair play on, a bot swam in under the ice of a frozen lake and drowned against it, and bots wandered for
+  minutes in the pockets of water inside icebergs. Each step swimming under a roof now costs about eight blocks
+  of walking, so a route keeps where there is air, and the inside of an iceberg the bot hasn't seen is taken for
+  more ice, as rock is.
+- A bot building a pillar up a cliff had blocks refused again and again: on Java three hundred times in one spot,
+  on Bedrock one block in three or four, over a hundred times a trip at the foot of the head-to-head's mountain.
+  The pathfinder places as soon as the feet rise past the bottom of the cell, while the body still fills it, and
+  a server won't put a block inside a player; refused, it asked again in the same jump. On Bedrock the placing
+  already waited until the feet were clear, but the click goes out a few ticks later (the placing looks at the
+  point it clicks and pauses first), as the bot was coming down again. On both editions the placing now goes
+  ahead when the jump will have carried the feet clear by the time the click goes out, and the bot looks at that
+  point while it waits.
+- With fair play on, a bot in a cave planned through rock it had never seen as if through open ground: it dug in,
+  found rock, and planned the same way again, for minutes. Underground, where it is dark over the bot's head and
+  it sees no daylight within twelve blocks, a cell it has never seen is now taken for rock it would have to dig.
+  On the surface, and in a dark hollow a few blocks from open air, it is still open ground.
+- With fair play on, a bot could walk down a column of cells it had never seen beside the rim of a drop, each
+  taken for ground to stand on and then stepped through, and fall: 28 blocks on one trip. Next to the bot, a step
+  straight down with nothing to dig now lands only on ground it has seen, as a step down to the side already did.
+- With fair play on, bots at the foot of a mountain dug into its face again and again, for whole trips: a block
+  or two behind the face, the inside of the mountain, never seen, was open ground, and routes went through it as
+  through a cave. A cell never seen with natural ground between it and the bot's eye is now more of that ground,
+  up to eight blocks behind the face.
+- With fair play on, bots walked in under the ice of a frozen lake and drowned: the water under the ice, never
+  seen, was taken for ground to walk on (or, by the bank, for the bank's rock). A cell never seen under lake ice
+  is now taken for water, as one under open water is.
+- With fair play on, a bot in a hollow at the foot of a mountain could stand for whole trips: when it had walked
+  to the end of the part of a route found so far while the search went on, the search was started over, and from
+  the hollow it never finished. The search now carries on while the bot waits at the end of the part it has.
+- With fair play on, the ground a bot took to be behind a mountain's face changed as it moved: from one spot a
+  cell was rock, from the next, with the face no longer between, open ground again, and routes swung between the
+  two. A cell taken for ground behind a face now stays so until the bot sees it.
+- With fair play on, routes on Bedrock were searched about six times slower than on Java, so searches ran out of
+  time where Java's finished: telling whether ground is dark, which Bedrock judges from roofs the bot saw, looked
+  up the same columns again for every step. Each column's roof is now looked up once, and searches on Bedrock are
+  about three times faster.
+- A bot building a pillar up out of a shaft lost nearly every block it placed, about seven seconds a block
+  instead of one: while the search for its route was still running, the next part of the route could begin with a
+  dig, which put the pickaxe in the hand the placing was about to click with, and the path was reset. The pinned
+  pathfinder now finishes a placing before it starts a dig.
+- A bot under water planned only level or downward swims, so one that came up under ice or a ledge stayed down
+  and could drown, and one at a steep bank had no way out onto it. The pinned pathfinder now carries the upstream
+  change that plans swimming up and climbing out onto a shore.
+- With fair play on, a route went right along the edge of lava, and a bot carried on a little (sliding on ice, or
+  letting go of its keys when the route was planned again) went in: on Bedrock, bots crossing the ice by a lava
+  flow burned. A step beside lava the bot has seen now costs about ten blocks of walking, so a route keeps a
+  block away where it can.
+- A bot building a pillar up out of a cave stopped to plan its route again at nearly every block: a route
+  searched from lower down said to dig the cell its head was now in, and digging air failed. The pinned
+  pathfinder now passes by a block to dig that is already gone
+  ([PrismarineJS/mineflayer-pathfinder#427](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/427)).
+- With fair play on, a bot building its way up out of a cave dug into a pocket of water in the rock and stood
+  there for the rest of the trip with no route: the pathfinder won't dig a block beside water, and every block
+  round it was. While a route is planned, a block beside water may now be dug, as a swimming player digs on; a
+  block beside lava the bot knows of still may not.
+- A bot digging straight down toward a goal far below stood still between digs for most of each route search, a
+  block every ten seconds or so, while the unstuck reflex pulled it back up. The pinned pathfinder now passes by
+  every node of a route already reached at the bot's own spot, and the bot digs on down at about a block a second
+  ([PrismarineJS/mineflayer-pathfinder#428](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/428)).
+- With fair play on, a bot going back down to a deep cave it had climbed out of was led by its long-walk
+  stretches across the surface to the ground right over the cave, away from the shaft it knew, and dug straight
+  down into the cave's roof: it fell forty blocks to its death. A goal deep in the ground, well under sea level
+  and well below the bot, is no longer walked to in stretches, so the walk plans to it from where the bot is, by
+  the way it knows.
+- With fair play on, a bot dug straight down onto ground it couldn't see: coming back down to a deep cave, bots
+  dug down from the ground over it into its roof and fell forty blocks to their death. Digging out the block
+  under its own feet is now planned only onto ground the bot has seen, such as back down a pillar it built.
+- With fair play on, a bot with no seen way down to a goal below it could not get there: digging straight down
+  onto rock it hadn't seen is refused, since a bot did that into a cave's roof and fell. It now digs its way down
+  by steps to the side, as a player does, underground or toward a goal deep in the ground, never lower than the
+  goal, and looks at the floor of each step it opens before stepping down onto it.
+
 ## [1.36.0-bedrock.1.38.0] - 2026-11-28
 
 Tending its own fields on its own idea, for both editions: when idle, the bot goes back to a field it remembers
@@ -1637,7 +2035,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...HEAD
+[1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
 [1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
 [1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
 [1.34.0-bedrock.1.36.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.33.0-bedrock.1.35.0...v1.34.0-bedrock.1.36.0

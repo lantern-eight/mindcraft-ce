@@ -151,14 +151,15 @@ chest sorting's moves and double chests (`tests/bedrock_storage.test.js`), and t
 model-written code can be set up once the connection's libraries are loaded
 (`tests/bedrock_lockdown.test.js`). None needs a server.
 
-The live tests need a real one. They take the same three variables, make no model calls, and print
+The live tests need a real one, with a flat world (`tests/live/bedrock-server/` makes one; a script stops
+at once on any other kind). They take the same three variables, make no model calls, and print
 one line of JSON for each step:
 
 ```bash
 export BEDROCK_TEST_HOST=<address> BEDROCK_TEST_PORT=19132
 export BEDROCK_TEST_CONSOLE="docker exec bedrock-test send-command"
 
-node tests/live/bedrock_all.js                         # all fourteen below, one after another
+node tests/live/bedrock_all.js                         # all sixteen below, one after another
 node tests/live/bedrock_smoke.js                       # the layer under the skills
 node tests/live/bedrock_skills.js                      # every skill, a scene each
 node tests/live/bedrock_skills.js --only=craftRecipe,goToBed   # only the scenes whose names start so
@@ -174,7 +175,10 @@ node tests/live/bedrock_neighbor.js                    # good-neighbor rules
 node tests/live/bedrock_turning.js                     # work that turns a lot, timed
 node tests/live/bedrock_explore.js                     # exploring
 node tests/live/bedrock_threats.js                     # the threat reflexes
+node tests/live/bedrock_hazards.js                     # walking past blocks that hurt, slow or trap
+node tests/live/bedrock_legs.js                        # digging out of gravel, climbing out from under ice
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in bedrock_all.js)
+node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in bedrock_all.js)
 ```
 
 - **`bedrock_smoke.js`** joins through the repo's own start-up code and checks what every skill leans on:
@@ -199,7 +203,7 @@ node tests/live/bedrock_fight_arena.js                 # how well the bot fights
   Then that memory is saved and that no command was sent. The Bedrock twin of `memory_scenarios.js`.
 - **`bedrock_fair_play.js`** installs fair play the way the agent does, with world memory, and runs
   Mindcraft's real skills and reflexes on such a platform: diamonds buried in rock and one in view, a chest
-  in a sealed room, a zombie in a pit under a lid. It checks that the bot finds and digs only what it has
+  in a sealed room, a zombie held still behind a wall. It checks that the bot finds and digs only what it has
   seen, can't open the chest through the wall, flees the zombie only once it sees it, runs model-written
   code that sees no more than it does, refuses to act while an operator or in creative mode, and never
   sends a command. The Bedrock twin of `fairplay_scenarios.js`.
@@ -229,6 +233,12 @@ node tests/live/bedrock_fight_arena.js                 # how well the bot fights
   fights, so `bedrock_all.js` doesn't run it. It changes the world's rules for its run (the bot keeps its
   inventory, respawns at once) and puts them back when it ends; if it was killed before that, start the
   other scripts on a fresh world.
+- **`bedrock_routing_head_to_head.js`** measures long trips over natural land, the same routes and the same four
+  contenders as `routing_head_to_head.js` on Java (`--contender`, `--routes`, `--runs`, `--map-port`, `--out`). It
+  needs a server of its own, on a world made from seed 8091 with a view distance of 10, and `BEDROCK_TEST_RESET`,
+  a command that puts that world back as it was made and starts the server again, run before each trip. Mindcraft-CE's
+  chunk feed reads Java's chunks only, so on Bedrock the map is fed by a stand-in that reads every loaded chunk
+  through the edition seam (`tests/helpers/loaded_feed.js`). A yardstick, so `bedrock_all.js` doesn't run it.
 - **`bedrock_stow.js`** puts things away and fetches them in a storage room of the bot's own chests, a
   shared one, a player's and one nobody has claimed, and reads the chests back with the test's own hands.
   The Bedrock twin of `stow_scenarios.js`. On Bedrock a move between a chest and the bot is an item stack
@@ -368,6 +378,7 @@ tests: run the script again.
 | `src/agent/bedrock/edition.js` | Bedrock's answers to the [edition seam](edition-seam.md)'s questions: how Bedrock numbers block states (by hash), lays out a chunk, sends sounds and operator rights, pairs a double chest, keeps a sign's text and a mob's age, and moves a stack |
 | `src/agent/bedrock/names.js` | Bedrock's names for blocks and states in Java's terms, so world memory knows a Bedrock bed or door for what it is. Memory itself keeps Bedrock's names |
 | `src/agent/bedrock/window_moves.js` | Moving a stack in an open chest, one item stack request a move, for chest sorting |
+| `src/agent/library/place_clear.js` | Loaded by `initBedrockBot` too, with Bedrock's click lag: a block the bot places under itself in mid-jump (building a pillar) waits until the jump will have carried its feet clear of that cell by the time the click goes out, which on Bedrock is about three ticks after the placing is asked for (it looks at the point it clicks and pauses first). A server won't put a block inside a player, and the pathfinder places while the bot's body still fills the cell |
 | `src/agent/bedrock/lockdown_ready.js` | Loads a library the connection uses before the connection does, so that the sandbox for model-written code can still be set up afterwards |
 | `src/agent/bedrock/java_shapes.js` | Where the adapter hands back something of another shape than mineflayer does on Java, the Java shape is put back, once, on the bot. Today: an opened chest, recipes, a click on a block, a villager's trade window, and letting go of every key (through `setControlState`, as on Java, so that an action the agent stopped can't let go of the keys of the one after it). A plain mistake in the adapter is fixed in the adapter and offered upstream; it is put right here only until the pinned adapter has the fix |
 | `tests/bedrock_*.test.js` | Unit tests, no server |

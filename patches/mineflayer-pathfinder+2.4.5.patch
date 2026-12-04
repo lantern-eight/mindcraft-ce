@@ -1,25 +1,26 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
+index 8fa0c22..b11d012 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
-@@ -61,6 +61,7 @@
+@@ -92,6 +92,7 @@ function inject (bot) {
    }
-
+ 
    bot.pathfinder.getPathTo = (movements, goal, timeout) => {
 +    movements.updateLavaAvoidance()
      const generator = bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout })
      const { value: { result, astarContext: context } } = generator.next()
      astarContext = context
-@@ -160,6 +161,9 @@
+@@ -212,6 +213,9 @@ function inject (bot) {
    }
-
+ 
    bot.pathfinder.stop = () => {
 +    // Nothing is running, so there is nothing to stop; the flag would otherwise survive until the
 +    // next goal and stop that one instead.
 +    if (!stateGoal && path.length === 0) return
      stopPathing = true
    }
-
-@@ -168,9 +172,16 @@
+ 
+@@ -220,9 +224,16 @@ function inject (bot) {
    function postProcessPath (path) {
      for (let i = 0; i < path.length; i++) {
        const curPoint = path[i]
@@ -38,7 +39,7 @@ diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflay
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -524,6 +535,7 @@
+@@ -694,6 +705,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -46,149 +47,55 @@ diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflay
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -557,6 +569,7 @@
-               .then(function () {
-                 // Dont release Sneak if the block placement was not successful
+@@ -738,6 +750,7 @@ function inject (bot) {
+                 // flight): back held without sneak walks the bot off the edge behind it.
+                 bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
 +                bot.setControlState('jump', false)
-                 if (bot.pathfinder.LOSWhenPlacingBlocks && placingBlock.returnPos) returningPos = placingBlock.returnPos.clone()
+                 if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -609,6 +622,9 @@
-     bot.setControlState('jump', false)
-
-     if (bot.entity.isInWater) {
-+      bot.setControlState('jump', true)
-+      bot.setControlState('sprint', false)
-+    } else if (bot.entity.isInLava) {
+@@ -798,6 +811,9 @@ function inject (bot) {
+       if (Math.abs(dx) <= 0.35 && Math.abs(dz) <= 0.35) bot.setControlState('forward', false)
        bot.setControlState('jump', true)
        bot.setControlState('sprint', false)
++    } else if (bot.entity.isInLava) {
++      bot.setControlState('jump', true)
++      bot.setControlState('sprint', false)
      } else if (stateMovements.allowSprinting && physics.canStraightLine(path, true)) {
-diff --git a/node_modules/mineflayer-pathfinder/lib/movements.js b/node_modules/mineflayer-pathfinder/lib/movements.js
---- a/node_modules/mineflayer-pathfinder/lib/movements.js
-+++ b/node_modules/mineflayer-pathfinder/lib/movements.js
-@@ -50,7 +50,7 @@
-     this.blocksToAvoid.add(registry.blocksByName.fire.id)
-     if (registry.blocksByName.cobweb) this.blocksToAvoid.add(registry.blocksByName.cobweb.id)
-     if (registry.blocksByName.web) this.blocksToAvoid.add(registry.blocksByName.web.id)
--    this.blocksToAvoid.add(registry.blocksByName.lava.id)
-+    this.updateLavaAvoidance()
-
-     this.liquids = new Set()
-     this.liquids.add(registry.blocksByName.water.id)
-@@ -62,7 +62,7 @@
-
-     this.climbables = new Set()
-     this.climbables.add(registry.blocksByName.ladder.id)
--    // this.climbables.add(registry.blocksByName.vine.id)
-+    this.climbables.add(registry.blocksByName.vine.id)
-     this.emptyBlocks = new Set()
-
-     this.replaceables = new Set()
-@@ -92,13 +92,13 @@
-       }
-     })
-     registry.blocksArray.forEach(block => {
--      if (this.interactableBlocks.has(block.name) && block.name.toLowerCase().includes('gate') && !block.name.toLowerCase().includes('iron')) {
-+      if (this.interactableBlocks.has(block.name) && (block.name.endsWith('_fence_gate') || block.name.endsWith('_door')) && !block.name.toLowerCase().includes('iron')) {
-         // console.info(block)
-         this.openable.add(block.id)
-       }
-     })
-
--    this.canOpenDoors = false // Causes issues. Probably due to none paper servers.
-+    this.canOpenDoors = true
-
-     this.exclusionAreasStep = []
-     this.exclusionAreasBreak = []
-@@ -284,6 +284,7 @@
-     cost += this.exclusionStep(block) // Is excluded so can't move or break
-     cost += this.getNumEntitiesAt(block.position, 0, 0, 0) * this.entityCost
-     if (block.safe) return cost
-+    if (this.canOpenDoors && block.openable) return cost
-     if (!this.safeToBreak(block)) return 100 // Can't break, so can't move
-     toBreak.push(block.position)
-
-@@ -379,7 +380,7 @@
-         cost += this.exclusionBreak(blockD)
-         toBreak.push(blockD.position)
-       }
--      cost += this.exclusionPlace(blockC)
-+      cost += this.exclusionPlace(blockD)
-       toPlace.push({ x: node.x, y: node.y - 1, z: node.z, dx: dir.x, dy: 0, dz: dir.z })
-       cost += this.placeCost // additional cost for placing a block
-     }
-@@ -388,7 +389,7 @@
-     if (cost > 100) return
-
-     // Open fence gates
--    if (this.canOpenDoors && blockC.openable && blockC.shapes && blockC.shapes.length !== 0) {
-+    if (this.canOpenDoors && blockC.openable && !blockC.getProperties().open) {
-       toPlace.push({ x: node.x + dir.x, y: node.y, z: node.z + dir.z, dx: 0, dy: 0, dz: 0, useOne: true }) // Indicate that a block should be used on this block not placed
-     } else {
-       cost += this.safeOrBreak(blockC, toBreak)
-@@ -406,6 +407,9 @@
-
-     const blockC = this.getBlock(node, dir.x, 0, dir.z) // Landing block or standing on block when jumping up by 1
-     const y = blockC.physical ? 1 : 0
-+    // A diagonal jump can clip the corner of the raised block. Use the
-+    // cardinal jump instead, where the executor can approach it head-on.
-+    if (y === 1) return
-
-     const block0 = this.getBlock(node, 0, -1, 0)
-
-@@ -414,6 +418,7 @@
-     const blockB1 = this.getBlock(node, 0, y + 1, dir.z)
-     const blockC1 = this.getBlock(node, 0, y, dir.z)
-     const blockD1 = this.getBlock(node, 0, y - 1, dir.z)
-+    if (!blockB1.safe || !blockC1.safe) return
-     cost1 += this.safeOrBreak(blockB1, toBreak1)
-     cost1 += this.safeOrBreak(blockC1, toBreak1)
-     if (blockD1.height - block0.height > 1.2) cost1 += this.safeOrBreak(blockD1, toBreak1)
-@@ -423,6 +428,7 @@
-     const blockB2 = this.getBlock(node, dir.x, y + 1, 0)
-     const blockC2 = this.getBlock(node, dir.x, y, 0)
-     const blockD2 = this.getBlock(node, dir.x, y - 1, 0)
-+    if (!blockB2.safe || !blockC2.safe) return
-     cost2 += this.safeOrBreak(blockB2, toBreak2)
-     cost2 += this.safeOrBreak(blockC2, toBreak2)
-     if (blockD2.height - block0.height > 1.2) cost2 += this.safeOrBreak(blockD2, toBreak2)
-@@ -658,6 +664,12 @@
-
-     return neighbors
-   }
-+
-+  updateLavaAvoidance () {
-+    const lavaId = this.bot.registry.blocksByName.lava.id
-+    if (this.bot.entity?.isInLava) this.blocksToAvoid.delete(lavaId)
-+    else this.blocksToAvoid.add(lavaId)
-+  }
- }
-
- module.exports = Movements
+       bot.setControlState('jump', false)
+       bot.setControlState('sprint', true)
 diff --git a/node_modules/mineflayer-pathfinder/lib/goals.js b/node_modules/mineflayer-pathfinder/lib/goals.js
+index cc6d875..a3ba155 100644
 --- a/node_modules/mineflayer-pathfinder/lib/goals.js
 +++ b/node_modules/mineflayer-pathfinder/lib/goals.js
-@@ -175 +175 @@
+@@ -172,7 +172,7 @@ class GoalLookAtBlock extends Goal {
+   }
+ 
+   isEnd (node) {
 -    if (node.distanceTo(this.pos.offset(0, this.entityHeight, 0)) > this.reach) return false
 +    if (node.offset(0, this.entityHeight, 0).distanceTo(this.pos) > this.reach) return false
-@@ -212,8 +212,8 @@
+     // Check faces that could be seen from the current position. If the delta is smaller then 0.5 that means the bot cam most likely not see the face as the block is 1 block thick
+     // this could be false for blocks that have a smaller bounding box then 1x1x1
+     const dx = node.x - (this.pos.x + 0.5)
+@@ -212,8 +212,8 @@ class GoalBreakBlock extends Goal {
      this.goal = new GoalLookAtBlock(new Vec3(x, y, z), bot, options)
    }
-
+ 
 -  isEnd () {
 -    return this.goal.isEnd()
 +  isEnd (node) {
 +    return this.goal.isEnd(node)
    }
-
+ 
    heuristic (node) {
 diff --git a/node_modules/mineflayer-pathfinder/lib/goto.js b/node_modules/mineflayer-pathfinder/lib/goto.js
+index 0b8b9de..994129f 100644
 --- a/node_modules/mineflayer-pathfinder/lib/goto.js
 +++ b/node_modules/mineflayer-pathfinder/lib/goto.js
-@@ -20,12 +20,14 @@
+@@ -20,12 +20,14 @@ function goto (bot, goal) {
      }
-
+ 
      function noPathListener (results) {
 -      if (results.path.length === 0) {
 -        cleanup()
@@ -203,14 +110,117 @@ diff --git a/node_modules/mineflayer-pathfinder/lib/goto.js b/node_modules/minef
 +        cleanup()
        }
      }
-
-@@ -44,6 +46,9 @@
-       bot.removeListener('path_update', noPathListener)
+ 
+@@ -45,6 +47,9 @@ function goto (bot, goal) {
        bot.removeListener('goal_updated', goalChangedListener)
        bot.removeListener('path_stop', pathStopped)
-+
+ 
 +      // A failed search must not leave an active goal behind.
 +      if (err && bot.pathfinder.goal === goal) bot.pathfinder.setGoal(null)
-
++
        // Run callback on next event stack to let pathfinder properly cleanup,
        // otherwise chaining waypoints does not work properly.
+       setTimeout(() => {
+diff --git a/node_modules/mineflayer-pathfinder/lib/movements.js b/node_modules/mineflayer-pathfinder/lib/movements.js
+index 1e04a60..369b7a2 100644
+--- a/node_modules/mineflayer-pathfinder/lib/movements.js
++++ b/node_modules/mineflayer-pathfinder/lib/movements.js
+@@ -50,7 +50,7 @@ class Movements {
+     this.blocksToAvoid.add(registry.blocksByName.fire.id)
+     if (registry.blocksByName.cobweb) this.blocksToAvoid.add(registry.blocksByName.cobweb.id)
+     if (registry.blocksByName.web) this.blocksToAvoid.add(registry.blocksByName.web.id)
+-    this.blocksToAvoid.add(registry.blocksByName.lava.id)
++    this.updateLavaAvoidance()
+ 
+     this.liquids = new Set()
+     this.liquids.add(registry.blocksByName.water.id)
+@@ -62,7 +62,7 @@ class Movements {
+ 
+     this.climbables = new Set()
+     this.climbables.add(registry.blocksByName.ladder.id)
+-    // this.climbables.add(registry.blocksByName.vine.id)
++    this.climbables.add(registry.blocksByName.vine.id)
+     this.emptyBlocks = new Set()
+ 
+     this.replaceables = new Set()
+@@ -92,13 +92,13 @@ class Movements {
+       }
+     })
+     registry.blocksArray.forEach(block => {
+-      if (this.interactableBlocks.has(block.name) && block.name.toLowerCase().includes('gate') && !block.name.toLowerCase().includes('iron')) {
++      if (this.interactableBlocks.has(block.name) && (block.name.endsWith('_fence_gate') || block.name.endsWith('_door')) && !block.name.toLowerCase().includes('iron')) {
+         // console.info(block)
+         this.openable.add(block.id)
+       }
+     })
+ 
+-    this.canOpenDoors = false // Causes issues. Probably due to none paper servers.
++    this.canOpenDoors = true
+ 
+     this.exclusionAreasStep = []
+     this.exclusionAreasBreak = []
+@@ -284,6 +284,7 @@ class Movements {
+     cost += this.exclusionStep(block) // Is excluded so can't move or break
+     cost += this.getNumEntitiesAt(block.position, 0, 0, 0) * this.entityCost
+     if (block.safe) return cost
++    if (this.canOpenDoors && block.openable) return cost
+     if (!this.safeToBreak(block)) return 100 // Can't break, so can't move
+     toBreak.push(block.position)
+ 
+@@ -379,7 +380,7 @@ class Movements {
+         cost += this.exclusionBreak(blockD)
+         toBreak.push(blockD.position)
+       }
+-      cost += this.exclusionPlace(blockC)
++      cost += this.exclusionPlace(blockD)
+       toPlace.push({ x: node.x, y: node.y - 1, z: node.z, dx: dir.x, dy: 0, dz: dir.z })
+       cost += this.placeCost // additional cost for placing a block
+     }
+@@ -388,7 +389,7 @@ class Movements {
+     if (cost > 100) return
+ 
+     // Open fence gates
+-    if (this.canOpenDoors && blockC.openable && blockC.shapes && blockC.shapes.length !== 0) {
++    if (this.canOpenDoors && blockC.openable && !blockC.getProperties().open) {
+       toPlace.push({ x: node.x + dir.x, y: node.y, z: node.z + dir.z, dx: 0, dy: 0, dz: 0, useOne: true }) // Indicate that a block should be used on this block not placed
+     } else {
+       cost += this.safeOrBreak(blockC, toBreak)
+@@ -406,6 +407,9 @@ class Movements {
+ 
+     const blockC = this.getBlock(node, dir.x, 0, dir.z) // Landing block or standing on block when jumping up by 1
+     const y = blockC.physical ? 1 : 0
++    // A diagonal jump can clip the corner of the raised block. Use the
++    // cardinal jump instead, where the executor can approach it head-on.
++    if (y === 1) return
+ 
+     const block0 = this.getBlock(node, 0, -1, 0)
+ 
+@@ -414,6 +418,7 @@ class Movements {
+     const blockB1 = this.getBlock(node, 0, y + 1, dir.z)
+     const blockC1 = this.getBlock(node, 0, y, dir.z)
+     const blockD1 = this.getBlock(node, 0, y - 1, dir.z)
++    if (!blockB1.safe || !blockC1.safe) return
+     cost1 += this.safeOrBreak(blockB1, toBreak1)
+     cost1 += this.safeOrBreak(blockC1, toBreak1)
+     if (blockD1.height - block0.height > 1.2) cost1 += this.safeOrBreak(blockD1, toBreak1)
+@@ -423,6 +428,7 @@ class Movements {
+     const blockB2 = this.getBlock(node, dir.x, y + 1, 0)
+     const blockC2 = this.getBlock(node, dir.x, y, 0)
+     const blockD2 = this.getBlock(node, dir.x, y - 1, 0)
++    if (!blockB2.safe || !blockC2.safe) return
+     cost2 += this.safeOrBreak(blockB2, toBreak2)
+     cost2 += this.safeOrBreak(blockC2, toBreak2)
+     if (blockD2.height - block0.height > 1.2) cost2 += this.safeOrBreak(blockD2, toBreak2)
+@@ -709,6 +715,12 @@ class Movements {
+ 
+     return neighbors
+   }
++
++  updateLavaAvoidance () {
++    const lavaId = this.bot.registry.blocksByName.lava.id
++    if (this.bot.entity?.isInLava) this.blocksToAvoid.delete(lavaId)
++    else this.blocksToAvoid.add(lavaId)
++  }
+ }
+ 
+ module.exports = Movements

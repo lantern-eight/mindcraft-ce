@@ -379,6 +379,75 @@ test('a survival player on Java reaches 4.5 blocks to a block and 3 to a mob', (
     assert.deepEqual(javaEdition.survivalReach(), { blocks: 4.5, entities: 3 });
 });
 
+test('the light at a cell on Java is the block and sky light the server sent; none outside the loaded world', () => {
+    const world = {
+        getColumnAt: pos => (pos.x >= 0 ? {} : null),
+        getBlockLight: pos => (pos.y < 60 ? 0 : 7),
+        getSkyLight: pos => (pos.y < 60 ? 0 : 15),
+    };
+    assert.deepEqual(javaEdition.lightAt({ world }, new Vec3(3, 70, 3)), { block: 7, sky: 15 });
+    assert.deepEqual(javaEdition.lightAt({ world }, new Vec3(3, 40, 3)), { block: 0, sky: 0 }, 'underground, unlit');
+    assert.equal(javaEdition.lightAt({ world }, new Vec3(-3, 70, 3)), null, 'no chunk there');
+});
+
+test('the sky light of a section the Java server sent none for is the light over it, as the game client reads it', () => {
+    // A real chunk column of the pinned library: sky light sent for the sections round the ground only, as a
+    // flat world's are, and none for the open air over them.
+    const Chunk = chunkFactory(registryFactory(GAME_VERSION));
+    const column = new Chunk({ minY: -64, worldHeight: 384 });
+    const at = (x, y, z) => new Vec3(x, y, z);
+    const lit = (y, value) => { for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) column.setSkyLight(at(x, y, z), value); };
+    for (let y = -64; y < -32; y++) lit(y, y < -60 ? 0 : 15);   // two sections sent: dark ground, daylight over it
+    for (let y = 33; y < 48; y++) lit(y, 9);                      // and one high up, under something built there
+    const world = { getColumnAt: () => column, getBlockLight: p => column.getBlockLight(p), getSkyLight: p => column.getSkyLight(p) };
+    assert.equal(column.getSkyLight(at(3, 70, 3)), 0, 'the library reads a section it has no light for as dark');
+    assert.equal(javaEdition.lightAt({ world }, at(3, 70, 3)).sky, 15, 'open air with nothing sent over it: the open sky');
+    assert.equal(javaEdition.lightAt({ world }, at(3, 0, 3)).sky, 0, 'under a section that was sent: its lowest layer');
+    assert.equal(javaEdition.lightAt({ world }, at(3, -40, 3)).sky, 15, 'a section sent is read as sent');
+    assert.equal(javaEdition.lightAt({ world }, at(3, -62, 3)).sky, 0, 'dark ground stays dark');
+});
+
+test('still water on Java is water at level 0; running and falling water are not', () => {
+    const water = level => ({ name: 'water', getProperties: () => ({ level }) });
+    assert.equal(javaEdition.stillWater(water(0)), true);
+    assert.equal(javaEdition.stillWater(water(3)), false, 'running off a source');
+    assert.equal(javaEdition.stillWater(water(8)), false, 'falling down a wall');
+    assert.equal(javaEdition.stillWater({ name: 'water' }), null, 'remembered without its state');
+    assert.equal(javaEdition.stillWater({ name: 'stone' }), null);
+    assert.equal(javaEdition.stillWater(null), null);
+});
+
+test('falling water on Java is water at level 8 or more', () => {
+    const water = level => ({ name: 'water', getProperties: () => ({ level }) });
+    assert.equal(javaEdition.fallingWater(water(8)), true);
+    assert.equal(javaEdition.fallingWater(water(11)), true);
+    assert.equal(javaEdition.fallingWater(water(0)), false);
+    assert.equal(javaEdition.fallingWater(water(5)), false, 'running, not falling');
+    assert.equal(javaEdition.fallingWater({ name: 'water' }), null);
+    assert.equal(javaEdition.fallingWater({ name: 'stone' }), null);
+});
+
+test('on Java, sand, gravel, concrete powder, anvils and the dragon egg fall when nothing holds them up', () => {
+    for (const name of ['sand', 'red_sand', 'gravel', 'suspicious_gravel', 'lime_concrete_powder', 'chipped_anvil', 'dragon_egg']) {
+        assert.equal(javaEdition.fallsUnheld({ name }), true, name);
+    }
+    for (const name of ['sandstone', 'snow', 'snow_block', 'stone', 'lime_concrete']) assert.equal(javaEdition.fallsUnheld({ name }), false, name);
+    assert.equal(javaEdition.fallsUnheld(null), null);
+});
+
+test('a block that hurts on Java: ripe berry bushes and wither roses to walk into, magma and lit campfires to stand on', () => {
+    const block = (name, props = {}) => ({ name, getProperties: () => props });
+    assert.equal(javaEdition.hurtsAt(block('sweet_berry_bush', { age: 0 })), false, 'a sprout doesn\'t prick');
+    assert.equal(javaEdition.hurtsAt(block('sweet_berry_bush', { age: 3 })), 'touch');
+    assert.equal(javaEdition.hurtsAt(block('wither_rose')), 'touch');
+    assert.equal(javaEdition.hurtsAt(block('magma_block')), 'stand');
+    assert.equal(javaEdition.hurtsAt(block('campfire', { lit: true })), 'stand');
+    assert.equal(javaEdition.hurtsAt(block('soul_campfire', { lit: 'true' })), 'stand');
+    assert.equal(javaEdition.hurtsAt(block('campfire', { lit: false })), false, 'a campfire put out');
+    for (const name of ['grass_block', 'cactus', 'lava', 'fire', 'poppy']) assert.equal(javaEdition.hurtsAt(block(name)), false, name);
+    assert.equal(javaEdition.hurtsAt(null), null);
+});
+
 test('a melee hit on Java: each weapon\'s damage, and a recharge of a second over its attack speed', () => {
     assert.deepEqual(javaEdition.meleeOf('iron_sword'), { damage: 6, rechargeMs: 625 });
     assert.deepEqual(javaEdition.meleeOf('copper_sword'), { damage: 5, rechargeMs: 625 }, 'copper, which mineflayer-pvp\'s table lacks');

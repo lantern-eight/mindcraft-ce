@@ -10,6 +10,7 @@ import * as world from '../library/world.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import { newGroundAlong } from './heading.js';
 import { LEG } from './explorer.js';
+import { fairLegsOf } from '../fairplay/fair_legs.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -104,6 +105,13 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
             goal = new pf.goals.GoalNear(spot.x, spot.y, spot.z, 1);
             stood.push(spot);
         }
+        // With fair legs, a route's first steps must land on ground the bot has looked at, and a bot that has just
+        // turned for a new leg has its eyes on the horizon, not on the ground at its feet. A player glances at
+        // where they are about to step, as travel does before it plans (fair_legs.js, lookAhead). Without the
+        // glance every first step on open ground was refused, the leg found no way, and the bot turned aside
+        // from a way that was open.
+        await fairLegsOf(bot)?.lookAhead(goal);
+        if (bot.interrupt_code) return 'interrupted';
         bot.pathfinder.setMovements(movements(bot));
         let outcome = null;
         let mark = position().clone(), markAt = Date.now();
@@ -211,14 +219,16 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
 
     // The farthest spot towards a leg's end the bot has seen room to stand on: two open cells over a floor,
     // near the straight line there, within a few blocks of its level, and not where it has already been.
-    // Null when there is none.
+    // Null when there is none. Every distance along the way is tried, one block at a time: two at a time, a
+    // side passage seen only three blocks in round a corner was missed whenever the leg's length came out
+    // even, and the bot took an open way for blocked.
     function caveSpot(point) {
         const p = position();
         const angle = Math.atan2(point.z - p.z, point.x - p.x);
         const length = Math.hypot(point.x - p.x, point.z - p.z);
         const side = { x: -Math.sin(angle), z: Math.cos(angle) };
         const y0 = Math.floor(p.y);
-        for (let d = Math.floor(length); d >= CAVE_MIN; d -= 2) {
+        for (let d = Math.floor(length); d >= CAVE_MIN; d--) {
             for (const off of [0, 2, -2, 4, -4]) {
                 const x = Math.floor(p.x + Math.cos(angle) * d + side.x * off);
                 const z = Math.floor(p.z + Math.sin(angle) * d + side.z * off);

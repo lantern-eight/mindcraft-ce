@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of fair legs against a real server (no model calls, free to run).
-//   node tests/live/legs_scenarios.js [--port=55932]
+//   node tests/live/legs_scenarios.js [--port=55932] [--only=7,8] [--story]
 // Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would
-// call, and the pathfinder actually walking. Four scenes on the flat ground of a fresh world, each in a
+// call, and the pathfinder actually walking. Eight scenes on the flat ground of a fresh world, each in a
 // place of its own so that what the bot remembers of one says nothing about the next:
 //
 //   1. A bank of dirt across the way, hollow or solid, which look alike from outside. The route the bot
@@ -15,6 +15,13 @@
 //   3. A trench across the way, the same. The bot must go round it without falling in.
 //   4. A trip to somewhere well beyond the chunks the server has sent. Stock planning cannot plan into
 //      chunks it has not been sent; fair legs treat them as what they are to the bot, country not seen yet.
+//   5. A drift of powder snow across the way, which the bot walks round; and a wide one it has sunk into,
+//      which it digs its way out of.
+//   6. A frozen pond over a sealed chamber the bot starts in, never having seen the pond. Digging up toward a
+//      goal on the ice, it opens into the pond; it plugs the hole and does not drown.
+//   7. Gravel fallen onto the bot, at its feet and head, in a deposit with gravel over every block round it.
+//      It digs its way out.
+//   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -34,7 +41,12 @@ import { fairPlaySettings } from '../helpers/live_view.js';
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55932);
 const NAME = 'Strider';
 const results = [];
+// --only=7,8 runs only the scenes named (by the number their steps start with), to look into one of them.
+const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1].split(',');
+// --story prints the story of scenes 7 and 8 (what happened, second by second) even when they pass.
+const STORY = process.argv.includes('--story');
 const step = async (name, fn) => {
+    if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || name.startsWith(`${n}b:`))) return;
     const started = Date.now();
     const details = await fn();
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
@@ -154,6 +166,17 @@ try {
         return cells;
     };
     const ground = y => (y === G - 1 ? 'grass_block' : y < G - 1 ? 'dirt' : 'air');
+    /**
+     * Waits for the server to have sent every chunk of a box. A scene's far edge can be in the last chunk the
+     * server's view distance reaches, and on a busy machine that chunk came a few seconds after the bot was put
+     * in place: its blocks read as nothing, and the scene was taken for not built.
+     */
+    const sent = (x0, z0, x1, z1) => waitFor(() => {
+        for (let x = x0; x <= x1 + 15; x += 16) for (let z = z0; z <= z1 + 15; z += 16) {
+            if (rawName(Math.min(x, x1), G - 1, Math.min(z, z1)) === undefined) return false;
+        }
+        return true;
+    }, 20000, () => `the chunks from ${x0}, ${z0} to ${x1}, ${z1} never came`);
 
     // ---- 1. The bank: hollow or solid, the plan is the same ----
     {
@@ -163,6 +186,9 @@ try {
         const goal = new pf.goals.GoalNear(20, G, Z, 1);
         await build(-6, Z - 20, 26, Z + 20, [`fill 6 ${G} ${Z - 14} 14 ${G + 3} ${Z + 14} dirt`]);
         await placeAt(0, Z);
+        // These plans are asked of the route search directly, not through a walk, so the bot doesn't glance
+        // at the ground ahead first as it does when it sets off: it looks down that way here, as a player would.
+        await bot.look(-Math.PI / 2, -0.6, true);
         await settled();
 
         await step('1: a solid bank and a hollow one look alike, and the bot plans the same way through both', async () => {
@@ -175,8 +201,16 @@ try {
             assert.deepEqual(hollow.cells, solid.cells, 'the same route');
             assert.equal(hollow.cost, solid.cost);
             assert.equal(handle.memory.cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
-            assert.ok(solid.dug.every(cell => !inBank(...cell.split(',').map(Number)) || cell.startsWith('6,')),
-                `it plans to dig nothing but the face it sees: ${solid.dug}`);
+            // Behind the face it sees, the bot takes the bank to go on (a player can't see into it either), so a
+            // route through it digs its way; it never walks through the hollow as though it knew. The bank is taken
+            // to go on only so deep behind its face (eight blocks), and past that it is open ground the bot has
+            // never seen, as land past a ridge is: a route seeing all round may cut a far corner of a long bank
+            // there. Such a cell is walked through as unknown, never as known to be hollow, in both banks alike.
+            const dug = new Set(solid.dug);
+            const walkedIn = solid.cells.filter(cell => inBank(...cell.split(',').map(Number))
+                && !(dug.has(cell) && dug.has(cell.replace(/^(-?\d+),(-?\d+),/, (all, x, y) => `${x},${Number(y) + 1},`))));
+            const known = walkedIn.filter(cell => !handle.legs.believed(...cell.split(',').map(Number)).unseen);
+            assert.deepEqual(known, [], `every cell of the route inside the bank is dug, or never seen: ${solid.dug}`);
 
             // For contrast, the same two searches as stock Mindcraft makes them, over every loaded block.
             handle.legs.stop();
@@ -205,12 +239,18 @@ try {
         await settled();
 
         await step('2: a wall too far off to see is planned straight through, then seen, and walked round', async () => {
+            await sent(-6, Z - 16, 48, Z + 16);
             assert.deepEqual(changed(-6, Z - 16, 48, Z + 16, expected), [], 'the scene is as built');
             assert.equal(handle.memory.cells.read(30, G, Z), null, 'the bot has not seen the wall');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             assert.ok(trip.firstRoute?.includes(`30,${G},${Z}`), 'it set out straight for the goal, through where the wall is');
-            assert.ok(trip.replans >= 1, 'and planned again when it saw the wall');
+            // Planned again when it saw the wall: by fair legs' own look at the way ahead, or by the pathfinder
+            // itself when a block near the route changed (grass the flat world turns to dirt, say) and the new
+            // plan was made over what the bot had seen by then. Either is a new plan; a route that went through
+            // the wall and a walk that dug nothing show it came after the wall was seen.
+            const resets = Object.values(trip.resets ?? {}).reduce((a, b) => a + b, 0);
+            assert.ok(trip.replans + resets >= 1, `and planned again when it saw the wall: ${JSON.stringify({ ...trip, firstRoute: trip.firstRoute.length, why: handle.legs?.replanWhy })}`);
             assert.deepEqual(changed(-6, Z - 16, 48, Z + 16, expected), [], 'nothing was dug or placed');
             assert.equal(handle.memory.cells.read(30, G, Z), 'stone', 'the wall is in memory now');
             const { firstRoute, ...rest } = trip;
@@ -240,6 +280,7 @@ try {
         await settled();
 
         await step('3: a trench across the way is seen in time and walked round, not fallen into', async () => {
+            await sent(-6, Z - 16, 50, Z + 16);
             assert.deepEqual(changed(-6, Z - 16, 50, Z + 16, expected), [], 'the scene is as built');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
@@ -277,6 +318,258 @@ try {
             handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute?.length ?? 0 };
+        });
+    }
+
+    // ---- 5. Powder snow ----
+    {
+        // Powder snow looks like snow and holds nobody up: a player who walks onto it sinks in. Snowy slopes
+        // have it level with the ground round it, so here it fills a pit two blocks deep in the grass.
+        const Z = 500;
+        const drift = (x0, z0, x1, z1) => `fill ${x0} ${G - 2} ${z0} ${x1} ${G - 1} ${z1} powder_snow`;
+        const powderAt = (x0, z0, x1, z1) => {
+            let count = 0;
+            for (let x = x0; x <= x1; x++) for (let y = G - 2; y <= G - 1; y++) for (let z = z0; z <= z1; z++) if (rawName(x, y, z) === 'powder_snow') count++;
+            return count;
+        };
+        /** Walks to a spot, noting every time the bot's feet or head are in powder snow on the way. */
+        const walkWatchingSnow = async spot => {
+            let inSnow = 0;
+            const onMove = () => {
+                const p = bot.entity.position;
+                if (rawName(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) === 'powder_snow'
+                    || rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z)) === 'powder_snow') inSnow++;
+            };
+            bot.on('move', onMove);
+            const trip = await walk(spot);
+            bot.off('move', onMove);
+            const { firstRoute, ...rest } = trip;
+            return { ...rest, inSnow };
+        };
+        await build(-6, Z - 16, 50, Z + 16, [drift(20, Z - 6, 26, Z + 6), drift(20, Z + 30, 34, Z + 44)]);
+
+        await step('5: a drift of powder snow across the way is walked round, not waded through', async () => {
+            await placeAt(0, Z);
+            await settled();
+            const trip = await walkWatchingSnow({ x: 40, y: G, z: Z });
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.equal(trip.inSnow, 0, 'it never set foot in the powder snow');
+            assert.equal(powderAt(20, Z - 6, 26, Z + 6), 7 * 2 * 13, 'and dug none of it');
+            return trip;
+        });
+
+        await step('5b: sunk into a wide drift, the bot digs its own way out', async () => {
+            await placeAt(0, Z + 37);
+            await cmd(`tp ${NAME} 27.5 ${G - 2} ${Z + 37.5} -90 0`);
+            await delay(2500);
+            await settled();
+            assert.equal(rawName(27, G - 1, Z + 37), 'powder_snow', 'its head is in the snow');
+            const trip = await walkWatchingSnow({ x: 44, y: G, z: Z + 37 });
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            const dug = 15 * 2 * 15 - powderAt(20, Z + 30, 34, Z + 44);
+            assert.ok(dug >= 2, `it dug its way through the snow (${dug} blocks)`);
+            return { ...trip, dug };
+        });
+    }
+
+    // ---- 6. A frozen pond over a cave ----
+    {
+        // A mass of stone with a pond on top, frozen over, and a sealed chamber in the stone under it: four
+        // blocks of rock between the chamber's roof and the pond's bed. The bot starts in the chamber, never
+        // having seen the pond, with the goal on the ice above. Its route digs up, through ground it takes for
+        // rock, and opens into the pond. A player puts a block back into a hole water runs in by and goes
+        // another way. A bot that dug up into a frozen lake this way dug on along its own flooding tunnel, under
+        // the water, and drowned.
+        const Z = 600;
+        const pondCell = (x, y, z) => x >= 12 && x <= 18 && z >= Z - 3 && z <= Z + 3 && y >= G + 6 && y <= G + 7;
+        await build(4, Z - 10, 26, Z + 10, [
+            `fill 10 ${G} ${Z - 5} 20 ${G + 8} ${Z + 5} stone`,
+            `fill 12 ${G + 6} ${Z - 3} 18 ${G + 7} ${Z + 3} water`,
+            `fill 12 ${G + 8} ${Z - 3} 18 ${G + 8} ${Z + 3} ice`,
+            `fill 15 ${G} ${Z} 15 ${G + 1} ${Z} air`,
+        ]);
+
+        await step('6: digging up into a pond it never saw, the bot plugs the hole the water comes in by, and does not drown', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 64`);
+            await placeAt(15, Z);
+            await settled();
+            assert.equal(rawName(15, G + 6, Z), 'water', 'the pond is there');
+            assert.equal(handle.memory.cells.read(15, G + 6, Z), null, 'and the bot has not seen it');
+            let died = false, lowestAir = Infinity;
+            const onDeath = () => { died = true; };
+            const onAir = () => { if (Number.isFinite(bot.oxygenLevel)) lowestAir = Math.min(lowestAir, bot.oxygenLevel); };
+            bot.on('death', onDeath); bot.on('breath', onAir); bot.on('move', onAir);
+            // What happened, second by second, and every water or plug change in the stone: printed, for a
+            // failure to be read from.
+            const started = Date.now(), story = [];
+            // Water outside the pond, as the bot's world has it: the holes open at this moment.
+            const leaksNow = () => {
+                const cells = [];
+                for (let x = 10; x <= 20; x++) for (let y = G; y <= G + 5; y++) for (let z = Z - 5; z <= Z + 5; z++)
+                    if (!pondCell(x, y, z) && /water/.test(rawName(x, y, z) ?? '')) cells.push(`${x},${y},${z}`);
+                return cells;
+            };
+            let lastLeaks = '';
+            // When each hole was first seen open, by the second.
+            const openSince = new Map();
+            const at = () => ((Date.now() - started) / 1000).toFixed(1);
+            const sampler = setInterval(() => {
+                const p = bot.entity.position;
+                story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} head ${rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z))} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} breach ${handle.legs.replanWhy.breach ?? 0}`);
+                const open = leaksNow();
+                for (const cell of open) if (!openSince.has(cell)) openSince.set(cell, Date.now());
+                for (const cell of openSince.keys()) if (!open.includes(cell)) openSince.delete(cell);
+                const leaking = open.join(' ');
+                if (leaking !== lastLeaks) story.push(`${at()} open ${leaking || 'none'}`);
+                lastLeaks = leaking;
+            }, 1000);
+            const onChange = (before, now) => {
+                const q = now?.position;
+                if (!before || !q || q.x < 10 || q.x > 20 || q.z < Z - 5 || q.z > Z + 5 || q.y < G || q.y > G + 8) return;
+                if (/water|ice/.test(now.name) || /water|ice/.test(before.name) || before.name === 'air' && now.name !== 'air')
+                    story.push(`${at()} block ${q.x},${q.y},${q.z} ${before.name} -> ${now.name}`);
+            };
+            bot.on('blockUpdate', onChange);
+            // A route is printed when it changes: the pathfinder hands the same one on every tick while it works.
+            let lastPath = '';
+            const onPath = r => {
+                const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} `
+                    + `cells ${r.path?.slice(0, 12).map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ')}`;
+                if (text !== lastPath) story.push(`${at()} ${text}`);
+                lastPath = text;
+            };
+            bot.on('path_update', onPath);
+            const breachesBefore = handle.legs.replanWhy.breach ?? 0;
+            const trip = await walk({ x: 15, y: G + 9, z: Z }, { deadlineMs: 150000 });
+            clearInterval(sampler);
+            bot.off('blockUpdate', onChange);
+            bot.off('path_update', onPath);
+            console.log(`scene 6 story (G ${G}):\n  ` + story.slice(0, 600).join('\n  '));
+            bot.off('death', onDeath); bot.off('breath', onAir); bot.off('move', onAir);
+            const breaches = (handle.legs.replanWhy.breach ?? 0) - breachesBefore;
+            // Water left where the pond's bed was dug through, outside the pond itself: a hole left open. Only
+            // while the bot is still under the stone. With the goal on the ice, swimming up through the pond and
+            // breaking out is a way a player takes too, two blocks of water deep; the pond then runs down into the
+            // tunnels left behind, where nobody is.
+            const wentUp = bot.entity.position.y > G + 7;
+            // A hole opened in the last moments may be one the bot was plugging when the scene's deadline stopped
+            // it: only one open for more than the second or two a plug takes counts.
+            const ended = Date.now();
+            const leaks = leaksNow().filter(cell => openSince.has(cell) && ended - openSince.get(cell) > 2000);
+            assert.equal(died, false, `the bot did not die (${trip.text})`);
+            assert.ok(lowestAir > 0, `it never ran out of air (lowest ${lowestAir})`);
+            if (!wentUp) assert.deepEqual(leaks, [], 'no hole into the pond was left open');
+            assert.ok(breaches >= 1, 'the water broke in, and the bot saw it');
+            const { firstRoute, ...rest } = trip;
+            return { ...rest, breaches, lowestAir, wentUp, leaks: leaks.length };
+        });
+    }
+
+    /** Walks to a spot, noting whether the bot died on the way and the least air it had. */
+    const walkAlive = async (spot, options) => {
+        let died = false, lowestAir = Infinity;
+        const onDeath = () => { died = true; };
+        const onAir = () => { if (Number.isFinite(bot.oxygenLevel)) lowestAir = Math.min(lowestAir, bot.oxygenLevel); };
+        // What happened, second by second, and each route as it changes: printed when the scene fails.
+        const started = Date.now(), story = [];
+        const at = () => ((Date.now() - started) / 1000).toFixed(1);
+        const sampler = setInterval(() => {
+            const p = bot.entity.position, cell = dy => rawName(Math.floor(p.x), Math.floor(p.y + dy), Math.floor(p.z));
+            story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} ${cell(0.01)}/${cell(1.6)} ground ${bot.entity.onGround} `
+                + `water ${bot.entity.isInWater} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
+        }, 1000);
+        const onDig = kind => block => story.push(`${at()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position}`);
+        const digEvents = ['diggingCompleted', 'diggingAborted'].map(kind => [kind, onDig(kind)]);
+        let lastHealth = bot.health;
+        digEvents.push(['health', () => { if (bot.health !== lastHealth) story.push(`${at()} health ${lastHealth?.toFixed(1)} -> ${bot.health?.toFixed(1)}`); lastHealth = bot.health; }]);
+        for (const [kind, fn] of digEvents) bot.on(kind, fn);
+        let lastPath = '';
+        const onPath = r => {
+            const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} `
+                + `cells ${r.path?.slice(0, 10).map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ')}`;
+            if (text !== lastPath) story.push(`${at()} ${text}`);
+            lastPath = text;
+        };
+        const onReset = reason => story.push(`${at()} reset ${reason}`);
+        bot.on('death', onDeath); bot.on('breath', onAir); bot.on('move', onAir); bot.on('path_update', onPath); bot.on('path_reset', onReset);
+        try {
+            const { firstRoute, ...rest } = await walk(spot, options);
+            return { ...rest, died, lowestAir, story: story.slice(0, 400) };
+        } finally {
+            clearInterval(sampler);
+            for (const [kind, fn] of digEvents) bot.off(kind, fn);
+            bot.off('death', onDeath); bot.off('breath', onAir); bot.off('move', onAir); bot.off('path_update', onPath); bot.off('path_reset', onReset);
+        }
+    };
+
+    // ---- 7. Buried in gravel ----
+    {
+        // A deposit of gravel in a mass of stone, and gravel fallen onto the bot: at its feet, its head, and over
+        // every block round it. The pathfinder alone digs nothing with gravel over it, and a bot buried this way
+        // in a cave had no step it could take, and suffocated.
+        const Z = 700;
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 10 ${G} ${Z - 4} 18 ${G + 6} ${Z + 4} stone`,
+            `fill 13 ${G + 1} ${Z - 1} 15 ${G + 6} ${Z + 1} gravel`,
+            `fill 14 ${G} ${Z} 14 ${G} ${Z} gravel`,
+        ]);
+
+        await step('7: buried in gravel, the bot digs its way out', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} stone_shovel`);
+            await cmd(`give ${NAME} cobblestone 64`);
+            await cmd(`effect clear ${NAME}`);
+            await placeAt(0, Z);
+            await cmd(`tp ${NAME} 14.5 ${G} ${Z + 0.5} -90 0`);
+            await delay(1500);
+            assert.equal(rawName(14, G + 1, Z), 'gravel', 'its head is in the gravel');
+            const trip = await walkAlive({ x: 24, y: G, z: Z });
+            if (STORY || trip.died || trip.left > 2) console.log(`scene 7 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.equal(trip.died, false, `the bot did not die (${trip.text})`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            const { story, ...rest } = trip;
+            return rest;
+        });
+    }
+
+    // ---- 8. Under the ice of a pond ----
+    {
+        // A pond four blocks deep in a stone basin, frozen over, and the bot in the water just under the ice, with
+        // the goal on the grass beside the basin. There is no air anywhere under the ice: the way out is up
+        // through it. A bot that swam in under a frozen lake had no way up, and drowned against the ice.
+        const Z = 800;
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 10 ${G} ${Z - 4} 18 ${G + 5} ${Z + 4} stone`,
+            `fill 11 ${G + 1} ${Z - 3} 17 ${G + 4} ${Z + 3} water`,
+            `fill 11 ${G + 5} ${Z - 3} 17 ${G + 5} ${Z + 3} ice`,
+        ]);
+
+        await step('8: in water under ice, the bot breaks through and climbs out', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 64`);
+            await placeAt(0, Z);
+            await cmd(`tp ${NAME} 14.5 ${G + 3} ${Z + 0.5} -90 0`);
+            await delay(1500);
+            assert.equal(rawName(14, G + 5, Z), 'ice', 'ice over its head');
+            const trip = await walkAlive({ x: 24, y: G, z: Z });
+            // Out of the water, it went down without digging into the basin's walls beside the pond, which it saw
+            // through the ice: a dig there lets the pond out onto the bot.
+            const opened = [];
+            for (let y = G + 1; y <= G + 4; y++) {
+                for (let z = Z - 3; z <= Z + 3; z++) for (const x of [10, 18]) if (rawName(x, y, z) !== 'stone') opened.push(`${x},${y},${z}`);
+                for (let x = 11; x <= 17; x++) for (const z of [Z - 4, Z + 4]) if (rawName(x, y, z) !== 'stone') opened.push(`${x},${y},${z}`);
+            }
+            if (STORY || trip.died || trip.lowestAir <= 0 || trip.left > 2 || opened.length) console.log(`scene 8 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.equal(trip.died, false, `the bot did not die (${trip.text})`);
+            assert.ok(trip.lowestAir > 0, `it never ran out of air (lowest ${trip.lowestAir})`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.deepEqual(opened, [], 'the walls beside the pond are whole');
+            const { story, ...rest } = trip;
+            return rest;
         });
     }
 
