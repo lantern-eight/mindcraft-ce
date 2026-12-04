@@ -78,9 +78,10 @@ export const ROUTES = [
     // there. That deep the rock is deepslate, which wore two stone pickaxes out with 33 blocks still to go,
     // so its pickaxes are iron too. Up from the deepest floor it digs a
     // staircase, as a player does, never straight up into what it can't see: three blocks for each block it
-    // rises, so that climb is given 13 minutes, where digging straight up had taken about 7.
+    // rises. A clean climb takes seven or eight minutes on Java and ten to twelve on Bedrock, whose bot walks
+    // further along its cave before it digs and takes longer over each block, so the climb is given 15 minutes.
     { name: 'cave', label: 'Through a cave system, 198 blocks', from: [-576, -26, -866], to: [-464, -25, -703], give: [['iron_pickaxe', 2], ['dirt', 32]], minutes: 10 },
-    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 13 },
+    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 15 },
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 
