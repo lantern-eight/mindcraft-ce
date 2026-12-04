@@ -6,6 +6,7 @@
 //   node tests/live/routing_replay.js --route=lake --at=-124,92,891 [--back] [--seconds=120] [--tour]
 //        [--give=dirt:32] [--tp] [--there-first] [--first-seconds=900] [--edition=java|bedrock] [--port=56990]
 //        [--steps=6] [--beliefs=x0,y0,z0,x1,y1,z1 [--belief-every=30] [--look-first]]
+//        [--out=file.json] [--snapshots] [--maps[=kinds]]
 // --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
 // start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
 // the route's start instead of its end, as a trip back does. --tour walks the route's tour first, as
@@ -16,6 +17,14 @@
 // On Java it makes its own server on a fresh copy of the seeded land (MC_TEST_JAVA, MC_TEST_SERVER_JAR, as for
 // routing_head_to_head.js). On Bedrock it uses the throwaway test server named by bedrock_fixture.js's
 // variables, and resets it first if BEDROCK_TEST_RESET is set; it runs on the bedrock branch's libraries.
+// --out saves the trip as a head-to-head records it, with more than a head-to-head keeps: where the bot was every
+// second, and every route the pathfinder planned. tests/live/route_map.js draws it. --snapshots also keeps the
+// blocks really round the bot (17 x 17 across, 4 down to 5 up) whenever it is stuck, finds no route, or ends
+// short, which the close-ups and the route page draw in 3D: what the bot was up against there. (A picture from
+// the bot's eyes would be better, but Mindcraft-CE's camera, prismarine-viewer, draws no game version past
+// 1.21.4.) --maps draws the pictures when the replay ends (all kinds, or the ones named), and saves the trip first
+// if --out wasn't given. All three are off by default.
+//
 // The land is the same, but a replay isn't the trip: the bot knows only what it sees here, and nothing the trip
 // dug or placed is there, so a stall that came from those may not come back. Run it a few times.
 import Vec3 from 'vec3';
@@ -25,6 +34,8 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { delay } from './vanilla_fixture.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { ROUTES, SEED, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
@@ -104,6 +115,38 @@ const routeEnd = path => path.length ? ['|| END', step(path.at(-1)),
     'places', path.reduce((n, p) => n + (p.toPlace?.length ?? 0), 0)] : [];
 bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | '), ...routeEnd(r.path)));
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
+// For --out: where the bot was every second, every route planned and the snapshots, from the start of the trip the
+// replay is about (`tripStart`, set when it begins), timed as the trip's own record is.
+const mapsWanted = flag('maps') || option('maps', null) !== null;
+const outFile = option('out', null) ?? (mapsWanted ? `server_data/replay-${route.name}-${Date.now()}.json` : null);
+let tripStart = null;
+const fineTrack = [], plans = [];
+const tripSeconds = () => Math.round((Date.now() - tripStart) / 100) / 10;
+if (outFile) bot.on('path_update', r => {
+    if (tripStart === null || !r.path.length || plans.length >= 400) return;
+    plans.push({ t: tripSeconds(), status: r.status, path: r.path.slice(0, 300).map(p => [p.x, p.y, p.z]) });
+});
+// --snapshots: the blocks round the bot, as they really are, when it is stuck or finds no route (one every ten
+// seconds at most, 40 in all) and when the trip ends short. Read straight from the world: this is the test's
+// record of what was there, not anything the bot decides by.
+const snapshots = [];
+let lastSnapshot = 0;
+const snapshot = why => {
+    if (!flag('snapshots') || !outFile || tripStart === null || snapshots.length >= 40 || Date.now() - lastSnapshot < 10000) return;
+    lastSnapshot = Date.now();
+    const p = bot.entity.position, feet = p.floored(), palette = [], index = new Map(), cells = [];
+    for (let dy = -4; dy <= 5; dy++) for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) {
+        const name = bot.blockAt(feet.offset(dx, dy, dz))?.name;
+        if (!name || /^(air|cave_air|void_air)$/.test(name)) continue;
+        if (!index.has(name)) index.set(name, palette.push(name) - 1);
+        cells.push([dx, dy, dz, index.get(name)]);
+    }
+    snapshots.push({ t: tripSeconds(), at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10), feet: [feet.x, feet.y, feet.z],
+        yaw: Math.round(bot.entity.yaw * 100) / 100, why, palette, cells });
+    console.log(at(), 'snapshot', why, cells.length, 'blocks');
+};
+bot.on('path_reset', reason => { if (reason === 'stuck') snapshot('stuck'); });
+bot.on('path_update', r => { if (r.status === 'noPath') snapshot('no route'); });
 // When no route is found at all, what the bot has to work with and what boxes it in, once for each spot: the
 // pickaxe it digs with (and its wear), the blocks it builds with, and the cells round its feet and head.
 let noPathAt = null;
@@ -215,6 +258,7 @@ const each = setInterval(() => {
     const why = JSON.stringify(contest.handle?.legs?.replanWhy ?? {});
     if (why !== replanWhySaid) { replanWhySaid = why; console.log(at(), 'plans asked for', why); }
     const p = bot.entity.position, c = bot.controlState;
+    if (outFile && tripStart !== null) fineTrack.push([Math.round((Date.now() - tripStart) / 1000), ...[p.x, p.y, p.z].map(v => Math.round(v * 10) / 10)]);
     console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',
         'in', bot.blockAt(p.floored())?.name, 'on', bot.blockAt(p.offset(0, -0.5, 0).floored())?.name,
         ...(edition === 'bedrock' ? [] : ['sky', bot.world?.getSkyLight?.(p.floored()), 'skyOver', bot.world?.getSkyLight?.(p.floored().offset(0, 3, 0))]));
@@ -229,10 +273,24 @@ if (flag('there-first')) {
     const first = await walk({ bot, agent, travelOnce: contest.travelOnce, to: flag('back') ? route.to : route.from, deadlineMs: Number(option('first-seconds', 900)) * 1000 });
     console.log(at(), 'FIRST TRIP', first.arrived ? `arrived in ${first.seconds} s` : `${first.left} blocks short`, '; now the trip itself');
 }
+tripStart = Date.now();
 const trip = await walk({ bot, agent, travelOnce: contest.travelOnce, to: target, deadlineMs: seconds * 1000 });
+if (!trip.arrived) { lastSnapshot = 0; snapshot('ended short'); }
 clearInterval(each);
 const { track, ...record } = trip;
 console.log(at(), trip.arrived ? 'ARRIVED' : `DID NOT ARRIVE, ${trip.left} blocks short`, JSON.stringify(record, null, 1));
+// The trip as a head-to-head file holds it, with the finer track, the plans and the snapshots, for route_map.js.
+if (outFile) {
+    const file = path.resolve(outFile);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ edition, contender: 'ours', replay: true, seed: SEED, at: [x, y, z],
+        trips: [{ contender: 'ours', route: route.name, run: 1, leg: flag('back') ? 'back' : 'there', ...trip, fineTrack, plans, snapshots }] }, null, 1));
+    console.log(at(), 'saved the trip to', file);
+    if (mapsWanted) {
+        const kinds = option('maps', null);
+        spawnSync(process.execPath, ['tests/live/route_map.js', file, ...(kinds ? [`--kinds=${kinds}`] : [])], { stdio: 'inherit' });
+    }
+}
 contest.stop();
 try { bot.quit(); } catch { /* gone already */ }
 await delay(1000);
