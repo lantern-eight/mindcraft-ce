@@ -9,6 +9,30 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.38.0-bedrock.1.40.0] - 2026-12-04
+
+Pictures of the routing head-to-head's trips, for both editions: each route's trips drawn over the land they
+crossed, with where they stalled, fell or ended short, the height along the way, where the time went, one round
+against another, close-ups of the worst moments, and a page to look round a route in, in 3D too. A replay of a
+stuck spot can keep the blocks round the bot and draw them. Test tools only, and nothing is drawn unless asked
+for; the bot itself is unchanged. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Pictures of the routing head-to-head's trips, drawn over the land they crossed: `tests/live/route_map.js`
+  reads a round's file and draws each route's trips on a shaded map with contours, with where they stalled,
+  fell, died or ended short marked; the height along the way; where the time went; one round against another;
+  each trip's timeline; close-ups of the worst moments with the route that was planned there; and a page to
+  look round a route in, with the trips played back over time and the land in 3D. The land is read from the
+  kept world, and land a route runs past is made once and kept beside it. Nothing is drawn unless asked for.
+  Machines are shown by their number in the fleet file, the same in every round, never by name unless asked,
+  so the pictures and pages can be passed on as they are.
+- `tests/live/fleet.js --maps` draws a round's pictures when it ends, or later for a round already run.
+- A replay of a stuck spot (`tests/live/routing_replay.js`) can save its trip and draw it like a round's, with
+  where the bot was every second and every route it planned. With `--snapshots` it also keeps the blocks round
+  the bot wherever it got stuck or gave up, drawn beside its close-ups and turnable in 3D in its page: pictures
+  of the game itself can't be taken on this game version.
+
 ## [1.37.0-bedrock.1.39.0] - 2026-12-04
 
 Fair play's walking, for both editions: routes weigh what a player weighs (a drop, the dark, powder snow, magma,
@@ -2035,7 +2059,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...HEAD
+[1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
 [1.37.0-bedrock.1.39.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.36.0-bedrock.1.38.0...v1.37.0-bedrock.1.39.0
 [1.36.0-bedrock.1.38.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.35.0-bedrock.1.37.0...v1.36.0-bedrock.1.38.0
 [1.35.0-bedrock.1.37.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.34.0-bedrock.1.36.0...v1.35.0-bedrock.1.37.0
