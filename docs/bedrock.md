@@ -151,7 +151,8 @@ chest sorting's moves and double chests (`tests/bedrock_storage.test.js`), and t
 model-written code can be set up once the connection's libraries are loaded
 (`tests/bedrock_lockdown.test.js`). None needs a server.
 
-The live tests need a real one. They take the same three variables, make no model calls, and print
+The live tests need a real one, with a flat world (`tests/live/bedrock-server/` makes one; a script stops
+at once on any other kind). They take the same three variables, make no model calls, and print
 one line of JSON for each step:
 
 ```bash
