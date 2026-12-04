@@ -1176,7 +1176,11 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
         w.fill('water', [-8, 13, -8], [8, 14, 8]);
         w.fill('air', [-1, 10, -1], [0, 11, 1]);
     };
-    for (const blocks of [true, false]) {
+    // The pathfinder plans again at every block its route digs while its search is still running, as on a long
+    // climb out of a cave, and it hears of the block before fair legs do: the route is gone by the time they
+    // hear the block went. A dig counted only with a route in hand, the water a bot dug up into near the top of
+    // such a climb was no breach, and ran down its staircase and washed it thirteen blocks back down.
+    for (const [blocks, searching] of [[true, false], [false, false], [true, true]]) {
         const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 10, 0.5] });
         const dirtItem = world.registry.itemsByName.dirt;
         if (blocks) bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
@@ -1193,6 +1197,7 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
         const westBefore = digWest();
         // The upper block is dug; then the lake runs into it.
         world.set('air', 1, 11, 0);
+        if (searching) bot.emit('path_reset', 'block_updated');
         bot.emit('blockUpdate', { type: dirt, position: new Vec3(1, 11, 0) }, { type: air, position: new Vec3(1, 11, 0) });
         world.set('water', 1, 11, 0);
         bot.emit('blockUpdate', { type: air, position: new Vec3(1, 11, 0) }, { type: water, name: 'water', position: new Vec3(1, 11, 0) });
@@ -1430,11 +1435,6 @@ test('light the server sends with no daylight is taken for dark only under a roo
     assert.equal(legs.isDark(9, 1, 0), false, 'and a lamp\'s light sent for it still counts');
 });
 
-test('a roof seen over a cell is found the same, however many cells of its column were asked about before', () => {
-    // A route search asks for the roof over every step it weighs, and each answer is kept for the cells looked up
-    // through. Asked in any order, the kept answers must be the ones a look straight up would give.
-    let seed = 7;
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 test('on the floor of a tall cavern, its roof out of sight, the bot is underground when the daylight is known', () => {
     // A cavern 34 blocks high in a mass of stone, the bot on its floor. Bedrock's server sends no light, and its
     // daylight was judged by the roofs the bot had seen within 24 blocks: here none, so the bot took itself for
@@ -1464,6 +1464,11 @@ test('on the floor of a tall cavern, its roof out of sight, the bot is undergrou
     assert.equal(lit.legs.isDark(-8, -11, -8), true, 'and dark in the far corner');
 });
 
+test('a roof seen over a cell is found the same, however many cells of its column were asked about before', () => {
+    // A route search asks for the roof over every step it weighs, and each answer is kept for the cells looked up
+    // through. Asked in any order, the kept answers must be the ones a look straight up would give.
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const { lookAround, legs, perception, standAt } = setup(w => {
         // Few enough that a look 24 blocks up often finds nothing, and the answers kept for the cells it went
         // through must not stand for more than was looked at. The floor is opened under them, so a column runs

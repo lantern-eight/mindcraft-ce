@@ -260,7 +260,9 @@ assume I can walk there, and look when I get to it."
   more than it swims in, and pays nothing extra.
   Collecting blocks keeps the pathfinder's rule as it is.
 - **Water that breaks in is plugged.** A lake the bot never saw is open ground to it, and a route can dig
-  into one. When water runs into a cell its route dug a moment ago, the route is planned again at once, and
+  into one. When water runs into a cell the bot dug a moment ago on its walk (a block gone within its reach
+  while it is walking somewhere; not judged by the route in hand, which the pathfinder drops for every block
+  dug while its search is still running, as on a long climb), the route is planned again at once, and
   the new route starts with a step that puts a block into that cell (against a solid block it has seen,
   within reach) before it goes anywhere; once the plug is in, it is planned once more. For a minute after,
   the cell is not dug again, and digging near it at that height costs far more, lower down a little more:

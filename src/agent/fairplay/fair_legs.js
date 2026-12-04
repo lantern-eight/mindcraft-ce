@@ -1589,7 +1589,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!at || !p) return;
         const key = cellKey(at);
         if (airTypes.has(now.type)) {
-            if (!route?.length || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
+            // A block gone within reach while the bot is walking somewhere is its own dig. Not judged by a route
+            // in hand: the pathfinder hears of the block first, and while its search is still running it drops
+            // the route for every block dug, so on a long climb there is none by now.
+            if (!bot.pathfinder?.goal || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
             if (recentDigs.size >= 32) recentDigs.delete(recentDigs.keys().next().value);
             recentDigs.set(key, { at: clock(), ice: /^(frosted_)?ice$/.test(javaName(before)) });
             return;
