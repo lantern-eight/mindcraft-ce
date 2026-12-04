@@ -288,7 +288,8 @@ assume I can walk there, and look when I get to it."
   air, and magma and a lit campfire for ground like any other, and walked the bot through a berry patch and
   across a magma floor beside open ground. A step into one the bot has seen, or onto one, costs about ten
   blocks of walking on top, so a way round is taken when there is one. A bush or a rose in the way, which
-  breaks at a touch, is broken where the walk may dig, for about three. The edition seam says which blocks
+  breaks at a touch, is broken where the walk may dig, for about three. A slantwise step past the corner of one
+  costs the same, as a player cutting that corner is pricked by the bush or burnt by the magma under it. The edition seam says which blocks
   hurt (`hurtsAt`). Fire, lava and cobweb the pathfinder already keeps out of; cactus is solid, and no route
   walks into it.
 - **A block is placed only against something solid.** The game puts a placed block on the face clicked,

@@ -1459,6 +1459,12 @@ test('a step that would hurt costs more: round a magma floor and a ripe berry pa
     const cost = (scene, from, to) => movesFrom(new pf.Movements(scene.bot), ...from)[to.join(',')]?.cost;
     assert.ok(cost(corner, [3, 1, 0], [4, 1, 1]) >= cost(plain, [3, 1, 0], [4, 1, 1]) + 10, 'the corner by the bush is priced');
     assert.equal(cost(corner, [3, 1, -1], [4, 1, -2]), cost(plain, [3, 1, -1], [4, 1, -2]), 'a step clear of it is not');
+    // So is one that cuts the corner over a block of magma in the floor: the body passes over the corner of it,
+    // and stood on there, it burns. A bot going round a magma floor cut its corner and was burnt.
+    const magmaCorner = setup(w => w.set('magma_block', 4, 0, 0));
+    magmaCorner.lookAround();
+    assert.ok(cost(magmaCorner, [3, 1, 0], [4, 1, 1]) >= cost(plain, [3, 1, 0], [4, 1, 1]) + 10, 'the corner over the magma is priced');
+    assert.equal(cost(magmaCorner, [3, 1, -1], [4, 1, -2]), cost(plain, [3, 1, -1], [4, 1, -2]), 'a step clear of it is not');
 
     // A sprout doesn't prick: a patch of them is walked through like grass.
     const sprouts = setup(w => { for (let x = 4; x <= 10; x++) for (let z = -2; z <= 2; z++) w.set('sweet_berry_bush', x, 1, z, { age: 0 }); });

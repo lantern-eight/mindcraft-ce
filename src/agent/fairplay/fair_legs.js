@@ -1020,13 +1020,17 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const ground = believed(move.x, move.y - 1, move.z);
         if (!ground.unseen && edition.hurtsAt(ground) === 'stand') move.cost += HURT_PRICE;
         // A slantwise step cuts the corner between two cells, and the bot's body, which is wider than half a
-        // block, brushes both: a bush in either pricks it, as a player cutting a corner past one is pricked.
+        // block, brushes both: a bush in either pricks it, as a player cutting a corner past one is pricked. And
+        // it passes over the corner of the ground under each, so magma there burns it: going round a magma floor,
+        // a bot cut its corner and was burnt.
         if (move.x !== node.x && move.z !== node.z && Math.abs(move.x - node.x) === 1 && Math.abs(move.z - node.z) === 1) {
             for (const [x, z] of [[move.x, node.z], [node.x, move.z]]) {
-                for (const y of [move.y, move.y + 1]) {
+                const under = believed(x, Math.min(node.y, move.y) - 1, z);
+                const hurts = [move.y, move.y + 1].some(y => {
                     const block = believed(x, y, z);
-                    if (!block.unseen && edition.hurtsAt(block) === 'touch') { move.cost += HURT_PRICE; break; }
-                }
+                    return !block.unseen && edition.hurtsAt(block) === 'touch';
+                }) || (!under.unseen && edition.hurtsAt(under) === 'stand');
+                if (hurts) move.cost += HURT_PRICE;
             }
         }
     }
