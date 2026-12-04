@@ -14,7 +14,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - `tests/live/fleet.js --suite=java,bedrock` runs whole live suites across the fleet's machines: every script,
   once with each view (`--views=`), is a job of its own for the next free slot, so a suite takes about as long as
   its longest script instead of hours one after another. The longest go out first, by their times in earlier
-  rounds. A round with a failed scene exits 1.
+  rounds. A round with a failed scene exits 1. With no `fleet.json`, it runs on the machine it is started on,
+  as many at once as its cores and memory allow (Bedrock one at a time on a server `BEDROCK_TEST_HOST` names), so
+  a single computer runs the suites too.
 - A machine in `fleet.json` can cap its runs at once over both editions and every round (`maxRuns`), so it can
   have slots for both and run whatever is waiting without being overloaded; `--scene-cap=` caps the scenes on
   each machine, for timed scenes a crowded machine can fail.

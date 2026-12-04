@@ -8,9 +8,10 @@
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
 //   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
 //
-// --suite= runs whole suites, as java_all.js and bedrock_all.js do on one machine, but spread over the fleet:
-// every script of each suite named (tests/live/live_suites.js) is a scene job of its own, once with each view
-// in --views= (both if left out). The round exits 1 if any scene failed.
+// --suite= runs whole suites, spread over the fleet: every script of each suite named
+// (tests/live/live_suites.js) is a scene job of its own, once with each view in --views= (both if left out).
+// The round exits 1 if any scene failed. A release runs both suites both ways:
+//   node tests/live/fleet.js --suite=java,bedrock
 //
 // --maps draws the round's pictures when it ends (tests/live/route_map.js, which says what each is), in
 // server_data/route-maps/<name>/; with kinds after it, only those. Off by default: a round is measured the
@@ -38,10 +39,11 @@
 // or its typical length (live_suites.js) before it has any.
 //
 // The machines are in a JSON file kept out of the repository (fleet.json is in .gitignore), since it names
-// them; tests/live/fleet.example.json shows the shape. Each machine is reached over ssh, or is this one
+// them; tests/live/fleet.example.json shows the shape. With none, the fleet is the machine fleet.js is started on,
+// alone, sized from its cores and memory (soloFleet below). Each machine is reached over ssh, or is this one
 // ("local": true), and has a checkout for each edition it runs. Before the runs, this checkout's `src/`,
 // `tests/`, `main.js` and `settings.js` are copied (rsync) into a folder of the round's own in each of them,
-// server_data/fleet-code/<name>/, so every machine runs the code as it is here, uncommitted changes and all.
+// server_data/fleet-code/<name>/<edition>/, so every machine runs the code as it is here, uncommitted changes and all.
 // The runs start in that folder, so a script that starts the bot with `node main.js` starts the round's code
 // too; the folder links to the checkout's server_data/ (the jar cache, the worlds, the logs) and other
 // top-level folders (profiles/, bots/).
@@ -82,7 +84,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import os, { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
@@ -96,7 +98,26 @@ const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).repla
 const passOn = ['kit', 'view'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
 if (flag('night')) passOn.push('--night');
 const only = option('only', null)?.split(',');
-const config = JSON.parse(readFileSync(path.resolve(option('machines', 'fleet.json')), 'utf8'));
+const fleetFile = path.resolve(option('machines', 'fleet.json'));
+if (option('machines', null) && !existsSync(fleetFile)) throw new Error(`No fleet file at ${fleetFile}`);
+const config = existsSync(fleetFile) ? JSON.parse(readFileSync(fleetFile, 'utf8')) : { machines: [soloFleet()] };
+/**
+ * With no fleet file, the fleet is the machine running fleet.js, alone: someone with a single computer, or
+ * away from the rest of their machines, still runs a whole suite, on the computer they have. It runs from the
+ * checkout fleet.js was started in, with the Node running it. Its size is a guess from its cores and memory: a
+ * run (a server and a bot) keeps about two cores and two gigabytes busy, and a few gigabytes stay for the rest
+ * of the machine. Java takes MC_TEST_JAVA and MC_TEST_SERVER_JAR from the environment. Bedrock is run when
+ * Docker answers on that machine (each run starts its own server in it), or on the one test server
+ * BEDROCK_TEST_HOST names, one run at a time, since runs on one server would meet each other's builds.
+ */
+function soloFleet() {
+    const cores = os.availableParallelism(), gigabytes = os.totalmem() / 2 ** 30;
+    const maxRuns = Math.max(1, Math.min(Math.floor(cores / 2), Math.floor((gigabytes - 4) / 2)));
+    const machine = { name: 'local', local: true, path: path.dirname(process.execPath), maxRuns, java: { slots: maxRuns, dir: process.cwd() } };
+    if (process.env.BEDROCK_TEST_HOST) machine.bedrock = { slots: 1, dir: process.cwd() };
+    else if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0) machine.bedrock = { slots: maxRuns, dir: process.cwd() };
+    return machine;
+}
 const machines = config.machines.filter(machine => !only || only.includes(machine.name));
 if (!machines.length) throw new Error('No machines: check --machines= and --only=');
 
@@ -107,7 +128,7 @@ const mapKinds = flag('maps') ? '' : option('maps', null);
 const drawMaps = files => {
     // The pictures number the machines by their place in this fleet file, unless --machine-names asks for names.
     const args = ['tests/live/route_map.js', ...files, ...(mapKinds ? [`--kinds=${mapKinds}`] : []),
-        `--machines=${path.resolve(option('machines', 'fleet.json'))}`, ...(flag('machine-names') ? ['--machine-names'] : [])];
+        `--machines=${fleetFile}`, ...(flag('machine-names') ? ['--machine-names'] : [])];
     // Land a route leaves is made with a server here: this machine's Java and server jar, as fleet.json gives them.
     const here = config.machines.find(machine => machine.local)?.env ?? {};
     const done = spawnSync(process.execPath, args, { stdio: 'inherit', env: { ...here, ...process.env } });
@@ -230,8 +251,9 @@ function onMachine(machine, script, limitMs = 0) {
     });
 }
 
-// Where a round's copy of the code goes, in each checkout.
-const CODE = `server_data/fleet-code/${name}`;
+// Where a round's copy of the code goes, in each checkout: a folder for each edition, since one checkout can
+// serve both (the machine running fleet.js, alone, with no fleet file), and each edition's copy links to its own libraries.
+const codeOf = edition => `server_data/fleet-code/${name}/${edition}`;
 const flagged = flag('no-sync');
 
 /** The package files and patches in a folder, or at a Git ref, by their path in a checkout. */
@@ -278,6 +300,7 @@ for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
  */
 async function sync(machine, dir, edition) {
     const set = libraries[edition];
+    const CODE = codeOf(edition);
     const LIBS = `server_data/fleet-libs/${set.name}`;
     // The folder, emptied of an earlier round of the same name; copies more than two days old go.
     const prepare = await onMachine(machine, [
@@ -432,7 +455,7 @@ async function runScene(job, slot) {
     const file = `tests/live/${job.scene}.js`;
     const script = [
         'set -u',
-        `cd ${quote(flagged ? side.dir : `${side.dir}/${CODE}`)}`,
+        `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
         `export MC_TEST_VIEW=${quote(job.view)}`,
@@ -476,7 +499,7 @@ async function run(job, slot) {
     const args = [`--contender=${contender}`, `--routes=${job.route}`, '--runs=1', ...portArgs, ...passOn, `--out=server_data/fleet-logs/${tag}.json`];
     const script = [
         'set -u',
-        `cd ${quote(flagged ? side.dir : `${side.dir}/${CODE}`)}`,
+        `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
         'mkdir -p server_data/fleet-logs',
@@ -529,14 +552,14 @@ if (flag('dry-run')) {
 if (!flagged) {
     for (const [edition, set] of Object.entries(libraries)) say(`${edition} libraries ${set.name}, from ${set.source}${set.pins.length ? `: ${set.pins.join(', ')}` : ''}`);
     const used = new Map();
-    for (const slot of slots.filter(slot => libraries[slot.edition])) used.set(`${slot.machine.name}\n${slot.side.dir}`, [slot.machine, slot.side.dir, slot.edition]);
+    for (const slot of slots.filter(slot => libraries[slot.edition])) used.set(`${slot.machine.name}\n${slot.side.dir}\n${slot.edition}`, [slot.machine, slot.side.dir, slot.edition]);
     const results = await Promise.all([...used.values()].map(async ([machine, dir, edition]) => [machine.name, dir, await sync(machine, dir, edition)]));
     for (const [machineName, dir, result] of results) {
         if (result.code !== 0) throw new Error(`Copying the code and libraries to ${machineName}:${dir} failed: ${result.out.trim()}`);
         if (result.out.includes('installing')) say(`Installed new libraries in ${machineName}:${dir}`);
     }
     for (const set of Object.values(libraries)) rmSync(set.folder, { recursive: true, force: true });
-    say(`Code copied to ${CODE} in ${results.length} checkouts`);
+    say(`Code copied to server_data/fleet-code/${name}/ in ${results.length} checkouts`);
 }
 
 // Hand out the runs. A slot takes the next run of its edition; a machine starts no two runs within its stagger.
@@ -614,7 +637,7 @@ await Promise.all(slots.map(work));
 printTable(results);
 console.log(`\nAll trips: ${out}`);
 if (mapKinds !== null && results.some(trip => trip.kind !== 'scene')) drawMaps([out]);
-// A round with a failed scene exits 1, as java_all.js and bedrock_all.js do; routes are measured, not passed.
+// A round with a failed scene exits 1; routes are measured, not passed.
 process.exit(results.some(trip => trip.kind === 'scene' && !trip.passed) ? 1 : 0);
 
 // The table: each edition's routes, there and back, then what went wrong.
