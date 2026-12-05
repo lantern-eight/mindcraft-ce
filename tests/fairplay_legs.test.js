@@ -2900,6 +2900,37 @@ test('from the floor of a frozen pond the route goes up through the ice, not out
         `only the ice is broken on the way out, not the basin: ${dug.join(' ')}`);
 });
 
+test('a swimmer under water is offered no step up onto a block placed beside it; one wading is', () => {
+    // A pond under ice. From its floor the pathfinder offers a jump up onto a block placed in the next column,
+    // at the price of a stroke upward.
+    const G = 1;
+    const pond = w => {
+        w.fill('stone', [10, G, -4], [18, G + 5, 4]);
+        w.fill('water', [11, G + 1, -3], [17, G + 4, 3]);
+        w.fill('ice', [11, G + 5, -3], [17, G + 5, 3]);
+    };
+    const kit = bot => [['stone_pickaxe', 1], ['cobblestone', 64]].map(([name, count]) => ({ type: bot.registry.itemsByName[name].id, name, count }));
+    const stepsUpPlaced = (bot, legs, node) => {
+        legs.planning = true;
+        try {
+            return new pf.Movements(bot).getNeighbors({ ...node, remainingBlocks: 64 })
+                .filter(move => move.y > node.y && move.toPlace?.length).map(move => `${move.x},${move.y},${move.z}`);
+        } finally { legs.planning = false; }
+    };
+    const deep = setup(pond, { position: [14.5, G + 1, 0.5] });
+    deep.bot.inventory.items = () => kit(deep.bot);
+    deep.lookAround();
+    assert.deepEqual(stepsUpPlaced(deep.bot, deep.legs, { x: 14, y: G + 1, z: 0 }), [], 'none from the pond floor');
+    // Water one block deep, with the head in the air: the bot stands on the bottom, and builds a step as on land.
+    const shallow = setup(w => {
+        w.fill('stone', [10, G, -4], [18, G + 1, 4]);
+        w.fill('water', [11, G + 1, -3], [17, G + 1, 3]);
+    }, { position: [14.5, G + 1, 0.5] });
+    shallow.bot.inventory.items = () => kit(shallow.bot);
+    shallow.lookAround();
+    assert.ok(stepsUpPlaced(shallow.bot, shallow.legs, { x: 14, y: G + 1, z: 0 }).length > 0, 'some from water it wades in');
+});
+
 test('digging a block near water the bot knows of costs more, out of the water', () => {
     // A pond in a stone basin, full to the brim, its wall three blocks thick, and the bot on the wall. A step that
     // digs into the wall near the water may let the pond out onto the bot. A bot that had climbed out of a frozen

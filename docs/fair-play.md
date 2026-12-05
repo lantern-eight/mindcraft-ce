@@ -282,6 +282,10 @@ assume I can walk there, and look when I get to it."
   twenty-five times. A tunnel dug out of that water fills with it as it is dug, level and down, as far as water
   runs (seven blocks), so its next blocks are priced as dug under water too. From the floor of a frozen pond
   the way out is up through the ice, not through the pond's wall.
+- **A swimmer builds no step.** With water over its head the bot has no footing to jump from: it rises
+  through the water, and a block set down beside it there is no stair. The pathfinder offers that jump at the
+  price of a stroke upward, so a route under water gets no step up onto a block it would place. A bot wading,
+  with its head in the air, stands on the bottom and builds a step as on land.
 - **A step beside lava costs more,** about ten blocks of walking: lava the bot has seen in the cells round a
   step, level with its feet or with the ground under them. The pathfinder keeps out of lava but walks right
   along its edge, and a bot is carried on as a player is: it slides on ice, it is knocked aside, it lets go

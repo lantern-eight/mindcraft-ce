@@ -1008,6 +1008,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return neighbors.filter(move => {
             if (stuckSteps.size && wasStuckOn(node, move)) return false;
             if (move.toPlace?.length && !placeable(movements, ownCell, move)) return false;
+            // No step up onto a block set down in the water a swimmer is under. With water over its head the bot
+            // has no footing to jump from: it rises through the water, and a block placed beside it there is no
+            // stair. The pathfinder prices that jump like a step on dry ground, the same as a stroke upward.
+            if (move.y > node.y && move.toPlace?.length && isWater(movements.getBlock(node, 0, 0, 0))
+                && isWater(movements.getBlock(node, 0, 1, 0))) return false;
             if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
             if (node.y - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;

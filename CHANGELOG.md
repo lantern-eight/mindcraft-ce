@@ -193,6 +193,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   digs. Priced as dry, the tunnel cost a little less than breaking the ice overhead, and a bot that took it
   ran out of air in it. The blocks a tunnel digs level with the water or below it, as far as water runs, are
   now priced as dug under water too.
+- With fair play on, a bot under water no longer tries to climb out on a block it sets down beside itself. The
+  pathfinder offered that step at the same price as swimming up, and when it won the tie the bot stayed on the
+  bottom trying to place a block into the water until its air ran out. A swimmer's route now only swims up.
 - With fair play on, a bot digging under a lake plugs a second hole it opens beside one it has just plugged.
   Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
   with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on
