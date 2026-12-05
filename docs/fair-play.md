@@ -276,7 +276,9 @@ assume I can walk there, and look when I get to it."
   such a hole would. With no block to place, or nothing to put one against, the new route goes without the
   plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
   the water after: that is the same water, and nothing is done about it (a cell dug with running water known
-  beside it, or within three blocks of a hole just opened, level with the hole or lower). A lake's own still
+  beside it, or within three blocks of a hole just opened, level with the hole or lower). Once the bot has plugged the
+  hole, only water lower than it is still that hole's: water that comes in level with the plug is another
+  hole in the lake's bed, and is plugged too. A lake's own still
   water beside the cell is no such thing: dug into from the side, the lake is let in, and plugged. A bot that
   dug up into a frozen lake dug on along its own flooding tunnel, under the water, and drowned. Ice the bot
   breaks over water turns to water (on Bedrock Edition by way of air), and that is not water breaking in:

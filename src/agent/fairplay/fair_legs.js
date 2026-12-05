@@ -1651,11 +1651,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Water from one hole runs on: down into what the bot dug a moment before, and into what it digs beside the
     // water after. That is the same water, and one hole to plug. So water is no news in a cell dug with
     // running water the bot knew of beside it, or within BREACH_RUN blocks of a hole it has just seen open, level
-    // with that hole or lower. Still water beside the cell is the lake itself: dug into from the side, it is a
+    // with that hole or lower (lower only, once the bot has plugged it). Still water beside the cell is the lake itself: dug into from the side, it is a
     // hole like any other.
     const BREACH_RUN = 3;
     const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet }: when a route dug it, whether it was ice, and whether running water was known beside it
-    const breaches = new Map();     // "x,y,z" -> { at, x, y, z }: when water came in by it, and where
+    const breaches = new Map();     // "x,y,z" -> { at, x, y, z, shut }: when water came in by it, where, and whether the bot has plugged it
     let plug = null;                // { key, place, until }: the plug still to put in
     const cellKey = at => `${at.x},${at.y},${at.z}`;
     function watchBreach(before, now) {
@@ -1674,6 +1674,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (key !== plug?.key) return;
             // The plug is in: plan again, with the hole shut.
             plug = null;
+            const hole = breaches.get(key);
+            if (hole) hole.shut = true;
             lastReplan = { step: 0, from: 'plugged', to: key };
             replan(clock(), 'plugged');
             return;
@@ -1701,10 +1703,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return false;
     }
     // Did water break in a moment ago by a cell near this one, level with it or higher? Then it has run on to here.
+    // A hole the bot has plugged lets no more in: what it let in runs on down, to cells lower than the hole only.
     function runsOnFromHole(at) {
         for (const hole of breaches.values()) {
             if (clock() - hole.at > BREACH_SPOT_MS) continue;
-            if (hole.y >= at.y && Math.abs(hole.x - at.x) <= BREACH_RUN && Math.abs(hole.z - at.z) <= BREACH_RUN) return true;
+            if (hole.shut ? hole.y <= at.y : hole.y < at.y) continue;
+            if (Math.abs(hole.x - at.x) <= BREACH_RUN && Math.abs(hole.z - at.z) <= BREACH_RUN) return true;
         }
         return false;
     }

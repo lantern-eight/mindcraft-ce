@@ -1359,6 +1359,41 @@ test('water from one hole running on into what the bot has dug is the same water
     legs.stop();
 });
 
+test('water coming in beside a hole the bot has plugged is another hole', () => {
+    // Under a lake's bed, the bot opens a hole, plugs it, and a moment later digs the next block of the bed along.
+    // The first hole is shut and lets nothing more in: the water in the new cell is the lake's, by a new hole.
+    // What the first hole let in still runs down the bot's diggings under it, and that is no new hole.
+    const build = w => {
+        w.fill('dirt', [-8, 1, -8], [8, 12, 8]);
+        w.fill('water', [-8, 13, -8], [8, 14, 8]);
+        w.fill('air', [-1, 10, -1], [0, 11, 1]);
+    };
+    const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 10, 0.5] });
+    const dirtItem = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+    lookAround();
+    bot.pathfinder.setGoal(near(6, 12, 0, 0));
+    const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const at = (x, y, z) => new Vec3(x, y, z);
+    const dig = (x, y, z) => { world.set('air', x, y, z); bot.emit('blockUpdate', { type: dirt, position: at(x, y, z) }, { type: air, position: at(x, y, z) }); };
+    const flood = (x, y, z) => { world.set('water', x, y, z); bot.emit('blockUpdate', { type: air, position: at(x, y, z) }, { type: water, name: 'water', position: at(x, y, z) }); };
+    dig(1, 11, 0);
+    dig(1, 12, 0);
+    flood(1, 12, 0);
+    assert.equal(legs.replanWhy.breach, 1, 'the lake comes in by the bed: a hole');
+    world.set('dirt', 1, 12, 0);
+    bot.emit('blockUpdate', { type: water, position: at(1, 12, 0) }, { type: dirt, name: 'dirt', position: at(1, 12, 0) });
+    assert.equal(legs.replanWhy.plugged, 1, 'and is plugged');
+    // What it let in runs on down into the cell under it.
+    flood(1, 11, 0);
+    assert.equal(legs.replanWhy.breach, 1, 'the water under the plug is the same water');
+    // The next block of the bed, over the bot's head, level with the plug.
+    dig(0, 12, 0);
+    flood(0, 12, 0);
+    assert.equal(legs.replanWhy.breach, 2, 'water in by the bed beside the plug is a new hole');
+    legs.stop();
+});
+
 test('ice the bot breaks over water turning to water is not water breaking in', () => {
     // The bot swims under the ice of a pond and breaks the ice over its head to climb out. Broken ice over water
     // turns to water, and a server can say so in two steps: the cell goes to air, then to water. That is the
