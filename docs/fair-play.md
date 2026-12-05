@@ -247,6 +247,17 @@ assume I can walk there, and look when I get to it."
   where they dug straight down into its roof and fell to their death. Between stretches, the bot looks again
   for a way it remembers (with world memory on): crossing country after its trail broke, it may come within
   reach of the part that leads home.
+- **A walk across country that finds itself underground goes back out.** The inside of a cave the bot hasn't
+  seen is open ground for all it knows, so a stretch can lead into the mouth of a cave that lies toward the
+  goal. In there the bot is underground, the walk is planned to the goal itself, and a search for a goal
+  hundreds of blocks off ends at the cave wall nearest it: the bot stood there for the rest of the trip. A
+  player on the way to a place across the hills who walks into a cave turns round. The bot keeps a trail of
+  the spots where it stood in the open while stretching. When it is underground between stretches, or for
+  three seconds in the middle of one (which is stopped), it walks back to a spot on that trail sixteen blocks
+  out and ten clear of the way in, takes where it turned and the way in for a dead end for a while, and
+  stretches on from there. While it goes round them, world memory follows no remembered way into them
+  either: the trail the bot laid going in is the way it just gave up. It goes back twice from one way in. After that, or with no such spot within 48 blocks (a walk that began in a cave
+  has none), the walk is planned from where it is, as before.
 - **A pocket it goes round in for a minute, no nearer the goal, is a dead end for a while.** The search ends
   in the cell it got nearest a far goal, and that can be a pocket that leads nowhere, like a hollow under a
   mountain's face. When a minute goes by without the bot getting four blocks nearer than it was, the spot

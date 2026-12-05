@@ -17,6 +17,7 @@ import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
 import { planRoute, walkerBot } from './helpers/walker_bot.js';
 import { createPerception } from '../src/agent/fairplay/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
+import { wayPriceAt } from '../src/agent/memory/install.js';
 import { fairLegsOf, installFairLegs } from '../src/agent/fairplay/fair_legs.js';
 import { javaEdition } from '../src/agent/edition/java.js';
 import { openMemory } from '../src/agent/memory/store.js';
@@ -2848,3 +2849,18 @@ test('a step up onto ground never seen costs more than one up ground the bot has
     assert.ok(seen && unseen, `both steps up are listed: ${JSON.stringify({ seen, unseen })}`);
     assert.ok(unseen.cost >= seen.cost + 2, `up onto ground never seen costs more: ${JSON.stringify({ seen, unseen })}`);
 });
+
+test('a place the bot was told to go round is no place to follow a remembered way into, for as long as it goes round it', () => {
+    const { bot, legs, now } = setup();
+    assert.equal(wayPriceAt(bot, { x: 20.5, y: 1, z: 3.2 }), 0);
+    legs.shun(20.4, 1, 3.7);
+    assert.equal(legs.shunnedAt(20.5, 1, 3.2), true);
+    assert.equal(legs.shunnedAt(25.9, 4, -2.5), true, 'a few blocks round it too');
+    assert.equal(legs.shunnedAt(30, 1, 3), false, 'not farther off');
+    assert.ok(wayPriceAt(bot, { x: 22, y: 1, z: 3 }) > 1, 'a way that enters it costs more than one is followed for');
+    assert.equal(wayPriceAt(bot, { x: 40, y: 1, z: 3 }), 0);
+    now.advance(4 * 60_000);
+    assert.equal(legs.shunnedAt(20.5, 1, 3.2), false, 'once the legs no longer go round it');
+    assert.equal(wayPriceAt(bot, { x: 22, y: 1, z: 3 }), 0);
+});
+

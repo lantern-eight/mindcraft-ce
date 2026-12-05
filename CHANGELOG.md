@@ -65,6 +65,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   costs its route about forty blocks of walking on top, since the bot can't jump back up it, cut steps or
   build. Nothing to get out with is no tool that digs rock, and fewer blocks to build with than four or than
   the drop is deep. With a pickaxe or blocks in the bag a drop costs what it always did.
+- With fair play on, a bot crossing country that walks into a cave turns round. A stretch of a long walk can
+  lead into the mouth of a cave that lies toward the goal, since the inside it hasn't seen is open ground for
+  all it knows. Once underground the walk was planned to the far goal itself and ended at the cave wall
+  nearest it, where the bot stood for the rest of the trip: on high ground in the second land, both editions
+  did. It now walks back to a spot it stood on in the open, sixteen blocks out, goes round the way in for a
+  while, and carries on a stretch at a time. World memory follows no remembered way into a place the bot is
+  going round like this: the trail it laid going in led it straight back. A walk that began in a cave is
+  planned as before.
 
 ### Fixed
 

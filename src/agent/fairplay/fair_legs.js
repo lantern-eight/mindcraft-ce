@@ -2298,6 +2298,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         planning: false,
         /** The places taken for dead ends now, for a stalled trip's record. */
         deadEnds: () => (inDeadEnd(NaN, NaN, NaN), deadEnds.map(end => [end.x, end.y, end.z])),
+        /** Takes a spot for a dead end from now on, as one the bot went round and round in: routes go round it for a while. */
+        shun(x, y, z) {
+            if (deadEnds.length >= 16) deadEnds.shift();
+            deadEnds.push({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), until: clock() + DEAD_END_FOR, shunned: true });
+        },
+        /** Whether a spot is in a place the bot was told to go round (shun) and still does: a way it remembers into one is not one to follow. */
+        shunnedAt(x, y, z) {
+            const t = clock(), near = (a, b) => Math.abs(Math.floor(a) - b) <= DEAD_END_RADIUS;
+            return deadEnds.some(end => end.shunned && end.until >= t && near(x, end.x) && near(y, end.y) && near(z, end.z));
+        },
         /** What a drop's landing is taken for, for a trip's record: whether its floor was seen, and each thing that makes it a hole. */
         landing(x, y, z) {
             freshen();

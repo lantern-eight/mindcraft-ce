@@ -5,6 +5,7 @@
 // is in view, and those are perception's, so for now it is started from the fair-play installer, which
 // already makes a perception service at every spawn. Each server, world and dimension gets its own
 // memory: a spawn in a new dimension closes one and opens another.
+import { fairLegsOf } from '../fairplay/fair_legs.js';
 import { createPerception } from '../fairplay/perception.js';
 import { protectorOf } from '../neighbor/enforce.js';
 import { setTravelGuide } from '../library/travel_guide.js';
@@ -13,6 +14,22 @@ import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
 import { createRecorder } from './recorder.js';
 import { openMemory } from './store.js';
+
+// What a spot in a place the bot's legs turned back from costs a remembered way: enough that no way is followed
+// into one.
+const SHUNNED_PRICE = 20;
+
+/**
+ * What a spot costs a way the bot remembers: what its routes pay to enter the place (a danger zone), and more
+ * in a place its legs turned back from and go round for now. The trail the bot laid going into such a place is
+ * the way it just gave up.
+ * @param {object} bot
+ * @param {{x: number, y: number, z: number}} point
+ */
+export function wayPriceAt(bot, point) {
+    return placeCostAt(bot, point.x, point.y, point.z)
+        + (fairLegsOf(bot)?.shunnedAt?.(point.x, point.y, point.z) ? SHUNNED_PRICE : 0);
+}
 
 // One navigator per bot, for the world it is in now. Travel has a single hook for every bot in the
 // process, so the guide installed there looks the bot's own navigator up here.
@@ -59,9 +76,9 @@ export function attachWorldMemory({ bot, policy, scope, baseDir, perceptionOptio
     // Travel follows the trail from here on. A bot without the pathfinder (a test stub) simply has none.
     // A remembered block stands in the way when it is solid and is not a door or gate, which opens.
     const blocksWay = name => bot.registry.blocksByName[name]?.boundingBox === 'block' && moveKindOf(name) !== 'door';
-    // A way that leads deeper into a place the bot's routes pay to enter (a danger zone) is left to ordinary
-    // travel, which goes round it.
-    const priceAt = point => placeCostAt(bot, point.x, point.y, point.z);
+    // A way that leads deeper into a place the bot's routes pay to enter (a danger zone), or into one its legs
+    // turned back from, is left to ordinary travel, which goes round it.
+    const priceAt = point => wayPriceAt(bot, point);
     // Whether a remembered block is someone's is good-neighbor rules' question, asked of the bot's protector
     // when the rule is on. With it off, no blocker is anyone's and blocked ways are handled as before.
     const isDoor = name => moveKindOf(name) === 'door';
