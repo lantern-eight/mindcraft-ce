@@ -28,6 +28,10 @@ const waitUntil = async (check, timeoutMs) => {
 export const CONTENDERS = ['stock', 'ours', 'theirs', 'together'];
 export const BOT_NAMES = { stock: 'H2HStock', ours: 'H2HOurs', theirs: 'H2HTheirs', together: 'H2HTogether' };
 export const ARRIVED = 5; // blocks, across: the target's "you are there", as Cartography for Mindcraft's results count it
+// How far over a route's ground the bot may be set at a start that this edition's land fills, in blocks.
+const START_LIFT = 3;
+// A layer of snow lying on the ground, by either edition's name: a player stands in its block.
+const SNOW_LAYER = /^snow(_layer)?$/;
 
 function ring(x, z, radius, count) {
     return Array.from({ length: count }, (_, i) => [Math.round(x + radius * Math.cos(2 * Math.PI * i / count)), Math.round(z + radius * Math.sin(2 * Math.PI * i / count))]);
@@ -37,7 +41,7 @@ function ring(x, z, radius, count) {
  * The routes, in the land seed 8091 makes: on Java 26.3, and nearly the same on Bedrock 1.26.60 (its heights at
  * every route end are within a block of Java's, snow and leaves aside). The first six are the kinds Cartography for
  * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
- * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it. A tour is a set
+ * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it, or in the lowest open place over that where an edition's ground stands higher. A tour is a set
  * of places the bot is taken to first, to see the land round the route. `give` is what the bot is handed for
  * the route, on top of the run's kit; `minutes` is how long a trip each way may take; `editions`, where given,
  * are the only ones whose land the route fits.
@@ -51,9 +55,10 @@ export const ROUTES = [
     { name: 'mountain-seen', label: 'The same mountain, seen first', from: [-992, 63, -816], to: [-992, 62, 184], tour: ring(-992, -205, 170, 8) },
     // A second mountain, held out: every fix to the pathing was made watching the one above, so this one tells
     // whether they hold for mountains in general. The seed's frozen peaks, about 1850 blocks west of spawn and
-    // 1000 north, rise from y 66 to about 141 and down to 75, with packed ice near the top, a pond on the far
-    // side and hills to the end. Outside the kept land, so the server makes it as the bot goes.
-    { name: 'peaks', label: 'Frozen peaks, never seen, 992 blocks', from: [-1856, 66, 784], to: [-1856, 86, 1776] },
+    // 1000 north, rise from y 69 to about 141 and down to 75, with packed ice near the top, a pond on the far
+    // side and hills to the end. Each edition stands ice spikes about the foot of them in its own places; the
+    // start is ground that is clear of them on both. Outside the kept land, so the server makes it as the bot goes.
+    { name: 'peaks', label: 'Frozen peaks, never seen, 983 blocks', from: [-1856, 69, 793], to: [-1856, 86, 1776] },
     // This land's best ravine is a deep hole about 30 blocks across, in flat ground.
     { name: 'ravine', label: 'A deep hole on the line, 200 blocks', from: [-48, 74, 48], to: [152, 63, 48] },
     // Through the trees, for leaves overhead and trunks in the way: an oak and birch forest, under trees for
@@ -212,20 +217,41 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     // The trip must start at the start. On Bedrock the move from the last stop of a tour didn't always take (the
     // first trip after a reset, twice running), and the trip then set off from that stop, 500 blocks nearer, and
     // measured that instead. So the move is checked, and made again if the bot isn't there.
+    // Where the bot's feet go: one above the route's ground, or higher where this edition's land stands higher.
+    let standY = y + 1;
     const atStart = () => bot.entity && Math.hypot(bot.entity.position.x - (x + 0.5), bot.entity.position.z - (z + 0.5)) < 4
-        && Math.abs(bot.entity.position.y - (y + 1)) < 4;
-    for (let tries = 0; tries < 3 && !atStart(); tries++) {
-        await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
-        await delay(3000);
-    }
+        && Math.abs(bot.entity.position.y - standY) < 4;
+    const moveToStart = async () => { await cmd(`tp ${name} ${x + 0.5} ${standY} ${z + 0.5}`); await delay(3000); };
+    for (let tries = 0; tries < 3 && !atStart(); tries++) await moveToStart();
     if (!atStart()) throw new Error(`the bot could not be moved to the start; it is at ${bot.entity?.position}`);
     // What walks the bot while it is set down: the goals it is given, by kind and place, for the message below.
     const walkedBy = [];
     const onGoal = goal => { if (goal && walkedBy.length < 8) walkedBy.push(`${goal.constructor?.name ?? 'goal'}@${['x', 'y', 'z'].map(k => (Number.isFinite(goal[k]) ? Math.round(goal[k]) : '')).join(',')}`); };
     bot.on('goal_updated', onGoal);
     if (!await waitUntil(() => bot.entity && bot.blockAt(bot.entity.position.offset(0, -1, 0)) !== null, 60000)) throw new Error('the ground at the start never arrived');
-    await bot.waitForChunksToLoad?.();
+    // The library gives the land round the bot ten seconds to arrive; a busy machine's server can take longer.
+    for (let tries = 0; ; tries++) {
+        try { await bot.waitForChunksToLoad?.(); break; } catch (error) { if (tries >= 5) throw error; }
+    }
     await delay(1500);
+    // A route's ends are the ground's top on Java, and the other edition's land is not the same block for block:
+    // ice or snow can fill the place the bot is put in. It stands in the lowest open place in the start's column
+    // instead, up to three blocks higher; the harness may read the world to set a trip up.
+    const filled = dy => {
+        const block = bot.blockAt(new Vec3(x, y + 1 + dy, z));
+        return block?.boundingBox === 'block' && !SNOW_LAYER.test(block.name);
+    };
+    let lift = 0;
+    while (lift <= START_LIFT && (filled(lift) || filled(lift + 1))) lift++;
+    if (lift > START_LIFT) {
+        const column = Array.from({ length: START_LIFT + 3 }, (_, dy) => bot.blockAt(new Vec3(x, y + 1 + dy, z))?.name ?? 'unloaded');
+        throw new Error(`the start is not open on this edition's land; over its ground: ${column.join(' ')}`);
+    }
+    if (lift > 0) {
+        standY = y + 1 + lift;
+        console.log(JSON.stringify({ start: route.name, lifted: lift }));
+        await moveToStart();
+    }
     // Set down somewhere new, a player looks round before setting off. Every contender does, so the start
     // is the same for all; it matters only to those that know just what they saw.
     for (let quarter = 0; quarter < 4; quarter++) {
@@ -236,8 +262,7 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     // A mode may have walked the bot a few blocks off while it looked round: to pick up an item lying near the
     // start, say. It is moved back once (the item is picked up by then), and given a moment to land.
     if (!atStart() && bot.health > 0) {
-        await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
-        await delay(3000);
+        await moveToStart();
         await settled();
     }
     // Still there, and alive: a start inside rock (an end that isn't open on this edition's land) kills the bot,
