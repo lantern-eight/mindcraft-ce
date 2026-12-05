@@ -62,6 +62,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   was at that moment, while what it knew dated from a few steps back: a cell just past the edge then was
   inside it now, still not seen, and so taken for hidden rock. The edge is now measured from where the bot
   stood when it last took stock.
+- A route search looks at its cheapest step first. The pathfinder's list of steps to look at next skipped
+  its last entry when putting itself back in order, so a search often went on from a step that was not the
+  cheapest, and a route could come out dearer than the best one. This takes the fix the library has merged
+  but not released.
 - On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
   list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
   snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as
