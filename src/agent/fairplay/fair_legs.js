@@ -831,6 +831,26 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return block;
     }
 
+    // Which rule a cell the bot hasn't seen is filled in by, in the order believed tries them, for the record
+    // of a stalled trip: a route that comes and goes as the bot walks shows here which rule changed its mind.
+    function ruleAt(x, y, z) {
+        x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+        freshen();
+        if (seen(x, y, z)) return 'seen';
+        if (wasOpen(x, y, z)) return 'wasOpen';
+        const cover = coverOver(x, y, z);
+        if (cover && water && (isWater(cover) || javaName(cover) === 'ice')) return 'underWater';
+        if (cover && isEarth(cover)) return 'cover';
+        if (iceSheet(x, y, z)) return 'iceSheet';
+        if (openBeyond(x, y, z)) return 'beyond';
+        if (walledIn(x, y, z)) return 'walledIn';
+        if (shadowNoted(x, y, z)) return 'shadowNoted';
+        if (shadowOf(x, y, z)) return 'shadow';
+        if (deepRock()) return 'deepRock';
+        if (caveRock(x, y, z)) return 'caveRock';
+        return 'open';
+    }
+
     // The library's getBlock reads `this.bot.blockAt` and then works out, from its own lists, whether
     // the block can be walked through, stood on, climbed, and so on. It is run on a copy of the
     // Movements object whose `bot` answers from the believed world, so those rules stay the library's
@@ -2071,7 +2091,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 && t - lastForced < FAR_REPLAN_GAP_MS) return false;
             // What the cells round the step are now taken to be, from under the landing to over the head at the
             // start, so a record of a stalled trip says what made the step go (? never seen, ~ inferred).
-            const note = (x, y, z) => { const b = believed(x, y, z); return `${b?.name}${b?.unseen ? '?' : ''}${b?.inferred ? '~' : ''}`; };
+            const note = (x, y, z) => { const b = believed(x, y, z); return `${b?.name}${b?.unseen ? '?' : ''}${b?.inferred ? '~' : ''}${b?.unseen || b?.inferred ? ` ${ruleAt(x, y, z)}` : ''}`; };
             const at = cellOf(to);
             // And whether the library's own steps still have it: if they do, one of fair legs' rules took it away.
             let library = null;
@@ -2366,6 +2386,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             addUnseenDiagonals(movements, node, offered);
             const kept = new Set(withoutBlindDrops(movements, node, offered));
             return offered.map(move => [move.hash, Math.round(move.cost * 10) / 10, move.toBreak?.length ?? 0, move.toPlace?.length ?? 0, kept.has(move)]);
+        },
+        /** What the bot takes a cell for, and for one it hasn't seen, the rule that says so: for a trip's record. */
+        cellNote(x, y, z) {
+            const block = believed(x, y, z);
+            return `${block.name}${block.unseen ? '?' : ''}${block.inferred ? '~' : ''}${block.unseen || block.inferred ? ` ${ruleAt(x, y, z)}` : ''}`;
         },
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },

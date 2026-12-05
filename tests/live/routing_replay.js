@@ -264,13 +264,26 @@ if (beliefBox) {
     }
     setInterval(() => dumpBeliefs('now'), Number(option('belief-every', 30)) * 1000).unref?.();
 }
-let deadEndsSaid = '[]', replanWhySaid = '{}';
+let deadEndsSaid = '[]', replanWhySaid = '{}', watchSaid = '';
+const watched = [];
 const each = setInterval(() => {
     const ends = JSON.stringify(contest.handle?.legs?.deadEnds?.() ?? []);
     if (ends !== deadEndsSaid) { deadEndsSaid = ends; console.log(at(), 'dead ends now', ends); }
     // Why fair legs asked for new plans so far, whenever that has changed.
     const why = JSON.stringify(contest.handle?.legs?.replanWhy ?? {});
-    if (why !== replanWhySaid) { replanWhySaid = why; console.log(at(), 'plans asked for', why); }
+    if (why !== replanWhySaid) {
+        replanWhySaid = why;
+        console.log(at(), 'plans asked for', why);
+        // The cells of the last few steps found gone are watched from then on: what the bot takes them for
+        // from wherever it goes next.
+        const to = contest.handle?.legs?.replanWhy?.last?.to;
+        if (to && !watched.includes(to)) { watched.push(to); if (watched.length > 3) watched.shift(); }
+    }
+    const watch = watched.map(hash => {
+        const [x, y, z] = hash.split(',').map(Number);
+        return `${hash} feet ${contest.handle.legs.cellNote?.(x, y, z)} head ${contest.handle.legs.cellNote?.(x, y + 1, z)}`;
+    }).join(' | ');
+    if (watch !== watchSaid) { watchSaid = watch; console.log(at(), 'watched', watch); }
     const p = bot.entity.position, c = bot.controlState;
     if (outFile && tripStart !== null) fineTrack.push([Math.round((Date.now() - tripStart) / 1000), ...[p.x, p.y, p.z].map(v => Math.round(v * 10) / 10)]);
     console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',
