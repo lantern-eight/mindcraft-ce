@@ -98,6 +98,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
   with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on
   with its head under water until its air ran out.
+- A bot swimming up to a hole one block wide, such as the one it has just broken in a pond's ice, no longer
+  floats under the hole's edge until its air runs out. It now keeps swimming toward the middle of the hole
+  until it fits through, and climbs out over the edge of a hole that is already open (fixes to the pathfinder
+  library, offered to it; Bedrock Edition had them already).
 - A bot following a way it walked before no longer goes a long way round, or digs under a wall, to get back
   onto it. Where a remembered way is blocked, the bot tries an ordinary path to the next spots on it, and from
   off the way, to a spot that leads on, and any path there counted, however long: with a wall put up along a
