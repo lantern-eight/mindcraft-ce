@@ -82,10 +82,8 @@ export function composting({ world: w = world, skills: s = skills, blockAt = (bo
     };
 
     // A composter is hollow, and the bone meal pops out over it: fetching it can take the bot up onto the
-    // composter, where it drops inside. No walk leads out of there. The pathfinder takes a composter for a
-    // whole block, plans a level step off it, and the wall stops the bot at every try, so whatever it was asked
-    // to do next fails with the bot standing in the composter. A player in one jumps out; so does the bot,
-    // back toward where it stood to fill it.
+    // composter, where it drops inside. The pathfinder takes a composter for a whole block, so no walk it
+    // plans leads out. A player in one jumps out; so does the bot, back toward where it stood to fill it.
     const insideOf = (bot, pos) => {
         const p = bot.entity.position;
         return Math.floor(p.x) === pos.x && Math.floor(p.y) === pos.y && Math.floor(p.z) === pos.z;

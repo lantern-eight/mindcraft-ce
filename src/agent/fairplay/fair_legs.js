@@ -168,14 +168,10 @@ let libraryNeighbors = null;    // the library's own getNeighbors, kept for expl
 // notes where mobs stand (a route costs more through them). Each asks whether the bot it is planning for has fair legs, and is exactly the library's own
 // method when it has not.
 // The cell a search goes on from. A search that takes more than one tick hands over the best part of a route
-// it has so far, and the released pathfinder rewrites each step of that part into the exact spot to stand on:
-// the middle of the block, x and z half a block on, sometimes a block lower. (The pathfinder this fork pins
-// hands the walk copies and leaves the search's steps alone; this covers one that doesn't.) The last of those
-// steps is the cell the search goes on from at its next tick, and the rules here go by cells: half a block
-// off, a step to the west or north is a block and a half away, which is a jump across a gap, and a jump lands
-// only on ground the bot has seen. Weighed there, a search down a tunnel the bot has seen half of loses its
-// way on just where the unseen half begins, and settles for the long way back and a dig through a wall. A
-// step's `hash` keeps the cell the search chose, and that cell is what is weighed.
+// it has so far, and goes on from the last step of that part at its next tick. The released pathfinder
+// rewrites each step it hands over into the exact spot to stand on (the middle of the block, sometimes a
+// block lower); the one this fork pins hands over copies and leaves the search's steps alone. The rules here
+// go by cells, and a step's `hash` keeps the cell the search chose: that cell is what is weighed.
 function searchCell(node) {
     // A rewritten step is never left on whole numbers: the spot to stand on is the middle of a block.
     if (Number.isInteger(node.x) && Number.isInteger(node.z)) return node;
@@ -536,11 +532,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // The ground under such a tunnel and the rock round it stay what they were: their chain runs back to rock.
     //
     // The edge is measured from where the bot stood when the list of what it believes was begun, not from
-    // where it is now. A route search keeps its list while the bot walks on, up to PLAN_CACHE_REACH blocks, and
-    // what the list has as not seen was not seen from there. Measured from the bot, a cell past the edge when
-    // the list was begun is inside it a few steps later, and still not seen in the list: hidden rock, then. A
-    // search that comes to the far part of a tunnel at that moment finds it closed, and the way it settles for
-    // goes back and digs through a wall.
+    // where it is now: a route search keeps its list while the bot walks on, up to PLAN_CACHE_REACH blocks, and
+    // what the list has as not seen was not seen from there.
     const BEYOND_DEPTH = sightRange;
     function openBeyond(x, y, z) {
         const eye = view.eye;
@@ -593,10 +586,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (block && isEarth(block)) return (view.rockAround = block);
         }
         // In something built down there (a dungeon's cobblestone room, a mineshaft's planks) it touches none: the
-        // rock is then the nearest natural ground it has seen, out through a gap in the wall. Otherwise a bot
-        // crossing a dungeon's floor in a cave would take itself for being on the surface, and walk on across
-        // country, a stretch at a time at whatever height: a level tunnel through the rock instead of a way up.
-        // With no natural ground seen near at all, it can't say what is round the room.
+        // rock is then the nearest natural ground it has seen, out through a gap in the wall. With no natural
+        // ground seen near at all, it can't say what is round the room.
         for (let reach = 2; reach <= ROCK_REACH; reach++) {
             for (let dy = -reach; dy <= reach; dy++)
                 for (let dx = -reach; dx <= reach; dx++)
@@ -616,10 +607,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // DAYLIGHT_REACH blocks each way, at head height and a few blocks up, seen and open (air, water: something light
     // passes). The edition knows the sky light of each cell (Java's server sends it, Bedrock's is worked out from
     // the blocks, as the game does), so it is any of them with sky light at all, as a player sees the light fall in.
-    // Going by the roofs the bot had seen instead, up to ROOF_REACH, a bot on the floor of a tall cavern, its roof
-    // out of sight, took itself for standing in daylight, and the rock it hadn't seen for open ground. Only where
-    // the edition has no light to give is it any of them with no roof seen over it; leaves, glass and ice aren't a
-    // roof (LETS_DAYLIGHT). The bot's own cell
+    // Only where the edition has no light to give is it any of them with no roof seen over it; leaves, glass and
+    // ice aren't a roof (LETS_DAYLIGHT). The bot's own cell
     // is one of them, so with nothing else seen it comes to what is over its head. A wide overhang has a roof over
     // every open cell a few blocks round, so the look reaches twelve blocks: a player under one sees the daylight
     // at its rim. Java's light can read no daylight for some cells of open ground (isDark says more), but among
@@ -643,10 +632,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return false;
     }
     // Blocks the daylight comes through, which are no roof to the light: leaves, glass, and the clear ice a pond
-    // freezes over with. A player in a frozen pond sees the daylight through the ice. Taken for a roof, the ice
-    // over a bot in the water put it underground where there was no light to judge by, and every cell it
-    // hadn't seen past the pond, the open bank above the ice included, was taken for rock: each way out dug
-    // through it, and the bot dug out through the pond's wall instead, and drowned.
+    // freezes over with. A player in a frozen pond sees the daylight through the ice.
     const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$/;
     function roofOver(x, y, z) {
         freshen(); // the roofs kept are numbered as the believed list is
@@ -1029,9 +1015,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (light && light.sky < 15 && !roofOver(x, y + 1, z) && deepRock() === null) light = { block: light.block, sky: 15 };
         // With no light to read, the sky's is judged from what was seen: a roof the bot saw over the cell keeps
         // the sky out, as the rock round it does underground. The roof is looked for in what the bot saw, not in
-        // all it believes: working out a belief for each of the cells over every step a search weighed made a
-        // route search six times slower, and at the foot of a mountain a search that didn't finish in time left
-        // the bot in a hollow under its face for minutes.
+        // all it believes: a belief for each of the cells over every step a search weighs costs too much to
+        // work out.
         if (!light) light = { block: null, sky: roofOver(x, y + 1, z) || deepRock() !== null ? 0 : 15 };
         // And with no lamp light to read (Bedrock's server sends none), a lamp the bot has seen near enough
         // lights the cell: a lamp's light falls by one a block.
@@ -1634,9 +1619,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const PLUG_REACH = 4.5;
     const BREACH_NEAR = 3;          // the ground this many blocks round a breach is taken to have the water over it too
     // Water from one hole runs on: down into what the bot dug a moment before, and into what it digs beside the
-    // water after. That is the same water, and one hole to plug. Counted once for every cell the water runs
-    // into, one hole under a lake would be dozens, each planning the route again and putting a block into water
-    // running past, while the bot stands in its flooding staircase. So water is no news in a cell dug with
+    // water after. That is the same water, and one hole to plug. So water is no news in a cell dug with
     // running water the bot knew of beside it, or within BREACH_RUN blocks of a hole it has just seen open, level
     // with that hole or lower. Still water beside the cell is the lake itself: dug into from the side, it is a
     // hole like any other.
@@ -1651,8 +1634,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const key = cellKey(at);
         if (airTypes.has(now.type)) {
             // A block gone within reach while the bot is walking somewhere is its own dig. Not judged by a route
-            // in hand: the pathfinder hears of the block first, and while its search is still running it drops
-            // the route for every block dug, so on a long climb there is none by now.
+            // in hand: while its search is still running, the pathfinder drops the route for every block dug.
             if (!bot.pathfinder?.goal || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
             if (recentDigs.size >= 32) recentDigs.delete(recentDigs.keys().next().value);
             recentDigs.set(key, { at: clock(), ice: /^(frosted_)?ice$/.test(javaName(before)), wet: runningWaterKnownBeside(at) });
