@@ -142,6 +142,11 @@ const FAR_REPLAN_GAP_MS = 3000;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
+// A block set down costs this much on top of the pathfinder's price, which is one block's walk. Setting one
+// down takes a second or two: the bot stops, sneaks back to the edge or jumps, turns to the face and places.
+// The pathfinder prices a dig at three for each second it takes, and this is a placement at the same rate, so a
+// route builds only where building saves that much walking, and a bot keeps its blocks for where it needs them.
+const PLACE_PRICE = 5;
 // Hostile mobs spawn where no lamp lights the block and the sky's light, after night has dimmed it, is below 8.
 const SPAWN_SKY_LIGHT = 8;
 // How high a roof can be and still keep the sky's light off a cell, in the judging from what was seen.
@@ -1509,6 +1514,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
+            if (move.toPlace?.length) move.cost += PLACE_PRICE * move.toPlace.length;
             if (node.y - move.y >= 2) {
                 if (move.x !== node.x || move.z !== node.z) move.cost += DROP_PRICE;
                 // A hole is a hole whichever way the bot goes down into it: off an edge, or straight down

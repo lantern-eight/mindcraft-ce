@@ -254,6 +254,29 @@ test('a jump across a gap lands only on ground the bot has seen, however far ahe
     assert.deepEqual(legs.withoutBlindDrops(overShaft, node, [move(23, 1, 0)]), [], 'no jump over a deep shaft');
 });
 
+test('a block set down costs the time it takes: a bot with blocks walks round a wall it could build over', () => {
+    // A wall two blocks high and eleven long across the way, on open stone, and a bot carrying cobblestone. Over
+    // the wall is one block set down and three jumps; round its end is six blocks more of walking. The
+    // pathfinder prices the block at one block's walk, and takes the way over.
+    const { bot, legs, lookAround, standAt } = setup(w => w.fill('stone', [4, 1, -5], [4, 2, 5]));
+    bot.inventory.items = () => [{ type: bot.registry.itemsByName.cobblestone.id, name: 'cobblestone', count: 32 }];
+    // The ground past the wall, seen from beside its end, and the bot back before the middle of it.
+    standAt(4.5, 1, 9.5);
+    lookAround();
+    standAt(0.5, 1, 0.5);
+    lookAround();
+    const route = planRoute(bot, new pf.Movements(bot), near(8, 1, 0, 0));
+    assert.equal(route.status, 'success');
+    const placed = route.path.reduce((sum, step) => sum + (step.toPlace?.length ?? 0), 0);
+    assert.equal(placed, 0, `it walks round, setting down nothing: ${route.cells.join(' ')}`);
+    // The price itself: each block a step sets down adds the same.
+    const move = toPlace => ({ x: 1, y: 1, z: 0, cost: 1, toBreak: [], toPlace });
+    const plain = move([]), one = move([{ x: 1, y: 0, z: 0 }]), two = move([{ x: 1, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }]);
+    legs.priceSteps(new pf.Movements(bot), { x: 0, y: 1, z: 0 }, [plain, one, two]);
+    assert.ok(one.cost - plain.cost >= 4, `a block set down costs several blocks' walk (${one.cost} against ${plain.cost})`);
+    assert.equal(two.cost - one.cost, one.cost - plain.cost, 'and each block the same');
+});
+
 test('a waterfall is swum into only with ground seen close under it', () => {
     // Falling water carries a swimmer down with it, off whatever ledge it falls from. Routes swam down the falls
     // in a shaft and went over. The filter is asked straight about a step into falling water far from the bot,

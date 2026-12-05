@@ -80,6 +80,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   while, and carries on a stretch at a time. World memory follows no remembered way into a place the bot is
   going round like this, nor one that ends in it: the trail it laid going in led it straight back, from the
   mouth of the cave as from outside it. A walk that began in a cave is planned as before.
+- With fair play on, a block set down on a route costs the time it takes: about five blocks of walking on top
+  of the pathfinder's one. A bot with blocks in its bag built a step or a bridge wherever one saved a few
+  steps, and came to the hard part of a trip with none left.
 
 ### Fixed
 

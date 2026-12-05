@@ -289,6 +289,10 @@ assume I can walk there, and look when I get to it."
   through the water, and a block set down beside it there is no stair. The pathfinder offers that jump at the
   price of a stroke upward, so a route under water gets no step up onto a block it would place. A bot wading,
   with its head in the air, stands on the bottom and builds a step as on land.
+- **A block set down costs the time it takes,** about five blocks of walking on top of the pathfinder's one.
+  The pathfinder prices a block it places like a block's walk, and placing one takes a second or two: the bot
+  stops, backs to the edge or jumps, turns and places. So a route builds only where building saves a real way
+  round, and a bot keeps its blocks for the gap or the ledge that needs them.
 - **A step beside lava costs more,** about ten blocks of walking: lava the bot has seen in the cells round a
   step, level with its feet or with the ground under them. The pathfinder keeps out of lava but walks right
   along its edge, and a bot is carried on as a player is: it slides on ice, it is knocked aside, it lets go
