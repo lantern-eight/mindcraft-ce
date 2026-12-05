@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of ordinary travel (goToGoal) and of fetching dropped items, against a real server (no model
 // calls, free to run).
-//   node tests/live/travel_scenarios.js [--port=55930]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/travel_scenarios.js [--edition=java|bedrock] [--port=55930]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The travel scene is a tunnel one block wide cut into solid stone, shaped like a U: east along z = 0, north along
 // x = ARM, then back west along z = ARM. Its two ends are ARM blocks apart through the stone and three times
@@ -21,13 +22,11 @@
 //
 // No world memory and no fair play here: this is the travel every command ends in, as Mindcraft-CE has it.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay } from './stage.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55930);
 const NAME = 'Walker';
@@ -47,17 +46,17 @@ const END = { x: 0, y: Y, z: ARM };   // the open end of the last arm: ARM block
 const inTunnel = (x, y, z) => (y === Y || y === Y + 1) && (
     (z === 0 && x >= 0 && x <= ARM) || (x === ARM && z >= 0 && z <= ARM) || (z === ARM && x >= 0 && x <= ARM));
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', fair_play: 'off', world_memory: false });
+    setSettings({ ...rootSettings, ...stage.settings, fair_play: 'off', world_memory: false });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name;
     const goal = spot => new pf.goals.GoalNear(spot.x, spot.y, spot.z, 1);
     const distanceTo = spot => bot.entity.position.distanceTo(new Vec3(spot.x + 0.5, spot.y, spot.z + 0.5));
@@ -151,6 +150,8 @@ try {
     const PX = 60, PZ = 60;
     const LIP = { x: PX + 4, y: Y, z: PZ };     // a lone block standing on the floor
     const pickupScene = async ({ pit }) => {
+        // Kept loaded while it is built: the bot is still at the tunnel, too far off for the console to build here.
+        await stage.keepLoaded(PX - 4, PZ - 4, PX + 8, PZ + 4);
         await cmd(`fill ${PX - 4} ${Y - 3} ${PZ - 4} ${PX + 8} ${Y - 1} ${PZ + 4} stone`);
         await cmd(`fill ${PX - 4} ${Y} ${PZ - 4} ${PX + 8} ${Y + 4} ${PZ + 4} air`);
         if (pit) await cmd(`setblock ${LIP.x} ${Y - 1} ${LIP.z} air`);
@@ -160,6 +161,7 @@ try {
         // Blocks the bot could place to climb, so "it placed nothing" means something.
         await cmd(`give ${NAME} dirt 16`);
         await placeAt({ x: PX, y: Y, z: PZ });
+        await stage.letGo();
     };
     // Every cell of the pickup scene that is not as built.
     const pickupChanged = ({ pit }) => {
@@ -174,18 +176,13 @@ try {
         return cells;
     };
     const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
-    // Drops one diamond at the spot and waits for it to land, the way a mined block's drop appears.
-    const dropDiamond = async (x, y, z) => {
-        await cmd(`summon item ${x} ${y} ${z} {Item:{id:"minecraft:diamond",count:1}}`);
-        await delay(1200);
-    };
 
     for (const pit of [false, true]) {
         const where = pit ? 'down in a pit one block deep' : 'on top of a lone block, one up';
         await step(`an item ${where} is fetched by walking, nothing dug or placed`, async () => {
             await pickupScene({ pit });
             assert.equal(count('diamond'), 0);
-            await dropDiamond(LIP.x + 0.5, pit ? Y - 1 : Y + 1, LIP.z + 0.5);
+            await stage.dropDiamond(LIP.x, pit ? Y - 1 : Y + 1, LIP.z);
             const item = Object.values(bot.entities).find(entity => entity.name === 'item');
             assert.ok(item, 'the item is there to fetch');
             const lying = item.position.clone();
@@ -216,6 +213,6 @@ try {
 } finally {
     bot?.quit?.();
     await delay(500);
-    await server.stop();
+    await stage.stop();
     process.exit(process.exitCode ?? 0);
 }
