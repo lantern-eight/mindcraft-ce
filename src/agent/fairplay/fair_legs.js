@@ -149,6 +149,9 @@ const ROOF_REACH = 24;
 // How near the bot a step must be for the ground it lands on to need seeing (blocks, flat): the next few
 // steps, about half a second at a sprint, so a check (a few a second) is sure to catch one before it is taken.
 const STEP_LOOK = 3;
+// And how far over that ground the bot's eyes must be for the bot to count as next to the step (blocks): a block
+// below it, standing, they are (0.62 over); hanging lower, on a ladder, the ground's top is over them or edge on.
+const EYES_OVER = 0.5;
 // How far down the bot glances at the ground ahead before it sets off (radians below level, about 35 degrees):
 // enough to bring the ground from a block in front of its feet to several blocks on into view.
 const GLANCE_PITCH = -0.6;
@@ -1060,8 +1063,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 const beside = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK && move.y < here.y;
                 return !beside || (!into.unseen && lookedAt(movements.getBlock(move, 0, -1, 0)));
             }
+            // Next to the bot means with its eyes over the ground the step lands on, too. From lower down, up a
+            // ladder under the lip of the ledge it leads to, the top of that ground is hidden by its own edge: the
+            // step is still ahead, and the bot sees its ground as it comes up over it.
             const near = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK
-                && Math.abs(move.y - here.y) <= 2 && !move.toBreak?.length && !move.toPlace?.length;
+                && Math.abs(move.y - here.y) <= 2 && here.y + (bot.entity.eyeHeight ?? 1.62) >= move.y + EYES_OVER
+                && !move.toBreak?.length && !move.toPlace?.length;
             // A jump across a gap (the library's parkour, up to four blocks) lands only on ground the bot has
             // seen, however far ahead: a player never jumps for ground they haven't looked at. Routes jumped
             // a shaft for open ground on its far side and fell in.

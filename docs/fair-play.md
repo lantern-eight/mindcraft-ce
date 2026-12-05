@@ -152,7 +152,9 @@ assume I can walk there, and look when I get to it."
   a step within three blocks of the bot must land on ground it has seen. Through a player's screen the
   ground beside and behind the bot is out of view, and a route that turned that way had the bot walk off
   the rim of a shaft at its own level, onto air it had never looked at. A step that digs its way or places
-  its own ground, and swimming, are left alone. A step off a rim refused this way has the bot look over it, and
+  its own ground, and swimming, are left alone. So is a step whose ground is still over the bot's eyes: up a
+  ladder, under the lip of the ledge it leads to, the top of that ground is hidden by its own edge, and the
+  bot sees it as it comes up over it. A step off a rim refused this way has the bot look over it, and
   when the foot of the drop stays out of sight past the rim, that stretch of rim is a drop with an unseen foot
   for a minute: no step into it under the rim, down off the rim or along under it, lands on ground the bot
   hasn't seen, near or far, and the route goes down some other way. A way down a few steps ahead onto ground

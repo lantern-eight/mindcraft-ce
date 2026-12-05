@@ -191,6 +191,24 @@ test('next to the bot, a step lands only on ground it has seen; further on, grou
     }
 });
 
+test('a step onto ground whose top is still over the bot\'s eyes is kept: up a ladder, the top of the tower is seen from the top', () => {
+    // A tower five blocks high. The bot hangs on its side, under the lip, facing it through a player's screen:
+    // the top of the tower is over its eyes, hidden by the tower's own edge.
+    const tower = w => { w.fill('stone', [4, 1, -1], [6, 5, 1]); };
+    const { bot, legs, lookAround, standAt } = setup(tower, { position: [3.5, 4.3, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    lookAround();
+    const top = legs.believed(5, 5, 0);
+    assert.ok(top.unseen || top.inferred, 'the top of the tower has not been looked at');
+    const movements = new pf.Movements(bot);
+    assert.deepEqual(movesFrom(movements, 4, 6, 0)['5,6,0'], { cost: 1, dig: 0, place: 0 }, 'the step along the top is still ahead, and kept');
+    // Up at the top with its back to the tower, its eyes are over that ground and it has not looked: no step.
+    bot.entity.yaw = Math.PI / 2;
+    standAt(3.5, 5.2, 0.5);
+    const still = legs.believed(5, 5, 0);
+    assert.ok(still.unseen || still.inferred, 'nor has it been looked at from up there');
+    assert.equal(movesFrom(new pf.Movements(bot), 4, 6, 0)['5,6,0'], undefined, 'next to the bot, with its eyes over the ground, the step needs ground it has seen');
+});
+
 test('a cell the pathfinder has moved to the spot to stand on is weighed as the cell the search chose', () => {
     // A search that takes more than one tick hands over the best part of a route so far, and the pathfinder
     // rewrites each step of it into the exact spot to stand on: the middle of the block, x and z half a block

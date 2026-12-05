@@ -83,6 +83,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot climbing a ladder steps off onto the top it leads to. Just under the lip that top is
+  hidden by its own edge, so the step onto it was refused as ground the bot had not looked at, and the route
+  dug its way on instead, through the block the ladder hung on: about one climb in seven. A step now counts as
+  next to the bot only once its eyes are over the ground it lands on.
 - Rock the bot took to lie behind a face no longer turns into open ground when it walks away. A tunnel seen to
   run on to the edge of sight is taken to go on past it, and that run was also started by open space the bot
   only remembered, however far past the edge: a cell was rock from near and open from far, and a route planned
