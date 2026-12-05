@@ -53,7 +53,7 @@ export async function makeTiles(server, tiles, report = () => {}) {
     }
     const savedAt = server.log.length;
     await server.command('save-all flush');
-    await waitFor(() => server.log.slice(savedAt).includes('Saved the game'), 120000, () => 'the save never finished');
+    await waitFor(() => server.log.slice(savedAt).includes('Saved the game'), 600000, () => 'the save never finished');
 }
 
 /**
@@ -64,8 +64,13 @@ export async function seededLand({ seed, radius = 1024, port = 55949, report = (
     const dir = landDir(seed);
     const world = path.join(dir, 'world');
     if (existsSync(path.join(world, 'level.dat'))) return world;
-    const server = await vanillaFixture(port, { properties: {
+    // Given more memory than a test server usually has: a tile is 256 chunks made at once, on as many threads
+    // as the machine has cores, and on a machine with many the usual limit runs out. The save at the end writes
+    // every chunk in one tick of the server, which on a slow disk is minutes: so chunks are written without
+    // waiting for the disk each time, and the server's watchdog, which ends a server whose tick runs long, is off.
+    const server = await vanillaFixture(port, { heap: '4G', properties: {
         'level-type': 'minecraft:normal', 'level-seed': seed, 'view-distance': 4, 'simulation-distance': 4,
+        'sync-chunk-writes': 'false', 'max-tick-time': '-1',
     } });
     try {
         await makeLand(server, radius, report);
