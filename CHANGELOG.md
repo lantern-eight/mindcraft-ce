@@ -37,6 +37,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - Route searches underground are quicker: whether water lies beside a block a step would dig is worked out
   once for each block, not again for every step that digs it. On the climb out of a deep cave a search
   weighs about two fifths more steps in the same time.
+- With fair play on, a cave seen from outside ends where the bot's sight of it ends. A cell the bot has never
+  seen, beside open space it has seen that has no daylight and a roof of natural ground, is taken for rock,
+  as it is once the bot is inside. From outside it was open ground, so the unseen inside of a cave under a
+  mountain was the short way through; two steps in, the same cells were rock and no way on was left. From
+  that start on the peaks, where the pocket is such a cave on Java, about four in five now get across.
 
 ### Fixed
 

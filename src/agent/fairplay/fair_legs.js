@@ -479,6 +479,46 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return like;
     }
 
+    // Past the part of a cave the bot can see is rock, wherever the bot stands. Once it is underground, every
+    // cell it hasn't seen is rock to it (deepRock); seen from outside, the same cells would be open ground like
+    // any others, and a cave mouth on a mountainside a way through the mountain, until the bot stood in it and
+    // found no way on. A player takes a dark hole for a hole, not for a pass. So a cell never seen is taken for
+    // rock when it lies beside open space the bot has seen that is under a roof of natural ground and has no
+    // daylight: the rock is like that roof. The roof is one seen over that open cell or a cell next to it: a
+    // look across a cave takes in its ceiling here and there, not over every cell. Under leaves, glass or ice,
+    // or a roof someone built, nothing is taken: past the seen part of a wood or a house is more of it.
+    function caveRock(x, y, z) {
+        for (const [dx, dy, dz] of SIDES) {
+            const nx = x + dx, ny = y + dy, nz = z + dz;
+            const beside = seen(nx, ny, nz);
+            if (!beside || beside.boundingBox === 'block' || isWater(beside)) continue;
+            const light = edition?.lightAt(bot, new Vec3(nx, ny, nz)) ?? null;
+            if (light && light.sky > 0) continue;
+            const roof = caveRoof(nx, ny, nz);
+            if (roof) return roof;
+        }
+        return null;
+    }
+    // The roof of natural ground seen over an open cell, or over an open cell seen next to it; null with none,
+    // or under a roof of anything else.
+    function caveRoof(x, y, z) {
+        let found = null;
+        for (let dx = -1; dx <= 1; dx++)
+            for (let dz = -1; dz <= 1; dz++) {
+                if (dx || dz) {
+                    const level = seen(x + dx, y, z + dz);
+                    if (!level || level.boundingBox === 'block') continue;
+                }
+                const roofAt = nearestRoof(x + dx, y + 1, z + dz);
+                if (roofAt === Infinity) continue;
+                const roof = seen(x + dx, roofAt, z + dz);
+                if (!roof) continue;
+                if (!isEarth(roof)) return null;
+                found ??= roof;
+            }
+        return found;
+    }
+
     // Behind a face of natural ground the bot sees is more of that ground. A player looking at a stone cliff takes
     // the mountain to be solid behind it; taken for open ground, the inside of a mountain was air a layer behind
     // its face (walledIn only reaches that one layer), and routes from a hollow at a mountain's foot dug one or two
@@ -730,7 +770,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 : openBeyond(x, y, z)
                 ?? ((walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
                 : shadowNoted(x, y, z) ?? shadowOf(x, y, z)
-                ?? ((walls = deepRock()) ? earthCell(x, y, z, walls)
+                ?? ((walls = deepRock() ?? caveRock(x, y, z)) ? earthCell(x, y, z, walls)
                 : emptyCell(x, y, z, true)));
         }
         if (listed) view.cache.set(number, block);

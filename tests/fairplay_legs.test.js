@@ -427,6 +427,38 @@ test('a dark hollow open to daylight a few blocks away is not underground: what 
     assert.ok(hollow.legs.believed(-30, 2, 0).unseen, 'far off, open ground');
 });
 
+test('past the part of a cave the bot sees from outside is rock, as it is to a bot inside; past a built room, open ground', () => {
+    // A hill with a wide chamber in it, and the bot on open ground outside, looking in at the mouth with a
+    // narrow view: it sees a wedge of the chamber, and the rest of it lies to either side, out of view.
+    const hill = roof => w => {
+        w.fill(roof, [4, 1, -12], [30, 10, 12]);
+        w.fill('air', [4, 1, -1], [6, 2, 1]);       // the mouth
+        w.fill('air', [7, 1, -10], [20, 2, 10]);    // the chamber
+    };
+    const inHill = p => p.x >= 4 && p.x <= 30 && Math.abs(p.z) <= 12 && p.y <= 10;
+    const edition = { ...javaEdition, lightAt: (bot, p) => ({ block: 0, sky: inHill(p) ? 0 : 15 }) };
+    // The chamber's cells in view, and the cells beside them that were never seen and are taken for open ground.
+    const look = roof => {
+        const { legs, lookAround } = setup(hill(roof), { yaw: -Math.PI / 2, rules: { fov_degrees: 70 }, edition });
+        lookAround();
+        assert.equal(legs.underground(), null, 'the bot stands in daylight');
+        let inView = 0, openBeside = 0;
+        for (let x = 7; x <= 20; x++) for (let z = -10; z <= 10; z++) for (let y = 1; y <= 2; y++) {
+            const cell = legs.believed(x, y, z);
+            if (cell.unseen || cell.inferred || cell.boundingBox === 'block') continue;
+            inView++;
+            for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (legs.believed(x + dx, y, z + dz).unseen) openBeside++;
+        }
+        return { inView, openBeside, legs };
+    };
+    const cave = look('stone');
+    assert.ok(cave.inView > 20 && cave.inView < 14 * 21 * 2, `it sees part of the chamber: ${cave.inView} cells`);
+    assert.equal(cave.openBeside, 0, 'nothing beside the part it sees is open ground: the cave ends there, for all it knows');
+    assert.ok(cave.legs.believed(-30, 1, 0).unseen, 'land it has not seen, out in the daylight, is open ground still');
+    // Under a roof someone built, the room goes on past what is in view.
+    assert.ok(look('oak_planks').openBeside > 0, 'the rest of a built room is not taken for rock');
+});
+
 test('a bot in a frozen pond is not underground: the daylight comes through the ice', () => {
     // A pond in a stone basin, frozen over, the bot on its floor. The test world sends no light, as Bedrock
     // doesn't, so it is judged by the roofs the bot has seen. Ice let the daylight through, as glass does: taken
