@@ -55,7 +55,8 @@
 // contents (fleet_plan.js, libraryName) and installed on a machine (npm ci, in server_data/fleet-libs/<name>/)
 // the first time a round asks it for that set, and the round's folder links to it. So every machine runs the
 // same libraries, a pin is tried by changing the package files here, and rounds on different pins can overlap.
-// A set no round has used for a week is removed. --no-sync runs each checkout's own code and libraries.
+// A set no round has used for a day is removed: each is a whole install, and a pin being tried leaves one for
+// every version of it. --no-sync runs each checkout's own code and libraries.
 //
 // Rounds can overlap. A round's code is its own copy, so a second round can start while the first is still
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
@@ -361,8 +362,8 @@ async function sync(machine, dir, edition) {
         'done',
         '[ -f "$L/.installed" ] || { echo "another round was still installing $L after 20 minutes"; exit 1; }',
         'touch "$L/.used"',
-        // Sets no round has used for a week go.
-        'find server_data/fleet-libs -mindepth 2 -maxdepth 2 -name .used -mtime +7 | while read -r used; do rm -rf "$(dirname "$used")"; done',
+        // Sets no round has used for a day go.
+        'find server_data/fleet-libs -mindepth 2 -maxdepth 2 -name .used -mmin +1440 | while read -r used; do rm -rf "$(dirname "$used")"; done',
         `ln -sfn "$PWD/$L/node_modules" ${quote(`${CODE}/node_modules`)}`,
     ].join('\n'));
 }
