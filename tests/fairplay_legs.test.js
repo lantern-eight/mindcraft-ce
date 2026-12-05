@@ -392,6 +392,25 @@ test('underground, a tunnel the bot sees run on to the edge of its sight goes on
     assert.equal(dug, 0, 'nothing dug');
 });
 
+test('a tunnel taken to go on past the edge of sight still does a few steps later, before the bot has looked again', () => {
+    // What the bot believes is kept for a moment while a route search runs, and the bot walks on meanwhile. A
+    // cell that was past the edge of its sight when the list was begun is nearer a few steps later, though the
+    // list still has it as not seen: measured from where the bot is now, it was no longer past the edge, so it
+    // was hidden rock, and a search that got to it then found the tunnel closed and dug another way.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-12, 1, -6], [60, 8, 6]);
+        w.fill('air', [0, 1, 0], [38, 2, 0]);
+    });
+    lookAround();
+    // The ground under the tunnel, past the edge: working that out looks up through the tunnel's cells there.
+    assert.equal(legs.believed(27, 0, 0).boundingBox, 'block');
+    bot.moveTo(5.5, 1, 0.5); // five steps on, with no time passed and no new look
+    for (const y of [1, 2]) {
+        const cell = legs.believed(27, y, 0);
+        assert.ok(cell.boundingBox === 'empty' && cell.unseen, `the tunnel still goes on there (27, ${y})`);
+    }
+});
+
 test('a dark hollow open to daylight a few blocks away is not underground: what it has not seen stays open ground', () => {
     // The same room in the same stone, but its east side opens onto open air, as a hollow under an overhang at
     // the foot of a mountain opens onto the lake beside it. The bot in it sees the daylight outside. Judged by

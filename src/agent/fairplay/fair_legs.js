@@ -279,6 +279,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         wet: new Map(),             // cell number -> water known beside it (waterNear)
         rockAround: undefined,      // what the bot takes unseen cells for while it is underground (see deepRock)
         cellX: NaN, cellY: NaN, cellZ: NaN, freshUntil: -Infinity, news: -1, stale: true,
+        eye: null,                  // where the bot's eye was when the list was begun (openBeyond)
     });
     const planView = newView(), lookView = newView();
     let view = planView;
@@ -338,6 +339,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         v.news = news;
         v.freshUntil = t + (planning ? PLAN_CACHE_MS : cacheMs);
         v.cellX = x; v.cellY = y; v.cellZ = z;
+        v.eye = p ? { x: p.x, y: p.y + 1.62, z: p.z } : null;
         // Another dimension is another world with the same coordinates: what was open there says nothing here.
         if (bot.game?.dimension !== dimension) {
             dimension = bot.game?.dimension;
@@ -531,14 +533,21 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // close as to go on, and a route there digs, as before. At sixteen, the end of a tunnel forty blocks long, a
     // little past that, was still rock from its other end, and walks to it found no way at all.
     // The ground under such a tunnel and the rock round it stay what they were: their chain runs back to rock.
+    //
+    // The edge is measured from where the bot stood when the list of what it believes was begun, not from
+    // where it is now. A route search keeps its list while the bot walks on, up to PLAN_CACHE_REACH blocks, and
+    // what the list has as not seen was not seen from there. Measured from the bot, a cell past the edge when
+    // the list was begun is inside it a few steps later, and still not seen in the list: hidden rock, then. A
+    // search that comes to the far part of a tunnel at that moment finds it closed, and the way it settles for
+    // goes back and digs through a wall.
     const BEYOND_DEPTH = sightRange;
     function openBeyond(x, y, z) {
-        const p = bot.entity?.position;
-        if (!p) return null;
+        const eye = view.eye;
+        if (!eye) return null;
         // From the eye to the middle of the cell, as perception measures what is in view; a block short of the
         // edge too, where the look thins out and the last cells of a tunnel in view can go unseen.
-        if (Math.hypot(x + 0.5 - p.x, y + 0.5 - (p.y + 1.62), z + 0.5 - p.z) <= sightRange - 1) return null;
-        const ex = Math.floor(p.x), ey = Math.floor(p.y + 1.62), ez = Math.floor(p.z);
+        if (Math.hypot(x + 0.5 - eye.x, y + 0.5 - eye.y, z + 0.5 - eye.z) <= sightRange - 1) return null;
+        const ex = Math.floor(eye.x), ey = Math.floor(eye.y), ez = Math.floor(eye.z);
         const dx = ex - x, dy = ey - y, dz = ez - z, ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
         // One step toward the eye, as for the shadow behind a face.
         const [nx, ny, nz] = ax >= ay && ax >= az ? [x + Math.sign(dx), y, z] : ay >= az ? [x, y + Math.sign(dy), z] : [x, y, z + Math.sign(dz)];
