@@ -1913,10 +1913,9 @@ test('round the corner of a U-shaped corridor, the bot looks down the next arm b
     lookAround();
     assert.ok(legs.believed(L - 3, 1, 2).inferred, 'the second arm is taken for the earth behind the wall');
     const goal = near(0, 1, 2, 0);
-    // It looks west along the second arm, level, and sees it is open.
+    // It looks west along the second arm, and sees it is open.
     assert.equal(await legs.lookAhead(goal), true);
     assert.ok(Math.abs(bot.entity.yaw - Math.PI / 2) < 0.2, `it looked west (yaw ${bot.entity.yaw})`);
-    assert.ok(Math.abs(bot.entity.pitch) < 0.1, 'level');
     lookAround();
     assert.ok(!legs.believed(L - 3, 1, 2).inferred, 'and has seen the arm is open');
     const route = planRoute(bot, new pf.Movements(bot), goal);
@@ -1924,6 +1923,45 @@ test('round the corner of a U-shaped corridor, the bot looks down the next arm b
     assert.ok(route.path.every(step => !step.toBreak?.length), 'a route along the arm, digging nothing');
     // From the same spot, it doesn't look that way again before the next walk.
     bot.entity.yaw = Math.PI;
+    assert.equal(await legs.lookAhead(goal), false);
+});
+
+test('at the corner of a U-shaped corridor, the bot looks down the short way across before it plans, and walks it', async () => {
+    // The same corridor, and the bot at the east end of the first arm, its eyes still along that arm. The far
+    // arm is two steps south. The first of them is on ground it has seen; the ground of the second, round the
+    // end of the wall, it has not looked at, and a step that near needs ground looked at.
+    const L = 16;
+    const { bot, legs, lookAround, standAt } = setup(world => {
+        world.fill('stone', [-3, 0, -3], [L + 3, 3, 5]);
+        world.fill('air', [0, 1, 0], [L, 2, 0]);
+        world.fill('air', [0, 1, 2], [L, 2, 2]);
+        world.fill('air', [L, 1, 1], [L, 2, 1]);
+        world.fill('dirt', [0, 1, 1], [L - 1, 2, 1]);
+    }, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    for (let x = 0; x <= L; x += 2) {
+        standAt(x + 0.5, 1, 0.5); bot.entity.yaw = -Math.PI / 2; bot.entity.pitch = -0.44;
+        lookAround();
+        for (let cx = 0; cx <= L; cx++) for (let cz = 0; cz <= 2; cz++) for (const cy of [0, 1, 2]) legs.believed(cx, cy, cz);
+    }
+    const lookedAt = cell => !cell.unseen && !cell.inferred;
+    assert.ok(lookedAt(legs.believed(L, 0, 1)), 'the ground of the first step south is seen');
+    assert.ok(!lookedAt(legs.believed(L, 0, 2)), 'the ground of the second is not');
+    const goal = near(L, 1, 2, 0);
+    const walking = new pf.Movements(bot);
+    walking.canDig = false;
+    assert.equal(planRoute(bot, walking, goal).status, 'noPath', 'no way there on ground looked at');
+    // It looks down that way, and the two steps are there to take.
+    const looks = [], look = bot.look.bind(bot);
+    bot.look = async (yaw, pitch, ...rest) => { await look(yaw, pitch, ...rest); looks.push({ yaw, pitch }); };
+    assert.equal(await legs.lookAhead(goal), true);
+    assert.ok(Math.abs(Math.abs(looks[0].yaw) - Math.PI) < 0.2, `it looked south (${JSON.stringify(looks)})`);
+    assert.ok(looks[0].pitch < -0.3, `and down (${JSON.stringify(looks)})`);
+    assert.ok(lookedAt(legs.believed(L, 0, 2)), 'and has seen the ground of the second step');
+    const route = planRoute(bot, walking, goal);
+    assert.equal(route.status, 'success');
+    assert.equal(route.path.length, 2, 'two steps across');
+    // From the same spot, it doesn't look that way again before the next walk.
+    bot.entity.yaw = -Math.PI / 2; bot.entity.pitch = -0.44;
     assert.equal(await legs.lookAhead(goal), false);
 });
 

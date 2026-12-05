@@ -78,6 +78,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   swimming up against the rim throws the bot high enough to trample the farmland it lands on, so it creeps
   up to the first upward kick the game gives, lets go, and steps on. On Bedrock the game's own lift is higher,
   and now and then the climb costs the one cell of farmland it lands on.
+- With fair play on and a view like a player's screen, a bot at a corner looks down a short way across before
+  it plans a walk along it. A way two or three steps long that turned off beside the bot (the gap at the end
+  of a wall between two passages) had its second step on ground the bot had walked past without looking at,
+  and a step that near needs ground it has looked at, so the only route was one that dug through the wall.
 - On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
   list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
   snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as

@@ -1434,7 +1434,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             const body = believed(cx, y, cz);
             if (lookedAt(body) && body.boundingBox === 'block') return false;
             return !lookedAt(believed(cx, y - 1, cz));
-        });
+        }) || unseenFurther(x, y, z, ahead);
         let looked = roundUnder;
         if (unseen) {
             await bot.look(Math.atan2(-toward.x, -toward.z), GLANCE_PITCH);
@@ -1459,6 +1459,29 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // that way once from where it stands, and the walk plans with what it sees.
         if (await lookAlongTheWay(x, y, z, ahead, toward)) looked = true;
         return looked;
+    }
+
+    // The ground of the steps after the first, straight toward the goal: as far as a step needs its ground
+    // looked at (STEP_LOOK), up to a wall the bot sees standing in the way. A way that turns off beside the bot, two
+    // steps across to another passage, has its second step on ground the bot walked past without looking at.
+    // Asked once for each heading from where the bot stands, so ground that stays out of sight doesn't have
+    // it look down before every walk from there.
+    let glancedDown = { at: '', headings: new Set() };
+    function unseenFurther(x, y, z, ahead) {
+        const at = `${x},${y},${z}`;
+        if (glancedDown.at !== at) glancedDown = { at, headings: new Set() };
+        const heading = Math.round(ahead / (Math.PI / 4));
+        if (glancedDown.headings.has(heading)) return false;
+        for (let d = 2; d <= STEP_LOOK; d++) {
+            const cx = x + Math.round(Math.cos(ahead) * d), cz = z + Math.round(Math.sin(ahead) * d);
+            const body = believed(cx, y, cz);
+            if (lookedAt(body) && body.boundingBox === 'block') return false;
+            if (!lookedAt(believed(cx, y - 1, cz))) {
+                glancedDown.headings.add(heading);
+                return true;
+            }
+        }
+        return false;
     }
 
     // How far along the way toward a goal the bot looks for cells only taken for ground (blocks), and the
