@@ -194,8 +194,14 @@ try {
             const gotStone = count('cobblestone');
             // Whether world memory ever had the tree behind: a search answers from memory for what is out of view.
             const behind = [0, 1, 2].map(dy => handle.memory?.cells.read(-7, G + dy, Z + 1) ?? null);
+            // What is left lying about and what the bag holds, which the test may peek at: said when something is short.
+            const lying = Object.values(bot.entities).filter(e => e.name === 'item').map(e => `${e.getDroppedItem?.()?.name ?? '?'}@${e.position.floored()}`);
+            const bag = bot.inventory.items().map(item => `${item.name}x${item.count}@${item.slot}`);
+            const boulder = [];
+            for (let x = -1; x <= 1; x++) for (let y = G; y <= G + 1; y++) for (let z = Z - 9; z <= Z - 7; z++) if (rawName(x, y, z) !== 'stone') boulder.push(`${x},${y},${z}:${rawName(x, y, z)}`);
             const details = { logs: gotLogs, logSeconds, stone: gotStone, stoneSeconds, treeBehindInMemory: behind,
-                logText: (logs?.message ?? '').trim().slice(-400), stoneText: (stone?.message ?? '').trim().slice(-400) };
+                logText: (logs?.message ?? '').trim().slice(-400), stoneText: (stone?.message ?? '').trim().slice(-400),
+                ...(gotLogs >= 6 && gotStone >= 4 ? {} : { lying, bag, boulder, at: String(bot.entity.position.floored()) }) };
             assert.ok(gotLogs >= 6, `six logs gathered: ${JSON.stringify(details)}`);
             assert.ok(gotStone >= 4, `four stone gathered: ${JSON.stringify(details)}`);
             return details;
