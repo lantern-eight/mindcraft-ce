@@ -1453,6 +1453,42 @@ test('a dug step is looked at the moment its dig ends: one that opened onto a ca
     }
 });
 
+test('a dug step that uncovered a spike under it has the route planned again: the spike hangs from the block dug', async () => {
+    // Underground in a pocket of dirt. Under the cell east of it, one block down, is the roof of a cave the bot
+    // can't see, with something in the cave's top cell: dirt in one world, a spike hanging from the roof in the
+    // others. The spike's cell is no floor: it falls once the block it hangs from is dug.
+    const build = floor => w => {
+        w.fill('dirt', [-8, 1, -8], [8, 14, 8]);
+        w.fill('air', [-1, 11, -1], [0, 12, 1]);
+        w.fill('air', [1, 3, -1], [3, 8, 1]);
+        if (floor !== 'dirt') w.set(floor, 1, 9, 0, { vertical_direction: 'down', thickness: 'tip' });
+    };
+    const tick = () => new Promise(resolve => setImmediate(resolve));
+    for (const floor of ['dirt', 'pointed_dripstone', 'sulfur_spike']) {
+        const { world, bot, legs, lookAround } = setup(build(floor), { position: [0.5, 11, 0.5] });
+        lookAround();
+        let replans = 0;
+        const setMovements = bot.pathfinder.setMovements;
+        bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+        bot.pathfinder.setGoal(near(4, 3, 0, 0));
+        replans = 0;
+        // The step under way: down a block east, its three blocks being dug. The last one goes.
+        const step = { hash: '1,10,0', x: 1.5, y: 10, z: 0.5, cost: 4, toBreak: [], toPlace: [] };
+        bot.emit('path_update', { status: 'success', path: [step, { hash: '2,9,0', x: 2.5, y: 9, z: 0.5, cost: 8, toBreak: [], toPlace: [] }] });
+        const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id;
+        for (const y of [12, 11, 10]) world.set('air', 1, y, 0);
+        bot.emit('blockUpdate', { type: dirt, position: new Vec3(1, 10, 0) }, { type: air, position: new Vec3(1, 10, 0) });
+        await tick();
+        if (floor === 'dirt') {
+            assert.equal(replans, 0, 'dirt under the dug cell: the step stands');
+        } else {
+            assert.equal(replans, 1, `${floor} under the dug cell: planned again before the bot steps in`);
+            assert.equal(legs.replanWhy.dugOpen, 1);
+        }
+        legs.stop();
+    }
+});
+
 test('water running into a cell the bot has just dug is plugged, the cell is not dug again, and the route is planned again', () => {
     // Underground in a pocket of dirt, with a lake over the dirt the bot has never seen. The step under way goes
     // east, digging two blocks; the upper one was the lake's bed, and the lake runs into it. A player who opens a

@@ -2332,6 +2332,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (inTheWay(at) || inTheWay(movements.getBlock(cell, 0, 1, 0))) return true;
         // Lava run into the cell, or under it: a dug step opened onto a pocket of it.
         if (isLava(at) || isLava(under)) return true;
+        // A spike under it is no floor: one a dug step uncovered hangs from the block just dug, and falls.
+        if (SPIKE.test(under.name)) return true;
         // Nothing to stand on, in or under the cell: but the cell over the top of a ladder or a vine is where
         // a climb comes out, held up by what it climbed.
         return !at.liquid && !under.physical && !under.liquid && !at.climbable && !under.climbable;

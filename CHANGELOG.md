@@ -233,6 +233,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   those were seconds of air it didn't have. Where the route goes on up, the bot now goes on from the first
   step it has yet to rise to, and where the route runs along the bottom, it sinks to it (two fixes to the
   pathfinder library, offered to it).
+- With fair play on, a bot digging a staircase down no longer steps onto a spike its last dig uncovered. The
+  planning rule kept routes off a spike the bot had seen, but under rock never seen there is nothing to see:
+  the step's floor was taken for more rock, the dig showed a spike hanging from the very block dug, and the
+  look after the dig took it for a floor. It fell away, and the bot fell 39 blocks into the cave below. The
+  look after a dig now takes a spike under the step for no floor, and the route is planned again.
 - A bot digging its way down no longer digs the block out from under its own feet. To get lower it steps
   aside and digs the block it stood on from there. When the route search ran on past its first moment, the
   pathfinder took the step aside off the route, the bot being right over the step after it, and the bot dug
