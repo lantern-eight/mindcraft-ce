@@ -159,7 +159,7 @@ node tests/live/fairplay_scenarios.js
 | `fairplay_scenarios.js` | Fair play as a whole, as the agent runs it (`--no-world-memory` for the path without memory) |
 | `memory_scenarios.js` | World memory: what the bot is told it saw, and what changed while it was away (one step waits a minute) |
 | `navigator_scenarios.js` | Travel back along the trail the bot walked |
-| `legs_scenarios.js` | Route planning over only what the bot has seen. Its last two scenes, buried in gravel and under the ice of a pond, have a Bedrock twin, `bedrock_legs.js` |
+| `legs_scenarios.js` | Route planning over only what the bot has seen. |
 | `hazard_scenarios.js` | Walking past the blocks of the natural world that hurt, slow or trap a player: sweet berry bushes, cactus, magma, a lava pool, lit campfires, cobwebs with and without a way round, soul sand and ice before a pit. Each walk must arrive with no health lost and no fall. Its Bedrock twin is `bedrock_hazards.js` |
 | `narrow_view_scenarios.js` | A player's field of view (`fov_degrees` 70): what is behind the bot unknown to perception and memory until it turns, turning to dig, open and build against a block behind it, refused behind a wall, and turning round toward an enderman without staring |
 | `look_first_scenarios.js` | Skills given a spot by its coordinates look before they decide; `digDown`'s staircase; `goToSurface` |
@@ -193,6 +193,12 @@ over the machines in `fleet.json`, or, without one, side by side on the machine 
 takes about as long as its longest script.
 `MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer does, instead of
 at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both switches too.
+
+Eight of them are one set of scenes for both editions: `narrow_view_scenarios.js`, `look_first_scenarios.js`,
+`navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
+`turning_scenarios.js` and `danger_scenarios.js`. `--edition=bedrock` (or `MC_TEST_EDITION=bedrock`) runs one
+on a throwaway Bedrock server instead, on `bedrock`'s libraries (see [docs/bedrock.md](docs/bedrock.md)).
+`tests/live/stage.js` holds what differs between the two consoles, so a scene is written once.
 
 The last three replay recorded model replies, so they cost nothing; `--live-model` makes them call the
 configured model instead. Each run leaves its server's folder under `server_data/`, which can be deleted.

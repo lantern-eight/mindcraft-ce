@@ -21,6 +21,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- Eight live scripts run the same scenes on both editions: `narrow_view_scenarios.js`,
+  `look_first_scenarios.js`, `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`,
+  `explore_scenarios.js`, `turning_scenarios.js` and `danger_scenarios.js` take `--edition=bedrock`, and the
+  Bedrock suite runs them. Each scene is written once, over `tests/live/stage.js`, which holds what differs
+  between the two consoles. Bedrock had three of them as scripts of its own with fewer scenes
+  (`bedrock_legs.js`, `bedrock_explore.js`, `bedrock_turning.js`, now gone) and the other five not at all, so
+  most of their scenes are new there: the route planning scenes, travel back along a trail, ordinary travel
+  and picking up, the player's view, looking first, danger zones, exploring round lakes, and the ladder.
 - Route searches underground are quicker: whether water lies beside a block a step would dig is worked out
   once for each block, not again for every step that digs it. On the climb out of a deep cave a search
   weighs about two fifths more steps in the same time.

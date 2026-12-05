@@ -32,7 +32,7 @@ export const IMAGE = 'itzg/minecraft-bedrock-server:stable';
 export const SERVER_VERSION = '1.26.63.1';
 // The server is an x86-64 program. On an x86-64 machine this changes nothing; on an Apple silicon Mac it asks
 // Docker Desktop to emulate one. BEDROCK_TEST_PLATFORM=linux/arm64 picks the image's arm64 build instead, which
-// runs the same x86-64 server through Box64; timed with bedrock_turning.js, it was no faster.
+// runs the same x86-64 server through Box64; timed with the turning scenes, it was no faster.
 export const PLATFORM = 'linux/amd64';
 const platformOf = env => env.BEDROCK_TEST_PLATFORM || PLATFORM;
 // Labels on every container this starts, so leftovers can be found and told apart from anything else.
