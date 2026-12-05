@@ -129,6 +129,9 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#24](https://github.com/Pix3lPirat3/mineflayer/pull/24) | Says ready to respawn in answer to the server's search for a spawn point. Said only at the moment of death, it came too early when the server reported the death first, and the bot stayed dead |
 | [#25](https://github.com/Pix3lPirat3/mineflayer/pull/25) | A dig is done when its block turns into water, not only air. Ice dug over water turns into water, and the dig waited for air until it was stopped as aborted |
 | [#26](https://github.com/Pix3lPirat3/mineflayer/pull/26) | A late answer from the server naming the hotbar slot the bot has just left doesn't move the bot back to it. After placing a block and taking its pickaxe out, the bot believed it held the block again |
+| [#27](https://github.com/Pix3lPirat3/mineflayer/pull/27) | A dig that was stopped does nothing more and leaves the next dig alone: each dig keeps its own state, where all of them shared one, and a dig begun while another is under way stops that one first. Builds on #4 and #25 |
+| [#28](https://github.com/Pix3lPirat3/mineflayer/pull/28) | A dig that is stopped says so at once, as on Java, not a twentieth of a second later, when its end was taken for the end of the dig begun after it. Builds on #27 |
+| [#29](https://github.com/Pix3lPirat3/mineflayer/pull/29) | `dig` asked for with `'ignore'` doesn't turn to the block first, as on Java. It skipped the look only for `false`. Builds on #28 |
 
 ### Found, Not Offered
 
