@@ -145,6 +145,8 @@ const STEP_LOOK = 3;
 const GLANCE_PITCH = -0.6;
 // How long a route search may run before the pathfinder gives the walk up (its own default is 5 seconds).
 const THINK_MS = 30_000;
+// How long a search thinks before the bot starts walking the best part-route it has so far.
+const THINK_STILL_MS = 2500;
 // How long a step the bot got stuck on is left out of its routes (ms): long enough for a route another way.
 const STUCK_STEP_MS = 120000;
 // How many times a step may fail before it is set aside: a miss can be bad luck (a jump timed a tick late), and
@@ -1455,8 +1457,38 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Kept as the pathfinder's own list, which it empties step by step, so an empty one means the route is walked.
     // And whether the search that gave it is still going: a search that hasn't finished in one tick hands over the
     // best part of a route it has found so far ('partial'), and goes on searching, a little each tick.
+    //
+    // The bot doesn't set off on that part-route at once: it stands while the search has thought for less than
+    // THINK_STILL_MS. The part-route is the way to wherever the search has got nearest the goal so far,
+    // whatever it costs, and the finished route starts where the search did. A bot that has walked on
+    // meanwhile, down a slope it can't climb again, say, is no longer on it. A player works out the way before
+    // taking the first step of it. A search that takes longer than that is one with no easy answer, and the
+    // bot walks while it goes on, as the pathfinder has it. A search that ends, found or not, is walked as it is.
+    //
+    // The time is counted over every search for a goal since the last one that ended: a search started over
+    // before it could end (the ground changed, a step was found gone) carries on the count of the one it
+    // replaced. Deep in a cave a search for a far goal seldom ends and is started over every second or two, and
+    // a bot that stood for each of them would stand for the whole trip. The pathfinder says nothing when it
+    // starts a search over for a bot that is standing, so a new search is known by its result naming another
+    // search (`context`) than the last result did.
+    //
+    // And it stands only where it can: on the ground. A bot on a ladder or a vine that presses nothing slides
+    // down it, and one in water sinks, so there it walks the part-route while the search goes on.
+    const canStand = () => bot.entity?.onGround !== false && !bot.entity?.isInWater;
     let searching = false;
+    let search = null;      // the search under way, as its results name it
+    let thinking = 0;       // how long it has thought (ms)
+    let thoughtBefore = 0;  // how long the searches it replaced thought, since the last search that ended
+    const startThinking = () => { search = null; thinking = 0; thoughtBefore = 0; };
     const onPathUpdate = result => {
+        searching = result?.status === 'partial';
+        if (searching) {
+            if (result.context !== search) { thoughtBefore += thinking; search = result.context; }
+            thinking = result.time ?? 0;
+            if (thoughtBefore + thinking < THINK_STILL_MS && canStand()) result.path = [];
+        } else {
+            startThinking();
+        }
         withPlug(result?.path);
         route = Array.isArray(result?.path) && result.path.length ? result.path : null;
         searching = result?.status === 'partial';
@@ -1676,7 +1708,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return null;
     }
-    const onGoal = () => { planView.stale = true; keptWay = null; };
+    const onGoal = () => { planView.stale = true; keptWay = null; startThinking(); };
     // A walk that reached its goal got where it was going: the watch for a dead end begins again with the next.
     const onReached = () => { dropRoute(); deadWatch = null; };
     const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', onReached], ['goal_updated', onGoal]];
@@ -1879,11 +1911,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // not (floor it had not seen, say, under the edge of its view). The pathfinder plans only once for a
         // route and then waits at its end for good, so it is asked to plan again, once for each route.
         //
-        // Not while the search is still going, though. Its best part-route can be a step or two, or none, when the
-        // bot already stands where the search has got nearest the goal: in a hollow under a mountain's face, the
-        // way up leads away first. The bot walks that step, the list is empty, and the search goes on by itself;
-        // asking for a plan then started it over from nothing. Every few seconds it was started over and never
-        // finished, and Bedrock bots stood in the hollow for minutes.
+        // Not while the search is still going, though: the list is empty then because the bot is standing while
+        // the search is young, or has walked the part-route to its end, and asking for a plan would start the
+        // search over from nothing.
         if (path.length === 0) {
             route = null;
             if (searching) return false;

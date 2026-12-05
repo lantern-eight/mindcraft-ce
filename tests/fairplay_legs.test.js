@@ -854,6 +854,50 @@ test('a route that runs out short of the goal is planned again, once; one that e
     assert.equal(replans, 2);
 });
 
+test('the bot stands while a route search is still going, and walks what a finished one hands over', () => {
+    const { bot } = setup();
+    bot.pathfinder.setGoal(near(30, 1, 0));
+    // The pathfinder walks whatever list the update holds once its listeners have run.
+    const part = { ...planRoute(bot, bot.pathfinder.movements, near(6, 1, 0)), status: 'partial' };
+    assert.ok(part.path.length > 0);
+    bot.emit('path_update', part);
+    assert.equal(part.path.length, 0, 'nothing to walk while the search goes on');
+    for (const status of ['success', 'timeout']) {
+        const done = { ...planRoute(bot, bot.pathfinder.movements, near(6, 1, 0)), status };
+        const steps = done.path.length;
+        bot.emit('path_update', done);
+        assert.equal(done.path.length, steps, `a search that ended (${status}) is walked`);
+    }
+    // A search started over before it could end carries on the count: once the searches since the last one that
+    // ended have thought for two and a half seconds between them, the bot walks the best part so far. The
+    // pathfinder announces no reset to a standing bot: a result that names another search is all that tells.
+    const partOf = (search, ms) => {
+        const update = { ...planRoute(bot, bot.pathfinder.movements, near(6, 1, 0)), status: 'partial', time: ms, context: search };
+        bot.emit('path_update', update);
+        return update.path.length;
+    };
+    const first = {}, second = {}, third = {};
+    assert.equal(partOf(first, 500), 0, 'half a second into a search, it stands');
+    assert.equal(partOf(first, 1000), 0, 'and a second into it: the same search is counted once');
+    assert.equal(partOf(second, 1000), 0, 'and a second into the search that replaced it');
+    assert.ok(partOf(third, 600) > 0, 'two and a half seconds of searching in all, and it walks');
+    bot.emit('path_update', { ...planRoute(bot, bot.pathfinder.movements, near(6, 1, 0)), status: 'success' });
+    assert.equal(partOf({}, 600), 0, 'after a search that ended, the count starts again');
+    assert.ok(partOf({}, 2000) > 0);
+    bot.pathfinder.setGoal(near(40, 1, 0));
+    bot.emit('goal_updated', bot.pathfinder.goal, false);
+    assert.equal(partOf({}, 600), 0, 'and with a new goal');
+    // It stands only where it can. On a ladder or a vine, or in water, a bot that presses nothing slides or sinks.
+    bot.emit('goal_updated', bot.pathfinder.goal, false);
+    bot.entity.onGround = false;
+    assert.ok(partOf({}, 600) > 0, 'off the ground, it walks the part-route');
+    bot.entity.onGround = true;
+    bot.entity.isInWater = true;
+    assert.ok(partOf({}, 700) > 0, 'and in water');
+    bot.entity.isInWater = false;
+    assert.equal(partOf({}, 800), 0, 'back on its feet, it stands again');
+});
+
 test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead end for a while: steps in it cost more', () => {
     // The search ends each time in the cell it got nearest a far goal, and that can be a pocket that leads nowhere:
     // bots spent whole trips in a hollow under a mountain's face, a few blocks nearer the goal than the slope over it.

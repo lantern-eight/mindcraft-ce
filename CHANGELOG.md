@@ -42,6 +42,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   as it is once the bot is inside. From outside it was open ground, so the unseen inside of a cave under a
   mountain was the short way through; two steps in, the same cells were rock and no way on was left. From
   that start on the peaks, where the pocket is such a cave on Java, about four in five now get across.
+- With fair play on, a bot works out the way before the first step of it. The pathfinder walks the best part
+  of a route it has so far while its search goes on, and that part leads wherever the search has got nearest
+  the goal, whatever it costs. On a mountainside that was straight downhill, into a pocket in the rock: by
+  the time the search ended with a route over the top, the bot was down a slope it couldn't climb, and no
+  longer on that route. It now stands while a search has thought for less than two and a half seconds, which
+  is longer than a search over open country takes; a search that runs on past that is walked as before, and
+  so are searches that are started over before they can end, as deep in a cave, once they have thought that
+  long between them. It stands only on the ground: on a ladder or a vine, or in water, it walks while the
+  search goes on.
+  From one start on the frozen peaks, bots that got across went from one in eight to about three in five on
+  Java, and from none in twenty-four to about half on Bedrock.
 
 ### Fixed
 
