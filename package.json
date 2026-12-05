@@ -50,7 +50,7 @@
         "mineflayer-pathfinder": "$mineflayer-pathfinder",
         "minecraft-protocol": "github:lantern-eight/node-minecraft-protocol#3473413d32ee09af55aa77579000391be3bb9753",
         "prismarine-chunk": "github:lantern-eight/prismarine-chunk#a96fd7050163b5ae3cbce240deab453a03cd3bc2",
-        "prismarine-physics": "github:lantern-eight/prismarine-physics#e641ceb574e42e8a3cdc8cecbcf2c0d2bf5d729b"
+        "prismarine-physics": "github:PrismarineJS/prismarine-physics#1667e81126f6bc372510b8a60d429948c7cdfe4e"
     },
     "scripts": {
         "postinstall": "patch-package --error-on-fail",

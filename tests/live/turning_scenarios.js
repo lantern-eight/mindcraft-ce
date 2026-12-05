@@ -13,6 +13,7 @@
 //   2. A bridge one block wide over a drop.
 //   3. A ladder up a tower.
 //   4. A gap of two blocks to jump, high up.
+//   5. Vines up a tree trunk.
 //
 // Each must succeed in any view and at any turn speed: slower is fine, a fall or a stall is not. Run it with
 // MC_TEST_TURN=instant (and MC_TEST_VIEW=all) to compare: tests/helpers/live_view.js reads both. Each scene is
@@ -262,6 +263,31 @@ try {
             const trip = await walk({ x: 12, y: H + 1, z: Z });
             assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}`);
             assert.ok(trip.lowest >= H + 0.5, `it made the jump: ${JSON.stringify(trip)}`);
+            return trip;
+        });
+    }
+
+    // ---- 5. Vines up a trunk ----
+    {
+        const Z = 500;
+        await build(-4, Z - 6, 20, Z + 6, [
+            `fill 10 ${G} ${Z - 1} 12 ${G + 5} ${Z + 1} dark_oak_log`,
+            `fill 9 ${G} ${Z} 9 ${G + 5} ${Z} ${stage.block('vine', { east: true })}`,
+        ]);
+        await placeAt(2, G, Z);
+        await settled();
+
+        await step('5: up the vines on a trunk to its top', async () => {
+            const trip = await walk({ x: 11, y: G + 6, z: Z });
+            assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            // By the vines: the trunk and the vines are as built, and nothing was put up beside them.
+            const changed = [];
+            for (let y = G; y <= G + 5; y++) {
+                if (rawName(9, y, Z) !== 'vine') changed.push(`9,${y},${Z}:${rawName(9, y, Z)}`);
+                for (let x = 10; x <= 12; x++) for (let z = Z - 1; z <= Z + 1; z++) if (rawName(x, y, z) !== 'dark_oak_log') changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
+                for (const [x, z] of [[8, Z], [9, Z - 1], [9, Z + 1]]) if (rawName(x, y, z) !== 'air') changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
+            }
+            assert.deepEqual(changed, [], `it climbed the vines, digging and placing nothing: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             return trip;
         });
     }

@@ -70,6 +70,8 @@ const javaBlock = (name, states = {}) => {
 const BEDROCK_FACING = { north: 2, south: 3, west: 4, east: 5 };
 const BEDROCK_BLOCKS = {
     ladder: ({ facing }) => `ladder ["facing_direction"=${BEDROCK_FACING[facing]}]`,
+    // The sides a vine hangs on are one number there: south 1, west 2, north 4, east 8, added up.
+    vine: ({ south, west, north, east }) => `vine ["vine_direction_bits"=${(south ? 1 : 0) + (west ? 2 : 0) + (north ? 4 : 0) + (east ? 8 : 0)}]`,
     oak_leaves: ({ persistent }) => `oak_leaves ["persistent_bit"=${persistent}]`,
     sweet_berry_bush: ({ age }) => `sweet_berry_bush ["growth"=${age}]`,
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
