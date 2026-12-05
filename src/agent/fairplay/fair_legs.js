@@ -1205,7 +1205,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      * the walk takes a cell with layers of snow in it for level ground: onto snow that stands higher than that
      * above where the bot stands, it would push against the snow and get nowhere. So the snow is dug off such a
      * step, as a player clears deep snow from their way, and priced. Returns false for a step the walk can't
-     * take at all, as it may not dig.
+     * take at all: one it may not dig, or one across a corner with snow that deep in the cells on both sides of
+     * it. A body crossing a corner squeezes by one of those cells when the other is open, and not between two.
      */
     const STEP_UP = 0.6, JUMP_UP = 1.2;
     function digDeepSnow(movements, node, move) {
@@ -1213,12 +1214,17 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (up < 0 || up > 1 || Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) return true;
         if (move.x === node.x && move.z === node.z) return true;
         const sameCell = (b, cell) => b.x === cell.x && b.y === cell.y && b.z === cell.z;
+        // Where the bot stands before the step: on the snow of its own cell, unless the step into it dug that.
+        const from = node.toBreak?.some(b => sameCell(b, node)) ? 0 : lowTop(believed(node.x, node.y, node.z));
+        if (!up && move.x !== node.x && move.z !== node.z) {
+            const deep = (x, z) => !move.toBreak.some(b => b.x === x && b.y === node.y && b.z === z)
+                && lowTop(believed(x, node.y, z)) - from > STEP_UP;
+            if (deep(move.x, node.z) && deep(node.x, move.z)) return false;
+        }
         if (move.toBreak.some(b => sameCell(b, move))) return true;
         const snow = believed(move.x, move.y, move.z);
         const top = lowTop(snow);
         if (!top) return true;
-        // Where the bot stands before the step: on the snow of its own cell, unless the step into it dug that.
-        const from = node.toBreak?.some(b => sameCell(b, node)) ? 0 : lowTop(believed(node.x, node.y, node.z));
         if (up + top - from <= (up ? JUMP_UP : STEP_UP)) return true;
         if (!movements.canDig || snow.diggable === false) return false;
         move.toBreak.push(new Vec3(move.x, move.y, move.z));

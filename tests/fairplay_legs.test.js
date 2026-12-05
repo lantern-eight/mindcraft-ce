@@ -1987,6 +1987,25 @@ test('snow lying too deep to step up onto is dug off the step, and snow the bot 
     assert.ok(movesFrom(noDig, 5, 1, 0)['6,1,0'], 'but along it, yes');
 });
 
+test('no step goes across a corner between deep snow on both sides', () => {
+    // A field of deep snow with thin snow before it. A step across a corner passes between the two cells beside
+    // it: a body squeezes by one of them when the other is open, and not between two it can't step up onto.
+    const { bot, lookAround } = setup(w => {
+        for (let z = -3; z <= 3; z++) for (let x = 1; x <= 8; x++) w.set('snow', x, 1, z, { layers: x <= 4 ? 2 : 8 });
+    });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    // From the thin snow, the corner step into the field has thin snow on one side of it.
+    assert.equal(movesFrom(movements, 4, 1, 0)['5,1,1'].dig, 1, 'in from the edge across a corner: the deep snow there is dug');
+    // In the field, standing on the ground in a cell it has dug, deep snow stands on both sides of every corner.
+    const dugIn = movements.getNeighbors({ x: 5, y: 1, z: 0, remainingBlocks: 0, toBreak: [new Vec3(5, 1, 0)] });
+    const hashes = dugIn.map(move => move.hash);
+    assert.ok(!hashes.includes('6,1,1') && !hashes.includes('6,1,-1'), `no corner step on into the field: ${hashes.join(' ')}`);
+    assert.equal(dugIn.find(move => move.hash === '6,1,0').toBreak.length, 1, 'straight on, digging the next cell: yes');
+    // On top of the deep snow all of it is level, and corners are walked as anywhere.
+    assert.equal(movesFrom(movements, 6, 1, 0)['7,1,1'].dig, 0, 'on top of the snow: across a corner, walked');
+});
+
 test('a step that would hurt costs more: round a magma floor and a ripe berry patch, and walled in, bushes are broken', () => {
     // A patch across the way to the goal, open ground round it: magma to stand on, or ripe berry bushes to walk into.
     const patch = (kind, walled) => w => {

@@ -346,8 +346,9 @@ assume I can walk there, and look when I get to it."
 - **Deep snow is dug off a step.** Snow lies in layers, and a body stands on top of them. The pathfinder
   takes a cell with any snow in it for level ground. A step that ends on snow the bot sees lying more than a
   step's rise above where it stands (or more than a jump's, up a block) digs the snow first, for about two
-  blocks of walking on top; a walk that may not dig has no such step. Only snow in view is measured: memory
-  keeps that there was snow, not how deep it lay.
+  blocks of walking on top; a walk that may not dig has no such step. A step across a corner clears only the
+  cell it ends in, so there is none between two cells of snow that deep, which a body can't pass between.
+  Only snow in view is measured: memory keeps that there was snow, not how deep it lay.
 - **A drop into a hole costs a bot with empty hands much more.** A bot that holds no tool that digs rock and no
   blocks to build with can't get back up a drop of two blocks or more: it can't jump it, cut steps or build
   a pillar. Such a drop costs about forty blocks of walking on top when it ends in a hole: under a roof the
