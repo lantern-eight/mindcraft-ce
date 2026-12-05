@@ -137,6 +137,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   planned again there, went up and down the ladder for the rest of the walk: a bot that looks only where it
   faces takes the top of a tower it hasn't seen for one more block of it, so with fair play on this came up at
   the top of every ladder up a wall (a fix to the pathfinder library, offered to it).
+- A bot buried by falling gravel or sand frees its head first: it digs the block its head is in before
+  anything else, without turning, and again as more falls in. It dug the blocks beside it first, turning to
+  each, while its head stayed in the gravel and it lost health; turning at a player's speed, it could run
+  out of health before it was out (a fix to the pathfinder library, offered to it).
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
