@@ -259,13 +259,47 @@ try {
 
     await step('collecting wheat takes only the ripe plants', async () => {
         await reset();
+        // The ticks the bot spent in the field's water. A drop lying on the farmland beside the water is within
+        // reach from the farmland, so fetching it is no reason to go in.
+        let wet = 0;
+        const onTick = () => { if (bot.entity.isInWater) wet++; };
+        bot.on('physicsTick', onTick);
         const result = await act('test:collect', () => skills.collectBlockResult(bot, 'wheat', X1 - X0 + 1));
+        bot.off('physicsTick', onTick);
         const text = result.text ?? result.message ?? String(result);
         for (let x = X0; x <= X1; x++) assert.equal(growthAt([x, 1, -1]), 2, `the young wheat at ${x} is untouched: ${text}`);
         const left = [];
         for (let x = X0; x <= X1; x++) if (raw([x, 1, -2])?.name === 'wheat') left.push(x);
         assert.deepEqual(left, [], `ripe wheat left standing: ${text}`);
+        assert.equal(wet, 0, `the bot kept out of the field's water (${wet} ticks in it): ${text}`);
         return { text };
+    });
+
+    await step('a drop lying on the farmland beside the water is fetched from the farmland', async () => {
+        await reset();
+        await cmd('kill @e[type=item]', 500);
+        // A ripe plant beside the water, broken by the game: what it drops lies on the farmland, which is a
+        // sixteenth short of a full block, so in whole cells the drop is a cell under a bot standing by it.
+        await set([WATER[0], 1, -1], 'wheat ["growth"=7]');
+        await cmd(`setblock ${xyz(at(WATER[0], 1, -1))} air destroy`, 1500);
+        const drops = lying();
+        assert.ok(drops.length > 0, 'the plant dropped something');
+        // The ticks the bot spent in the water, and whether a drop bounced into it: that one is fetched from
+        // the water, and the step then says nothing about keeping out of it.
+        let wet = 0, afloat = false;
+        const water = at(...WATER);
+        const inTheWater = e => e.name === 'item' && Math.floor(e.position.x) === water.x && Math.floor(e.position.z) === water.z && e.position.y < water.y + 0.9;
+        const onTick = () => { if (bot.entity.isInWater) wet++; if (Object.values(bot.entities).some(inTheWater)) afloat = true; };
+        bot.on('physicsTick', onTick);
+        await act('test:pickup', () => skills.pickupNearbyItems(bot));
+        bot.off('physicsTick', onTick);
+        const where = `drops: ${JSON.stringify(drops)}${motionText()}`;
+        assert.ok(have('wheat') >= 1, `the wheat was picked up (${where})`);
+        if (!afloat) {
+            assert.equal(wet, 0, `the bot kept out of the field's water (${wet} ticks in it; ${where})`);
+            assert.equal(farmlandLeft(), FARMLAND, `farmland trampled: ${trampled()}`);
+        }
+        return { drops, afloat, wet };
     });
 
     await step('collecting sugar cane cuts the stalk above its bottom block, and leaves a lone bottom block', async () => {
@@ -282,7 +316,7 @@ try {
         assert.equal(raw([-3, 1, 4])?.name, 'reeds', `the stalk's bottom block stays: ${said}`);
         assert.equal(raw([-3, 2, 4])?.name, 'air', `the stalk above it is cut: ${said}`);
         assert.equal(raw([-3, 1, 2])?.name, 'reeds', `the lone bottom block stays: ${said}`);
-        assert.ok(have('sugar_cane') >= 2, `the cane reached the bag (${have('sugar_cane')}): ${said}`);
+        assert.ok(have('sugar_cane') >= 2, `the cane reached the bag (${have('sugar_cane')}): ${said}${motionText()}`);
         assert.match(said, /only the bottom block of each plant/);
         return { text: said };
     });
