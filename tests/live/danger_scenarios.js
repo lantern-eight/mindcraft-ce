@@ -176,7 +176,7 @@ try {
         assert.ok(flat(kept[0], MIDDLE) < 4, 'where they stood');
         assert.equal(bot.modes.behavior_log.match(/keeping away from there/g)?.length, 1, bot.modes.behavior_log);
         assert.equal(messages.length, 0, 'no line to the model');
-        assert.ok(placeCostAt(bot, 0, 70, 0) > 60, 'routes pay to go in');
+        assert.ok(placeCostAt(bot, 0, 70, 0) > 60, `routes pay to go in (${placeCostAt(bot, 0, 70, 0)} at 0, 70, 0; the zone: ${JSON.stringify(kept[0])})`);
         await cmd('kill @e[type=!player]');
         return { noticedMs, zone: { x: round1(kept[0].x), z: round1(kept[0].z), radius: kept[0].radius }, log: bot.modes.behavior_log.trim() };
     });
