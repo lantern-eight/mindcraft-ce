@@ -127,6 +127,7 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#23](https://github.com/Pix3lPirat3/mineflayer/pull/23) | One input per tick, and a server correction replayed from its tick instead of setting the bot back to it. Builds on #7 and replaces its two-tick cap |
 | [#24](https://github.com/Pix3lPirat3/mineflayer/pull/24) | Says ready to respawn in answer to the server's search for a spawn point. Said only at the moment of death, it came too early when the server reported the death first, and the bot stayed dead |
 | [#25](https://github.com/Pix3lPirat3/mineflayer/pull/25) | A dig is done when its block turns into water, not only air. Ice dug over water turns into water, and the dig waited for air until it was stopped as aborted |
+| [#26](https://github.com/Pix3lPirat3/mineflayer/pull/26) | A late answer from the server naming the hotbar slot the bot has just left doesn't move the bot back to it. After placing a block and taking its pickaxe out, the bot believed it held the block again |
 
 ### Found, Not Offered
 
