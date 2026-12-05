@@ -194,7 +194,17 @@ assume I can walk there, and look when I get to it."
   now in view. When a step turns out to be a drop or a rock face, the route is planned again from where
   the bot stands. So is the step the bot is taking: one whose landing turns out to be air, or whose cell
   turns out to be rock, is planned again before the bot gets there. It waits for the bot to land or to
-  finish a block it is digging first.
+  finish a block it is digging first; a bot hanging on a ladder or a vine is planned for where it hangs.
+  The cell over the top of a ladder or a vine counts as a landing: the climb holds the bot up there.
+- **It looks up a climb.** A ladder or a vine leads straight up, and the walk looks level, so the cells the
+  climb comes out through stay out of a narrow view the whole way up; never seen, they are open ground,
+  and a route climbs the vines on a tree trunk into the leaves they hang from. A player looks up a ladder
+  before they climb it. When a climb is a few steps ahead, or under way, the bot looks up at the cells its
+  body will pass through on each step straight up (the cell it comes to and the two over it) and at the
+  first two steps that lead off the top, once for each cell it hasn't seen from where it stands, and from
+  each cell of the climb as it goes up. What the look shows is taken in at once, since the walk turns the
+  bot's eyes level again a moment later. Seen, the top of the climb is planned on as it is: leaves in the
+  way are dug, or the route goes another way.
   A route that ends short of the goal, because its last steps were on ground the bot had not seen and
   turned out not to be there, is planned again too, instead of leaving the bot standing at its end.
 - **What it has seen, it plans round from the first step.** A wall it met yesterday is walked round today,

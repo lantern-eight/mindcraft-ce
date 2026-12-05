@@ -2408,6 +2408,98 @@ test('a way down a few steps ahead onto ground not looked at is looked at first,
     assert.equal(looks.length, 1, 'and it looked once from where it stands');
 });
 
+test('a climb a few steps ahead is looked up before the bot is on it, and its top is planned on as it is', async () => {
+    // A ladder up the west face of a tower, and a ledge sticking out of the tower over the top of the ladder, as
+    // the branch a vine hangs from sticks out over it. The bot stands at the foot looking level: the top of the
+    // ladder and the ledge are over its head, out of view, and a route climbs through where the ledge is.
+    const { bot, legs, lookAround, now } = setup(w => {
+        w.fill('stone', [5, 1, -1], [7, 8, 1]);
+        w.fill('ladder', [4, 1, 0], [4, 5, 0]);
+        w.set('stone', 4, 7, 0);
+    }, { position: [2.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    lookAround();
+    assert.ok(legs.believed(4, 7, 0).unseen, 'the ledge over the ladder is out of sight from its foot');
+    const looks = [];
+    const look = bot.look.bind(bot);
+    // The walk turns the bot's eyes level again at its next tick: what a look shows must be taken in at once.
+    bot.look = async (yaw, pitch) => { looks.push({ yaw, pitch }); await look(yaw, pitch); bot.entity.pitch = 0; };
+    const node = (x, y, z) => ({ hash: `${x},${y},${z}`, x: x + 0.5, y, z: z + 0.5, cost: 10, toBreak: [], toPlace: [] });
+    const route = { status: 'success', path: [node(3, 1, 0), node(4, 1, 0), node(4, 2, 0), node(4, 3, 0), node(4, 4, 0), node(4, 5, 0), node(4, 6, 0)] };
+    bot.pathfinder.setGoal(near(6, 9, 0, 1));
+    bot.emit('path_update', route);
+    // A look is no plan: the bot looks up in the middle of a step too, where it would not plan again.
+    bot.entity.onGround = false;
+    legs.check();
+    assert.ok(looks.length >= 1, 'it looks up the ladder');
+    bot.entity.onGround = true;
+    now.advance(1000);
+    legs.check();
+    assert.ok(looks.every(({ pitch }) => pitch > 0.5), `up (pitch ${looks.map(({ pitch }) => pitch.toFixed(2))})`);
+    // One look can take in only part of the way up: it looks again, from the same spot, for a cell still unseen.
+    let plannedAgain = false;
+    for (let i = 0; i < 4 && !plannedAgain; i++) {
+        await new Promise(resolve => setImmediate(resolve));
+        now.advance(1000);
+        bot.emit('path_update', route);
+        plannedAgain = legs.check();
+    }
+    assert.equal(legs.believed(4, 7, 0).name, 'stone', 'the ledge is seen');
+    assert.ok(plannedAgain, 'and the route that climbed through it is planned again');
+    assert.equal(legs.believed(4, 7, 0).unseen, undefined);
+    const before = looks.length;
+    now.advance(1000);
+    bot.emit('path_update', { status: 'success', path: route.path.slice(0, 4) });
+    legs.check();
+    assert.equal(looks.length, before, 'and with the way up seen, it doesn\'t look again');
+});
+
+test('the steps that lead off the top of a climb are looked up with it', async () => {
+    // Vines up a trunk into its crown: the way off the top of the vines is through leaves the bot has never seen.
+    const { bot, legs, lookAround, now } = setup(w => {
+        w.fill('oak_log', [5, 1, 0], [5, 5, 0]);
+        w.fill('vine', [4, 1, 0], [4, 4, 0]);
+        w.fill('oak_leaves', [3, 5, 1], [5, 6, 2]);
+    }, { position: [2.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    lookAround();
+    assert.ok(legs.believed(4, 5, 1).unseen, 'the crown is over the bot\'s head, out of sight');
+    const look = bot.look.bind(bot);
+    bot.look = async (yaw, pitch) => { await look(yaw, pitch); bot.entity.pitch = 0; };
+    const node = (x, y, z) => ({ hash: `${x},${y},${z}`, x: x + 0.5, y, z: z + 0.5, cost: 10, toBreak: [], toPlace: [] });
+    const route = { status: 'success', path: [node(3, 1, 0), node(4, 1, 0), node(4, 2, 0), node(4, 3, 0), node(4, 4, 0), node(4, 5, 0), node(4, 5, 1), node(4, 5, 2)] };
+    bot.pathfinder.setGoal(near(4, 5, 8, 1));
+    bot.emit('path_update', route);
+    // In the middle of a step, where nothing else looks at the way ahead: the looks up are all that tell.
+    bot.entity.onGround = false;
+    for (let i = 0; i < 6; i++) {
+        now.advance(1000);
+        legs.check();
+        await new Promise(resolve => setImmediate(resolve));
+        bot.emit('path_update', route);
+    }
+    assert.equal(legs.believed(4, 5, 1).name, 'oak_leaves', 'the first step off the top is seen for what it is');
+    assert.equal(legs.believed(4, 5, 2).name, 'oak_leaves', 'and the one after it');
+});
+
+test('the cell over the top of a vine is a landing: a climb that comes out there is not planned again', () => {
+    const { bot, legs, lookAround, now } = setup(w => {
+        w.fill('stone', [5, 1, -1], [7, 3, 1]);
+        w.fill('vine', [4, 1, 0], [4, 3, 0]);
+    }, { position: [4.5, 1, 0.5] });
+    lookAround();
+    const node = (x, y, z) => ({ hash: `${x},${y},${z}`, x: x + 0.5, y, z: z + 0.5, cost: 10, toBreak: [], toPlace: [] });
+    bot.pathfinder.setGoal(near(7, 4, 0, 0));
+    // The bot is at the foot again, the climb behind it on the route: the step under way is to the cell over the top.
+    bot.emit('path_update', { status: 'success', path: [node(4, 4, 0), node(5, 4, 0), node(6, 4, 0)] });
+    now.advance(1000);
+    assert.equal(legs.check(), false, 'nothing is under that cell but the vine, and that holds the bot up');
+    // Over nothing at all, the same step is one onto ground that isn't there.
+    bot.emit('path_update', { status: 'success', path: [node(3, 4, 0), node(4, 4, 0)] });
+    now.advance(1000);
+    assert.equal(legs.check(), true);
+});
+
 test('a bot at the edge of a ledge looks down at the ground under the drops beside it before it sets off', async () => {
     // A short walled path out to the edge of a ledge, its walls going on down into a pit two blocks deep past
     // it, and the goal across the pit's floor: the only way on is the drop straight ahead. The bot came up the path looking ahead and a little down, and saw the air over the pit from

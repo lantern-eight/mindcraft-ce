@@ -1913,6 +1913,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // The pathfinder is not going anywhere: whatever route was kept is over.
         if (!bot.pathfinder.goal) { route = null; return false; }
         const t = clock();
+        // Up a climb the bot looks whenever one is a few steps ahead or under way, straight after a plan and in
+        // the middle of the climb as well: a look is no plan, and a climb begun the moment its route was planned
+        // is looked up from on it.
+        lookUpClimb(path, here);
         if (t - lastForced < minGapMs) return false;
         // The route has run out, and the goal isn't reached. The search ended it on a cell the bot had never
         // seen, taken for open ground, from which the goal was in reach; walking there, the bot found it was
@@ -1935,8 +1939,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         if (path.length < 2) return false;
         // A new plan stops the bot for a moment. Not in mid-air, where that could drop it short of the
-        // far side of a jump, and not in the middle of a block it is digging or placing.
-        if ((bot.entity.onGround === false && !bot.entity.isInWater) || bot.pathfinder.isMining?.() || bot.pathfinder.isBuilding?.()) return false;
+        // far side of a jump, and not in the middle of a block it is digging or placing. On a ladder or a vine
+        // it hangs, and a plan there is as good as one on the ground.
+        const inAir = bot.entity.onGround === false && !bot.entity.isInWater && !movements.climbables?.has(believed(here.x, here.y, here.z)?.type);
+        if (inAir || bot.pathfinder.isMining?.() || bot.pathfinder.isBuilding?.()) return false;
         // Nothing new to see since the last look: the same route, from the same spot, in an unchanged
         // world. Memory can still fill in for a moment after the bot stops, so it is looked at again
         // once a second all the same.
@@ -1988,6 +1994,51 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             return replan(t, cost === Infinity ? 'stepGone' : 'stepDearer');
         }
         return false;
+    }
+
+    // A climb a few steps ahead of the bot is looked up before the bot is on it, and again from each cell of it
+    // as the bot goes up. A ladder or a vine leads straight up, and the walk looks level: the cells the climb
+    // comes out through are over the bot's head, out of a narrow view, the whole way up, and a cell never seen is
+    // open ground to a route. A player looks up a ladder before they climb it.
+    //
+    // The cells looked for are the ones each step straight up takes the bot's body through (the cell it comes to
+    // and the two over it), and the feet and head of the next OFF_THE_TOP steps, which lead off the top of the
+    // climb. When one of them within NEAR_REPLAN across hasn't been looked at, the bot looks up at it, once for
+    // each such cell from where it stands, and takes in all of them that the look shows, at once: the walk
+    // turns its eyes level again at its next tick. Seen, the top of the climb is planned on as it is: the
+    // leaves a vine hangs from are in the way of the climb, or are dug. A step that digs or places is left out,
+    // as the bot looks at what it works on.
+    const OFF_THE_TOP = 2;
+    const lookedUp = new Set();     // "spot|x,y,z": the cells looked up at, with where from
+    /** Looks up at the first cell the climb ahead comes out through that hasn't been looked at; true when it looked. */
+    function lookUpClimb(path, here) {
+        const p = bot.entity?.position;
+        if (!p || typeof bot.look !== 'function') return false;
+        const cells = [];
+        let from = { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) }, off = 0;
+        for (let i = 0; i < Math.min(path.length, maxSteps); i++) {
+            const to = path[i], cell = cellOf(to);
+            const works = to.toBreak?.length || to.toPlace?.length;
+            const up = !works && cell.x === from.x && cell.z === from.z && cell.y > from.y;
+            if (up) off = OFF_THE_TOP;
+            else if (works || off === 0) off = 0;
+            else off--;
+            if (up || (!works && off < OFF_THE_TOP && cells.length))
+                for (let over = 0; over <= (up ? 2 : 1); over++) cells.push({ x: cell.x, y: cell.y + over, z: cell.z });
+            if (!up && off === 0 && cells.length) break;    // past this climb: the next is looked up when it comes
+            from = cell;
+        }
+        const at = cells.find(c => Math.hypot(c.x + 0.5 - p.x, c.z + 0.5 - p.z) <= NEAR_REPLAN && !lookedAt(believed(c.x, c.y, c.z)));
+        if (!at) return false;
+        const key = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}|${at.x},${at.y},${at.z}`;
+        if (lookedUp.has(key)) return false;
+        if (lookedUp.size >= 64) lookedUp.delete(lookedUp.values().next().value);
+        lookedUp.add(key);
+        const eye = p.y + (bot.entity.eyeHeight ?? 1.62), ex = at.x + 0.5 - p.x, ez = at.z + 0.5 - p.z;
+        Promise.resolve(bot.look(Math.atan2(-ex, -ez), Math.atan2(at.y + 0.5 - eye, Math.hypot(ex, ez)))).catch(() => {});
+        looking(() => { for (const c of cells) believed(c.x, c.y, c.z); });
+        noteNews();
+        return true;
     }
 
     // A step down next to the bot is kept only onto ground it has looked at (withoutBlindDrops), but nothing made
@@ -2135,7 +2186,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (inTheWay(at) || inTheWay(movements.getBlock(cell, 0, 1, 0))) return true;
         // Lava run into the cell, or under it: a dug step opened onto a pocket of it.
         if (isLava(at) || isLava(under)) return true;
-        return !at.liquid && !under.physical && !under.liquid && !at.climbable;
+        // Nothing to stand on, in or under the cell: but the cell over the top of a ladder or a vine is where
+        // a climb comes out, held up by what it climbed.
+        return !at.liquid && !under.physical && !under.liquid && !at.climbable && !under.climbable;
     }
 
     // The step under way, when it ends on snow the bot now sees lying too deep to step onto and the route doesn't

@@ -53,6 +53,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   search goes on.
   From one start on the frozen peaks, bots that got across went from one in eight to about three in five on
   Java, and from none in twenty-four to about half on Bedrock.
+- With fair play on, a bot looks up a climb. The walk looks level, so the cells over the top of a ladder or a
+  vine were never seen, and a cell never seen is open ground: in a dark forest on Bedrock Edition, routes
+  climbed the vines on a trunk into the leaves they hang from, the bot hit its head, slid down and climbed
+  again, at one tree after another, for the rest of the trip. It now looks up at the cells a climb comes out
+  through, and at the first steps off its top, when the climb is a few steps ahead and from each cell of it
+  on the way up, and takes in what the look shows at once. A bot hanging on a ladder or a vine is planned
+  for where it hangs, and the cell over the top of a climb counts as a landing.
 
 ### Fixed
 
