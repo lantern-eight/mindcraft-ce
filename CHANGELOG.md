@@ -94,6 +94,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, every walk begins with the look at the ground ahead, not only a walk to a place. A walk
   to pick up a drop is sent straight to the pathfinder, and through a player's screen it began with the ground
   at the bot's feet never looked at, so its route search found no plain first step.
+- A bot following a way it walked before no longer goes a long way round, or digs under a wall, to get back
+  onto it. Where a remembered way is blocked, the bot tries an ordinary path to the next spots on it, and from
+  off the way, to a spot that leads on, and any path there counted, however long: with a wall put up along a
+  remembered way, it trekked round the wall's far end or tunnelled under it to reach a spot a few blocks off,
+  past a goal that lay straight ahead. Such a path may now be only a little longer than the stretch of the
+  way it stands in for, and the path over to a spot that leads on only as long as the trip is worth;
+  otherwise the trip is left to ordinary travel.
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 

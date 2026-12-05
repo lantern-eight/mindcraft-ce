@@ -30,6 +30,10 @@ const WALL_CHECKS = 4;
 // that may dig) is tried to, and how long each is thought about. See `follow`.
 const REJOIN_AHEAD = [4, 8, 16];
 const REJOIN_MS = 3000;
+// An ordinary path past a blockage is a few steps round or through it: it may be this many blocks longer than
+// `detourLimit` times the stretch of the way it stands in for, and no more. A path longer than that (round the
+// far end of a wall, under it) is no way back onto the old way, and the trip is left to ordinary travel.
+const PUSH_SLACK = 8;
 // A hop the quick check couldn't plan, with nothing remembered in the way, is checked once more with this much
 // thinking time before the link is marked blocked; and then only for UNSEEN_BLOCK_MS. See `follow`.
 const RECHECK_MS = 1500;
@@ -66,8 +70,8 @@ export function targetOf(goal) {
  * @param {object} options.legs - how the bot moves:
  *   `position()` where it stands; `interrupted()` whether it was told to stop;
  *   `canWalkTo(point, budgetMs)` whether a walk there needs no digging or placing;
- *   `walkTo(point, within)` that walk, to within that many blocks (1 when left out); `pushThrough(point, budgetMs)` an ordinary walk there, which may dig,
- *   resolving to whether it got there
+ *   `walkTo(point, within)` that walk, to within that many blocks (1 when left out); `pushThrough(point, budgetMs, atMost)` an ordinary walk there, which may dig,
+ *   by a path of at most that many blocks, resolving to whether it got there
  * @param {(name: string) => boolean} [options.blocksWay] - is a remembered block of this name solid,
  *   so that it stands in the way? Without it, memory of walls is not consulted
  * @param {(name: string) => boolean} [options.isDoor] - is it a door or gate, which may be shut? Only used
@@ -399,20 +403,21 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     if (away < 2 || away > REJOIN_REACH || now() - (rejoinFailedAt.get(id) ?? -Infinity) < REJOIN_AGAIN_MS) continue;
                     // Not a long way round, as for a route that ends short: ordinary travel does better then.
                     if (away + seconds * TRAIL_SPEED > detourLimit * straight) continue;
-                    scored.push({ crumb, score: away / OFF_TRAIL_SPEED + seconds });
+                    // The path over to the spot is held to the same: what the way on from it leaves of that length.
+                    scored.push({ crumb, score: away / OFF_TRAIL_SPEED + seconds, atMost: detourLimit * straight - seconds * TRAIL_SPEED });
                 }
                 scored.sort((a, b) => a.score - b.score);
                 const picked = [];
-                for (const { crumb } of scored) {
+                for (const candidate of scored) {
                     if (picked.length >= REJOIN_TRIES) break;
-                    if (picked.some(other => dist(other, crumb) < REJOIN_SPREAD)) continue;
-                    picked.push(crumb);
+                    if (picked.some(other => dist(other.crumb, candidate.crumb) < REJOIN_SPREAD)) continue;
+                    picked.push(candidate);
                 }
                 const note = { from: rounded(here), inReach: scored.length, tried: [] };
                 if (rejoins.length < 10) rejoins.push(note);
-                for (const crumb of picked) {
+                for (const { crumb, atMost } of picked) {
                     const started = now();
-                    const ok = await legs.pushThrough(crumb, REJOIN_FAR_MS);
+                    const ok = await legs.pushThrough(crumb, REJOIN_FAR_MS, atMost);
                     note.tried.push({ to: rounded(crumb), ok, ms: now() - started });
                     if (ok) {
                         say(`Back on a way you walked before, near ${spot(crumb)}.`);
@@ -505,10 +510,12 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     // bot that has dug its way round would walk back to the wall's far side to carry on.
                     // Not past someone's block: that path may dig, if not through their wall then round it.
                     const ahead = candidates(points, at, legs.position(), true).shortCut;
+                    // How long a path to a spot further along the way may be: see PUSH_SLACK.
+                    const pushLimit = index => detourLimit * Math.max(lengthOf(points.slice(at, index + 1)), dist(legs.position(), points[index])) + PUSH_SLACK;
                     let pushed = false;
                     for (const index of noDigging ? [] : new Set([ahead, at + 1])) {
                         if (index <= at) continue;
-                        if (await legs.pushThrough(points[index], thinkFor(points, at, index))) { at = index; hops++; pushed = true; break; }
+                        if (await legs.pushThrough(points[index], thinkFor(points, at, index), pushLimit(index))) { at = index; hops++; pushed = true; break; }
                         if (legs.interrupted()) throw new Error('Travel interrupted');
                     }
                     // Then a way to the trail further on. A staircase dug up out of a cave that broke into a pond at
@@ -523,7 +530,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                         const index = Math.min(at + step, points.length - 1);
                         if (index <= at || tried.has(index)) continue;
                         tried.add(index);
-                        if (await legs.pushThrough(points[index], REJOIN_MS)) {
+                        if (await legs.pushThrough(points[index], REJOIN_MS, pushLimit(index))) {
                             say('Got round the blocked part and back on the way further along.');
                             at = index; hops++; pushed = true; break;
                         }
@@ -591,16 +598,18 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000 } = {}) {
     const nextTick = () => new Promise(resolve => setImmediate(resolve));
 
     // Thinks in short slices and lets the game run between them, so a hard question never freezes the bot.
-    async function canPlan(movements, point, budgetMs) {
+    // Resolves to the path found, as a list of spots from the bot's own, or null when there is none.
+    async function plan(movements, point, budgetMs) {
         const search = bot.pathfinder.getPathFromTo(movements, bot.entity.position, near(point), { timeout: budgetMs, tickTimeout: 10 });
         for (const { result } of search) {
-            if (result.status === 'success') return true;
-            if (result.status !== 'partial') return false;
-            if (bot.interrupt_code) return false;
+            if (result.status === 'success') return [bot.entity.position, ...result.path];
+            if (result.status !== 'partial') return null;
+            if (bot.interrupt_code) return null;
             await nextTick();
         }
-        return false;
+        return null;
     }
+    const lengthOf = spots => spots.slice(1).reduce((sum, spot, i) => sum + dist(spots[i], spot), 0);
 
     async function go(movements, point, within) {
         const previous = bot.pathfinder.movements;
@@ -621,12 +630,14 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000 } = {}) {
     return {
         position: () => ({ x: bot.entity.position.x, y: bot.entity.position.y, z: bot.entity.position.z }),
         interrupted: () => Boolean(bot.interrupt_code),
-        canWalkTo: (point, budgetMs) => canPlan(strict(), point, budgetMs),
+        canWalkTo: async (point, budgetMs) => Boolean(await plan(strict(), point, budgetMs)),
         // `within` is how near is near enough, in blocks: 1 unless the caller says otherwise.
         walkTo: (point, within) => go(strict(), point, within),
-        async pushThrough(point, budgetMs) {
+        // `atMost` is the longest path the walk may take, in blocks: any length when left out.
+        async pushThrough(point, budgetMs, atMost = Infinity) {
             const movements = careful();
-            if (!(await canPlan(movements, point, budgetMs))) return false;
+            const path = await plan(movements, point, budgetMs);
+            if (!path || lengthOf(path) > atMost) return false;
             try { await go(movements, point); return true; } catch (error) {
                 if (bot.interrupt_code) throw error;
                 return false;
