@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of work that a player's turning could slow or spoil (no model calls, free to run).
-//   node tests/live/turning_scenarios.js [--port=55936]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/turning_scenarios.js [--edition=java|bedrock] [--port=55936] [--only=3] [--story]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // Strict fair play turns the bot's head as a player on a controller does, a half turn in a second, and sees
 // through a player's screen. Every look takes time, and what is beside or behind the bot is unknown until it
@@ -18,15 +19,13 @@
 // in a place of its own, built while the bot is elsewhere, and the bot is put down facing its work, as a
 // player who walked up to it would be.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW, LIVE_TURN } from '../helpers/live_view.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55936);
@@ -34,7 +33,12 @@ const NAME = 'Turner';
 const results = [];
 // A scene that fails is recorded and the next one runs: they are measurements as much as checks, and each is
 // built in a place of its own.
+// --only=3,4 runs only the scenes named (by the number their steps start with); --story prints, for a walk that
+// goes wrong, where the bot was and what it pressed four times a second.
+const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1].split(',');
+const STORY = process.argv.includes('--story');
 const step = async (name, fn) => {
+    if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`))) return;
     const started = Date.now();
     let result;
     try {
@@ -47,10 +51,10 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline',
+    setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, narrate_behavior: false });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
@@ -61,8 +65,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
@@ -99,21 +103,20 @@ try {
         bot.pathfinder.setGoal(null);
         bot.clearControlStates();
         await cmd(`tp ${NAME} ${x + 0.5} ${y} ${z + 0.5} ${yaw} 0`);
-        await cmd(`effect give ${NAME} instant_health 1 10 true`);
+        await stage.giveEffect(NAME, 'instant_health', 1, 10);
         await delay(2500);
     };
     /** Builds a scene while the bot is somewhere else: flat ground over the box, then the scene's blocks. */
     const build = async (x0, z0, x1, z1, commands) => {
-        await cmd(`forceload add ${x0} ${z0} ${x1} ${z1}`);
-        await delay(2000);
+        await stage.keepLoaded(x0, z0, x1, z1);
         await cmd(`fill ${x0} ${G} ${z0} ${x1} ${G + 14} ${z1} air`);
         await cmd(`fill ${x0} ${G - 1} ${z0} ${x1} ${G - 1} ${z1} grass_block`);
         for (const command of commands) await cmd(command);
         // Twice: the second takes the loot the mobs the first killed dropped, which the bot would go and pick up.
-        await cmd('kill @e[type=!player]');
+        await stage.clearEntities();
         await delay(300);
-        await cmd('kill @e[type=!player]');
-        await cmd('forceload remove all');
+        await stage.clearEntities();
+        await stage.letGo();
     };
     /**
      * Walks the bot to a spot with the travel skill, and says what happened on the way: how long it took, how
@@ -123,6 +126,20 @@ try {
         let lowest = Infinity;
         const onMove = () => { lowest = Math.min(lowest, bot.entity.position.y); };
         bot.on('move', onMove);
+        // Why the route was planned again, counted, and each route as it was handed out: said when a walk goes wrong.
+        const resets = {}, routes = [];
+        const onReset = reason => { resets[reason] = (resets[reason] ?? 0) + 1; };
+        const onPath = result => {
+            const p = bot.entity.position;
+            routes.push(`${((Date.now() - started) / 1000).toFixed(1)}s at ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}: ${result.status}, ${result.path.length} steps`
+                + ` ${result.path.slice(0, 8).map(n => `${n.x},${n.y},${n.z}${n.toBreak?.length ? `d${n.toBreak.length}` : ''}${n.toPlace?.length ? `p${n.toPlace.length}` : ''}`).join(' ')}`);
+        };
+        bot.on('path_reset', onReset); bot.on('path_update', onPath);
+        const sampler = !STORY ? null : setInterval(() => {
+            const p = bot.entity.position, held = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak'].filter(key => bot.getControlState(key));
+            routes.push(`${((Date.now() - started) / 1000).toFixed(1)}s   at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} yaw ${(bot.entity.yaw * 180 / Math.PI).toFixed(0)} pitch ${(bot.entity.pitch * 180 / Math.PI).toFixed(0)}`
+                + ` keys ${held.join('+') || 'none'} ground ${bot.entity.onGround} in ${rawName(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
+        }, 250);
         const replansBefore = handle.legs?.replans ?? 0;
         const healthBefore = health();
         const started = Date.now();
@@ -130,13 +147,18 @@ try {
         const deadline = new Promise(resolve => { timer = setTimeout(() => { agent.requestInterrupt(); resolve({ text: 'deadline' }); }, deadlineMs); });
         const result = await Promise.race([act('test:walk', () => skills.goToPosition(bot, spot.x, spot.y, spot.z, 0.5)), deadline]);
         clearTimeout(timer);
-        bot.off('move', onMove);
+        bot.off('move', onMove); bot.off('path_reset', onReset); bot.off('path_update', onPath);
+        clearInterval(sampler);
         const at = bot.entity.position;
-        return {
+        const trip = {
+            resets,
             text: (result.text ?? result.message ?? '').trim().slice(0, 200), seconds: Number(((Date.now() - started) / 1000).toFixed(1)),
             replans: (handle.legs?.replans ?? 0) - replansBefore, lowest: Number(lowest.toFixed(2)), damage: Math.max(0, healthBefore - health()),
             left: Number(at.distanceTo(new Vec3(spot.x + 0.5, spot.y, spot.z + 0.5)).toFixed(1)),
         };
+        // Kept off the printed result, which a step returns whole: only a failed check says the routes.
+        Object.defineProperty(trip, 'routes', { value: routes });
+        return trip;
     };
 
     // ---- 1. Gathering ----
@@ -145,8 +167,8 @@ try {
         // A tree of three logs under a cap of leaves, as a small oak is: every log within reach from the ground.
         const tree = (x, z) => [
             `fill ${x} ${G} ${z} ${x} ${G + 2} ${z} oak_log`,
-            `fill ${x - 1} ${G + 3} ${z - 1} ${x + 1} ${G + 3} ${z + 1} oak_leaves[persistent=true]`,
-            `setblock ${x} ${G + 4} ${z} oak_leaves[persistent=true]`,
+            `fill ${x - 1} ${G + 3} ${z - 1} ${x + 1} ${G + 3} ${z + 1} ${stage.block('oak_leaves', { persistent: true })}`,
+            `setblock ${x} ${G + 4} ${z} ${stage.block('oak_leaves', { persistent: true })}`,
         ];
         await build(-16, Z - 16, 16, Z + 16, [
             ...tree(6, Z), // ahead, to the east
@@ -206,7 +228,7 @@ try {
         const Z = 300;
         await build(-4, Z - 6, 20, Z + 6, [
             `fill 10 ${G} ${Z - 1} 12 ${G + 5} ${Z + 1} stone`,
-            `fill 9 ${G} ${Z} 9 ${G + 5} ${Z} ladder[facing=west]`,
+            `fill 9 ${G} ${Z} 9 ${G + 5} ${Z} ${stage.block('ladder', { facing: 'west' })}`,
         ]);
         await placeAt(2, G, Z);
         await settled();
@@ -214,6 +236,14 @@ try {
         await step('3: up a ladder to the top of a tower', async () => {
             const trip = await walk({ x: 11, y: G + 6, z: Z });
             assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}`);
+            // By the ladder: the tower and the ladder are as built, and nothing was put up beside them.
+            const changed = [];
+            for (let y = G; y <= G + 5; y++) {
+                if (rawName(9, y, Z) !== 'ladder') changed.push(`9,${y},${Z}:${rawName(9, y, Z)}`);
+                for (let x = 10; x <= 12; x++) for (let z = Z - 1; z <= Z + 1; z++) if (rawName(x, y, z) !== 'stone') changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
+                for (const [x, z] of [[8, Z], [9, Z - 1], [9, Z + 1]]) if (rawName(x, y, z) !== 'air') changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
+            }
+            assert.deepEqual(changed, [], `it climbed the ladder, digging and placing nothing: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             return trip;
         });
     }
@@ -236,8 +266,8 @@ try {
         });
     }
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('after all of that, the bot issued no command of its own', () => {
+        stage.sentNoCommand(bot);
     });
 
     const failed = results.filter(r => r.status === 'failed').map(r => r.name);
@@ -249,5 +279,5 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
 }
