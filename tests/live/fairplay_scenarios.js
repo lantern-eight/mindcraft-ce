@@ -207,8 +207,22 @@ try {
         await bot.modes.update();
         await waitFor(() => agent.actions.executing, 3000, () => 'no reflex fired once the zombie was in view');
         const reflex = agent.actions.currentActionLabel;
-        await waitFor(() => !agent.actions.executing, 30000, () => 'the reflex never finished');
-        assert.ok(bot.entity.position.distanceTo(start) > 5, 'the bot moved away');
+        // Where the bot went while the reflex ran, with each route it was given and each one dropped.
+        const track = [];
+        const onReset = why => track.push(`reset:${why}`);
+        const onPath = result => track.push(`path:${result.status}/${result.path.length}`);
+        bot.on('path_reset', onReset);
+        bot.on('path_update', onPath);
+        const tracking = setInterval(() => { const p = bot.entity.position; track.push(`${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); }, 500);
+        try {
+            await waitFor(() => !agent.actions.executing, 30000, () => `the reflex never finished (${track.join(' ')})`);
+        } finally {
+            clearInterval(tracking);
+            bot.off('path_reset', onReset);
+            bot.off('path_update', onPath);
+        }
+        const moved = bot.entity.position.distanceTo(start);
+        assert.ok(moved > 5, `the bot moved away (${moved.toFixed(1)} blocks: ${track.join(' ')})`);
         await cmd('kill @e[type=zombie]');
         await cmd('difficulty peaceful');
         return { reflex, heardBeforeSeen: /heard: zombie/.test(report) };
