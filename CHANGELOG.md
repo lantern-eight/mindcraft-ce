@@ -71,6 +71,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   its last entry when putting itself back in order, so a search often went on from a step that was not the
   cheapest, and a route could come out dearer than the best one. This takes the fix the library has merged
   but not released.
+- A bot that slips into a field's water climbs back out. Walking a field it never jumps, so that it never
+  lands on the farmland, and in water the same key is the one that swims up: at the bottom of the water it
+  stood for the rest of the round, every walk ending short, and the round stopped with "the crops you broke
+  gave you nothing" and the crops it had cut lying where they fell. It now climbs out, and with care:
+  swimming up against the rim throws the bot high enough to trample the farmland it lands on, so it creeps
+  up to the first upward kick the game gives, lets go, and steps on. On Bedrock the game's own lift is higher,
+  and now and then the climb costs the one cell of farmland it lands on.
 - On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
   list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
   snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as

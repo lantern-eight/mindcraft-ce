@@ -150,6 +150,41 @@ try {
         return { text: result.text, view: LIVE_VIEW };
     });
 
+    await step('a bot that slipped into the field\'s water climbs out, tends the field, and tramples nothing', async () => {
+        await reset();
+        await cmd(`tp ${NAME} ${WATER.x + 0.5} ${Y + 0.2} ${WATER.z + 0.5} -90 0`);
+        await waitFor(() => bot.entity.isInWater, 5000, () => `the bot is not in the water: at ${bot.entity.position}`);
+        await delay(500);
+        // How high over the farmland the climb out took its feet: what it comes down from. And the climb tick by
+        // tick, for when it went too high: the feet over the farmland, the speed upward, and the keys held
+        // (f forward, j jump) with what the game said (g on the ground, w in water, c pressed against a side).
+        let peak = -Infinity, out = false;
+        const climb = [];
+        const watch = () => {
+            if (out) return;
+            const e = bot.entity, over = e.position.y - (Y + 0.9375);
+            peak = Math.max(peak, over);
+            if (climb.length < 120) climb.push(`${over.toFixed(2)}/${e.velocity.y.toFixed(2)}${bot.controlState.forward ? 'f' : ''}${bot.controlState.jump ? 'j' : ''}${e.onGround ? 'g' : ''}${e.isInWater ? 'w' : ''}${e.isCollidedHorizontally ? 'c' : ''}`);
+            out = e.onGround && !e.isInWater;
+        };
+        bot.on('physicsTick', watch);
+        const book = createFieldBook({ scope: 'live' });
+        let result;
+        try {
+            result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+        } finally { bot.off('physicsTick', watch); }
+        const p = bot.entity.position;
+        const where = `at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}, the climb out went ${peak.toFixed(2)} over the farmland: ${result.text}`;
+        assert.ok(peak < 0.5, `it came down on the farmland from under half a block (${where}; the climb: ${climb.join(' ')})`);
+        assert.ok(['ok', 'partial'].includes(result.status), where);
+        assert.ok(!bot.entity.isInWater, `it is out of the water (${where})`);
+        assert.doesNotMatch(result.text, /gave you nothing/, where);
+        assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${where})`);
+        for (let x = X0; x <= X1; x++) assert.ok(raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7, `the wheat at ${x} was cut and replanted (${where})`);
+        assert.ok(have('wheat') >= 7, `the wheat reached the bag (${where})`);
+        return { text: result.text, peak: Number(peak.toFixed(2)) };
+    });
+
     await step('on its own idea the bot leaves a field nobody said it may tend, and breaks nothing', async () => {
         await reset();
         const book = createFieldBook({ scope: 'live' });

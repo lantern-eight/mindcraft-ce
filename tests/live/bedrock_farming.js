@@ -190,6 +190,46 @@ try {
         return { text: result.text, dropped, ...(motion.length ? { motion } : {}) };
     });
 
+    await step('a bot that slipped into the field\'s water climbs out and tends the field', async () => {
+        await reset();
+        await tpTo(WATER, -90, 500);
+        for (let waited = 0; waited < 5000 && !bot.entity.isInWater; waited += 100) await delay(100);
+        assert.ok(bot.entity.isInWater, `the bot is in the field's water (at ${bot.entity.position.minus(origin)})`);
+        await delay(500);
+        // How high over the farmland the climb out took its feet: what it comes down from. And the climb tick by
+        // tick, for when it went too high: the feet over the farmland, the speed upward, and the keys held
+        // (f forward, j jump) with what the game said (g on the ground, w in water, c pressed against a side).
+        let peak = -Infinity, out = false;
+        const climb = [];
+        const watch = () => {
+            if (out) return;
+            const e = bot.entity, over = e.position.y - (origin.y + 0.9375);
+            peak = Math.max(peak, over);
+            if (climb.length < 120) climb.push(`${over.toFixed(2)}/${e.velocity.y.toFixed(2)}${bot.controlState.forward ? 'f' : ''}${bot.controlState.jump ? 'j' : ''}${e.onGround ? 'g' : ''}${e.isInWater ? 'w' : ''}${e.isCollidedHorizontally ? 'c' : ''}`);
+            out = e.onGround && !e.isInWater;
+        };
+        bot.on('physicsTick', watch);
+        const book = createFieldBook({ scope: 'live' });
+        let result;
+        try {
+            result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+        } finally { bot.off('physicsTick', watch); }
+        const p = bot.entity.position.minus(origin);
+        const where = `at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}, the climb out went ${peak.toFixed(2)} over the farmland: ${result.text}${motionText()}`;
+        // Bedrock's server lifts a swimmer pressed against a rim half a block over it, whatever keys the bot
+        // holds, and a fall of that height tramples now and then (two falls in forty at 0.54 of a block, none
+        // in forty at 0.3, measured on this server). So the climb may cost the one cell it lands on, and no
+        // more: a second kick or a jump held for the landing takes the bot far higher.
+        assert.ok(peak < 0.6, `the climb out took one lift, about half a block over the farmland (${where}; the climb: ${climb.join(' ')})`);
+        assert.ok(['ok', 'partial'].includes(result.status), where);
+        assert.ok(!bot.entity.isInWater, `it is out of the water (${where})`);
+        assert.doesNotMatch(result.text, /gave you nothing/, where);
+        assert.ok(farmlandLeft() >= FARMLAND - 1, `more farmland trampled than the cell the climb lands on (${trampled()}): ${where}`);
+        for (let x = X0; x <= X1; x++) assert.ok(raw([x, 1, -2])?.name === 'wheat' && growthAt([x, 1, -2]) < 7, `the wheat at ${x} was cut and replanted (${where})`);
+        assert.ok(have('wheat') >= 7, `the wheat reached the bag (${where})`);
+        return { text: result.text, peak: Number(peak.toFixed(2)), dropped, ...(motion.length ? { motion } : {}) };
+    });
+
     function checkRound(text) {
         for (let x = X0; x <= X1; x++) {
             assert.equal(raw([x, 1, -1])?.name, 'wheat', `the young wheat at ${x} is still there`);

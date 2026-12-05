@@ -71,7 +71,14 @@ It needs neither fair play nor world memory:
 **Walking on a field.** Walking on farmland never harms it; a jump or a fall onto it can trample it back
 to dirt. So among the crops the bot never jumps, never steps down onto farmland, and never steps into the
 field's water (climbing out of it lands on farmland). It doesn't dig or place blocks there either. A crop it
-can only reach by jumping is left, and said so.
+can only reach by jumping is left, and said so. A bot that slips into the field's water all the same, off the
+edge it walks along, climbs out with care (`water_exit.js`): the game kicks a swimmer upward for every tick
+spent pressed against a rim, and two or three kicks end in a fall of more than half a block onto the farmland,
+which tramples it. So the bot sinks to the bottom, presses against the rim, swims up to just under where the
+kick can come and creeps up from there (a swimmer rising fast is past that height before the kick comes), lets
+go at the one kick, and steps onto the farmland from a quarter of a block over it. On Bedrock the game lifts
+the swimmer itself, half a block over the rim however the keys are held, and a fall of that height tramples
+now and then (two falls in forty, measured): the climb can cost the one cell it lands on.
 
 **When to stop.** Every break destroys a plant, so when two breaks in a row bring nothing into the bag
 (drops lost in water, through a gap), the round stops and says why instead of cutting the rest. A round also
