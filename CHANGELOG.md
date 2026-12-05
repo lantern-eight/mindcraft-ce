@@ -101,6 +101,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   past a goal that lay straight ahead. Such a path may now be only a little longer than the stretch of the
   way it stands in for, and the path over to a spot that leads on only as long as the trip is worth;
   otherwise the trip is left to ordinary travel.
+- With fair play on, a minute of work in one place is no longer taken for a dead end. The watch for a bot
+  going round and round, no nearer its goal, didn't begin again when a walk reached its goal, so short walks
+  about a field added up to a minute "no nearer". For the next three minutes every step there cost a route
+  twenty steps more: searches ran long, and walks timed out or wandered off the way.
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 

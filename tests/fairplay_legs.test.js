@@ -794,6 +794,24 @@ test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead
     assert.deepEqual(legs.deadEnds(), [], 'walking toward the goal finds no dead end');
 });
 
+test('a minute of short walks that each reach their goal is work in one place, not a dead end', () => {
+    // As tending a field goes: a walk of a few blocks, its goal reached, then the next a few blocks off.
+    const { bot, legs, now, lookAround } = setup();
+    lookAround();
+    const cost = () => movesFrom(bot.pathfinder.movements, 0, 1, 0)['1,1,0'].cost;
+    const before = cost();
+    for (let s = 0; s <= 90; s += 5) {
+        const x = 2 + (s / 5) % 4, goal = near(x, 1, 0);
+        bot.pathfinder.setGoal(goal);
+        legs.check();
+        bot.moveTo(x + 0.5, 1, 0.5); now.advance(5000); legs.check();
+        bot.emit('goal_reached', goal);
+        bot.pathfinder.setGoal(null);
+    }
+    assert.deepEqual(legs.deadEnds(), [], 'no dead end where every walk got where it was going');
+    assert.equal(cost(), before, 'and a step there costs what it did');
+});
+
 test('when the route is planned again, steps on the way given up cost less, so the new one keeps on round what changed', () => {
     // Over ground not yet seen, bots at a mountain's foot turned from one guessed way to another and back for minutes.
     const { bot, legs, standAt, lookAround } = setup(w => w.fill('air', [34, -9, -1], [36, 0, 1]));

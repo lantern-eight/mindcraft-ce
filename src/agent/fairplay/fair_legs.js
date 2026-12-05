@@ -1299,6 +1299,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // meanwhile, the spot where it got nearest (where the searches end) is a dead end for DEAD_END_FOR: a step
     // within DEAD_END_RADIUS of it costs more, and the route is planned again, and goes round. A moment with a goal
     // that has no place (the unstuck reflex walking it away from where it stands) doesn't start the minute over.
+    // A goal reached does: short walks about one place, each to its goal, are work there.
     const DEAD_END_MS = 60_000, DEAD_END_RADIUS = 6, DEAD_END_FOR = 180_000, DEAD_END_PRICE = 20, NEARER = 4;
     let deadWatch = null;           // the goal watched, since when, how far off it was then, and the nearest since
     const deadEnds = [];            // { x, y, z, until }
@@ -1573,7 +1574,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return null;
     }
     const onGoal = () => { planView.stale = true; keptWay = null; };
-    const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', dropRoute], ['goal_updated', onGoal]];
+    // A walk that reached its goal got where it was going: the watch for a dead end begins again with the next.
+    const onReached = () => { dropRoute(); deadWatch = null; };
+    const pathEvents = [['path_update', onPathUpdate], ['path_reset', onReset], ['path_stop', dropRoute], ['goal_reached', onReached], ['goal_updated', onGoal]];
     for (const [event, listener] of pathEvents) bot.on(event, listener);
 
     // A step that digs its way is looked at again the moment a block near the bot is dug out. The regular look at
