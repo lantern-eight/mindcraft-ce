@@ -100,8 +100,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ice it sees beside it and over water, now counts as ice.
 - A bot swimming up to a hole one block wide, such as the one it has just broken in a pond's ice, no longer
   floats under the hole's edge until its air runs out. It now keeps swimming toward the middle of the hole
-  until it fits through, and climbs out over the edge of a hole that is already open (fixes to the pathfinder
-  library, offered to it; Bedrock Edition had them already).
+  until it fits through (a fix to the pathfinder library, offered to it; Bedrock Edition had it already).
 - With fair play on, a bot digging under a lake plugs a second hole it opens beside one it has just plugged.
   Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
   with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on
