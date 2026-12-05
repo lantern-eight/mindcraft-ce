@@ -57,9 +57,9 @@ const NAME = BOT_NAMES[contender];
 const fair = contender === 'ours' || contender === 'together';
 const usesMap = contender === 'theirs' || contender === 'together';
 
-const worldFolder = await seededLand({ seed: SEED, report: line => console.log(JSON.stringify({ makingLand: line })) });
 // One land for the run: the routes' seed. The land is made the first time a seed is played, and kept.
 const SEED = seedFor(routes);
+const worldFolder = await seededLand({ seed: SEED, report: line => console.log(JSON.stringify({ makingLand: line })) });
 const client = usesMap ? cartographyClient() : null;
 const trips = [];
 const record = trip => { trips.push(trip); console.log(JSON.stringify(trip)); writeFileSync(out, JSON.stringify({ edition: 'java', contender, kit: KIT, night: NIGHT, view: LIVE_VIEW, gameVersion: GAME_VERSION, seed: SEED, client: client?.refs ?? null, trips }, null, 1)); };

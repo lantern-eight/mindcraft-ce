@@ -7,7 +7,7 @@
 //   node tests/live/cave_scout.js --compare=java.json,bedrock.json
 //   node tests/live/cave_scout.js --shared=java.json,bedrock.json [--across=180,240] [--rise=16] [--min-floors=600] [--max-drop=3] [--below=40]
 //
-// The first form starts a server on the seeded land (seed 8091, as the head-to-head plays), puts a spectator
+// The first form starts a server on the seeded land (seed 8091, as the head-to-head plays, or --seed=), puts a spectator
 // in the box, and takes it across in stops until every chunk of the box has loaded. It saves what every cell of
 // the box holds, then lists the cave systems in it: the floors joined by walking, and the two floors of each
 // that are farthest apart, which make a route's ends. It reads the loaded world directly, with fair play off:
@@ -29,9 +29,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import { grid, kindOf, caveSystems, sharedRoutes, walkBetween, airBetween, likeness, standable, UNKNOWN } from '../helpers/cave_routes.js';
-import { SEED } from './routing_meter.js';
+import { SEED as FIRST_SEED } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+// The seed whose land is scouted: the head-to-head's first, or another (--seed=).
+const SEED = option('seed', FIRST_SEED);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const NAME = 'CaveScout';
 // How far apart the spectator's stops are. A server sends the chunks within its view distance (10 chunks

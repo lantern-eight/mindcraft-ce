@@ -45,9 +45,9 @@ const wanted = option('routes', null)?.split(',');
 const routes = routesFor(wanted, 'bedrock');
 const out = path.resolve(option('out', `server_data/bedrock-routing-h2h-${contender}-${Date.now()}.json`));
 
-const server = await bedrockTestServer({ world: { levelType: 'DEFAULT', seed: SEED, viewDistance: 10 } });
 // One world for the run: the routes' seed.
 const SEED = seedFor(routes);
+const server = await bedrockTestServer({ world: { levelType: 'DEFAULT', seed: SEED, viewDistance: 10 } });
 if (!server.hasConsole) throw new Error('The trips are set up from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;
 // Whether each trip gets a fresh world: always on a throwaway server, and on another with a reset command.
