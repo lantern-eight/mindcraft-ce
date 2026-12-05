@@ -227,6 +227,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   anything else, without turning, and again as more falls in. It dug the blocks beside it first, turning to
   each, while its head stayed in the gravel and it lost health; turning at a player's speed, it could run
   out of health before it was out (a fix to the pathfinder library, offered to it).
+- A bot swimming under water no longer floats over a step of its route that it has risen past. It swims up
+  the whole time it is in water, and a step counts as reached only within a block of it: over a step by more
+  than that, it stayed there until the step was given up as stuck, three and a half seconds later. Under ice
+  those were seconds of air it didn't have. Where the route goes on up, the bot now goes on from the first
+  step it has yet to rise to, and where the route runs along the bottom, it sinks to it (two fixes to the
+  pathfinder library, offered to it).
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
