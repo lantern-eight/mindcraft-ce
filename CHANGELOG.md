@@ -76,6 +76,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Rock the bot took to lie behind a face no longer turns into open ground when it walks away. A tunnel seen to
+  run on to the edge of sight is taken to go on past it, and that run was also started by open space the bot
+  only remembered, however far past the edge: a cell was rock from near and open from far, and a route planned
+  through it from far was gone when the bot came near. On the floor of a highland ravine routes came and went
+  this way some twenty times in two minutes. The run now starts only from open space within sight.
 - A bot at the foot of a waterfall no longer plans its way up the falls each time they are out of its sight.
   It never swims up falling water it can see, but world memory keeps water by its name alone, so falls it
   had turned away from came back as a still pool to swim up through: the route went back to them, saw them

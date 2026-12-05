@@ -436,6 +436,25 @@ test('a tunnel taken to go on past the edge of sight still does a few steps late
     }
 });
 
+test('open space the bot only remembers, farther off than it sees, does not open the rock taken to be behind it', () => {
+    // A long wall of stone, and three places to stand. From the first, the open cell at the wall's foot is just in
+    // view and the wall behind it just out of it. From the second, along the wall, the wall's near end is in view
+    // and the rest of it is taken for more of the same rock. From the third, far back, neither is in view.
+    const { legs, lookAround, standAt } = setup(w => w.fill('stone', [30, 1, -40], [40, 6, 40]), { position: [5.8, 1, 0.5] });
+    lookAround();
+    const foot = legs.believed(29, 1, 0);
+    assert.ok(foot.boundingBox === 'empty' && !foot.unseen, 'the open cell at the foot of the wall is seen');
+    assert.ok(legs.believed(30, 1, 0).unseen, 'the wall behind it is past the edge of sight');
+    standAt(25.5, 1, -28.5);
+    lookAround();
+    assert.ok(legs.believed(30, 1, 0).inferred, 'from along the wall: more of its rock');
+    // From far back the open cell is remembered, not seen run on to the edge of sight: the wall stays rock.
+    standAt(-10.5, 1, 0.5);
+    lookAround();
+    const wall = legs.believed(30, 1, 0);
+    assert.ok(wall.inferred && wall.boundingBox === 'block', 'from far back: still rock');
+});
+
 test('a dark hollow open to daylight a few blocks away is not underground: what it has not seen stays open ground', () => {
     // The same room in the same stone, but its east side opens onto open air, as a hollow under an overhang at
     // the foot of a mountain opens onto the lake beside it. The bot in it sees the daylight outside. Judged by
