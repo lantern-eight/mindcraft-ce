@@ -37,7 +37,7 @@ import { delay } from './vanilla_fixture.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ROUTES, SEED, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
+import { ROUTES, seedOf, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -46,6 +46,7 @@ if (!route) throw new Error(`--route= one of ${ROUTES.map(r => r.name).join(', '
 const [x, y, z] = (option('at', '') || '').split(',').map(Number);
 if (![x, y, z].every(Number.isFinite)) throw new Error('--at=x,y,z where the bot starts');
 const edition = option('edition', 'java');
+const SEED = seedOf(route);
 const seconds = Number(option('seconds', 120));
 const NAME = 'H2HOurs';
 // How many of each route's steps to log (--steps=); the first few say where it is headed, all of them say how.

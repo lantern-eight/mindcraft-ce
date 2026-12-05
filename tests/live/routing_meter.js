@@ -38,7 +38,7 @@ function ring(x, z, radius, count) {
 }
 
 /**
- * The routes, in the land seed 8091 makes: on Java 26.3, and nearly the same on Bedrock 1.26.60 (its heights at
+ * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3, and nearly the same on Bedrock 1.26.60 (its heights at
  * every route end are within a block of Java's, snow and leaves aside). The first six are the kinds Cartography for
  * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
  * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it, or in the lowest open place over that where an edition's ground stands higher. A tour is a set
@@ -47,6 +47,17 @@ function ring(x, z, radius, count) {
  * are the only ones whose land the route fits.
  */
 export const SEED = '8091';
+/** The seed whose land a route is in: its own (`seed`), or the first one's. */
+export const seedOf = route => route.seed ?? SEED;
+/** The routes a run makes on an edition: the ones named, or with none named, every route of the first land. */
+export const routesFor = (wanted, edition) => ROUTES.filter(route => (wanted ? wanted.includes(route.name) : seedOf(route) === SEED)
+    && (!route.editions || route.editions.includes(edition)));
+/** The one seed a set of routes is in. A server plays one land, so routes of several seeds are run apart. */
+export function seedFor(routes) {
+    const seeds = [...new Set(routes.map(seedOf))];
+    if (seeds.length > 1) throw new Error(`The routes asked for are in the lands of several seeds (${seeds.join(', ')}): run each seed's routes by themselves (--routes=)`);
+    return seeds[0] ?? SEED;
+}
 export const ROUTES = [
     { name: 'dry', label: 'Dry ground, 1000 blocks', from: [-736, 66, -896], to: [-736, 62, 104] },
     { name: 'lake', label: 'A lake on the line, 1000 blocks', from: [-944, 96, 880], to: [56, 73, 880] },
@@ -87,6 +98,22 @@ export const ROUTES = [
     // further along its cave before it digs and takes longer over each block, so the climb is given 15 minutes.
     { name: 'cave', label: 'Through a cave system, 198 blocks', from: [-576, -26, -866], to: [-464, -25, -703], give: [['iron_pickaxe', 2], ['dirt', 32]], minutes: 10 },
     { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 15 },
+    // A second land, seed 4172, held out like the peaks: nothing in the pathing was made watching it, so its
+    // routes tell whether a change helps in general or only where it was made. It is hillier than the first:
+    // mountains to y 135, lakes, a wide bay, canyons, and no flat dry line a thousand blocks long. A server
+    // plays one land, so these are asked for by name (--routes=); a run with none named makes the first land's.
+    // High dry ground, up and down between y 65 and 122 the whole way.
+    { name: 'highland', seed: '4172', label: 'Dry high ground, 1000 blocks', from: [-72, 73, -336], to: [928, 89, -336] },
+    // One lake 80 blocks wide and 14 deep, and trees over nearly half the way.
+    { name: 'lake-2', seed: '4172', label: 'A lake and woods on the line, 1000 blocks', from: [-952, 73, 816], to: [48, 66, 816] },
+    // Open water 223 blocks wide and up to 32 deep, then a hill to y 111.
+    { name: 'bay-2', seed: '4172', label: 'A 223-block bay, 1000 blocks', from: [-520, 62, 208], to: [480, 76, 208] },
+    // A mountain to y 135 with both ends at y 64, and four small pools on the way.
+    { name: 'mountain-2', seed: '4172', label: 'A mountain, never seen, 1000 blocks', from: [-808, 64, 176], to: [192, 64, 176] },
+    // Under trees for nearly two thirds of the way, and dry.
+    { name: 'forest-2', seed: '4172', label: 'A forest, 500 blocks', from: [-600, 75, 832], to: [-100, 62, 832] },
+    // A canyon across the line, its floor 70 blocks under the ground on either side.
+    { name: 'canyon', seed: '4172', label: 'A canyon on the line, 200 blocks', from: [-520, 69, 736], to: [-320, 76, 736] },
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 

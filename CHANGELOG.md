@@ -27,6 +27,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   Bedrock suite runs them. Each scene is written once, over `tests/live/stage.js`, which holds what differs
   between the two consoles. Bedrock had three of them as scripts of its own with fewer scenes
   (`bedrock_legs.js`, `bedrock_explore.js`, `bedrock_turning.js`, now gone) and the other five not at all, so
+- The routing head-to-head has six routes in a second land, from another seed and hillier than the first: high
+  ground, a lake with woods, a bay, a mountain, a forest and a canyon. Nothing in the pathing was made watching
+  them, so they tell whether a change helps in general or only where it was made. A run plays one land: with
+  no routes named, the first land's; the second land's are asked for by name. Each land is made the first
+  time its seed is played, and kept.
   most of their scenes are new there: the route planning scenes, travel back along a trail, ordinary travel
   and picking up, the player's view, looking first, danger zones, exploring round lakes, and the ladder.
 - Route searches underground are quicker: whether water lies beside a block a step would dig is worked out

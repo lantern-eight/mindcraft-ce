@@ -221,7 +221,7 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   was killed before that, start the other scripts on a fresh world.
 - **`bedrock_routing_head_to_head.js`** measures long trips over natural land, the same routes and the same four
   contenders as `routing_head_to_head.js` on Java (`--contender`, `--routes`, `--runs`, `--map-port`, `--out`). Its
-  server makes a world of normal terrain from seed 8091, with a view distance of 10, and a new server takes its
+  server makes a world of normal terrain from the routes' seed, with a view distance of 10, and a new server takes its
   place before each trip, so every trip starts on the land as it was made. Pointed at a server of its own
   (`BEDROCK_TEST_HOST`), that server must play such a world, and `BEDROCK_TEST_RESET` must be a command that puts
   it back as it was made and starts the server again, run before each trip. Mindcraft-CE's
