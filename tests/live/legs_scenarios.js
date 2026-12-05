@@ -256,7 +256,9 @@ try {
             assert.equal(handle.memory.cells.read(30, G, Z), null, 'the bot has not seen the wall');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-            assert.ok(trip.setOut.includes(`30,${G},${Z}`), `it set out straight for the goal, through where the wall is: ${trip.setOut.join(' ')}`);
+            // Through the wall anywhere along it: a route that steps a cell aside and back costs the same as one
+            // that doesn't, and the search may hand over either.
+            assert.ok(trip.setOut.some(cell => inWall(...cell.split(',').map(Number))), `it set out for the goal through where the wall is: ${trip.setOut.join(' ')}`);
             // Planned again when it saw the wall: by fair legs' own look at the way ahead, or by the pathfinder
             // itself when a block near the route changed (grass the flat world turns to dirt, say) and the new
             // plan was made over what the bot had seen by then. Either is a new plan; a route that went through
@@ -296,7 +298,7 @@ try {
             assert.deepEqual(changed(-6, Z - 16, 50, Z + 16, expected), [], 'the scene is as built');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-            assert.ok(trip.setOut.includes(`32,${G},${Z}`), `it set out straight for the goal, over where the trench is: ${trip.setOut.join(' ')}`);
+            assert.ok(trip.setOut.some(cell => { const [x, y, z] = cell.split(',').map(Number); return inTrench(x, y - 1, z); }), `it set out for the goal over where the trench is: ${trip.setOut.join(' ')}`);
             assert.ok(trip.replans >= 1, 'and planned again when it saw the trench');
             assert.ok(trip.lowest >= G - 0.1, `it never left the level ground (lowest y ${trip.lowest})`);
             assert.deepEqual(changed(-6, Z - 16, 50, Z + 16, expected), [], 'nothing was dug or placed');

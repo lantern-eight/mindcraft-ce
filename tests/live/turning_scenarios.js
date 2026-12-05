@@ -291,7 +291,8 @@ try {
             for (let y = G; y <= G + 5; y++) {
                 if (rawName(9, y, Z) !== 'vine') changed.push(`9,${y},${Z}:${rawName(9, y, Z)}`);
                 for (let x = 10; x <= 12; x++) for (let z = Z - 1; z <= Z + 1; z++) if (rawName(x, y, z) !== 'dark_oak_log') changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
-                for (const [x, z] of [[8, Z], [9, Z - 1], [9, Z + 1]]) if (rawName(x, y, z) !== 'air') changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
+                // Beside the vines there is air, or a vine that grew there while the scene ran: the bot holds none to place.
+                for (const [x, z] of [[8, Z], [9, Z - 1], [9, Z + 1]]) if (!['air', 'vine'].includes(rawName(x, y, z))) changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
             }
             assert.deepEqual(changed, [], `it climbed the vines, digging and placing nothing: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             return trip;
