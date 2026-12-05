@@ -1,5 +1,5 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index 11fa006..c8c931e 100644
+index 9cedff0..ef423eb 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
 @@ -97,6 +97,7 @@ function inject (bot) {
@@ -39,7 +39,7 @@ index 11fa006..c8c931e 100644
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -804,6 +815,7 @@ function inject (bot) {
+@@ -807,6 +818,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -47,7 +47,7 @@ index 11fa006..c8c931e 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -848,6 +860,7 @@ function inject (bot) {
+@@ -851,6 +863,7 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -55,7 +55,7 @@ index 11fa006..c8c931e 100644
                  if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -930,6 +943,9 @@ function inject (bot) {
+@@ -933,6 +946,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)

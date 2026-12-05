@@ -233,6 +233,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   those were seconds of air it didn't have. Where the route goes on up, the bot now goes on from the first
   step it has yet to rise to, and where the route runs along the bottom, it sinks to it (two fixes to the
   pathfinder library, offered to it).
+- A bot digging its way down no longer digs the block out from under its own feet. To get lower it steps
+  aside and digs the block it stood on from there. When the route search ran on past its first moment, the
+  pathfinder took the step aside off the route, the bot being right over the step after it, and the bot dug
+  where it stood: on the way down to a deep cave it came through the cave's roof and fell to its death (a
+  fix to the pathfinder library, offered to it).
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
