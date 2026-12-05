@@ -30,6 +30,8 @@ export const BOT_NAMES = { stock: 'H2HStock', ours: 'H2HOurs', theirs: 'H2HTheir
 export const ARRIVED = 5; // blocks, across: the target's "you are there", as Cartography for Mindcraft's results count it
 // How far over a route's ground the bot may be set at a start that this edition's land fills, in blocks.
 const START_LIFT = 3;
+// How far to the side a start may move to stand clear of a tree that this making of the land put there.
+const START_ASIDE = 3;
 // A layer of snow lying on the ground, by either edition's name: a player stands in its block.
 const SNOW_LAYER = /^snow(_layer)?$/;
 
@@ -239,7 +241,8 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
         await settled();
         await delay(1000);
     }
-    const [x, y, z] = route.from;
+    const [fromX, y, fromZ] = route.from;
+    let x = fromX, z = fromZ;
     bot.pathfinder.setGoal(null); bot.clearControlStates();
     // The trip must start at the start. On Bedrock the move from the last stop of a tour didn't always take (the
     // first trip after a reset, twice running), and the trip then set off from that stop, 500 blocks nearer, and
@@ -270,13 +273,38 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     };
     let lift = 0;
     while (lift <= START_LIFT && (filled(lift) || filled(lift + 1))) lift++;
+    // Nor is a land made twice from one seed the same tree for tree: a start that is clear on one machine's land
+    // can be in a treetop on another's. A start whose own column is filled moves to the nearest column, up to
+    // START_ASIDE blocks off, with ground to stand on (not leaves) and room over it, at about the route's height.
+    let aside = null;
     if (lift > START_LIFT) {
-        const column = Array.from({ length: START_LIFT + 3 }, (_, dy) => bot.blockAt(new Vec3(x, y + 1 + dy, z))?.name ?? 'unloaded');
-        throw new Error(`the start is not open on this edition's land; over its ground: ${column.join(' ')}`);
+        const at = (cx, cy, cz) => bot.blockAt(new Vec3(cx, cy, cz));
+        const solid = block => block?.boundingBox === 'block' && !SNOW_LAYER.test(block.name);
+        const standsAt = (cx, cz) => {
+            for (let up = -START_LIFT; up <= START_LIFT; up++) {
+                const under = at(cx, y + up, cz);
+                if (solid(under) && !/leaves$/.test(under.name) && !solid(at(cx, y + 1 + up, cz)) && !solid(at(cx, y + 2 + up, cz))) return up;
+            }
+            return null;
+        };
+        for (let off = 1; off <= START_ASIDE && !aside; off++) {
+            for (let dx = -off; dx <= off && !aside; dx++) {
+                for (let dz = -off; dz <= off && !aside; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) !== off) continue;
+                    const up = standsAt(fromX + dx, fromZ + dz);
+                    if (up !== null) aside = { dx, dz, up };
+                }
+            }
+        }
+        if (!aside) {
+            const column = Array.from({ length: START_LIFT + 3 }, (_, dy) => bot.blockAt(new Vec3(x, y + 1 + dy, z))?.name ?? 'unloaded');
+            throw new Error(`the start is not open on this edition's land, nor is a place beside it; over its ground: ${column.join(' ')}`);
+        }
+        x = fromX + aside.dx; z = fromZ + aside.dz; lift = aside.up;
     }
-    if (lift > 0) {
+    if (lift !== 0 || aside) {
         standY = y + 1 + lift;
-        console.log(JSON.stringify({ start: route.name, lifted: lift }));
+        console.log(JSON.stringify({ start: route.name, lifted: lift, ...(aside ? { aside: [aside.dx, aside.dz] } : {}) }));
         await moveToStart();
     }
     // Set down somewhere new, a player looks round before setting off. Every contender does, so the start
