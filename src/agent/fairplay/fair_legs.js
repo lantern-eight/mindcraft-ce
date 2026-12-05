@@ -441,6 +441,20 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         cell.inferred = true;
         return cell;
     };
+    // The ice of a frozen pond or lake is a sheet: a cell never seen, level with ice the bot sees beside it and
+    // with water under it (seen, or not seen either), is taken for more of that ice. A swimmer under the ice
+    // sees the sheet round them and not the piece right over their head. The ice seen beside it, or null.
+    const LEVEL_SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+    function iceSheet(x, y, z) {
+        let like = null;
+        for (const [dx, , dz] of LEVEL_SIDES) {
+            const beside = seen(x + dx, y, z + dz);
+            if (beside && javaName(beside) === 'ice') { like = beside; break; }
+        }
+        if (!like || wasOpen(x, y - 1, z)) return null;
+        const under = seen(x, y - 1, z);
+        return !under || isWater(under) ? like : null;
+    }
     // A cell walled in by ground: never seen, with natural ground seen against it and no air seen against it.
     // Air the bot looks through is noted as seen, so a cell with open space beside it, that the bot looked
     // across, isn't walled in. One with none has nothing to see it through: it is in the rock behind a face
@@ -709,6 +723,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // the ice were a floor to walk on, and bots walked in under the ice and drowned.
             block = cover && water && (isWater(cover) || javaName(cover) === 'ice') ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
+                : (walls = iceSheet(x, y, z)) ? earthCell(x, y, z, walls)
                 : openBeyond(x, y, z)
                 ?? ((walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
                 : shadowNoted(x, y, z) ?? shadowOf(x, y, z)

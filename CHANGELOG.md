@@ -94,14 +94,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With fair play on, every walk begins with the look at the ground ahead, not only a walk to a place. A walk
   to pick up a drop is sent straight to the pathfinder, and through a player's screen it began with the ground
   at the bot's feet never looked at, so its route search found no plain first step.
-- With fair play on, a bot digging under a lake plugs a second hole it opens beside one it has just plugged.
-  Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
-  with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on
-  with its head under water until its air ran out.
+- With fair play on, a bot under a pond's ice breaks the ice over its head at once. Looking round under
+  water it sees the ice on every side but not the piece right over it, and took that piece for a hole: it swam
+  up into the ice, and only planned again, to break it, seconds of air later. A cell it hasn't seen, level with
+  ice it sees beside it and over water, now counts as ice.
 - A bot swimming up to a hole one block wide, such as the one it has just broken in a pond's ice, no longer
   floats under the hole's edge until its air runs out. It now keeps swimming toward the middle of the hole
   until it fits through, and climbs out over the edge of a hole that is already open (fixes to the pathfinder
   library, offered to it; Bedrock Edition had them already).
+- With fair play on, a bot digging under a lake plugs a second hole it opens beside one it has just plugged.
+  Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
+  with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on
+  with its head under water until its air ran out.
 - A bot following a way it walked before no longer goes a long way round, or digs under a wall, to get back
   onto it. Where a remembered way is blocked, the bot tries an ordinary path to the next spots on it, and from
   off the way, to a spot that leads on, and any path there counted, however long: with a wall put up along a

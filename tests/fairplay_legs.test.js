@@ -2116,6 +2116,37 @@ test('under the ice of a pond, the bot looks round before it plans; in open wate
     assert.equal(turns, 0, 'seeing all around, it does not turn to look round');
 });
 
+test('the ice right over a swimmer\'s head, never seen, is taken for more of the sheet it sees round it', async () => {
+    // A frozen pond in a stone basin, the bot two blocks under the ice. Looking round, it sees the ice on every
+    // side and not the piece over its own head.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-5, 1, -5], [5, 6, 5]);
+        w.fill('water', [-4, 2, -4], [4, 5, 4]);
+        w.fill('ice', [-4, 6, -4], [4, 6, 4]);
+    }, { position: [0.5, 3, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    const look = bot.look.bind(bot);
+    bot.look = async (...args) => { await look(...args); lookAround(); };
+    lookAround();
+    await legs.lookAhead(near(12, 7, 0, 0));
+    assert.equal(legs.believed(-2, 6, 0).name, 'ice', 'it sees the ice a little way off');
+    assert.ok(!legs.believed(-2, 6, 0).inferred);
+    const overhead = legs.believed(0, 6, 0);
+    assert.equal(overhead.name, 'ice', 'the piece over its head is ice too');
+    assert.equal(overhead.inferred, true, 'taken for ice, not seen');
+    assert.equal(overhead.boundingBox, 'block');
+    // A way up from here breaks the ice: no route swims up through that cell as through a hole.
+    const movements = new pf.Movements(bot);
+    const up = planRoute(bot, movements, near(0, 7, 0, 0));
+    assert.equal(up.status, 'success');
+    assert.ok(up.path.some(step => step.toBreak.some(b => b.y === 6)), 'the route up breaks a block of the ice');
+    // The basin's rim is level with the ice and beside it, with the basin's wall under it, not water: none of
+    // it is taken for ice.
+    for (let z = -4; z <= 4; z++) {
+        for (const x of [-5, 5]) assert.notEqual(legs.believed(x, 6, z).name, 'ice', `the rim at ${x},6,${z}`);
+    }
+});
+
 test('under a rim it could not see the foot of, no step lands on that unseen ground, level or down, near or far', () => {
     // A frozen basin of built stone (nothing is guessed behind a build), its rim level with the ice, and the bot on
     // the ice by the east rim. Outside the rim the wall goes down out of sight, and the cells there, never seen, are
