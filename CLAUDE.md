@@ -248,9 +248,15 @@ declined.
 
 ## Code Style
 
-- Comment generously and explain **why**: what the code is for, why it's done this way, what would go wrong
-  otherwise. Keep comments simple and high-level.
-- Commit messages explain the overall intent in plain language. The diff shows the details.
+- Comment generously, and keep each comment to **the code as it is now**: what it does, what it is for, and
+  why it is built this way. Keep comments simple and high-level.
+- **A comment never tells what led to the code:** how it used to fail, how the fix was found, or other ways it
+  could go wrong. That story goes in the commit message, and a failure worth guarding against goes in a test.
+  Reread each new comment as someone who never knew the bug existed.
+- A comment doesn't point at other code by where it sits ("above", "below"): that goes stale when code moves.
+- The same holds for comments in a fix offered upstream.
+- Commit messages explain the overall intent in plain language, and what led to the change. The diff shows the
+  details.
 - Match the surrounding style: 4-space indentation in JavaScript, ES modules.
 
 ## Testing
