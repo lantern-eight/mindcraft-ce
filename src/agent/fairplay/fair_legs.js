@@ -63,6 +63,15 @@ const COST_SLACK = 0.5;
 // A drop of two blocks or more costs as much as this many blocks of walking: a one-block step down within
 // a few blocks of it is taken instead.
 const DROP_PRICE = 8;
+// A drop of two blocks or more into a hole costs this much on top for a bot that holds nothing to dig rock with
+// and nothing to build with: a drop that ends under a roof, in a cave or a hollow in the rock, or at the bottom
+// of a pit, with walls the bot has seen on three sides of it or all four. It can't jump back up, cut steps or
+// build a way out, so a hole that leads nowhere holds it. A player with empty hands goes down into one only when
+// there is no other way.
+const HOLE_PRICE = 40;
+// The fewest blocks to build with that count as a way back out of a hole.
+const HANDY_BLOCKS = 4;
+const PIT_REACH = 4;   // how far to each side of a landing a wall makes that side shut
 // Each dark step costs this much on top of the step: a lit way up to about twice as long is taken instead.
 const DARK_PRICE = 1.5;
 const UNSEEN_DARK_NEAR = 8;
@@ -280,6 +289,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         lava: new Map(),            // cell number -> lava seen round it (lavaNear)
         wet: new Map(),             // cell number -> water known beside it (waterNear)
         rockAround: undefined,      // what the bot takes unseen cells for while it is underground (see deepRock)
+        kit: undefined,             // what the bot holds to get out of a hole with: { tool, blocks } (handy)
+        pits: new Map(),            // cell number -> whether the cell is at the bottom of a pit (inPit)
         cellX: NaN, cellY: NaN, cellZ: NaN, freshUntil: -Infinity, news: -1, stale: true,
         eye: null,                  // where the bot's eye was when the list was begun (openBeyond)
     });
@@ -337,6 +348,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         v.lava.clear();
         v.wet.clear();
         v.rockAround = undefined;
+        v.kit = undefined;
+        v.pits.clear();
         v.stale = false;
         v.news = news;
         v.freshUntil = t + (planning ? PLAN_CACHE_MS : cacheMs);
@@ -1359,6 +1372,45 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return near;
     }
 
+    // Does the bot hold what gets a player back out of a hole this deep: a tool that digs rock, or blocks to
+    // build with, as many as the hole is deep and HANDY_BLOCKS at the least? A block or two picked up on the way
+    // is not a way out. What it holds is kept while the believed list stands, as a search asks at every drop it
+    // weighs.
+    const rock = bot.registry.blocksByName?.stone;
+    function handy(movements, deep = 0) {
+        if (view.kit === undefined) {
+            let tool = false, blocks = 0;
+            try {
+                const tools = rock?.harvestTools;
+                tool = !tools || (bot.inventory?.items?.() ?? []).some(item => tools[item.type]);
+                blocks = movements.countScaffoldingItems?.() ?? 0;
+            } catch { tool = false; blocks = 0; }
+            view.kit = { tool, blocks };
+        }
+        return view.kit.tool || view.kit.blocks >= Math.max(HANDY_BLOCKS, deep);
+    }
+    // Is a cell at the bottom of a pit: on three of its four sides or more, a block the bot has seen at head
+    // height within PIT_REACH of it? Only walls it has seen count. A side it knows nothing of is left open, so
+    // that what a landing is taken for doesn't change with every turn of the head.
+    function inPit(x, y, z) {
+        const number = cellNumber(x, y, z);
+        const kept = number < 0 ? undefined : view.pits.get(number);
+        if (kept !== undefined) return kept;
+        let shut = 0;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            for (let d = 1; d <= PIT_REACH; d++) {
+                if (seenAt(x + dx * d, y + 1, z + dz * d)?.boundingBox === 'block') { shut++; break; }
+            }
+        }
+        if (number >= 0) view.pits.set(number, shut >= 3);
+        return shut >= 3;
+    }
+    // A drop the bot can't jump back up that ends in a hole: under a roof it has seen, at the bottom of a pit, or
+    // anywhere while it is underground.
+    function intoHole(node, move) {
+        return node.y - move.y >= 2 && (roofOver(move.x, move.y + 1, move.z) || deepRock() !== null || inPit(move.x, move.y, move.z));
+    }
+
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
         neighbors = neighbors.filter(move => digDeepSnow(movements, node, move));
@@ -1366,7 +1418,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
-            if (node.y - move.y >= 2 && (move.x !== node.x || move.z !== node.z)) move.cost += DROP_PRICE;
+            if (node.y - move.y >= 2) {
+                if (move.x !== node.x || move.z !== node.z) move.cost += DROP_PRICE;
+                // A hole is a hole whichever way the bot goes down into it: off an edge, or straight down
+                // through the floor it stands on.
+                if (!handy(movements, node.y - move.y) && intoHole(node, move)) move.cost += HOLE_PRICE;
+            }
             if (move.y > node.y && believed(move.x, move.y - 1, move.z)?.unseen) move.cost += UNSEEN_CLIMB_PRICE;
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             if (move.toBreak?.length) {
@@ -2241,6 +2298,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         planning: false,
         /** The places taken for dead ends now, for a stalled trip's record. */
         deadEnds: () => (inDeadEnd(NaN, NaN, NaN), deadEnds.map(end => [end.x, end.y, end.z])),
+        /** What a drop's landing is taken for, for a trip's record: whether its floor was seen, and each thing that makes it a hole. */
+        landing(x, y, z) {
+            freshen();
+            return { floorSeen: Boolean(seenAt(x, y - 1, z)), roof: roofOver(x, y + 1, z), pit: inPit(x, y, z), underground: deepRock()?.name ?? null,
+                handy: handy(bot.pathfinder.movements) };
+        },
         /** What unseen cells are taken for where the bot is: the rock's name underground, or null on the surface. */
         underground() { freshen(); return deepRock()?.name ?? null; },
         /**

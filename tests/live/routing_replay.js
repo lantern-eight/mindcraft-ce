@@ -116,6 +116,18 @@ const routeEnd = path => path.length ? ['|| END', step(path.at(-1)),
     'digs', path.reduce((n, p) => n + (p.toBreak?.length ?? 0), 0),
     'places', path.reduce((n, p) => n + (p.toPlace?.length ?? 0), 0)] : [];
 bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | '), ...routeEnd(r.path)));
+// Each drop of two or more on a whole route, with what fair legs take its landing for (the hole price's grounds).
+bot.on('path_update', r => {
+    if (r.status === 'partial') return;
+    const drops = [];
+    for (let i = 1; i < r.path.length && drops.length < 8; i++) {
+        const from = r.path[i - 1], to = r.path[i], fall = Math.floor(from.y) - Math.floor(to.y);
+        if (fall < 2) continue;
+        const x = Math.floor(to.x), y = Math.floor(to.y), z = Math.floor(to.z);
+        drops.push(`${x},${y},${z} down ${fall} from ${Math.floor(from.x)},${Math.floor(from.y)},${Math.floor(from.z)} ${JSON.stringify(contest.handle?.legs?.landing?.(x, y, z) ?? null)}`);
+    }
+    if (drops.length) console.log(at(), 'drops', drops.join(' | '));
+});
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
 // For --out: where the bot was every second, every route planned and the snapshots, from the start of the trip the
 // replay is about (`tripStart`, set when it begins), timed as the trip's own record is.

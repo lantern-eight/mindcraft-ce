@@ -709,6 +709,8 @@ test('air seen while planning is not forgotten when the bot steps back from it',
 test('the step under way is looked at again: a drop whose landing turns out to be air has the route planned again', () => {
     // A pit two deep beside the bot, its floor at y -2. The route drops into it at x 6 and walks on along its floor.
     const { world, bot, legs, now, standAt, lookAround } = setup(w => { w.fill('air', [6, -1, -3], [12, 0, 3]); w.fill('stone', [6, -2, -3], [12, -2, 3]); }, { position: [5.5, 1, 0.5] });
+    // With a pickaxe to cut its way back out, a pit is a drop like any other.
+    bot.inventory.items = () => [{ type: bot.registry.itemsByName.stone_pickaxe.id, name: 'stone_pickaxe', count: 1 }];
     lookAround();
     let replans = 0;
     const setMovements = bot.pathfinder.setMovements;
@@ -1232,6 +1234,56 @@ test('a drop of two blocks is a way that can\'t be climbed back: a one-block ste
     const dropped = planRoute(plain.bot, m2, near(9, 1, 0, 0));
     assert.equal(dropped.status, 'success');
     assert.equal(twoBlockDrops(dropped), 1);
+});
+
+test('a drop down under a roof costs a bot with empty hands much more: it holds nothing to get back out with', () => {
+    // A shelf three blocks up that ends at x 3, and the floor below it. In one world a roof of stone hangs over
+    // the floor beyond the shelf's edge; in the other the floor lies under the open sky.
+    const ledge = roofed => w => {
+        w.fill('stone', [-20, 1, -3], [3, 3, 3]);
+        if (roofed) w.fill('stone', [4, 8, -3], [12, 8, 3]);
+    };
+    const dropCost = (roofed, items, count = 16) => {
+        // At the very edge, as a player stands to look down a drop: from further back the lip hides its foot.
+        const { bot, lookAround } = setup(ledge(roofed), { position: [3.8, 4, 0.5] });
+        if (items) bot.inventory.items = () => items.map(name => ({ type: bot.registry.itemsByName[name].id, name, count }));
+        lookAround();
+        const move = movesFrom(new pf.Movements(bot), 3, 4, 0)['4,1,0'];
+        assert.ok(move, 'the drop off the edge is a step it can take');
+        return move.cost;
+    };
+    const open = dropCost(false, null), hole = dropCost(true, null);
+    assert.ok(hole >= open + 30, `with empty hands, the drop under the roof costs far more than one in the open: ${hole} and ${open}`);
+    // What is left with a kit is the price of the dark under the roof, as on any step.
+    const withPickaxe = dropCost(true, ['stone_pickaxe']);
+    assert.ok(withPickaxe <= open + 2, `with a pickaxe it can cut steps back up: ${withPickaxe}`);
+    assert.equal(dropCost(true, ['dirt']), withPickaxe, 'with blocks it can build back up');
+    assert.equal(dropCost(true, ['dirt'], 1), hole, 'a single block picked up on the way is not a way out');
+    assert.equal(dropCost(false, ['dirt']), open, 'and in the open a kit changes nothing');
+});
+
+test('a drop into a pit open to the sky costs a bot with empty hands much more, and a drop off a ledge does not', () => {
+    // A shelf three blocks up that ends at x 3. Beyond its edge, in one world, a pit: walls as high as the shelf
+    // to the north and south of the landing and across from it. In the other the floor runs on open; in a third
+    // there is a wall along one side only, as on any hillside.
+    const land = walls => w => {
+        w.fill('stone', [-20, 1, -3], [3, 3, 3]);
+        if (walls >= 3) w.fill('stone', [6, 1, -3], [8, 3, 3]);
+        if (walls >= 1) w.fill('stone', [4, 1, 2], [8, 3, 3]);
+        if (walls >= 2) w.fill('stone', [4, 1, -3], [8, 3, -2]);
+    };
+    const dropCost = (walls, items) => {
+        const { bot, lookAround } = setup(land(walls), { position: [3.8, 4, 0.5] });
+        if (items) bot.inventory.items = () => items.map(name => ({ type: bot.registry.itemsByName[name].id, name, count: 16 }));
+        lookAround();
+        const move = movesFrom(new pf.Movements(bot), 3, 4, 0)['4,1,0'];
+        assert.ok(move, 'the drop off the edge is a step it can take');
+        return move.cost;
+    };
+    const open = dropCost(0, null);
+    assert.ok(dropCost(3, null) >= open + 30, `with empty hands, the drop into the pit costs far more than one in the open: ${dropCost(3, null)} and ${open}`);
+    assert.equal(dropCost(1, null), open, 'a wall along one side of the landing is a hillside, not a pit');
+    assert.equal(dropCost(3, ['dirt']), open, 'with blocks it can build back up');
 });
 
 test('digging out the block under its feet is planned only onto ground the bot has seen', () => {

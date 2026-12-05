@@ -60,6 +60,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   through, and at the first steps off its top, when the climb is a few steps ahead and from each cell of it
   on the way up, and takes in what the look shows at once. A bot hanging on a ladder or a vine is planned
   for where it hangs, and the cell over the top of a climb counts as a landing.
+- With fair play on, a drop into a hole costs a bot with nothing to get back out with much more: a drop of
+  two blocks or more that ends under a roof the bot has seen, at the bottom of a pit or anywhere underground
+  costs its route about forty blocks of walking on top, since the bot can't jump back up it, cut steps or
+  build. Nothing to get out with is no tool that digs rock, and fewer blocks to build with than four or than
+  the drop is deep. With a pickaxe or blocks in the bag a drop costs what it always did.
 
 ### Fixed
 

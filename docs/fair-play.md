@@ -335,6 +335,14 @@ assume I can walk there, and look when I get to it."
   step's rise above where it stands (or more than a jump's, up a block) digs the snow first, for about two
   blocks of walking on top; a walk that may not dig has no such step. Only snow in view is measured: memory
   keeps that there was snow, not how deep it lay.
+- **A drop into a hole costs a bot with empty hands much more.** A bot that holds no tool that digs rock and no
+  blocks to build with can't get back up a drop of two blocks or more: it can't jump it, cut steps or build
+  a pillar. Such a drop costs about forty blocks of walking on top when it ends in a hole: under a roof the
+  bot has seen, at the bottom of a pit (walls it has seen at head height on three sides or more, within four
+  blocks), or anywhere while the bot is underground. So a route goes down into a hole only when there is no
+  other way within reach, whether it steps off an edge or digs down through the floor it stands on. In the
+  open a drop costs what it always did, and so it does with a pickaxe, or with blocks in the bag: four at
+  the least, and as many as the drop is deep. A block or two picked up on the way is not a way out.
 - **A step that would hurt costs more.** The pathfinder takes a ripe sweet berry bush and a wither rose for
   air, and magma and a lit campfire for ground like any other, and walked the bot through a berry patch and
   across a magma floor beside open ground. A step into one the bot has seen, or onto one, costs about ten
