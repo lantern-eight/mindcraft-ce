@@ -1343,11 +1343,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // cheap as breaking one block and coming up, and the bot ran out of air digging it. A player breaks the one
     // block over their head and comes up for air. The bot digs from the cell the step starts in: under water when
     // its feet are in water and its head isn't in air, and floating when no solid block is under its feet.
-    function wetDigPrice(movements, node, move) {
-        if (!isWater(movements.getBlock(node, 0, 0, 0))) return 0;
-        const head = movements.getBlock(node, 0, 1, 0);
-        if (head.boundingBox === 'empty' && !isWater(head)) return 0;
-        const slower = movements.getBlock(node, 0, -1, 0).boundingBox === 'block' ? 5 : 25;
+    //
+    // A tunnel dug out of that water fills with it as it is dug: the pond runs in after the bot, level and down,
+    // as far as water runs. So the digs of the next steps are under water too, though their cells are rock while
+    // the route is planned: `flood` on a step is how much further the water it left still runs (floodAt).
+    function wetDigPrice(movements, node, move, flood) {
+        if (!flood) return 0;
+        const afloat = isWater(movements.getBlock(node, 0, 0, 0)) && movements.getBlock(node, 0, -1, 0).boundingBox !== 'block';
+        const slower = afloat ? 25 : 5;
         let price = 0;
         for (const position of move.toBreak) {
             const block = movements.getBlock(position, 0, 0, 0);
@@ -1358,6 +1361,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             price += 3 * seconds * (slower - 1) * (movements.digCost ?? 1);
         }
         return price;
+    }
+    // How far water runs on from a step's cell: FLOW_REACH from a cell of water with water (or a roof) at the
+    // bot's head too, and one block less with each step level or down from there through anything else, which
+    // priceSteps keeps on the step. Nothing from water the bot stands in with its head in the air.
+    const FLOW_REACH = 7;
+    function floodAt(movements, node) {
+        if (!isWater(movements.getBlock(node, 0, 0, 0))) return node.flood ?? 0;
+        const head = movements.getBlock(node, 0, 1, 0);
+        return head.boundingBox === 'empty' && !isWater(head) ? 0 : FLOW_REACH + 1;
     }
     // Is there water the bot knows of near a block a step digs, with the bot out of the water: up to
     // WATER_BESIDE_BAND blocks to either side of it in a straight line, a block higher, level or a block lower?
@@ -1479,7 +1491,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
         neighbors = neighbors.filter(move => digDeepSnow(movements, node, move));
+        const flood = floodAt(movements, node);
         for (const move of neighbors) {
+            if (flood > 1 && move.y <= node.y && !isWater(movements.getBlock(move, 0, 0, 0))) move.flood = flood - 1;
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
@@ -1493,7 +1507,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             if (move.toBreak?.length) {
                 move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
-                move.cost += wetDigPrice(movements, node, move);
+                move.cost += wetDigPrice(movements, node, move, flood);
                 move.cost += waterBeside(movements, node, move);
                 for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
             }
@@ -2089,7 +2103,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > horizon) break;
             let cost = Infinity;
             // With what the step into `from` digs: a bot that digs the snow it steps into stands lower there.
-            for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks, toBreak: path[i].toBreak }))
+            // And with how far water runs on into it, when it is a tunnel dug out of water (floodAt).
+            for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks, toBreak: path[i].toBreak, flood: path[i].flood }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
             if (cost <= to.cost + COST_SLACK) {
                 // A way down a few steps ahead onto ground not looked at yet: the bot looks at it (lookDownAhead).

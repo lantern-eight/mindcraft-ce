@@ -187,6 +187,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot swimming up to a hole one block wide, such as the one it has just broken in a pond's ice, no longer
   floats under the hole's edge until its air runs out. It now keeps swimming toward the middle of the hole
   until it fits through (a fix to the pathfinder library, offered to it; Bedrock Edition had it already).
+- With fair play on, a bot on the floor of a frozen pond no longer tunnels out through the pond's wall. A dig
+  made from water is priced at the time it takes there, but only the first block of such a tunnel counted as
+  dug from water: the rest were rock when the route was planned, though the pond runs in behind the bot as it
+  digs. Priced as dry, the tunnel cost a little less than breaking the ice overhead, and a bot that took it
+  ran out of air in it. The blocks a tunnel digs level with the water or below it, as far as water runs, are
+  now priced as dug under water too.
 - With fair play on, a bot digging under a lake plugs a second hole it opens beside one it has just plugged.
   Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
   with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on

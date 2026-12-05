@@ -2876,6 +2876,30 @@ test('from under a frozen pond the route breaks the ice overhead and climbs out 
         `only the ice is broken on the way out, not the basin: ${dug.join(' ')}`);
 });
 
+test('from the floor of a frozen pond the route goes up through the ice, not out through the basin wall', () => {
+    // The same pond, the bot on its floor with a stone pickaxe and blocks to build with, where it sinks to while
+    // it works out the way. A tunnel dug out through the basin's wall from down there fills with the pond as it
+    // is dug: every block of it is dug under water, as slowly as the first. Priced as dry rock after the first
+    // block, the tunnel cost less than the way up, and a bot that took it ran out of air in it.
+    const G = 1;
+    const { bot, lookAround, legs } = setup(w => {
+        w.fill('stone', [10, G, -4], [18, G + 5, 4]);
+        w.fill('water', [11, G + 1, -3], [17, G + 4, 3]);
+        w.fill('ice', [11, G + 5, -3], [17, G + 5, 3]);
+    }, { position: [16.5, G + 1, 0.5] });
+    const kit = [['stone_pickaxe', 1], ['cobblestone', 64]].map(([name, count]) => ({ type: bot.registry.itemsByName[name].id, name, count }));
+    bot.inventory.items = () => kit;
+    lookAround();
+    legs.planning = true;
+    let route;
+    try { route = planRoute(bot, new pf.Movements(bot), near(24, G, 0), { timeoutMs: 2000 }); } finally { legs.planning = false; }
+    const out = route.path.findIndex(step => step.y > G + 5);
+    assert.ok(out >= 0 && out <= 5, `up and out over the ice: ${route.cells.join(' ')}`);
+    const dug = route.path.slice(0, out + 1).flatMap(step => step.toBreak.map(b => `${b.x},${b.y},${b.z}`));
+    assert.ok(dug.every(cell => Number(cell.split(',')[1]) === G + 5 && Number(cell.split(',')[0]) < 18),
+        `only the ice is broken on the way out, not the basin: ${dug.join(' ')}`);
+});
+
 test('digging a block near water the bot knows of costs more, out of the water', () => {
     // A pond in a stone basin, full to the brim, its wall three blocks thick, and the bot on the wall. A step that
     // digs into the wall near the water may let the pond out onto the bot. A bot that had climbed out of a frozen

@@ -277,6 +277,11 @@ assume I can walk there, and look when I get to it."
   no other way down, it drops.
 - **Swimming under a roof costs more,** about eight blocks of walking a step: under ice, with water over its
   head and no air to come up for, a player swims a block or two, not across a frozen lake.
+- **A dig made from water costs what it takes there.** The pathfinder prices a dig by how long it takes on dry
+  ground. With the eye under water it takes five times as long, and floating, with nothing to stand on,
+  twenty-five times. A tunnel dug out of that water fills with it as it is dug, level and down, as far as water
+  runs (seven blocks), so its next blocks are priced as dug under water too. From the floor of a frozen pond
+  the way out is up through the ice, not through the pond's wall.
 - **A step beside lava costs more,** about ten blocks of walking: lava the bot has seen in the cells round a
   step, level with its feet or with the ground under them. The pathfinder keeps out of lava but walks right
   along its edge, and a bot is carried on as a player is: it slides on ice, it is knocked aside, it lets go
