@@ -234,7 +234,8 @@ assume I can walk there, and look when I get to it."
   The time is counted over every search since the last one that ended: deep in a cave a search for a far
   goal seldom ends and is started over every second or two, and the bot doesn't stand for each. And it
   stands only where it can, on the ground: on a ladder or a vine a bot that presses nothing slides down,
-  and in water it sinks, so there it walks the best part so far while the search goes on.
+  and in water it sinks, so there it walks the best part so far while the search goes on. Nor does it stand
+  when it is getting away from something: then the best part so far leads away, which is all the walk is for.
 - **A long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
   of 64 blocks, each ending anywhere 64 blocks nearer the goal, at whatever height that turns out to be, and
   plans to the goal itself once it is near. A stretch that had to end at one point on the straight line

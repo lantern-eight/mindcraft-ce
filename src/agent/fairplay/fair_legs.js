@@ -1597,6 +1597,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // And it stands only where it can: on the ground. A bot on a ladder or a vine that presses nothing slides
     // down it, and one in water sinks, so there it walks the part-route while the search goes on.
     const canStand = () => bot.entity?.onGround !== false && !bot.entity?.isInWater;
+    // Nor does it stand when the goal is to get away from something, not to reach somewhere: then the best part
+    // so far leads away, which is the whole errand, and a player backs off at once. The skill that backs away
+    // from a mob starts its search over twice a second, and a bot that stood for each search would hardly move.
+    const gettingAway = () => bot.pathfinder.goal instanceof pf.goals.GoalInvert;
     let searching = false;
     let search = null;      // the search under way, as its results name it
     let thinking = 0;       // how long it has thought (ms)
@@ -1607,7 +1611,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (searching) {
             if (result.context !== search) { thoughtBefore += thinking; search = result.context; }
             thinking = result.time ?? 0;
-            if (thoughtBefore + thinking < THINK_STILL_MS && canStand()) result.path = [];
+            if (thoughtBefore + thinking < THINK_STILL_MS && canStand() && !gettingAway()) result.path = [];
         } else {
             startThinking();
         }

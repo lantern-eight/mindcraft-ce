@@ -942,6 +942,14 @@ test('the bot stands while a route search is still going, and walks what a finis
     assert.ok(partOf({}, 700) > 0, 'and in water');
     bot.entity.isInWater = false;
     assert.equal(partOf({}, 800), 0, 'back on its feet, it stands again');
+    // Nor does it stand when the goal is to get away from something: any way away will do, and the skill that
+    // backs off from a mob starts its search over twice a second.
+    bot.pathfinder.setGoal(new pf.goals.GoalInvert(near(0, 1, 0, 16)));
+    bot.emit('goal_updated', bot.pathfinder.goal, false);
+    assert.ok(partOf({}, 100) > 0, 'backing away, it walks the part-route at once');
+    bot.pathfinder.setGoal(near(40, 1, 0));
+    bot.emit('goal_updated', bot.pathfinder.goal, false);
+    assert.equal(partOf({}, 100), 0, 'sent somewhere again, it stands');
 });
 
 test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead end for a while: steps in it cost more', () => {

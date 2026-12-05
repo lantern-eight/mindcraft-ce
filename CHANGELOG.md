@@ -50,7 +50,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   is longer than a search over open country takes; a search that runs on past that is walked as before, and
   so are searches that are started over before they can end, as deep in a cave, once they have thought that
   long between them. It stands only on the ground: on a ladder or a vine, or in water, it walks while the
-  search goes on.
+  search goes on. And it doesn't stand when it is backing away from a mob, where any way away will do.
   From one start on the frozen peaks, bots that got across went from one in eight to about three in five on
   Java, and from none in twenty-four to about half on Bedrock.
 - With fair play on, a bot looks up a climb. The walk looks level, so the cells over the top of a ladder or a
