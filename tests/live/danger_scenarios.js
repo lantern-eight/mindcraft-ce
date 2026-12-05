@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for danger zones (no model calls, free to run).
-//   node tests/live/danger_scenarios.js [--port=55933] [--only=<part of a scene's name>]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/danger_scenarios.js [--edition=java|bedrock] [--port=55933] [--only=<part of a scene's name>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The bot runs under strict fair play with world memory and the threat reflexes, as an agent does, with no
 // model behind it. Mobs are summoned with commands; the bot notes zones from what it sees and hears, and
@@ -13,14 +14,12 @@
 //   - the lines the model gets: none from a zone. The behavior log says once that the bot saw illagers.
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, faceExactly } from '../helpers/live_view.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -41,10 +40,10 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const round1 = v => Math.round(v * 10) / 10;
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot, running = true;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline',
+    setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, threat_reflexes: true, narrate_behavior: false });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
@@ -58,8 +57,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills, fair play and the reflexes use, without a model behind them.
     const messages = [];
@@ -97,23 +96,22 @@ try {
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
 
     await cmd('difficulty normal');
-    await cmd('gamerule spawn_mobs false');
-    await cmd('gamerule advance_time false');
-    await cmd('time set noon');
-    await cmd('forceload add -40 -40 40 40');
+    await stage.noSpawning();
+    await stage.freezeDay();
+    await stage.keepLoaded(-40, -40, 40, 40);
 
     // A flat stone floor with its top at y 69, a wall round the edge, open air above, nothing alive but the bot.
     async function reset({ x = -36.5, z = 0.5, facing = -90, clearZones = true } = {}) {
-        await cmd('kill @e[type=!player]');
-        await cmd('kill @e[type=!player]');
+        await stage.clearEntities();
+        await stage.clearEntities();
         await cmd('fill -40 66 -40 40 69 40 stone');
         for (const y of [70, 74, 78]) await cmd(`fill -40 ${y} -40 40 ${y + 3} 40 air`);
         for (const [a, b] of [['-40 70 -40', '40 72 -40'], ['-40 70 40', '40 72 40'], ['-40 70 -40', '-40 72 40'], ['40 70 -40', '40 72 40']])
             await cmd(`fill ${a} ${b} stone`);
-        assert.doesNotMatch(server.log, /Too many blocks/, 'the arena was reset');
+        stage.fillsFit();
         await cmd('time set noon');
-        await cmd(`effect give ${NAME} instant_health 1 5`);
-        await cmd(`effect give ${NAME} saturation 1 20`);
+        await stage.giveEffect(NAME, 'instant_health', 1, 5);
+        await stage.giveEffect(NAME, 'saturation', 1, 20);
         await cmd(`tp ${NAME} ${x} 70 ${z} ${facing} 0`);
         await waitFor(() => !agent.actions.executing, 20000, () => `still running ${agent.actions.currentActionLabel}`);
         await agent.actions.stop();
@@ -165,8 +163,8 @@ try {
 
     await step('illagers in view make a zone, said once in the behavior log and never to the model', async () => {
         await reset();
-        await cmd('summon pillager 0.5 70 0.5 {NoAI:1b,PersistenceRequired:1b}');
-        await cmd('summon vindicator 2.5 70 3.5 {NoAI:1b,PersistenceRequired:1b}');
+        await stage.summonStill('pillager', 0.5, 70, 0.5);
+        await stage.summonStill('vindicator', 2.5, 70, 3.5);
         const started = Date.now();
         await waitFor(() => zones.list().some(z => z.kind === 'illagers'), 8000, () => JSON.stringify(zones.list()));
         const noticedMs = Date.now() - started;
@@ -177,7 +175,7 @@ try {
         assert.equal(bot.modes.behavior_log.match(/keeping away from there/g)?.length, 1, bot.modes.behavior_log);
         assert.equal(messages.length, 0, 'no line to the model');
         assert.ok(placeCostAt(bot, 0, 70, 0) > 60, `routes pay to go in (${placeCostAt(bot, 0, 70, 0)} at 0, 70, 0; the zone: ${JSON.stringify(kept[0])})`);
-        await cmd('kill @e[type=!player]');
+        await stage.clearEntities();
         return { noticedMs, zone: { x: round1(kept[0].x), z: round1(kept[0].z), radius: kept[0].radius }, log: bot.modes.behavior_log.trim() };
     });
 
@@ -204,7 +202,7 @@ try {
 
     await step('a skeleton aiming at the bot leaves a zone where it stood', async () => {
         await reset({ x: -20.5 });
-        await cmd('summon skeleton -6.5 70 0.5 {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}');
+        await stage.summonArcher(-6.5, 70, 0.5);
         const started = Date.now();
         // Said when no zone comes: whether the skeleton is there, in view, and aiming, and where the bot is
         // and faces, so a skeleton out of view can be told apart from one that never drew its bow.
@@ -223,7 +221,7 @@ try {
         const zone = zones.list().find(z => z.kind === 'archer');
         const skeleton = Object.values(bot.entities).find(e => e.name === 'skeleton');
         const off = skeleton ? round1(flat(zone, skeleton.position)) : null;
-        await cmd('kill @e[type=!player]');
+        await stage.clearEntities();
         assert.ok(off !== null && off < 4, `at the skeleton: ${off} blocks off`);
         return { noticedMs: Date.now() - started, off, damage };
     });
@@ -232,7 +230,7 @@ try {
         await reset({ x: -20.5 });
         // 13 blocks east: inside fair play's hearing (16 blocks), and what hearing calls "near" (10 to 20).
         const spot = { x: -7.5, y: 70, z: 0.5 };
-        await cmd(`summon creeper ${spot.x} 70 ${spot.z} {Fuse:1s,ignited:1b,ExplosionRadius:0b,NoAI:1b}`);
+        await stage.blast(spot.x, 70, spot.z);
         await waitFor(() => zones.list().some(z => z.kind === 'explosion'), 6000, () => `no zone: ${JSON.stringify(zones.list())}`);
         const zone = zones.list().find(z => z.kind === 'explosion');
         const off = round1(flat(zone, spot));
@@ -240,8 +238,8 @@ try {
         return { off, radius: zone.radius, messages: messages.length };
     });
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('after all of that, the bot issued no command of its own', () => {
+        stage.sentNoCommand(bot);
     });
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {
@@ -251,6 +249,6 @@ try {
 } finally {
     running = false;
     bot?.quit();
-    await server.stop();
+    await stage.stop();
     process.exit(process.exitCode ?? 0);
 }
