@@ -1903,6 +1903,35 @@ test('a walk the pathfinder is sent on directly begins with the same look at the
     await Promise.race([plain, new Promise(resolve => setTimeout(resolve, 200))]);
 });
 
+test('a trip that looked ahead for its goal is not made to look again when it sends the pathfinder there', async () => {
+    // Travel looks ahead before it plans, then walks by the pathfinder's goto with the same goal.
+    const rig = () => {
+        const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+        bot.entity.pitch = 0;
+        lookAround();
+        // Sends the pathfinder to a goal, and resolves to where the bot's eyes are as the walk begins.
+        const walkTo = async to => {
+            bot.entity.pitch = 0;
+            const walk = bot.pathfinder.goto(to).catch(() => {});
+            await new Promise(resolve => setTimeout(resolve, 20));
+            const pitch = bot.entity.pitch;
+            bot.pathfinder.setGoal(null);
+            await Promise.race([walk, new Promise(resolve => setTimeout(resolve, 200))]);
+            return pitch;
+        };
+        return { legs, walkTo };
+    };
+    const goal = near(12, 1, 0, 0);
+    const trip = rig();
+    assert.equal(await trip.legs.lookAhead(goal), true, 'the trip looks down before it plans');
+    assert.equal(await trip.walkTo(goal), 0, 'the walk to that goal begins without another look');
+    // The look serves the one walk it was made for: the next walk looks for itself, to that goal or another.
+    assert.ok(await trip.walkTo(goal) < -0.3, 'a second walk to the goal looks');
+    const other = rig();
+    assert.equal(await other.legs.lookAhead(goal), true);
+    assert.ok(await other.walkTo(near(12, 1, 0, 0)) < -0.3, 'a walk to another goal looks');
+});
+
 test('a bot looks down before it sets off when the ground at its feet is only taken for ground', async () => {
     // From behind a stone wall, the floor past it is taken for stone behind the wall's face, and kept so until it
     // is seen. Carried past the wall, eyes on the horizon, the bot has that guess under every first step.

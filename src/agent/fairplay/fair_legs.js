@@ -1398,6 +1398,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return false;
     }
 
+    // The goal the bot last looked ahead for, until a walk begins: the walk to that goal begins without a second look.
+    let lookedFor = null;
+
     // A player about to set off looks at the ground in front of them first. A bot standing still with its
     // eyes on the horizon has not seen the ground at its feet, and every first step needs seen ground (the
     // step-look rule above), so with no look no route could start: it was refused before it was begun, and a
@@ -1414,6 +1417,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // each column once from where it stands, so a landing the lip of the ledge keeps out of view doesn't hold
     // its eyes while there are others to look at.
     async function lookAhead(goal) {
+        lookedFor = goal;
         const p = bot.entity?.position;
         if (!goal || !p || typeof bot.look !== 'function' || !Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return false;
         const toward = { x: goal.x + 0.5 - p.x, z: goal.z + 0.5 - p.z };
@@ -2004,9 +2008,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     // Every walk the pathfinder is sent on begins with a look at the way ahead (lookAhead), whichever skill
     // sends it: a walk to an item to pick up plans over the same ground as a walk to a place.
+    // A skill that plans before it walks has looked for its goal already (lookedFor), and that look serves the
+    // walk to it.
     const goto = pathfinder?.goto;
     const gotoLooking = goto && async function (goal, ...rest) {
-        try { await lookAhead(goal); } catch (error) { console.warn('[fair legs] Could not look ahead:', error.message); }
+        const looked = lookedFor === goal;
+        lookedFor = null;
+        if (!looked) {
+            try { await lookAhead(goal); } catch (error) { console.warn('[fair legs] Could not look ahead:', error.message); }
+            lookedFor = null;
+        }
         return goto.call(this, goal, ...rest);
     };
     if (gotoLooking) pathfinder.goto = gotoLooking;
