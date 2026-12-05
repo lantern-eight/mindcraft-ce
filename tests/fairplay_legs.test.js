@@ -1863,6 +1863,28 @@ test('a bot that has not seen the ground at its feet looks down toward the goal 
     assert.equal(bot.entity.pitch, 0);
 });
 
+test('a walk the pathfinder is sent on directly begins with the same look at the ground ahead', async () => {
+    // A skill that walks by the pathfinder's own goto, as picking up an item does, not through travel.
+    const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    lookAround();
+    assert.equal(legs.believed(1, 0, 0).unseen, true, 'the ground a step ahead is out of view');
+    const sent = [];
+    const walk = bot.pathfinder.goto(near(12, 1, 0, 0)).then(() => sent.push('done'), () => sent.push('ended'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.ok(bot.entity.pitch < -0.3, 'it looked down before the walk planned');
+    bot.pathfinder.setGoal(null);
+    await Promise.race([walk, new Promise(resolve => setTimeout(resolve, 200))]);
+    // With its fair legs taken off, a walk begins as the pathfinder's own does.
+    legs.stop();
+    bot.entity.pitch = 0;
+    const plain = bot.pathfinder.goto(near(12, 1, 0, 0)).catch(() => {});
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(bot.entity.pitch, 0, 'no look without fair legs');
+    bot.pathfinder.setGoal(null);
+    await Promise.race([plain, new Promise(resolve => setTimeout(resolve, 200))]);
+});
+
 test('a bot looks down before it sets off when the ground at its feet is only taken for ground', async () => {
     // From behind a stone wall, the floor past it is taken for stone behind the wall's face, and kept so until it
     // is seen. Carried past the wall, eyes on the horizon, the bot has that guess under every first step.

@@ -91,6 +91,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   with the drop or lower: beside a field's water, that was the water, and the walk out of it trampled the
   farmland. Such a drop now counts as within reach from beside it, a pick-up walk ends standing in water only
   for a drop that is in water itself, and swimming costs it more than walking round.
+- With fair play on, every walk begins with the look at the ground ahead, not only a walk to a place. A walk
+  to pick up a drop is sent straight to the pathfinder, and through a player's screen it began with the ground
+  at the bot's feet never looked at, so its route search found no plain first step.
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 

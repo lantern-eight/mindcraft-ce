@@ -1999,6 +1999,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const thinkBefore = pathfinder?.thinkTimeout;
     if (pathfinder && !(thinkBefore >= THINK_MS)) pathfinder.thinkTimeout = THINK_MS;
 
+    // Every walk the pathfinder is sent on begins with a look at the way ahead (lookAhead), whichever skill
+    // sends it: a walk to an item to pick up plans over the same ground as a walk to a place.
+    const goto = pathfinder?.goto;
+    const gotoLooking = goto && async function (goal, ...rest) {
+        try { await lookAhead(goal); } catch (error) { console.warn('[fair legs] Could not look ahead:', error.message); }
+        return goto.call(this, goal, ...rest);
+    };
+    if (gotoLooking) pathfinder.goto = gotoLooking;
+
     let timer = null;
     if (checkEveryMs > 0) {
         timer = setInterval(() => { try { check(); } catch (error) { console.warn('[fair legs] Could not check the way ahead:', error.message); } }, checkEveryMs);
@@ -2033,6 +2042,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         stop() {
             clearInterval(timer);
             if (pathfinder && pathfinder.thinkTimeout === THINK_MS && thinkBefore !== undefined) pathfinder.thinkTimeout = thinkBefore;
+            if (gotoLooking && pathfinder.goto === gotoLooking) pathfinder.goto = goto;
             for (const [event, listener] of worldListeners) bot.off(event, listener);
             bot.off('blockUpdate', onBlockChange);
             bot.off('physicsTick', onTick);
