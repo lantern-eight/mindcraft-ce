@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
-// Live checks of fair legs against a real server (no model calls, free to run).
-//   node tests/live/legs_scenarios.js [--port=55932] [--only=7,8] [--story]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+// Live checks of fair legs against a real server, on either edition (no model calls, free to run).
+//   node tests/live/legs_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=7,8] [--story]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would
@@ -26,7 +27,6 @@
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -34,8 +34,7 @@ import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55932);
@@ -54,23 +53,24 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(), world_memory: true });
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installFairLegs, fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+    const { STRETCH_FROM } = await import('../../src/agent/fairplay/stretches.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
@@ -116,14 +116,13 @@ try {
      * what lets the console build there with no player near.
      */
     const build = async (x0, z0, x1, z1, commands) => {
-        await cmd(`forceload add ${x0} ${z0} ${x1} ${z1}`);
-        await delay(2000);
+        await stage.keepLoaded(x0, z0, x1, z1);
         await cmd(`fill ${x0} ${G} ${z0} ${x1} ${G + 5} ${z1} air`);
         await cmd(`fill ${x0} ${G - 1} ${z0} ${x1} ${G - 1} ${z1} grass_block`);
         await cmd(`fill ${x0} ${G - 3} ${z0} ${x1} ${G - 2} ${z1} dirt`);
         for (const command of commands) await cmd(command);
-        await cmd('kill @e[type=!player]');
-        await cmd('forceload remove all');
+        await stage.clearEntities();
+        await stage.letGo();
     };
     /** The whole of a route search, as the cells of the route. */
     const plan = (goal, movements = new pf.Movements(bot)) => {
@@ -302,27 +301,35 @@ try {
     // ---- 4. Beyond what the server has sent ----
     {
         const Z = 400;
-        const goal = { x: 90, y: G, z: Z };
-        await placeAt(0, Z);
+        // The bot starts at the east side of its chunk, and the goal is in the first chunk east of it that the
+        // server has not sent: as near as a goal beyond the loaded chunks can be, so that on either edition's
+        // view distance it is walked as one trip, not a stretch at a time.
+        const START_X = 15;
+        await placeAt(START_X, Z);
         await settled();
+        let edge = 16;
+        while (edge < 400 && bot.blockAt(new Vec3(edge, G - 1, Z)) !== null) edge += 16;
+        const goal = { x: edge + 10, y: G, z: Z };
+        const far = goal.x - START_X;
 
         await step('4: a trip to beyond the loaded chunks is planned at once and walked', async () => {
             assert.equal(bot.blockAt(new Vec3(goal.x, G - 1, Z)), null, 'the goal is in a chunk the server has not sent');
+            assert.ok(far <= STRETCH_FROM, `the goal, ${far} blocks off, is near enough to be one trip`);
             const trip = await walk(goal, { deadlineMs: 120000 });
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             assert.match(trip.text, /Found non-destructive path/);
             // One search, to the goal: not a route to the edge of the loaded chunks and another from there. How
             // many ticks the search took is the machine's speed, so it is the first whole answer that counts.
-            assert.ok(trip.firstWholeSteps >= 80, `the first search already led to the goal (${trip.firstWholeSteps} steps; ${trip.firstRoute?.length} in its first tick)`);
+            assert.ok(trip.firstWholeSteps >= far - 10, `the first search already led to the goal (${trip.firstWholeSteps} steps; ${trip.firstRoute?.length} in its first tick)`);
             const { firstRoute, ...rest } = trip;
-            return { ...rest, firstRouteSteps: firstRoute.length };
+            return { ...rest, far, firstRouteSteps: firstRoute.length };
         });
 
         await step('for comparison: the same trip as stock Mindcraft plans it', async () => {
             // Recorded, not asserted: it is here to show what scene 4 changes.
             handle.legs.stop();
-            await placeAt(0, Z + 60);
-            const trip = await walk({ x: 90, y: G, z: Z + 60 }, { deadlineMs: 120000 });
+            await placeAt(START_X, Z + 60);
+            const trip = await walk({ x: goal.x, y: G, z: Z + 60 }, { deadlineMs: 120000 });
             handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute?.length ?? 0 };
@@ -354,7 +361,7 @@ try {
             const { firstRoute, ...rest } = trip;
             return { ...rest, inSnow };
         };
-        await build(-6, Z - 16, 50, Z + 16, [drift(20, Z - 6, 26, Z + 6), drift(20, Z + 30, 34, Z + 44)]);
+        await build(-6, Z - 16, 50, Z + 46, [drift(20, Z - 6, 26, Z + 6), drift(20, Z + 30, 34, Z + 44)]);
 
         await step('5: a drift of powder snow across the way is walked round, not waded through', async () => {
             await placeAt(0, Z);
@@ -539,10 +546,9 @@ try {
             await cmd(`give ${NAME} stone_pickaxe`);
             await cmd(`give ${NAME} stone_shovel`);
             await cmd(`give ${NAME} cobblestone 64`);
-            await cmd(`effect clear ${NAME}`);
+            await stage.clearEffects(NAME);
             await placeAt(0, Z);
-            await cmd(`tp ${NAME} 14.5 ${G} ${Z + 0.5} -90 0`);
-            await delay(1500);
+            await stage.dropIn(bot, 14.5, G, Z + 0.5);
             assert.equal(rawName(14, G + 1, Z), 'gravel', 'its head is in the gravel');
             const trip = await walkAlive({ x: 24, y: G, z: Z });
             if (STORY || trip.died || trip.left > 2) console.log(`scene 7 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
@@ -570,8 +576,7 @@ try {
             await cmd(`give ${NAME} stone_pickaxe`);
             await cmd(`give ${NAME} cobblestone 64`);
             await placeAt(0, Z);
-            await cmd(`tp ${NAME} 14.5 ${G + 3} ${Z + 0.5} -90 0`);
-            await delay(1500);
+            await stage.dropIn(bot, 14.5, G + 3, Z + 0.5);
             assert.equal(rawName(14, G + 5, Z), 'ice', 'ice over its head');
             const trip = await walkAlive({ x: 24, y: G, z: Z });
             // Out of the water, it went down without digging into the basin's walls beside the pond, which it saw
@@ -591,8 +596,8 @@ try {
         });
     }
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('after all of that, the bot issued no command of its own', () => {
+        stage.sentNoCommand(bot);
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
@@ -602,5 +607,5 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
 }

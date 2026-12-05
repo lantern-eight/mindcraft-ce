@@ -3,7 +3,7 @@
 // into one table. No model calls, free to run.
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
 //        [--kit=dirt] [--view=all] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
-//        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:bedrock_legs:2 ...] [--scene-minutes=40]
+//        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
 //   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
@@ -460,6 +460,8 @@ async function runScene(job, slot) {
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
         `export MC_TEST_VIEW=${quote(job.view)}`,
+        // The edition, for a script that runs on either (tests/live/stage.js).
+        `export MC_TEST_EDITION=${quote(edition)}`,
         'mkdir -p server_data/fleet-logs',
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
         // rounds it may be stopped, and a fresh world leaves nothing from the last run for the scene to meet.
