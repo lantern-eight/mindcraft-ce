@@ -13,12 +13,13 @@
 // than one 40 ms slice.
 //
 // The pickup scene is a flat stone floor with one dropped item on it, either on top of a lone block (as a drop
-// comes to rest on the lip of the hole its ore left) or down in a pit one block deep. The bot should fetch it
-// by walking to where it can reach it, without placing a block to climb into the item's own cell or digging.
-// These steps check that "near enough to pick up" matches the server (the lip case ends with the bot one block
-// over and one below the item) and that a pit still means stepping down. They do not reproduce the old fault
-// itself: here the older pickup also got the item, handed over by the server as the bot walked past. The unit
-// tests in tests/pickup_items_from_beside.test.js cover that.
+// comes to rest on the lip of the hole its ore left), down in a pit one block deep, or on top of a pillar two
+// blocks high (as a drop that hops up comes to rest on a boulder). The bot should fetch it by walking to where
+// it can reach it, without placing a block to climb into the item's own cell or digging. These steps check
+// that "near enough to pick up" matches the server (the lip case ends with the bot one block over and one below
+// the item, the pillar case one over and two below) and that a pit still means stepping down. They do not
+// reproduce the old fault itself: here the older pickup also got the item, handed over by the server as the bot
+// walked past. The unit tests in tests/pickup_items_from_beside.test.js cover that.
 //
 // No world memory and no fair play here: this is the travel every command ends in, as Mindcraft-CE has it.
 import assert from 'node:assert/strict';
@@ -149,13 +150,13 @@ try {
     // The pickup scene, well away from the tunnel: a floor at Y - 1 with open air above it.
     const PX = 60, PZ = 60;
     const LIP = { x: PX + 4, y: Y, z: PZ };     // a lone block standing on the floor
-    const pickupScene = async ({ pit }) => {
+    const pickupScene = async ({ pit, wall = false }) => {
         // Kept loaded while it is built: the bot is still at the tunnel, too far off for the console to build here.
         await stage.keepLoaded(PX - 4, PZ - 4, PX + 8, PZ + 4);
         await cmd(`fill ${PX - 4} ${Y - 3} ${PZ - 4} ${PX + 8} ${Y - 1} ${PZ + 4} stone`);
         await cmd(`fill ${PX - 4} ${Y} ${PZ - 4} ${PX + 8} ${Y + 4} ${PZ + 4} air`);
         if (pit) await cmd(`setblock ${LIP.x} ${Y - 1} ${LIP.z} air`);
-        else await cmd(`setblock ${LIP.x} ${LIP.y} ${LIP.z} stone`);
+        else await cmd(`fill ${LIP.x} ${LIP.y} ${LIP.z} ${LIP.x} ${LIP.y + (wall ? 1 : 0)} ${LIP.z} stone`);
         await cmd('kill @e[type=item]');
         await cmd(`clear ${NAME}`);
         // Blocks the bot could place to climb, so "it placed nothing" means something.
@@ -164,11 +165,11 @@ try {
         await stage.letGo();
     };
     // Every cell of the pickup scene that is not as built.
-    const pickupChanged = ({ pit }) => {
+    const pickupChanged = ({ pit, wall = false }) => {
         const cells = [];
         for (let x = PX - 4; x <= PX + 8; x++) for (let y = Y - 3; y <= Y + 4; y++) for (let z = PZ - 4; z <= PZ + 4; z++) {
             const isPit = pit && x === LIP.x && y === Y - 1 && z === LIP.z;
-            const isLip = !pit && x === LIP.x && y === LIP.y && z === LIP.z;
+            const isLip = !pit && x === LIP.x && (y === LIP.y || (wall && y === LIP.y + 1)) && z === LIP.z;
             const expected = isLip || (y < Y && !isPit) ? 'stone' : 'air';
             const name = rawName(x, y, z);
             if (name !== expected) cells.push(`${x},${y},${z}:${name}`);
@@ -177,12 +178,14 @@ try {
     };
     const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
 
-    for (const pit of [false, true]) {
-        const where = pit ? 'down in a pit one block deep' : 'on top of a lone block, one up';
+    // The item lies on top of a lone block, down in a pit, or on top of a lone pillar two blocks high: over the
+    // bot's head, and within a player's reach from the pillar's foot.
+    for (const { pit, wall } of [{ pit: false }, { pit: true }, { pit: false, wall: true }]) {
+        const where = pit ? 'down in a pit one block deep' : wall ? 'on top of a pillar two blocks high' : 'on top of a lone block, one up';
         await step(`an item ${where} is fetched by walking, nothing dug or placed`, async () => {
-            await pickupScene({ pit });
+            await pickupScene({ pit, wall });
             assert.equal(count('diamond'), 0);
-            await stage.dropDiamond(LIP.x, pit ? Y - 1 : Y + 1, LIP.z);
+            await stage.dropDiamond(LIP.x, pit ? Y - 1 : Y + (wall ? 2 : 1), LIP.z);
             const item = Object.values(bot.entities).find(entity => entity.name === 'item');
             assert.ok(item, 'the item is there to fetch');
             const lying = item.position.clone();
@@ -195,7 +198,7 @@ try {
             const said = bot.output.trim();
             assert.equal(count('diamond'), 1, `it picked the diamond up; it said ${JSON.stringify(said)}`);
             assert.equal(count('dirt'), 16, 'it placed no blocks');
-            assert.deepEqual(pickupChanged({ pit }), [], 'nothing was dug or placed');
+            assert.deepEqual(pickupChanged({ pit, wall }), [], 'nothing was dug or placed');
             const at = bot.entity.position;
             return {
                 said, seconds: Number(((Date.now() - started) / 1000).toFixed(1)),

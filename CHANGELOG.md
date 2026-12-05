@@ -40,6 +40,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A drop lying on top of something two blocks high is picked up from its foot. The game hands a player an item
+  that lies up to half a block over their head, and the pick-up walk only ended level with a drop or one block
+  under it: a cobblestone that hopped onto the boulder it was mined from had no place to be fetched from, and
+  was left there. Such a drop now counts as within reach from the ground beside it.
 - With fair play on, a bot no longer walks into deep snow and stands pushing against it. Snow lies in layers,
   and a body stands on top of them: eight layers are a block high, too high to step onto from bare ground or
   thin snow, and too high to jump onto up a step. The pathfinder takes every layer of snow for level ground,
