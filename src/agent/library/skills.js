@@ -2,6 +2,7 @@ import * as mc from "../../utils/mcdata.js";
 import * as world from "./world.js";
 import { collectBlocks } from './mining.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
+import { walkWith, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
@@ -1236,7 +1237,7 @@ export async function goToGoal(bot, goal) {
     const destructiveMovements = new pf.Movements(bot);
     // Neither digs what goToPosition would stop it digging (walkStopsAt): the route goes round it instead.
     for (const movements of [nonDestructiveMovements, destructiveMovements]) {
-        movements.exclusionAreasBreak?.push(block => (walkStopsAt(bot, block) ? 100 : 0));
+        movements.exclusionAreasBreak?.push(block => (walkStopsAt(bot, block) ? wastedDigPrice(bot, block) : 0));
     }
     keepToWay(knownWay, nonDestructiveMovements, destructiveMovements);
 
@@ -1263,7 +1264,8 @@ export async function goToGoal(bot, goal) {
 
     bot.pathfinder.setMovements(final_movements);
     try {
-        await bot.pathfinder.goto(goal);
+        // Fork hook (docs/core-hooks.md, 39): the walk is made through the last resorts, which try more when it fails.
+        await walkWith(bot, goal, log, () => bot.pathfinder.goto(goal));
         clearInterval(doorCheckInterval);
         return true;
     } catch (err) {
@@ -1369,7 +1371,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         if (bot.targetDigBlock) {
             const targetBlock = bot.targetDigBlock;
             const itemId = bot.heldItem ? bot.heldItem.type : null;
-            if (!targetBlock.canHarvest(itemId) && !isSnow(targetBlock)) {
+            if (!targetBlock.canHarvest(itemId) && !isSnow(targetBlock) && wastedDigPrice(bot, targetBlock) >= 100) {
                 log(bot, `Pathfinding stopped: Cannot break ${targetBlock.name} with current tools.`);
                 bot.pathfinder.stop();
                 bot.stopDigging();

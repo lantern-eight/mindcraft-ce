@@ -682,6 +682,52 @@ try {
         });
     }
 
+    // ---- 10. A stone pit, with empty hands ----
+    {
+        // A shaft four blocks deep in a block of stone, the bot at the bottom of it with nothing in its hands, and
+        // the goal on the grass outside. Nothing leads out: the walls are too high to climb, there is nothing to
+        // build with, and a walk digs no stone without a pickaxe. With stuck recovery on, a walk that finds no
+        // route at all digs plain rock by hand: two blocks of wall, twice over, and it is out.
+        const Z = 1000;
+        const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
+        const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+        const inBlock = (x, y, z) => x >= 12 && x <= 16 && z >= Z - 2 && z <= Z + 2 && y >= G && y <= G + 4;
+        const inShaft = (x, y, z) => x === 14 && z === Z && y >= G + 1 && y <= G + 4;
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 12 ${G} ${Z - 2} 16 ${G + 4} ${Z + 2} stone`,
+            `fill 14 ${G + 1} ${Z} 14 ${G + 4} ${Z} air`,
+        ]);
+
+        await step('10: at the bottom of a stone pit with empty hands, the bot digs out by hand', async () => {
+            assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+            try {
+                await cmd(`clear ${NAME}`);
+                await placeAt(0, Z);
+                await stage.dropIn(bot, 14.5, G + 1, Z + 0.5);
+                assert.equal(rawName(15, G + 1, Z), 'stone', 'stone round it');
+                // A trip that fails is made again, as whoever sent the bot would: the first may end on a wall the bot
+                // had not yet turned to see.
+                const started = Date.now(), story = [];
+                let trip = null, trips = 0;
+                while (Date.now() - started < 150000 && !(trip && trip.left <= 2)) {
+                    trip = await walkAlive({ x: 24, y: G, z: Z }, { deadlineMs: 150000 - (Date.now() - started) });
+                    story.push(`--- trip ${++trips}: ${trip.text}`, ...trip.story);
+                }
+                const dug = [];
+                for (let x = 12; x <= 16; x++) for (let y = G; y <= G + 4; y++) for (let z = Z - 2; z <= Z + 2; z++) {
+                    if (inBlock(x, y, z) && !inShaft(x, y, z) && rawName(x, y, z) !== 'stone') dug.push(`${x},${y},${z}`);
+                }
+                if (STORY || trip.left > 2) console.log(`scene 10 story (G ${G}):\n  ${story.join('\n  ')}`);
+                assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short after ${trips} trips: ${trip.text}`);
+                assert.ok(dug.length >= 2 && dug.length <= 8, `it dug a few blocks of the wall and no more: ${dug}`);
+                const { story: last, ...rest } = trip;
+                return { ...rest, trips, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), dug };
+            } finally {
+                setLastResorts(null);
+            }
+        });
+    }
+
     await step('after all of that, the bot issued no command of its own', () => {
         stage.sentNoCommand(bot);
     });

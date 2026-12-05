@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: CC0-1.0
+// The stuck ladder: a walk that ends shut in or stuck tries the next thing, once each at a place, and says so
+// when nothing is left.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Vec3 } from 'vec3';
+import { createLadder, STUCK_LIMIT, REMEMBER_MS } from '../src/agent/recovery/ladder.js';
+import { createHandDig } from '../src/agent/recovery/hand_dig.js';
+
+const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
+const named = (name, message = name) => Object.assign(new Error(message), { name });
+
+// A bot that stands at x 0 and notes what is asked of it. Its pathfinder's own goto (the walk back) arrives at once.
+function standIn() {
+    const bot = new EventEmitter();
+    Object.assign(bot, {
+        entity: { position: new Vec3(0, 64, 0), yaw: 0, onGround: true },
+        output: [], looks: [], backedTo: [], shunned: [],
+        look: async yaw => { bot.looks.push(yaw); bot.entity.yaw = yaw; },
+        pathfinder: {
+            goal: null,
+            setGoal(goal) { bot.pathfinder.goal = goal; bot.emit('goal_updated', goal); },
+            async goto(goal) { bot.backedTo.push(goal); bot.entity.position = new Vec3(goal.x, goal.y, goal.z); },
+        },
+    });
+    const handDig = createHandDig();
+    const clock = { t: 1_000_000 };
+    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1 });
+    const log = (b, text) => bot.output.push(text);
+    return { bot, handDig, ladder, log, clock };
+}
+
+// Ways a walk can go, as the pathfinder's goto would.
+const arrives = bot => async goal => { bot.pathfinder.goal = goal; await tick(); bot.pathfinder.goal = null; };
+const shutIn = bot => async goal => { bot.pathfinder.goal = goal; await tick(); bot.pathfinder.goal = null; throw named('NoPath', 'No path to the goal!'); };
+// Walks east two blocks at a time as far as `toX`, then gives its step up as stuck until its goal is taken away.
+const sticksAt = (bot, toX, resets = STUCK_LIMIT) => goal => new Promise((resolve, reject) => {
+    bot.pathfinder.goal = goal;
+    const onGoal = now => { if (now === null) { bot.off('goal_updated', onGoal); reject(named('GoalChanged')); } };
+    bot.on('goal_updated', onGoal);
+    (async () => {
+        while (bot.entity.position.x < toX) { bot.entity.position = bot.entity.position.offset(2, 0, 0); await tick(4); }
+        for (let i = 0; i < resets; i++) bot.emit('path_reset', 'stuck');
+        if (resets < STUCK_LIMIT) { bot.off('goal_updated', onGoal); bot.pathfinder.goal = null; resolve(); }
+    })();
+});
+// Runs the ways in turn, one for each time the ladder walks.
+function script(bot, ...ways) {
+    const goal = { x: 100, y: 64, z: 0 };
+    let calls = 0;
+    const go = () => (ways[Math.min(calls++, ways.length - 1)])(goal);
+    return { goal, go, get calls() { return calls; } };
+}
+
+test('a walk that arrives is made once, and digs nothing by hand', async () => {
+    const { bot, ladder, handDig, log } = standIn();
+    const walk = script(bot, arrives(bot));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.equal(walk.calls, 1);
+    assert.deepEqual(bot.output, []);
+    assert.equal(handDig.allowed(bot), false);
+});
+
+test('shut in, the walk is made again with rock dug by hand, for that walk only', async () => {
+    const { bot, ladder, handDig, log } = standIn();
+    let allowedOnTheWay = null;
+    const secondTry = async goal => { bot.pathfinder.goal = goal; allowedOnTheWay = handDig.allowed(bot); bot.pathfinder.goal = null; };
+    const walk = script(bot, shutIn(bot), secondTry);
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.equal(walk.calls, 2);
+    assert.equal(allowedOnTheWay, true);
+    assert.match(bot.output.join('\n'), /digging rock by hand/);
+    bot.pathfinder.goal = walk.goal;
+    assert.equal(handDig.allowed(bot), false, 'not after the walk');
+});
+
+test('shut in where digging finds no way either, the walk ends saying so, and the next one there ends at once', async () => {
+    const { bot, ladder, log } = standIn();
+    const walk = script(bot, shutIn(bot));
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /shut in at 0, 64, 0.*pickaxe/);
+    assert.equal(walk.calls, 2, 'once as it was, once digging');
+
+    const again = script(bot, shutIn(bot));
+    await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
+    assert.equal(again.calls, 1, 'the dig was tried here already');
+});
+
+test('a later walk shut in where the one before was digging digs again, and only then says so', async () => {
+    const { bot, ladder, handDig, log } = standIn();
+    const slow = async () => { throw named('Timeout', 'Took to long to decide path to goal!'); };
+    // The first walk digs, and ends for another reason before the digging has shown anything.
+    const first = script(bot, shutIn(bot), slow);
+    await assert.rejects(ladder.walk(bot, first.goal, log, first.go), /Took to long/);
+
+    let allowedOnTheWay = null;
+    const digsOut = async goal => { bot.pathfinder.goal = goal; allowedOnTheWay = handDig.allowed(bot); bot.pathfinder.goal = null; };
+    const second = script(bot, shutIn(bot), digsOut);
+    await ladder.walk(bot, second.goal, log, second.go);
+    assert.equal(second.calls, 2, 'once as it was, once digging');
+    assert.equal(allowedOnTheWay, true);
+    assert.equal(bot.output.filter(line => /digging rock by hand/.test(line)).length, 2, 'said each time it began to dig');
+});
+
+test('stuck, it looks round, then backs out and shuns the spot, then digs, then says it is stuck', async () => {
+    const { bot, ladder, handDig, log } = standIn();
+    const order = [];
+    const stuck = (note) => goal => { order.push(`${note} looks ${bot.looks.length} backs ${bot.backedTo.length} dig ${handDig.allowed({ pathfinder: { goal } }) || handDig.price({ pathfinder: { goal } }, { name: 'stone' }) < 100}`); return sticksAt(bot, 14)(goal); };
+    // Each try walks back up to x 14 and sticks there.
+    const walk = script(bot, stuck('first'), stuck('second'), stuck('third'), stuck('fourth'));
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /stuck at 14, 64, 0.*looked round, backed out/);
+    assert.equal(walk.calls, 4);
+    assert.equal(bot.looks.length, 4, 'one full turn, a quarter at a time');
+    assert.equal(bot.backedTo.length, 1);
+    assert.ok(bot.backedTo[0].x <= 4, `it backed out ten blocks or more: to x ${bot.backedTo[0].x}`);
+    assert.deepEqual(bot.shunned.map(spot => spot.x), [14]);
+    assert.match(order[1], /looks 4 backs 0/);
+    assert.match(order[2], /looks 4 backs 1/);
+    assert.match(bot.output.join('\n'), /backed out to try another way/);
+    assert.match(bot.output.join('\n'), /Still stuck: digging rock by hand/);
+    assert.equal(bot.pathfinder.goal, null, 'the walk given up has no goal left');
+});
+
+test('a later walk that sticks at the same place carries on up the ladder, and one somewhere else starts over', async () => {
+    const { bot, ladder, log, clock } = standIn();
+    const slow = async () => { throw named('Timeout', 'Took to long to decide path to goal!'); };
+    const first = script(bot, sticksAt(bot, 14), slow);
+    await assert.rejects(ladder.walk(bot, first.goal, log, first.go), /Took to long/);
+    assert.equal(bot.looks.length, 4, 'the first rung: a look round');
+
+    bot.entity.position = new Vec3(12, 64, 0);
+    const second = script(bot, sticksAt(bot, 14), arrives(bot));
+    await ladder.walk(bot, second.goal, log, second.go);
+    assert.equal(bot.looks.length, 4, 'not another look round');
+    assert.equal(bot.backedTo.length, 1, 'the second rung: back out');
+
+    // That walk arrived, so the place is like any other again: stuck there once more, it starts with a look.
+    bot.entity.position = new Vec3(12, 64, 0);
+    const third = script(bot, sticksAt(bot, 14), slow);
+    await assert.rejects(ladder.walk(bot, third.goal, log, third.go), /Took to long/);
+    assert.equal(bot.looks.length, 8, 'a look round again');
+
+    bot.entity.position = new Vec3(60, 64, 0);
+    const elsewhere = script(bot, sticksAt(bot, 64), slow);
+    await assert.rejects(ladder.walk(bot, elsewhere.goal, log, elsewhere.go), /Took to long/);
+    assert.equal(bot.looks.length, 12, 'a new place starts with a look round');
+
+    // And a place is a new one again once it is long enough ago.
+    clock.t += REMEMBER_MS + 1;
+    bot.entity.position = new Vec3(62, 64, 0);
+    const later = script(bot, sticksAt(bot, 64), slow);
+    await assert.rejects(ladder.walk(bot, later.goal, log, later.go), /Took to long/);
+    assert.equal(bot.looks.length, 16);
+});
+
+test('a step given up once or twice is no reason to stop a walk', async () => {
+    const { bot, ladder, log } = standIn();
+    const walk = script(bot, sticksAt(bot, 6, STUCK_LIMIT - 1));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.equal(walk.calls, 1);
+    assert.equal(bot.looks.length, 0);
+});
+
+test('a walk that fails for another reason, or is interrupted, fails as it always did', async () => {
+    const { bot, ladder, log } = standIn();
+    const slow = script(bot, async () => { throw named('Timeout', 'Took to long to decide path to goal!'); });
+    await assert.rejects(ladder.walk(bot, slow.goal, log, slow.go), /Took to long/);
+    assert.equal(slow.calls, 1);
+
+    const stopped = script(bot, async () => { bot.interrupt_code = true; throw named('NoPath', 'No path to the goal!'); });
+    await assert.rejects(ladder.walk(bot, stopped.goal, log, stopped.go), /No path/);
+    assert.equal(stopped.calls, 1);
+    assert.deepEqual(bot.output, []);
+});

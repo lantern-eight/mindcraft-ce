@@ -11,6 +11,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
+- Stuck recovery (`stuck_recovery`, on by default): a walk that isn't getting anywhere tries the next thing
+  instead of the same thing. Stuck at a step it can't take, the bot looks round, then backs out ten blocks the
+  way it came and goes round, then digs. Shut in, with no route at all, it digs its way out through plain rock
+  by hand, as a player with no pickaxe does: only the rock the land is made of, never ore or anything built,
+  and only on that walk. When nothing is left it ends the walk and says where it is stuck, what it tried and
+  what would help, instead of failing the same way for as long as it is asked. A bot with empty hands that
+  dropped into a hollow in the rock stood there for the rest of its trip. See `docs/stuck-recovery.md`.
 - The routing head-to-head's two cave routes run on Bedrock too, with the same ends as on Java. The two editions
   make a seed's big caves alike and its smaller ones each their own way, so the routes' ends are floors both
   have, in one cave system both have: the climb from a deep cave to the surface keeps its ends, and the trip

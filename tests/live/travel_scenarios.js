@@ -21,7 +21,20 @@
 // reproduce the old fault itself: here the older pickup also got the item, handed over by the server as the bot
 // walked past. The unit tests in tests/pickup_items_from_beside.test.js cover that.
 //
-// No world memory and no fair play here: this is the travel every command ends in, as Mindcraft-CE has it.
+// The shut-in scene is a cell two blocks high inside solid rock, with a second cell three blocks east of it, and a
+// bot with empty hands. No walk leads out, and a walk digs nothing its tools can't harvest, so without stuck
+// recovery the trip fails at once. With it, the bot digs the two columns between the cells by hand. Built again
+// with cobblestone between the cells and sandstone beside it, the way out goes through the sandstone: only the
+// rock the land is made of is dug by hand.
+//
+// The stuck scene is a tunnel through stone with deep snow across it: a block's height of snow layers, which the
+// pathfinder takes for something to walk through and a body can't. With fair play off nothing knows better, so
+// the bot walks into it and sticks, and plans the same walk again. Without stuck recovery it stands there for
+// as long as it is left. With it, the bot looks round, backs out and tries again, and then ends the walk, saying
+// where it is stuck and what would help.
+//
+// No world memory and no fair play here: this is the travel every command ends in, as Mindcraft-CE has it, and
+// stuck recovery on its own.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
@@ -207,6 +220,125 @@ try {
             };
         });
     }
+
+    // The shut-in scene, well away from both: a block of stone with two cells in it.
+    const SX = -60, SZ = 60;
+    const CELL = { x: SX, y: Y, z: SZ };
+    const OUT = { x: SX + 3, y: Y, z: SZ };
+    const between = (x, y, z) => (y === Y || y === Y + 1) && z === SZ && (x === SX + 1 || x === SX + 2);
+    const beside = (x, y, z) => (y === Y || y === Y + 1) && z === SZ + 1 && x >= SX && x <= SX + 3;
+    const isCell = (x, y, z) => (y === Y || y === Y + 1) && z === SZ && (x === CELL.x || x === OUT.x);
+    const shutInScene = async ({ built }) => {
+        await stage.keepLoaded(SX - 4, SZ - 4, SX + 7, SZ + 4);
+        await cmd(`fill ${SX - 4} ${Y - 2} ${SZ - 4} ${SX + 7} ${Y + 4} ${SZ + 4} stone`);
+        if (built) {
+            await cmd(`fill ${SX + 1} ${Y} ${SZ} ${SX + 2} ${Y + 1} ${SZ} cobblestone`);
+            await cmd(`fill ${SX} ${Y} ${SZ + 1} ${SX + 3} ${Y + 1} ${SZ + 1} sandstone`);
+        }
+        for (const cell of [CELL, OUT]) await cmd(`fill ${cell.x} ${Y} ${cell.z} ${cell.x} ${Y + 1} ${cell.z} air`);
+        await cmd('kill @e[type=item]');
+        await cmd(`clear ${NAME}`);
+        await placeAt(CELL);
+        await stage.letGo();
+    };
+    // Every cell of the shut-in scene that is not as built, by what it was built of.
+    const shutInChanged = ({ built }) => {
+        const cells = { stone: [], cobblestone: [], sandstone: [], air: [] };
+        for (let x = SX - 4; x <= SX + 7; x++) for (let y = Y - 2; y <= Y + 4; y++) for (let z = SZ - 4; z <= SZ + 4; z++) {
+            const expected = isCell(x, y, z) ? 'air' : built && between(x, y, z) ? 'cobblestone' : built && beside(x, y, z) ? 'sandstone' : 'stone';
+            if (rawName(x, y, z) !== expected) cells[expected].push(`${x},${y},${z}`);
+        }
+        return cells;
+    };
+    const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
+    const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+    // goToPosition, the walk a command makes: it is the one that stops a walk digging what the tools can't harvest.
+    // It asks the bot's modes whether to teleport instead, and this bot has none.
+    bot.modes ??= { isOn: () => false };
+    const walkOut = async ms => {
+        bot.output = '';
+        const started = Date.now();
+        const outcome = await withDeadline(() => skills.goToPosition(bot, OUT.x, OUT.y, OUT.z, 1).then(arrived => { if (!arrived) throw new Error('not reached'); }), ms);
+        return { outcome, said: bot.output.trim().split('\n'), seconds: Number(((Date.now() - started) / 1000).toFixed(1)), left: Number(distanceTo(OUT).toFixed(1)) };
+    };
+
+    await step('shut in by stone with empty hands and no stuck recovery, the walk fails and digs nothing', async () => {
+        setLastResorts(null);
+        await shutInScene({ built: false });
+        const walk = await walkOut(20000);
+        assert.equal(walk.outcome, 'error: not reached', `the walk ended with ${walk.outcome}; it said ${JSON.stringify(walk.said)}`);
+        assert.ok(walk.said.some(line => /No path/.test(line)), `it found no path: ${JSON.stringify(walk.said)}`);
+        const changed = shutInChanged({ built: false });
+        assert.deepEqual(changed.stone, [], 'no stone was dug');
+        return walk;
+    });
+
+    await step('with stuck recovery, it digs the stone between by hand and walks out', async () => {
+        assert.ok(installStuckRecovery({}, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+        await shutInScene({ built: false });
+        const walk = await walkOut(120000);
+        assert.equal(walk.outcome, 'arrived', `the walk ended with ${walk.outcome}, ${walk.left} away; it said ${JSON.stringify(walk.said)}`);
+        assert.ok(walk.said.some(line => /digging rock by hand/.test(line)), `it said what it was doing: ${JSON.stringify(walk.said)}`);
+        const changed = shutInChanged({ built: false });
+        assert.ok(changed.stone.length >= 2 && changed.stone.length <= 4, `it dug the few blocks between and no more: ${changed.stone}`);
+        return { ...walk, dug: changed.stone };
+    });
+
+    await step('it digs out through the sandstone beside, not the cobblestone between', async () => {
+        await shutInScene({ built: true });
+        const walk = await walkOut(180000);
+        assert.equal(walk.outcome, 'arrived', `the walk ended with ${walk.outcome}, ${walk.left} away; it said ${JSON.stringify(walk.said)}`);
+        const changed = shutInChanged({ built: true });
+        assert.deepEqual(changed.cobblestone, [], 'the cobblestone stands');
+        assert.ok(changed.sandstone.length > 0, 'the way out went through the sandstone');
+        return { ...walk, dug: [...changed.sandstone, ...changed.stone] };
+    });
+    // The stuck scene, beside the shut-in one: a tunnel east through stone, with deep snow across it.
+    const TZ = 20, SNOW_X = SX + 12;
+    const TUNNEL = { x: SX, y: Y, z: TZ };
+    const FAR = { x: SX + 16, y: Y, z: TZ };
+    const stuckScene = async () => {
+        await stage.keepLoaded(SX - 4, TZ - 4, SX + 20, TZ + 4);
+        await cmd(`fill ${SX - 4} ${Y - 2} ${TZ - 4} ${SX + 20} ${Y + 4} ${TZ + 4} stone`);
+        await cmd(`fill ${SX} ${Y} ${TZ} ${SX + 16} ${Y + 1} ${TZ} air`);
+        await cmd(`setblock ${SNOW_X} ${Y} ${TZ} ${stage.block('snow', { layers: 8 })}`);
+        await cmd('kill @e[type=item]');
+        await cmd(`clear ${NAME}`);
+        await placeAt(TUNNEL);
+        await stage.letGo();
+    };
+    const walkTunnel = async ms => {
+        bot.output = '';
+        const stuck = stuckCounter();
+        const started = Date.now();
+        const outcome = await withDeadline(() => skills.goToPosition(bot, FAR.x, FAR.y, FAR.z, 1).then(arrived => { if (!arrived) throw new Error('not reached'); }), ms);
+        stuck.stop();
+        bot.pathfinder.setGoal(null);
+        bot.clearControlStates();
+        return { outcome, stuck: stuck.count, said: bot.output.trim().split('\n'), seconds: Number(((Date.now() - started) / 1000).toFixed(1)), left: Number(distanceTo(FAR).toFixed(1)) };
+    };
+
+    await step('for comparison: stuck against deep snow with no stuck recovery, the walk never ends', async () => {
+        // Recorded, not asserted beyond its not arriving: how a walk with nothing to fall back on spends its time.
+        setLastResorts(null);
+        await stuckScene();
+        const walk = await walkTunnel(30000);
+        assert.notEqual(walk.outcome, 'arrived', 'the snow is in the way');
+        return walk;
+    });
+
+    await step('with stuck recovery, it looks round, backs out and tries again, and then says it is stuck', async () => {
+        assert.ok(installStuckRecovery({}, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+        await stuckScene();
+        const walk = await walkTunnel(120000);
+        assert.equal(walk.outcome, 'error: not reached', `the walk ended with ${walk.outcome}; it said ${JSON.stringify(walk.said)}`);
+        assert.ok(walk.said.some(line => /backed out to try another way/.test(line)), `it backed out: ${JSON.stringify(walk.said)}`);
+        assert.ok(walk.said.some(line => /stuck at .*looked round, backed out/.test(line)), `it said it was stuck, and what it had tried: ${JSON.stringify(walk.said)}`);
+        assert.ok(walk.seconds < 100, `it gave up in good time: ${walk.seconds} s`);
+        assert.equal(rawName(SNOW_X - 1, Y, TZ), 'air', 'and it dug nothing on the way');
+        return walk;
+    });
+    setLastResorts(null);
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {

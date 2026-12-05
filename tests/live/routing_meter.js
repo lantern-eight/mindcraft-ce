@@ -159,6 +159,11 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     modules.initModes(agent);
     const handle = fair ? modules.installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'h2h-memory-')) }) : null;
     if (fair && !handle) throw new Error('fair play did not install');
+    // This fork's bot walks with stuck recovery, as its settings have it; the other walks without.
+    const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+    const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
+    setLastResorts(null);
+    if (fair) installStuckRecovery(agent, { config: { stuck_recovery: true } });
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
     let feed = null, mapFeed = null;
