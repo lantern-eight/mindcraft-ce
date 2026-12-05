@@ -52,6 +52,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the composter, and fetching it could take the bot up onto the composter, which is hollow: it dropped in, and
   no walk led out, so whatever it was asked next (`!boneMealField`, say) failed with every walk stopped
   by the composter's wall. It now jumps back out, as a player does.
+- A walk down a long tunnel the bot has seen only part of no longer turns back to dig through a wall when
+  its route takes more than a moment to work out. Two things closed the unseen part of the tunnel to a search
+  that ran on while the bot was already walking. The pathfinder moves the last step of the route so far to
+  the middle of its block, and the search goes on from that step: half a block off, the next step west or
+  north looked like a jump across a gap, which is never made onto ground the bot hasn't seen. The step is now
+  weighed as the cell the search chose.
 - On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
   list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
   snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as

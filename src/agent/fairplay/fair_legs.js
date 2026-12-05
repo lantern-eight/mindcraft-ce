@@ -167,6 +167,23 @@ let libraryNeighbors = null;    // the library's own getNeighbors, kept for expl
 // lists the steps from a cell, the one that says whether a block may be dug on the way, and the one that
 // notes where mobs stand (a route costs more through them). Each asks whether the bot it is planning for has fair legs, and is exactly the library's own
 // method when it has not.
+// The cell a search goes on from. A search that takes more than one tick hands over the best part of a route
+// it has so far, and the pathfinder rewrites each step of that part into the exact spot to stand on: the
+// middle of the block, x and z half a block on, sometimes a block lower. The last of those steps is the cell
+// the search goes on from at its next tick, and the rules here go by cells: half a block off, a step to the
+// west or north is a block and a half away, which is a jump across a gap, and a jump lands only on ground
+// the bot has seen. Weighed there, a search down a tunnel the bot has seen half of loses its way on just
+// where the unseen half begins, and settles for the long way back and a dig through a wall. A step's `hash`
+// keeps the cell the search chose, and that cell is what is weighed.
+function searchCell(node) {
+    // A rewritten step is never left on whole numbers: the spot to stand on is the middle of a block.
+    if (Number.isInteger(node.x) && Number.isInteger(node.z)) return node;
+    if (typeof node.hash !== 'string') return node;
+    const [x, y, z] = node.hash.split(',').map(Number);
+    if (![x, y, z].every(Number.isInteger)) return node;
+    return Object.assign(Object.create(Object.getPrototypeOf(node)), node, { x, y, z });
+}
+
 function patchMovements() {
     if (patched) return;
     patched = true;
@@ -180,9 +197,10 @@ function patchMovements() {
         const legs = pos ? legsOf.get(this.bot) : null;
         return legs ? legs.getBlock(this, libraryGetBlock, pos, dx, dy, dz) : libraryGetBlock.call(this, pos, dx, dy, dz);
     };
-    proto.getNeighbors = function (node) {
+    proto.getNeighbors = function (asGiven) {
         const legs = legsOf.get(this.bot);
-        if (!legs) return libraryGetNeighbors.call(this, node);
+        if (!legs) return libraryGetNeighbors.call(this, asGiven);
+        const node = searchCell(asGiven);
         let neighbors;
         legs.planning = true;
         try { neighbors = libraryGetNeighbors.call(this, node); } finally { legs.planning = false; }

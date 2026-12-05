@@ -190,6 +190,24 @@ test('next to the bot, a step lands only on ground it has seen; further on, grou
     }
 });
 
+test('a cell the pathfinder has moved to the spot to stand on is weighed as the cell the search chose', () => {
+    // A search that takes more than one tick hands over the best part of a route so far, and the pathfinder
+    // rewrites each step of it into the exact spot to stand on: the middle of the block, x and z half a block
+    // on. The last of those steps is the cell the search goes on from at the next tick.
+    const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: 0, rules: { fov_degrees: 70 } });
+    lookAround();
+    const z = [10, -10].find(side => [[0, side], [-1, side], [0, side - 1]].every(([x, at]) => legs.believed(x, 0, at).unseen));
+    assert.ok(z, 'ground out of view ten blocks away');
+    const movements = new pf.Movements(bot);
+    const asChosen = movesFrom(movements, 0, 1, z);
+    assert.ok(asChosen[`-1,1,${z}`] && asChosen[`0,1,${z - 1}`], 'steps onto ground never seen, further on');
+    const moved = {};
+    for (const move of movements.getNeighbors({ x: 0.5, y: 1, z: z + 0.5, remainingBlocks: 0, hash: `0,1,${z}` })) {
+        if (!moved[move.hash] || moved[move.hash].cost > move.cost) moved[move.hash] = { cost: Number(move.cost.toFixed(3)), dig: move.toBreak.length, place: move.toPlace.length };
+    }
+    assert.deepEqual(moved, asChosen, 'the same steps at the same prices: none taken for a jump of a block and a half');
+});
+
 test('a jump across a gap lands only on ground the bot has seen, however far ahead, never up a block, and costs more', () => {
     // The library's parkour jumps a gap of up to four blocks, and needs the gap open to plan it: a gap the bot
     // saw, with ground never seen on its far side. Routes jumped a shaft that way and fell in. The filter is
