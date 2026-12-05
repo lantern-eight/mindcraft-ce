@@ -2483,6 +2483,26 @@ test('a step the bot got stuck on, or could not place or dig for, three times is
     assert.deepEqual(kept(), ['4,0,0'], 'a step whose block would not place or dig is left out too');
 });
 
+test('a step of a climb the bot slid back down from three times is left out, though the bot is at the foot of it by then', () => {
+    // Up three cells of vines, and the bot gives the second one up as stuck after sliding back to the ground:
+    // the step that failed is from the first cell of the climb to the second, not from where the bot stands.
+    const { bot, legs } = setup();
+    const stone = { name: 'stone', physical: true };
+    const movements = { maxDropDown: 4, getBlock: () => stone };
+    const move = (x, y, z) => ({ x, y, z, toBreak: [], toPlace: [] });
+    const kept = node => legs.withoutBlindDrops(movements, node, [move(node.x, node.y + 1, node.z)]).length;
+    const climbAndSlide = () => {
+        const path = ['0,2,0', '0,3,0', '0,4,0'].map(hash => ({ hash, x: 0.5, y: Number(hash.split(',')[1]), z: 0.5 }));
+        bot.emit('path_update', { status: 'success', path });
+        path.shift(); // the pathfinder drops the step the bot reached
+        bot.emit('path_reset', 'stuck'); // and the bot, at (0, 1, 0), is stuck on the next
+    };
+    for (let i = 0; i < 3; i++) climbAndSlide();
+    assert.equal(kept({ x: 0, y: 2, z: 0 }), 0, 'the step up from the first cell of the climb is planned no more');
+    assert.equal(kept({ x: 0, y: 1, z: 0 }), 1, 'the step onto the climb, which never failed, still is');
+    assert.equal(kept({ x: 0, y: 3, z: 0 }), 1, 'and so is the one above it');
+});
+
 test('ground only guessed at from ground seen above it is not looked-at ground: no step, jump or drop onto it near the bot', () => {
     // The ground rule takes a cell never seen, under natural ground the bot saw, for more of that ground. Good for
     // planning far ahead, but the top of an overhang hides the drop under it: a bot walked off a ledge onto rock

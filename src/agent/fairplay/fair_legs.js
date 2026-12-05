@@ -1491,8 +1491,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         withPlug(result?.path);
         route = Array.isArray(result?.path) && result.path.length ? result.path : null;
-        searching = result?.status === 'partial';
+        // The cell each step of the route is taken from, as the search chose it: the pathfinder drops the steps
+        // behind the bot as it walks, and a step that fails is known by where the route took it from.
+        cameFrom.clear();
+        for (let i = 1; route && i < route.length; i++) if (route[i].hash && route[i - 1].hash) cameFrom.set(route[i].hash, route[i - 1].hash);
     };
+    const cameFrom = new Map(); // a step's cell -> the cell before it on the route, both as "x,y,z"
     const dropRoute = () => { route = null; searching = false; };
 
     // Steps the bot got stuck on: from its cell to the next step of its route, as "x,y,z>x,y,z", with when.
@@ -1503,6 +1507,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // above). So is one whose block wouldn't place or dig: on Bedrock a step up onto a placed block was refused
     // nine hundred times a trip. Each step's failures are counted from the first, for as long as it would be set
     // aside; once it has failed STUCK_TRIES times, it is set aside from the last.
+    //
+    // The step is the route's own: from the cell the route took it from, wherever the bot is by then. A bot that
+    // slid back down the vines it was climbing is at their foot, two cells under the step that failed. The first
+    // step of a route has no cell before it, and is taken from where the bot stands.
     const GAVE_UP = new Set(['stuck', 'place_error', 'dig_error']);
     const stuckSteps = new Map(); // key -> { tries, at }
     const onReset = reason => {
@@ -1512,7 +1520,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const p = bot.entity?.position, next = route?.[0];
         if (GAVE_UP.has(reason) && p && next?.hash) {
             const { x, y, z } = cellOf(next);
-            const key = `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}>${x},${y},${z}`;
+            const key = `${cameFrom.get(next.hash) ?? `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`}>${x},${y},${z}`;
             const seen = stuckSteps.get(key);
             const fresh = !seen || clock() - seen.at >= STUCK_STEP_MS;
             if (fresh && stuckSteps.size >= 64) stuckSteps.delete(stuckSteps.keys().next().value);

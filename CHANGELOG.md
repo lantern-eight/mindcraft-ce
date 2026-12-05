@@ -56,6 +56,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a step the bot keeps failing is left out of its routes wherever the bot is by then. The
+  step was known by where the bot stood when it gave up, and a bot that slid back down the vines it was
+  climbing stood at their foot, two blocks under the step that failed: the same route was planned again, and
+  the bot went up and slid down for as long as it led that way. The step is now the route's own, from the
+  cell the route took it from.
 - A drop lying on top of something two blocks high is picked up from its foot. The game hands a player an item
   that lies up to half a block over their head, and the pick-up walk only ended level with a drop or one block
   under it: a cobblestone that hopped onto the boulder it was mined from had no place to be fetched from, and
