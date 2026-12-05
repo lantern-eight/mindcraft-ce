@@ -71,8 +71,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   nearest it, where the bot stood for the rest of the trip: on high ground in the second land, both editions
   did. It now walks back to a spot it stood on in the open, sixteen blocks out, goes round the way in for a
   while, and carries on a stretch at a time. World memory follows no remembered way into a place the bot is
-  going round like this: the trail it laid going in led it straight back. A walk that began in a cave is
-  planned as before.
+  going round like this, nor one that ends in it: the trail it laid going in led it straight back, from the
+  mouth of the cave as from outside it. A walk that began in a cave is planned as before.
 
 ### Fixed
 

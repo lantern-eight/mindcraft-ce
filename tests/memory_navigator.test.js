@@ -356,6 +356,24 @@ test('N16: a way that leads deeper into a priced place (a danger zone) is left t
     assert.equal(out.reached, 'end');
 });
 
+test('a way that ends in a place the bot turned back from is not followed, from inside it either; one leading out of it is', async () => {
+    // A place the bot gave up on, six blocks round x 50, priced the same all through. The trail runs through it.
+    const givenUpAt = p => Math.abs(p.x - 50) <= 6;
+    const priceAt = p => (givenUpAt(p) ? 20 : 0);
+    const memory = laid([at(0, 0), at(100, 0)]);
+
+    // Standing just inside it, where a way deeper in costs no more at its end than at its start.
+    const deeper = legs(stand(memory, at(45.5, 1)));
+    const result = await createNavigator({ memory, legs: deeper, priceAt, givenUpAt }).follow({ x: 54, y: 64, z: 0, range: 2 });
+    assert.equal(result.followed, false, 'the way ends in the place');
+    assert.equal(deeper.walked.length, 0);
+
+    const out = legs(stand(memory, at(45.5, 1)));
+    const left = await createNavigator({ memory, legs: out, priceAt, givenUpAt }).follow({ x: 100, y: 64, z: 0, range: 2 });
+    assert.equal(left.followed, true, 'the way through and out the far side is followed');
+    assert.equal(left.reached, 'end');
+});
+
 /** A wall across x = 22, from z -3 to 3, two high, remembered: `tag` marks it as seen put up. */
 function rememberWall(memory, name, { tag = null, x = 22 } = {}) {
     memory.cells ??= createCells();

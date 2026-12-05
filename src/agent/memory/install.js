@@ -77,13 +77,15 @@ export function attachWorldMemory({ bot, policy, scope, baseDir, perceptionOptio
     // A remembered block stands in the way when it is solid and is not a door or gate, which opens.
     const blocksWay = name => bot.registry.blocksByName[name]?.boundingBox === 'block' && moveKindOf(name) !== 'door';
     // A way that leads deeper into a place the bot's routes pay to enter (a danger zone), or into one its legs
-    // turned back from, is left to ordinary travel, which goes round it.
+    // turned back from, is left to ordinary travel, which goes round it. So is one that ends in a place the
+    // legs turned back from, wherever it starts.
     const priceAt = point => wayPriceAt(bot, point);
+    const givenUpAt = point => !!fairLegsOf(bot)?.shunnedAt?.(point.x, point.y, point.z);
     // Whether a remembered block is someone's is good-neighbor rules' question, asked of the bot's protector
     // when the rule is on. With it off, no blocker is anyone's and blocked ways are handled as before.
     const isDoor = name => moveKindOf(name) === 'door';
     const ownerOf = cell => protectorOf(bot)?.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null;
-    const navigator = bot.pathfinder ? createNavigator({ memory, legs: pathfinderLegs(bot), blocksWay, isDoor, ownerOf, priceAt }) : null;
+    const navigator = bot.pathfinder ? createNavigator({ memory, legs: pathfinderLegs(bot), blocksWay, isDoor, ownerOf, priceAt, givenUpAt }) : null;
     if (navigator) {
         navigators.set(bot, navigator);
         setTravelGuide(guide);

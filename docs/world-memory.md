@@ -193,7 +193,7 @@ When the trail is used:
 | A spot with a wall the bot remembers between it and the trail | No. Being near through a wall is not a way there |
 | A player or animal being followed, or moving away from something | No. Those are left to ordinary travel |
 | A way that leads into a [danger zone](threat-reflexes.md#danger-zones) | No. Ordinary travel goes round it; a way out of one is still followed |
-| A way that leads into a place the bot just turned back from (fair play's walk out of a cave it strayed into) | No, for as long as its routes go round the place: the trail it laid going in is the way it gave up |
+| A way that leads into a place the bot just turned back from (fair play's walk out of a cave it strayed into), or that ends in one | No, for as long as its routes go round the place: the trail it laid going in is the way it gave up, from wherever the bot stands on it. A way that leads out of the place is still followed |
 
 ## Noticing Changes
 

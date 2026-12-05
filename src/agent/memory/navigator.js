@@ -81,6 +81,8 @@ export function targetOf(goal) {
  *   not dug past or round. Without it, every blocker is treated as one a player would dig out
  * @param {(point: object) => number} [options.priceAt] - what a spot costs a route to be in (place_costs.js),
  *   or none. A way that goes deeper into a priced place is left to ordinary travel, which goes round it
+ * @param {(point: object) => boolean} [options.givenUpAt] - is a spot in a place the bot turned back from and
+ *   goes round for now? A way that ends in one is left to ordinary travel, from inside the place too
  * @param {number} [options.hopReach] - how far ahead one hop may end, in blocks. The pathfinder plans
  *   this far quickly and reliably
  * @param {number} [options.lookAhead] - how many spots ahead to look for a short cut
@@ -91,7 +93,7 @@ export function targetOf(goal) {
  * @param {number} [options.minGain] - a route that ends short must bring the bot this much closer,
  * @param {number} [options.detourLimit] - and may be at most this many times longer than what it gains
  */
-export function createNavigator({ memory, legs, blocksWay = null, isDoor = () => false, ownerOf = () => null, priceAt = null,
+export function createNavigator({ memory, legs, blocksWay = null, isDoor = () => false, ownerOf = () => null, priceAt = null, givenUpAt = null,
     hopReach = 20, lookAhead = 32, planMs = 200, ledgePlanMs = 1500, startReach = 8, arriveWithin = 3, minGain = 8, detourLimit = 1.5, maxDetours = 3 } = {}) {
     const { trail } = memory;
     const now = memory.now ?? Date.now;
@@ -111,6 +113,11 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
             rise += Math.max(0, priceAt(points[i]) - priceAt(points[i - 1]));
         return rise > RISE_ALLOWED;
     };
+
+    // Does a route end in a place the bot turned back from? Then it is the way the bot just gave up, or part of
+    // it, and isn't followed, from inside the place either: the price is the same all through such a place, so
+    // a way deeper in from just inside it climbs nothing. A way that ends outside it is one out, and is kept.
+    const givenUp = points => !!givenUpAt?.(points[points.length - 1]);
 
     /**
      * Does the bot remember a wall on the straight line from a spot to the target?
@@ -281,7 +288,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     const gain = dist(here, target) - dist(end, target);
                     if (gain < minGain || lengthOf(route.points) > detourLimit * gain) continue;
                 }
-                if (priceAt && climbs(route.points)) continue;
+                if ((priceAt && climbs(route.points)) || givenUp(route.points)) continue;
                 return { points: route.points, end, seconds: route.seconds };
             }
         }
@@ -296,7 +303,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
             const end = trail.get(route.ids.at(-1));
             const gain = dist(here, target) - dist(end, target);
             if (gain < minGain || lengthOf(route.points) > detourLimit * gain) continue;
-            if (priceAt && climbs(route.points)) continue;
+            if ((priceAt && climbs(route.points)) || givenUp(route.points)) continue;
             return { points: route.points, end, seconds: route.seconds };
         }
         return null;
