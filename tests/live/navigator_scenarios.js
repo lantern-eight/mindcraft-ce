@@ -52,6 +52,7 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
@@ -88,6 +89,24 @@ try {
         const result = await follow(...args);
         trips.push({ ...result, seconds: Number(((Date.now() - started) / 1000).toFixed(1)) });
         return result;
+    };
+    // Every block the bot starts to dig, with where it stood and who asked: when a walk that should break
+    // nothing has broken something, this says which code dug.
+    const digs = [];
+    const callers = (from, to) => new Error().stack.split('\n').slice(from, to).map(line => line.trim().replace(/^at /, '').replace(/\(?\S*\/(src|node_modules|tests)\//, '($1/'));
+    // The goal the pathfinder walks to, and who set it: the pathfinder digs for whatever goal it has.
+    let goalNow = null;
+    const setGoal = bot.pathfinder.setGoal;
+    bot.pathfinder.setGoal = function (goal, ...rest) {
+        goalNow = goal && { goal: `${goal.constructor?.name} ${goal.x},${goal.y},${goal.z}`, canDig: bot.pathfinder.movements?.canDig, by: callers(3, 10) };
+        return setGoal.call(this, goal, ...rest);
+    };
+    const dig = bot.dig;
+    bot.dig = function (block, ...rest) {
+        const p = bot.entity.position;
+        digs.push({ block: `${block?.name} ${block?.position}`, from: [p.x, p.y, p.z].map(n => Number(n.toFixed(1))), trips: trips.length,
+            canDigNow: bot.pathfinder.movements?.canDig, for: goalNow, by: callers(3, 5) });
+        return dig.call(this, block, ...rest);
     };
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 2 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
@@ -133,24 +152,71 @@ try {
         // What each walk said and where it ended, for the record when one goes wrong: a walk that stops short
         // leaves the next one to start from the wrong place.
         const walks = [];
-        const leg = async corner => {
-            const text = await walkTo(corner);
+        // The way out is searched a slice at a time, 3 ms a tick, as on a machine with much else to do: the
+        // search for an arm of the corridor then takes a dozen ticks, and the bot sets off on the part of the
+        // route found so far while the rest is still being searched. A search that loses the corridor on the
+        // way settles for the long way back and a dig through the wall between the arms. Only seeing all
+        // around: through a screen the bot comes to each corner without having looked down the next arm, and a
+        // search that thin runs out of its second before the bot has turned to look.
+        const SLICE_MS = 3;
+        const leg = async (corner, sliced = false) => {
+            // The routes the pathfinder settled on, and any that dig, each with its cost, its length, how
+            // many blocks it digs and where it leads first.
+            const routes = [];
+            const onPath = r => {
+                const dug = r.path.reduce((n, node) => n + (node.toBreak?.length ?? 0), 0);
+                if (r.status === 'partial' && !dug) return;
+                const line = `${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path.length} digs ${dug} via ${r.path.slice(0, 4).map(n => `${Math.floor(n.x)},${Math.floor(n.z)}`).join(' ')}`;
+                if (routes.at(-1) !== line && routes.length < 8) routes.push(line);
+            };
+            bot.on('path_update', onPath);
+            // What the bot took the way to be once it had looked ahead, as the walk was about to plan: the two
+            // cells toward the corner and their floors (? never seen, ~ only taken for it), and where it faced.
+            const legs = fairLegsOf(bot);
+            const lookAhead = legs.lookAhead;
+            let looked = null;
+            legs.lookAhead = async goal => {
+                const result = await lookAhead(goal);
+                const p = bot.entity.position.floored(), dx = Math.sign(corner.x - p.x), dz = Math.sign(corner.z - p.z);
+                const note = (x, y, z) => { const b = legs.believed(x, y, z); return `${b?.name}${b?.unseen ? '?' : ''}${b?.inferred ? '~' : ''}`; };
+                looked = { looked: result, yaw: Number(bot.entity.yaw.toFixed(2)), pitch: Number(bot.entity.pitch.toFixed(2)),
+                    way: [1, 2].map(d => `${note(p.x + dx * d, p.y, p.z + dz * d)} on ${note(p.x + dx * d, p.y - 1, p.z + dz * d)}`) };
+                return result;
+            };
+            const slice = bot.pathfinder.tickTimeout;
+            if (sliced) bot.pathfinder.tickTimeout = SLICE_MS;
+            let text;
+            try { text = await walkTo(corner); } finally { bot.off('path_update', onPath); bot.pathfinder.tickTimeout = slice; legs.lookAhead = lookAhead; }
             const p = bot.entity.position;
-            walks.push({ to: [corner.x, corner.z], at: [p.x, p.y, p.z].map(n => Number(n.toFixed(1))), text: text.replace(/\s+/g, ' ').slice(0, 160) });
+            walks.push({ to: [corner.x, corner.z], at: [p.x, p.y, p.z].map(n => Number(n.toFixed(1))), text: text.replace(/\s+/g, ' ').slice(0, 160), looked, routes });
         };
-        for (const corner of corners) await leg(corner);
-        assert.ok(distanceTo(FAR) <= 1.5, 'it reached the far end');
+        for (const corner of corners) await leg(corner, LIVE_VIEW === 'all');
+        assert.ok(distanceTo(FAR) <= 1.5, `it reached the far end (the walks: ${JSON.stringify(walks)})`);
         for (const corner of [corners[1], corners[0], START]) await leg(corner);
         assert.ok(distanceTo(START) <= 1.5, 'and came back');
-        assert.deepEqual(changed(), [], `walking it broke nothing (the walks: ${JSON.stringify(walks)})`);
+        assert.deepEqual(changed(), [], `walking it broke nothing (the walks: ${JSON.stringify(walks)}; the digs: ${JSON.stringify(digs)})`);
         // The way back was already known, so those walks followed the trail. The last one, the length
         // of an arm, is too far for one hop.
         const back = trips.at(-1);
         assert.equal(back.reached, 'end');
         assert.ok(back.hops >= 2, `the walk back down the arm took ${back.hops} hop`);
-        const from = trail().nearest(START, { maxDistance: 3 }), to = trail().nearest(FAR, { maxDistance: 3 });
-        const route = trail().route(from.id, to.id);
-        assert.ok(route && route.ids.length >= 8, 'the trail joins the two ends the long way');
+        // Each end's own crumb, in its own arm: the ends are two blocks apart through the wall, and a walk that
+        // stopped at the far end less than a crumb's spacing past its last crumb leaves the start's nearer.
+        const from = trail().nearest(START, { maxDistance: 5, filter: crumb => crumb.z < 1 });
+        const to = trail().nearest(FAR, { maxDistance: 5, filter: crumb => crumb.z >= 2 });
+        const route = trail().route(from?.id, to?.id);
+        // What the trail holds when it doesn't: the two ends, the way between them with blocked links
+        // counted, every link marked blocked, and what each walk and trip said.
+        const held = () => {
+            const any = from && to ? trail().route(from.id, to.id, { useBlocked: true }) : null;
+            const blocked = [];
+            for (const id of any?.ids ?? []) {
+                const crumb = trail().get(id);
+                for (const link of crumb.links) if (link.blocked) blocked.push(`${id}@${Math.floor(crumb.x)},${Math.floor(crumb.z)}->${link.to}`);
+            }
+            return JSON.stringify({ crumbs: trail().size, from, to, stops: route?.ids.length ?? null, stopsWithBlocked: any?.ids.length ?? null, blocked, walks, trips });
+        };
+        assert.ok(route && route.ids.length >= 8, `the trail joins the two ends the long way (${held()})`);
         return { crumbs: trail().size, routeStops: route.ids.length, routeSeconds: Number(route.seconds.toFixed(1)), lastWalkBack: back };
     });
 
@@ -212,6 +278,12 @@ try {
         }
         return cells;
     };
+    /** For the record when a walk back says the wrong thing: what the navigator did, where the bot ended, what it changed and holds. */
+    const walkRecord = Z0 => {
+        const p = bot.entity.position;
+        const bag = Object.fromEntries(bot.inventory.items().map(item => [item.name, item.count]));
+        return `[trip ${JSON.stringify(trips.at(-1))}; at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}; changed ${JSON.stringify(changedAt(Z0))}; holds ${JSON.stringify(bag)}; digs ${JSON.stringify(digs.slice(-6))}]`;
+    };
     /** Turns the bot to face down arm B from its west end, towards x = 20, as a player watching it would. */
     const faceEast = async () => { await bot.look(-Math.PI / 2, 0, true); await delay(300); await settled(); };
 
@@ -227,7 +299,7 @@ try {
         await settled();
         const planks = (x, y, z) => x === 20 && z === Z0 + 2 && (y === 70 || y === 71);
         const text = await walkTo(START3);
-        assert.match(text, /The way you walked before is blocked near \d+, 70, \d+: oak_planks someone built\./);
+        assert.match(text, /The way you walked before is blocked near \d+, 70, \d+: oak_planks someone built\./, `${text} ${walkRecord(Z0)}`);
         assert.match(text, /won't dig past or round it/);
         assert.deepEqual(changedAt(Z0, planks), [], 'nothing dug: not the dirt between the arms, not the stone round the planks');
         assert.equal(rawName(20, 70, Z0 + 2), 'oak_planks', 'the planks are where they were put');
@@ -246,7 +318,7 @@ try {
         await delay(1500);
         await settled();
         const text = await walkTo(START4);
-        assert.match(text, /The way you walked before is blocked near \d+, 70, \d+: gravel that fell in\./);
+        assert.match(text, /The way you walked before is blocked near \d+, 70, \d+: gravel that fell in\./, `${text} ${walkRecord(Z0)}`);
         assert.doesNotMatch(text, /won't dig/);
         assert.ok(distanceTo(START4) <= 1.5, `it got back: ${text}`);
         return { said: text.split('\n').filter(line => /blocked|dig|Going around/.test(line)), trip: trips.at(-1) };
