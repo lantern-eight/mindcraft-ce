@@ -10,7 +10,7 @@ index 6e29811..27c3bcc 100644
      const generator = bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout })
      const { value: { result, astarContext: context } } = generator.next()
      astarContext = context
-@@ -214,6 +215,9 @@ function inject (bot) {
+@@ -234,6 +235,9 @@ function inject (bot) {
    }
  
    bot.pathfinder.stop = () => {
@@ -20,7 +20,7 @@ index 6e29811..27c3bcc 100644
      stopPathing = true
    }
  
-@@ -230,9 +234,16 @@ function inject (bot) {
+@@ -250,9 +254,16 @@ function inject (bot) {
    function postProcessPath (path) {
      for (let i = 0; i < path.length; i++) {
        const curPoint = path[i]
@@ -39,7 +39,7 @@ index 6e29811..27c3bcc 100644
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -707,6 +718,7 @@ function inject (bot) {
+@@ -732,6 +743,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -47,7 +47,7 @@ index 6e29811..27c3bcc 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -751,6 +763,7 @@ function inject (bot) {
+@@ -776,6 +788,7 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -55,7 +55,7 @@ index 6e29811..27c3bcc 100644
                  if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -814,6 +827,9 @@ function inject (bot) {
+@@ -839,6 +852,9 @@ function inject (bot) {
        if (Math.abs(dx) <= near && Math.abs(dz) <= near) bot.setControlState('forward', false)
        bot.setControlState('jump', true)
        bot.setControlState('sprint', false)

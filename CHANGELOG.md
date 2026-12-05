@@ -116,6 +116,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   going round and round, no nearer its goal, didn't begin again when a walk reached its goal, so short walks
   about a field added up to a minute "no nearer". For the next three minutes every step there cost a route
   twenty steps more: searches ran long, and walks timed out or wandered off the way.
+- A bot at the top of a ladder with a block to dig before it can step off digs it from the ladder, holding
+  on. It let go to stand on the ground first, slid back down to the ladder's foot, and where its route was
+  planned again there, went up and down the ladder for the rest of the walk: a bot that looks only where it
+  faces takes the top of a tower it hasn't seen for one more block of it, so with fair play on this came up at
+  the top of every ladder up a wall (a fix to the pathfinder library, offered to it).
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
