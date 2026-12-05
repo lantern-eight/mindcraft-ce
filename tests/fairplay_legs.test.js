@@ -721,6 +721,58 @@ test('the step under way is looked at again: a step into a cell that turns out t
     assert.equal(replans, 1);
 });
 
+test('the step under way is looked at again: onto snow that turns out to lie too deep to step onto, the route is planned again', () => {
+    // Flat ground with thin snow on the next cell east; the route walks on over it.
+    const { world, bot, legs, now, standAt, lookAround } = setup(w => { w.set('snow', 6, 1, 0, { layers: 2 }); }, { position: [5.5, 1, 0.5] });
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    const route = planRoute(bot, bot.pathfinder.movements, near(10, 1, 0, 0));
+    assert.equal(route.cells[0], '6,1,0', `the first step is the next cell east: ${route.cells.join(' ')}`);
+    assert.equal(route.path[0].toBreak.length, 0, 'thin snow is walked onto, not dug');
+    bot.pathfinder.setGoal(near(10, 1, 0, 0));
+    bot.emit('path_update', route);
+    legs.check();
+    assert.equal(replans, 0, 'the route stands');
+
+    // At the step, the bot sees the snow there lies deep: it can't be walked onto as planned.
+    world.set('snow', 6, 1, 0, { layers: 8 });
+    now.advance(1000);
+    standAt(5.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.check(), true, 'the step ends on snow it has no dig for: plan again');
+    assert.equal(replans, 1);
+    assert.equal(legs.replanWhy.deepSnow, 1);
+
+    // The new route goes round the deep snow, or digs it off the step; either way it stands.
+    const again = planRoute(bot, bot.pathfinder.movements, near(10, 1, 0, 0));
+    const onto = again.path.find(step => step.hash === '6,1,0');
+    assert.ok(!onto || onto.toBreak.length === 1, `no step onto the deep snow as it lies: ${again.cells.join(' ')}`);
+    bot.emit('path_update', again);
+    now.advance(3000);
+    assert.equal(legs.check(), false, 'the new route is walked as planned');
+});
+
+test('the step under way onto deep snow the route digs is left alone', () => {
+    // Deep snow on the next cell east, seen from the start: the route digs it off the step, walled in to it.
+    const { bot, legs, lookAround } = setup(w => {
+        w.set('snow', 6, 1, 0, { layers: 8 });
+        w.fill('stone', [6, 1, -8], [6, 4, -1]); w.fill('stone', [6, 1, 1], [6, 4, 8]);
+    }, { position: [5.5, 1, 0.5] });
+    lookAround();
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    const route = planRoute(bot, bot.pathfinder.movements, near(10, 1, 0, 0));
+    assert.equal(route.cells[0], '6,1,0', `the first step is the snowy gap: ${route.cells.join(' ')}`);
+    assert.equal(route.path[0].toBreak.length, 1, 'which digs the snow');
+    bot.pathfinder.setGoal(near(10, 1, 0, 0));
+    bot.emit('path_update', route);
+    assert.equal(legs.check(), false, 'the route stands');
+    assert.equal(replans, 0);
+});
+
 test('a route search may run longer under fair legs, and is given back its time when they come off', () => {
     const { bot, legs } = setup();
     assert.equal(bot.pathfinder.thinkTimeout, 30_000, 'a search over the believed world has longer than 5 seconds');
@@ -1725,6 +1777,42 @@ test('powder snow is dug through and costs more: a way round on firm ground is t
     const wade = movesFrom(m4, 3, 1, 0)['4,1,0'];
     assert.equal(wade.dig, 0);
     assert.ok(wade.cost > 5);
+});
+
+test('snow lying too deep to step up onto is dug off the step, and snow the bot can walk onto is left', () => {
+    // Snow along a level strip, thin as far as x 4 and deep from x 5; and beside it a step up a block, with
+    // deep snow on top of it and thin snow at its foot.
+    const snowy = w => {
+        for (let x = 1; x <= 8; x++) w.set('snow', x, 1, 0, { layers: x <= 4 ? 2 : 7 });
+        w.fill('stone', [3, 1, 3], [6, 1, 3]);
+        w.set('snow', 2, 1, 3, { layers: 2 });
+        w.set('snow', 3, 2, 3, { layers: 7 });
+        w.set('snow', 3, 2, 4, { layers: 2 });
+        w.fill('stone', [3, 1, 4], [3, 1, 4]);
+    };
+    const { bot, lookAround } = setup(snowy);
+    lookAround();
+    const movements = new pf.Movements(bot);
+    assert.equal(movesFrom(movements, 3, 1, 0)['4,1,0'].dig, 0, 'thin snow onto thin snow: walked');
+    const onto = movesFrom(movements, 4, 1, 0);
+    assert.equal(onto['5,1,0'].dig, 1, 'thin snow onto deep snow is more than a step up: the deep snow is dug');
+    assert.ok(onto['5,1,0'].cost > onto['3,1,0'].cost, 'and that costs more than a step it can walk');
+    assert.equal(movesFrom(movements, 5, 1, 0)['6,1,0'].dig, 0, 'deep snow onto deep snow is level: walked');
+    assert.equal(movesFrom(movements, 5, 1, 0)['4,1,0'].dig, 0, 'and down off deep snow: walked');
+
+    // A bot that dug the snow it stepped into stands on the ground there, below the deep snow of the next cell.
+    const dugIn = movements.getNeighbors({ x: 5, y: 1, z: 0, remainingBlocks: 0, toBreak: [new Vec3(5, 1, 0)] });
+    assert.equal(dugIn.find(move => move.hash === '6,1,0').toBreak.length, 1, 'so the next cell is dug too');
+
+    // Up a block: deep snow on the upper block is higher than a jump reaches, thin snow there is not.
+    assert.equal(movesFrom(movements, 2, 1, 3)['3,2,3'].dig, 1, 'a jump up onto deep snow digs it');
+    assert.equal(movesFrom(movements, 2, 1, 4)['3,2,4'].dig, 0, 'a jump up onto thin snow does not');
+
+    // A walk that may not dig has no such step.
+    const noDig = new pf.Movements(bot);
+    noDig.canDig = false;
+    assert.equal(movesFrom(noDig, 4, 1, 0)['5,1,0'], undefined, 'no step onto the deep snow without digging');
+    assert.ok(movesFrom(noDig, 5, 1, 0)['6,1,0'], 'but along it, yes');
 });
 
 test('a step that would hurt costs more: round a magma floor and a ripe berry patch, and walled in, bushes are broken', () => {

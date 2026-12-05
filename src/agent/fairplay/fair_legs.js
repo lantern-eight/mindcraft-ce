@@ -75,6 +75,9 @@ const WAY_KEPT = 0.75;
 // out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
 // holds, or on bare ground, up to a few times as long is taken instead.
 const POWDER_PRICE = 3;
+// Snow lying too deep to step up onto is dug off the step (digDeepSnow), and costs this much on top: about the
+// time the dig takes by hand, so a way beside it on snow the bot can walk onto is taken when there is one.
+const DEEP_SNOW_PRICE = 2;
 // A step that would hurt: into a ripe berry bush or a wither rose, or onto magma or a lit campfire (the edition
 // seam's `hurtsAt`). The pathfinder takes them all for harmless, and walked the bot through a berry patch and
 // across a magma floor beside open ground. A player goes round, and crosses only where there is no other way:
@@ -1069,6 +1072,42 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
     }
 
+    // How high a body stands above the floor of a cell it walks into: the top of a low block lying in it, such
+    // as layers of snow or a carpet. The pathfinder takes such a cell for empty. Only a block in view is
+    // measured: memory keeps a block's name and not how deep it lies.
+    function lowTop(block) {
+        if (block.unseen || block.rememberedAt !== undefined || block.boundingBox !== 'empty' || !block.shapes?.length) return 0;
+        let top = 0;
+        for (const shape of block.shapes) top = Math.max(top, shape[4]);
+        return top;
+    }
+
+    /**
+     * Snow lying deep where a step ends. A body walks up onto a rise of STEP_UP and jumps a rise of JUMP_UP, and
+     * the walk takes a cell with layers of snow in it for level ground: onto snow that stands higher than that
+     * above where the bot stands, it would push against the snow and get nowhere. So the snow is dug off such a
+     * step, as a player clears deep snow from their way, and priced. Returns false for a step the walk can't
+     * take at all, as it may not dig.
+     */
+    const STEP_UP = 0.6, JUMP_UP = 1.2;
+    function digDeepSnow(movements, node, move) {
+        const up = move.y - node.y;
+        if (up < 0 || up > 1 || Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) return true;
+        if (move.x === node.x && move.z === node.z) return true;
+        const sameCell = (b, cell) => b.x === cell.x && b.y === cell.y && b.z === cell.z;
+        if (move.toBreak.some(b => sameCell(b, move))) return true;
+        const snow = believed(move.x, move.y, move.z);
+        const top = lowTop(snow);
+        if (!top) return true;
+        // Where the bot stands before the step: on the snow of its own cell, unless the step into it dug that.
+        const from = node.toBreak?.some(b => sameCell(b, node)) ? 0 : lowTop(believed(node.x, node.y, node.z));
+        if (up + top - from <= (up ? JUMP_UP : STEP_UP)) return true;
+        if (!movements.canDig || snow.diggable === false) return false;
+        move.toBreak.push(new Vec3(move.x, move.y, move.z));
+        move.cost += DEEP_SNOW_PRICE;
+        return true;
+    }
+
     /**
      * Blocks the bot has seen that would hurt it on a step: in the cells its body goes through (a berry bush, a
      * wither rose), broken out of the way where the walk may dig and priced either way, and the ground it
@@ -1276,6 +1315,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
+        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move));
         for (const move of neighbors) {
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
@@ -1828,12 +1868,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // under an overhang, would drop the bot on past where the route meant it to land: bots stepped off
         // three blocks to ground that wasn't there and fell twelve.
         if (landingGone(movements, path[0], here)) return replan(t, 'landingGone');
+        if (snowedUnder(movements, path[0], here)) return replan(t, 'deepSnow');
         let glancedDown = false;
         for (let i = 0; i < Math.min(path.length - 1, maxSteps); i++) {
             const from = cellOf(path[i]), to = path[i + 1];
             if (Math.hypot(from.x + 0.5 - here.x, from.y - here.y, from.z + 0.5 - here.z) > horizon) break;
             let cost = Infinity;
-            for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks }))
+            // With what the step into `from` digs: a bot that digs the snow it steps into stands lower there.
+            for (const move of movements.getNeighbors({ ...from, remainingBlocks: path[i].remainingBlocks, toBreak: path[i].toBreak }))
                 if (move.hash === to.hash && move.cost < cost) cost = move.cost;
             if (cost <= to.cost + COST_SLACK) {
                 // A way down a few steps ahead onto ground not looked at yet: the bot looks at it (lookDownAhead).
@@ -2012,6 +2054,17 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // Lava run into the cell, or under it: a dug step opened onto a pocket of it.
         if (isLava(at) || isLava(under)) return true;
         return !at.liquid && !under.physical && !under.liquid && !at.climbable;
+    }
+
+    // The step under way, when it ends on snow the bot now sees lying too deep to step onto and the route doesn't
+    // dig it (digDeepSnow): snow on a step above the bot's eye shows how deep it lies only from close by.
+    function snowedUnder(movements, step, here) {
+        if (!step) return false;
+        const cell = cellOf(step), from = { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) };
+        if (cell.x === from.x && cell.y === from.y && cell.z === from.z) return false;
+        const planned = step.toBreak?.length ?? 0;
+        const move = { x: cell.x, y: cell.y, z: cell.z, cost: 0, toBreak: [...(step.toBreak ?? [])] };
+        return !digDeepSnow(movements, from, move) || move.toBreak.length > planned;
     }
 
     // The pathfinder gives a search 5 seconds, then ends the walk ("Took to long to decide path"), though the bot

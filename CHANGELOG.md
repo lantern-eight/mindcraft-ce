@@ -35,6 +35,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- With fair play on, a bot no longer walks into deep snow and stands pushing against it. Snow lies in layers,
+  and a body stands on top of them: eight layers are a block high, too high to step onto from bare ground or
+  thin snow, and too high to jump onto up a step. The pathfinder takes every layer of snow for level ground,
+  so on a snowy slope a route led straight at snow the bot couldn't get onto, and the walk gave it up as stuck
+  again and again. A step that ends on snow the bot sees lying too deep for it now digs the snow off first, as
+  a player clears deep snow from their way, at a small price, so a way beside it on snow it can walk onto is
+  taken when there is one. Snow seen only at the last moment, at the top of a step above the bot's eye, has
+  the route planned again before the bot walks into it.
 - On Bedrock, a bot on the floor of a tall cave knows it is underground. A Bedrock server sends no light, and
   the bot went by the roofs it had seen within 24 blocks: in a cavern higher than that it took itself for
   standing in daylight and the rock it hadn't seen for open ground, and tunnelled sideways for minutes instead

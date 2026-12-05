@@ -309,6 +309,11 @@ assume I can walk there, and look when I get to it."
   by hand), and each block of it costs about three blocks of walking on top, so a way round on ground that
   holds is taken when there is one. A bot that has sunk in digs its own way out; a walk that may not dig
   wades, and pays the price all the same.
+- **Deep snow is dug off a step.** Snow lies in layers, and a body stands on top of them. The pathfinder
+  takes a cell with any snow in it for level ground. A step that ends on snow the bot sees lying more than a
+  step's rise above where it stands (or more than a jump's, up a block) digs the snow first, for about two
+  blocks of walking on top; a walk that may not dig has no such step. Only snow in view is measured: memory
+  keeps that there was snow, not how deep it lay.
 - **A step that would hurt costs more.** The pathfinder takes a ripe sweet berry bush and a wither rose for
   air, and magma and a lit campfire for ground like any other, and walked the bot through a berry patch and
   across a magma floor beside open ground. A step into one the bot has seen, or onto one, costs about ten

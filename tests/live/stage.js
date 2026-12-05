@@ -73,6 +73,7 @@ const BEDROCK_BLOCKS = {
     oak_leaves: ({ persistent }) => `oak_leaves ["persistent_bit"=${persistent}]`,
     sweet_berry_bush: ({ age }) => `sweet_berry_bush ["growth"=${age}]`,
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
+    snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
 };
 const bedrockBlock = (name, states) => {
     if (!states || !Object.keys(states).length) return name;

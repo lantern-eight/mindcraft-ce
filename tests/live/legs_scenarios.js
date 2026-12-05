@@ -23,6 +23,7 @@
 //   7. Gravel fallen onto the bot, at its feet and head, in a deposit with gravel over every block round it.
 //      It digs its way out.
 //   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
+//   9. Deep snow across the way and on the steps of a hill. The bot digs the snow it can't step up onto.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -504,13 +505,13 @@ try {
                 + `water ${bot.entity.isInWater} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
         }, 1000);
         const onDig = kind => block => story.push(`${at()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position}`);
-        const digEvents = ['diggingCompleted', 'diggingAborted'].map(kind => [kind, onDig(kind)]);
+        const digEvents = ['diggingStarted', 'diggingCompleted', 'diggingAborted'].map(kind => [kind, onDig(kind)]);
         let lastHealth = bot.health;
         digEvents.push(['health', () => { if (bot.health !== lastHealth) story.push(`${at()} health ${lastHealth?.toFixed(1)} -> ${bot.health?.toFixed(1)}`); lastHealth = bot.health; }]);
         for (const [kind, fn] of digEvents) bot.on(kind, fn);
         let lastPath = '';
         const onPath = r => {
-            const cellsOf = nodes => nodes.map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ');
+            const cellsOf = nodes => nodes.map(n => `${Math.floor(n.x)},${n.y},${Math.floor(n.z)}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ');
             // Where a long route begins and where it ends: a route that leads away is told by its far end.
             const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} cells ${cellsOf(r.path?.slice(0, 10) ?? [])}`
                 + (r.path?.length > 10 ? ` ... ${cellsOf(r.path.slice(Math.max(10, r.path.length - 8)))}` : '');
@@ -591,6 +592,51 @@ try {
             assert.ok(trip.lowestAir > 0, `it never ran out of air (lowest ${trip.lowestAir})`);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             assert.deepEqual(opened, [], 'the walls beside the pond are whole');
+            const { story, ...rest } = trip;
+            return rest;
+        });
+    }
+
+    // ---- 9. Deep snow ----
+    {
+        // Snow lies in layers, and a body stands on top of them: deep snow is most of a block higher than the
+        // ground beside it. Thin snow, then deep snow right across the way, then a hill that rises a block a
+        // step with deep and thin snow on its steps by turns, and the goal on top.
+        const Z = 900;
+        const thin = stage.block('snow', { layers: 2 }), deep = stage.block('snow', { layers: 8 });
+        const hill = [];
+        for (let i = 0; i < 5; i++) {
+            hill.push(`fill ${16 + i} ${G} ${Z - 8} ${16 + i} ${G + i} ${Z + 8} stone`);
+            hill.push(`fill ${16 + i} ${G + i + 1} ${Z - 8} ${16 + i} ${G + i + 1} ${Z + 8} ${i % 2 ? thin : deep}`);
+        }
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 8 ${G} ${Z - 8} 11 ${G} ${Z + 8} ${thin}`,
+            `fill 12 ${G} ${Z - 8} 15 ${G} ${Z + 8} ${deep}`,
+            ...hill,
+            `fill 21 ${G} ${Z - 8} 26 ${G + 4} ${Z + 8} stone`,
+        ]);
+
+        await step('9: over deep snow and up a snowy hill, the bot clears the snow it can\'t step onto and never sticks', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await settled();
+            // Where the bot was each time the walk gave a step up as stuck, and the snow there and a block on.
+            const stuckAt = [];
+            const lying = (x, y, z) => { const block = bot.blockAt(new Vec3(x, y, z)); return `${block?.name}${JSON.stringify(block?.getProperties?.() ?? {})}`; };
+            const onReset = reason => {
+                if (reason !== 'stuck') return;
+                const p = bot.entity.position, x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+                // What the bot takes each of those cells for: in view, remembered, or never seen.
+                const known = (cx, cy, cz) => { const block = handle.perception.believedAt(cx, cy, cz); return !block ? 'unseen' : `${block.name} ${block.rememberedAt === undefined ? 'in view' : 'remembered'}`; };
+                stuckAt.push(`at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} in ${lying(x, y, z)} (${known(x, y, z)}), east of it ${lying(x + 1, y, z)} (${known(x + 1, y, z)}) under ${lying(x + 1, y + 1, z)} (${known(x + 1, y + 1, z)})`);
+            };
+            bot.on('path_reset', onReset);
+            const trip = await walkAlive({ x: 24, y: G + 5, z: Z }, { deadlineMs: 60000 });
+            bot.off('path_reset', onReset);
+            if (STORY || trip.resets.stuck || trip.left > 2) console.log(`scene 9 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.ok(!trip.resets.stuck, `it never stuck against the snow: ${JSON.stringify(trip.resets)} ${stuckAt.join('; ')}`);
+            assert.ok(trip.seconds < 40, `it took ${trip.seconds} s`);
             const { story, ...rest } = trip;
             return rest;
         });
