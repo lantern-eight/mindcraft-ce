@@ -1879,6 +1879,25 @@ test('a step beside lava the bot has seen costs more: a route keeps a block away
     assert.ok(!route.cells.some(byLava), `a block away from the lava: ${route.cells.join(' ')}`);
 
     // Beside it a step costs more than the same step on open ground; a block away, the same.
+test('a ladder whose plate the game gives as a shape in a passable cell is climbed, not dug off the step like deep snow', () => {
+    // A ladder up the west face of a tower. Bedrock's data has a ladder as a cell a body passes through, with
+    // its plate as a shape at the cell's side; the test world's blocks are Java's, so the ladder is given that way.
+    const { bot, lookAround } = setup(w => {
+        w.fill('stone', [5, 1, -1], [7, 5, 1]);
+        w.fill('ladder', [4, 1, 0], [4, 5, 0]);
+    });
+    const blockAt = bot.blockAt;
+    bot.blockAt = pos => {
+        const block = blockAt(pos);
+        if (block?.name === 'ladder') { block.boundingBox = 'empty'; block.shapes = [[0.8125, 0, 0, 1, 1, 1]]; }
+        return block;
+    };
+    lookAround();
+    const onto = movesFrom(new pf.Movements(bot), 3, 1, 0)['4,1,0'];
+    assert.ok(onto, 'the step into the ladder is one it can take');
+    assert.equal(onto.dig, 0, 'and it leaves the ladder standing');
+});
+
     const plain = setup(() => {});
     plain.lookAround();
     const cost = (s, from, to) => movesFrom(new pf.Movements(s.bot), ...from)[to.join(',')]?.cost;

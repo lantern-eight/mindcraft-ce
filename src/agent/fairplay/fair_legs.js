@@ -1073,12 +1073,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     // How high a body stands above the floor of a cell it walks into: the top of a low block lying in it, such
-    // as layers of snow or a carpet. The pathfinder takes such a cell for empty. Only a block in view is
-    // measured: memory keeps a block's name and not how deep it lies.
+    // as layers of snow or a carpet. The pathfinder takes such a cell for empty. Only what lies on the floor
+    // across the middle of the cell is stood on: a ladder's plate, which Bedrock's data gives as a shape in a
+    // cell a body passes through, stands at the cell's side and is climbed. Only a block in view is measured:
+    // memory keeps a block's name and not how deep it lies.
     function lowTop(block) {
         if (block.unseen || block.rememberedAt !== undefined || block.boundingBox !== 'empty' || !block.shapes?.length) return 0;
         let top = 0;
-        for (const shape of block.shapes) top = Math.max(top, shape[4]);
+        for (const [x0, y0, z0, x1, y1, z1] of block.shapes) {
+            if (y0 === 0 && x0 <= 0.5 && x1 >= 0.5 && z0 <= 0.5 && z1 >= 0.5) top = Math.max(top, y1);
+        }
         return top;
     }
 
