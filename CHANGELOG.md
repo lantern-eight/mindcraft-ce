@@ -86,6 +86,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
   snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as
   they go round stone the bot has no pickaxe for.
+- Picking up a drop no longer takes the bot into water beside it. A drop lying on farmland, a slab or a path
+  is, in whole blocks, one below the feet of a bot standing next to it, and the pick-up walk only ended level
+  with the drop or lower: beside a field's water, that was the water, and the walk out of it trampled the
+  farmland. Such a drop now counts as within reach from beside it, a pick-up walk ends standing in water only
+  for a drop that is in water itself, and swimming costs it more than walking round.
 
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
