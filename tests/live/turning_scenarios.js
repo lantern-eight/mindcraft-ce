@@ -134,6 +134,12 @@ try {
             const p = bot.entity.position;
             routes.push(`${((Date.now() - started) / 1000).toFixed(1)}s at ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}: ${result.status}, ${result.path.length} steps`
                 + ` ${result.path.slice(0, 8).map(n => `${n.x},${n.y},${n.z}${n.toBreak?.length ? `d${n.toBreak.length}` : ''}${n.toPlace?.length ? `p${n.toPlace.length}` : ''}`).join(' ')}`);
+            // What a route digs, as the bot took each block to be (? never seen, ~ only taken for it) and as it is.
+            const digs = result.path.flatMap(n => n.toBreak ?? []).slice(0, 6).map(b => {
+                const took = handle.legs?.believed?.(b.x, b.y, b.z);
+                return `${b.x},${b.y},${b.z} ${took?.name}${took?.unseen ? '?' : ''}${took?.inferred ? '~' : ''} is ${rawName(b.x, b.y, b.z)}`;
+            });
+            if (digs.length) routes.push(`     digs ${digs.join('; ')}`);
         };
         bot.on('path_reset', onReset); bot.on('path_update', onPath);
         const sampler = !STORY ? null : setInterval(() => {
@@ -159,6 +165,7 @@ try {
         };
         // Kept off the printed result, which a step returns whole: only a failed check says the routes.
         Object.defineProperty(trip, 'routes', { value: routes });
+        if (STORY) console.log(JSON.stringify({ story: routes }));
         return trip;
     };
 

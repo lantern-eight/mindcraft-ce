@@ -215,7 +215,15 @@ try {
         bot.on('path_update', onPath);
         const tracking = setInterval(() => { const p = bot.entity.position; track.push(`${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); }, 500);
         try {
-            await waitFor(() => !agent.actions.executing, 30000, () => `the reflex never finished (${track.join(' ')})`);
+            // What the bot is doing when a reflex doesn't end: the action under way, where the zombie is and
+            // whether the bot still sees it, which way it faces, and what its legs are set to.
+            const state = () => {
+                const zombie = Object.values(bot.entities).find(e => e.name === 'zombie'), p = bot.entity.position;
+                return `action ${agent.actions.currentActionLabel}; zombie ${zombie ? p.distanceTo(zombie.position).toFixed(1) : '?'} away, `
+                    + `${/\d+ zombie/.test(getCommand('!entities').perform(agent)) ? 'seen' : 'not seen'}; yaw ${bot.entity.yaw.toFixed(2)}; `
+                    + `goal ${bot.pathfinder.goal?.constructor?.name ?? 'none'}, moving ${bot.pathfinder.isMoving()}, interrupt ${bot.interrupt_code}`;
+            };
+            await waitFor(() => !agent.actions.executing, 30000, () => `the reflex never finished (${state()}; ${track.slice(0, 12).join(' ')} ... ${track.slice(-6).join(' ')})`);
         } finally {
             clearInterval(tracking);
             bot.off('path_reset', onReset);
