@@ -274,6 +274,30 @@ test('a waterfall is never swum up, even where it runs across a ledge every few 
     assert.equal(legs.withoutBlindDrops(movements, { x: 20, y: 1, z: 0 }, [side]).length, 1, 'into the falls over the ledge');
 });
 
+test('a waterfall the bot has seen is still one when it is out of sight, though memory keeps water by its name alone', () => {
+    // Falls down the face of a wall at x 5, seen from near by, then remembered from forty blocks off. World memory
+    // gives the cells back as plain water, which reads as still, and a route swam up them: at the falls it found
+    // them falling, was planned again from where they were out of sight, and went up them again.
+    const { world, bot, legs, lookAround, standAt } = setup(w => {
+        w.fill('stone', [6, 1, -2], [8, 8, 2]);
+        for (let y = 1; y <= 8; y++) w.set('water', 5, y, 0, { level: 8 });
+    });
+    const ups = () => Object.keys(movesFrom(new pf.Movements(bot), 5, 3, 0)).filter(hash => hash === '5,4,0');
+    lookAround();
+    assert.deepEqual(ups(), [], 'no step up the falls in view');
+    standAt(-40.5, 1, 0.5);
+    assert.notEqual(legs.believed(5, 4, 0).rememberedAt, undefined, 'out of sight, the falls are remembered');
+    assert.deepEqual(ups(), [], 'nor up the falls it remembers');
+    // Seen again as still water, a column of springs where the falls were, it is water to swim up through, and
+    // stays so out of sight.
+    for (let y = 1; y <= 8; y++) world.set('water', 5, y, 0);
+    standAt(0.5, 1, 0.5);
+    lookAround();
+    assert.notDeepEqual(ups(), [], 'still water there now is swum up');
+    standAt(-40.5, 1, 0.5);
+    assert.notDeepEqual(ups(), [], 'and remembered as it is now');
+});
+
 test('next to the bot, a step straight down through cells never seen is a fall: it lands only on ground seen', () => {
     // A pit from x 4, twelve deep, and the bot on its rim. It sees the air at the top of the pit, but not far down
     // the wall under its feet, which the rim hides. Cells never seen are open ground, both air and floor, and the

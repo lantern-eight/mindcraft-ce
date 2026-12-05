@@ -76,6 +76,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot at the foot of a waterfall no longer plans its way up the falls each time they are out of its sight.
+  It never swims up falling water it can see, but world memory keeps water by its name alone, so falls it
+  had turned away from came back as a still pool to swim up through: the route went back to them, saw them
+  falling, and was planned again, over and over. On a highland trip a Bedrock bot spent two minutes at the
+  bottom of one pit that way. Water seen falling is now remembered as falling until the cell is seen to hold
+  something else.
 - With fair play on, a step the bot keeps failing is left out of its routes wherever the bot is by then. The
   step was known by where the bot stood when it gave up, and a bot that slid back down the vines it was
   climbing stood at their foot, two blocks under the step that failed: the same route was planned again, and

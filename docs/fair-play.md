@@ -186,7 +186,9 @@ assume I can walk there, and look when I get to it."
   down with it. And it never swims up a waterfall: down a mountain's stepped face the water runs across a
   ledge every few blocks, so there was always ground close under the next step up, and bots swam up the
   falls to a ledge twenty blocks up with no way on, or lost the stream forty blocks up and fell to their
-  death. A player goes up beside a waterfall, not in it.
+  death. A player goes up beside a waterfall, not in it. A waterfall the bot has seen stays one when it is out
+  of sight: world memory keeps water by its name alone, which reads as still, so fair legs keep which water
+  they saw falling, and a route doesn't go up remembered falls that it would refuse in view.
 
 - **A trip into country the bot has not seen is planned straight at the goal,** at once, even to beyond
   the chunks the server has sent.

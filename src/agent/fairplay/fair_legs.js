@@ -171,6 +171,8 @@ const SPAN = 65536, HALF = SPAN / 2;
 const MAX_OPEN_CUBES = 4096;
 // Ground taken to be behind a face (see shadowOf), one entry a cell in 16-block cubes: 8 KB a cube, at most this many.
 const MAX_SHADOW_CUBES = 512;
+// Falling water the bot saw (see noteFall), in 16-block cubes: at most this many.
+const MAX_FALL_CUBES = 256;
 const cubeNumber = (x, y, z) => (((x >> 4) + 2097152) * 4194304 + ((z >> 4) + 2097152)) * 64 + ((y >> 4) + 32);
 const bitInCube = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
 
@@ -305,6 +307,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     const openCubes = new Map();    // cube number -> one bit a cell: air the bot saw this session
     const shadowCubes = new Map();  // cube number -> one entry a cell: ground taken to be behind a face (noteShadow)
+    const fallCubes = new Map();    // cube number -> cell in the cube -> the falling water the bot saw there (noteFall)
     const shadowKinds = [], shadowKindOf = new Map();
     let news = 0;                   // counts what the bot has come to see: a change in sight, a new look somewhere
     const noteNews = () => { news++; };
@@ -384,6 +387,34 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!bits) return false;
         const bit = bitInCube(x, y, z);
         return ((bits[bit >> 3] >> (bit & 7)) & 1) === 1;
+    }
+
+    // Falling water the bot has seen is kept too, as it was seen. World memory keeps a block's name and not its
+    // state, so a waterfall out of sight comes back from it as plain water, which reads as still: a pool to
+    // swim up through, where the same falls in view are no way up. So water seen falling is noted by its cell,
+    // and forgotten when the cell is seen to hold anything else; while the cell is out of sight, the water the
+    // bot remembers there is the falling water it saw, and a route is the same with the falls in view or not.
+    function noteFall(x, y, z, block) {
+        const number = cubeNumber(x, y, z);
+        let cube = fallCubes.get(number);
+        if (isWater(block) && edition?.fallingWater?.(block) === true) {
+            if (!cube) {
+                if (fallCubes.size >= MAX_FALL_CUBES) fallCubes.delete(fallCubes.keys().next().value); // the oldest goes
+                fallCubes.set(number, cube = new Map());
+            }
+            cube.set(bitInCube(x, y, z), block);
+        } else if (cube) {
+            cube.delete(bitInCube(x, y, z));
+            if (!cube.size) fallCubes.delete(number);
+        }
+    }
+    /** The falling water the bot saw in a cell it now remembers as water, as a remembered block; else the block given. */
+    function fallSeen(x, y, z, block) {
+        const fell = isWater(block) ? fallCubes.get(cubeNumber(x, y, z))?.get(bitInCube(x, y, z)) : null;
+        if (!fell) return block;
+        const fall = Object.create(fell);
+        fall.rememberedAt = block.rememberedAt;
+        return fall;
     }
 
     // A block of air made up for a cell perception has no block for. `unseen` marks the ones the bot
@@ -770,7 +801,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         let block = seen(x, y, z);
         if (block) {
             // A block perception read from the world just now (one from memory carries `rememberedAt`).
-            if (block.rememberedAt === undefined) noteOpen(x, y, z, airTypes.has(block.type));
+            if (block.rememberedAt === undefined) {
+                noteOpen(x, y, z, airTypes.has(block.type));
+                if (fallCubes.size || isWater(block)) noteFall(x, y, z, block);
+            } else if (fallCubes.size) {
+                block = fallSeen(x, y, z, block);
+            }
         } else if (wasOpen(x, y, z)) {
             block = emptyCell(x, y, z, false);
         } else {
