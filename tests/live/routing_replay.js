@@ -116,6 +116,13 @@ const routeEnd = path => path.length ? ['|| END', step(path.at(-1)),
     'digs', path.reduce((n, p) => n + (p.toBreak?.length ?? 0), 0),
     'places', path.reduce((n, p) => n + (p.toPlace?.length ?? 0), 0)] : [];
 bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | '), ...routeEnd(r.path)));
+// Each block the bot digs out or gives up digging, with where its feet are then: a fall begins at one of them.
+for (const kind of ['diggingCompleted', 'diggingAborted']) {
+    bot.on(kind, block => {
+        const p = bot.entity.position;
+        console.log(at(), kind === 'diggingCompleted' ? 'dug' : 'dig aborted', block?.name, String(block?.position), 'feet', p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1));
+    });
+}
 // Each drop of two or more on a whole route, with what fair legs take its landing for (the hole price's grounds).
 bot.on('path_update', r => {
     if (r.status === 'partial') return;
