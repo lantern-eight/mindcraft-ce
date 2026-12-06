@@ -172,6 +172,11 @@ const settings = {
     // and sows the empty farmland, and !markField, which says whose a field is. Works with fair play on or
     // off; false leaves the commands out. See docs/farming.md.
     "farming": true,
+    // Stuck recovery: a walk that isn't getting anywhere tries the next thing instead of the same thing. It
+    // looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in
+    // with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off;
+    // false leaves walks as Mindcraft-CE has them. See docs/stuck-recovery.md.
+    "stuck_recovery": true,
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_chests
     // and protect_animals are reserved. Works with fair play on or off. See docs/good-neighbor.md.

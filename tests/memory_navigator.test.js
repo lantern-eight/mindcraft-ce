@@ -55,9 +55,10 @@ function stand(memory, pos) {
 
 /**
  * Pretend legs. `open(a, b)` says whether the straight way between two spots can be walked without
- * digging; `through(a, b)` says whether an ordinary path (one that may dig) gets there.
+ * digging; `through(a, b)` says whether an ordinary path (one that may dig) gets there, and `detour(a, b)`
+ * how long that path is, in blocks (the straight line, unless a test says otherwise).
  */
-function legs(start, { open = () => true, through = () => false, planReach = 30 } = {}) {
+function legs(start, { open = () => true, through = () => false, detour = dist, planReach = 30 } = {}) {
     let pos = { ...start };
     let interrupted = false;
     const walked = [], plans = [];
@@ -71,7 +72,11 @@ function legs(start, { open = () => true, through = () => false, planReach = 30 
         interrupted: () => interrupted,
         canWalkTo: async (p, budgetMs) => { plans.push({ to: p, ok: can(p), budgetMs }); return can(p); },
         walkTo: async p => { if (!can(p)) throw new Error('No path'); moveTo(p); },
-        pushThrough: async p => { if (!through(pos, p)) return false; moveTo(p, { dug: true }); return true; },
+        pushThrough: async (p, budgetMs, atMost = Infinity) => {
+            if (!through(pos, p) || detour(pos, p) > atMost) return false;
+            moveTo(p, { dug: true });
+            return true;
+        },
     };
 }
 
@@ -141,6 +146,24 @@ test('N4: with rock between the two arms, the same way is followed round, and ne
     assert.ok(body.plans.filter(plan => !plan.ok).length <= 4, `${body.plans.filter(plan => !plan.ok).length} failed plans`);
 });
 
+test('N4b: a place the bot walked to is a place the trail leads to, though its last crumb lies short of it', async () => {
+    // The same two arms with rock between them. The walk back west ends most of a crumb's spacing past its last
+    // crumb, and the way there is asked for by the block the bot stopped in, whose corner is farther still.
+    const stop = at(0.9, 8.5), block = { x: 0, y: 64, z: 8 };
+    const memory = laid([at(0.5, 0.5), at(41, 0.5), at(41, 8.5), stop]);
+    const last = memory.trail.nearest(stop, { maxDistance: 8 });
+    assert.ok(dist(last, stop) > 3 && dist(last, stop) < 4, `the last crumb is ${dist(last, stop).toFixed(2)} short of where the walk ended`);
+    assert.ok(dist(last, block) > 4.5, `and ${dist(last, block).toFixed(2)} from the block's corner`);
+    const wall = crossesZ(4, -10, 38);
+    const body = legs(stand(memory, at(0.5, 0.5)), { open: (a, b) => !wall(a, b) });
+    const result = await createNavigator({ memory, legs: body }).follow(block);
+
+    assert.equal(result.followed, true, `the way round is known: ${JSON.stringify(result)}`);
+    assert.equal(result.reached, 'end');
+    assert.ok(dist(body.pos, last) <= 0.5, `ended at ${JSON.stringify(body.pos)}`);
+    for (const hop of body.walked) assert.ok(!wall(hop.from, hop.to), 'no hop crosses the rock');
+});
+
 test('N5: a remembered thing is approached from where it was seen, not from the crumb nearest to it', async () => {
     // Two tunnels side by side, joined at the west end. The chest was seen from tunnel A; tunnel B
     // passes right behind its wall.
@@ -185,6 +208,20 @@ test('N7: with no other way known, the bot pushes on to the next crumb by an ord
     assert.equal(body.walked.filter(hop => hop.dug).length, 1, 'one stretch by an ordinary path');
     assert.match(said.join('\n'), /blocked near/);
     assert.doesNotMatch(said.join('\n'), /Going around/);
+});
+
+test('N7a: a spot past a blockage that only a long way round reaches is not pushed on to: the trail is left there', async () => {
+    // A wall across the way, with an ordinary path to every spot beyond it, each two hundred blocks long:
+    // round the wall's far end.
+    const memory = laid([at(0, 0), at(60, 0)]);
+    const wall = crossesX(22, -3, 3);
+    const body = legs(stand(memory, at(0, 0)), { open: (a, b) => !wall(a, b), through: () => true, detour: () => 200 });
+    const result = await createNavigator({ memory, legs: body }).follow({ x: 60, y: 64, z: 0, range: 1 });
+
+    assert.equal(result.reached, 'part');
+    assert.equal(result.reason, 'blocked');
+    assert.equal(body.walked.filter(hop => hop.dug).length, 0, 'no long way round to get back on the old way');
+    assert.ok(dist(body.pos, at(20, 0)) <= 1, 'it is standing at the last crumb before the wall');
 });
 
 test('N7b: past a blockage it aims for the farthest spot ahead that is close, not back onto the old route', async () => {
@@ -335,6 +372,24 @@ test('N16: a way that leads deeper into a priced place (a danger zone) is left t
     const out = await createNavigator({ memory, legs: inside, priceAt }).follow({ x: 100, y: 64, z: 0, range: 2 });
     assert.equal(out.followed, true, 'from inside, the way out is followed');
     assert.equal(out.reached, 'end');
+});
+
+test('a way that ends in a place the bot turned back from is not followed, from inside it either; one leading out of it is', async () => {
+    // A place the bot gave up on, six blocks round x 50, priced the same all through. The trail runs through it.
+    const givenUpAt = p => Math.abs(p.x - 50) <= 6;
+    const priceAt = p => (givenUpAt(p) ? 20 : 0);
+    const memory = laid([at(0, 0), at(100, 0)]);
+
+    // Standing just inside it, where a way deeper in costs no more at its end than at its start.
+    const deeper = legs(stand(memory, at(45.5, 1)));
+    const result = await createNavigator({ memory, legs: deeper, priceAt, givenUpAt }).follow({ x: 54, y: 64, z: 0, range: 2 });
+    assert.equal(result.followed, false, 'the way ends in the place');
+    assert.equal(deeper.walked.length, 0);
+
+    const out = legs(stand(memory, at(45.5, 1)));
+    const left = await createNavigator({ memory, legs: out, priceAt, givenUpAt }).follow({ x: 100, y: 64, z: 0, range: 2 });
+    assert.equal(left.followed, true, 'the way through and out the far side is followed');
+    assert.equal(left.reached, 'end');
 });
 
 /** A wall across x = 22, from z -3 to 3, two high, remembered: `tag` marks it as seen put up. */
@@ -549,6 +604,16 @@ test('N28: off its trail, the bot heads for the part that leads on, not for one 
     assert.ok(dist(body.pos, at(140, 30)) <= 1.5);
     const push = body.walked.find(hop => hop.dug);
     assert.ok(push && Math.abs(push.to.z - 30) < 1, `it went over to the piece that leads on, at ${JSON.stringify(push?.to)}`);
+});
+
+test('N28b: off its trail, a part that leads on is not joined by a path much longer than the trip is worth', async () => {
+    // The same two pieces, with rock between them: an ordinary path to the second piece is three times the
+    // straight line to it. With the way on from there, that is far more than the trip straight to the target.
+    const memory = laid([at(0, 0), at(40, 0)], [at(40, 30), at(140, 30)]);
+    const body = legs(stand(memory, at(40, 0)), { through: () => true, detour: (a, b) => 3 * dist(a, b) });
+    const result = await createNavigator({ memory, legs: body }).follow({ x: 140, y: 64, z: 30, range: 1 });
+    assert.notEqual(result.reached, 'end');
+    assert.equal(body.walked.filter(hop => hop.dug).length, 0, 'it did not go the long way over to the old trail');
 });
 
 test('N29: a hop the quick check can\'t plan is checked once more with time to think, and walked, not blocked', async () => {

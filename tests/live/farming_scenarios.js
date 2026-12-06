@@ -150,6 +150,41 @@ try {
         return { text: result.text, view: LIVE_VIEW };
     });
 
+    await step('a bot that slipped into the field\'s water climbs out, tends the field, and tramples nothing', async () => {
+        await reset();
+        await cmd(`tp ${NAME} ${WATER.x + 0.5} ${Y + 0.2} ${WATER.z + 0.5} -90 0`);
+        await waitFor(() => bot.entity.isInWater, 5000, () => `the bot is not in the water: at ${bot.entity.position}`);
+        await delay(500);
+        // How high over the farmland the climb out took its feet: what it comes down from. And the climb tick by
+        // tick, for when it went too high: the feet over the farmland, the speed upward, and the keys held
+        // (f forward, j jump) with what the game said (g on the ground, w in water, c pressed against a side).
+        let peak = -Infinity, out = false;
+        const climb = [];
+        const watch = () => {
+            if (out) return;
+            const e = bot.entity, over = e.position.y - (Y + 0.9375);
+            peak = Math.max(peak, over);
+            if (climb.length < 120) climb.push(`${over.toFixed(2)}/${e.velocity.y.toFixed(2)}${bot.controlState.forward ? 'f' : ''}${bot.controlState.jump ? 'j' : ''}${e.onGround ? 'g' : ''}${e.isInWater ? 'w' : ''}${e.isCollidedHorizontally ? 'c' : ''}`);
+            out = e.onGround && !e.isInWater;
+        };
+        bot.on('physicsTick', watch);
+        const book = createFieldBook({ scope: 'live' });
+        let result;
+        try {
+            result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+        } finally { bot.off('physicsTick', watch); }
+        const p = bot.entity.position;
+        const where = `at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}, the climb out went ${peak.toFixed(2)} over the farmland: ${result.text}`;
+        assert.ok(peak < 0.5, `it came down on the farmland from under half a block (${where}; the climb: ${climb.join(' ')})`);
+        assert.ok(['ok', 'partial'].includes(result.status), where);
+        assert.ok(!bot.entity.isInWater, `it is out of the water (${where})`);
+        assert.doesNotMatch(result.text, /gave you nothing/, where);
+        assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${where})`);
+        for (let x = X0; x <= X1; x++) assert.ok(raw(x, Y + 1, -2)?.name === 'wheat' && ageAt(x, Y + 1, -2) < 7, `the wheat at ${x} was cut and replanted (${where})`);
+        assert.ok(have('wheat') >= 7, `the wheat reached the bag (${where})`);
+        return { text: result.text, peak: Number(peak.toFixed(2)) };
+    });
+
     await step('on its own idea the bot leaves a field nobody said it may tend, and breaks nothing', async () => {
         await reset();
         const book = createFieldBook({ scope: 'live' });
@@ -184,16 +219,62 @@ try {
                 jump: bot.getControlState('jump'), sprint: bot.getControlState('sprint'), pathing: Boolean(bot.pathfinder.isMoving?.()) });
         };
         bot.on('blockUpdate', onBlock);
+        // The ticks the bot spent in the field's water. A drop lying on the farmland beside the water is within
+        // reach from the farmland, so fetching it is no reason to go in.
+        let wet = 0;
+        const onTick = () => { if (bot.entity.isInWater) wet++; };
+        bot.on('physicsTick', onTick);
         const result = await act('test:collect', () => skills.collectBlockResult(bot, 'wheat', X1 - X0 + 1));
         bot.off('mining_progress', onProgress);
         bot.off('blockUpdate', onBlock);
+        bot.off('physicsTick', onTick);
         const text = `${result.text ?? result.message ?? String(result)} [${progress.join(' | ')}]${trampled.length ? ` trampled: ${JSON.stringify(trampled)}` : ''}`;
         for (let x = X0; x <= X1; x++) assert.equal(ageAt(x, Y + 1, -1), 2, `the young wheat at ${x} is untouched (there: ${raw(x, Y + 1, -1)?.name} on ${raw(x, Y, -1)?.name}): ${text}`);
         const left = [];
         for (let x = X0; x <= X1; x++) if (raw(x, Y + 1, -2)?.name === 'wheat') left.push(x);
         assert.deepEqual(left, [], `ripe wheat left standing: ${text}`);
         assert.ok(have('wheat') >= X1 - X0 + 1, `got ${have('wheat')} wheat: ${text}`);
+        assert.equal(wet, 0, `the bot kept out of the field's water (${wet} ticks in it): ${text}`);
         return { text };
+    });
+
+    await step('a drop lying on the farmland beside the water is fetched from the farmland', async () => {
+        await reset();
+        // A ripe plant beside the water, broken by the game: what it drops lies on the farmland, which is a
+        // sixteenth short of a full block, so in whole cells the drop is a cell under a bot standing by it.
+        await cmd(`setblock ${WATER.x} ${Y + 1} -1 wheat[age=7]`);
+        await cmd(`setblock ${WATER.x} ${Y + 1} -1 air destroy`);
+        const items = () => Object.values(bot.entities).filter(e => e.name === 'item');
+        const lying = () => items().map(e => `${e.position.x.toFixed(1)},${e.position.y.toFixed(2)},${e.position.z.toFixed(1)}`);
+        await waitFor(() => items().length > 0, 5000, () => 'the plant dropped nothing');
+        const drops = lying();
+        // The ticks the bot spent in the water, and whether a drop bounced into it: that one is fetched from
+        // the water, and the step then says nothing about keeping out of it.
+        let wet = 0, afloat = false;
+        const inTheWater = e => Math.floor(e.position.x) === WATER.x && Math.floor(e.position.z) === WATER.z && e.position.y < Y + 0.9;
+        const onTick = () => { if (bot.entity.isInWater) wet++; if (items().some(inTheWater)) afloat = true; };
+        bot.on('physicsTick', onTick);
+        // The routes the walks were given, for a failure to show: how each search ended, its cost, the item's
+        // cell, and the cells of the route (wet: in the water).
+        const routes = [];
+        const onRoute = r => {
+            const g = bot.pathfinder.goal;
+            const cells = r.path.map(n => `${n.x.toFixed(1)},${n.y.toFixed(2)},${n.z.toFixed(1)}${raw(Math.floor(n.x), Math.floor(n.y), Math.floor(n.z))?.name === 'water' ? ' wet' : ''}`);
+            const line = `${r.status} cost ${r.cost?.toFixed?.(1)} for ${g?.x},${g?.y},${g?.z}: ${cells.join(' > ')}`;
+            if (routes.at(-1) !== line && routes.length < 12) routes.push(line);
+        };
+        bot.on('path_update', onRoute);
+        await act('test:pickup', () => skills.pickupNearbyItems(bot));
+        bot.off('physicsTick', onTick);
+        bot.off('path_update', onRoute);
+        const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+        const where = `drops at ${JSON.stringify(drops)}, left: ${JSON.stringify(lying())}, the bot at ${bot.entity.position}, dead ends: ${JSON.stringify(fairLegsOf(bot)?.deadEnds())}, routes: ${JSON.stringify(routes)}`;
+        assert.ok(have('wheat') >= 1, `the wheat was picked up (${where})`);
+        if (!afloat) {
+            assert.equal(wet, 0, `the bot kept out of the field's water (${wet} ticks in it; ${where})`);
+            assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${where})`);
+        }
+        return { drops, afloat, wet, routes };
     });
 
     // New farmland the test finds after making a field: every farmland cell near the field that isn't part of it.

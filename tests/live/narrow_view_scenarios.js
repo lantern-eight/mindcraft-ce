@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for a narrowed field of view (no model calls, free to run).
-//   node tests/live/narrow_view_scenarios.js [--port=55924] [--only=<regex>]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/narrow_view_scenarios.js [--edition=java|bedrock] [--port=55924] [--only=<regex>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The bot sees through a player's screen: `fov_degrees` 70, the game's own default, about 102 degrees
 // across. What is behind it is unknown, to perception and to world memory alike, until it turns. Asked to
@@ -9,15 +10,13 @@
 // still refused one behind a wall. Turning round toward an enderman never stares at its eyes. The test
 // peeks at the real world to check; the bot never may.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55924);
@@ -34,10 +33,10 @@ const step = async (name, fn) => {
 };
 const NORTH = 0, SOUTH = Math.PI; // mineflayer's yaw: 0 faces north (-z)
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline',
+    setSettings({ ...rootSettings, ...stage.settings,
         fair_play: 'custom', fair_play_custom: { fov_degrees: 70 }, world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
@@ -51,8 +50,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
     const edition = editionOf(bot.registry);
 
     // The parts of a CE agent that fair play uses, without a model behind them. The modes are set up but
@@ -92,9 +91,8 @@ try {
         await delay(1500);
         await bot.look(NORTH, 0, true);
     }
-    await cmd('gamerule doDaylightCycle false');
-    await cmd('gamerule doMobSpawning false');
-    await cmd('time set noon');
+    await stage.freezeDay();
+    await stage.noSpawning();
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
     assert.equal(handle.wiring.status, 'ok', handle.wiring.reason);
 
@@ -103,7 +101,7 @@ try {
         await cmd('setblock 0 70 6 diamond_ore');
         await cmd('setblock 3 70 5 chest');
         await cmd('setblock 0 70 -6 gold_ore'); // in front, as a check that it does see
-        await cmd('summon pig -2.5 70 7.5 {NoAI:1b,PersistenceRequired:1b}');
+        await stage.summonStill('pig', -2.5, 70, 7.5);
         await waitFor(() => raw('pig').length === 1 && rawName(0, 70, 6) === 'diamond_ore', 5000);
         await delay(1500); // a few of the recorder's looks
         assert.equal(sees(at(0, 70, -6)), 'gold_ore', 'the ore in front');
@@ -199,34 +197,70 @@ try {
 
     await step('an enderman behind the bot: turning round toward its eyes never stares, and it never turns on the bot', async () => {
         await reset();
+        // On the world's own ground, not the floor in the sky the other scenes use: an enderman a console can't
+        // root to the spot goes where it likes, a few dozen blocks at a time, and comes down on whatever ground
+        // lies under the place it picked. On the flat ground that is always in view of the bot.
+        await cmd(`tp ${NAME} 0.5 ${GROUND_Y} 0.5 180 0`);
+        await delay(1500);
+        await bot.look(NORTH, 0, true);
         await cmd('difficulty normal'); // peaceful takes every enderman away
-        await cmd(`effect give ${NAME} resistance 60 4 true`);
+        await stage.giveEffect(NAME, 'resistance', 60, 4);
         await cmd('time set midnight');
-        await cmd('summon enderman 0.5 70 12.5 {PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0.0}]}');
-        await waitFor(() => raw('enderman').length === 1, 5000);
-        const enderman = raw('enderman')[0];
-        const keys = bot.registry.entitiesByName.enderman.metadataKeys;
-        const angry = () => enderman.metadata[keys.indexOf('creepy')] === true || edition.isAggressive(bot.registry, enderman);
-        await delay(4000); // anything seen while setting up is forgotten
-        assert.equal(knowsMob('enderman'), false, 'behind the bot, so out of view');
+        // An enderman on the ground, twelve blocks behind the bot. Called again, it takes the place of one that
+        // has gone too far off.
+        const NEAR = 40;
+        let enderman = null;
+        const near = e => e.isValid !== false && Math.abs(e.position.y - GROUND_Y) < 2 && e.position.distanceTo(bot.entity.position) < NEAR;
+        const summon = async () => {
+            await cmd('kill @e[type=enderman]');
+            await delay(300);
+            await stage.summonStill('enderman', 0.5, GROUND_Y, 12.5, { wits: true });
+            const onGround = () => raw('enderman').find(near);
+            await waitFor(onGround, 5000, () => `no enderman near on the ground after the summon: endermen at [${raw('enderman').map(e => e.position.floored()).join('; ')}]`);
+            enderman = onGround();
+        };
+        await summon();
+        const creepy = bot.registry.entitiesByName.enderman.metadataKeys?.indexOf('creepy') ?? -1;
+        const angry = () => (creepy >= 0 && enderman.metadata[creepy] === true) || edition.isAggressive(bot.registry, enderman);
         const eyes = () => enderman.position.offset(0, 2.55, 0);
-        let turns = 0, lowered = 0;
+        const inClearLine = () => handle.perception.entitiesInSightAnyWay(64, e => e.name === 'enderman').length > 0;
+        // The yaw that faces straight away from where the enderman stands now.
+        const awayFrom = spot => Math.atan2(spot.x - bot.entity.position.x, spot.z - bot.entity.position.z);
+        const stoodAt = enderman.position.clone();
+        await bot.look(awayFrom(stoodAt), 0, true);
+        await delay(4000); // anything seen while setting up is forgotten
+        if (enderman.position.distanceTo(stoodAt) < 0.5) assert.equal(knowsMob('enderman'), false, 'behind the bot, so out of view');
+        // A turn counts when the enderman stood where it was all through it, in a clear line from the bot's eye:
+        // one that went elsewhere meanwhile, or behind something, was not looked in the eye. One that has gone
+        // too far off has another put in its place.
+        let turns = 0, lowered = 0, passedOver = 0;
+        const misses = [];  // the turns passed over, and why, for the message when too few counted
         const started = Date.now();
-        while (Date.now() - started < 8000) {
-            await bot.look(NORTH, 0, true); // face away
-            await delay(300);               // past the guard's 250 ms between asks
-            await bot.lookAt(eyes(), true); // and turn round straight at its eyes
+        while (Date.now() - started < 8000 || (turns < 2 && Date.now() - started < 60000)) {
+            const from = enderman.position.clone();
+            await bot.look(awayFrom(from), 0, true); // face away
+            await delay(300);                        // past the guard's 250 ms between asks
+            await bot.lookAt(eyes(), true);          // and turn round straight at its eyes
+            const moved = enderman.position.distanceTo(from), seen = inClearLine();
+            if (moved > 0.5 || !seen) {
+                passedOver++;
+                misses.push({ moved: Math.round(moved * 10) / 10, seen, at: enderman.position.floored(), valid: enderman.isValid });
+                if (!near(enderman)) await summon();
+                continue;
+            }
             turns++;
             const eye = bot.entity.position.offset(0, 1.62, 0);
-            assert.equal(stares(eye, bot.entity.yaw, bot.entity.pitch, [eyes()]), false, 'the turn stared');
+            const said = () => JSON.stringify({ turn: turns, bot: bot.entity.position, yaw: bot.entity.yaw, pitch: bot.entity.pitch, enderman: enderman.position });
+            assert.equal(stares(eye, bot.entity.yaw, bot.entity.pitch, [eyes()]), false, `the turn stared: ${said()}`);
             if (bot.entity.pitch < Math.atan2(eyes().y - eye.y, Math.hypot(eyes().x - eye.x, eyes().z - eye.z)) - 0.01) lowered++;
             await delay(300);
             assert.equal(angry(), false, 'it turned on the bot');
         }
+        assert.ok(turns >= 2, `the bot turned toward the enderman's eyes with it in a clear line (${turns} turns, ${passedOver} passed over: ${JSON.stringify(misses.slice(-6))})`);
         await cmd('kill @e[type=enderman]');
         await cmd('difficulty peaceful');
         await cmd('time set noon');
-        return { turns, lowered };
+        return { turns, lowered, passedOver };
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
@@ -236,5 +270,5 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
 }

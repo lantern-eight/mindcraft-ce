@@ -33,12 +33,12 @@ export const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 // A console line may pass through a remote shell on its way to the server, and a shell would read
 // characters such as ~ * $ ; or quotes its own way before the server saw them. Rather than guess at the
 // quoting of every way a line can travel, only lines no shell changes are sent, plus what a block state
-// needs (`wheat ["growth"=7]`: brackets, double quotes, = and commas), and a target selector's @ (`kill @e[type=item]`;
-// no shell changes @ in a word). A line sent over ssh is wrapped in single
+// needs (`wheat ["growth"=7]`: brackets, double quotes, = and commas), and a target selector's @ and its "not"
+// (`kill @e[type=!player]`; no shell that runs a script changes @ or ! in a word). A line sent over ssh is wrapped in single
 // quotes, which the remote shell takes off and passes the rest through as it is; a line can't hold a single
 // quote, so it can't end the wrapping early. Coordinates are written absolute for the same reason: Bedrock's
 // relative ones start with ~.
-const SAFE_LINE = /^[A-Za-z0-9 _.:\-[\]",=@]+$/;
+const SAFE_LINE = /^[A-Za-z0-9 _.:\-[\]",=@!]+$/;
 
 /**
  * The script's server: a throwaway one started for it, or the one BEDROCK_TEST_HOST names.
@@ -231,6 +231,9 @@ function longestQuiet() {
     return Object.fromEntries([...pulses].map(([bot, pulse]) => [bot.username, pulse.longestMs]));
 }
 
+/** A failure's message on one line, whole: what a scene adds to it may run over several lines. */
+const oneLine = message => String(message).split('\n').map(line => line.trim()).filter(Boolean).join(' / ');
+
 /**
  * The steps of a live script, printed one line of JSON each, the way the Java live scripts print theirs.
  *
@@ -257,7 +260,7 @@ export function createReport() {
                 record(name, 'passed', started, await fn());
             } catch (error) {
                 // Recorded before it ends the run, so the summary doesn't call the run passed.
-                record(name, 'failed', started, { error: String(error.message).split('\n')[0] });
+                record(name, 'failed', started, { error: oneLine(error.message) });
                 throw error;
             }
         },
@@ -270,7 +273,7 @@ export function createReport() {
             try {
                 record(name, 'passed', started, await fn());
             } catch (error) {
-                record(name, 'failed', started, { error: String(error.message).split('\n')[0] });
+                record(name, 'failed', started, { error: oneLine(error.message) });
             }
         },
         async knownGap(name, fn) {
@@ -279,7 +282,7 @@ export function createReport() {
                 const details = await fn();
                 record(name, 'passed', started, { ...(details || {}), note: 'This known gap is closed. Update docs/bedrock.md.' });
             } catch (error) {
-                record(name, 'known_gap', started, { error: String(error.message).split('\n')[0] });
+                record(name, 'known_gap', started, { error: oneLine(error.message) });
             }
         },
         passed: () => countOf('passed'),

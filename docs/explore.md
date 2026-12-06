@@ -127,12 +127,11 @@ All of it lives in `src/agent/explore/`:
 `agent.js` calls `installExplore(this)` once (core hook 35 in [`core-hooks.md`](core-hooks.md)).
 
 **Tests.** `tests/explore_*.test.js` cover the heading, the loop on a pretend world and the commands.
-`tests/live/explore_scenarios.js` runs the commands on a real Java server, and `tests/live/bedrock_explore.js`
-on a Bedrock one, with no model calls:
+`tests/live/explore_scenarios.js` runs the commands on a real server of either edition, with no model calls:
 
 ```bash
-node tests/live/explore_scenarios.js     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR
-node tests/live/bedrock_explore.js       # needs Docker, for its server (docs/bedrock.md)
+node tests/live/explore_scenarios.js                     # needs MC_TEST_JAVA and MC_TEST_SERVER_JAR
+node tests/live/explore_scenarios.js --edition=bedrock   # needs Docker, for its server (docs/bedrock.md)
 ```
 
 The ideas behind it come from other forks of Mindcraft; [`ATTRIBUTION.md`](../ATTRIBUTION.md) credits them.

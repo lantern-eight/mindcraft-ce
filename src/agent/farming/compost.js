@@ -27,6 +27,10 @@ const RIPEN_MS = 2500;
 const CLICK_MS = 1200;
 /** Clicks in a row that took nothing before the bot gives up. */
 const MISSES = 3;
+/** How long the bot jumps for to get out of a composter it dropped into, each hop. */
+const HOP_MS = 1500;
+/** Hops it makes before it leaves it at that. */
+const HOPS = 3;
 
 // The chance, in percent, that an item raises a composter's level: the game's own table, the same in both
 // editions. Leaves, saplings and flowers go by their names' endings below.
@@ -79,6 +83,46 @@ export function composting({ world: w = world, skills: s = skills, blockAt = (bo
         return test();
     };
 
+    // A composter is hollow, and the bone meal pops out over it: fetching it can take the bot up onto the
+    // composter, where it drops inside. The pathfinder takes a composter for a whole block, so no walk it
+    // plans leads out, and one begun on its rim can cross the hole. A player in one jumps out; so does the
+    // bot, back toward where it stood to fill it, hopping again when a hop comes to nothing.
+    const insideOf = (bot, pos) => {
+        const p = bot.entity.position;
+        return Math.floor(p.x) === pos.x && Math.floor(p.y) === pos.y && Math.floor(p.z) === pos.z;
+    };
+    const onTopOf = (bot, pos) => {
+        const p = bot.entity.position;
+        return Math.floor(p.x) === pos.x && Math.floor(p.y) === pos.y + 1 && Math.floor(p.z) === pos.z;
+    };
+    async function climbOut(bot, pos, back) {
+        for (let hop = 0; hop < HOPS && insideOf(bot, pos) && !stopped(bot); hop++) {
+            try { await bot.lookAt(new Vec3(back.x, bot.entity.position.y + 1.62, back.z), true); } catch { /* a turn cut short */ }
+            bot.setControlState('jump', true);
+            bot.setControlState('forward', true);
+            try {
+                await until(bot, () => !insideOf(bot, pos) && bot.entity.onGround, HOP_MS);
+            } finally {
+                bot.setControlState('forward', false);
+                bot.setControlState('jump', false);
+            }
+        }
+    }
+    // Off the composter for good, when the composting is done: out of it, and down from its rim.
+    async function getClear(bot, pos, back) {
+        await climbOut(bot, pos, back);
+        if (!onTopOf(bot, pos) || stopped(bot)) return;
+        try { await bot.lookAt(new Vec3(back.x, bot.entity.position.y + 1.62, back.z), true); } catch { /* a turn cut short */ }
+        bot.setControlState('forward', true);
+        try {
+            await until(bot, () => !onTopOf(bot, pos) && !insideOf(bot, pos) && bot.entity.onGround, HOP_MS);
+        } finally {
+            bot.setControlState('forward', false);
+        }
+        // A step off the rim that went into the hole instead.
+        await climbOut(bot, pos, back);
+    }
+
     /**
      * Puts up to `count` of an item into the composter nearest the bot, and takes out the bone meal it gives.
      * @param {object} bot
@@ -107,6 +151,7 @@ export function composting({ world: w = world, skills: s = skills, blockAt = (bo
         const pos = found.position;
         await s.goToPosition(bot, pos.x, pos.y, pos.z, 2);
         assertActionOwner(bot);
+        const stood = bot.entity.position.clone();
         try { await bot.lookAt(new Vec3(pos.x + 0.5, pos.y + 0.5, pos.z + 0.5)); } catch { /* a turn cut short */ }
 
         const levelNow = () => edition.composterOf(blockAt(bot, pos));
@@ -128,6 +173,7 @@ export function composting({ world: w = world, skills: s = skills, blockAt = (bo
                 try { await click(); } catch (error) { problem = error.message; break; }
                 await until(bot, () => (levelNow()?.level ?? 0) === 0, CLICK_MS);
                 await s.pickupNearbyItems(bot);
+                await climbOut(bot, pos, stood);
                 continue;
             }
             if (now.level === 7) {
@@ -150,6 +196,7 @@ export function composting({ world: w = world, skills: s = skills, blockAt = (bo
             } else if (++misses >= MISSES) { problem = `the composter didn't take the ${item}`; break; }
         }
 
+        await getClear(bot, pos, stood);
         const meal = countOf(bot, 'bone_meal') - mealBefore;
         const level = levelNow()?.level;
         const parts = [`Put ${put} ${item} in the composter at ${where(pos)}`];

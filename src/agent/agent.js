@@ -26,6 +26,7 @@ import { installGoodNeighbor } from './neighbor/install.js';
 import { installSmelting } from './smelting/install.js';
 import { installExplore } from './explore/install.js';
 import { installFarming } from './farming/install.js';
+import { installStuckRecovery } from './recovery/install.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -123,6 +124,9 @@ export class Agent {
         installExplore(this);
         // Farming (off unless settings.farming is true): adds the field commands.
         installFarming(this);
+        // Stuck recovery (off unless settings.stuck_recovery is true): a walk that is stuck or shut in
+        // tries the next thing: looks round, backs out, digs plain rock by hand, and then says so.
+        installStuckRecovery(this);
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');

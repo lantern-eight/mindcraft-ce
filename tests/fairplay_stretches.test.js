@@ -8,7 +8,7 @@ import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
 import { walkerBot } from './helpers/walker_bot.js';
 import { createPerception } from '../src/agent/fairplay/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
-import { installFairLegs } from '../src/agent/fairplay/fair_legs.js';
+import { installFairLegs, fairLegsOf } from '../src/agent/fairplay/fair_legs.js';
 import { walkInStretches, stretchEndsOf, STRETCH, STRETCH_FROM } from '../src/agent/fairplay/stretches.js';
 
 function stoodBot({ legs = true } = {}) {
@@ -135,4 +135,78 @@ test('between stretches the travel guide is asked again, and a way it follows to
     assert.equal(walked, 1);
     assert.deepEqual(calls, [STRETCH + 1], 'asked once, after the first stretch, not before it');
     assert.deepEqual(stretchEndsOf(bot).map(({ why }) => why).at(-1), 'near');
+});
+
+// A bot crossing land where a cave lies on the straight line to the goal: the cells from x 100 to 200, within 8
+// blocks of that line, are underground. Its legs say so, and note what they are told to go round. Its walk goes
+// a few blocks at a time, as a walk does, so the stretch walker sees the bot on the way: straight toward the
+// goal, or `aside` blocks off the line when a test has it go round.
+function caveOnTheWay() {
+    const bot = stoodBot();
+    const legs = fairLegsOf(bot);
+    const shunned = [], backs = [];
+    legs.underground = () => { const p = bot.entity.position; return p.x >= 100 && p.x <= 200 && Math.abs(p.z) < 8 ? 'stone' : null; };
+    legs.shun = (x, y, z) => { shunned.push([Math.round(x), Math.round(z)]); };
+    let stopped = false;
+    bot.pathfinder.setGoal = goal => { if (goal === null) stopped = true; };
+    const state = { aside: 0 };
+    const pause = () => new Promise(resolve => setTimeout(resolve, 3));
+    const walk = async (b, goal) => {
+        stopped = false;
+        const from = b.entity.position;
+        if (typeof goal.y === 'number') {     // the walk back to a spot
+            backs.push([goal.x, goal.z]);
+            b.entity.position = from.offset(goal.x - from.x, 0, goal.z - from.z);
+            return;
+        }
+        const range = Math.sqrt(goal.rangeSq), end = goal.x - range;
+        for (let x = from.x; x < end; x += 4) {
+            if (stopped) throw new Error('The goal was changed before it could be completed!');
+            b.entity.position = b.entity.position.offset(Math.min(4, end - x), 0, state.aside - b.entity.position.z);
+            await pause();
+        }
+    };
+    return { bot, walk, shunned, backs, state };
+}
+const WATCHED = { watchMs: 1, underMs: 20 };
+
+test('a walk across country that finds itself underground goes back out to the daylight and round', async () => {
+    const { bot, walk, shunned, backs, state } = caveOnTheWay();
+    const said = [];
+    const log = (b, text) => { said.push(text); if (/underground/.test(text)) state.aside = 20; }; // it goes round from here on
+    const walked = await walkInStretches(bot, new pf.goals.GoalNear(400, 64, 0, 2), log, { walk, ...WATCHED });
+    assert.equal(backs.length, 1, 'it went back once');
+    const [backX] = backs[0];
+    assert.ok(backX < 100 && backX >= 100 - 48, `to a spot in the open, out of the cave: x ${backX}`);
+    assert.ok(shunned.length === 2 && shunned.every(([x]) => x >= 96 && x <= 140), `and has its legs go round where it turned and where it went under: ${JSON.stringify(shunned)}`);
+    assert.ok(shunned[0][0] - backX >= 16, 'the spot is well back from where it turned');
+    assert.ok(shunned[1][0] - backX >= 10, 'and clear of where it went under');
+    assert.ok(said.some(text => /underground/.test(text)), 'it says why it turned');
+    assert.ok(400 - bot.entity.position.x <= STRETCH_FROM, 'then it stretches on to near the goal');
+    assert.ok(walked >= 4);
+    const whys = stretchEndsOf(bot).map(({ why }) => why);
+    assert.deepEqual(whys.slice(-2), ['wentBack', 'near']);
+});
+
+test('a stretch that runs on underground is stopped there, not walked to its end', async () => {
+    const { bot, walk, backs, state } = caveOnTheWay();
+    const log = (b, text) => { if (/underground/.test(text)) state.aside = 20; };
+    let deepest = 0;
+    const watched = async (b, goal) => {
+        const going = walk(b, goal);
+        const timer = setInterval(() => { if (b.entity.position.z === 0) deepest = Math.max(deepest, b.entity.position.x); }, 1);
+        try { await going; } finally { clearInterval(timer); }
+    };
+    await walkInStretches(bot, new pf.goals.GoalNear(400, 64, 0, 2), log, { walk: watched, watchMs: 1, underMs: 6 });
+    assert.equal(backs.length, 1);
+    // The second stretch would end at x 128, far into the cave: it was stopped a few steps in.
+    assert.ok(deepest >= 100 && deepest < 128, `it got to x ${deepest} on the line`);
+});
+
+test('it goes back from one place twice, and then the walk is planned from where it is', async () => {
+    const { bot, walk, backs } = caveOnTheWay();    // and never goes round: each stretch leads into the cave again
+    await walkInStretches(bot, new pf.goals.GoalNear(400, 64, 0, 2), undefined, { walk, ...WATCHED });
+    assert.equal(backs.length, 2);
+    assert.ok(fairLegsOf(bot).underground(), 'the third time it stays');
+    assert.equal(stretchEndsOf(bot).at(-1).why, 'underground');
 });

@@ -7,7 +7,7 @@
 // branch's libraries. The two contenders that use Mindcraft-CE's map need the map
 // program as on Java (MC_TEST_CARTOGRAPHY) and Mindcraft-CE's client (tests/helpers/cartography_client.js).
 //
-// The world is made from seed 8091 (level-seed), with a view distance of 10, cheats on and peaceful: Bedrock
+// The world is made from the routes' seed (level-seed), with a view distance of 10, cheats on and peaceful: Bedrock
 // makes nearly the same land from it as Java does, so the routes are Java's (routing_meter.js). Each trip
 // starts on a fresh copy of it, as each Java trip does: the server is replaced by a new one between trips. A
 // Bedrock server makes its land as players come near, so unlike on Java the land is made as the bot goes.
@@ -28,7 +28,7 @@ import { bedrockTestServer, bedrockTestSettings, delay, watchConnection } from '
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { startCartography } from '../helpers/cartography_service.js';
 import { cartographyClient } from '../helpers/cartography_client.js';
-import { CONTENDERS, BOT_NAMES, SEED, ROUTES, deadlineFor, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk, summarize } from './routing_meter.js';
+import { CONTENDERS, BOT_NAMES, seedFor, routesFor, deadlineFor, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk, summarize } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const contender = option('contender', null);
@@ -42,9 +42,11 @@ const KITS = { none: [], dirt: [['dirt', 32]] };
 if (!KITS[KIT]) throw new Error(`--kit= one of ${Object.keys(KITS).join(', ')}`);
 const NIGHT = process.argv.includes('--night');
 const wanted = option('routes', null)?.split(',');
-const routes = ROUTES.filter(route => (!wanted || wanted.includes(route.name)) && (!route.editions || route.editions.includes('bedrock')));
+const routes = routesFor(wanted, 'bedrock');
 const out = path.resolve(option('out', `server_data/bedrock-routing-h2h-${contender}-${Date.now()}.json`));
 
+// One world for the run: the routes' seed.
+const SEED = seedFor(routes);
 const server = await bedrockTestServer({ world: { levelType: 'DEFAULT', seed: SEED, viewDistance: 10 } });
 if (!server.hasConsole) throw new Error('The trips are set up from the server console: set BEDROCK_TEST_CONSOLE');
 const cmd = server.command;

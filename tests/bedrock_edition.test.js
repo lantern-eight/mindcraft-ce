@@ -297,8 +297,88 @@ test('a survival player on Bedrock reaches half a block farther to a block than 
     assert.deepEqual(bedrockEdition.survivalReach(), { blocks: 5, entities: 3 });
 });
 
-test('a Bedrock server sends no light, so there is none to read', () => {
-    assert.equal(bedrockEdition.lightAt(), null);
+test('Bedrock daylight is worked out from the blocks over a cell, as the game does on the player\'s device', { skip: needsBedrockLibraries }, () => {
+    // A Bedrock server sends no light. With none to read, a bot in a tall cavern, its roof out of sight, could
+    // not tell it was underground: it took the land it hadn't seen for open ground, and tunnelled sideways
+    // through rock instead of digging its way up.
+    const registry = bedrockRegistry();
+    const columns = flatColumns(registry);
+    const put = (name, x, y, z) => columns.get(`${x >> 4},${z >> 4}`).setBlockStateId(new Vec3(x & 15, y, z & 15), registry.blocksByName[name].defaultState);
+    // A shaft walled with stone, open at the top: the light comes down it and from nowhere else.
+    const shaft = (x, z, top) => {
+        for (let y = -60; y <= top; y++) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put('stone', x + dx, y, z + dz);
+    };
+    shaft(5, 5, -50);
+    put('glass', 5, -50, 5);
+    shaft(9, 5, -50);
+    put('oak_leaves', 9, -50, 5);
+    put('oak_leaves', 9, -52, 5);
+    shaft(13, 5, -50);
+    for (const y of [-60, -59, -58]) put('water', 13, y, 5);
+    put('ice', 13, -57, 5);
+    shaft(5, 12, -50);
+    put('stone', 5, -50, 12);
+    put('stone', -20, -50, 20);
+    // A wide roof, seventeen blocks from its middle to its rim, on a wall along its west side.
+    for (let x = -31; x <= 3; x++) for (let z = -30; z <= 4; z++) put('stone', x, -40, z);
+    for (let y = -60; y < -40; y++) for (let z = -30; z <= 4; z++) put('stone', -31, y, z);
+    const bot = bedrockBot(registry, columns, [0.5, -60, 0.5]);
+    const sky = (x, y, z) => bedrockEdition.lightAt(bot, new Vec3(x, y, z));
+
+    assert.deepEqual(sky(10, -60, 10), { block: null, sky: 15 }, 'under the open sky; no lamp light to read');
+    assert.equal(sky(5, -49, 12).sky, 15, 'over a roof');
+    assert.equal(sky(5, -50, 12).sky, 0, 'in the stone');
+    assert.equal(sky(5, -60, 12).sky, 0, 'in a shaft with a stone lid, however far under');
+    assert.equal(sky(5, -60, 5).sky, 15, 'glass takes none');
+    assert.equal(sky(9, -51, 5).sky, 14, 'leaves take 1');
+    assert.equal(sky(9, -60, 5).sky, 13, 'and each block more takes its own; the open air between takes none');
+    assert.equal(sky(13, -57, 5).sky, 12, 'ice takes 3');
+    assert.equal(sky(13, -60, 5).sky, 9, 'and water 1 a block');
+    assert.equal(sky(100, -60, 100), null, 'no chunk there');
+
+    // The light spreads sideways, a block dimmer each step, as it does in the game: under one block, or a
+    // few blocks in under a roof, it is nearly day; deep under a wide roof it is dark.
+    assert.equal(sky(-20, -51, 20).sky, 14, 'under one block, lit from the side; in a chunk west of the first');
+    assert.equal(sky(-20, -60, 20).sky, 14);
+    assert.equal(sky(4, -50, 0).sky, 15, 'beside the roof');
+    assert.equal(sky(3, -50, 0).sky, 14, 'one block in under it');
+    assert.equal(sky(0, -50, 0).sky, 11, 'four in');
+    assert.equal(sky(0, -60, 0).sky, 11, 'and at the floor the same: the open rim is lit all the way down');
+    assert.equal(sky(-14, -50, -13).sky, 0, 'seventeen in from every open side');
+    assert.equal(sky(-30, -50, -13).sky, 0, 'by the wall, which lets none in');
+    assert.equal(sky(-14, -40, -13).sky, 0, 'in the roof');
+    assert.equal(sky(-14, -39, -13).sky, 15, 'on it');
+
+    // What is worked out is kept, and worked out again when a block that takes light changes near enough, or
+    // a chunk comes again.
+    put('stone', 20, -40, 20);
+    assert.equal(sky(20, -41, 20).sky, 15, 'kept until the bot hears of the change');
+    bot.emit('blockUpdate', null, { position: new Vec3(20, -40, 20) });
+    assert.equal(sky(20, -41, 20).sky, 14, 'a block set over it');
+    assert.equal(sky(20, -40, 20).sky, 0);
+    put('stone', 15, -45, 20);
+    bot.emit('blockUpdate', null, { position: new Vec3(15, -45, 20) });
+    assert.equal(sky(15, -46, 20).sky, 14, 'a block set in the next chunk, whose light reaches into this one');
+    put('stone', 22, -40, 22);
+    assert.equal(sky(22, -40, 22).sky, 15);
+    bot.emit('chunkColumnLoad', new Vec3(16, 0, 16));
+    assert.equal(sky(22, -40, 22).sky, 0, 'the chunk sent again');
+    // A change that takes the same light as what was there changes nothing.
+    put('stone', 24, -40, 24);
+    const air = registry.blocksByName.air.defaultState;
+    bot.emit('blockUpdate', { position: new Vec3(24, -40, 24), stateId: air }, { position: new Vec3(24, -40, 24), stateId: air });
+    assert.equal(sky(24, -40, 24).sky, 15, 'told of a change from air to air: kept');
+
+    // A bot that says nothing of changes is answered from the blocks each time.
+    const quiet = { registry, game: bot.game, world: bot.world };
+    put('stone', 28, -40, 28);
+    assert.equal(bedrockEdition.lightAt(quiet, new Vec3(28, -40, 28)).sky, 0);
+    put('air', 28, -40, 28);
+    assert.equal(bedrockEdition.lightAt(quiet, new Vec3(28, -40, 28)).sky, 15);
+
+    // Only the overworld has a sky.
+    bot.game.dimension = 'the_nether';
+    assert.equal(sky(10, -30, 10).sky, 0);
 });
 
 test('still water on Bedrock is water at liquid_depth 0, by either of its names', () => {

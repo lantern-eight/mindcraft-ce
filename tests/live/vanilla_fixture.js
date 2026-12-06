@@ -18,7 +18,8 @@ export async function waitFor(check,timeout=30000,detail=()=> '') {
     }
 }
 // Fork hook: `properties` overrides server.properties lines, e.g. normal terrain and a seed for the timing bench.
-export async function vanillaFixture(port=55918,{properties={}}={}) {
+// Fork hook: `heap` is the most memory the server may take, for a server that makes a lot of land at once.
+export async function vanillaFixture(port=55918,{properties={},heap='1G'}={}) {
     await pruneLeftoverServers();pruneTestWorlds();await assertPortFree(port);
     const dir=path.resolve(`server_data/agent-verification-${Date.now()}`);
     const jar=path.resolve(process.env.MC_TEST_SERVER_JAR||'server_data/local-test/server.jar');
@@ -28,7 +29,7 @@ export async function vanillaFixture(port=55918,{properties={}}={}) {
     const lines=Object.fromEntries(defaults.trim().split('\n').map(line=>line.split('=')).map(([key,...value])=>[key,value.join('=')]));
     writeFileSync(path.join(dir,'server.properties'),Object.entries({...lines,...properties}).map(([key,value])=>`${key}=${value}`).join('\n')+'\n');
     const server=spawn(process.env.MC_TEST_JAVA||'/usr/lib/jvm/java-25-openjdk-amd64/bin/java',
-        ['-Djava.net.preferIPv4Stack=true',...jarCacheArgs(),'-Xms256M','-Xmx1G','-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});
+        ['-Djava.net.preferIPv4Stack=true',...jarCacheArgs(),'-Xms256M',`-Xmx${heap}`,'-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});
     releaseOnExit(server,dir);
     let log='';server.stdout.on('data',data=>{log+=data;});server.stderr.on('data',data=>{log+=data;});
     await waitFor(()=>log.includes('Done ('),90000,()=>log.slice(-1800));

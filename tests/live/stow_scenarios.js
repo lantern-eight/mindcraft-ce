@@ -252,7 +252,13 @@ try {
         await settled();
         const had = carried('iron_ingot');
         const result = await run('Alice', '!bringItem', ['Alice', 'iron_ingot', 5], 120);
-        assert.equal(result.status, 'ok', result.text);
+        // Where the two stand and where anything thrown lies, as Alice sees it, when the hand-over went wrong.
+        const scene = () => {
+            const at = p => [p.x, p.y, p.z].map(n => Number(n.toFixed(2)));
+            const lying = Object.values(alice.entities).filter(e => e.name === 'item').map(e => ({ at: at(e.position), from: Number(e.position.distanceTo(alice.entity.position).toFixed(2)) }));
+            return JSON.stringify({ bot: at(bot.entity.position), alice: at(alice.entity.position), lying });
+        };
+        assert.equal(result.status, 'ok', `${result.text} ${result.status === 'ok' ? '' : scene()}`);
         assert.match(result.text, /Gave 5 iron_ingot to Alice\.$/, result.text);
         await waitFor(() => alice.inventory.items().some(item => item.name === 'iron_ingot'), 5000, () => 'Alice never got the iron');
         await delay(500);

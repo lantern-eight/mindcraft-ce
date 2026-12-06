@@ -51,6 +51,7 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
@@ -105,18 +106,31 @@ try {
         let lowest = bot.entity.position.y;
         const watch = setInterval(() => { lowest = Math.min(lowest, bot.entity.position.y); }, 100);
         const started = Date.now();
+        // What the walk planned, for a failure to tell: each route the pathfinder settled on, and each time it began again.
+        const story = [];
+        const tell = line => { if (story.length < 120) story.push(`${((Date.now() - started) / 1000).toFixed(1)} ${line}`); };
+        const cell = node => `${Math.floor(node.x)},${Math.floor(node.y)},${Math.floor(node.z)}`;
+        const onPath = r => tell(`${r.status} cost ${r.cost.toFixed(1)} in ${Math.round(r.time)} ms, ${r.path.length} steps${r.path.length ? ` ${cell(r.path[0])} to ${cell(r.path[r.path.length - 1])}` : ''}, at ${cell(bot.entity.position)}, goal ${bot.pathfinder.goal ? `${bot.pathfinder.goal.x},${bot.pathfinder.goal.z}` : 'none'}, dead ends ${JSON.stringify(fairLegsOf(bot)?.deadEnds() ?? [])}`);
+        const onReset = why => tell(`reset ${why}`);
+        bot.on('path_update', onPath); bot.on('path_reset', onReset);
         const result = await agent.actions.runAction('test:walk', () => skills.goToPosition(bot, GOAL[0], GOAL[1], GOAL[2], 1), { timeout: Math.ceil(limitSeconds / 60) + 1 });
+        bot.off('path_update', onPath); bot.off('path_reset', onReset);
         clearInterval(watch);
         const seconds = Math.round((Date.now() - started) / 100) / 10;
         const at = bot.entity.position;
         const arrived = Math.hypot(at.x - (GOAL[0] + 0.5), at.z - (GOAL[2] + 0.5)) <= 2;
-        return { arrived, seconds, lost: Math.round(lost * 10) / 10, fell: Math.round((START[1] - lowest) * 10) / 10, said: result.text?.trim().slice(0, 200), limitSeconds };
+        return { arrived, seconds, lost: Math.round(lost * 10) / 10, fell: Math.round((START[1] - lowest) * 10) / 10, said: result.text?.trim().slice(0, 600), limitSeconds, story };
     }
-    const unhurt = (walk, what) => {
-        assert.ok(walk.arrived, `it didn't get there: ${walk.said}`);
-        assert.ok(walk.seconds <= walk.limitSeconds, `it took ${walk.seconds} s`);
-        assert.equal(walk.lost, 0, `${what} hurt it: ${walk.lost} health lost`);
-        assert.ok(walk.fell < 1, `it fell ${walk.fell} blocks`);
+    const unhurt = ({ story, ...walk }, what) => {
+        try {
+            assert.ok(walk.arrived, `it didn't get there: ${walk.said}`);
+            assert.ok(walk.seconds <= walk.limitSeconds, `it took ${walk.seconds} s: ${walk.said}`);
+            assert.equal(walk.lost, 0, `${what} hurt it: ${walk.lost} health lost: ${walk.said}`);
+            assert.ok(walk.fell < 1, `it fell ${walk.fell} blocks: ${walk.said}`);
+        } catch (error) {
+            console.log(`the walk's routes:\n  ${story.join('\n  ')}`);
+            throw error;
+        }
         return walk;
     };
 
