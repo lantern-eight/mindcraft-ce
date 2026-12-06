@@ -357,10 +357,11 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
          * @param {object} [options]
          * @param {(text: string) => void} [options.say] - told what the model should hear: a blocked way, a detour
          * @returns {Promise<{followed: boolean, reached?: 'end'|'part', hops?: number, reason?: string,
-         *   noDigging?: boolean}>} `followed` is false when nothing was walked. `noDigging` is true when a way
-         *   was found blocked by someone's block: the rest of the trip, ordinary travel included, should dig
-         *   nothing, or it would tunnel round their wall into what they built. Rejects only when the trip was
-         *   interrupted.
+         *   noDigging?: boolean, rejoins?: object[], pushes?: object[]}>} `followed` is false when nothing was
+         *   walked. `noDigging` is true when a way was found blocked by someone's block: the rest of the trip,
+         *   ordinary travel included, should dig nothing, or it would tunnel round their wall into what they
+         *   built. `rejoins` and `pushes` are there when the trail was left or blocked: what was tried to get
+         *   back on it, for a trip's record. Rejects only when the trip was interrupted.
          */
         async follow(target, { say = () => {} } = {}) {
             if (busy) return NOT_FOLLOWED('busy');
@@ -401,6 +402,15 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
             // that leads on were in reach, and which were tried with what outcome.
             const rejoins = [];
             const rounded = p => [Math.round(p.x), Math.round(p.y), Math.round(p.z)];
+            // And each path tried past a blocked part of the way: from where, to which spot further along, how
+            // long a path it was allowed, and how it went.
+            const pushes = [];
+            const pushPast = async (to, thinkMs, atMost) => {
+                const from = rounded(legs.position()), started = now();
+                const ok = await legs.pushThrough(to, thinkMs, atMost);
+                if (pushes.length < 20) pushes.push({ from, to: rounded(to), atMost: Math.round(atMost), ok, ms: now() - started });
+                return ok;
+            };
             const rejoin = async () => {
                 const ends = endsFor(goal).filter(end => end.arrives);
                 if (!ends.length) return false;
@@ -451,7 +461,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     rejoined++;
                     hops++;
                 }
-                const told = rejoins.length ? { rejoins } : {};
+                const told = { ...(rejoins.length ? { rejoins } : {}), ...(pushes.length ? { pushes } : {}) };
                 if (!hops) return { ...result, noDigging, ...told };
                 return { ...result, followed: true, reached: arrived() ? 'end' : result.reached ?? 'part', hops, noDigging, ...told };
             } finally { busy = false; }
@@ -525,7 +535,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     let pushed = false;
                     for (const index of noDigging ? [] : new Set([ahead, at + 1])) {
                         if (index <= at) continue;
-                        if (await legs.pushThrough(points[index], thinkFor(points, at, index), pushLimit(index))) { at = index; hops++; pushed = true; break; }
+                        if (await pushPast(points[index], thinkFor(points, at, index), pushLimit(index))) { at = index; hops++; pushed = true; break; }
                         if (legs.interrupted()) throw new Error('Travel interrupted');
                     }
                     // Then a way to the trail further on. A staircase dug up out of a cave that broke into a pond at
@@ -540,7 +550,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                         const index = Math.min(at + step, points.length - 1);
                         if (index <= at || tried.has(index)) continue;
                         tried.add(index);
-                        if (await legs.pushThrough(points[index], REJOIN_MS, pushLimit(index))) {
+                        if (await pushPast(points[index], REJOIN_MS, pushLimit(index))) {
                             say('Got round the blocked part and back on the way further along.');
                             at = index; hops++; pushed = true; break;
                         }
