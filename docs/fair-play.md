@@ -316,6 +316,8 @@ assume I can walk there, and look when I get to it."
   a band with one price, not a line at the last block before the water, so what the bot remembers counts as
   much as what it sees. A route goes down somewhere dry where it can. A bot already in the water lets in no
   more than it swims in, and pays nothing extra.
+  These prices are weighed against digging somewhere else, so they grow with the price a walk puts on a dig:
+  a walk that would rather not dig counts every dig ten times over, and digging near water ten times over too.
   Collecting blocks keeps the pathfinder's rule as it is.
 - **Water that breaks in is plugged.** A lake the bot never saw is open ground to it, and a route can dig
   into one. When water runs into a cell the bot dug a moment ago on its walk (a block gone within its reach

@@ -1527,9 +1527,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.y > node.y && believed(move.x, move.y - 1, move.z)?.unseen) move.cost += UNSEEN_CLIMB_PRICE;
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             if (move.toBreak?.length) {
-                move.cost += Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
+                // What water near a dig costs is weighed against digging somewhere else instead, so it grows with
+                // the price these movements put on a dig, as the dig itself does.
+                const digs = movements.digCost ?? 1;
+                move.cost += digs * Math.max(...move.toBreak.map(block => waterOverhead(movements, block)));
                 move.cost += wetDigPrice(movements, node, move, flood);
-                move.cost += waterBeside(movements, node, move);
+                move.cost += digs * waterBeside(movements, node, move);
                 for (const block of move.toBreak) if (movements.getBlock(block, 0, 1, 0).canFall) move.cost += FALLING_PRICE;
             }
             if (lavaNear(move.x, move.y, move.z)) move.cost += LAVA_NEAR_PRICE;

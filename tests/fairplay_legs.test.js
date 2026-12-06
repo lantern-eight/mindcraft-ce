@@ -3031,6 +3031,35 @@ test('a swimmer under water is offered no step up onto a block placed beside it;
     assert.ok(stepsUpPlaced(shallow.bot, shallow.legs, { x: 14, y: G + 1, z: 0 }).length > 0, 'some from water it wades in');
 });
 
+test('what water near a dig costs on top grows with the price the movements put on a dig', () => {
+    // A walk that would rather not dig prices every dig ten times over. The way round water is more digging, so
+    // what a dig near water costs on top is ten times as much there too: at a fixed price it weighed a tenth as
+    // much against the way round, and a bot digging up under a pond dug up again a block from the hole it had
+    // just plugged, hole after hole.
+    const G = 1;
+    const onTop = digCost => {
+        const prices = pond => {
+            const { bot, lookAround, legs } = setup(w => {
+                w.fill('stone', [10, G, -4], [20, G + 5, 4]);
+                w.fill(pond, [11, G + 1, -3], [17, G + 5, 3]);
+            }, { position: [20.5, G + 6, 0.5] });
+            lookAround();
+            legs.planning = true;
+            try {
+                const m = new pf.Movements(bot);
+                m.digCost = digCost;
+                const step = { x: 18, y: G + 5, z: 1, cost: 2, toBreak: [new Vec3(18, G + 5, 1)], toPlace: [] };
+                legs.priceSteps(m, { x: 18, y: G + 6, z: 0 }, [step]);
+                return step.cost;
+            } finally { legs.planning = false; }
+        };
+        return prices('water') - prices('stone');
+    };
+    const plain = onTop(1), careful = onTop(10);
+    assert.ok(plain >= 15, `beside the water a dig costs more: ${plain}`);
+    assert.equal(careful, 10 * plain, `and ten times that where a dig costs ten times as much: ${careful} against ${plain}`);
+});
+
 test('digging a block near water the bot knows of costs more, out of the water', () => {
     // A pond in a stone basin, full to the brim, its wall three blocks thick, and the bot on the wall. A step that
     // digs into the wall near the water may let the pond out onto the bot. A bot that had climbed out of a frozen

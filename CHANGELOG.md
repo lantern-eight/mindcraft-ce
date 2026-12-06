@@ -90,6 +90,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   hidden by its own edge, so the step onto it was refused as ground the bot had not looked at, and the route
   dug its way on instead, through the block the ladder hung on: about one climb in seven. A step now counts as
   next to the bot only once its eyes are over the ground it lands on.
+- A bot that digs up into a pond from below goes round it after the first hole or two, whichever way the walk
+  prices its digs. A walk that would rather not dig counts every dig ten times over, and what digging near
+  known water costs on top was a fixed sum, a tenth as heavy there: the bot plugged the hole, dug up again a
+  block over, and opened the pond fourteen to twenty times without getting up. Such walks were the usual ones
+  under a pond on Bedrock.
 - The bot finds its way back to a place it walked to, by the way it walked, however that walk ended. The trail
   drops a crumb every four blocks, so a walk can end most of that past its last crumb, and a place counted as
   on the trail only within three blocks of a crumb: now and then the bot knew no way back to where it had just
