@@ -88,6 +88,41 @@ test('a bot that dropped into the composter fetching the bone meal jumps back ou
     assert.deepEqual(keys, { jump: false, forward: false }, 'and has let go of the keys');
 });
 
+test('a hop that does not get the bot out of the composter is tried again', async () => {
+    // On a slow machine a hop can come to nothing. The bot must not go on standing in the composter: no walk
+    // the pathfinder plans leads out of it.
+    const { bot, bag, compost } = scene({ seeds: 1, level: 8, pickUp: async bot => { bot.entity.position = new Vec3(1.5, 0.125, 0.5); } });
+    const keys = {};
+    let hops = 0;
+    bot.entity.onGround = true;
+    bot.setControlState = (name, on) => {
+        const both = keys.jump && keys.forward;
+        keys[name] = on;
+        if (!both && keys.jump && keys.forward && ++hops >= 2) setTimeout(() => { bot.entity.position = new Vec3(-0.5, 0, 0.5); }, 20);
+    };
+    const result = await compost(bot, 'wheat_seeds', 1, { behind: { asked: true } });
+    assert.equal(bag.bone_meal, 1, result.text);
+    assert.equal(hops, 2, 'the second hop was made');
+    assert.notEqual(Math.floor(bot.entity.position.x), 1, 'it is out of the composter\'s cell');
+    assert.deepEqual(keys, { jump: false, forward: false }, 'and has let go of the keys');
+});
+
+test('a bot left standing on the composter when the composting is done steps off it', async () => {
+    // The top of a composter is a rim round a hole, and the pathfinder takes it for a whole block: a walk
+    // begun there can cross the hole and drop the bot in. The composting ends with the bot back on the ground.
+    const { bot, bag, compost } = scene({ seeds: 1, level: 8, pickUp: async bot => { bot.entity.position = new Vec3(1.1, 1, 0.5); } });
+    const keys = {};
+    bot.entity.onGround = true;
+    bot.setControlState = (name, on) => {
+        keys[name] = on;
+        if (keys.forward) setTimeout(() => { bot.entity.position = new Vec3(0.5, 0, 0.5); }, 20);
+    };
+    const result = await compost(bot, 'wheat_seeds', 1, { behind: { asked: true } });
+    assert.equal(bag.bone_meal, 1, result.text);
+    assert.deepEqual([Math.floor(bot.entity.position.x), bot.entity.position.y], [0, 0], 'it is on the ground beside the composter');
+    assert.equal(keys.forward, false, 'and has let go of the keys');
+});
+
 test('the composter is used only when a player asks, only for what it takes, and only with one in sight', async () => {
     let { bot, bag, state, compost } = scene();
     const unasked = await compost(bot, 'wheat_seeds', 5, { behind: { asked: false } });

@@ -161,6 +161,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot that made bone meal at a composter no longer ends up standing inside it. The bone meal pops out over
   the composter, and fetching it could take the bot up onto the composter, which is hollow: it dropped in, and
   no walk led out, so whatever it was asked next (`!boneMealField`, say) failed with every walk stopped
+  by the composter's wall. It now jumps back out, as a player does, hops again when a hop comes to nothing,
+  and ends the composting on the ground beside the composter, not on its rim, where the next walk could
+  drop it back in.
 - A bot climbs vines. The physics library keeps a list of game versions for each thing that changed between
   them, and climbing by pressing jump stopped at 26.2: on 26.3 a bot rose on a ladder or a vine only while it
   walked into a block. A ladder's own plate is one, so ladders worked. Vines have none: a route up the vines
@@ -169,7 +172,6 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   every list now and this fork pins it, which also brings 26.3's rules for when a fluid counts, shallow lava
   and sprinting on past a glancing collision. On Bedrock the fix is in the pinned physics branch, where the
   climb by jumping holds for the edition. A live scene climbs vines up a trunk on both editions.
-  by the composter's wall. It now jumps back out, as a player does.
 - A walk down a long tunnel the bot has seen only part of no longer turns back to dig through a wall when
   its route takes more than a moment to work out. Two things closed the unseen part of the tunnel to a search
   that ran on while the bot was already walking. The pathfinder moves the last step of the route so far to
