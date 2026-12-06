@@ -660,8 +660,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // Open air seen (or seen before), or open ground taken this way: not water, not a cell merely never seen.
         if (!airTypes.has(next.type) || (next.unseen && !next.beyond) || next.inferred) return null;
         // The chain begins at the edge of sight. Open space the bot remembers from farther off than it sees is not
-        // space it sees run on, and what lies behind that stays what it was taken for.
-        if (!next.beyond && Math.hypot(nx + 0.5 - eye.x, ny + 0.5 - eye.y, nz + 0.5 - eye.z) > sightRange) return null;
+        // space it sees run on, and what lies behind that stays what it was taken for. Sight is from where the bot
+        // is now, a step on from where the list was begun perhaps: a cell in reach of either spot is one it sees.
+        const now = bot.entity?.position;
+        const outOfSight = from => Math.hypot(nx + 0.5 - from.x, ny + 0.5 - from.y, nz + 0.5 - from.z) > sightRange;
+        if (!next.beyond && outOfSight(eye) && (!now || outOfSight({ x: now.x, y: now.y + 1.62, z: now.z }))) return null;
         const depth = (next.beyond ?? 0) + 1;
         if (depth > BEYOND_DEPTH) return null;
         return Object.assign(emptyCell(x, y, z, true), { beyond: depth });

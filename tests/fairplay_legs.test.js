@@ -477,6 +477,29 @@ test('a tunnel taken to go on past the edge of sight still does a few steps late
     }
 });
 
+test('a tunnel seen to the edge of sight goes on past it, though the bot has stepped on since its list was begun', () => {
+    // The bot sees from where it stands now, and its list of believed cells keeps the spot it stood at when the
+    // list was begun. Half a block on, with the list still standing, the last open cell in view is one that was
+    // just out of view from that spot: the tunnel is seen to run on to the edge of sight all the same.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-12, 1, -6], [70, 8, 6]);
+        w.fill('air', [0, 1, 0], [60, 2, 0]);
+    }, { position: [8.05, 1, 0.5] });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'the bot is underground'); // begins the list, from 8.05
+    bot.moveTo(8.6, 1, 0.5); // on within the same cell, with no time passed and no new look
+    const last = legs.believed(32, 1, 0);
+    assert.ok(last.boundingBox === 'empty' && !last.unseen, 'the last open cell in view from where the bot is now');
+    for (const x of [33, 34, 40]) {
+        const cell = legs.believed(x, 1, 0);
+        assert.ok(cell.boundingBox === 'empty' && cell.unseen, `past it, the tunnel goes on (${x}: ${cell.name}${cell.inferred ? '~' : ''})`);
+    }
+    // So a way down the tunnel walks it, digging nothing.
+    const route = planRoute(bot, new pf.Movements(bot), near(40, 1, 0));
+    assert.equal(route.status, 'success');
+    assert.equal(route.path.reduce((n, step) => n + step.toBreak.length, 0), 0, 'nothing dug');
+});
+
 test('open space the bot only remembers, farther off than it sees, does not open the rock taken to be behind it', () => {
     // A long wall of stone, and three places to stand. From the first, the open cell at the wall's foot is just in
     // view and the wall behind it just out of it. From the second, along the wall, the wall's near end is in view
