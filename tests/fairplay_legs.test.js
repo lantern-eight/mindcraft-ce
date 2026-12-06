@@ -429,6 +429,25 @@ test('underground, a cell never seen is taken for rock; on the surface, for open
     assert.ok(land.legs.believed(40, 1, 40).unseen, 'far land, never seen: open ground');
 });
 
+test('rock taken for rock only because the bot is underground is open ground again once it is not', () => {
+    // The closed cave room again. Behind the wall the bot sees, the rock is taken to go on a few blocks, and that
+    // stays. Farther in, a cell is rock only because the bot is underground, and no face it saw says so: with the
+    // roof gone and the bot under the open sky, that cell is the open ground any unseen land is.
+    const { world, legs, lookAround, now } = setup(w => {
+        w.fill('stone', [-12, 1, -12], [30, 8, 12]);
+        w.fill('air', [-3, 1, -3], [3, 3, 3]);
+    });
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'the bot is underground');
+    for (const x of [7, 16, 20]) assert.equal(legs.believed(x, 2, 0).boundingBox, 'block', `underground, rock at ${x}`);
+    world.fill('air', [-3, 4, -3], [3, 8, 3]);
+    now.advance(1000);
+    lookAround();
+    assert.equal(legs.underground(), null, 'with the roof gone it is not underground');
+    assert.equal(legs.believed(7, 2, 0).boundingBox, 'block', 'behind the wall it sees: still rock');
+    for (const x of [16, 20]) assert.ok(legs.believed(x, 2, 0).unseen, `far in, never seen: open ground again (${x})`);
+});
+
 test('underground, a tunnel the bot sees run on to the edge of its sight goes on past it, in rock', () => {
     // A straight tunnel in a mass of stone, longer than the bot can see. Taken for rock where the bot's sight gave
     // out, the far half of a tunnel was solid, and a route to its end went back the way the bot came and dug

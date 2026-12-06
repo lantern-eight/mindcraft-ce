@@ -592,7 +592,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // One step toward the eye, along the way it is farthest off: the chain closes in on the eye every step.
         const [nx, ny, nz] = ax >= ay && ax >= az ? [x + Math.sign(dx), y, z] : ay >= az ? [x, y + Math.sign(dy), z] : [x, y, z + Math.sign(dz)];
         const next = believed(nx, ny, nz);
-        if (next.unseen || !isEarth(next)) return null;
+        // Not from rock that is rock only while the bot is underground (deepRock, caveRock): no face says so, and
+        // what is noted here outlasts the bot's coming up.
+        if (next.unseen || next.deep || !isEarth(next)) return null;
         const depth = (next.shadow ?? 0) + 1;
         if (depth > SHADOW_DEPTH) return null;
         noteShadow(x, y, z, next, depth);
@@ -835,7 +837,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 : openBeyond(x, y, z)
                 ?? ((walls = walledIn(x, y, z)) ? earthCell(x, y, z, walls)
                 : shadowNoted(x, y, z) ?? shadowOf(x, y, z)
-                ?? ((walls = deepRock() ?? caveRock(x, y, z)) ? earthCell(x, y, z, walls)
+                ?? ((walls = deepRock() ?? caveRock(x, y, z)) ? Object.assign(earthCell(x, y, z, walls), { deep: true })
                 : emptyCell(x, y, z, true)));
         }
         if (listed) view.cache.set(number, block);
