@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import minecraftData from 'minecraft-data';
 import blockFactory from 'prismarine-block';
 import Vec3 from 'vec3';
-import { collectBlocks, isPlantBase, plantBases } from '../src/agent/library/mining.js';
+import { collectBlocks, isPlantBase, plantBases, stalkFrom } from '../src/agent/library/mining.js';
+import { setDropLook } from '../src/agent/library/drop_look.js';
 
 const VERSION = '1.21.6';
 const registry = minecraftData(VERSION);
@@ -75,3 +76,41 @@ test('with only bottom blocks about, nothing is broken and the bot is told they 
     assert.equal(result.status, 'blocked');
     assert.match(result.text, /only the bottom block of each plant/);
 });
+
+test('a stalk comes down from the block cut: that block and the stalk above it', () => {
+    const place = world({ [new Vec3(1, 0, 0)]: 'sugar_cane', [new Vec3(1, 1, 0)]: 'sugar_cane', [new Vec3(1, 2, 0)]: 'sugar_cane',
+        [new Vec3(3, 0, 0)]: 'stone', [new Vec3(3, 1, 0)]: 'stone' });
+    assert.equal(stalkFrom(place.at(new Vec3(1, 1, 0)), place.at), 2);
+    assert.equal(stalkFrom(place.at(new Vec3(1, 2, 0)), place.at), 1);
+    assert.equal(stalkFrom(place.at(new Vec3(3, 0, 0)), place.at), 1, 'other blocks don\'t come down');
+});
+
+// Cane three high, cut at its second block: two pieces fall. `came` of them reach the bag by themselves, and
+// the rest lie where a look round finds them.
+async function cutCane(came) {
+    const place = world({ [new Vec3(1, -1, 0)]: 'dirt', [new Vec3(1, 0, 0)]: 'sugar_cane',
+        [new Vec3(1, 1, 0)]: 'sugar_cane', [new Vec3(1, 2, 0)]: 'sugar_cane' });
+    const bot = botIn(place, []);
+    const bag = [];
+    bot.inventory = { items: () => bag, emptySlotCount: () => 10 };
+    const dig = bot.dig;
+    bot.dig = target => { if (came) bag.push({ name: 'sugar_cane', count: came }); return dig(target); };
+    const asked = [];
+    let pickups = 0;
+    setDropLook(bot, async (b, cell, how) => { asked.push([cell.toString(), how]); if (came < 2) bag.push({ name: 'sugar_cane', count: 2 - came }); return true; });
+    const result = await collectBlocks(bot, 'sugar_cane', 1, { find: predicate => place.found().filter(predicate), pickup: async () => { pickups++; } });
+    return { asked, pickups, result };
+}
+
+test('when fewer pieces of a cut stalk come than fell, gathering looks round for the rest and picks up again', async () => {
+    const { asked, pickups } = await cutCane(1);
+    assert.deepEqual(asked, [[new Vec3(1, 1, 0).toString(), { scattered: true }]], 'one look, for pieces that fell from higher up');
+    assert.equal(pickups, 2, 'a pickup, and one more after the look');
+});
+
+test('a cut stalk whose pieces all came is not looked for', async () => {
+    const { asked, pickups } = await cutCane(2);
+    assert.deepEqual(asked, []);
+    assert.equal(pickups, 1);
+});
+

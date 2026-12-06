@@ -9,12 +9,14 @@
 //
 // A player whose block broke and gave nothing looks where the block was, and if the item is still not to be
 // seen, steps over to the hole. So does the bot: it never knows where the drop is, only where the block was.
+// The pieces of a tall plant that came down fall from higher and land to any side, so for those it looks all
+// round, every way afresh.
 // Seeing all around, it already sees every drop in sight, and nothing is done.
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { cancellable } from '../action_context.js';
 import * as world from '../library/world.js';
-import { looksOf } from './look_around.js';
+import { lookAround, looksOf } from './look_around.js';
 
 const HOLD_MS = 300;       // a look is held this long, so perception sees what it faces
 const NEAR_CELL = 2;       // blocks: an item in view this near where the block was is its drop, or near enough
@@ -50,13 +52,16 @@ export class GoalBesideCell extends pf.goals.Goal {
  * @param {object} bot
  * @param {{x:number,y:number,z:number}} cell - where the block was
  * @param {object} [options]
+ * @param {boolean} [options.scattered] - the drops fell from higher up and may lie to any side: a look all
+ *   round instead
  * @param {(bot: object, cell: object) => boolean} [options.seesItemNear] - is an item in view near the cell
  * @param {number} [options.holdMs]
  * @param {(bot: object) => object} [options.walkingMoves] - the pathfinder movements for the walk over
  * @returns {Promise<boolean>}
  */
-export async function lookForMissingDrop(bot, cell, { seesItemNear = itemInViewNear, holdMs = HOLD_MS, walkingMoves = walkingOnly } = {}) {
+export async function lookForMissingDrop(bot, cell, { scattered = false, seesItemNear = itemInViewNear, holdMs = HOLD_MS, walkingMoves = walkingOnly } = {}) {
     if (!looksOf(bot)?.getScreen() || !bot.entity?.position || !cell) return false;
+    if (scattered) return (await lookAround(bot, { since: Date.now(), holdMs })) > 0;
     const floor = { x: Math.floor(cell.x) + 0.5, y: Math.floor(cell.y) + 0.15, z: Math.floor(cell.z) + 0.5 };
     const lookAtFloor = async () => {
         await bot.lookAt(new Vec3(floor.x, floor.y, floor.z), true);

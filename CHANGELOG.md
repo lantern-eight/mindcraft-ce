@@ -270,6 +270,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   pathfinder took the step aside off the route, the bot being right over the step after it, and the bot dug
   where it stood: on the way down to a deep cave it came through the cave's roof and fell to its death (a
   fix to the pathfinder library, offered to it).
+- With fair play on and a narrowed view, a bot cutting sugar cane, bamboo or cactus picks up every piece.
+  Cutting a stalk brings down what is above the cut, and those pieces fall from higher and land to any side,
+  or in the water the cane grows by: out of view, one was left lying now and then. When fewer pieces reach
+  the bag than fell, the bot now looks all round and picks up again.
 - The mob reflex gets away from hits it can't see the cause of once, not over and over. Two such hits within
   four seconds send the bot twelve blocks off, and for as long as they were that fresh each round of the
   reflex sent it off again: a bot hit twice by arrows with nothing in view to put them down to ran three

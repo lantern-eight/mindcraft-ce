@@ -124,3 +124,17 @@ test('with no way of looking installed, gathering is as before: one pickup a blo
     await collectBlocks(bot, 'stone', 2, options);
     assert.equal(pickups(), 2);
 });
+
+test('looking for scattered pieces, the bot looks every way afresh, and not at all seeing all around', async () => {
+    const { bot } = seeker();
+    const turned = [];
+    bot.look = async (yaw, pitch) => { turned.push(yaw); bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+    assert.equal(await lookForMissingDrop(bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), true);
+    assert.ok(turned.length >= 3, `it turned right round (${turned.length} looks)`);
+    turned.length = 0;
+    assert.equal(await lookForMissingDrop(bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), true, 'again, though it has just looked every way');
+    assert.ok(turned.length >= 3, 'every way afresh: a piece may have landed since');
+    const wide = seeker({ narrow: false });
+    assert.equal(await lookForMissingDrop(wide.bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), false);
+});
+
