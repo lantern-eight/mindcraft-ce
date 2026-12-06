@@ -29,7 +29,11 @@
 //
 // Built again with tools in the bag, it checks tool care: with a pickaxe enchanted with Silk Touch and a plain
 // iron one, the walk out digs with the iron one; with only an iron pickaxe down to its last five uses, the
-// walk leaves it be and stuck recovery digs out by hand.
+// walk leaves it be and stuck recovery digs out by hand. And it checks a trip that says how it may get there: told
+// to go on foot only, the bot shut in with a pickaxe digs nothing and says it was told not to dig.
+//
+// The pickup scene, built again with a hill of steps on it, checks a trip to a place by x and z alone: it ends on
+// top of the hill, at whatever height that is, without placing a block.
 //
 // The stuck scene is a tunnel through stone with deep snow across it: a block's height of snow layers, which the
 // pathfinder takes for something to walk through and a body can't. With fair play off nothing knows better, so
@@ -335,6 +339,51 @@ try {
         assert.ok(walk.said.some(line => /digging rock by hand/.test(line)), `it dug by hand: ${JSON.stringify(walk.said)}`);
         assert.equal(held('iron_pickaxe')?.durabilityUsed, before, 'the worn pickaxe was not used');
         return walk;
+    });
+
+    // Trips that say how the bot may get there (src/agent/trips/).
+    const { tripBy, goToColumn } = await import('../../src/agent/trips/commands.js');
+
+    await step('a trip on foot only, shut in by stone with a pickaxe in the bag, digs nothing and says why it stopped', async () => {
+        await shutInScene({ built: false });
+        await cmd(`give ${NAME} iron_pickaxe`);
+        await delay(1200);
+        bot.output = '';
+        const started = Date.now();
+        const outcome = await withDeadline(() => tripBy(bot, 'walk', () => skills.goToPosition(bot, OUT.x, OUT.y, OUT.z, 1))
+            .then(arrived => { if (!arrived) throw new Error('not reached'); }), 60000);
+        const said = bot.output.trim().split('\n');
+        assert.equal(outcome, 'error: not reached', `the trip ended with ${outcome}; it said ${JSON.stringify(said)}`);
+        assert.ok(said.some(line => /told not to dig/.test(line)), `it said it was told not to dig: ${JSON.stringify(said)}`);
+        assert.deepEqual(shutInChanged({ built: false }).stone, [], 'no stone was dug');
+        assert.equal(held('iron_pickaxe')?.durabilityUsed ?? 0, 0, 'the pickaxe was not used');
+        return { outcome, said, seconds: Number(((Date.now() - started) / 1000).toFixed(1)) };
+    });
+
+    // A hill on the pickup scene's floor: steps up one block at a time to a top three blocks high, x PX+6 to PX+8.
+    const TOP = { x: PX + 7, z: PZ, y: Y + 3 };
+    await step('a trip to a column by x and z alone ends on top of the hill there, on foot, placing nothing', async () => {
+        await pickupScene({ pit: false });
+        await stage.keepLoaded(PX - 4, PZ - 4, PX + 8, PZ + 4);
+        await cmd(`setblock ${LIP.x} ${LIP.y} ${LIP.z} air`);
+        await cmd(`fill ${PX + 4} ${Y} ${PZ - 4} ${PX + 4} ${Y} ${PZ + 4} stone`);
+        await cmd(`fill ${PX + 5} ${Y} ${PZ - 4} ${PX + 5} ${Y + 1} ${PZ + 4} stone`);
+        await cmd(`fill ${PX + 6} ${Y} ${PZ - 4} ${PX + 8} ${Y + 2} ${PZ + 4} stone`);
+        await cmd(`fill ${PX + 4} ${Y + 3} ${PZ - 4} ${PX + 8} ${Y + 6} ${PZ + 4} air`);
+        await stage.letGo();
+        await delay(800);
+        bot.output = '';
+        const started = Date.now();
+        const outcome = await withDeadline(() => tripBy(bot, 'walk', () => goToColumn(bot, TOP.x, TOP.z, { way: 'walk' }))
+            .then(arrived => { if (!arrived) throw new Error('not reached'); }), 60000);
+        const said = bot.output.trim().split('\n');
+        const at = bot.entity.position;
+        assert.equal(outcome, 'arrived', `the trip ended with ${outcome}; it said ${JSON.stringify(said)}`);
+        assert.ok(Math.hypot(at.x - (TOP.x + 0.5), at.z - (TOP.z + 0.5)) <= 2, `it stopped by the column: ${at}`);
+        assert.equal(Math.floor(at.y), TOP.y, `it stands on top of the hill: ${at}`);
+        assert.ok(said.some(line => new RegExp(`on the ground at height ${TOP.y}`).test(line)), `it said where it ended: ${JSON.stringify(said)}`);
+        assert.equal(count('dirt'), 16, 'it placed no blocks');
+        return { said, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), at: [at.x, at.y, at.z].map(n => Number(n.toFixed(2))) };
     });
 
     // The stuck scene, beside the shut-in one: a tunnel east through stone, with deep snow across it.

@@ -360,6 +360,11 @@
         "default": true,
         "description": "Tool care: a walk that digs its way uses a plain tool before an enchanted one, while the plain one is no more than twice as slow, and never a tool's last few uses, so a route goes round what only a worn tool could dig. Works with fair play on or off. See docs/tool-care.md."
     },
+    "trips": {
+        "type": "boolean",
+        "default": true,
+        "description": "Trips: adds !goToXZ (a place on the map by x and z alone, ending on the ground there) and !goToXYZ, which both say how the trip may get there: on foot only, digging but placing nothing, building but digging nothing, or any. Every walk of the trip plans that way. Works with fair play on or off. See docs/trips.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,

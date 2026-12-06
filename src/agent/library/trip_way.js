@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: CC0-1.0
+// How the trip in flight may get where it is going: on foot alone, or digging its way, or building it, or any.
+//
+// A player sent across a village keeps to the streets and digs through nobody's wall; one sent to a spot
+// across a ravine bridges it; one sent through a hill tunnels. The model says which when it sends the bot
+// (src/agent/trips/), and every walk the trip makes plans by it: goToGoal shapes its movements here, the legs
+// of a long walk are themselves goToGoal walks, and stuck recovery asks before it digs by hand.
+//
+// The way lives here rather than in skills.js on purpose: skills.js is handed to generated code, so a setter
+// there would let that code change what a trip was told it may do.
+
+/** What each way lets a trip do. */
+export const WAYS = Object.freeze({
+    any: Object.freeze({ dig: true, build: true }),
+    walk: Object.freeze({ dig: false, build: false }),
+    dig: Object.freeze({ dig: true, build: false }),
+    build: Object.freeze({ dig: false, build: true }),
+});
+
+const ways = new WeakMap(); // bot -> a key of WAYS, for the trip in flight
+
+/**
+ * Sets how the bot's trip in flight may get there, or puts back the default (any) with null.
+ * @param {object} bot
+ * @param {string|null} way - a key of WAYS
+ */
+export function setTripWay(bot, way) {
+    if (way && way !== 'any' && WAYS[way]) ways.set(bot, way);
+    else ways.delete(bot);
+}
+
+/** How the bot's trip in flight may get there: a key of WAYS, `any` when nothing was said. */
+export const tripWayOf = bot => ways.get(bot) ?? 'any';
+/** Whether the trip in flight may dig its way. */
+export const mayDig = bot => WAYS[tripWayOf(bot)].dig;
+/** Whether the trip in flight may place blocks to get on: bridges, towers, steps. */
+export const mayBuild = bot => WAYS[tripWayOf(bot)].build;
+
+/**
+ * Shapes the pathfinder movements a walk is about to plan with to the way of the trip in flight. A trip that
+ * may do anything is left as it is.
+ * @param {object} bot
+ * @param {...object} movements
+ */
+export function shapeForTrip(bot, ...movements) {
+    const way = WAYS[tripWayOf(bot)];
+    for (const moves of movements) {
+        if (!way.dig) moves.canDig = false;
+        if (!way.build) {
+            moves.scafoldingBlocks = [];
+            moves.allow1by1towers = false;
+        }
+    }
+}

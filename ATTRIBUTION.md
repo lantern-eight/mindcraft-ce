@@ -125,6 +125,10 @@ No code was copied for these. They are credited because the work builds on them.
 - **Sparing good tools on a walk's digs** (a plain tool before an enchanted one, never a tool's last uses) comes
   from the same fork's movement rules (`movement_rules.js`). Idea only, no code: the choice in
   `src/agent/toolcare/` is this fork's own.
+- **A trip that says how it may get there** (on foot only, digging, building, or any) **and a goal by x and z
+  alone** come from [`Void0312Aurora/mindcraft`](https://github.com/Void0312Aurora/mindcraft) (branch
+  `mct/mvp-environment`), whose runtime has walk policies and area goals. Idea only, no code:
+  `src/agent/trips/` and `src/agent/library/trip_way.js` are this fork's own.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
   heard lines in `src/agent/fairplay/perception.js`, through a player's screen.
@@ -299,15 +303,16 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/explore/` (all files)
 - `src/agent/recovery/` (all files)
 - `src/agent/toolcare/` (all files)
+- `src/agent/trips/` (all files)
 - `src/agent/corridor/` (all files)
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/dig_down_way.js`, `src/agent/library/smelt_way.js`, `src/agent/library/stairs_down.js`,
   `src/agent/library/path_verdicts.js`, `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`,
   `src/agent/library/fetch_way.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/store_way.js`,
-  `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`,
+  `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`,
   `src/agent/action_hold.js`, `src/models/prompt_cache.js`
-- `tests/fairplay_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/corridor_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
+- `tests/fairplay_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/trips_*.test.js`, `tests/corridor_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/bag_room.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,

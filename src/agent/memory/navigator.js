@@ -18,6 +18,7 @@
 // set of "legs" it is handed, so its tests need no game. `pathfinderLegs` is the real pair of legs.
 import pf from 'mineflayer-pathfinder';
 import { cancellable } from '../action_context.js';
+import { shapeForTrip } from '../library/trip_way.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const NOT_FOLLOWED = reason => ({ followed: false, reason });
@@ -612,6 +613,8 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000 } = {}) {
         }
         movements.placeCost = 2;
         movements.digCost = 10;
+        // A trip told to only walk, or only dig, or only build (library/trip_way.js) gets past it that way.
+        shapeForTrip(bot, movements);
         return movements;
     };
     const near = (point, within = 1) => new pf.goals.GoalNear(point.x, point.y, point.z, within);

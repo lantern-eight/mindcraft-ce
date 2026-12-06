@@ -30,6 +30,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   while the plain one is no more than twice as slow, and never a tool's last few uses, so a Silk Touch pickaxe
   isn't spent on the stone in the way and a nearly broken one doesn't break halfway through a tunnel. See
   `docs/tool-care.md`.
+- **Trips** (`trips`, on by default): `!goToXZ` goes to a place on the map by x and z alone and ends on the ground
+  there, whatever its height; it and `!goToXYZ` say how the trip may get there: on foot only, digging but placing
+  nothing, building but digging nothing, or any. Every walk of the trip plans that way, and with stuck recovery a
+  trip told not to dig doesn't dig its way out by hand. See `docs/trips.md`.
 
 ### Changed
 

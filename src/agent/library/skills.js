@@ -2,6 +2,7 @@ import * as mc from "../../utils/mcdata.js";
 import * as world from "./world.js";
 import { collectBlocks } from './mining.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
+import { shapeForTrip } from './trip_way.js';
 import { walkWith, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
@@ -1242,6 +1243,8 @@ export async function goToGoal(bot, goal) {
         movements.exclusionAreasBreak?.push(block => (walkStopsAt(bot, block) ? wastedDigPrice(bot, block) : 0));
     }
     keepToWay(knownWay, nonDestructiveMovements, destructiveMovements);
+    // Fork hook (docs/core-hooks.md, 42): a trip told to only walk, or only dig, or only build, plans that way.
+    shapeForTrip(bot, nonDestructiveMovements, destructiveMovements);
 
     let final_movements = destructiveMovements;
 

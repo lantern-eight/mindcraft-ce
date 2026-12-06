@@ -12,7 +12,7 @@ const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
 const named = (name, message = name) => Object.assign(new Error(message), { name });
 
 // A bot that stands at x 0 and notes what is asked of it. Its pathfinder's own goto (the walk back) arrives at once.
-function standIn() {
+function standIn({ mayDig } = {}) {
     const bot = new EventEmitter();
     Object.assign(bot, {
         entity: { position: new Vec3(0, 64, 0), yaw: 0, onGround: true },
@@ -26,7 +26,7 @@ function standIn() {
     });
     const handDig = createHandDig();
     const clock = { t: 1_000_000 };
-    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1 });
+    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}) });
     const log = (b, text) => bot.output.push(text);
     return { bot, handDig, ladder, log, clock };
 }
@@ -84,6 +84,25 @@ test('shut in where digging finds no way either, the walk ends saying so, and th
     const again = script(bot, shutIn(bot));
     await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
     assert.equal(again.calls, 1, 'the dig was tried here already');
+});
+
+test('on a trip told not to dig, a walk shut in says so at once and digs nothing by hand', async () => {
+    const { bot, ladder, handDig, log } = standIn({ mayDig: () => false });
+    let allowedOnTheWay = false;
+    const watch = async goal => { allowedOnTheWay ||= handDig.allowed(bot); return shutIn(bot)(goal); };
+    const walk = script(bot, watch);
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /shut in at 0, 64, 0.*told not to dig/);
+    assert.equal(walk.calls, 1);
+    assert.equal(allowedOnTheWay, false);
+    assert.doesNotMatch(bot.output.join('\n'), /digging rock by hand/);
+});
+
+test('on a trip told not to dig, a stuck walk looks round and backs out, and then says so', async () => {
+    const { bot, ladder, handDig, log } = standIn({ mayDig: () => false });
+    const walk = script(bot, sticksAt(bot, 20));
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /stuck at .*told not to dig/);
+    assert.equal(walk.calls, 3, 'as it was, after looking round, after backing out');
+    assert.equal(handDig.allowed(bot), false);
 });
 
 test('a later walk shut in where the one before was digging digs again, and only then says so', async () => {

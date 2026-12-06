@@ -14,7 +14,7 @@ play**: the bot may only know and do what a human survival player could.
   the `world_memory` setting), `src/agent/storage/` (chest sorting, behind the `chest_sorting` setting), `src/agent/smelting/` (smelting,
   behind the `smelting` setting), `src/agent/reflexes/` (the threat reflexes, behind the `threat_reflexes` setting), `src/agent/neighbor/`
   (good-neighbor rules, behind the `good_neighbor` setting), `src/agent/explore/` (exploring, behind the `explore` setting), `src/agent/farming/`
-  (tending fields, behind the `farming` setting), `src/agent/recovery/` (stuck recovery, behind the `stuck_recovery` setting), `src/agent/toolcare/` (the tools a walk digs with, behind the `tool_care` setting) and
+  (tending fields, behind the `farming` setting), `src/agent/recovery/` (stuck recovery, behind the `stuck_recovery` setting), `src/agent/toolcare/` (the tools a walk digs with, behind the `tool_care` setting), `src/agent/trips/` (trips that say how they may get there, behind the `trips` setting) and
   `src/agent/corridor/` (long walks planned on a tile map, behind the `corridors` setting). `src/agent/edition/`, the edition seam, answers what depends on the edition of the game (how
   block states are numbered, how a chunk section lists its blocks, sounds, operator rights, what a block
   entity holds, how a stack is moved); those modules ask it instead of reading game data shapes or packets
@@ -28,7 +28,7 @@ play**: the bot may only know and do what a human survival player could.
   before changing anything under `src/agent/fairplay/`. `docs/world-memory.md` does the same for
   `src/agent/memory/`, `docs/chest-sorting.md` for `src/agent/storage/`, `docs/smelting.md` for `src/agent/smelting/`, `docs/threat-reflexes.md` for
   `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, `docs/farming.md` for
-  `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, and `docs/corridors.md` for `src/agent/corridor/`.
+  `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, `docs/trips.md` for `src/agent/trips/`, and `docs/corridors.md` for `src/agent/corridor/`.
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` records what its
   library pins changed.
@@ -270,7 +270,7 @@ declined.
 - **Tests first.** Use Node (see `.nvmrc`), then `npm test`.
 - Fair-play tests are `tests/fairplay_*.test.js`, world-memory tests are `tests/memory_*.test.js`,
   chest-sorting tests are `tests/storage_*.test.js`, smelting tests are `tests/smelting_*.test.js`, threat-reflex tests are `tests/reflexes_*.test.js`,
-  good-neighbor tests are `tests/neighbor_*.test.js`, farming tests are `tests/farming_*.test.js`, stuck-recovery tests are `tests/recovery_*.test.js`, tool-care tests are `tests/toolcare_*.test.js` and corridor tests are `tests/corridor_*.test.js` (the runner globs `tests/*.test.js`); helpers go in `tests/helpers/`.
+  good-neighbor tests are `tests/neighbor_*.test.js`, farming tests are `tests/farming_*.test.js`, stuck-recovery tests are `tests/recovery_*.test.js`, tool-care tests are `tests/toolcare_*.test.js`, trip tests are `tests/trips_*.test.js` and corridor tests are `tests/corridor_*.test.js` (the runner globs `tests/*.test.js`); helpers go in `tests/helpers/`.
 - Live scenarios in `tests/live/` start their own throwaway server and make no model calls, so they are free
   to run. They need Java 25 and a 26.3 server jar: set `MC_TEST_JAVA` and `MC_TEST_SERVER_JAR`.
 - `tests/live/fairplay_perception_bench.js` times perception and is run only when making a release (see

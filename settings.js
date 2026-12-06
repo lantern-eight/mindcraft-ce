@@ -182,6 +182,11 @@ const settings = {
     // tool could dig. Works with fair play on or off; false lets the pathfinder pick the fastest tool, as
     // Mindcraft-CE does. See docs/tool-care.md.
     "tool_care": true,
+    // Trips: adds !goToXZ (a place on the map by x and z alone, ending on the ground there) and !goToXYZ, which
+    // both say how the trip may get there: on foot only, digging but placing nothing, building but digging
+    // nothing, or any. Every walk of the trip plans that way. Works with fair play on or off; false leaves the
+    // commands out. See docs/trips.md.
+    "trips": true,
     // Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
