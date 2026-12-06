@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: CC0-1.0
+// The stage a live scene script runs on, for either edition of the game: a throwaway server with a fresh flat
+// world, its console, and the few things the two editions do differently when a scene is built from that
+// console. A script written on it is one set of scenes, run on Java Edition or on Bedrock Edition:
+//   node tests/live/<script>.js [--edition=java|bedrock]
+// MC_TEST_EDITION names the edition when the flag is left out (tests/live/fleet.js sets it), Java if neither
+// does. On Bedrock a script runs on the `bedrock` branch's libraries, and tests/live/bedrock_fixture.js says how
+// its server is found.
+//
+// Both editions make the same flat world: grass on two blocks of dirt on bedrock, the grass's top at one height
+// everywhere. A scene is written in the world's own coordinates on that ground, and built with console lines
+// both editions read the same way (`fill`, `setblock`, `tp`, `give`, `clear`); what they read differently goes
+// through the stage (`block` for a block with states, `keepLoaded`, `clearEntities`, `summonStill`, `giveEffect`,
+// `freezeDay`, `dropDiamond` and the rest).
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { delay, waitFor } from './vanilla_fixture.js';
+
+export { delay, waitFor };
+
+const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+
+/** The edition this run is for: `--edition=`, else MC_TEST_EDITION, else Java. */
+export const EDITION = (option('edition') ?? process.env.MC_TEST_EDITION ?? 'java').toLowerCase();
+if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes java or bedrock, not "${EDITION}"`);
+
+/**
+ * Starts the script's server and says how to join it.
+ * @param {object} [options]
+ * @param {number} [options.port] - the port a Java server listens on; a Bedrock one picks its own
+ * @returns {Promise<object>} the stage: `edition`; `settings`, to lay over the repo's own before a bot is made;
+ *   `cmd(line)`, which types a line into the server's console and gives the server a moment; `join(bot)`;
+ *   `dropIn(bot, x, y, z)`;
+ *   `block(name, states)`;
+ *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`,
+ *   `summonStill`, `summonArcher`, `blast`, `dropDiamond`, `fillsFit`, `sentNoCommand`, `stop`
+ */
+/** The height a player's feet are at on the flat world's grass, on either edition. */
+export const GROUND_Y = -60;
+
+export async function openStage({ port = 55950 } = {}) {
+    return EDITION === 'bedrock' ? bedrockStage() : javaStage(port);
+}
+
+/**
+ * Teleports a bot to a spot, facing east, and returns as soon as it is there, without the usual wait for the
+ * world round it to settle: for a scene that starts the bot where it is already losing health or air, as a
+ * player is from the moment gravel falls on them.
+ */
+async function dropIn(cmd, bot, x, y, z) {
+    const there = () => Math.hypot(bot.entity.position.x - x, bot.entity.position.y - y, bot.entity.position.z - z) < 1;
+    const landed = new Promise(resolve => {
+        const done = () => { bot.off('move', check); bot.off('forcedMove', check); clearTimeout(timer); resolve(); };
+        const check = () => { if (there()) done(); };
+        const timer = setTimeout(done, 3000);
+        bot.on('move', check); bot.on('forcedMove', check);
+    });
+    await cmd(`tp ${bot.username} ${x} ${y} ${z} -90 0`, 0);
+    await landed;
+    await delay(200); // the chunk round the bot, as the server sends it after a teleport
+}
+
+// A block with its states, as each edition's console reads it. Java writes `name[state=value,...]`. Bedrock names
+// some states its own way and counts some differently, so it has an entry here for each block the scenes set
+// with states; one that is missing throws, to be added.
+const javaBlock = (name, states = {}) => {
+    const list = Object.entries(states).map(([state, value]) => `${state}=${value}`).join(',');
+    return list ? `${name}[${list}]` : name;
+};
+const BEDROCK_FACING = { north: 2, south: 3, west: 4, east: 5 };
+const BEDROCK_BLOCKS = {
+    ladder: ({ facing }) => `ladder ["facing_direction"=${BEDROCK_FACING[facing]}]`,
+    // The sides a vine hangs on are one number there: south 1, west 2, north 4, east 8, added up.
+    vine: ({ south, west, north, east }) => `vine ["vine_direction_bits"=${(south ? 1 : 0) + (west ? 2 : 0) + (north ? 4 : 0) + (east ? 8 : 0)}]`,
+    oak_leaves: ({ persistent }) => `oak_leaves ["persistent_bit"=${persistent}]`,
+    sweet_berry_bush: ({ age }) => `sweet_berry_bush ["growth"=${age}]`,
+    campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
+    snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
+};
+const bedrockBlock = (name, states) => {
+    if (!states || !Object.keys(states).length) return name;
+    if (!BEDROCK_BLOCKS[name]) throw new Error(`stage.js has no Bedrock way to write ${name} with states yet`);
+    return BEDROCK_BLOCKS[name](states);
+};
+
+async function javaStage(port) {
+    const { vanillaFixture } = await import('./vanilla_fixture.js');
+    const { GAME_VERSION } = await import('../helpers/game_version.js');
+    const server = await vanillaFixture(port);
+    const cmd = server.command;
+    return {
+        edition: 'java',
+        settings: { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' },
+        cmd,
+        /** A block with states, written for this edition's console: `block('ladder', { facing: 'west' })`. */
+        block: javaBlock,
+        dropIn: (bot, x, y, z) => dropIn(cmd, bot, x, y, z),
+        /** Waits for a bot made with these settings to be in the world. */
+        async join(bot) {
+            await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('No spawn within 30 s'); })]);
+        },
+        /**
+         * Has the server keep a box of the world loaded with no player near, so the console can build there
+         * while the bot is somewhere it can't watch from. One box at a time: the next call lets the last go.
+         */
+        async keepLoaded(x0, z0, x1, z1) {
+            await cmd('forceload remove all');
+            await cmd(`forceload add ${x0} ${z0} ${x1} ${z1}`);
+            await delay(2000);
+        },
+        async letGo() { await cmd('forceload remove all'); },
+        /** Removes everything that isn't a player: dropped items, mobs. */
+        async clearEntities() { await cmd('kill @e[type=!player]'); },
+        async clearEffects(name) { await cmd(`effect clear ${name}`); },
+        /** Holds the world at noon. */
+        async freezeDay() { await cmd('gamerule advance_time false'); await cmd('time set noon'); },
+        /** Stops the world making mobs of its own. */
+        async noSpawning() { await cmd('gamerule spawn_mobs false'); },
+        /**
+         * Summons a mob that stays where it is put. With `wits` it still looks about and can turn on a player;
+         * without, it does nothing at all.
+         */
+        async summonStill(kind, x, y, z, { wits = false } = {}) {
+            const how = wits ? '{PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0.0}]}' : '{NoAI:1b,PersistenceRequired:1b}';
+            await cmd(`summon ${kind} ${x} ${y} ${z} ${how}`);
+        },
+        /** Gives a player an effect, without its particles. */
+        async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect give ${name} ${effect} ${seconds} ${level} true`); },
+        /** Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. */
+        async summonArcher(x, y, z) {
+            await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
+        },
+        /** Sets off a creeper's blast at a spot, a second on. It breaks no blocks. */
+        async blast(x, y, z) { await cmd(`summon creeper ${x} ${y} ${z} {Fuse:1s,ignited:1b,ExplosionRadius:0b,NoAI:1b}`); },
+        /** Throws if the server refused a `fill` for being too big. */
+        fillsFit() { assert.doesNotMatch(server.log, /Too many blocks/, 'no fill was too big for the server'); },
+        /** Drops one diamond in a cell, lying still where it lands, the way a mined block's drop appears. */
+        async dropDiamond(x, y, z) {
+            await cmd(`summon item ${x + 0.5} ${y} ${z + 0.5} {Item:{id:"minecraft:diamond",count:1}}`);
+            await delay(1200);
+        },
+        /** Throws if the bot ran a command of its own: a fair player has none. */
+        sentNoCommand(bot) {
+            assert.doesNotMatch(server.log, new RegExp(`${bot.username} issued server command`), 'the server log shows no command issued by the bot');
+        },
+        stop: () => server.stop(),
+    };
+}
+
+async function bedrockStage() {
+    const { bedrockTestServer, bedrockTestSettings, freshStart } = await import('./bedrock_fixture.js');
+    const server = await bedrockTestServer();
+    if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
+    const cmd = (line, settleMs) => server.command(line, settleMs);
+    // What each bot sent the server, by packet name: a command of its own would be among them.
+    const sent = new Map();
+    let area = false;
+    const letGo = async () => { if (area) { area = false; await cmd(`tickingarea remove ${AREA}`); } };
+    return {
+        edition: 'bedrock',
+        settings: bedrockTestSettings(server),
+        cmd,
+        block: bedrockBlock,
+        dropIn: (bot, x, y, z) => dropIn(cmd, bot, x, y, z),
+        async join(bot) {
+            const names = new Set();
+            sent.set(bot, names);
+            const write = bot._client?.write?.bind(bot._client);
+            if (write) bot._client.write = (name, ...rest) => { names.add(name); return write(name, ...rest); };
+            await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('No spawn within 30 s'); })]);
+            // A player's own render distance, as short as a Bedrock server gives: a Java test server sends a
+            // chunk less each way, so a scene finds the edge of what the bot has been sent about as far off on
+            // both editions.
+            bot.setSettings({ viewDistance: VIEW_CHUNKS });
+            await delay(2500);
+            await freshStart(server, [bot]);
+            await cmd('gamerule domobspawning false');
+        },
+        async keepLoaded(x0, z0, x1, z1) {
+            await letGo();
+            await cmd(`tickingarea add ${x0} 0 ${z0} ${x1} 0 ${z1} ${AREA}`);
+            area = true;
+            await delay(3000);
+        },
+        letGo,
+        async clearEntities() { await cmd('kill @e[type=!player]'); },
+        async clearEffects(name) { await cmd(`effect ${name} clear`); },
+        async freezeDay() { await cmd('gamerule dodaylightcycle false'); await cmd('time set noon'); },
+        async noSpawning() { await cmd('gamerule domobspawning false'); },
+        // A Bedrock console can't take a mob's wits or its speed. It can slow every mob of the kind until none
+        // can take a step, which leaves them looking about, with or without `wits`.
+        async summonStill(kind, x, y, z) {
+            await cmd(`summon ${kind} ${x} ${y} ${z}`);
+            await cmd(`effect @e[type=${kind}] slowness 30000 255 true`);
+        },
+        async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
+        async summonArcher(x, y, z) {
+            await cmd(`summon skeleton ${x} ${y} ${z}`);
+            await cmd('effect @e[type=skeleton] fire_resistance 30000 0 true');
+        },
+        // A creeper's own blast, at its full strength: it hurts what is within a few blocks.
+        async blast(x, y, z) {
+            await cmd('gamerule mobgriefing false');
+            await cmd(`summon creeper ${x} ${y} ${z} 0 0 minecraft:start_exploding_forced`);
+        },
+        // A Bedrock console doesn't say what it refused; the scenes' fills are sized for both editions' limit.
+        fillsFit() {},
+        // A Bedrock console can't summon an item. It can drop what mining a block gives, which comes out with a
+        // hop: so the diamond is what an ore put in the ground under the cell gives, and the cell is penned in
+        // with barriers until it has landed.
+        async dropDiamond(x, y, z) {
+            const ore = `${x} ${GROUND_Y - 3} ${z}`;
+            await cmd(`fill ${x - 1} ${y} ${z - 1} ${x + 1} ${y + 1} ${z + 1} barrier keep`);
+            await cmd(`fill ${x} ${y} ${z} ${x} ${y + 1} ${z} air`);
+            await cmd(`setblock ${ore} diamond_ore`);
+            await cmd(`loot spawn ${x + 0.5} ${y} ${z + 0.5} mine ${ore} netherite_pickaxe`);
+            await delay(1500);
+            await cmd(`setblock ${ore} dirt`);
+            await cmd(`fill ${x - 1} ${y} ${z - 1} ${x + 1} ${y + 1} ${z + 1} air replace barrier`);
+            await delay(500);
+        },
+        sentNoCommand(bot) {
+            assert.ok(!sent.get(bot)?.has('command_request'), 'the bot sent the server no command');
+        },
+        async stop() {
+            try { await letGo(); } catch { /* the server may be gone already */ }
+            await server.stop();
+        },
+    };
+}
+
+// The name of the one box a Bedrock server is asked to keep loaded.
+const AREA = 'stage';
+// The render distance a Bedrock bot asks for, in chunks.
+const VIEW_CHUNKS = 5;

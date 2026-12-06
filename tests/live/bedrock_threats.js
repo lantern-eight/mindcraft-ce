@@ -82,10 +82,10 @@ try {
     // bot that missed it.
     const mobsReport = name => ({
         [name]: Object.values(bot.entities).filter(e => e.name === name).map(e => ({
-            at: e.position, off: Number(e.position.distanceTo(bot.entity.position).toFixed(1)),
+            at: e.position.clone(), off: Number(e.position.distanceTo(bot.entity.position).toFixed(1)),
             inView: world.getNearbyEntities(bot, 48).some(seen => seen.id === e.id && seen.lastSeenAt === undefined),
         })),
-        bot: bot.entity?.position, health: bot.health, yaw: Number(bot.entity?.yaw?.toFixed(2)),
+        bot: bot.entity?.position?.clone(), health: bot.health, yaw: Number(bot.entity?.yaw?.toFixed(2)),
         action: agent?.actions.currentActionLabel ?? null,
     });
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 2 });
@@ -104,7 +104,24 @@ try {
         // standing orders let it fight.
         await cmd(`clear ${NAME}`);
         await cmd(`effect ${NAME} instant_health 1 5`);
-        await tpTo([0, 1, 0], facing, 2500);
+        const middle = at(0, 1, 0).offset(0.5, 0, 0.5);
+        // Where the bot is from the move on, twice a second, with what it is doing: a bot that is not at the
+        // middle either never got there or left it, and this tells which, and what took it away.
+        const went = [];
+        const keys = () => Object.entries(bot.controlState ?? {}).filter(([, on]) => on).map(([key]) => key).join('+');
+        const watch = setInterval(() => {
+            const p = bot.entity?.position;
+            if (p && went.length < 60) went.push(`${p.x.toFixed(1)},${p.z.toFixed(1)} ${agent?.actions.currentActionLabel || 'idle'} ${keys()} ${bot.pathfinder?.goal?.constructor?.name ?? ''}`.trim());
+        }, 500);
+        try {
+            await tpTo([0, 1, 0], facing, 2500);
+            await waitFor(() => flat(bot.entity.position, middle) < 1.5, 20000, () => `the bot is not at the middle of the floor after the move there: it is at ${bot.entity.position}; `
+                + `since the move: ${went.join(' | ')}; reflexes: ${JSON.stringify(events.slice(-8).map(e => ({ event: e.event, mode: e.mode, reason: e.reason, key: e.key, from: e.from, ended: e.ended })))}; `
+                + `hits felt: ${JSON.stringify((reflexes?.mob.hits ?? []).map(hit => ({ ago: Math.round(Date.now() - hit.at), direction: hit.direction, explained: hit.explained })))}; `
+                + `skeletons: ${JSON.stringify(mobsReport('skeleton').skeleton)}`);
+        } finally {
+            clearInterval(watch);
+        }
         // Facing the way the scene asks again: the idle look-around may have turned the bot meanwhile, and
         // through a player's screen which way it faces decides what it sees.
         await faceExactly(bot, (180 - facing) * Math.PI / 180, 0);
@@ -112,6 +129,7 @@ try {
         reflexes?.creeper.picture.clear();
         reflexes?.zones.clear(); // as on Java: no danger remembered from the last scene bends this one's escape
         reflexes?.glance?.clear(); // nor a look back from the last one's back-off, which would turn the bot
+        reflexes?.mob.clear(); // nor a hit felt in the last one, which nothing in this one dealt
         lowestHealth = bot.health;
     }
     // Every zombie is summoned grown (minecraft:as_adult). A summon makes a baby now and then, and a baby runs
@@ -436,13 +454,24 @@ try {
         const onFelt = event => { if (event.event === 'felt') { felt.push(event.direction); atHit ??= mobsReport('zombie'); } };
         bot.on('threat_reflex', onFelt);
         const spot = at(0, 1, 4); // to the south
+        // Where the bot stood from the summon on, twice a second, with the keys it held and what it was doing: the
+        // scene is a bot standing still, and a failure says whether it was.
+        const stood = [];
+        const standing = setInterval(() => {
+            const p = bot.entity.position, keys = Object.entries(bot.controlState ?? {}).filter(([, held]) => held).map(([key]) => key);
+            stood.push(`${p.x.toFixed(1)},${p.z.toFixed(1)} ${keys.join('+') || 'no keys'} ${agent?.actions.currentActionLabel || 'idle'}`);
+        }, 500);
         await cmd(`summon zombie ${spot.x + 0.5} ${spot.y} ${spot.z + 0.5} 0 0 minecraft:as_adult`);
-        await waitFor(() => felt.length >= 1, 12000, () => `no hit felt: ${JSON.stringify(packets).slice(0, 600)} ${JSON.stringify(mobsReport('zombie'))}`);
-        await delay(600);
-        for (const [name, fn] of listeners) bot._client.off(name, fn);
-        bot.off('threat_reflex', onFelt);
-        reflexes.mob.mode.on = true; reflexes.fight.mode.on = true;
-        assert.ok(felt[0] && felt[0].z > 0.7, `felt from ${JSON.stringify(felt[0])}, summoned at ${spot}, at the hit ${JSON.stringify(atHit)}: ${JSON.stringify(packets).slice(0, 400)}`);
+        try {
+            await waitFor(() => felt.length >= 1, 12000, () => `no hit felt: ${JSON.stringify(packets).slice(0, 600)} ${JSON.stringify(mobsReport('zombie'))}; the bot stood at ${stood.join(' | ')}`);
+            await delay(600);
+        } finally {
+            clearInterval(standing);
+            for (const [name, fn] of listeners) bot._client.off(name, fn);
+            bot.off('threat_reflex', onFelt);
+            reflexes.mob.mode.on = true; reflexes.fight.mode.on = true;
+        }
+        assert.ok(felt[0] && felt[0].z > 0.7, `felt from ${JSON.stringify(felt[0])}, summoned at ${spot}, at the hit ${JSON.stringify(atHit)}: ${JSON.stringify(packets).slice(0, 400)}; the bot stood at ${stood.join(' | ')}`);
         return { felt: felt.map(d => d && { x: Number(d.x.toFixed(2)), z: Number(d.z.toFixed(2)) }) };
     });
 

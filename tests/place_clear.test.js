@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { placeClear, placeClearWith, bodyInCell, faceAtCrosshair } from '../src/agent/library/place_clear.js';
+import { placeClear, placeClearWith, bodyInCell, faceAtCrosshair, keyToward, reachesIn } from '../src/agent/library/place_clear.js';
 
 // A bot that jumps from y 1 (feet), tick by tick, rising a block and a quarter and coming down again, over and over.
 // Its placing is mineflayer's on Bedrock: it looks at the point it clicks and waits 120 ms, about three game ticks,
@@ -171,6 +171,54 @@ test('the face under the crosshair is the one meant only if the crosshair is on 
     assert.equal(faceAtCrosshair(bot, { position: new Vec3(3, 3, 5) }, new Vec3(0, 1, 0)), null, 'another block');
     hit = null;
     assert.equal(faceAtCrosshair(bot, { position: new Vec3(3, 4, 5) }, new Vec3(0, 1, 0)), null, 'nothing in reach');
+});
+
+// A bot standing at feet height 1, facing north (yaw 0: forward is -z, left is -x). Each game tick a key held
+// walks it a twentieth of a block that way, and `push` carries it east, as a stream would. `sent` has where the
+// feet were as each click went, and `keys` every key pressed or let go.
+function standingBot(x, { push = 0 } = {}) {
+    const bot = new EventEmitter();
+    bot.entity = { position: new Vec3(x, 1, 0.5), velocity: new Vec3(0, 0, 0), onGround: true, yaw: 0, pitch: 0 };
+    const sent = [], keys = [], down = new Set();
+    bot.setControlState = (key, on) => { keys.push([key, on]); if (on) down.add(key); else down.delete(key); };
+    bot.placeBlock = async (ref, face) => { sent.push(bot.entity.position.x); return ref.position.plus(face); };
+    const ways = { forward: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
+    const timer = setInterval(() => {
+        const p = bot.entity.position;
+        let dx = push, dz = 0;
+        for (const key of down) { dx += ways[key][0] * 0.05; dz += ways[key][1] * 0.05; }
+        bot.entity.position = new Vec3(p.x + dx, p.y, p.z + dz);
+        bot.emit('physicsTick');
+    }, 5);
+    return { bot, sent, keys, down, stop: () => clearInterval(timer) };
+}
+
+test('a block for the cell beside a standing bot whose side is in it waits for the bot to step back out', async () => {
+    // Off the middle of its cell, the bot's side is 0.08 into the cell to the east, where a block is to go on top
+    // of the one under that cell, for a step up. A server refuses it, and a route asked for it again and again.
+    const { bot, sent, keys, down, stop } = standingBot(0.78);
+    placeClearWith({ clickLagTicks: 3 })(bot);
+    await bot.placeBlock({ position: new Vec3(1, 0, 0) }, new Vec3(0, 1, 0)); // into the cell at x 1, y 1
+    stop();
+    assert.equal(sent.length, 1, 'one click went out');
+    assert.ok(sent[0] + 0.3 < 1, `clicked from x ${sent[0]}, with its side clear of the cell`);
+    assert.deepEqual(keys[0], ['left', true], 'facing north, it sidesteps west, toward the middle of its own cell');
+    assert.equal(down.size, 0, 'and lets the key go');
+    assert.ok(reachesIn(new Vec3(0.78, 1, 0.5), new Vec3(1, 1, 0)) && !reachesIn(new Vec3(0.6, 1, 0.5), new Vec3(1, 1, 0)));
+    assert.ok(!reachesIn(new Vec3(1.2, 1, 0.5), new Vec3(1, 1, 0)), 'in the cell\'s own column is the jump\'s business');
+    assert.equal(keyToward(Math.PI / 2, -1, 0), 'forward', 'facing west, west is forward');
+    assert.equal(keyToward(Math.PI, -1, 0), 'right', 'facing south, west is to the right');
+});
+
+test('a standing bot a stream holds in the cell beside is not waited for long: the placing goes ahead', async () => {
+    const { bot, sent, down, stop } = standingBot(0.78, { push: 0.05 });
+    placeClearWith({ clickLagTicks: 3 })(bot);
+    const started = Date.now();
+    await bot.placeBlock({ position: new Vec3(1, 0, 0) }, new Vec3(0, 1, 0));
+    stop();
+    assert.equal(sent.length, 1, 'the click went out, for the server to answer');
+    assert.ok(Date.now() - started < 4000);
+    assert.equal(down.size, 0, 'no key is left held');
 });
 
 test('a placing whose hand changed while it waited is given up, not clicked with what is in hand now', async () => {

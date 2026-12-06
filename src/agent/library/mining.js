@@ -52,6 +52,13 @@ export function plantBases(blocks) {
 export function isPlantBase(block, below) {
     return STALKS.has(block?.name) && below?.name !== block.name;
 }
+/** How many blocks of a stalk come down when `block` is cut: itself and the stalk above it. 1 for any other block. */
+export function stalkFrom(block, blockAt) {
+    if (!STALKS.has(block?.name) || !block.position) return 1;
+    let count = 1;
+    while (count < 16 && blockAt(block.position.offset(0, count, 0))?.name === block.name) count++;
+    return count;
+}
 
 export async function collectBlocks(bot, type, requested, {find, pickup, liquid, afterBreak, exclude = [], now = Date.now} = {}) {
     if (!Number.isSafeInteger(requested) || requested < 1) return toolResult('failed', 'Block count must be a positive integer.', 'bad_args');
@@ -103,7 +110,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         }
         const key = target.position.toString();
         perTarget.set(key, (perTarget.get(key) || 0) + 1);
-        let heldBeforeDig = null; // fork hook 32
+        let heldBeforeDig = null, fell = 1; // fork hook 32
         try {
             report(`Approaching ${type}; collected ${broken} of ${requested}.`);
             if (type === 'water' || type === 'lava') {
@@ -152,7 +159,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
                     break;
                 }
                 report(`Mining ${block.name}; collected ${broken} of ${requested}.`);
-                heldBeforeDig = held(bot); // fork hook 32
+                heldBeforeDig = held(bot); fell = stalkFrom(block, pos => bot.blockAt(pos)); // fork hook 32
                 await cancellable(bot, () => bot.dig(block, true, 'raycast'), Math.min(bot.digTime(block), 300000) + 8000,
                     () => bot.stopDigging());
                 assertActionOwner(bot);
@@ -165,6 +172,9 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
             await cancellable(bot, () => pickup(target), 10000, () => bot.pathfinder.setGoal(null));
             // Fork hook (docs/core-hooks.md, 32): nothing came of the block, so look where it was, and pick up again.
             if (heldBeforeDig !== null && held(bot) <= heldBeforeDig && await lookForDrop(bot, target.position))
+                await cancellable(bot, () => pickup(target), 10000, () => bot.pathfinder.setGoal(null));
+            // And a stalk that came down gave fewer pieces than fell: look round for the rest, and pick up again.
+            if (heldBeforeDig !== null && fell > 1 && held(bot) < heldBeforeDig + fell && await lookForDrop(bot, target.position, { scattered: true }))
                 await cancellable(bot, () => pickup(target), 10000, () => bot.pathfinder.setGoal(null));
             if(afterBreak) await afterBreak();
             blocker = '';

@@ -37,7 +37,7 @@ import { delay } from './vanilla_fixture.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ROUTES, SEED, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
+import { ROUTES, seedOf, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -46,6 +46,7 @@ if (!route) throw new Error(`--route= one of ${ROUTES.map(r => r.name).join(', '
 const [x, y, z] = (option('at', '') || '').split(',').map(Number);
 if (![x, y, z].every(Number.isFinite)) throw new Error('--at=x,y,z where the bot starts');
 const edition = option('edition', 'java');
+const SEED = seedOf(route);
 const seconds = Number(option('seconds', 120));
 const NAME = 'H2HOurs';
 // How many of each route's steps to log (--steps=); the first few say where it is headed, all of them say how.
@@ -115,6 +116,25 @@ const routeEnd = path => path.length ? ['|| END', step(path.at(-1)),
     'digs', path.reduce((n, p) => n + (p.toBreak?.length ?? 0), 0),
     'places', path.reduce((n, p) => n + (p.toPlace?.length ?? 0), 0)] : [];
 bot.on('path_update', r => console.log(at(), 'route', r.status, r.path.length, 'cost', r.cost?.toFixed?.(1), 'searched', r.visitedNodes, 'in', Math.round(r.time ?? 0), 'ms |', r.path.slice(0, routeSteps).map(step).join(' | '), ...routeEnd(r.path)));
+// Each block the bot digs out or gives up digging, with where its feet are then: a fall begins at one of them.
+for (const kind of ['diggingCompleted', 'diggingAborted']) {
+    bot.on(kind, block => {
+        const p = bot.entity.position;
+        console.log(at(), kind === 'diggingCompleted' ? 'dug' : 'dig aborted', block?.name, String(block?.position), 'feet', p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1));
+    });
+}
+// Each drop of two or more on a whole route, with what fair legs take its landing for (the hole price's grounds).
+bot.on('path_update', r => {
+    if (r.status === 'partial') return;
+    const drops = [];
+    for (let i = 1; i < r.path.length && drops.length < 8; i++) {
+        const from = r.path[i - 1], to = r.path[i], fall = Math.floor(from.y) - Math.floor(to.y);
+        if (fall < 2) continue;
+        const x = Math.floor(to.x), y = Math.floor(to.y), z = Math.floor(to.z);
+        drops.push(`${x},${y},${z} down ${fall} from ${Math.floor(from.x)},${Math.floor(from.y)},${Math.floor(from.z)} ${JSON.stringify(contest.handle?.legs?.landing?.(x, y, z) ?? null)}`);
+    }
+    if (drops.length) console.log(at(), 'drops', drops.join(' | '));
+});
 bot.on('path_reset', reason => console.log(at(), 'gave up the route:', reason));
 // For --out: where the bot was every second, every route planned and the snapshots, from the start of the trip the
 // replay is about (`tripStart`, set when it begins), timed as the trip's own record is.
@@ -251,13 +271,26 @@ if (beliefBox) {
     }
     setInterval(() => dumpBeliefs('now'), Number(option('belief-every', 30)) * 1000).unref?.();
 }
-let deadEndsSaid = '[]', replanWhySaid = '{}';
+let deadEndsSaid = '[]', replanWhySaid = '{}', watchSaid = '';
+const watched = [];
 const each = setInterval(() => {
     const ends = JSON.stringify(contest.handle?.legs?.deadEnds?.() ?? []);
     if (ends !== deadEndsSaid) { deadEndsSaid = ends; console.log(at(), 'dead ends now', ends); }
     // Why fair legs asked for new plans so far, whenever that has changed.
     const why = JSON.stringify(contest.handle?.legs?.replanWhy ?? {});
-    if (why !== replanWhySaid) { replanWhySaid = why; console.log(at(), 'plans asked for', why); }
+    if (why !== replanWhySaid) {
+        replanWhySaid = why;
+        console.log(at(), 'plans asked for', why);
+        // The cells of the last few steps found gone are watched from then on: what the bot takes them for
+        // from wherever it goes next.
+        const to = contest.handle?.legs?.replanWhy?.last?.to;
+        if (to && !watched.includes(to)) { watched.push(to); if (watched.length > 3) watched.shift(); }
+    }
+    const watch = watched.map(hash => {
+        const [x, y, z] = hash.split(',').map(Number);
+        return `${hash} feet ${contest.handle.legs.cellNote?.(x, y, z)} head ${contest.handle.legs.cellNote?.(x, y + 1, z)}`;
+    }).join(' | ');
+    if (watch !== watchSaid) { watchSaid = watch; console.log(at(), 'watched', watch); }
     const p = bot.entity.position, c = bot.controlState;
     if (outFile && tripStart !== null) fineTrack.push([Math.round((Date.now() - tripStart) / 1000), ...[p.x, p.y, p.z].map(v => Math.round(v * 10) / 10)]);
     console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',

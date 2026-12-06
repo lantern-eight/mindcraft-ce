@@ -13,8 +13,8 @@ play**: the bot may only know and do what a human survival player could.
 - New code lives in its own folders: `src/agent/fairplay/`, `src/agent/memory/` (world memory, behind
   the `world_memory` setting), `src/agent/storage/` (chest sorting, behind the `chest_sorting` setting), `src/agent/smelting/` (smelting,
   behind the `smelting` setting), `src/agent/reflexes/` (the threat reflexes, behind the `threat_reflexes` setting), `src/agent/neighbor/`
-  (good-neighbor rules, behind the `good_neighbor` setting), `src/agent/explore/` (exploring, behind the `explore` setting) and `src/agent/farming/`
-  (tending fields, behind the `farming` setting). `src/agent/edition/`, the edition seam, answers what depends on the edition of the game (how
+  (good-neighbor rules, behind the `good_neighbor` setting), `src/agent/explore/` (exploring, behind the `explore` setting), `src/agent/farming/`
+  (tending fields, behind the `farming` setting) and `src/agent/recovery/` (stuck recovery, behind the `stuck_recovery` setting). `src/agent/edition/`, the edition seam, answers what depends on the edition of the game (how
   block states are numbered, how a chunk section lists its blocks, sounds, operator rights, what a block
   entity holds, how a stack is moved); those modules ask it instead of reading game data shapes or packets
   themselves. `docs/edition-seam.md` lists its questions, and says when new code must ask it and how to
@@ -26,8 +26,8 @@ play**: the bot may only know and do what a human survival player could.
 - `docs/fair-play.md` explains what fair play does, its switches, its limits and the code layout. Read it
   before changing anything under `src/agent/fairplay/`. `docs/world-memory.md` does the same for
   `src/agent/memory/`, `docs/chest-sorting.md` for `src/agent/storage/`, `docs/smelting.md` for `src/agent/smelting/`, `docs/threat-reflexes.md` for
-  `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, and `docs/farming.md` for
-  `src/agent/farming/`.
+  `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, `docs/farming.md` for
+  `src/agent/farming/`, and `docs/stuck-recovery.md` for `src/agent/recovery/`.
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` records what its
   library pins changed.
@@ -230,6 +230,9 @@ declined.
    all around: `node tests/live/fleet.js --suite=java,bedrock` runs both editions' scripts both ways, spread
    over the machines in `fleet.json` (or the machine running it, without one), with each edition's libraries taken to
    them (Bedrock's from `origin/bedrock`: fetch first). Fair play's view can be either, and people use both.
+   The routes are run once in full on that tip too, on both editions: `node tests/live/fleet.js
+   --routes=java,bedrock`. They don't gate the release: a trip over natural land can miss. Read how many
+   trips arrive on each route, and look into a route that does worse than it has been doing.
    The `fix/` branches it broke off are offered upstream, when the maintainer says so, and their lines are in
    `docs/upstream.md`.
 2. A last commit, "Release X": the Unreleased lines move under a heading with the version and the date,
@@ -248,9 +251,15 @@ declined.
 
 ## Code Style
 
-- Comment generously and explain **why**: what the code is for, why it's done this way, what would go wrong
-  otherwise. Keep comments simple and high-level.
-- Commit messages explain the overall intent in plain language. The diff shows the details.
+- Comment generously, and keep each comment to **the code as it is now**: what it does, what it is for, and
+  why it is built this way. Keep comments simple and high-level.
+- **A comment never tells what led to the code:** how it used to fail, how the fix was found, or other ways it
+  could go wrong. That story goes in the commit message, and a failure worth guarding against goes in a test.
+  Reread each new comment as someone who never knew the bug existed.
+- A comment doesn't point at other code by where it sits ("above", "below"): that goes stale when code moves.
+- The same holds for comments in a fix offered upstream.
+- Commit messages explain the overall intent in plain language, and what led to the change. The diff shows the
+  details.
 - Match the surrounding style: 4-space indentation in JavaScript, ES modules.
 
 ## Testing
@@ -258,7 +267,7 @@ declined.
 - **Tests first.** Use Node (see `.nvmrc`), then `npm test`.
 - Fair-play tests are `tests/fairplay_*.test.js`, world-memory tests are `tests/memory_*.test.js`,
   chest-sorting tests are `tests/storage_*.test.js`, smelting tests are `tests/smelting_*.test.js`, threat-reflex tests are `tests/reflexes_*.test.js`,
-  good-neighbor tests are `tests/neighbor_*.test.js` and farming tests are `tests/farming_*.test.js` (the runner globs `tests/*.test.js`); helpers go in `tests/helpers/`.
+  good-neighbor tests are `tests/neighbor_*.test.js`, farming tests are `tests/farming_*.test.js` and stuck-recovery tests are `tests/recovery_*.test.js` (the runner globs `tests/*.test.js`); helpers go in `tests/helpers/`.
 - Live scenarios in `tests/live/` start their own throwaway server and make no model calls, so they are free
   to run. They need Java 25 and a 26.3 server jar: set `MC_TEST_JAVA` and `MC_TEST_SERVER_JAR`.
 - `tests/live/fairplay_perception_bench.js` times perception and is run only when making a release (see

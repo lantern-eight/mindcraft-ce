@@ -28,21 +28,38 @@ const waitUntil = async (check, timeoutMs) => {
 export const CONTENDERS = ['stock', 'ours', 'theirs', 'together'];
 export const BOT_NAMES = { stock: 'H2HStock', ours: 'H2HOurs', theirs: 'H2HTheirs', together: 'H2HTogether' };
 export const ARRIVED = 5; // blocks, across: the target's "you are there", as Cartography for Mindcraft's results count it
+// How far over a route's ground the bot may be set at a start that this edition's land fills, in blocks.
+const START_LIFT = 3;
+// How far to the side a start may move to stand clear of a tree that this making of the land put there.
+const START_ASIDE = 3;
+// A layer of snow lying on the ground, by either edition's name: a player stands in its block.
+const SNOW_LAYER = /^snow(_layer)?$/;
 
 function ring(x, z, radius, count) {
     return Array.from({ length: count }, (_, i) => [Math.round(x + radius * Math.cos(2 * Math.PI * i / count)), Math.round(z + radius * Math.sin(2 * Math.PI * i / count))]);
 }
 
 /**
- * The routes, in the land seed 8091 makes: on Java 26.3, and nearly the same on Bedrock 1.26.60 (its heights at
+ * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3, and nearly the same on Bedrock 1.26.60 (its heights at
  * every route end are within a block of Java's, snow and leaves aside). The first six are the kinds Cartography for
  * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
- * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it. A tour is a set
+ * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it, or in the lowest open place over that where an edition's ground stands higher. A tour is a set
  * of places the bot is taken to first, to see the land round the route. `give` is what the bot is handed for
  * the route, on top of the run's kit; `minutes` is how long a trip each way may take; `editions`, where given,
  * are the only ones whose land the route fits.
  */
 export const SEED = '8091';
+/** The seed whose land a route is in: its own (`seed`), or the first one's. */
+export const seedOf = route => route.seed ?? SEED;
+/** The routes a run makes on an edition: the ones named, or with none named, every route of the first land. */
+export const routesFor = (wanted, edition) => ROUTES.filter(route => (wanted ? wanted.includes(route.name) : seedOf(route) === SEED)
+    && (!route.editions || route.editions.includes(edition)));
+/** The one seed a set of routes is in. A server plays one land, so routes of several seeds are run apart. */
+export function seedFor(routes) {
+    const seeds = [...new Set(routes.map(seedOf))];
+    if (seeds.length > 1) throw new Error(`The routes asked for are in the lands of several seeds (${seeds.join(', ')}): run each seed's routes by themselves (--routes=)`);
+    return seeds[0] ?? SEED;
+}
 export const ROUTES = [
     { name: 'dry', label: 'Dry ground, 1000 blocks', from: [-736, 66, -896], to: [-736, 62, 104] },
     { name: 'lake', label: 'A lake on the line, 1000 blocks', from: [-944, 96, 880], to: [56, 73, 880] },
@@ -51,9 +68,10 @@ export const ROUTES = [
     { name: 'mountain-seen', label: 'The same mountain, seen first', from: [-992, 63, -816], to: [-992, 62, 184], tour: ring(-992, -205, 170, 8) },
     // A second mountain, held out: every fix to the pathing was made watching the one above, so this one tells
     // whether they hold for mountains in general. The seed's frozen peaks, about 1850 blocks west of spawn and
-    // 1000 north, rise from y 66 to about 141 and down to 75, with packed ice near the top, a pond on the far
-    // side and hills to the end. Outside the kept land, so the server makes it as the bot goes.
-    { name: 'peaks', label: 'Frozen peaks, never seen, 992 blocks', from: [-1856, 66, 784], to: [-1856, 86, 1776] },
+    // 1000 north, rise from y 69 to about 141 and down to 75, with packed ice near the top, a pond on the far
+    // side and hills to the end. Each edition stands ice spikes about the foot of them in its own places; the
+    // start is ground that is clear of them on both. Outside the kept land, so the server makes it as the bot goes.
+    { name: 'peaks', label: 'Frozen peaks, never seen, 983 blocks', from: [-1856, 69, 793], to: [-1856, 86, 1776] },
     // This land's best ravine is a deep hole about 30 blocks across, in flat ground.
     { name: 'ravine', label: 'A deep hole on the line, 200 blocks', from: [-48, 74, 48], to: [152, 63, 48] },
     // Through the trees, for leaves overhead and trunks in the way: an oak and birch forest, under trees for
@@ -63,20 +81,41 @@ export const ROUTES = [
     // This land's swamps are flooded; at their edge, ground and shallow water take turns, half and half, with
     // stretches of water up to 33 blocks.
     { name: 'marsh', label: 'Ground and shallow water by turns, 224 blocks', from: [-112, 64, -880], to: [-112, 63, -656] },
-    // Underground, with a pickaxe and some dirt, as a player going into a cave takes. Both ends of the cave
-    // route are on the floor of one lush cave system, joined by open cave the whole way; the other route starts
-    // on that system's deepest floor and ends on the grass above it. Java's only: Bedrock makes the caves from
-    // the seed differently, and on its land the cave's start is solid rock. Climbing out from the deepest floor
-    // takes iron pickaxes, as a player that far down carries: digging its way 117 blocks up wore a stone one out
+    // Underground, with a pickaxe and some dirt, as a player going into a cave takes. The two editions make the
+    // big caves of a seed alike and the smaller ones each their own way, so the ends are floors that both have,
+    // in one cave system that both have (tests/live/cave_scout.js finds them): the same trip on either, though
+    // the way between the ends differs. Both ends of the cave route are on wide floors of that system, level
+    // with each other, with no drop beside them and open cave between them the whole way, a way of some 300
+    // blocks on Java and 490 on Bedrock; the other route starts on the system's deepest floor and ends on the
+    // grass above it. Climbing out from the deepest floor takes iron pickaxes, as a player that far down
+    // carries: digging its way 117 blocks up wore a stone one out
     // (131 blocks) about halfway, in a shaft it could no longer dig out of, and a single iron one (250 blocks) at
     // y 34. The route measures whether the bot finds its way up; weighing tool wear in choosing a climb is
     // left for later, so it carries spares, as a player would. So does the trip through the cave: the bot can't
-    // see where the cave goes, takes the rock it hasn't seen for rock, and digs about a hundred blocks on the way
-    // there, which leaves a single stone pickaxe a few digs for the way back. Up from the deepest floor it digs a
+    // see where the cave goes, takes the rock it hasn't seen for rock, and tunnels 60 blocks and more of the way
+    // there. That deep the rock is deepslate, which wore two stone pickaxes out with 33 blocks still to go,
+    // so its pickaxes are iron too. Up from the deepest floor it digs a
     // staircase, as a player does, never straight up into what it can't see: three blocks for each block it
-    // rises, so that climb is given 13 minutes, where digging straight up had taken about 7.
-    { name: 'cave', label: 'Through a cave system, 207 blocks', from: [-596, 4, -724], to: [-389, -5, -730], give: [['stone_pickaxe', 2], ['dirt', 32]], minutes: 10, editions: ['java'] },
-    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 13, editions: ['java'] },
+    // rises. A clean climb takes seven or eight minutes on Java and ten to twelve on Bedrock, whose bot walks
+    // further along its cave before it digs and takes longer over each block, so the climb is given 15 minutes.
+    { name: 'cave', label: 'Through a cave system, 198 blocks', from: [-576, -26, -866], to: [-464, -25, -703], give: [['iron_pickaxe', 2], ['dirt', 32]], minutes: 10 },
+    { name: 'cave-up', label: 'From a deep cave up to the surface, 180 blocks and 117 up', from: [-604, -55, -852], to: [-477, 62, -725], give: [['iron_pickaxe', 3], ['dirt', 32]], minutes: 15 },
+    // A second land, seed 4172, held out like the peaks: nothing in the pathing was made watching it, so its
+    // routes tell whether a change helps in general or only where it was made. It is hillier than the first:
+    // mountains to y 135, lakes, a wide bay, canyons, and no flat dry line a thousand blocks long. A server
+    // plays one land, so these are asked for by name (--routes=); a run with none named makes the first land's.
+    // High dry ground, up and down between y 65 and 122 the whole way.
+    { name: 'highland', seed: '4172', label: 'Dry high ground, 1000 blocks', from: [-72, 73, -336], to: [928, 89, -336] },
+    // One lake 80 blocks wide and 14 deep, and trees over nearly half the way.
+    { name: 'lake-2', seed: '4172', label: 'A lake and woods on the line, 1000 blocks', from: [-952, 73, 816], to: [48, 66, 816] },
+    // Open water 223 blocks wide and up to 32 deep, then a hill to y 111.
+    { name: 'bay-2', seed: '4172', label: 'A 223-block bay, 1000 blocks', from: [-520, 62, 208], to: [480, 76, 208] },
+    // A mountain to y 135 with both ends at y 64, and four small pools on the way.
+    { name: 'mountain-2', seed: '4172', label: 'A mountain, never seen, 1000 blocks', from: [-808, 64, 176], to: [192, 64, 176] },
+    // Under trees for nearly two thirds of the way, and dry.
+    { name: 'forest-2', seed: '4172', label: 'A forest, 500 blocks', from: [-600, 75, 832], to: [-100, 62, 832] },
+    // A canyon across the line, its floor 70 blocks under the ground on either side.
+    { name: 'canyon', seed: '4172', label: 'A canyon on the line, 200 blocks', from: [-520, 69, 736], to: [-320, 76, 736] },
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 
@@ -120,6 +159,11 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     modules.initModes(agent);
     const handle = fair ? modules.installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'h2h-memory-')) }) : null;
     if (fair && !handle) throw new Error('fair play did not install');
+    // This fork's bot walks with stuck recovery, as its settings have it; the other walks without.
+    const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+    const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
+    setLastResorts(null);
+    if (fair) installStuckRecovery(agent, { config: { stuck_recovery: true } });
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
     let feed = null, mapFeed = null;
@@ -202,25 +246,72 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
         await settled();
         await delay(1000);
     }
-    const [x, y, z] = route.from;
+    const [fromX, y, fromZ] = route.from;
+    let x = fromX, z = fromZ;
     bot.pathfinder.setGoal(null); bot.clearControlStates();
     // The trip must start at the start. On Bedrock the move from the last stop of a tour didn't always take (the
     // first trip after a reset, twice running), and the trip then set off from that stop, 500 blocks nearer, and
     // measured that instead. So the move is checked, and made again if the bot isn't there.
+    // Where the bot's feet go: one above the route's ground, or higher where this edition's land stands higher.
+    let standY = y + 1;
     const atStart = () => bot.entity && Math.hypot(bot.entity.position.x - (x + 0.5), bot.entity.position.z - (z + 0.5)) < 4
-        && Math.abs(bot.entity.position.y - (y + 1)) < 4;
-    for (let tries = 0; tries < 3 && !atStart(); tries++) {
-        await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
-        await delay(3000);
-    }
+        && Math.abs(bot.entity.position.y - standY) < 4;
+    const moveToStart = async () => { await cmd(`tp ${name} ${x + 0.5} ${standY} ${z + 0.5}`); await delay(3000); };
+    for (let tries = 0; tries < 3 && !atStart(); tries++) await moveToStart();
     if (!atStart()) throw new Error(`the bot could not be moved to the start; it is at ${bot.entity?.position}`);
     // What walks the bot while it is set down: the goals it is given, by kind and place, for the message below.
     const walkedBy = [];
     const onGoal = goal => { if (goal && walkedBy.length < 8) walkedBy.push(`${goal.constructor?.name ?? 'goal'}@${['x', 'y', 'z'].map(k => (Number.isFinite(goal[k]) ? Math.round(goal[k]) : '')).join(',')}`); };
     bot.on('goal_updated', onGoal);
     if (!await waitUntil(() => bot.entity && bot.blockAt(bot.entity.position.offset(0, -1, 0)) !== null, 60000)) throw new Error('the ground at the start never arrived');
-    await bot.waitForChunksToLoad?.();
+    // The library gives the land round the bot ten seconds to arrive; a busy machine's server can take longer.
+    for (let tries = 0; ; tries++) {
+        try { await bot.waitForChunksToLoad?.(); break; } catch (error) { if (tries >= 5) throw error; }
+    }
     await delay(1500);
+    // A route's ends are the ground's top on Java, and the other edition's land is not the same block for block:
+    // ice or snow can fill the place the bot is put in. It stands in the lowest open place in the start's column
+    // instead, up to three blocks higher; the harness may read the world to set a trip up.
+    const filled = dy => {
+        const block = bot.blockAt(new Vec3(x, y + 1 + dy, z));
+        return block?.boundingBox === 'block' && !SNOW_LAYER.test(block.name);
+    };
+    let lift = 0;
+    while (lift <= START_LIFT && (filled(lift) || filled(lift + 1))) lift++;
+    // Nor is a land made twice from one seed the same tree for tree: a start that is clear on one machine's land
+    // can be in a treetop on another's. A start whose own column is filled moves to the nearest column, up to
+    // START_ASIDE blocks off, with ground to stand on (not leaves) and room over it, at about the route's height.
+    let aside = null;
+    if (lift > START_LIFT) {
+        const at = (cx, cy, cz) => bot.blockAt(new Vec3(cx, cy, cz));
+        const solid = block => block?.boundingBox === 'block' && !SNOW_LAYER.test(block.name);
+        const standsAt = (cx, cz) => {
+            for (let up = -START_LIFT; up <= START_LIFT; up++) {
+                const under = at(cx, y + up, cz);
+                if (solid(under) && !/leaves$/.test(under.name) && !solid(at(cx, y + 1 + up, cz)) && !solid(at(cx, y + 2 + up, cz))) return up;
+            }
+            return null;
+        };
+        for (let off = 1; off <= START_ASIDE && !aside; off++) {
+            for (let dx = -off; dx <= off && !aside; dx++) {
+                for (let dz = -off; dz <= off && !aside; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) !== off) continue;
+                    const up = standsAt(fromX + dx, fromZ + dz);
+                    if (up !== null) aside = { dx, dz, up };
+                }
+            }
+        }
+        if (!aside) {
+            const column = Array.from({ length: START_LIFT + 3 }, (_, dy) => bot.blockAt(new Vec3(x, y + 1 + dy, z))?.name ?? 'unloaded');
+            throw new Error(`the start is not open on this edition's land, nor is a place beside it; over its ground: ${column.join(' ')}`);
+        }
+        x = fromX + aside.dx; z = fromZ + aside.dz; lift = aside.up;
+    }
+    if (lift !== 0 || aside) {
+        standY = y + 1 + lift;
+        console.log(JSON.stringify({ start: route.name, lifted: lift, ...(aside ? { aside: [aside.dx, aside.dz] } : {}) }));
+        await moveToStart();
+    }
     // Set down somewhere new, a player looks round before setting off. Every contender does, so the start
     // is the same for all; it matters only to those that know just what they saw.
     for (let quarter = 0; quarter < 4; quarter++) {
@@ -231,8 +322,7 @@ export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
     // A mode may have walked the bot a few blocks off while it looked round: to pick up an item lying near the
     // start, say. It is moved back once (the item is picked up by then), and given a moment to land.
     if (!atStart() && bot.health > 0) {
-        await cmd(`tp ${name} ${x + 0.5} ${y + 1} ${z + 0.5}`);
-        await delay(3000);
+        await moveToStart();
         await settled();
     }
     // Still there, and alive: a start inside rock (an end that isn't open on this edition's land) kills the bot,
@@ -262,14 +352,14 @@ function underground(bot, p) {
 
 /**
  * Is the light at the bot's feet low enough for a hostile mob to spawn there? Mobs spawn where no lamp
- * lights a block and the sky's light is under 8 (time stands still at day in these trips). Null where the
- * server sends no light (Bedrock).
+ * lights a block and the sky's light is under 8 (time stands still at day in these trips). Bedrock's server
+ * sends no lamp light, so there it is the sky's light alone. Null where there is no light to read.
  */
 function dark(bot, p) {
-    // Through the edition seam: a Bedrock server sends no light, and its blocks then read as dark everywhere.
+    // Through the edition seam: the library's own reading of a Bedrock block is dark everywhere.
     const light = editionOf(bot.registry).lightAt(bot, p);
     if (!light) return null;
-    return light.block === 0 && light.sky < 8;
+    return (light.block ?? 0) === 0 && light.sky < 8;
 }
 
 /**
@@ -337,7 +427,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 const p = bot.entity?.position;
                 follows.push({ t: Math.round((Date.now() - followStarted) / 1000), at: p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null,
                     followed: result?.followed ?? null, reached: result?.reached ?? null, reason: result?.reason ?? null, hops: result?.hops ?? null,
-                    ...(result?.rejoins ? { rejoins: result.rejoins } : {}) });
+                    ...(result?.rejoins ? { rejoins: result.rejoins } : {}), ...(result?.pushes ? { pushes: result.pushes } : {}) });
             }
             return result;
         };
@@ -506,16 +596,74 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (on && !bot.controlState[key]) pressedBy[key] = callerOf();
         return setControlState.call(this, key, on, ...rest);
     };
+    // What happened lately, each with its time in milliseconds from the trip's start: routes handed out and
+    // dropped, digs, changes of hand, clicks, water moving by the bot, and the bot going into water. A placing
+    // that fails takes the few seconds round it from here.
+    const happened = [];
+    const note = text => { happened.push([Date.now() - started, text]); if (happened.length > 4000) happened.shift(); };
+    const nearBot = (q, reach) => {
+        const p = bot.entity?.position;
+        return !!p && !!q && Math.abs(q.x + 0.5 - p.x) <= reach && Math.abs(q.z + 0.5 - p.z) <= reach && q.y - p.y >= -1.5 && q.y - p.y <= 4.5;
+    };
+    const cellText = q => `${q.x},${q.y},${q.z}`;
+    const onBlockNear = (before, now) => {
+        const q = now?.position ?? before?.position;
+        if (!nearBot(q, 2.5)) return;
+        // The server's word on a block the bot clicked a moment ago, or on the cell beside it, is kept even when
+        // it says the block is what it was: that is its answer to the click.
+        const answers = clicks.some(click => click.on && Date.now() - click.at < 6000
+            && Math.abs(click.on[0] - q.x) + Math.abs(click.on[1] - q.y) + Math.abs(click.on[2] - q.z) <= 1);
+        if (before?.name === now?.name && !/water/.test(now?.name ?? '') && !answers) return;
+        note(`block ${cellText(q)} ${before?.name} -> ${now?.name}${answers ? ' (clicked)' : ''}`);
+    };
+    const onDigStart = block => note(`dig starts ${block?.name} ${block?.position ? cellText(block.position) : ''} with ${bot.heldItem?.name ?? 'hand'}`);
+    // Where the bot turned back: it went RETREAT blocks further from its goal than the nearest it had come.
+    // The first few are kept, each with what happened from a little before its nearest point until the turn
+    // was plain: the routes it was handed and why they were dropped, digs, water, and the goals given.
+    const RETREAT = 10;
+    const retreats = [];
+    let nearest = { far: Infinity, at: 0, spot: null }, retreating = false;
+    const watchForRetreat = () => {
+        const p = bot.entity?.position;
+        if (!p) return;
+        const far = Math.hypot(p.x - (tx + 0.5), p.y - (ty + 1), p.z - (tz + 0.5)), at = Date.now() - started;
+        const spot = [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10);
+        if (far < nearest.far) { nearest = { far, at, spot }; retreating = false; return; }
+        if (retreating || far < nearest.far + RETREAT || retreats.length >= 4) return;
+        retreating = true;
+        // Blocks changing by the bot can be most of the lines where water runs: the first of them are kept.
+        let blocks = 0;
+        const story = happened.filter(([when]) => when >= nearest.at - 5000)
+            .filter(([, text]) => !text.startsWith('block ') || blocks++ < 60).slice(0, 300)
+            .map(([when, text]) => `${Math.round((when - nearest.at) / 100) / 10} ${text}`);
+        retreats.push({ t: Math.round(at / 1000), at: spot, nearest: { t: Math.round(nearest.at / 1000), at: nearest.spot, far: Math.round(nearest.far) },
+            goals: goals.slice(), story });
+    };
+    let wet = null, breachesSeen = null, wetTicks = 0;
+    const onWetTick = () => {
+        if (wetTicks++ % 20 === 0) watchForRetreat();
+        const now = !!bot.entity?.isInWater;
+        if (now !== wet) note(`in water ${now}, on ground ${bot.entity?.onGround}`);
+        wet = now;
+        const breaches = fairLegsOf(bot)?.replanWhy?.breach ?? 0;
+        if (breachesSeen !== null && breaches !== breachesSeen) note(`breach ${breaches}: ${JSON.stringify(fairLegsOf(bot)?.replanWhy?.last ?? null)}`);
+        breachesSeen = breaches;
+    };
     // The last few blocks dug, with when and where the bot stood: a fall says which dig opened the floor under it.
     const recentDigs = [];
     const onDig = block => {
         stats.dug++; lastDig = { at: Date.now(), done: true, block: block?.name ?? null };
+        note(`dig done ${block?.name} ${block?.position ? cellText(block.position) : ''}`);
         const p = bot.entity?.position, b = block?.position;
         recentDigs.push([Math.round((Date.now() - started) / 100) / 10, block?.name ?? null, b ? [b.x, b.y, b.z] : null, p ? [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10) : null]);
         if (recentDigs.length > 4) recentDigs.shift();
     };
-    const onDigAborted = block => { stats.digAborts = (stats.digAborts ?? 0) + 1; lastDig = { at: Date.now(), done: false, block: block?.name ?? null }; };
+    const onDigAborted = block => {
+        stats.digAborts = (stats.digAborts ?? 0) + 1; lastDig = { at: Date.now(), done: false, block: block?.name ?? null };
+        note(`dig aborted ${block?.name} ${block?.position ? cellText(block.position) : ''}`);
+    };
     const onReset = reason => {
+        note(`reset ${reason}`);
         stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
         if (dither) dither.resets[reason] = (dither.resets[reason] ?? 0) + 1;
         if (stall) stall.resets[reason] = (stall.resets[reason] ?? 0) + 1;
@@ -592,13 +740,16 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             reached: [...reached.keys()].slice(0, 120).map(rel), refused };
     };
     // The route the pathfinder was on: a death that is a planned drop shows here.
-    let planned = null, plannedSteps = null, plannedAt = 0;
+    let planned = null, plannedSteps = null, plannedAt = 0, lastRouteText = '';
     const onPath = result => {
         planned = (result?.path ?? []).slice(0, 12).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z)]);
         plannedSteps = (result?.path ?? []).slice(0, 8).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z),
             ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : [])]);
         if (result?.status && result.status !== 'success' && result.status !== 'partial') plannedSteps.unshift(result.status);
         plannedAt = Date.now();
+        const routeText = `route ${result?.status} ${(result?.path ?? []).length} steps: ${plannedSteps.slice(0, 3).map(step => step.join?.(' ') ?? step).join(' | ')}`;
+        if (routeText !== lastRouteText) note(routeText);
+        lastRouteText = routeText;
         if (stall) stall.routes[result?.status ?? 'none'] = (stall.routes[result?.status ?? 'none'] ?? 0) + 1;
     };
     bot.on('path_update', onPath);
@@ -660,13 +811,27 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     // On Bedrock a placing can wait before it goes out (place_clear.js), so where the bot was when the click went
     // to the server is kept too: the last click on a block sent, with the bot's feet then.
     let lastClick = null;
+    // The last few clicks and changes of hand, with when: two placings can be on their way at once, and a click
+    // goes out with whatever is in hand at that moment.
+    const clicks = [], hands = [];
+    const keep = (list, entry) => { list.push(entry); if (list.length > 12) list.shift(); };
+    const equip = bot.equip;
+    if (typeof equip === 'function') {
+        bot.equip = function (item, ...rest) {
+            keep(hands, { at: Date.now(), item: item?.name ?? String(item) });
+            if (bot.heldItem?.name !== (item?.name ?? String(item))) note(`hand ${bot.heldItem?.name ?? 'empty'} -> ${item?.name ?? String(item)}`);
+            return equip.call(this, item, ...rest);
+        };
+    }
     const queue = bot._client?.queue;
     if (typeof queue === 'function') {
         bot._client.queue = function (name, params, ...rest) {
             if (name === 'inventory_transaction' && params?.transaction?.transaction_data?.action_type === 'click_block' && bot.entity?.position) {
-                const q = bot.entity.position;
+                const q = bot.entity.position, at = params.transaction.transaction_data.block_position;
                 lastClick = { at: Date.now(), feet: [q.x, q.y, q.z].map(v => Math.round(v * 100) / 100), onGround: bot.entity.onGround,
-                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100 };
+                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100, hand: bot.heldItem?.name ?? null };
+                keep(clicks, { at: lastClick.at, hand: lastClick.hand, on: at ? [at.x, at.y, at.z] : null, face: params.transaction.transaction_data.face ?? null });
+                note(`click on ${at ? cellText(at) : '?'} face ${params.transaction.transaction_data.face} with ${lastClick.hand}`);
             }
             return queue.call(this, name, params, ...rest);
         };
@@ -678,7 +843,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             if (name === 'block_place' && bot.entity?.position) {
                 const q = bot.entity.position;
                 lastClick = { at: Date.now(), feet: [q.x, q.y, q.z].map(v => Math.round(v * 100) / 100), onGround: bot.entity.onGround,
-                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100 };
+                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100, hand: bot.heldItem?.name ?? null };
             }
             return write.call(this, name, params, ...rest);
         };
@@ -687,6 +852,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         stats.placed++;
         const asked = Date.now();
         const [reference, face] = args, e = bot.entity, from = e?.position?.clone?.();
+        note(`placing asked on ${reference?.position ? cellText(reference.position) : '?'} face ${face ? cellText(face) : '?'} with ${bot.heldItem?.name ?? 'hand'}`);
         // How the bot moved while the placing waited to go out: game ticks, ticks with jump held, ticks on the
         // ground, the highest the feet got, and the pitch it looked at. A wait that never saw a jump shows here.
         const waited = { ticks: 0, jump: 0, ground: 0, top: -Infinity, pitch: [Infinity, -Infinity] };
@@ -709,11 +875,17 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                     && from.y + 1.8 > cell.y && from.y < cell.y + 1;
                 placeFails.push({ t: Math.round((Date.now() - started) / 1000), from: [from.x, from.y, from.z].map(v => Math.round(v * 100) / 100),
                     onGround: e.onGround, cell: [cell.x, cell.y, cell.z], against: reference.name,
-                    kind: cell.equals(feet) ? 'own' : body ? 'body' : 'clear', error: String(error?.message ?? error).slice(0, 80),
-                    sent: lastClick && lastClick.at >= asked ? { afterMs: lastClick.at - asked, feet: lastClick.feet, onGround: lastClick.onGround, pitch: lastClick.pitch, vy: lastClick.vy } : null,
+                    kind: cell.equals(feet) ? 'own' : body ? 'body' : 'clear', error: String(error?.message ?? error).slice(0, 80), held: bot.heldItem?.name ?? null,
+                    sent: lastClick && lastClick.at >= asked ? { afterMs: lastClick.at - asked, feet: lastClick.feet, onGround: lastClick.onGround, pitch: lastClick.pitch, vy: lastClick.vy, hand: lastClick.hand } : null,
                     // What is over the cell (a block at head height stops the jump that would clear it), and
                     // the steps of the route then, with what each digs and places.
                     over: [1, 2, 3].map(dy => bot.blockAt(cell.offset(0, dy, 0))?.name ?? null),
+                    // Every click and change of hand from a second before this placing was asked for, in
+                    // milliseconds from the asking.
+                    clicks: clicks.filter(c => c.at >= asked - 1000).map(c => ({ ...c, at: c.at - asked })),
+                    hands: hands.filter(h => h.at >= asked - 1000).map(h => ({ ...h, at: h.at - asked })),
+                    // What happened from five seconds before the asking to two after, in milliseconds from it.
+                    story: happened.filter(([at]) => at >= asked - started - 5000 && at <= asked - started + 2000).slice(-120).map(([at, text]) => `${at - (asked - started)} ${text}`),
                     route: plannedSteps?.slice(0, 3) ?? null,
                     waited: { ticks: waited.ticks, jump: waited.jump, ground: waited.ground,
                         top: Number.isFinite(waited.top) ? Math.round((waited.top - cell.y) * 100) / 100 : null,
@@ -724,6 +896,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             bot.off('physicsTick', onWaitTick);
         }
     };
+    bot.on('blockUpdate', onBlockNear); bot.on('diggingStarted', onDigStart); bot.on('physicsTick', onWetTick);
     bot.on('diggingCompleted', onDig); bot.on('diggingAborted', onDigAborted); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
     const texts = [];
     let attempts = 0;
@@ -740,14 +913,22 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             clearTimeout(timer);
             texts.push(String(result?.text ?? result?.message ?? '').trim().slice(0, 300));
             if (!there()) await delay(1000);
+            // A reflex that took the walk over (a mode's own action, such as stepping out from under falling gravel)
+            // finishes before the trip is taken up again, as an agent is asked what to do next only once it has.
+            // Started again a second later instead, the trip stops the reflex, the reflex stops the trip, and a
+            // bot buried in gravel starts the same dig over and over until it suffocates.
+            while (agent.actions.executing && agent.actions.currentActionLabel?.startsWith('mode:')
+                && Date.now() - started < deadlineMs && !stats.deaths) await delay(100);
         }
         reached = there();
     } finally {
         clearInterval(sampler);
         bot.placeBlock = placeBlock;
+        if (typeof equip === 'function') bot.equip = equip;
         bot.setControlState = setControlState;
         if (typeof queue === 'function') bot._client.queue = queue;
         bot.off('goal_updated', onGoal);
+        bot.off('blockUpdate', onBlockNear); bot.off('diggingStarted', onDigStart); bot.off('physicsTick', onWetTick);
         bot.off('diggingCompleted', onDig); bot.off('diggingAborted', onDigAborted); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
         bot.inventory?.off?.('updateSlot', onSlot);
         if (follow) navigator.follow = follow;
@@ -765,7 +946,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
-        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, track,
+        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
         stretchEnds: stretchEndsOf(bot).filter(end => end.at >= started)

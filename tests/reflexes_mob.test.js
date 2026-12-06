@@ -119,6 +119,33 @@ test('two zombies coming: the hold goes up first, then the bot backs away from b
     bot.stopWalking();
 });
 
+test('hits from something unseen send the bot away once: the same hits do not send it away again', async () => {
+    const { agent, bot, installed } = makeAgent();
+    const west = { x: -1, z: 0 };
+    try {
+        installed.mob.hits.push({ at: Date.now(), direction: west, explained: false }, { at: Date.now(), direction: west, explained: false });
+        installed.mob.round(agent);
+        await delay(20);
+        assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'it gets away from them');
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+        const stopped = bot.entity.position.clone();
+        assert.ok(stopped.x > 8, `away from the west: ${stopped}`);
+        // The hits are still fresh. A player who has run from them runs again only when hit again.
+        installed.mob.round(agent);
+        await delay(100);
+        assert.equal(agent.actions.executing, false, 'no second move from the same hits');
+        assert.ok(bot.entity.position.distanceTo(stopped) < 0.5, `it stays where it stopped: ${bot.entity.position}`);
+        // Two new hits are something new to get away from.
+        installed.mob.hits.push({ at: Date.now(), direction: west, explained: false }, { at: Date.now(), direction: west, explained: false });
+        installed.mob.round(agent);
+        await delay(20);
+        assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'new hits send it away again');
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    } finally {
+        bot.stopWalking();
+    }
+});
+
 test('a zombie out of view is taken to keep coming: toward the bot at its pace, never nearer than a block', () => {
     const seen = { x: 0, y: 64, z: 0 };
     assert.deepEqual(followedTo(seen, { x: 10, y: 64, z: 0 }, 0), seen, 'just seen: where it was');

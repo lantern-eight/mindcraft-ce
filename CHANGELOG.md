@@ -9,6 +9,299 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.41.0-bedrock.1.43.0] - 2026-12-06
+
+Stuck recovery, and caves on both editions. A walk that isn't getting anywhere tries the next thing instead of
+the same thing (`stuck_recovery`): it looks round, backs out and goes round, digs, and when nothing is left says
+where it is stuck. The routing head-to-head has two cave routes and six routes in a second, hillier land, on
+Java and on Bedrock alike, and eight live scripts run the same scenes on both editions. Most of the rest is what
+those routes and scenes turned up: water that breaks into a dig, ponds and ice, ladders and vines, snow, and
+what a bot takes for rock underground. Every route is now run once at a release: on this one all 48 Java trips
+arrived and came back, and 45 of 48 Bedrock trips arrived, all 45 coming back. Built on the same Mindcraft-CE
+commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- Stuck recovery (`stuck_recovery`, on by default): a walk that isn't getting anywhere tries the next thing
+  instead of the same thing. Stuck at a step it can't take, the bot looks round, then backs out ten blocks the
+  way it came and goes round, then digs. Shut in, with no route at all, it digs its way out through plain rock
+  by hand, as a player with no pickaxe does: only the rock the land is made of, never ore or anything built,
+  and only on that walk. When nothing is left it ends the walk and says where it is stuck, what it tried and
+  what would help, instead of failing the same way for as long as it is asked. A bot with empty hands that
+  dropped into a hollow in the rock stood there for the rest of its trip. See `docs/stuck-recovery.md`.
+- The routing head-to-head's two cave routes run on Bedrock too, with the same ends as on Java. The two editions
+  make a seed's big caves alike and its smaller ones each their own way, so the routes' ends are floors both
+  have, in one cave system both have: the climb from a deep cave to the surface keeps its ends, and the trip
+  through a cave moved to ends that Bedrock's land has as well.
+- `tests/live/cave_scout.js` finds cave routes in either edition's land: it saves what a box of the seeded land
+  holds, lists its cave systems with the two floors of each farthest apart, says how alike two editions' boxes
+  are, and lists route ends both have, joined by open cave in both.
+- `tests/live/fleet.js --routes=java,bedrock` runs every route of the routing head-to-head on the editions
+  named, two trips of each (`--route-runs=` for another count). A release runs them all once, to read how many
+  trips arrive: the routes are a yardstick over natural land, not a check, and a trip that misses doesn't
+  change how the round exits.
+
+### Changed
+
+- Eight live scripts run the same scenes on both editions: `narrow_view_scenarios.js`,
+  `look_first_scenarios.js`, `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`,
+  `explore_scenarios.js`, `turning_scenarios.js` and `danger_scenarios.js` take `--edition=bedrock`, and the
+  Bedrock suite runs them. Each scene is written once, over `tests/live/stage.js`, which holds what differs
+  between the two consoles. Bedrock had three of them as scripts of its own with fewer scenes
+  (`bedrock_legs.js`, `bedrock_explore.js`, `bedrock_turning.js`, now gone) and the other five not at all, so
+- The routing head-to-head has six routes in a second land, from another seed and hillier than the first: high
+  ground, a lake with woods, a bay, a mountain, a forest and a canyon. Nothing in the pathing was made watching
+  them, so they tell whether a change helps in general or only where it was made. A run plays one land: with
+  no routes named, the first land's; the second land's are asked for by name. Each land is made the first
+  time its seed is played, and kept.
+  most of their scenes are new there: the route planning scenes, travel back along a trail, ordinary travel
+  and picking up, the player's view, looking first, danger zones, exploring round lakes, and the ladder.
+- Route searches underground are quicker: whether water lies beside a block a step would dig is worked out
+  once for each block, not again for every step that digs it. On the climb out of a deep cave a search
+  weighs about two fifths more steps in the same time.
+- With fair play on, a cave seen from outside ends where the bot's sight of it ends. A cell the bot has never
+  seen, beside open space it has seen that has no daylight and a roof of natural ground, is taken for rock,
+  as it is once the bot is inside. From outside it was open ground, so the unseen inside of a cave under a
+  mountain was the short way through; two steps in, the same cells were rock and no way on was left. From
+  that start on the peaks, where the pocket is such a cave on Java, about four in five now get across.
+- With fair play on, a bot works out the way before the first step of it. The pathfinder walks the best part
+  of a route it has so far while its search goes on, and that part leads wherever the search has got nearest
+  the goal, whatever it costs. On a mountainside that was straight downhill, into a pocket in the rock: by
+  the time the search ended with a route over the top, the bot was down a slope it couldn't climb, and no
+  longer on that route. It now stands while a search has thought for less than two and a half seconds, which
+  is longer than a search over open country takes; a search that runs on past that is walked as before, and
+  so are searches that are started over before they can end, as deep in a cave, once they have thought that
+  long between them. It stands only on the ground: on a ladder or a vine, or in water, it walks while the
+  search goes on. And it doesn't stand when it is backing away from a mob, where any way away will do.
+  From one start on the frozen peaks, bots that got across went from one in eight to about three in five on
+  Java, and from none in twenty-four to about half on Bedrock.
+- With fair play on, a bot looks up a climb. The walk looks level, so the cells over the top of a ladder or a
+  vine were never seen, and a cell never seen is open ground: in a dark forest on Bedrock Edition, routes
+  climbed the vines on a trunk into the leaves they hang from, the bot hit its head, slid down and climbed
+  again, at one tree after another, for the rest of the trip. It now looks up at the cells a climb comes out
+  through, and at the first steps off its top, when the climb is a few steps ahead and from each cell of it
+  on the way up, and takes in what the look shows at once. A bot hanging on a ladder or a vine is planned
+  for where it hangs, and the cell over the top of a climb counts as a landing.
+- With fair play on, a drop into a hole costs a bot with nothing to get back out with much more: a drop of
+  two blocks or more that ends under a roof the bot has seen, at the bottom of a pit or anywhere underground
+  costs its route about forty blocks of walking on top, since the bot can't jump back up it, cut steps or
+  build. Nothing to get out with is no tool that digs rock, and fewer blocks to build with than four or than
+  the drop is deep. With a pickaxe or blocks in the bag a drop costs what it always did.
+- With fair play on, a bot crossing country that walks into a cave turns round. A stretch of a long walk can
+  lead into the mouth of a cave that lies toward the goal, since the inside it hasn't seen is open ground for
+  all it knows. Once underground the walk was planned to the far goal itself and ended at the cave wall
+  nearest it, where the bot stood for the rest of the trip: on high ground in the second land, both editions
+  did. It now walks back to a spot it stood on in the open, sixteen blocks out, goes round the way in for a
+  while, and carries on a stretch at a time. World memory follows no remembered way into a place the bot is
+  going round like this, nor one that ends in it: the trail it laid going in led it straight back, from the
+  mouth of the cave as from outside it. A walk that began in a cave is planned as before.
+- With fair play on, a block set down on a route costs the time it takes: about five blocks of walking on top
+  of the pathfinder's one. A bot with blocks in its bag built a step or a bridge wherever one saved a few
+  steps, and came to the hard part of a trip with none left.
+
+### Fixed
+
+- With fair play on, a bot climbing a ladder steps off onto the top it leads to. Just under the lip that top is
+  hidden by its own edge, so the step onto it was refused as ground the bot had not looked at, and the route
+  dug its way on instead, through the block the ladder hung on: about one climb in seven. A step now counts as
+  next to the bot only once its eyes are over the ground it lands on.
+- A bot that digs up into a pond from below goes round it after the first hole or two, whichever way the walk
+  prices its digs. A walk that would rather not dig counts every dig ten times over, and what digging near
+  known water costs on top was a fixed sum, a tenth as heavy there: the bot plugged the hole, dug up again a
+  block over, and opened the pond fourteen to twenty times without getting up. Such walks were the usual ones
+  under a pond on Bedrock.
+- For a minute after water breaks in by a block the bot dug, it digs nothing within three blocks of that hole
+  at its height. That ground was priced, not closed, and a price does not hold a bot climbing out of a cave:
+  its search for the far goal seldom ends, and it walks the part of a route found so far, which leads to
+  wherever the search has got nearest the goal, whatever that costs. A bot plugged the hole, dug the block
+  beside it within a second, and let the pond in again, three times in eight seconds; the water ran down its
+  staircase and washed it back toward the cave floor. On Bedrock about one climb in four out of the deep
+  cave ended that way. The ground lower down stays open to digging, so there is a way round under it.
+- Rock the bot takes for rock only because it is underground is open ground again once it is not. Such rock
+  was written down as the lasting rock behind a face it had seen, so it stayed, in patches, after the bot came
+  up, or after daylight came in through a hole it had dug: routes threaded the open cells between the patches,
+  straight up into a pond the bot had just plugged a hole into.
+- A bot standing a little off the middle of its block steps back before it sets a block in the cell beside it.
+  A stream running down a tunnel pushes the bot against the next cell, and a block for a step up there was
+  refused by the server, the bot's side being in the way: the route asked for it again ten times and more
+  before anything else was tried. The placing now walks the bot back toward the middle of its own cell first.
+- The bot finds its way back to a place it walked to, by the way it walked, however that walk ended. The trail
+  drops a crumb every four blocks, so a walk can end most of that past its last crumb, and a place counted as
+  on the trail only within three blocks of a crumb: now and then the bot knew no way back to where it had just
+  been, two blocks off through a wall, and dug through the wall. A place now counts within 5.5 blocks of a
+  crumb, unless the bot turned back from that place before.
+- Rock the bot took to lie behind a face no longer turns into open ground when it walks away. A tunnel seen to
+  run on to the edge of sight is taken to go on past it, and that run was also started by open space the bot
+  only remembered, however far past the edge: a cell was rock from near and open from far, and a route planned
+  through it from far was gone when the bot came near. On the floor of a highland ravine routes came and went
+  this way some twenty times in two minutes. The run now starts only from open space within sight.
+- A bot at the foot of a waterfall no longer plans its way up the falls each time they are out of its sight.
+  It never swims up falling water it can see, but world memory keeps water by its name alone, so falls it
+  had turned away from came back as a still pool to swim up through: the route went back to them, saw them
+  falling, and was planned again, over and over. On a highland trip a Bedrock bot spent two minutes at the
+  bottom of one pit that way. Water seen falling is now remembered as falling until the cell is seen to hold
+  something else.
+- With fair play on, a step the bot keeps failing is left out of its routes wherever the bot is by then. The
+  step was known by where the bot stood when it gave up, and a bot that slid back down the vines it was
+  climbing stood at their foot, two blocks under the step that failed: the same route was planned again, and
+  the bot went up and slid down for as long as it led that way. The step is now the route's own, from the
+  cell the route took it from.
+- A drop lying on top of something two blocks high is picked up from its foot. The game hands a player an item
+  that lies up to half a block over their head, and the pick-up walk only ended level with a drop or one block
+  under it: a cobblestone that hopped onto the boulder it was mined from had no place to be fetched from, and
+  was left there. Such a drop now counts as within reach from the ground beside it.
+- With fair play on, a bot no longer walks into deep snow and stands pushing against it. Snow lies in layers,
+  and a body stands on top of them: eight layers are a block high, too high to step onto from bare ground or
+  thin snow, and too high to jump onto up a step. The pathfinder takes every layer of snow for level ground,
+  so on a snowy slope a route led straight at snow the bot couldn't get onto, and the walk gave it up as stuck
+  again and again. A step that ends on snow the bot sees lying too deep for it now digs the snow off first, as
+  a player clears deep snow from their way, at a small price, so a way beside it on snow it can walk onto is
+  taken when there is one. A step across a corner goes between the cells on both sides of it, so none is
+  taken where the snow lies that deep in both. Snow seen only at the last moment, at the top of a step above
+  the bot's eye, has the route planned again before the bot walks into it.
+- On Bedrock, a bot on the floor of a tall cave knows it is underground. A Bedrock server sends no light, and
+  the bot went by the roofs it had seen within 24 blocks: in a cavern higher than that it took itself for
+  standing in daylight and the rock it hadn't seen for open ground, and tunnelled sideways for minutes instead
+  of digging its way up. The daylight in a cell is now worked out from the blocks, as the game does on the
+  player's own device: straight down from the sky, then spread sideways a block dimmer each step, so the ground
+  under a ledge or in a cave's mouth is lit as it is on Java. Lamps are still judged from the ones the bot has
+  seen.
+- A bot in a dungeon, or anything else built underground, knows it is underground. The rock it takes unseen
+  cells for was the ground it touched, and on a dungeon's cobblestone floor it touched none: it took itself
+  for being on the surface, walked on across country a stretch at a time, and dug a level tunnel through the
+  rock for minutes instead of its way up. Touching none, it now goes by the nearest natural ground it has
+  seen.
+- Water a route digs into is plugged on a long climb too. The plug went only to a dig made with a route in
+  hand, and on a long climb, where the route search is still running, the pathfinder drops the route at every
+  block dug. A bot climbing out of a deep cave dug up into a flooded pocket near the surface, let it run down
+  its staircase, and spent the rest of its time in the water; it now plugs the hole and digs round.
+- Water running on from one hole is no longer taken for more holes. Under a lake's bed the water from one
+  hole ran down the bot's staircase, and every cell it ran into counted as a hole of its own: the route was
+  planned again for each, blocks went into running water, and the bot stood in its flooding staircase,
+  plugging, until it ran out of air. A hole is now only a cell dug with no running water known beside it,
+  and not just under a hole opened a moment before.
+- A bot that made bone meal at a composter no longer ends up standing inside it. The bone meal pops out over
+  the composter, and fetching it could take the bot up onto the composter, which is hollow: it dropped in, and
+  no walk led out, so whatever it was asked next (`!boneMealField`, say) failed with every walk stopped
+  by the composter's wall. It now jumps back out, as a player does, hops again when a hop comes to nothing,
+  and ends the composting on the ground beside the composter, not on its rim, where the next walk could
+  drop it back in.
+- A bot climbs vines. The physics library keeps a list of game versions for each thing that changed between
+  them, and climbing by pressing jump stopped at 26.2: on 26.3 a bot rose on a ladder or a vine only while it
+  walked into a block. A ladder's own plate is one, so ladders worked. Vines have none: a route up the vines
+  on a tree trunk had the bot rise against the trunk, slide down as it steered for the middle of the cell,
+  and give the step up as stuck, for as long as the route led that way. The library's own branch has 26.3 in
+  every list now and this fork pins it, which also brings 26.3's rules for when a fluid counts, shallow lava
+  and sprinting on past a glancing collision. On Bedrock the fix is in the pinned physics branch, where the
+  climb by jumping holds for the edition. A live scene climbs vines up a trunk on both editions.
+- A walk down a long tunnel the bot has seen only part of no longer turns back to dig through a wall when
+  its route takes more than a moment to work out. Two things closed the unseen part of the tunnel to a search
+  that ran on while the bot was already walking. The pathfinder moves the last step of the route so far to
+  the middle of its block, and the search goes on from that step: half a block off, the next step west or
+  north looked like a jump across a gap, which is never made onto ground the bot hasn't seen. The step is now
+  weighed as the cell the search chose.
+- And the edge of the bot's sight, past which a tunnel is taken to go on, was measured from where the bot
+  was at that moment, while what it knew dated from a few steps back: a cell just past the edge then was
+  inside it now, still not seen, and so taken for hidden rock. The edge is now measured from where the bot
+  stood when it last took stock.
+- A walk no longer stops a few blocks short with "No path to the goal!" at a spot it could walk straight to.
+  A route that takes more than a moment to work out is handed to the walk in parts while the search goes on,
+  and the pathfinder moved the steps it handed over to the spots to stand on, the search's own steps among
+  them. When the last of them was the goal's own cell, the goal no longer took it for the end, and the search
+  ran out with no path. The walk now gets copies (a fix to the pathfinder library, offered to it).
+- A route search looks at its cheapest step first. The pathfinder's list of steps to look at next skipped
+  its last entry when putting itself back in order, so a search often went on from a step that was not the
+  cheapest, and a route could come out dearer than the best one. This takes the fix the library has merged
+  but not released.
+- A bot that slips into a field's water climbs back out. Walking a field it never jumps, so that it never
+  lands on the farmland, and in water the same key is the one that swims up: at the bottom of the water it
+  stood for the rest of the round, every walk ending short, and the round stopped with "the crops you broke
+  gave you nothing" and the crops it had cut lying where they fell. It now climbs out, and with care:
+  swimming up against the rim throws the bot high enough to trample the farmland it lands on, so it creeps
+  up to the first upward kick the game gives, lets go, and steps on. On Bedrock the game's own lift is higher,
+  and now and then the climb costs the one cell of farmland it lands on.
+- With fair play on and a view like a player's screen, a bot at a corner looks down a short way across before
+  it plans a walk along it. A way two or three steps long that turned off beside the bot (the gap at the end
+  of a wall between two passages) had its second step on ground the bot had walked past without looking at,
+  and a step that near needs ground it has looked at, so the only route was one that dug through the wall.
+- On Bedrock, a walk no longer stops at a thin layer of snow. A walk digs snow whatever is in hand, and its
+  list of snow is in Java's names; Bedrock calls the thin layer `snow_layer`. Read by its own name it was no
+  snow: a walk with no shovel in hand stopped at the first layer its route dug, and routes went round snow as
+  they go round stone the bot has no pickaxe for.
+- Picking up a drop no longer takes the bot into water beside it. A drop lying on farmland, a slab or a path
+  is, in whole blocks, one below the feet of a bot standing next to it, and the pick-up walk only ended level
+  with the drop or lower: beside a field's water, that was the water, and the walk out of it trampled the
+  farmland. Such a drop now counts as within reach from beside it, a pick-up walk ends standing in water only
+  for a drop that is in water itself, and swimming costs it more than walking round.
+- With fair play on, every walk begins with the look at the ground ahead, not only a walk to a place. A walk
+  to pick up a drop is sent straight to the pathfinder, and through a player's screen it began with the ground
+  at the bot's feet never looked at, so its route search found no plain first step.
+- With fair play on, a bot under a pond's ice breaks the ice over its head at once. Looking round under
+  water it sees the ice on every side but not the piece right over it, and took that piece for a hole: it swam
+  up into the ice, and only planned again, to break it, seconds of air later. A cell it hasn't seen, level with
+  ice it sees beside it and over water, now counts as ice.
+- A bot swimming up to a hole one block wide, such as the one it has just broken in a pond's ice, no longer
+  floats under the hole's edge until its air runs out. It now keeps swimming toward the middle of the hole
+  until it fits through (a fix to the pathfinder library, offered to it; Bedrock Edition had it already).
+- With fair play on, a bot on the floor of a frozen pond no longer tunnels out through the pond's wall. A dig
+  made from water is priced at the time it takes there, but only the first block of such a tunnel counted as
+  dug from water: the rest were rock when the route was planned, though the pond runs in behind the bot as it
+  digs. Priced as dry, the tunnel cost a little less than breaking the ice overhead, and a bot that took it
+  ran out of air in it. The blocks a tunnel digs level with the water or below it, as far as water runs, are
+  now priced as dug under water too.
+- With fair play on, a bot under water no longer tries to climb out on a block it sets down beside itself. The
+  pathfinder offered that step at the same price as swimming up, and when it won the tie the bot stayed on the
+  bottom trying to place a block into the water until its air ran out. A swimmer's route now only swims up.
+- With fair play on, a bot digging under a lake plugs a second hole it opens beside one it has just plugged.
+  Water coming in within a few blocks of a hole a moment old was taken for that hole's water running on, even
+  with the hole already shut: the new hole stayed open, the lake ran down the bot's staircase, and it dug on
+  with its head under water until its air ran out.
+- A bot following a way it walked before no longer goes a long way round, or digs under a wall, to get back
+  onto it. Where a remembered way is blocked, the bot tries an ordinary path to the next spots on it, and from
+  off the way, to a spot that leads on, and any path there counted, however long: with a wall put up along a
+  remembered way, it trekked round the wall's far end or tunnelled under it to reach a spot a few blocks off,
+  past a goal that lay straight ahead. Such a path may now be only a little longer than the stretch of the
+  way it stands in for, and the path over to a spot that leads on only as long as the trip is worth;
+  otherwise the trip is left to ordinary travel.
+- With fair play on, a minute of work in one place is no longer taken for a dead end. The watch for a bot
+  going round and round, no nearer its goal, didn't begin again when a walk reached its goal, so short walks
+  about a field added up to a minute "no nearer". For the next three minutes every step there cost a route
+  twenty steps more: searches ran long, and walks timed out or wandered off the way.
+- A bot at the top of a ladder with a block to dig before it can step off digs it from the ladder, holding
+  on. It let go to stand on the ground first, slid back down to the ladder's foot, and where its route was
+  planned again there, went up and down the ladder for the rest of the walk: a bot that looks only where it
+  faces takes the top of a tower it hasn't seen for one more block of it, so with fair play on this came up at
+  the top of every ladder up a wall (a fix to the pathfinder library, offered to it).
+- A bot buried by falling gravel or sand frees its head first: it digs the block its head is in before
+  anything else, without turning, and again as more falls in. It dug the blocks beside it first, turning to
+  each, while its head stayed in the gravel and it lost health; turning at a player's speed, it could run
+  out of health before it was out (a fix to the pathfinder library, offered to it).
+- A bot swimming under water no longer floats over a step of its route that it has risen past. It swims up
+  the whole time it is in water, and a step counts as reached only within a block of it: over a step by more
+  than that, it stayed there until the step was given up as stuck, three and a half seconds later. Under ice
+  those were seconds of air it didn't have. Where the route goes on up, the bot now goes on from the first
+  step it has yet to rise to, and where the route runs along the bottom, it sinks to it (two fixes to the
+  pathfinder library, offered to it).
+- With fair play on, a bot digging a staircase down no longer steps onto a spike its last dig uncovered. The
+  planning rule kept routes off a spike the bot had seen, but under rock never seen there is nothing to see:
+  the step's floor was taken for more rock, the dig showed a spike hanging from the very block dug, and the
+  look after the dig took it for a floor. It fell away, and the bot fell 39 blocks into the cave below. The
+  look after a dig now takes a spike under the step for no floor, and the route is planned again.
+- A bot digging its way down no longer digs the block out from under its own feet. To get lower it steps
+  aside and digs the block it stood on from there. When the route search ran on past its first moment, the
+  pathfinder took the step aside off the route, the bot being right over the step after it, and the bot dug
+  where it stood: on the way down to a deep cave it came through the cave's roof and fell to its death (a
+  fix to the pathfinder library, offered to it).
+- With fair play on and a narrowed view, a bot cutting sugar cane, bamboo or cactus picks up every piece.
+  Cutting a stalk brings down what is above the cut, and those pieces fall from higher and land to any side,
+  or in the water the cane grows by: out of view, one was left lying now and then. When fewer pieces reach
+  the bag than fell, the bot now looks all round and picks up again.
+- The mob reflex gets away from hits it can't see the cause of once, not over and over. Two such hits within
+  four seconds send the bot twelve blocks off, and for as long as they were that fresh each round of the
+  reflex sent it off again: a bot hit twice by arrows with nothing in view to put them down to ran three
+  times in a row, over twenty blocks. The hits a retreat has answered are now spent when it ends, and only
+  new ones send the bot away again.
+
 ## [1.40.0-bedrock.1.42.0] - 2026-12-04
 
 Whole live suites spread over the fleet: `fleet.js --suite=java,bedrock` runs every live script of both editions,
@@ -2132,7 +2425,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...HEAD
+[1.41.0-bedrock.1.43.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...v1.41.0-bedrock.1.43.0
 [1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0
 [1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
 [1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
