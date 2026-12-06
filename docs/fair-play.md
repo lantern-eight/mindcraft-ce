@@ -434,8 +434,10 @@ player's legs do.
 - Gathering picks up only the drops the bot can see. When a block it broke gave nothing, the bot looks at
   the floor where the block was, and if no item is to be seen there, steps over to the hole when it is at
   or below its feet, and looks again. A drop at the bottom of a hole beside the feet can hide behind the
-  block the bot stands on, or below the screen, and it was left on the ground. The bot never knows where
-  the drop is, only where the block was.
+  block the bot stands on, or below the screen, and it was left on the ground. The drop of a block broken
+  above the feet, such as the top log of a tree, falls and spreads as it does: the bot looks for it on the
+  ground under where the block was, a few blocks round. The bot never knows where the drop is, only where
+  the block was.
 - With world memory on, `!recall("sand")` lists the nearest sand the bot remembers seeing: where, how far,
   which way, how long ago. Searches like `!searchForBlock` use the same memory.
 - "Could not find any sand" now means "haven't seen any". An empty-handed search says so, so the model

@@ -53,6 +53,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   on and slid back down, again and again, for up to a minute and a half.
 - A bot on top of a trunk or a cliff hung with vines it knows of climbs down them, where it found no way down
   at all (the pathfinder pin has a fix of this fork's, PrismarineJS/mineflayer-pathfinder#442).
+- Gathering a tree under fair play, the drop of a log broken above the bot's head is looked for on the ground
+  under it, a few blocks round, where it falls. It was looked for where the log had been, and one that fell
+  and rolled two blocks aside was left behind.
 - World memory keeps the blocks the bot's body passed through, by touch, as it passes. Of a quick climb up vines
   or a ladder it kept only what a look-around caught, and on the way back down the bot took the middle of the
   climb for unknown ground and dug down beside it.

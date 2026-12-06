@@ -66,6 +66,14 @@ test('no walk for a block broken above the feet, or when the bot already stands 
     assert.deepEqual(inside.walks, [], 'standing in the hole already');
 });
 
+test('the drop of a block broken above the feet is looked for on the ground under it, where it fell', async () => {
+    const { bot, looks } = seeker();
+    const asked = [];
+    assert.equal(await lookForMissingDrop(bot, new Vec3(2, 66, 1), options((b, cell) => { asked.push(cell); return false; })), true);
+    assert.deepEqual([looks[0].x, looks[0].y, looks[0].z], [2.5, 64.15, 1.5], 'the floor under the broken log, at the bot\'s own level');
+    assert.deepEqual(asked.map(c => [c.x, c.y, c.z]), [[2, 64, 1]], 'and the drop is looked for there');
+});
+
 test('a walk that finds no way leaves the bot where it was, its own movements back', async () => {
     const { bot, movements } = seeker();
     bot.pathfinder.goto = async () => { throw Object.assign(new Error('No path'), { name: 'NoPath' }); };
