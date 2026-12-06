@@ -116,6 +116,9 @@ No code was copied for these. They are credited because the work builds on them.
   [`simondoccumentmanager2-glitch/mindcraft`](https://github.com/simondoccumentmanager2-glitch/mindcraft)
   ("Yosi"), which lists it among its movement rules. Idea only, no code: the price on a step onto farmland in
   `src/agent/fairplay/fair_legs.js` is this fork's own.
+- **Sparing good tools on a walk's digs** (a plain tool before an enchanted one, never a tool's last uses) comes
+  from the same fork's movement rules (`movement_rules.js`). Idea only, no code: the choice in
+  `src/agent/toolcare/` is this fork's own.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
   heard lines in `src/agent/fairplay/perception.js`, through a player's screen.
@@ -289,6 +292,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/neighbor/` (all files)
 - `src/agent/explore/` (all files)
 - `src/agent/recovery/` (all files)
+- `src/agent/toolcare/` (all files)
 - `src/agent/corridor/` (all files)
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
@@ -297,7 +301,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/fetch_way.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/store_way.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`,
   `src/agent/action_hold.js`, `src/models/prompt_cache.js`
-- `tests/fairplay_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
+- `tests/fairplay_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/bag_room.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,

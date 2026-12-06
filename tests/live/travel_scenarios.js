@@ -27,6 +27,10 @@
 // with cobblestone between the cells and sandstone beside it, the way out goes through the sandstone: only the
 // rock the land is made of is dug by hand.
 //
+// Built again with tools in the bag, it checks tool care: with a pickaxe enchanted with Silk Touch and a plain
+// iron one, the walk out digs with the iron one; with only an iron pickaxe down to its last five uses, the
+// walk leaves it be and stuck recovery digs out by hand.
+//
 // The stuck scene is a tunnel through stone with deep snow across it: a block's height of snow layers, which the
 // pathfinder takes for something to walk through and a body can't. With fair play off nothing knows better, so
 // the bot walks into it and sticks, and plans the same walk again. Without stuck recovery it stands there for
@@ -293,6 +297,46 @@ try {
         assert.ok(changed.sandstone.length > 0, 'the way out went through the sandstone');
         return { ...walk, dug: [...changed.sandstone, ...changed.stone] };
     });
+    // Tool care, in the shut-in scene with tools in the bag: which pickaxe the walk out digs with.
+    const { careForTools } = await import('../../src/agent/toolcare/install.js');
+    const held = name => bot.inventory.items().find(item => item.name === name);
+    // A pickaxe given with this much wear: Java writes it as the item's damage, Bedrock as its data value.
+    const giveWorn = (name, damage) => cmd(stage.edition === 'bedrock' ? `give ${NAME} ${name} 1 ${damage}` : `give ${NAME} ${name}[damage=${damage}]`);
+
+    await step('with tool care, a walk out through stone digs with the plain pickaxe and keeps the enchanted one', async () => {
+        assert.ok(careForTools(bot), 'tool care is in place');
+        await shutInScene({ built: false });
+        // The enchanted one is given first, held and enchanted where it is held, as the console enchants.
+        await cmd(`give ${NAME} diamond_pickaxe`);
+        await delay(800);
+        await bot.equip(held('diamond_pickaxe'), 'hand');
+        await cmd(`enchant ${NAME} silk_touch 1`);
+        await cmd(`give ${NAME} iron_pickaxe`);
+        await delay(1200);
+        assert.ok(held('diamond_pickaxe')?.enchants?.length, 'the diamond pickaxe is enchanted');
+        const walk = await walkOut(60000);
+        assert.equal(walk.outcome, 'arrived', `the walk ended with ${walk.outcome}, ${walk.left} away; it said ${JSON.stringify(walk.said)}`);
+        const dug = shutInChanged({ built: false }).stone;
+        assert.ok(dug.length >= 2, `it dug its way out: ${dug}`);
+        assert.ok(held('iron_pickaxe')?.durabilityUsed > 0, 'the iron pickaxe did the digging');
+        assert.equal(held('diamond_pickaxe')?.durabilityUsed ?? 0, 0, 'the enchanted pickaxe was kept');
+        return { ...walk, dug, ironUsed: held('iron_pickaxe').durabilityUsed };
+    });
+
+    await step('with tool care, a pickaxe down to its last uses is not used: the bot digs out by hand', async () => {
+        await shutInScene({ built: false });
+        await giveWorn('iron_pickaxe', 245);
+        await cmd(`give ${NAME} cobblestone 4`);
+        await delay(1200);
+        const before = held('iron_pickaxe')?.durabilityUsed;
+        assert.equal(before, 245, 'the pickaxe has five uses left');
+        const walk = await walkOut(120000);
+        assert.equal(walk.outcome, 'arrived', `the walk ended with ${walk.outcome}, ${walk.left} away; it said ${JSON.stringify(walk.said)}`);
+        assert.ok(walk.said.some(line => /digging rock by hand/.test(line)), `it dug by hand: ${JSON.stringify(walk.said)}`);
+        assert.equal(held('iron_pickaxe')?.durabilityUsed, before, 'the worn pickaxe was not used');
+        return walk;
+    });
+
     // The stuck scene, beside the shut-in one: a tunnel east through stone, with deep snow across it.
     const TZ = 20, SNOW_X = SX + 12;
     const TUNNEL = { x: SX, y: Y, z: TZ };

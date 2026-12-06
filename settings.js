@@ -177,6 +177,11 @@ const settings = {
     // with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off;
     // false leaves walks as Mindcraft-CE has them. See docs/stuck-recovery.md.
     "stuck_recovery": true,
+    // Tool care: a walk that digs its way uses a plain tool before an enchanted one, while the plain one is
+    // no more than twice as slow, and never a tool's last few uses, so a route goes round what only a worn
+    // tool could dig. Works with fair play on or off; false lets the pathfinder pick the fastest tool, as
+    // Mindcraft-CE does. See docs/tool-care.md.
+    "tool_care": true,
     // Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. false walks it a stretch at a time toward the goal

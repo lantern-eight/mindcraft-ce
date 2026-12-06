@@ -355,6 +355,11 @@
         "default": true,
         "description": "Stuck recovery: a walk that isn't getting anywhere tries the next thing instead of the same thing. It looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off. See docs/stuck-recovery.md."
     },
+    "tool_care": {
+        "type": "boolean",
+        "default": true,
+        "description": "Tool care: a walk that digs its way uses a plain tool before an enchanted one, while the plain one is no more than twice as slow, and never a tool's last few uses, so a route goes round what only a worn tool could dig. Works with fair play on or off. See docs/tool-care.md."
+    },
     "corridors": {
         "type": "boolean",
         "default": true,
