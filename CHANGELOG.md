@@ -9,6 +9,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.41.0-bedrock.1.43.1] - 2026-12-06
+
+A correction to the Bedrock docs. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Fixed
+
+- `docs/bedrock.md` no longer lists "the bot sometimes stays dead" as a gap on Bedrock. The pinned adapter has
+  answered the server's search for a place to respawn since 1.37.0-bedrock.1.39.0, and a check on a 1.26.60
+  server with the death screen on now bears it out: the bot came back from all 80 deaths, by the console, by a
+  fall, twice in a row and in a fight.
+
 ## [1.41.0-bedrock.1.43.0] - 2026-12-06
 
 Stuck recovery, and caves on both editions. A walk that isn't getting anywhere tries the next thing instead of
@@ -2425,7 +2436,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...HEAD
+[1.41.0-bedrock.1.43.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...v1.41.0-bedrock.1.43.1
 [1.41.0-bedrock.1.43.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...v1.41.0-bedrock.1.43.0
 [1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0
 [1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
