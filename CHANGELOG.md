@@ -95,6 +95,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   known water costs on top was a fixed sum, a tenth as heavy there: the bot plugged the hole, dug up again a
   block over, and opened the pond fourteen to twenty times without getting up. Such walks were the usual ones
   under a pond on Bedrock.
+- For a minute after water breaks in by a block the bot dug, it digs nothing within three blocks of that hole
+  at its height. That ground was priced, not closed, and a price does not hold a bot climbing out of a cave:
+  its search for the far goal seldom ends, and it walks the part of a route found so far, which leads to
+  wherever the search has got nearest the goal, whatever that costs. A bot plugged the hole, dug the block
+  beside it within a second, and let the pond in again, three times in eight seconds; the water ran down its
+  staircase and washed it back toward the cave floor. On Bedrock about one climb in four out of the deep
+  cave ended that way. The ground lower down stays open to digging, so there is a way round under it.
 - Rock the bot takes for rock only because it is underground is open ground again once it is not. Such rock
   was written down as the lasting rock behind a face it had seen, so it stayed, in patches, after the bot came
   up, or after daylight came in through a hole it had dug: routes threaded the open cells between the patches,

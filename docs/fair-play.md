@@ -325,9 +325,12 @@ assume I can walk there, and look when I get to it."
   dug while its search is still running, as on a long climb), the route is planned again at once, and
   the new route starts with a step that puts a block into that cell (against a solid block it has seen,
   within reach) before it goes anywhere; once the plug is in, it is planned once more. For a minute after,
-  the cell is not dug again, and digging near it at that height costs far more, lower down a little more:
-  the bot saw the lake come in there, so it knows the lake is right there, as a player who just plugged
-  such a hole would. With no block to place, or nothing to put one against, the new route goes without the
+  the cell is not dug again, nor is any block within three blocks of it at that height (a block up or
+  down); lower down a dig costs a little more: the bot saw the lake come in there, so it knows the lake is
+  right there, as a player who just plugged such a hole would. That is a rule, where other water near a dig
+  is a price, because a price doesn't hold a bot underground: a search for a far goal seldom ends there, and
+  the bot walks the part of a route found so far, which leads to wherever the search has got nearest the
+  goal, whatever it costs. With no block to place, or nothing to put one against, the new route goes without the
   plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
   the water after: that is the same water, and nothing is done about it (a cell dug with running water known
   beside it, or within three blocks of a hole just opened, level with the hole or lower). Once the bot has plugged the

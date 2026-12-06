@@ -1587,7 +1587,7 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
     // hear the block went. A dig counted only with a route in hand, the water a bot dug up into near the top of
     // such a climb was no breach, and ran down its staircase and washed it thirteen blocks back down.
     for (const [blocks, searching] of [[true, false], [false, false], [true, true]]) {
-        const { world, bot, legs, lookAround } = setup(build, { position: [0.5, 10, 0.5] });
+        const { world, bot, legs, lookAround, now } = setup(build, { position: [0.5, 10, 0.5] });
         const dirtItem = world.registry.itemsByName.dirt;
         if (blocks) bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
         lookAround();
@@ -1600,7 +1600,10 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
         bot.emit('path_update', { status: 'success', path: [step, { hash: '2,10,0', x: 2.5, y: 10, z: 0.5, cost: 8, toBreak: [], toPlace: [] }] });
         const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
         const digWest = () => movesFrom(new pf.Movements(bot), -1, 10, 0)['-2,10,0'];
-        const westBefore = digWest();
+        const digFarWest = () => movesFrom(new pf.Movements(bot), -4, 10, 0)['-5,10,0'];
+        const digUnder = () => movesFrom(new pf.Movements(bot), -1, 8, 0)['-2,8,0'];
+        assert.equal(digWest()?.dig, 2, 'before any water: the ground beside the bot can be dug');
+        const underBefore = digUnder();
         // The upper block is dug; then the lake runs into it.
         world.set('air', 1, 11, 0);
         if (searching) bot.emit('path_reset', 'block_updated');
@@ -1613,9 +1616,14 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
         const digAgain = m.safeToBreak({ ...bot.blockAt(new Vec3(1, 11, 0)), name: 'dirt', type: dirt, position: new Vec3(1, 11, 0) });
         legs.planning = false;
         assert.equal(digAgain, false, 'the cell the water came in by is not dug again for a while');
-        const westAfter = digWest();
-        assert.equal(westAfter?.dig, 2, 'the ground round it can still be dug');
-        assert.ok(westAfter.cost > westBefore.cost + 30, `but digging at the height the water came in, near it, costs much more: ${westAfter.cost} against ${westBefore.cost}`);
+        // The search hands over the best part of a route found so far, whatever it costs, and the bot walks it:
+        // a price on digging beside the hole did not keep a bot from it, and it opened the lake again a block
+        // over, three times in eight seconds, and was washed down its staircase.
+        assert.equal(digWest(), undefined, 'nor is the ground near it, at the height the water came in');
+        assert.equal(digFarWest()?.dig, 2, 'further off the ground can still be dug');
+        const underAfter = digUnder();
+        assert.equal(underAfter?.dig, 2, 'and so can the ground under that height');
+        assert.ok(underAfter.cost > underBefore.cost, `where a dig costs more: ${underAfter.cost} against ${underBefore.cost}`);
         assert.equal(replans, 1, 'the route is planned again at once');
         assert.equal(legs.replanWhy.breach, 1);
         // The pathfinder takes up the new route: with a block to plug the hole, it begins by placing it.
@@ -1645,6 +1653,8 @@ test('water running into a cell the bot has just dug is plugged, the cell is not
         const after = [{ hash: '0,10,1', x: 0.5, y: 10, z: 1.5, cost: 1, toBreak: [], toPlace: [] }];
         bot.emit('path_update', { status: 'success', path: after });
         assert.equal(after.length, 1);
+        now.advance(60000);
+        assert.equal(digWest()?.dig, 2, 'a minute on, the ground near the hole can be dug again');
         legs.stop();
     }
 });

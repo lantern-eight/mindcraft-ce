@@ -107,11 +107,6 @@ const ROOFED_WATER_PRICE = 8;
 // band is wide on purpose: the bot knows a lake is up there, not exactly how deep its bed lies (waterOverhead).
 const WATER_OVERHEAD_PRICE = 8;
 const WATER_OVERHEAD_BAND = 4;
-// A step that digs at the height where the bot has just seen water break in, near where it did, costs this much on
-// top. It is steep on purpose: the price above is a nudge, and a route a column over, at the same height, beat a
-// long way round under dry ground for it, opening the same lake again column after column. Water that came in
-// says the lake is right there, at that height; the bot digs there again only when there is no other way at all.
-const BREACH_LEVEL_PRICE = 40;
 // A step out of the water that digs a block with water the bot knows of close beside it, or over it, costs this
 // much on top: the water may come out into the hole, onto the bot (waterBeside).
 const WATER_BESIDE_PRICE = 20;
@@ -1326,7 +1321,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
     // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
     function safeToBreak(movements, library, block) {
-        if (breachAt(block.position)) return false;
+        if (nearBreach(block.position)) return false;
         if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
         const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
         for (const rule of lifted) movements[rule] = false;
@@ -1429,21 +1424,17 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // where it can, as a player keeps clear of the lake they know is up there. Where there is no other way, the
     // bot digs on, and if the water breaks in, it plugs the hole (see the breach, below).
     // Water the bot saw break in by a cell it dug (the breach, below) says more of the ground round that cell: the
-    // lake is right there, at that height. Digging there again, a block or two over, costs BREACH_LEVEL_PRICE;
-    // lower down, under it, the band's price, as for water remembered. A player who has just plugged a hole into
-    // a lake doesn't dig up again a block over.
+    // lake is right there, at that height. At that height the ground near the cell is not dug at all for a while
+    // (nearBreach); lower down, under it, a dig costs the band's price, as for water remembered.
     // Returns what the dig costs on top: 0 where no water is known overhead.
     function waterOverhead(movements, block) {
-        let price = 0;
         const t = breaches.size ? clock() : 0;
         for (const hole of breaches.values()) {
             if (t - hole.at >= BREACH_HOLD_MS) continue;
             if (Math.abs(hole.x - block.x) > BREACH_NEAR || Math.abs(hole.z - block.z) > BREACH_NEAR) continue;
             const under = hole.y - block.y;
-            if (under >= -1 && under <= 1) return BREACH_LEVEL_PRICE;
-            if (under > 1 && under <= WATER_OVERHEAD_BAND) price = WATER_OVERHEAD_PRICE;
+            if (under > 1 && under <= WATER_OVERHEAD_BAND) return WATER_OVERHEAD_PRICE;
         }
-        if (price) return price;
         for (let up = 1; up <= WATER_OVERHEAD_BAND; up++) {
             const above = movements.getBlock(block, 0, up, 0);
             if (above.liquid && !isLava(above)) return WATER_OVERHEAD_PRICE;
@@ -1949,7 +1940,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // the water the bot is in, not water breaking in. Plugging it, a bot under a pond's ice shut the hole it had
     // just broken to climb out, and ran out of air.
     const BREACH_SPOT_MS = 4000;    // water in a cell dug this recently came in through the bot's own dig
-    const BREACH_HOLD_MS = 60000;   // the cell water came in by is not dug again for this long
+    const BREACH_HOLD_MS = 60000;   // the cell water came in by, and the ground round it at that height, are not dug for this long
     const PLUG_WAIT_MS = 3000;      // how long routes keep beginning with the plug before it is given up
     const PLUG_REACH = 4.5;
     const BREACH_NEAR = 3;          // the ground this many blocks round a breach is taken to have the water over it too
@@ -2048,13 +2039,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return null;
     }
-    // Was water seen coming in by this cell a short while ago?
-    function breachAt(at) {
+    // Was water seen coming in a short while ago by this cell, or by one near it (BREACH_NEAR blocks to any side)
+    // at this height, a block up or down? Then the lake is right there, and the cell is not dug: a player who
+    // has just plugged a hole into a lake doesn't dig again a block over. A rule, where other water near a dig
+    // is a price: underground a search for a far goal seldom ends, and the bot walks the part of a route found
+    // so far, which leads to wherever the search has got nearest the goal, whatever it costs. The ground under
+    // that height stays open to digging, so there is a way round.
+    function nearBreach(at) {
         if (!breaches.size) return false; // asked of every block a search thinks of digging
-        const key = cellKey(at), hole = breaches.get(key);
-        if (hole === undefined) return false;
-        if (clock() - hole.at < BREACH_HOLD_MS) return true;
-        breaches.delete(key);
+        const t = clock();
+        for (const [key, hole] of breaches) {
+            if (t - hole.at >= BREACH_HOLD_MS) { breaches.delete(key); continue; }
+            if (Math.abs(hole.y - at.y) <= 1 && Math.abs(hole.x - at.x) <= BREACH_NEAR && Math.abs(hole.z - at.z) <= BREACH_NEAR) return true;
+        }
         return false;
     }
 
