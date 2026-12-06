@@ -230,12 +230,16 @@ export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
         /**
          * Where the ground of a tile stands, as far as it was seen: the middle height of what was seen near
          * by, or half a tile's width under the one height seen from far off, since the tile may slope away
-         * from its middle. Null for a tile not seen. What lies well under this is a pit, a cave or the foot
-         * of a ravine, not the ground the plan counted on.
+         * from its middle. Null for a tile not seen, or with `guessed` the same way under the height guessed
+         * for it from the tiles beside it. What lies well under this is a pit, a cave or the foot of a
+         * ravine, not the ground the plan counted on.
          */
-        groundOf(tx, tz) {
+        groundOf(tx, tz, { guessed = false } = {}) {
             const survey = surveys.get(tileKey(tx, tz));
-            if (!survey) return null;
+            if (!survey) {
+                const guess = guessed ? guessOf(tx, tz) : null;
+                return guess === null ? null : guess - TILE / 2;
+            }
             return survey.far ? survey.y - TILE / 2 : summaryOf(survey).y;
         },
 

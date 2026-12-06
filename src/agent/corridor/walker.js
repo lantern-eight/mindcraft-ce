@@ -131,11 +131,11 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             noteStep(bot, state);
             if (!legOn) return;
             const now = Date.now(), here = bot.entity.position;
-            if (glance && now - glanced >= GLANCE_MS) { glanced = now; glance(bot, map); }
+            if (glance && now - glanced >= GLANCE_MS) { glanced = now; glance(bot, map); legOn.goal.fresh(); }
             // A leg is getting on while the bot keeps coming nearer its aim than it has been, or keeps
             // climbing higher than it has been: one going back and forth at the foot of a face, or down
             // into a hollow beside its way, does neither.
-            const near = legOn.goal.heuristic({ x: Math.floor(here.x), z: Math.floor(here.z) });
+            const near = legOn.goal.across({ x: Math.floor(here.x), z: Math.floor(here.z) });
             if (near <= legOn.nearest - GOT_ON || here.y >= legOn.highest + GOT_ON) {
                 legOn.nearest = Math.min(legOn.nearest, near);
                 legOn.highest = Math.max(legOn.highest, here.y);
@@ -192,8 +192,8 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
 
             const began = Date.now(), start = bot.entity.position.clone(), planMs = began - planning;
             walked++;
-            const region = new GoalRegion(aim, accepts, tile => map.groundOf(tile.tx, tile.tz));
-            legOn = { began, goal: region, markAt: began, nearest: region.heuristic({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y };
+            const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed }));
+            legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y };
             watch.walking(true);
             try {
                 await walk(bot, region);

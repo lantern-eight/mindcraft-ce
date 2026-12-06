@@ -157,6 +157,31 @@ test('a leg has arrived on the ground of a tile, not at the bottom of a hole und
     assert.ok(!legs.some(leg => leg.end[0] === 2 && leg.end[1] === 0), JSON.stringify(legs.map(leg => leg.end)));
 });
 
+test('a leg is steered at the ground of the tile aimed at, not at what lies under it', () => {
+    // The tile aimed at stands at 110, and a gorge with its floor at 45 runs in under it. A search that can't
+    // finish walks to the cell it found nearest, so the nearest must be up the slope, not in the gorge.
+    const region = new GoalRegion({ tx: 2, tz: 0 }, t => t.tx >= 2, t => (t.tx === 2 && t.tz === 0 ? 110 : null));
+    const inGorge = region.heuristic({ x: 36, y: 45, z: 8 }), onSlope = region.heuristic({ x: 22, y: 85, z: 8 });
+    assert.ok(onSlope < inGorge, `${onSlope} on the slope, ${inGorge} in the gorge`);
+    // Across, the gorge's end is the nearer of the two: that is what the search would walk to otherwise.
+    assert.ok(region.across({ x: 36, y: 45, z: 8 }) < region.across({ x: 22, y: 85, z: 8 }));
+    // On the tile's ground, and over it, height adds nothing.
+    assert.equal(region.heuristic({ x: 22, y: 104, z: 8 }), region.across({ x: 22, y: 104, z: 8 }));
+    assert.equal(region.heuristic({ x: 22, y: 140, z: 8 }), region.across({ x: 22, y: 140, z: 8 }));
+    // A tile whose ground the map doesn't know is steered at across only.
+    const unknown = new GoalRegion({ tx: 2, tz: 0 }, t => t.tx >= 2);
+    assert.equal(unknown.heuristic({ x: 22, y: 45, z: 8 }), unknown.across({ x: 22, y: 45, z: 8 }));
+    // Where the map can only guess at it, the guess steers the search but refuses no cell. What the map says
+    // is asked again once it has changed.
+    let seen = null;
+    const late = new GoalRegion({ tx: 2, tz: 0 }, t => t.tx >= 2, (t, guessed) => seen ?? (guessed ? 110 : null));
+    assert.ok(late.heuristic({ x: 36, y: 45, z: 8 }) > late.across({ x: 36, y: 45, z: 8 }));
+    assert.ok(late.isEnd({ x: 36, y: 45, z: 8 }));
+    seen = 110;
+    late.fresh();
+    assert.ok(!late.isEnd({ x: 36, y: 45, z: 8 }));
+});
+
 test('no corridor without fair legs, for a goal that follows an entity, near by, deep down, or inside a leg', async () => {
     const { walk } = land();
     assert.equal(await walkCorridor(stoodBot({ legs: false }), goalAt(808, 8), () => {}, { walk, ...FAST }), 0);
