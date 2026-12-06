@@ -112,6 +112,10 @@ No code was copied for these. They are credited because the work builds on them.
   [`marlucool/mindcraft-ce`](https://github.com/marlucool/mindcraft-ce) (MIT), which lists that check among its
   pathfinder fixes. Idea only, no code: the price on a climb up vines in `src/agent/fairplay/fair_legs.js` is
   this fork's own answer.
+- **Pricing a route's landing on farmland** comes from
+  [`simondoccumentmanager2-glitch/mindcraft`](https://github.com/simondoccumentmanager2-glitch/mindcraft)
+  ("Yosi"), which lists it among its movement rules. Idea only, no code: the price on a step onto farmland in
+  `src/agent/fairplay/fair_legs.js` is this fork's own.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
   heard lines in `src/agent/fairplay/perception.js`, through a player's screen.

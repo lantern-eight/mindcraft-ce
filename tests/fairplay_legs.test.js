@@ -2251,6 +2251,30 @@ test('a climb up vines costs more than one up a ladder, so a route goes round a 
     assert.equal(movesFrom(movements, 3, 1, 0)['4,1,0']?.cost, movesFrom(movements, 3, 1, 3)['4,1,3']?.cost);
 });
 
+test('a route goes round a field rather than across it, and never drops or jumps onto farmland', () => {
+    // A field of farmland, x 3 to 7 and z -3 to 3, sunk a block into the stone floor, so that a step onto it
+    // from the floor is a drop. The bot stands at its rim, where it sees down onto it.
+    const { bot, lookAround } = setup(w => {
+        w.fill('farmland', [3, -1, -3], [7, -1, 3]);
+        w.fill('air', [3, 0, -3], [7, 0, 3]);
+    }, { position: [2.5, 1, 0.5] });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    const into = (from, to) => movesFrom(movements, ...from)[to.join(',')]?.cost;
+    // Along the field on it, against along the floor beside it.
+    const onField = into([4, 0, 0], [5, 0, 0]), onFloor = into([4, 1, 8], [5, 1, 8]);
+    assert.ok(onField && onFloor, 'both can be walked');
+    assert.ok(onField >= onFloor + 3, `a step on the field ${onField}, on the floor ${onFloor}`);
+    // Down off the floor onto it: a landing that tramples.
+    const dropOnto = into([2, 1, 0], [3, 0, 0]);
+    assert.ok(dropOnto >= onField + 30, `a drop onto the field ${dropOnto}`);
+    // Over the field, the route goes round it.
+    const route = planRoute(bot, movements, near(10, 1, 0));
+    assert.equal(route.status, 'success');
+    assert.ok(!route.path.some(step => step.y === 0 && step.x >= 3 && step.x <= 7 && Math.abs(step.z) <= 3),
+        `no step on the field: ${route.path.map(s => `${s.x},${s.y},${s.z}`).join(' ')}`);
+});
+
 test('a route digs on beside water, as a player swimming does, but not beside lava', () => {
     // A pocket of water in solid rock, two blocks high, with the bot in it: every block round it is beside the water.
     const pocket = lava => w => {

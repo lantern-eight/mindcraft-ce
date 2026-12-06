@@ -27,6 +27,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   trapped, died in a loop, dug, built, swam or failed a leg, and with `--against=` flags where the round did
   worse than another.
 
+### Changed
+
+- A route goes round a field rather than across it, and never drops or jumps onto farmland: a landing tramples
+  farmland back to dirt and uproots its crops. Where a field is the only way, the bot still crosses it on foot.
+
 ### Fixed
 
 - A route no longer climbs the vines on a tree trunk as a way on: a climb up vines costs about six blocks of
