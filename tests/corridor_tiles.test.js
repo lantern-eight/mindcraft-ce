@@ -141,6 +141,27 @@ test('the ground of a tile stands where the middle of what was seen does, and is
     assert.equal(map.groundOf(3, 0), null, 'a survey that saw no ground says nothing');
 });
 
+test('a tile seen near by only in part keeps the height it was seen to have from far off', () => {
+    const map = createTileMap();
+    const foot = ground(x => (x < 3 ? 73 : null));
+    map.survey(0, 0, ground(73));
+    map.survey(1, 0, { far: true, y: 113 });
+    const far = map.cost(tile(0, 0), tile(1, 0));
+    // The bot comes to the foot of the face and sees a strip of the tile three columns wide.
+    map.survey(1, 0, foot);
+    assert.equal(map.groundOf(1, 0), 113 - TILE / 2);
+    assert.ok(map.cost(tile(0, 0), tile(1, 0)) >= far, `${map.cost(tile(0, 0), tile(1, 0))} at its foot, ${far} from far off`);
+    // The other way about: the foot seen first, the height over it afterward.
+    map.survey(1, 3, ground(x => (x < 3 ? 73 : null)));
+    assert.equal(map.groundOf(1, 3), 73);
+    map.survey(1, 3, { far: true, y: 113 });
+    assert.equal(map.groundOf(1, 3), 113 - TILE / 2);
+    // Once most of the tile has been seen near by, it stands where that says.
+    map.survey(1, 0, ground(x => (x < 12 ? 73 : null)));
+    assert.equal(map.groundOf(1, 0), 73);
+    assert.ok(map.cost(tile(0, 0), tile(1, 0)) < TILE + 2);
+});
+
 test('over open land the corridor heads straight for the goal', () => {
     const map = createTileMap();
     const field = planField(map, tile(0, 0), tile(10, 0));

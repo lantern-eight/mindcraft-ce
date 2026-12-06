@@ -48,6 +48,10 @@ The picture is kept in tiles of 16 blocks. For a tile, the map may hold:
 - **A survey made from far off:** one height for the whole tile, and whether it is water. See
   [the far view](#the-far-view).
 
+A survey made near by counts over one made from far off, unless it is thin: fewer than half of the tile's
+columns, as when the bot stands at the foot of a face and sees the foot and nothing over it. A thin survey
+leaves the tile at the height seen from far off, and adds what its own columns show of the way across.
+
 And for a crossing from one tile into the next, in that direction:
 
 - **Walked:** the bot crossed it on foot. A crossing made by falling counts one way only.
@@ -178,7 +182,8 @@ Mindcraft-CE's is edited for it.
 
 ## Tests
 
-- `tests/corridor_tiles.test.js`: what crossings cost, and which way the corridor goes.
+- `tests/corridor_tiles.test.js`: what crossings cost, what the map makes of a tile seen two ways, and which
+  way the corridor goes.
 - `tests/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
   kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into.
 - `tests/fairplay_skyline.test.js`: what is in view from far off.
