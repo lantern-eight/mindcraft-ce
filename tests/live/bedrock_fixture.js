@@ -231,6 +231,9 @@ function longestQuiet() {
     return Object.fromEntries([...pulses].map(([bot, pulse]) => [bot.username, pulse.longestMs]));
 }
 
+/** A failure's message on one line, whole: what a scene adds to it may run over several lines. */
+const oneLine = message => String(message).split('\n').map(line => line.trim()).filter(Boolean).join(' / ');
+
 /**
  * The steps of a live script, printed one line of JSON each, the way the Java live scripts print theirs.
  *
@@ -257,7 +260,7 @@ export function createReport() {
                 record(name, 'passed', started, await fn());
             } catch (error) {
                 // Recorded before it ends the run, so the summary doesn't call the run passed.
-                record(name, 'failed', started, { error: String(error.message).split('\n')[0] });
+                record(name, 'failed', started, { error: oneLine(error.message) });
                 throw error;
             }
         },
@@ -270,7 +273,7 @@ export function createReport() {
             try {
                 record(name, 'passed', started, await fn());
             } catch (error) {
-                record(name, 'failed', started, { error: String(error.message).split('\n')[0] });
+                record(name, 'failed', started, { error: oneLine(error.message) });
             }
         },
         async knownGap(name, fn) {
@@ -279,7 +282,7 @@ export function createReport() {
                 const details = await fn();
                 record(name, 'passed', started, { ...(details || {}), note: 'This known gap is closed. Update docs/bedrock.md.' });
             } catch (error) {
-                record(name, 'known_gap', started, { error: String(error.message).split('\n')[0] });
+                record(name, 'known_gap', started, { error: oneLine(error.message) });
             }
         },
         passed: () => countOf('passed'),
