@@ -22,7 +22,9 @@
 // The walk ends, and the walk to the goal itself is planned as before, when the goal is near, when a goal
 // lies deep in the ground (a player heads for the way in they know), when the bot is underground with no way
 // back to the daylight, or when leg after leg fails. A bot that finds itself underground on the way goes
-// back out and round, as on any long walk (fairplay/long_walk.js).
+// back out and round, as on any long walk (fairplay/long_walk.js). And it stops, handing the trip back to
+// whoever sent the bot with the reason, when something changes on the way that a player would stop and think
+// about: hurt, hungry, night, a way much longer than it looked, someone near (hand_back.js).
 //
 // It runs from travel_guide.js in place of stretches when it is installed (install.js), so it needs no hook
 // of its own in skills.js. A leg is itself a goToGoal: a mark on the bot stops it from starting another.
@@ -31,6 +33,7 @@ import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, backToDaylight, 
 import { createTileMap, tileOf, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';
 import { GoalRegion } from './leg_goal.js';
+import { reasonsNow, handBackWatch, handBackText } from './hand_back.js';
 
 export const FROM = 96;      // a goal farther than this is walked to along a corridor
 export const NEAR = 48;      // and the corridor is left when the goal is this near: the walk plans to the goal itself
@@ -54,7 +57,7 @@ const LEGS_KEPT = MOST_LEGS;  // the last legs kept, for a trip's record
 const statesOf = new WeakMap();
 function stateOf(bot) {
     let state = statesOf.get(bot);
-    if (!state) statesOf.set(bot, state = { map: createTileMap(), trip: null, legs: [], last: null, plan: null });
+    if (!state) statesOf.set(bot, state = { map: createTileMap(), trip: null, legs: [], last: null, plan: null, handBack: null });
     return state;
 }
 /** The bot's tile map, made when first asked for. */
@@ -63,6 +66,13 @@ export const tileMapOf = bot => stateOf(bot).map;
 export const corridorLegsOf = bot => statesOf.get(bot)?.legs ?? [];
 /** The plan a bot's last leg was walked by: { field, from, aim, kept } (field.js), or null; for a replay to draw. */
 export const corridorPlanOf = bot => statesOf.get(bot)?.plan ?? null;
+/** Why the bot's last long walk handed its trip back, as text for the model, once; null when it didn't. */
+export function takeHandBack(bot) {
+    const state = statesOf.get(bot);
+    const text = state?.handBack ?? null;
+    if (state) state.handBack = null;
+    return text;
+}
 
 const tileHere = bot => tileOf(bot.entity.position.x, bot.entity.position.z);
 const same = (a, b) => a.tx === b.tx && a.tz === b.tz;
@@ -101,11 +111,14 @@ function noteStep(bot, state) {
  *   the bot sees far off into the map, as it turns and walks
  * @param {(bot: object, each: () => void) => Promise<unknown>} [options.lookRound] - turns the bot to the ways
  *   it hasn't looked lately, calling `each` at every look; run before the first plan and after a leg that failed
+ * @param {(bot: object) => {health?: number, food?: number, timeOfDay?: number, players?: string[]}} [options.handBack] -
+ *   what the bot knows of itself and who is near, as it perceives them; with it, the walk hands the trip back
+ *   when that changes for the worse (hand_back.js), and takeHandBack says why
  * @param {number} [options.watchMs], [options.underMs], [options.stillMs], [options.mostMs] - the limits, shorter in tests
  * @returns {Promise<number>} how many legs were walked
  */
 export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null, glance = null, lookRound = null,
-    watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS } = {}) {
+    handBack = null, watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS } = {}) {
     const legs = fairLegsOf(bot);
     if (onLongWalk(bot) || !legs) return 0;
     const to = placeOf(goal);
@@ -118,10 +131,11 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const state = stateOf(bot), { map } = state;
     // A walk to the goal of the last one, soon after it, is the same trip going on: its corridor is kept to.
     if (!state.trip || Math.hypot(state.trip.to.x - to.x, state.trip.to.z - to.z) > SAME_GOAL || Date.now() - state.trip.at > TRIP_KEPT_MS) {
-        state.trip = { to, at: Date.now(), kept: null };
+        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null };
     }
     const trip = state.trip, goalTile = tileOf(to.x, to.z);
     state.last = null;
+    state.handBack = null;
 
     let walked = 0, fails = 0, why = null, legOn = null, glanced = 0, look = true;
     // The bot is looked at as it goes: its crossings from tile to tile are noted, the land it sees far off is
@@ -200,6 +214,22 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             const field = planField(map, from, goalTile, { kept: trip.kept });
             const corridor = field.corridor(from, LEG + 1);
             if (corridor.length < 2) { why = 'near'; break; }
+            // The trip is handed back when something has changed for the worse since it began. What the rest
+            // of the way costs is weighed against the share of the first plan that is left.
+            const toGo = field.toGo(from);
+            trip.first ??= { toGo, left: left() };
+            if (handBack) {
+                const planned = trip.first.left > 0 ? trip.first.toGo * left() / trip.first.left : null;
+                const now = reasonsNow({ ...handBack(bot), left: left(), toGo, planned });
+                const reason = trip.watch ? trip.watch.check(now) : null;
+                trip.watch ??= handBackWatch(now);
+                if (reason) {
+                    why = 'handBack';
+                    state.handBack = handBackText(reason, left());
+                    log(bot, state.handBack);
+                    break;
+                }
+            }
             const aim = corridor[corridor.length - 1], within = field.toGo(aim);
             const accepts = tile => field.toGo(tile) <= within && Math.max(Math.abs(tile.tx - from.tx), Math.abs(tile.tz - from.tz)) <= REACH;
             state.plan = { field, from, aim, kept: trip.kept };
@@ -244,7 +274,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
         }
         why ??= left() <= NEAR ? 'near' : fails >= MOST_FAILS ? 'stale' : 'most';
         noteEnd(bot, why, left(), walked);
-        if (walked) log(bot, `Walked ${walked} legs toward the goal; ${Math.round(left())} blocks left.`);
+        if (walked && why !== 'handBack') log(bot, `Walked ${walked} legs toward the goal; ${Math.round(left())} blocks left.`);
         return walked;
     } finally {
         watch.stop();

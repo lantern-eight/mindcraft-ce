@@ -27,6 +27,7 @@ stock Mindcraft-CE's. `false` makes a long walk a stretch at a time, straight to
 |---|---|
 | `"heights": false` | The map knows only where the bot has walked and what failed, not the ground it has seen. It is also off without `world_memory`, which is where the ground it has seen is kept |
 | `"far_view": false` | The map knows nothing of land the bot hasn't been near: no skyline |
+| `"hand_back": false` | The walk goes on whatever changes on the way, and never [hands the trip back](#handing-the-trip-back) |
 
 ## Why Twice
 
@@ -127,6 +128,27 @@ The corridor is not used underground, where a line of tiles across the surface m
 goal deep in the ground. A bot that finds itself underground on the way has walked into a cave mouth: it goes
 back out to the daylight, marks the tile, has its legs go round the place, and carries on.
 
+## Handing the Trip Back
+
+A long walk takes minutes, and a lot can change on the way. A player sent on an errand stops and thinks again
+when it does; a bot that walks on regardless arrives in the dark, starving, or not at all. So before each leg
+the walk looks for a change, and when it finds one it stops where it is and says why, and the model decides:
+
+| What changed | When |
+|---|---|
+| Hurt | Health 6 of 20 or under |
+| Hungry | Food 6 of 20 or under |
+| Night | Night has fallen (from when mobs start to spawn until the sky lightens) with 150 blocks or more to go |
+| The way is much longer | What the plan says the rest of the way costs is 1.4 times, and 64 blocks more than, what the first plan of the trip said it would |
+| Someone near | Another player within 12 blocks, as the bot perceives them |
+
+What it says, for one: "Stopped the walk with 312 blocks to go: night has fallen. To go on, give the same
+command again; or do something about it first." The walk to the goal ends there.
+
+Only a change counts: what was already so when the trip set out (sent off at night, or hungry) was the model's
+to weigh when it sent the bot. And a trip is handed back once: sent on again to the same goal, it goes on to
+the end.
+
 ## When a Leg Fails
 
 A leg that brought the bot no nearer, by the plan's own reckoning, marks the map:
@@ -178,13 +200,15 @@ part that reads the loaded world, to tell what is in view; it lives with fair pl
 | `src/agent/corridor/leg_goal.js` | The pathfinder goal of a leg: a region of tiles |
 | `src/agent/corridor/walker.js` | The walk: plan, leg, judge, mark, plan again |
 | `src/agent/corridor/survey.js` | Reads the ground round the bot from world memory into the map |
-| `src/agent/corridor/ground.js` | Which block names are ground, water or lava |
+| `src/agent/corridor/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
+| `src/agent/corridor/hand_back.js` | When the walk stops to hand the trip back, and what it says |
 | `src/agent/corridor/install.js` | The setting, and the hook into travel |
 | `src/agent/fairplay/skyline.js` | The far view |
 | `src/agent/fairplay/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
 
-It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`, so no file of
-Mindcraft-CE's is edited for it.
+It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`. The one edit to a file
+of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed back (core hook 41 in
+[core-hooks.md](core-hooks.md)).
 
 ## Tests
 
@@ -192,7 +216,9 @@ Mindcraft-CE's is edited for it.
   way the corridor goes.
 - `tests/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
   kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into, a
-  look round before the first plan and after a failed leg.
+  look round before the first plan and after a failed leg, a trip handed back once when the bot is hurt.
+- `tests/corridor_hand_back.test.js`: the reasons to hand a trip back, and that only a change counts, once.
+- `tests/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
 - `tests/fairplay_skyline.test.js`: what is in view from far off.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.

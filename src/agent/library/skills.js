@@ -1225,6 +1225,8 @@ export async function goToGoal(bot, goal) {
     // planning below then carries on from wherever that left the bot, digging nothing if that way was
     // found blocked by someone's build. See travel_guide.js.
     const knownWay = await followKnownWay(bot, goal, log);
+    // A long walk that stopped to hand the trip back has said why, and the trip ends there.
+    if (knownWay?.handBack) return false;
 
     const nonDestructiveMovements = new pf.Movements(bot);
     const dontBreakBlocks = ['glass', 'glass_pane'];

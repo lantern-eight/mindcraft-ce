@@ -368,7 +368,7 @@
     "corridors_custom": {
         "type": "object",
         "default": {},
-        "description": "Parts of the corridor map turned off: \"heights\": false leaves out the ground the bot has seen (from world memory), \"far_view\": false the skyline seen from far off."
+        "description": "Parts of the corridor map turned off: \"heights\": false leaves out the ground the bot has seen (from world memory), \"far_view\": false the skyline seen from far off, \"hand_back\": false the walk's stopping to hand the trip back when the bot gets hurt or hungry, night falls far from the goal, the way turns out much longer than it looked, or someone comes near."
     },
     "good_neighbor": {
         "type": "object",

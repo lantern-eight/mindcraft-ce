@@ -11,7 +11,7 @@ import { createPerception } from '../src/agent/fairplay/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { installFairLegs, fairLegsOf } from '../src/agent/fairplay/fair_legs.js';
 import { longWalkEndsOf } from '../src/agent/fairplay/long_walk.js';
-import { walkCorridor, corridorLegsOf, corridorPlanOf, tileMapOf, FROM, NEAR } from '../src/agent/corridor/walker.js';
+import { walkCorridor, corridorLegsOf, corridorPlanOf, tileMapOf, takeHandBack, FROM, NEAR } from '../src/agent/corridor/walker.js';
 import { tileOf, tileKey, TILE } from '../src/agent/corridor/tiles.js';
 import { GoalRegion } from '../src/agent/corridor/leg_goal.js';
 
@@ -322,4 +322,26 @@ test('the bot looks round before its first plan and after a leg that failed, and
     const other = stoodBot(), open = land();
     await walkCorridor(other, goalAt(808, 8), () => {}, { walk: open.walk, ...FAST, lookRound: async () => { throw new Error('no head to turn'); } });
     assert.ok(leftOf(other, 808, 8) <= NEAR, 'arrived without it');
+});
+
+test('a walk that something changes for on the way stops and hands the trip back, once', async () => {
+    const bot = stoodBot(), { walk } = land();
+    let health = 20;
+    // The bot is hurt once it has gone 200 blocks.
+    const handBack = b => ({ health: b.entity.position.x > 200 ? (health = 5) : health, food: 20, timeOfDay: 6000, players: [] });
+    const said = [];
+    await walkCorridor(bot, goalAt(808, 8), (b, text) => said.push(text), { walk, handBack, ...FAST });
+    assert.equal(longWalkEndsOf(bot).at(-1).why, 'handBack');
+    const x = bot.entity.position.x;
+    assert.ok(x > 200 && x < 300, `it stopped soon after it was hurt, at x ${x}`);
+    assert.match(said.at(-1), /^Stopped the walk with \d+ blocks to go: it is hurt \(5 of 20 health\)/);
+    assert.match(takeHandBack(bot), /it is hurt/);
+    assert.equal(takeHandBack(bot), null, 'told once');
+    // Sent on again, the same trip goes on to the end.
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, handBack, ...FAST });
+    assert.equal(longWalkEndsOf(bot).at(-1).why, 'near');
+    // Hurt when it set out, a new trip doesn't stop for it.
+    const hurt = stoodBot();
+    await walkCorridor(hurt, goalAt(808, 8), () => {}, { walk: land().walk, handBack: () => ({ health: 5, food: 20, timeOfDay: 6000, players: [] }), ...FAST });
+    assert.equal(longWalkEndsOf(hurt).at(-1).why, 'near');
 });

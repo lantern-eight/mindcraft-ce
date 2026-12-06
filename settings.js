@@ -184,9 +184,11 @@ const settings = {
     "tool_care": true,
     // Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
-    // a short leg at a time, going round what failed. false walks it a stretch at a time toward the goal
-    // instead. corridors_custom turns parts of the map off: "heights": false (the ground it has seen, from
-    // world memory) or "far_view": false (the skyline seen from far off). See docs/corridors.md.
+    // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
+    // bot gets hurt or hungry, night falls far from the goal, the way turns out much longer than it looked, or
+    // someone comes near. false walks it a stretch at a time toward the goal instead. corridors_custom turns
+    // parts of it off: "heights": false (the ground it has seen, from world memory), "far_view": false (the
+    // skyline seen from far off) or "hand_back": false (walk on whatever changes). See docs/corridors.md.
     "corridors": true,
     "corridors_custom": {},
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas

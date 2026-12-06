@@ -33,6 +33,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- A long walk along a corridor stops and hands the trip back to the model, saying why, when something changes
+  on the way: the bot gets hurt or hungry, night falls with 150 blocks or more to go, the way turns out much
+  longer than it looked, or another player comes near. The model decides whether to go on. Only a change since
+  the trip set out counts, once a trip. `corridors_custom.hand_back: false` walks on regardless.
 - A long walk's corridor follows a path, a road or a bridge someone laid where it goes the right way: the bot
   remembers seeing it, and its map counts it as cheap to cross as ground it has walked before.
 - A route goes round a field rather than across it, and never drops or jumps onto farmland: a landing tramples

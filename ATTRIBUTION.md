@@ -111,6 +111,9 @@ No code was copied for these. They are credited because the work builds on them.
 - **Making a path or a bridge someone laid cheaper to walk** comes from the routed travel milkucha offered to
   Mindcraft-CE ([pull request #173](https://github.com/mindcraft-ce/mindcraft-ce/pull/173), MIT). Idea only, no
   code: the price in `src/agent/corridor/tiles.js` is this fork's own.
+- **Stopping a long walk to hand the trip back to the model, with the reason** (low health or food, night far
+  from the goal, a way much longer than planned, a player near) comes from the same pull request's hand-back
+  in `route_travel.js`. Idea only, no code: `src/agent/corridor/hand_back.js` is this fork's own.
 - **Checking that the routes and the walking agree about vines** comes from the CornBotVL fork
   [`marlucool/mindcraft-ce`](https://github.com/marlucool/mindcraft-ce) (MIT), which lists that check among its
   pathfinder fixes. Idea only, no code: the price on a climb up vines in `src/agent/fairplay/fair_legs.js` is
