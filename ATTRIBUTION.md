@@ -108,6 +108,10 @@ No code was copied for these. They are credited because the work builds on them.
   (R. Korf, *Real-Time Heuristic Search*, 1990). Planning waypoints on a map, walking one leg and planning again
   is also how the routed travel of [Cartography for Mindcraft](https://github.com/mindcraft-ce/mindcraft-ce/pull/141)
   (by milkucha) goes. Used by `src/agent/corridor/`.
+- **Checking that the routes and the walking agree about vines** comes from the CornBotVL fork
+  [`marlucool/mindcraft-ce`](https://github.com/marlucool/mindcraft-ce) (MIT), which lists that check among its
+  pathfinder fixes. Idea only, no code: the price on a climb up vines in `src/agent/fairplay/fair_legs.js` is
+  this fork's own answer.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
   heard lines in `src/agent/fairplay/perception.js`, through a player's screen.

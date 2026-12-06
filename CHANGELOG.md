@@ -27,6 +27,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   trapped, died in a loop, dug, built, swam or failed a leg, and with `--against=` flags where the round did
   worse than another.
 
+### Fixed
+
+- A route no longer climbs the vines on a tree trunk as a way on: a climb up vines costs about six blocks of
+  walking a block. On Bedrock a bot crossing a dark oak forest climbed the vines into the leaves, found no way
+  on and slid back down, again and again, for up to a minute and a half.
+
 ## [1.41.0-bedrock.1.43.1] - 2026-12-06
 
 A correction to the Bedrock docs. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.

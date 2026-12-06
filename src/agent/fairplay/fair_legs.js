@@ -134,6 +134,11 @@ const NEAR_REPLAN = 6;
 const PLAN_CACHE_MS = 1500;
 const PLAN_CACHE_REACH = 8;
 const FAR_REPLAN_GAP_MS = 3000;
+// Each block climbed up a vine costs this much on top. Vines hang off tree trunks and cliffs into canopies and
+// overhangs, and the top of one is seldom a way on; on Bedrock a bot climbs them only while it jumps, and slips
+// back down when it lets go. A player climbs a ladder to get somewhere, not the vines on a tree. Where the vines
+// are the only way up, a route still takes them.
+const VINE_CLIMB_PRICE = 6;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -1518,6 +1523,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 if (!handy(movements, node.y - move.y) && intoHole(node, move)) move.cost += HOLE_PRICE;
             }
             if (move.y > node.y && believed(move.x, move.y - 1, move.z)?.unseen) move.cost += UNSEEN_CLIMB_PRICE;
+            if (move.y > node.y && move.x === node.x && move.z === node.z && movements.getBlock(node, 0, 0, 0)?.name === 'vine') {
+                move.cost += VINE_CLIMB_PRICE;
+            }
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             if (move.toBreak?.length) {
                 // What water near a dig costs is weighed against digging somewhere else instead, so it grows with

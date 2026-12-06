@@ -2233,6 +2233,24 @@ test('a ladder whose plate the game gives as a shape in a passable cell is climb
     assert.equal(cost(scene, [5, 1, 3], [6, 1, 2]), cost(plain, [5, 1, 3], [6, 1, 2]), 'a block away is not');
 });
 
+test('a climb up vines costs more than one up a ladder, so a route goes round a tree rather than up its vines', () => {
+    // Two trunks side by side, one hung with vines and one with a ladder, each on its west face.
+    const { bot, lookAround } = setup(w => {
+        w.fill('oak_log', [5, 1, 0], [5, 6, 0]);
+        w.fill('vine', [4, 1, 0], [4, 6, 0]);
+        w.fill('oak_log', [5, 1, 6], [5, 6, 6]);
+        w.fill('ladder', [4, 1, 6], [4, 6, 6]);
+    });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    const up = (x, y, z) => movesFrom(movements, x, y, z)[`${x},${y + 1},${z}`]?.cost;
+    const vine = up(4, 2, 0), ladder = up(4, 2, 6);
+    assert.ok(vine && ladder, 'both can be climbed');
+    assert.ok(vine >= ladder + 4, `a block up the vines ${vine}, up the ladder ${ladder}`);
+    // Walking through the vines at the foot of the trunk costs nothing more.
+    assert.equal(movesFrom(movements, 3, 1, 0)['4,1,0']?.cost, movesFrom(movements, 3, 1, 3)['4,1,3']?.cost);
+});
+
 test('a route digs on beside water, as a player swimming does, but not beside lava', () => {
     // A pocket of water in solid rock, two blocks high, with the bot in it: every block round it is beside the water.
     const pocket = lava => w => {

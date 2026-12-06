@@ -278,6 +278,10 @@ assume I can walk there, and look when I get to it."
   another way is clearly better. Over ground not yet seen every route is a guess, and without this the bot
   turned from one guessed way to another and back, at a mountain's foot for minutes.
 - **Only mobs the bot knows of** make a route cost more.
+- **A climb up vines costs more,** about six blocks of walking a block up. Vines hang off tree trunks and
+  cliffs into leaves and overhangs, and the top of them is seldom a way on: a route went up the vines of a
+  dark oak's trunk, found nothing at the top, and the bot slid back down, over and over. A player climbs a
+  ladder to get somewhere, not the vines on a tree. Where vines are the only way up, a route still takes them.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With
   no other way down, it drops.
