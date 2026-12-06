@@ -242,6 +242,9 @@ World memory holds only what a player in the bot's place could know:
   screen starts a new look, as a step does. A look takes a few seconds, done a few milliseconds at a time;
   a turn while one is under way looks again first at the cubes already gone over that the new screen shows,
   so a turn of a second to look at something records it.
+- **Blocks the body is in** are known by touch, eyes or not: each cell the bot's feet enter is recorded with
+  the cells over and under it as it enters it, so a climb up vines or a ladder leaves the way back down
+  known.
 - **Container contents** are only what the bot saw by opening the container, or for a shelf, by seeing its
   front.
 - **The trail** is the bot's own past positions, and a route is made only of spots it has stood on.
