@@ -11,7 +11,7 @@ import { createPerception } from '../src/agent/fairplay/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { installFairLegs, fairLegsOf } from '../src/agent/fairplay/fair_legs.js';
 import { longWalkEndsOf } from '../src/agent/fairplay/long_walk.js';
-import { walkCorridor, corridorLegsOf, tileMapOf, FROM, NEAR } from '../src/agent/corridor/walker.js';
+import { walkCorridor, corridorLegsOf, corridorPlanOf, tileMapOf, FROM, NEAR } from '../src/agent/corridor/walker.js';
 import { tileOf, tileKey, TILE } from '../src/agent/corridor/tiles.js';
 import { GoalRegion } from '../src/agent/corridor/leg_goal.js';
 
@@ -87,6 +87,9 @@ test('a far goal is walked to along a corridor of legs, until it is near enough 
     assert.ok(visited.every(([, tz]) => tz === 0), 'straight along the line over open land');
     assert.equal(longWalkEndsOf(bot).at(-1).why, 'near');
     assert.ok(corridorLegsOf(bot).every(leg => leg.ok));
+    assert.equal(corridorLegsOf(bot).length, legs, 'every leg is kept for the record');
+    const plan = corridorPlanOf(bot);
+    assert.ok(plan.field.toGo(plan.from) > plan.field.toGo(plan.aim), 'and the plan of the last leg, to draw');
 });
 
 test('a wall across the way is gone round: what failed is marked, and not tried again and again', async () => {

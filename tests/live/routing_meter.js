@@ -976,12 +976,18 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     };
 }
 
-/** A trip's legs along corridors: how many, each one that failed, and the crossings marked at its end; null with none. */
+/**
+ * A trip's legs along corridors: how many, each one that failed, the crossings marked at its end, and every leg
+ * in brief (`all`: seconds into the trip, the tile it began in, the tile it was steered at, the tile it ended
+ * in, the seconds it took, and 1 when it failed); null with none.
+ */
 function corridorRecord(bot, started) {
     const legs = corridorLegsOf(bot).filter(leg => leg.at >= started);
     if (!legs.length) return null;
+    const seconds = ms => Math.round(ms / 1000);
     return {
-        legs: legs.length, failed: legs.filter(leg => leg.why).map(({ at, ...leg }) => ({ t: Math.round((at - started) / 1000), ...leg })),
+        legs: legs.length, failed: legs.filter(leg => leg.why).map(({ at, ...leg }) => ({ t: seconds(at - started), ...leg })),
+        all: legs.map(leg => [seconds(leg.at - started), ...leg.from, ...leg.aim, ...leg.end, seconds(leg.ms), leg.why ? 1 : 0]),
         slowest: Math.max(...legs.map(leg => leg.ms)), slowestPlan: Math.max(...legs.map(leg => leg.planMs)), marks: tileMapOf(bot).marksNow().filter(([, , , , , cost]) => cost >= 64).length,
     };
 }

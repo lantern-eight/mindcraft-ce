@@ -47,20 +47,22 @@ const GLANCE_MS = 1000;      // how often the bot takes in the land far off as i
 const FELL = 3.5;            // a drop of this many blocks in one fall is a crossing one way only
 const SAME_GOAL = 8;         // blocks: a goal this near the last walk's is the same trip
 const TRIP_KEPT_MS = 10 * 60_000; // how long a trip's corridor is kept to after its last leg
-const LEGS_KEPT = 60;
+const LEGS_KEPT = MOST_LEGS;  // the last legs kept, for a trip's record
 
-// For each bot: its tile map, the trip it is on (the goal and the corridor chosen last), and the last legs
-// walked, for a trip's record.
+// For each bot: its tile map, the trip it is on (the goal and the corridor chosen last), the last legs
+// walked, for a trip's record, and the plan its leg is walking by.
 const statesOf = new WeakMap();
 function stateOf(bot) {
     let state = statesOf.get(bot);
-    if (!state) statesOf.set(bot, state = { map: createTileMap(), trip: null, legs: [], last: null });
+    if (!state) statesOf.set(bot, state = { map: createTileMap(), trip: null, legs: [], last: null, plan: null });
     return state;
 }
 /** The bot's tile map, made when first asked for. */
 export const tileMapOf = bot => stateOf(bot).map;
 /** The last legs a bot walked along corridors: { at, from, aim, end, ok, why, ms, planMs, toGo }, for a trip's record. */
 export const corridorLegsOf = bot => statesOf.get(bot)?.legs ?? [];
+/** The plan a bot's last leg was walked by: { field, from, aim, kept } (field.js), or null; for a replay to draw. */
+export const corridorPlanOf = bot => statesOf.get(bot)?.plan ?? null;
 
 const tileHere = bot => tileOf(bot.entity.position.x, bot.entity.position.z);
 const same = (a, b) => a.tx === b.tx && a.tz === b.tz;
@@ -184,6 +186,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             if (corridor.length < 2) { why = 'near'; break; }
             const aim = corridor[corridor.length - 1], within = field.toGo(aim);
             const accepts = tile => field.toGo(tile) <= within && Math.max(Math.abs(tile.tx - from.tx), Math.abs(tile.tz - from.tz)) <= REACH;
+            state.plan = { field, from, aim, kept: trip.kept };
             trip.kept = field.crossings(field.corridor(from));
             trip.at = Date.now();
 
