@@ -146,6 +146,24 @@ test('N4: with rock between the two arms, the same way is followed round, and ne
     assert.ok(body.plans.filter(plan => !plan.ok).length <= 4, `${body.plans.filter(plan => !plan.ok).length} failed plans`);
 });
 
+test('N4b: a place the bot walked to is a place the trail leads to, though its last crumb lies short of it', async () => {
+    // The same two arms with rock between them. The walk back west ends most of a crumb's spacing past its last
+    // crumb, and the way there is asked for by the block the bot stopped in, whose corner is farther still.
+    const stop = at(0.9, 8.5), block = { x: 0, y: 64, z: 8 };
+    const memory = laid([at(0.5, 0.5), at(41, 0.5), at(41, 8.5), stop]);
+    const last = memory.trail.nearest(stop, { maxDistance: 8 });
+    assert.ok(dist(last, stop) > 3 && dist(last, stop) < 4, `the last crumb is ${dist(last, stop).toFixed(2)} short of where the walk ended`);
+    assert.ok(dist(last, block) > 4.5, `and ${dist(last, block).toFixed(2)} from the block's corner`);
+    const wall = crossesZ(4, -10, 38);
+    const body = legs(stand(memory, at(0.5, 0.5)), { open: (a, b) => !wall(a, b) });
+    const result = await createNavigator({ memory, legs: body }).follow(block);
+
+    assert.equal(result.followed, true, `the way round is known: ${JSON.stringify(result)}`);
+    assert.equal(result.reached, 'end');
+    assert.ok(dist(body.pos, last) <= 0.5, `ended at ${JSON.stringify(body.pos)}`);
+    for (const hop of body.walked) assert.ok(!wall(hop.from, hop.to), 'no hop crosses the rock');
+});
+
 test('N5: a remembered thing is approached from where it was seen, not from the crumb nearest to it', async () => {
     // Two tunnels side by side, joined at the west end. The chest was seen from tunnel A; tunnel B
     // passes right behind its wall.

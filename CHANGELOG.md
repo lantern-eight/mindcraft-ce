@@ -90,6 +90,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   hidden by its own edge, so the step onto it was refused as ground the bot had not looked at, and the route
   dug its way on instead, through the block the ladder hung on: about one climb in seven. A step now counts as
   next to the bot only once its eyes are over the ground it lands on.
+- The bot finds its way back to a place it walked to, by the way it walked, however that walk ended. The trail
+  drops a crumb every four blocks, so a walk can end most of that past its last crumb, and a place counted as
+  on the trail only within three blocks of a crumb: now and then the bot knew no way back to where it had just
+  been, two blocks off through a wall, and dug through the wall. A place now counts within 5.5 blocks of a
+  crumb, unless the bot turned back from that place before.
 - Rock the bot took to lie behind a face no longer turns into open ground when it walks away. A tunnel seen to
   run on to the edge of sight is taken to go on past it, and that run was also started by open space the bot
   only remembered, however far past the edge: a cell was rock from near and open from far, and a route planned

@@ -89,12 +89,14 @@ export function targetOf(goal) {
  * @param {number} [options.planMs] - thinking time allowed for one "can I walk there?"
  * @param {number} [options.ledgePlanMs] - the same for a hop up a ledge, which has to look along it for a step
  * @param {number} [options.startReach] - the bot must be this close to the trail to join it
- * @param {number} [options.arriveWithin] - a route that ends this close to the target ends "there"
+ * @param {number} [options.arriveWithin] - a route that ends this close to the target ends "there". The
+ *   trail's spacing and a block's width more: a walk drops a crumb every four blocks and stops anywhere in the
+ *   block it was sent to, so a place the bot walked to has its last crumb up to that far from the block's corner
  * @param {number} [options.minGain] - a route that ends short must bring the bot this much closer,
  * @param {number} [options.detourLimit] - and may be at most this many times longer than what it gains
  */
 export function createNavigator({ memory, legs, blocksWay = null, isDoor = () => false, ownerOf = () => null, priceAt = null, givenUpAt = null,
-    hopReach = 20, lookAhead = 32, planMs = 200, ledgePlanMs = 1500, startReach = 8, arriveWithin = 3, minGain = 8, detourLimit = 1.5, maxDetours = 3 } = {}) {
+    hopReach = 20, lookAhead = 32, planMs = 200, ledgePlanMs = 1500, startReach = 8, arriveWithin = 5.5, minGain = 8, detourLimit = 1.5, maxDetours = 3 } = {}) {
     const { trail } = memory;
     const now = memory.now ?? Date.now;
     let busy = false;
@@ -288,7 +290,8 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     const gain = dist(here, target) - dist(end, target);
                     if (gain < minGain || lengthOf(route.points) > detourLimit * gain) continue;
                 }
-                if ((priceAt && climbs(route.points)) || givenUp(route.points)) continue;
+                // A route that arrives ends at the target, a few blocks on from its last crumb: in that place too.
+                if ((priceAt && climbs(route.points)) || givenUp(route.points) || (arrives && givenUpAt?.(target))) continue;
                 return { points: route.points, end, seconds: route.seconds };
             }
         }

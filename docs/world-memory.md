@@ -187,7 +187,7 @@ When the trail is used:
 
 | The target | The trail is used |
 |---|---|
-| A spot the bot has stood at, or within 3 blocks of one | Yes, however long the way round is |
+| A spot the bot has stood at, or within a few blocks of one (5.5 of a crumb: a crumb is dropped every 4, so a walk ends up to that far past its last one, anywhere in the block it was sent to) | Yes, however long the way round is |
 | A chest, door or other remembered thing | Yes, to where the bot saw it from |
 | Somewhere beyond what it has walked | Only when the trail is a fairly direct way to get much closer |
 | A spot with a wall the bot remembers between it and the trail | No. Being near through a wall is not a way there |
