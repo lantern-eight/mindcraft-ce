@@ -108,6 +108,26 @@ test('water costs more than land, and heights seen only from far off count for l
     assert.equal(map.cost(tile(0, 1), tile(1, 1)), near, 'a far look does not replace a near one');
 });
 
+test('a tile not seen among seen ones is taken to stand as high as they do: a gap in a mountain is no way through', () => {
+    const map = createTileMap();
+    // A ridge along z = 5, seen from the plain at z = 4, with the tile at x 3 hidden.
+    for (let tx = 0; tx <= 6; tx++) {
+        map.survey(tx, 4, { far: true, y: 64 });
+        if (tx !== 3) map.survey(tx, 5, { far: true, y: 140 });
+    }
+    const hidden = map.cost(tile(3, 4), tile(3, 5)), seen = map.cost(tile(2, 4), tile(2, 5));
+    assert.ok(hidden > TILE + 30, `into the hidden tile ${hidden}`);
+    assert.ok(hidden <= seen, `no dearer than the ridge beside it, ${seen}`);
+    // The corridor from the plain to beyond the ridge goes round its end, not through the gap.
+    const line = planField(map, tile(3, 0), tile(3, 12)).corridor(tile(3, 0));
+    assert.ok(!line.some(t => t.tz === 5 && t.tx >= 0 && t.tx <= 6), JSON.stringify(line.map(t => [t.tx, t.tz])));
+    // Land with nothing known beside it stays open ground.
+    assert.equal(map.cost(tile(20, 20), tile(21, 20)), TILE);
+    // The same survey handed in again changes nothing.
+    map.survey(2, 5, { far: true, y: 140 });
+    assert.equal(map.cost(tile(3, 4), tile(3, 5)), hidden);
+});
+
 test('over open land the corridor heads straight for the goal', () => {
     const map = createTileMap();
     const field = planField(map, tile(0, 0), tile(10, 0));

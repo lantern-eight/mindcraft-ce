@@ -53,7 +53,9 @@ And for a crossing from one tile into the next, in that direction:
 - **Walked:** the bot crossed it on foot. A crossing made by falling counts one way only.
 - **Failed:** a leg across it got nowhere, with why.
 
-A tile nothing is known of is open ground, as it is to fair legs.
+A tile the bot hasn't seen, beside tiles it has, is taken to stand as high as they do on average: a gap in
+what was seen of a mountain is more mountain, not a way through. A tile with nothing known beside it is open
+ground, as it is to fair legs.
 
 ### The Far View
 
@@ -79,6 +81,7 @@ Everything on the map is a price, never a wall. A crossing costs its length in b
 | Water | 1.5 a block |
 | Lava | 10 a block |
 | Seen only from far off | The rise between the two tiles as a slope, at half price |
+| Not seen, beside seen tiles | The same, from the height guessed for it |
 | A leg failed here | 64 to 240 on top, by why, doubling each time, for 15 minutes; half of that on the other crossings of the tile it led into |
 | On the corridor chosen last time | 15% off |
 
@@ -126,12 +129,14 @@ legs in a row end the corridor, and the walk is planned to the goal itself, as a
 
 ## Why It Is Fair
 
-The map holds four kinds of thing, and a survival player has each of them:
+The map holds these, and a survival player has each of them:
 
 - where the bot has walked, and what it tried that failed: its own past;
 - the ground it saw near by: read from world memory, which records only what was in view;
 - the skyline: only land a straight line from its eye reaches, in the direction it faces, and only one height
-  for each 16-block tile of it.
+  for each 16-block tile of it;
+- a guess at the height of a tile it hasn't seen, made from the tiles beside it that it has: its own
+  reckoning, from nothing but the three above.
 
 The legs are planned by fair legs like any other walk, over what the bot has seen. The far view is the one
 part that reads the loaded world, to tell what is in view; it lives with fair play's perception

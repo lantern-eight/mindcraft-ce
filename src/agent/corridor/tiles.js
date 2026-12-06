@@ -8,9 +8,11 @@
 // walked it and whether a walk across it failed.
 //
 // Everything here is a price, never a wall. A crossing costs its length, less when the bot has walked it,
-// more when the ground climbs, drops away, is water, or was tried and failed. A tile nothing is known of
-// costs its length and no more: land not seen is taken for open ground, as fair legs take it. So there is
-// always a way to plan, and what was tried and failed is tried again only when everything else is dearer.
+// more when the ground climbs, drops away, is water, or was tried and failed. A tile the bot hasn't seen is
+// taken to stand as high as the surveyed tiles beside it: a gap in what was seen of a mountain is more
+// mountain, not a way through. Land with nothing known near it costs its length and no more: it is open
+// ground, as fair legs take it. So there is always a way to plan, and what was tried and failed is tried again
+// only when everything else is dearer.
 //
 // This is a plain store. It never touches the game: it is handed positions and what was seen there.
 
@@ -66,6 +68,13 @@ function slopeCost(rise) {
     return DOWN * Math.min(-rise, DROP * TILE) + SHEER_DOWN * Math.max(0, -rise - DROP * TILE);
 }
 
+/** Whether two surveys' columns hold the same. */
+function sameColumns(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
+
 /** The middle height of the ground seen in a survey, and the share of it that is water; cached on the survey. */
 function summaryOf(survey) {
     if (survey.far) return survey;
@@ -88,7 +97,9 @@ function summaryOf(survey) {
  */
 export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
     const surveys = new Map();  // tile key -> a survey made near by { heights, wet }, or from far off { far, y, wet }
-    const grounds = new Map();  // crossing key -> what its ground costs, and the two surveys that was worked out from
+    const grounds = new Map();  // crossing key -> what its ground costs, and what that was worked out from
+    const guesses = new Map();  // tile key -> the height guessed for a tile with no survey, as the surveys stand
+    let surveyed = 0;           // counts every change to the surveys: what was worked out from them is as old as this
     const walked = new Set();   // crossing keys
     const marks = new Map();    // crossing key -> { cost, until, why, times }
 
@@ -153,22 +164,47 @@ export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
         return Math.min(...costs);
     }
 
-    /** What the ground between two tiles adds to a crossing: climbs, drops, water and lava, as far as they were seen. */
+    /**
+     * How high a tile with no survey is taken to stand: as high as the surveyed tiles beside it, on average.
+     * Land is of a piece, and what hides a tile from view is most often the height in front of it. Null when
+     * nothing beside it is known either.
+     */
+    function guessOf(tx, tz) {
+        const key = tileKey(tx, tz);
+        if (guesses.has(key)) return guesses.get(key);
+        let sum = 0, known = 0;
+        for (const [dx, dz] of DIRECTIONS) {
+            const beside = surveys.get(tileKey(tx + dx, tz + dz));
+            const y = beside ? summaryOf(beside).y : null;
+            if (y != null) { sum += y; known++; }
+        }
+        const guess = known ? sum / known : null;
+        guesses.set(key, guess);
+        return guess;
+    }
+
+    /** What the ground between two tiles adds to a crossing: climbs, drops, water and lava, as far as they are known. */
     function groundCost(a, b) {
         const sa = surveys.get(tileKey(a.tx, a.tz)), sb = surveys.get(tileKey(b.tx, b.tz));
-        if (!sa && !sb) return 0;
+        const ya = sa ? summaryOf(sa).y : guessOf(a.tx, a.tz), yb = sb ? summaryOf(sb).y : guessOf(b.tx, b.tz);
+        if (!sa && !sb && (ya === null || yb === null)) return 0;
         const key = crossing(a, b), cached = grounds.get(key);
-        if (cached && cached.a === sa && cached.b === sb) return cached.cost;
+        if (cached && cached.a === sa && cached.b === sb && (cached.at === surveyed || (sa && sb))) return cached.cost;
+        const near = survey => Boolean(survey) && !survey.far;
         let cost;
-        if ((sa && !sa.far) && (!sb || !sb.far) || (!sa && sb && !sb.far)) {
+        if (near(sa) && near(sb)) {
             cost = acrossCost(a, b, sa, sb);
         } else {
-            // One of the two is known only from far off, as one height: the rise between them is taken as a slope.
-            const from = sa ? summaryOf(sa) : null, to = sb ? summaryOf(sb) : null;
-            cost = (from?.y != null && to?.y != null ? slopeCost(to.y - from.y) : 0) + (to ? TILE / 2 * WET * to.wet : 0) + (from ? TILE / 2 * WET * from.wet : 0);
+            // One of the two is known as one height only, seen from far off or guessed: the rise between them
+            // is taken as a slope, at less than what ground seen near by costs. Where the other was seen near
+            // by, what it shows of the way across its own half is counted as well.
+            cost = ya != null && yb != null ? slopeCost(yb - ya) : 0;
+            if (sa?.far) cost += TILE / 2 * WET * sa.wet;
+            if (sb?.far) cost += TILE / 2 * WET * sb.wet;
             cost *= FAR;
+            if (near(sa) || near(sb)) cost += acrossCost(a, b, near(sa) ? sa : null, near(sb) ? sb : null);
         }
-        grounds.set(key, { a: sa, b: sb, cost });
+        grounds.set(key, { a: sa, b: sb, at: surveyed, cost });
         return cost;
     }
 
@@ -181,8 +217,13 @@ export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
          */
         survey(tx, tz, survey) {
             const key = tileKey(tx, tz), old = surveys.get(key);
-            if (survey.far && old && !old.far) return;
-            surveys.set(key, survey.far ? { far: true, y: survey.y, wet: survey.wet ?? 0 } : { heights: survey.heights, wet: survey.wet ?? new Uint8Array(AREA) });
+            if (survey.far && old && (!old.far || (old.y === survey.y && old.wet === (survey.wet ?? 0)))) return;
+            const wet = survey.wet ?? (survey.far ? 0 : new Uint8Array(AREA));
+            // The same survey again changes nothing, and what was worked out from the old one stands.
+            if (!survey.far && old && !old.far && sameColumns(old.heights, survey.heights) && sameColumns(old.wet, wet)) return;
+            surveys.set(key, survey.far ? { far: true, y: survey.y, wet } : { heights: survey.heights, wet });
+            surveyed++;
+            guesses.clear();
         },
         surveyOf: (tx, tz) => surveys.get(tileKey(tx, tz)) ?? null,
 
