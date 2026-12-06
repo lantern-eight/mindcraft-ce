@@ -198,3 +198,24 @@ test('a leg that stands still too long is stopped and counts as a failure', asyn
     assert.equal(corridorLegsOf(bot)[0].why, 'noWay');
     assert.ok(leftOf(bot, 808, 8) <= NEAR);
 });
+
+test('the land seen far off is taken in while a leg is walked, not only between legs', async () => {
+    const bot = stoodBot(), { walk } = land();
+    const slow = async (b, goal) => { await new Promise(resolve => setTimeout(resolve, 30)); return walk(b, goal); };
+    let surveys = 0, glances = 0;
+    const realNow = Date.now;
+    // A second goes by at each look, so every look of the watch is a glance.
+    let clock = realNow();
+    Date.now = () => (clock += 1000);
+    try {
+        await walkCorridor(bot, goalAt(808, 8), () => {}, {
+            walk: slow, watchMs: 1, stillMs: 1e9, mostMs: 1e9,
+            survey: () => { surveys++; },
+            glance: (b, map) => { assert.equal(map, tileMapOf(bot)); glances++; },
+        });
+    } finally {
+        Date.now = realNow;
+    }
+    assert.ok(surveys >= 10, `${surveys} surveys`);
+    assert.ok(glances > surveys, `${glances} glances over ${surveys} legs`);
+});

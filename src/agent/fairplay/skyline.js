@@ -26,6 +26,8 @@ const COARSE = 8;
 const DEEPEST = -64;
 const UNDER_TREES = 32;  // how far down through leaves and trunks the ground is looked for
 const EYE = 1.62;
+const GROUND_KEPT_MS = 60_000;  // how long a piece's ground, once read, is taken to stand as it was
+const GROUNDS_KEPT = 4096;
 // A piece counts as seen when the line to it clears the land between by this much of a slope: the land is
 // sampled a piece at a time, and a ridge between samples shouldn't flicker a peak in and out of view.
 const CLEARS = 0.02;
@@ -97,7 +99,7 @@ export function farView(bot, { getPerception, range = RANGE } = {}) {
     const nameAt = (x, y, z) => { at.x = x; at.y = y; at.z = z; return bot.blockAt(at, false)?.name ?? null; };
     // The ground of a piece: the highest ground or water in the column at its middle. Found from the top of
     // the world down, a few blocks at a time and then block by block, and on down through any tree.
-    const groundAt = (px, pz) => {
+    const readGround = (px, pz) => {
         const x = px * PIECE + PIECE / 2, z = pz * PIECE + PIECE / 2;
         if (nameAt(x, TOP, z) === null) return null;
         let y = TOP;
@@ -110,6 +112,17 @@ export function farView(bot, { getPerception, range = RANGE } = {}) {
             if (kind === WET || kind === MOLTEN) return { y, wet: kind === WET ? 1 : 0 };
         }
         return null;
+    };
+    // A piece's ground is read once and kept for a while: the far view is asked for many times a minute as
+    // the bot walks, and the shape of the land doesn't change under it.
+    const grounds = new Map();
+    const groundAt = (px, pz) => {
+        const key = px * 65536 + pz, kept = grounds.get(key), now = Date.now();
+        if (kept && now - kept.at < GROUND_KEPT_MS) return kept.ground;
+        const ground = readGround(px, pz);
+        if (grounds.size >= GROUNDS_KEPT) grounds.clear();
+        if (ground) grounds.set(key, { at: now, ground });
+        return ground;
     };
     return (b, map) => {
         const position = b.entity?.position;

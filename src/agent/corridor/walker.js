@@ -42,6 +42,7 @@ const GAINED = TILE / 2;     // a leg that brought the way left down by this muc
 const MOVED = 4;             // blocks: a leg that moved the bot less than this went nowhere
 const LEG_STILL_MS = 30_000; // a leg that hasn't moved the bot a few blocks in this long is stopped
 const LEG_MOST_MS = 120_000; // and no leg goes on longer than this
+const GLANCE_MS = 1000;      // how often the bot takes in the land far off as it walks
 const FELL = 3.5;            // a drop of this many blocks in one fall is a crossing one way only
 const SAME_GOAL = 8;         // blocks: a goal this near the last walk's is the same trip
 const TRIP_KEPT_MS = 10 * 60_000; // how long a trip's corridor is kept to after its last leg
@@ -93,10 +94,12 @@ function noteStep(bot, state) {
  *   which takes the bot along a way it knows when one has come within reach
  * @param {(bot: object, map: object) => void} [options.survey] - run before each plan: writes what the bot
  *   knows of the land round it into the map
+ * @param {(bot: object, map: object) => void} [options.glance] - run every second of a leg: writes the land
+ *   the bot sees far off into the map, as it turns and walks
  * @param {number} [options.watchMs], [options.underMs], [options.stillMs], [options.mostMs] - the limits, shorter in tests
  * @returns {Promise<number>} how many legs were walked
  */
-export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null,
+export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null, glance = null,
     watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS } = {}) {
     const legs = fairLegsOf(bot);
     if (onLongWalk(bot) || !legs) return 0;
@@ -115,16 +118,17 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const trip = state.trip, goalTile = tileOf(to.x, to.z);
     state.last = null;
 
-    let walked = 0, fails = 0, why = null, legOn = null;
-    // The bot is looked at as it goes: its crossings from tile to tile are noted, a spot in the open joins its
-    // trail, a leg that has run underground too long is stopped when there is a spot to go back to, and so is
-    // one that has stood still too long or gone on too long.
+    let walked = 0, fails = 0, why = null, legOn = null, glanced = 0;
+    // The bot is looked at as it goes: its crossings from tile to tile are noted, the land it sees far off is
+    // taken in, a spot in the open joins its trail, a leg that has run underground too long is stopped when
+    // there is a spot to go back to, and so is one that has stood still too long or gone on too long.
     const watch = daylightWatch(bot, legs, {
         watchMs, underMs,
         also: () => {
             noteStep(bot, state);
             if (!legOn) return;
             const now = Date.now(), here = bot.entity.position;
+            if (glance && now - glanced >= GLANCE_MS) { glanced = now; glance(bot, map); }
             if (here.distanceTo(legOn.mark) >= MOVED) { legOn.mark = here.clone(); legOn.markAt = now; }
             if (now - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
                 legOn = null;

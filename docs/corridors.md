@@ -62,8 +62,8 @@ ground, as it is to fair legs.
 A player sees more than the blocks near them: the game draws the land out to the edge of what is loaded. For
 each tile within 160 blocks, the far view takes the height of the ground at its middle, and keeps it only if a
 straight line from the bot's eye to that spot clears the land between, and the spot lies in the direction the
-bot faces. A valley behind a ridge stays unknown; the peak behind it doesn't. The picture builds up as the bot
-looks round and walks on.
+bot faces. A valley behind a ridge stays unknown; the peak behind it doesn't. It is looked at before each
+leg and every second of the walk, so the picture builds up as the bot turns and walks on.
 
 That one height a tile is enough to choose which side of a mountain to go round, and it counts for half of
 what the same ground seen near by would. It never plans a step: the legs do that, over what the bot has seen

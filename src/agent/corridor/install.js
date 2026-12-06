@@ -26,6 +26,6 @@ export function installCorridors(bot, { config = settings, getMemory = () => nul
     const heights = custom.heights !== false ? memorySurvey({ getMemory, isSolid }) : null;
     const far = custom.far_view !== false ? farView : null;
     const survey = heights || far ? (b, map) => { heights?.(b, map); far?.(b, map); } : null;
-    setLongWalk((b, goal, log, options) => walkCorridor(b, goal, log, { ...options, survey }));
+    setLongWalk((b, goal, log, options) => walkCorridor(b, goal, log, { ...options, survey, glance: far }));
     return { heights: Boolean(heights), farView: Boolean(far) };
 }
