@@ -121,8 +121,12 @@ A leg that brought the bot no nearer, by the plan's own reckoning, marks the map
 | What happened | Marked |
 |---|---|
 | The walk found no way and the bot didn't move | Every crossing out of the bot's tile that the plan would take, at the highest price |
-| The bot walked and got no nearer, or stood still for 30 seconds, or the leg took 2 minutes | The crossing it was on |
+| The bot walked and got no nearer | The same crossings, at a lower price |
 | The way led underground | The tile it turned back in, from every side |
+
+A leg is stopped when it has stopped getting on: for 40 seconds the bot has come no nearer the tile it is
+steered at and has climbed no higher, as when it paces the foot of a face or has gone down into a hollow
+beside its way. No leg goes on for more than 2 minutes.
 
 The next plan goes round the mark where another way is cheaper, and comes back to it where none is. Six failed
 legs in a row end the corridor, and the walk is planned to the goal itself, as a walk with no corridor is.

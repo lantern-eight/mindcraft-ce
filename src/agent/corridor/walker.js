@@ -40,7 +40,8 @@ const MOST_LEGS = 240;       // a bound on one walk
 const MOST_FAILS = 6;        // legs in a row that got nowhere before the walk gives the corridor up
 const GAINED = TILE / 2;     // a leg that brought the way left down by this much got somewhere
 const MOVED = 4;             // blocks: a leg that moved the bot less than this went nowhere
-const LEG_STILL_MS = 30_000; // a leg that hasn't moved the bot a few blocks in this long is stopped
+const GOT_ON = 2;            // blocks nearer its aim, or higher than it had been, that a leg counts as getting on
+const LEG_STILL_MS = 40_000; // a leg that hasn't got on in this long is stopped
 const LEG_MOST_MS = 120_000; // and no leg goes on longer than this
 const GLANCE_MS = 1000;      // how often the bot takes in the land far off as it walks
 const FELL = 3.5;            // a drop of this many blocks in one fall is a crossing one way only
@@ -121,7 +122,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     let walked = 0, fails = 0, why = null, legOn = null, glanced = 0;
     // The bot is looked at as it goes: its crossings from tile to tile are noted, the land it sees far off is
     // taken in, a spot in the open joins its trail, a leg that has run underground too long is stopped when
-    // there is a spot to go back to, and so is one that has stood still too long or gone on too long.
+    // there is a spot to go back to, and so is one that has stopped getting on or gone on too long.
     const watch = daylightWatch(bot, legs, {
         watchMs, underMs,
         also: () => {
@@ -129,7 +130,15 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             if (!legOn) return;
             const now = Date.now(), here = bot.entity.position;
             if (glance && now - glanced >= GLANCE_MS) { glanced = now; glance(bot, map); }
-            if (here.distanceTo(legOn.mark) >= MOVED) { legOn.mark = here.clone(); legOn.markAt = now; }
+            // A leg is getting on while the bot keeps coming nearer its aim than it has been, or keeps
+            // climbing higher than it has been: one going back and forth at the foot of a face, or down
+            // into a hollow beside its way, does neither.
+            const near = legOn.goal.heuristic({ x: Math.floor(here.x), z: Math.floor(here.z) });
+            if (near <= legOn.nearest - GOT_ON || here.y >= legOn.highest + GOT_ON) {
+                legOn.nearest = Math.min(legOn.nearest, near);
+                legOn.highest = Math.max(legOn.highest, here.y);
+                legOn.markAt = now;
+            }
             if (now - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
                 legOn = null;
                 bot.pathfinder?.setGoal(null);
@@ -180,10 +189,11 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
 
             const began = Date.now(), start = bot.entity.position.clone(), planMs = began - planning;
             walked++;
-            legOn = { began, mark: start.clone(), markAt: began };
+            const region = new GoalRegion(aim, accepts);
+            legOn = { began, goal: region, markAt: began, nearest: region.heuristic({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y };
             watch.walking(true);
             try {
-                await walk(bot, new GoalRegion(aim, accepts));
+                await walk(bot, region);
             } catch (error) {
                 if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
                 // A leg that couldn't be walked all the way is judged, as any, by where it left the bot.
@@ -200,14 +210,10 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 const gained = field.toGo(from) - field.toGo(at);
                 if (gained < GAINED) {
                     failed = bot.entity.position.distanceTo(start) < MOVED ? 'noWay' : 'stalled';
-                    const on = field.next(at);
-                    // With no way found at all, every way on from here that the plan would take is marked: the
-                    // search tried them all. A walk that stalled marks the one it was on.
-                    if (failed === 'noWay') {
-                        for (const tile of neighborsOf(at.tx, at.tz)) if (field.toGo(tile) < field.toGo(at)) map.mark(at, tile, failed);
-                    } else if (on) {
-                        map.mark(at, on, failed);
-                    }
+                    // Every way on from here that the plan would take is marked: the leg was free to end in
+                    // any tile nearer the goal, and reached none of them. So the next plan leaves this tile
+                    // another way, and doesn't send the bot at the same ground by the tile beside it.
+                    for (const tile of neighborsOf(at.tx, at.tz)) if (field.toGo(tile) < field.toGo(at)) map.mark(at, tile, failed);
                 }
             }
             fails = failed ? fails + 1 : ok ? 0 : fails;

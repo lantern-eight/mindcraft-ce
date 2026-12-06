@@ -199,6 +199,31 @@ test('a leg that stands still too long is stopped and counts as a failure', asyn
     assert.ok(leftOf(bot, 808, 8) <= NEAR);
 });
 
+test('a leg that goes back and forth and gets no nearer is stopped, though the bot keeps moving', async () => {
+    const bot = stoodBot();
+    let stopped = 0, release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) { stopped++; release?.(); } };
+    const { walk } = land();
+    let first = true;
+    // The first leg paces up and down a face, ten blocks each way, and never comes nearer its aim.
+    const pacing = async (b, goal) => {
+        if (!first) return walk(b, goal);
+        first = false;
+        const from = b.entity.position.clone();
+        let step = 0;
+        const pace = setInterval(() => { step++; b.entity.position = from.offset(0, 0, step % 2 ? 10 : -10); }, 2);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(pace);
+        b.entity.position = from.offset(0, 0, 10);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: pacing, watchMs: 1, stillMs: 30 });
+    assert.equal(stopped, 1);
+    assert.equal(corridorLegsOf(bot)[0].why, 'stalled');
+    assert.ok(tileMapOf(bot).marksNow().filter(([, , , , why]) => why === 'stalled').length >= 2, 'every way on from there is marked');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
 test('the land seen far off is taken in while a leg is walked, not only between legs', async () => {
     const bot = stoodBot(), { walk } = land();
     const slow = async (b, goal) => { await new Promise(resolve => setTimeout(resolve, 30)); return walk(b, goal); };
