@@ -99,10 +99,12 @@ function noteStep(bot, state) {
  *   knows of the land round it into the map
  * @param {(bot: object, map: object) => void} [options.glance] - run every second of a leg: writes the land
  *   the bot sees far off into the map, as it turns and walks
+ * @param {(bot: object, each: () => void) => Promise<unknown>} [options.lookRound] - turns the bot to the ways
+ *   it hasn't looked lately, calling `each` at every look; run before the first plan and after a leg that failed
  * @param {number} [options.watchMs], [options.underMs], [options.stillMs], [options.mostMs] - the limits, shorter in tests
  * @returns {Promise<number>} how many legs were walked
  */
-export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null, glance = null,
+export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null, glance = null, lookRound = null,
     watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS } = {}) {
     const legs = fairLegsOf(bot);
     if (onLongWalk(bot) || !legs) return 0;
@@ -121,7 +123,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const trip = state.trip, goalTile = tileOf(to.x, to.z);
     state.last = null;
 
-    let walked = 0, fails = 0, why = null, legOn = null, glanced = 0;
+    let walked = 0, fails = 0, why = null, legOn = null, glanced = 0, look = true;
     // The bot is looked at as it goes: its crossings from tile to tile are noted, the land it sees far off is
     // taken in, a spot in the open joins its trail, a leg that has run underground too long is stopped when
     // there is a spot to go back to, and so is one that has stopped getting on or gone on too long.
@@ -178,6 +180,20 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 state.last = null;
                 if (left() <= NEAR) { why = 'near'; break; }
             }
+            // A way is chosen as a person chooses one: having looked round. The land far off is taken in the
+            // way the bot faces, so a plan made facing the goal knows the face ahead and nothing of the open
+            // land to either side of it. Setting out, and where a leg has just failed, the bot turns round
+            // first, and what each look shows goes into the map.
+            if (look && lookRound) {
+                const see = () => glance?.(bot, map);
+                try {
+                    see();
+                    await lookRound(bot, see);
+                } catch (error) {
+                    if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
+                }
+            }
+            look = false;
             const planning = Date.now();
             survey?.(bot, map);
             const from = tileHere(bot);
@@ -221,6 +237,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 }
             }
             fails = failed ? fails + 1 : ok ? 0 : fails;
+            look = Boolean(failed);
             state.legs.push({ at: began, from: [from.tx, from.tz], aim: [aim.tx, aim.tz], end: [at.tx, at.tz], ok, why: failed,
                 ms: Date.now() - began, planMs, toGo: Math.round(field.toGo(at)) });
             if (state.legs.length > LEGS_KEPT) state.legs.shift();

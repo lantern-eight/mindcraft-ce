@@ -101,7 +101,10 @@ dearer than the face, the bot goes at the face.
 
 A goal more than 96 blocks off starts it.
 
-1. The ground round the bot, and the skyline, are written into the map.
+1. The ground round the bot, and the skyline, are written into the map. Setting out, and after a leg that
+   failed, the bot first looks round, a look at a time, and the skyline each look shows goes in too: the far
+   view sees only the way the bot faces, and a way chosen facing the goal would know the face ahead and
+   nothing of the open land to either side of it. Seeing all around, there is nothing to turn for.
 2. The way to the goal is worked out from every tile in a box round the trip: outward from the goal, each tile
    gets the cost of its cheapest way there. The corridor is the line of tiles down that slope from where the
    bot stands.
@@ -146,7 +149,8 @@ The map holds these, and a survival player has each of them:
 - where the bot has walked, and what it tried that failed: its own past;
 - the ground it saw near by: read from world memory, which records only what was in view;
 - the skyline: only land a straight line from its eye reaches, in the direction it faces, and only one height
-  for each 16-block tile of it;
+  for each 16-block tile of it. To see more of it the bot turns its head, as a player would, with every turn
+  paced like any other look;
 - a guess at the height of a tile it hasn't seen, made from the tiles beside it that it has: its own
   reckoning, from nothing but the three above.
 
@@ -185,7 +189,8 @@ Mindcraft-CE's is edited for it.
 - `tests/corridor_tiles.test.js`: what crossings cost, what the map makes of a tile seen two ways, and which
   way the corridor goes.
 - `tests/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
-  kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into.
+  kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into, a
+  look round before the first plan and after a failed leg.
 - `tests/fairplay_skyline.test.js`: what is in view from far off.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.

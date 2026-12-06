@@ -294,3 +294,32 @@ test('the land seen far off is taken in while a leg is walked, not only between 
     assert.ok(surveys >= 10, `${surveys} surveys`);
     assert.ok(glances > surveys, `${glances} glances over ${surveys} legs`);
 });
+
+test('the bot looks round before its first plan and after a leg that failed, and plans on what the looks showed', async () => {
+    // A wall across the way, as the walk finds it: tiles x 20 are shut for z from -12 to 6.
+    const bot = stoodBot(), { walk } = land({ shut: (tx, tz) => tx === 20 && tz >= -12 && tz <= 6, reach: 4 });
+    const rounds = [];
+    let glances = 0;
+    const lookRound = async (b, each) => {
+        rounds.push(corridorLegsOf(bot).length);
+        const plansBefore = corridorPlanOf(bot);
+        each();
+        each();
+        // What a look shows is in the map before the plan that follows is made.
+        assert.equal(corridorPlanOf(bot), plansBefore);
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, ...FAST, lookRound, glance: () => { glances++; } });
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, 'arrived');
+    const record = corridorLegsOf(bot), failed = record.filter(leg => leg.why).length;
+    assert.ok(failed >= 1, 'a leg failed at the wall');
+    assert.equal(rounds[0], 0, 'looked round before the first plan');
+    assert.equal(rounds.length, 1 + failed, `once setting out and once for each of ${failed} failed legs: ${rounds}`);
+    for (const legsThen of rounds.slice(1)) assert.ok(record[legsThen - 1].why, 'each later look round follows a leg that failed');
+    // The way faced is looked at as well as each way turned to.
+    assert.ok(glances >= 3 * rounds.length, `${glances} glances in ${rounds.length} looks round`);
+
+    // A look round that the land makes nothing of, or that fails, doesn't stop the walk.
+    const other = stoodBot(), open = land();
+    await walkCorridor(other, goalAt(808, 8), () => {}, { walk: open.walk, ...FAST, lookRound: async () => { throw new Error('no head to turn'); } });
+    assert.ok(leftOf(other, 808, 8) <= NEAR, 'arrived without it');
+});

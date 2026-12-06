@@ -420,6 +420,8 @@ player's legs do.
 - A skill that searches (`!collectBlocks`, `!searchForBlock`, `!searchForEntity`, `!attack`) looks round
   first when it found nothing, or only something more than a step or two away, unless the bot has looked
   every way from about there in the last fifteen seconds. What the bot saw before, memory already answers.
+- A long walk along a [corridor](corridors.md) looks round before it picks its way, and again where a leg of
+  it failed, so the land far off is known on every side, not only the side the bot happened to face.
 - Gathering picks up only the drops the bot can see. When a block it broke gave nothing, the bot looks at
   the floor where the block was, and if no item is to be seen there, steps over to the hole when it is at
   or below its feet, and looks again. A drop at the bottom of a hole beside the feet can hide behind the
