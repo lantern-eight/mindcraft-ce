@@ -39,6 +39,7 @@ const ASIDE = 0.4;            // stepping a column to the side on the way across
 const WET = 1.5;              // a block of water: swum, at about the price of two and a half walked
 const BURNS = 10;             // a block of lava
 const FAR = 0.5;              // heights known only from far off count this much
+const GENTLE = TILE / 2;      // the rise across a tile that a slope walked without digging makes, at most
 // A survey made near by that saw fewer of a tile's columns than this is thin: the foot of a face looked up at,
 // or one corner of the tile. Where the tile was seen from far off as well, that height is still what is known
 // of the rest of it.
@@ -67,9 +68,12 @@ function stepCost(from, to) {
     return DOWN * Math.min(-d, DROP) + SHEER_DOWN * Math.max(0, -d - DROP);
 }
 
-/** What a rise or fall spread over a tile's width costs: for heights known only as one figure a tile. */
+/**
+ * What a rise or fall spread over a tile's width costs, for heights known only as one figure a tile. A rise
+ * of up to GENTLE is a slope, walked a jump at a time; what is over that is a face somewhere in the tile.
+ */
 function slopeCost(rise) {
-    if (rise > 0) return UP * Math.min(rise, TILE) + SHEER_UP * Math.max(0, rise - TILE);
+    if (rise > 0) return UP * Math.min(rise, GENTLE) + SHEER_UP * Math.max(0, rise - GENTLE);
     return DOWN * Math.min(-rise, DROP * TILE) + SHEER_DOWN * Math.max(0, -rise - DROP * TILE);
 }
 

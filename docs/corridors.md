@@ -84,7 +84,7 @@ Everything on the map is a price, never a wall. A crossing costs its length in b
 | A few blocks down | A quarter each, and 2 for each block beyond three: a fall, or a way down to find |
 | Water | 1.5 a block |
 | Lava | 10 a block |
-| Seen only from far off | The rise between the two tiles as a slope, at half price |
+| Seen only from far off | The rise between the two tiles at half price: 1 a block for the first 8, a slope that can be walked, and 16 a block past that |
 | Not seen, beside seen tiles | The same, from the height guessed for it |
 | A leg failed here | 64 to 240 on top, by why, doubling each time, for 15 minutes; half of that on the other crossings of the tile it led into |
 | On the corridor chosen last time | 15% off |

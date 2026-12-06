@@ -141,6 +141,22 @@ test('the ground of a tile stands where the middle of what was seen does, and is
     assert.equal(map.groundOf(3, 0), null, 'a survey that saw no ground says nothing');
 });
 
+test('a rise known only as one height a tile is a slope while it is gentle, and a face past that', () => {
+    const map = createTileMap();
+    map.survey(0, 0, { far: true, y: 70 });
+    map.survey(1, 0, { far: true, y: 76 });
+    map.survey(0, 2, { far: true, y: 70 });
+    map.survey(1, 2, { far: true, y: 86 });
+    const slope = map.cost(tile(0, 0), tile(1, 0)) - TILE, face = map.cost(tile(0, 2), tile(1, 2)) - TILE;
+    assert.ok(slope <= 4, `6 blocks up over a tile: ${slope}`);
+    assert.ok(face > 10 * slope, `16 blocks up over a tile: ${face}`);
+    // The same climb made by way of a tile not seen, which is guessed to stand halfway up, is still a climb.
+    map.survey(0, 5, { far: true, y: 80 });
+    map.survey(2, 5, { far: true, y: 112 });
+    const split = map.cost(tile(0, 5), tile(1, 5)) + map.cost(tile(1, 5), tile(2, 5)) - 2 * TILE;
+    assert.ok(split > 100, `32 blocks up over two tiles: ${split}`);
+});
+
 test('a tile seen near by only in part keeps the height it was seen to have from far off', () => {
     const map = createTileMap();
     const foot = ground(x => (x < 3 ? 73 : null));
