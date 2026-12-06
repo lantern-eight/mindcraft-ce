@@ -103,7 +103,9 @@ A goal more than 96 blocks off starts it.
    bot stands.
 3. The bot walks a leg, steered at the tile two down the corridor. The leg has arrived when the bot is in
    that tile **or in any other from which the way left is no dearer**: a walk that finds the slope easier one
-   tile to the left has done as well.
+   tile to the left has done as well. Being in a tile means standing on its ground: a spot more than 8
+   blocks under where the map has that ground (the middle of what was seen of it) is the bottom of a pit, a
+   cave or a ravine, and doesn't count.
 4. The crossings it made are marked walked, and it starts again from 1.
 
 Between legs the bot also asks whether it has come near a way it remembers walking
@@ -176,7 +178,7 @@ Mindcraft-CE's is edited for it.
 
 - `tests/corridor_tiles.test.js`: what crossings cost, and which way the corridor goes.
 - `tests/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
-  kept to, a drop not climbed, a cave mouth turned from.
+  kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving.
 - `tests/fairplay_skyline.test.js`: what is in view from far off.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.

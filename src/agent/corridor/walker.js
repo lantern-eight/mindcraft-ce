@@ -192,7 +192,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
 
             const began = Date.now(), start = bot.entity.position.clone(), planMs = began - planning;
             walked++;
-            const region = new GoalRegion(aim, accepts);
+            const region = new GoalRegion(aim, accepts, tile => map.groundOf(tile.tx, tile.tz));
             legOn = { began, goal: region, markAt: began, nearest: region.heuristic({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y };
             watch.walking(true);
             try {
@@ -206,7 +206,8 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             }
             watch.look();
 
-            const at = tileHere(bot), ok = accepts(at);
+            const here = bot.entity.position;
+            const at = tileHere(bot), ok = region.isEnd({ x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) });
             let failed = null;
             // One stopped underground is no sign that the corridor is wrong: the bot goes back and round.
             if (!ok && !(legs.underground?.() && wayBack(bot, Date.now()))) {

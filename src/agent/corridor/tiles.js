@@ -227,6 +227,17 @@ export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
             guesses.clear();
         },
         surveyOf: (tx, tz) => surveys.get(tileKey(tx, tz)) ?? null,
+        /**
+         * Where the ground of a tile stands, as far as it was seen: the middle height of what was seen near
+         * by, or half a tile's width under the one height seen from far off, since the tile may slope away
+         * from its middle. Null for a tile not seen. What lies well under this is a pit, a cave or the foot
+         * of a ravine, not the ground the plan counted on.
+         */
+        groundOf(tx, tz) {
+            const survey = surveys.get(tileKey(tx, tz));
+            if (!survey) return null;
+            return survey.far ? survey.y - TILE / 2 : summaryOf(survey).y;
+        },
 
         /**
          * The bot went from one tile into the next on foot. The way back counts as walked too, unless it fell:

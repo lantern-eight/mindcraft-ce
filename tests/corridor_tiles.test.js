@@ -128,6 +128,19 @@ test('a tile not seen among seen ones is taken to stand as high as they do: a ga
     assert.equal(map.cost(tile(3, 4), tile(3, 5)), hidden);
 });
 
+test('the ground of a tile stands where the middle of what was seen does, and is unknown where nothing was seen', () => {
+    const map = createTileMap();
+    // A plateau with a ravine across a third of it: the ground is the plateau.
+    map.survey(0, 0, ground((x, z) => (z < 5 ? 12 : 70)));
+    assert.equal(map.groundOf(0, 0), 70);
+    // Seen from far off, the tile may slope away from the one height read at its middle.
+    map.survey(1, 0, { far: true, y: 70 });
+    assert.equal(map.groundOf(1, 0), 70 - TILE / 2);
+    assert.equal(map.groundOf(2, 0), null);
+    map.survey(3, 0, ground(null));
+    assert.equal(map.groundOf(3, 0), null, 'a survey that saw no ground says nothing');
+});
+
 test('over open land the corridor heads straight for the goal', () => {
     const map = createTileMap();
     const field = planField(map, tile(0, 0), tile(10, 0));

@@ -135,6 +135,28 @@ test('a drop the bot fell down is not a way back up', async () => {
     assert.ok(map.hasWalked({ tx: 12, tz: 0 }, { tx: 11, tz: 0 }), 'level ground is walked both ways');
 });
 
+test('a leg has arrived on the ground of a tile, not at the bottom of a hole under it', async () => {
+    // The region itself: a cell counts when it is in a tile the leg accepts and not far under its ground.
+    const grounds = new Map([[tileKey(2, 0), 70]]);
+    const region = new GoalRegion({ tx: 2, tz: 0 }, t => t.tx >= 2, t => grounds.get(tileKey(t.tx, t.tz)) ?? null);
+    assert.ok(region.isEnd({ x: 40, y: 70, z: 8 }), 'on the ground');
+    assert.ok(region.isEnd({ x: 40, y: 64, z: 8 }), 'a dip in it');
+    assert.ok(region.isEnd({ x: 40, y: 95, z: 8 }), 'a hill on it');
+    assert.ok(!region.isEnd({ x: 40, y: 40, z: 8 }), 'the bottom of a pit');
+    assert.ok(region.isEnd({ x: 56, y: 40, z: 8 }), 'a tile whose ground is not known counts at any height');
+    assert.ok(!region.isEnd({ x: 24, y: 70, z: 8 }), 'a tile the leg does not accept');
+
+    // The walk: the bot walks at y 1, and the map knows the ground of one tile on its way to stand at 40, so
+    // to be in that tile at y 1 is to be in a hole. No leg ends there, and the trip still arrives.
+    const bot = stoodBot(), { walk } = land();
+    const survey = (b, map) => map.survey(2, 0, { far: true, y: 40 });
+    await walkCorridor(bot, goalAt(408, 8), () => {}, { walk, survey, ...FAST });
+    assert.ok(leftOf(bot, 408, 8) <= NEAR);
+    const legs = corridorLegsOf(bot);
+    assert.ok(legs.length > 0 && legs.every(leg => leg.ok), JSON.stringify(legs));
+    assert.ok(!legs.some(leg => leg.end[0] === 2 && leg.end[1] === 0), JSON.stringify(legs.map(leg => leg.end)));
+});
+
 test('no corridor without fair legs, for a goal that follows an entity, near by, deep down, or inside a leg', async () => {
     const { walk } = land();
     assert.equal(await walkCorridor(stoodBot({ legs: false }), goalAt(808, 8), () => {}, { walk, ...FAST }), 0);
