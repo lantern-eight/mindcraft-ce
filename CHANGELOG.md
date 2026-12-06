@@ -9,6 +9,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.41.0-bedrock.1.43.0] - 2026-12-06
+
+Stuck recovery, and caves on both editions. A walk that isn't getting anywhere tries the next thing instead of
+the same thing (`stuck_recovery`): it looks round, backs out and goes round, digs, and when nothing is left says
+where it is stuck. The routing head-to-head has two cave routes and six routes in a second, hillier land, on
+Java and on Bedrock alike, and eight live scripts run the same scenes on both editions. Most of the rest is what
+those routes and scenes turned up: water that breaks into a dig, ponds and ice, ladders and vines, snow, and
+what a bot takes for rock underground. Every route is now run once at a release: on this one all 48 Java trips
+arrived and came back, and 45 of 48 Bedrock trips arrived, all 45 coming back. Built on the same Mindcraft-CE
+commit as 1.25.0-bedrock.1.27.0.
+
 ### Added
 
 - Stuck recovery (`stuck_recovery`, on by default): a walk that isn't getting anywhere tries the next thing
@@ -2414,7 +2425,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...HEAD
+[1.41.0-bedrock.1.43.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...v1.41.0-bedrock.1.43.0
 [1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0
 [1.39.0-bedrock.1.41.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.38.0-bedrock.1.40.0...v1.39.0-bedrock.1.41.0
 [1.38.0-bedrock.1.40.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...v1.38.0-bedrock.1.40.0
