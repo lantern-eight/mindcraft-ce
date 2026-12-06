@@ -142,10 +142,12 @@ try {
             if (digs.length) routes.push(`     digs ${digs.join('; ')}`);
         };
         bot.on('path_reset', onReset); bot.on('path_update', onPath);
-        const sampler = !STORY ? null : setInterval(() => {
+        // And where the bot was four times a second, which way it faced, the keys it held and what it was pressed
+        // against: a walk that stood still says what it was doing meanwhile.
+        const sampler = setInterval(() => {
             const p = bot.entity.position, held = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak'].filter(key => bot.getControlState(key));
-            routes.push(`${((Date.now() - started) / 1000).toFixed(1)}s   at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} yaw ${(bot.entity.yaw * 180 / Math.PI).toFixed(0)} pitch ${(bot.entity.pitch * 180 / Math.PI).toFixed(0)}`
-                + ` keys ${held.join('+') || 'none'} ground ${bot.entity.onGround} in ${rawName(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
+            routes.push(`${((Date.now() - started) / 1000).toFixed(1)}s   at ${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)} yaw ${(bot.entity.yaw * 180 / Math.PI).toFixed(0)} pitch ${(bot.entity.pitch * 180 / Math.PI).toFixed(0)}`
+                + ` keys ${held.join('+') || 'none'} ground ${bot.entity.onGround} against ${Boolean(bot.entity.isCollidedHorizontally)} in ${rawName(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
         }, 250);
         const replansBefore = handle.legs?.replans ?? 0;
         const healthBefore = health();
