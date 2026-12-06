@@ -427,7 +427,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 const p = bot.entity?.position;
                 follows.push({ t: Math.round((Date.now() - followStarted) / 1000), at: p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null,
                     followed: result?.followed ?? null, reached: result?.reached ?? null, reason: result?.reason ?? null, hops: result?.hops ?? null,
-                    ...(result?.rejoins ? { rejoins: result.rejoins } : {}) });
+                    ...(result?.rejoins ? { rejoins: result.rejoins } : {}), ...(result?.pushes ? { pushes: result.pushes } : {}) });
             }
             return result;
         };
@@ -596,16 +596,74 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (on && !bot.controlState[key]) pressedBy[key] = callerOf();
         return setControlState.call(this, key, on, ...rest);
     };
+    // What happened lately, each with its time in milliseconds from the trip's start: routes handed out and
+    // dropped, digs, changes of hand, clicks, water moving by the bot, and the bot going into water. A placing
+    // that fails takes the few seconds round it from here.
+    const happened = [];
+    const note = text => { happened.push([Date.now() - started, text]); if (happened.length > 4000) happened.shift(); };
+    const nearBot = (q, reach) => {
+        const p = bot.entity?.position;
+        return !!p && !!q && Math.abs(q.x + 0.5 - p.x) <= reach && Math.abs(q.z + 0.5 - p.z) <= reach && q.y - p.y >= -1.5 && q.y - p.y <= 4.5;
+    };
+    const cellText = q => `${q.x},${q.y},${q.z}`;
+    const onBlockNear = (before, now) => {
+        const q = now?.position ?? before?.position;
+        if (!nearBot(q, 2.5)) return;
+        // The server's word on a block the bot clicked a moment ago, or on the cell beside it, is kept even when
+        // it says the block is what it was: that is its answer to the click.
+        const answers = clicks.some(click => click.on && Date.now() - click.at < 6000
+            && Math.abs(click.on[0] - q.x) + Math.abs(click.on[1] - q.y) + Math.abs(click.on[2] - q.z) <= 1);
+        if (before?.name === now?.name && !/water/.test(now?.name ?? '') && !answers) return;
+        note(`block ${cellText(q)} ${before?.name} -> ${now?.name}${answers ? ' (clicked)' : ''}`);
+    };
+    const onDigStart = block => note(`dig starts ${block?.name} ${block?.position ? cellText(block.position) : ''} with ${bot.heldItem?.name ?? 'hand'}`);
+    // Where the bot turned back: it went RETREAT blocks further from its goal than the nearest it had come.
+    // The first few are kept, each with what happened from a little before its nearest point until the turn
+    // was plain: the routes it was handed and why they were dropped, digs, water, and the goals given.
+    const RETREAT = 10;
+    const retreats = [];
+    let nearest = { far: Infinity, at: 0, spot: null }, retreating = false;
+    const watchForRetreat = () => {
+        const p = bot.entity?.position;
+        if (!p) return;
+        const far = Math.hypot(p.x - (tx + 0.5), p.y - (ty + 1), p.z - (tz + 0.5)), at = Date.now() - started;
+        const spot = [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10);
+        if (far < nearest.far) { nearest = { far, at, spot }; retreating = false; return; }
+        if (retreating || far < nearest.far + RETREAT || retreats.length >= 4) return;
+        retreating = true;
+        // Blocks changing by the bot can be most of the lines where water runs: the first of them are kept.
+        let blocks = 0;
+        const story = happened.filter(([when]) => when >= nearest.at - 5000)
+            .filter(([, text]) => !text.startsWith('block ') || blocks++ < 60).slice(0, 300)
+            .map(([when, text]) => `${Math.round((when - nearest.at) / 100) / 10} ${text}`);
+        retreats.push({ t: Math.round(at / 1000), at: spot, nearest: { t: Math.round(nearest.at / 1000), at: nearest.spot, far: Math.round(nearest.far) },
+            goals: goals.slice(), story });
+    };
+    let wet = null, breachesSeen = null, wetTicks = 0;
+    const onWetTick = () => {
+        if (wetTicks++ % 20 === 0) watchForRetreat();
+        const now = !!bot.entity?.isInWater;
+        if (now !== wet) note(`in water ${now}, on ground ${bot.entity?.onGround}`);
+        wet = now;
+        const breaches = fairLegsOf(bot)?.replanWhy?.breach ?? 0;
+        if (breachesSeen !== null && breaches !== breachesSeen) note(`breach ${breaches}: ${JSON.stringify(fairLegsOf(bot)?.replanWhy?.last ?? null)}`);
+        breachesSeen = breaches;
+    };
     // The last few blocks dug, with when and where the bot stood: a fall says which dig opened the floor under it.
     const recentDigs = [];
     const onDig = block => {
         stats.dug++; lastDig = { at: Date.now(), done: true, block: block?.name ?? null };
+        note(`dig done ${block?.name} ${block?.position ? cellText(block.position) : ''}`);
         const p = bot.entity?.position, b = block?.position;
         recentDigs.push([Math.round((Date.now() - started) / 100) / 10, block?.name ?? null, b ? [b.x, b.y, b.z] : null, p ? [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10) : null]);
         if (recentDigs.length > 4) recentDigs.shift();
     };
-    const onDigAborted = block => { stats.digAborts = (stats.digAborts ?? 0) + 1; lastDig = { at: Date.now(), done: false, block: block?.name ?? null }; };
+    const onDigAborted = block => {
+        stats.digAborts = (stats.digAborts ?? 0) + 1; lastDig = { at: Date.now(), done: false, block: block?.name ?? null };
+        note(`dig aborted ${block?.name} ${block?.position ? cellText(block.position) : ''}`);
+    };
     const onReset = reason => {
+        note(`reset ${reason}`);
         stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
         if (dither) dither.resets[reason] = (dither.resets[reason] ?? 0) + 1;
         if (stall) stall.resets[reason] = (stall.resets[reason] ?? 0) + 1;
@@ -682,13 +740,16 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             reached: [...reached.keys()].slice(0, 120).map(rel), refused };
     };
     // The route the pathfinder was on: a death that is a planned drop shows here.
-    let planned = null, plannedSteps = null, plannedAt = 0;
+    let planned = null, plannedSteps = null, plannedAt = 0, lastRouteText = '';
     const onPath = result => {
         planned = (result?.path ?? []).slice(0, 12).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z)]);
         plannedSteps = (result?.path ?? []).slice(0, 8).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z),
             ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : [])]);
         if (result?.status && result.status !== 'success' && result.status !== 'partial') plannedSteps.unshift(result.status);
         plannedAt = Date.now();
+        const routeText = `route ${result?.status} ${(result?.path ?? []).length} steps: ${plannedSteps.slice(0, 3).map(step => step.join?.(' ') ?? step).join(' | ')}`;
+        if (routeText !== lastRouteText) note(routeText);
+        lastRouteText = routeText;
         if (stall) stall.routes[result?.status ?? 'none'] = (stall.routes[result?.status ?? 'none'] ?? 0) + 1;
     };
     bot.on('path_update', onPath);
@@ -750,13 +811,27 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     // On Bedrock a placing can wait before it goes out (place_clear.js), so where the bot was when the click went
     // to the server is kept too: the last click on a block sent, with the bot's feet then.
     let lastClick = null;
+    // The last few clicks and changes of hand, with when: two placings can be on their way at once, and a click
+    // goes out with whatever is in hand at that moment.
+    const clicks = [], hands = [];
+    const keep = (list, entry) => { list.push(entry); if (list.length > 12) list.shift(); };
+    const equip = bot.equip;
+    if (typeof equip === 'function') {
+        bot.equip = function (item, ...rest) {
+            keep(hands, { at: Date.now(), item: item?.name ?? String(item) });
+            if (bot.heldItem?.name !== (item?.name ?? String(item))) note(`hand ${bot.heldItem?.name ?? 'empty'} -> ${item?.name ?? String(item)}`);
+            return equip.call(this, item, ...rest);
+        };
+    }
     const queue = bot._client?.queue;
     if (typeof queue === 'function') {
         bot._client.queue = function (name, params, ...rest) {
             if (name === 'inventory_transaction' && params?.transaction?.transaction_data?.action_type === 'click_block' && bot.entity?.position) {
-                const q = bot.entity.position;
+                const q = bot.entity.position, at = params.transaction.transaction_data.block_position;
                 lastClick = { at: Date.now(), feet: [q.x, q.y, q.z].map(v => Math.round(v * 100) / 100), onGround: bot.entity.onGround,
-                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100 };
+                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100, hand: bot.heldItem?.name ?? null };
+                keep(clicks, { at: lastClick.at, hand: lastClick.hand, on: at ? [at.x, at.y, at.z] : null, face: params.transaction.transaction_data.face ?? null });
+                note(`click on ${at ? cellText(at) : '?'} face ${params.transaction.transaction_data.face} with ${lastClick.hand}`);
             }
             return queue.call(this, name, params, ...rest);
         };
@@ -768,7 +843,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             if (name === 'block_place' && bot.entity?.position) {
                 const q = bot.entity.position;
                 lastClick = { at: Date.now(), feet: [q.x, q.y, q.z].map(v => Math.round(v * 100) / 100), onGround: bot.entity.onGround,
-                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100 };
+                    pitch: Math.round(bot.entity.pitch * 100) / 100, vy: Math.round((bot.entity.velocity?.y ?? 0) * 100) / 100, hand: bot.heldItem?.name ?? null };
             }
             return write.call(this, name, params, ...rest);
         };
@@ -777,6 +852,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         stats.placed++;
         const asked = Date.now();
         const [reference, face] = args, e = bot.entity, from = e?.position?.clone?.();
+        note(`placing asked on ${reference?.position ? cellText(reference.position) : '?'} face ${face ? cellText(face) : '?'} with ${bot.heldItem?.name ?? 'hand'}`);
         // How the bot moved while the placing waited to go out: game ticks, ticks with jump held, ticks on the
         // ground, the highest the feet got, and the pitch it looked at. A wait that never saw a jump shows here.
         const waited = { ticks: 0, jump: 0, ground: 0, top: -Infinity, pitch: [Infinity, -Infinity] };
@@ -799,11 +875,17 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                     && from.y + 1.8 > cell.y && from.y < cell.y + 1;
                 placeFails.push({ t: Math.round((Date.now() - started) / 1000), from: [from.x, from.y, from.z].map(v => Math.round(v * 100) / 100),
                     onGround: e.onGround, cell: [cell.x, cell.y, cell.z], against: reference.name,
-                    kind: cell.equals(feet) ? 'own' : body ? 'body' : 'clear', error: String(error?.message ?? error).slice(0, 80),
-                    sent: lastClick && lastClick.at >= asked ? { afterMs: lastClick.at - asked, feet: lastClick.feet, onGround: lastClick.onGround, pitch: lastClick.pitch, vy: lastClick.vy } : null,
+                    kind: cell.equals(feet) ? 'own' : body ? 'body' : 'clear', error: String(error?.message ?? error).slice(0, 80), held: bot.heldItem?.name ?? null,
+                    sent: lastClick && lastClick.at >= asked ? { afterMs: lastClick.at - asked, feet: lastClick.feet, onGround: lastClick.onGround, pitch: lastClick.pitch, vy: lastClick.vy, hand: lastClick.hand } : null,
                     // What is over the cell (a block at head height stops the jump that would clear it), and
                     // the steps of the route then, with what each digs and places.
                     over: [1, 2, 3].map(dy => bot.blockAt(cell.offset(0, dy, 0))?.name ?? null),
+                    // Every click and change of hand from a second before this placing was asked for, in
+                    // milliseconds from the asking.
+                    clicks: clicks.filter(c => c.at >= asked - 1000).map(c => ({ ...c, at: c.at - asked })),
+                    hands: hands.filter(h => h.at >= asked - 1000).map(h => ({ ...h, at: h.at - asked })),
+                    // What happened from five seconds before the asking to two after, in milliseconds from it.
+                    story: happened.filter(([at]) => at >= asked - started - 5000 && at <= asked - started + 2000).slice(-120).map(([at, text]) => `${at - (asked - started)} ${text}`),
                     route: plannedSteps?.slice(0, 3) ?? null,
                     waited: { ticks: waited.ticks, jump: waited.jump, ground: waited.ground,
                         top: Number.isFinite(waited.top) ? Math.round((waited.top - cell.y) * 100) / 100 : null,
@@ -814,6 +896,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             bot.off('physicsTick', onWaitTick);
         }
     };
+    bot.on('blockUpdate', onBlockNear); bot.on('diggingStarted', onDigStart); bot.on('physicsTick', onWetTick);
     bot.on('diggingCompleted', onDig); bot.on('diggingAborted', onDigAborted); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
     const texts = [];
     let attempts = 0;
@@ -841,9 +924,11 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     } finally {
         clearInterval(sampler);
         bot.placeBlock = placeBlock;
+        if (typeof equip === 'function') bot.equip = equip;
         bot.setControlState = setControlState;
         if (typeof queue === 'function') bot._client.queue = queue;
         bot.off('goal_updated', onGoal);
+        bot.off('blockUpdate', onBlockNear); bot.off('diggingStarted', onDigStart); bot.off('physicsTick', onWetTick);
         bot.off('diggingCompleted', onDig); bot.off('diggingAborted', onDigAborted); bot.off('path_reset', onReset); bot.off('death', onDeath); bot.off('health', onHealth); bot.off('path_update', onPath); bot.off('physicsTick', onTick);
         bot.inventory?.off?.('updateSlot', onSlot);
         if (follow) navigator.follow = follow;
@@ -861,7 +946,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
-        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, track,
+        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
         stretchEnds: stretchEndsOf(bot).filter(end => end.at >= started)
