@@ -167,6 +167,15 @@ try {
                 if (r.status === 'partial' && !dug) return;
                 const line = `${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path.length} digs ${dug} via ${r.path.slice(0, 4).map(n => `${Math.floor(n.x)},${Math.floor(n.z)}`).join(' ')}`;
                 if (routes.at(-1) !== line && routes.length < 8) routes.push(line);
+                // A search that found no way: what the bot took the arm ahead to be, feet and head, where it changes.
+                if (r.status === 'noPath' && routes.length < 8) {
+                    const p = bot.entity.position.floored(), runs = [];
+                    for (let x = Math.min(p.x, corner.x); x <= Math.max(p.x, corner.x); x++) {
+                        const note = `${fairLegsOf(bot).cellNote(x, 70, p.z)} / ${fairLegsOf(bot).cellNote(x, 71, p.z)}`;
+                        if (runs.at(-1)?.[1] !== note) runs.push([x, note]);
+                    }
+                    routes.push(`took the arm from ${p.x},${p.z} for ${runs.map(([x, note]) => `${x}: ${note}`).join('; ')}`);
+                }
             };
             bot.on('path_update', onPath);
             // What the bot took the way to be once it had looked ahead, as the walk was about to plan: the two
