@@ -203,14 +203,37 @@ try {
         await bot.look(-Math.PI / 2, -0.6, true);
         await settled();
 
+        // What the bot takes the ground round the bank for, as rows of runs ("x from..to: what"), with where it
+        // stands: the two ways round the bank cost the same, so which a plan takes turns on this alone.
+        const picture = () => {
+            const rows = [`at ${bot.entity.position.x.toFixed(2)}, ${bot.entity.position.z.toFixed(2)}`];
+            for (const z of [Z - 16, Z - 15, Z - 14, Z - 1, Z, Z + 1, Z + 14, Z + 15, Z + 16]) {
+                const runs = [];
+                for (let x = 0; x <= 21; x++) {
+                    const note = `${handle.legs.cellNote(x, G, z)} / ${handle.legs.cellNote(x, G - 1, z)}`;
+                    if (runs.at(-1)?.note === note) runs.at(-1).to = x; else runs.push({ from: x, to: x, note });
+                }
+                rows.push(`z ${z}: ${runs.map(run => `${run.from}..${run.to} ${run.note}`).join('; ')}`);
+            }
+            return rows.join('\n');
+        };
+
         await step('1: a solid bank and a hollow one look alike, and the bot plans the same way through both', async () => {
+            const before = picture();
             const solid = plan(goal);
             await cmd(`fill 7 ${G} ${Z - 13} 13 ${G + 2} ${Z + 13} air`); // hollow it out, unseen
             await settled();
             assert.equal(rawName(10, G, Z), 'air', 'the bank really is hollow now');
             const hollow = plan(goal);
             assert.equal(solid.status, 'success');
-            assert.deepEqual(hollow.cells, solid.cells, 'the same route');
+            // The bank lies evenly to either side of the bot and of the goal, so the ways round its two ends are
+            // one as good as the other, cell for cell: a plan may take either.
+            const roundTheOtherEnd = cells => cells.map(cell => { const [x, y, z] = cell.split(',').map(Number); return `${x},${y},${2 * Z - z}`; });
+            const sameWay = hollow.cells.join() === solid.cells.join() || hollow.cells.join() === roundTheOtherEnd(solid.cells).join();
+            if (!sameWay) {
+                console.log(`the plans differ: solid cost ${solid.cost}, hollow cost ${hollow.cost}\nbefore the solid plan:\n${before}\nbefore the hollow plan:\n${picture()}`);
+                assert.deepEqual(hollow.cells, solid.cells, 'the same route');
+            }
             assert.equal(hollow.cost, solid.cost);
             assert.equal(handle.memory.cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
             // Behind the face it sees, the bot takes the bank to go on (a player can't see into it either), so a
@@ -441,7 +464,7 @@ try {
             const at = () => ((Date.now() - started) / 1000).toFixed(1);
             const sampler = setInterval(() => {
                 const p = bot.entity.position;
-                story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} head ${rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z))} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} breach ${handle.legs.replanWhy.breach ?? 0}`);
+                story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} head ${rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z))} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} breach ${handle.legs.replanWhy.breach ?? 0} underground ${handle.legs.underground() ?? 'no'}`);
                 const open = leaksNow();
                 for (const cell of open) if (!openSince.has(cell)) openSince.set(cell, Date.now());
                 for (const cell of openSince.keys()) if (!open.includes(cell)) openSince.delete(cell);
