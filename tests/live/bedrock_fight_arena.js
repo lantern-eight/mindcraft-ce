@@ -133,8 +133,7 @@ try {
     // No loot: the rotten flesh and bones of a run's kills would lie about the spawn for the next script's bot to pick up.
     await cmd('gamerule domobloot false');
     await cmd('gamerule dodaylightcycle false');
-    // A bot that dies here sometimes stays dead: the pinned libraries don't always finish the respawn the server
-    // starts (docs/bedrock.md, Known Gaps). Respawning at once, with no death screen, always comes back.
+    // No death screen: a bot that dies between two heals is back at once, and the round goes on.
     await cmd('gamerule doimmediaterespawn true');
 
     // A stone floor 40 blocks above where the bot spawned, walled 10 blocks out on every side and 4 high,
