@@ -169,3 +169,5 @@ Mindcraft-CE's is edited for it.
 - `tests/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
   kept to, a drop not climbed, a cave mouth turned from.
 - `tests/fairplay_skyline.test.js`: what is in view from far off.
+- Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
+  `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.

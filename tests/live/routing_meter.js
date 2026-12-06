@@ -15,6 +15,7 @@ import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { editionOf } from '../../src/agent/edition/index.js';
 import { stretchEndsOf } from '../../src/agent/fairplay/stretches.js';
+import { corridorLegsOf, tileMapOf } from '../../src/agent/corridor/walker.js';
 import { faceExactly } from '../helpers/live_view.js';
 import { startMemoryFeed } from '../helpers/memory_feed.js';
 import { startLoadedFeed } from '../helpers/loaded_feed.js';
@@ -119,11 +120,29 @@ export const ROUTES = [
 ];
 export const deadlineFor = route => (route.minutes ?? (Math.hypot(route.to[0] - route.from[0], route.to[2] - route.from[2]) > 500 ? 15 : 5)) * 60000;
 
+// How this fork's bot makes a long walk (--planner=): a stretch at a time, or along a corridor planned on the
+// tile map, which knows only what was walked and what failed (`tiles`), the ground seen as well (`heights`),
+// or that and the skyline seen from far off (`far`). Left out, a run plays as settings.js has it.
+export const PLANNERS = ['stretches', 'tiles', 'heights', 'far'];
+/** The planner a run was asked for on its command line, or null. */
+export function plannerAsked(argv = process.argv) {
+    const planner = argv.find(a => a.startsWith('--planner='))?.slice('--planner='.length) ?? null;
+    if (planner && !PLANNERS.includes(planner)) throw new Error(`--planner= one of ${PLANNERS.join(', ')}`);
+    return planner;
+}
+/** The settings a planner plays with. */
+export function plannerSettings(planner) {
+    if (!planner) return {};
+    if (planner === 'stretches') return { corridors: false };
+    return { corridors: true, corridors_custom: { heights: planner !== 'tiles', far_view: planner === 'far' } };
+}
+
 /** The settings a contender plays with, over the edition's own. */
-export function contenderSettings(contender, { fairPlay, mapUrl = '' }) {
+export function contenderSettings(contender, { fairPlay, mapUrl = '', planner = plannerAsked() }) {
     const fair = contender === 'ours' || contender === 'together';
     const usesMap = contender === 'theirs' || contender === 'together';
     return {
+        ...plannerSettings(planner),
         ...(fair ? { ...fairPlay, world_memory: true } : { fair_play: 'off', world_memory: false }),
         cartography_enabled: usesMap, cartography_service_url: mapUrl, topography_feed: contender === 'theirs' ? 'bot' : 'off',
     };
@@ -951,6 +970,19 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
         stretchEnds: stretchEndsOf(bot).filter(end => end.at >= started)
             .map(({ at, ...end }) => ({ t: Math.round((at - started) / 1000), ...end })),
+        // The planner the trip was asked to walk with, and with corridors, the legs that failed and what is marked.
+        planner: plannerAsked(),
+        corridor: corridorRecord(bot, started),
+    };
+}
+
+/** A trip's legs along corridors: how many, each one that failed, and the crossings marked at its end; null with none. */
+function corridorRecord(bot, started) {
+    const legs = corridorLegsOf(bot).filter(leg => leg.at >= started);
+    if (!legs.length) return null;
+    return {
+        legs: legs.length, failed: legs.filter(leg => leg.why).map(({ at, ...leg }) => ({ t: Math.round((at - started) / 1000), ...leg })),
+        slowest: Math.max(...legs.map(leg => leg.ms)), slowestPlan: Math.max(...legs.map(leg => leg.planMs)), marks: tileMapOf(bot).marksNow().filter(([, , , , , cost]) => cost >= 64).length,
     };
 }
 
