@@ -27,10 +27,11 @@ const DIAGONAL = Math.SQRT2;
 const WALKED = 0.6;           // a crossing the bot has walked costs this much of its length
 const KEPT = 0.85;            // one on the corridor chosen last time, this much of its cost
 // From one column of ground to the next: a block up is a jump (UP), and each block beyond that is a face to
-// dig steps into or build up (SHEER_UP). A few blocks down are stepped or dropped (DOWN), and each block
+// dig steps into or build up (SHEER_UP), priced at what a bot with nothing in its hands takes over it: a
+// few seconds a block, in which it would have walked this far. A few blocks down are stepped or dropped (DOWN), and each block
 // beyond DROP is a fall, or a way down to look for (SHEER_DOWN).
 const UP = 1;
-const SHEER_UP = 6;
+const SHEER_UP = 16;
 const DOWN = 0.25;
 const DROP = 3;
 const SHEER_DOWN = 2;

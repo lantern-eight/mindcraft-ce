@@ -76,7 +76,7 @@ Everything on the map is a price, never a wall. A crossing costs its length in b
 | | Cost |
 |---|---|
 | Walked before | Six tenths of its length, whatever the ground |
-| A block up | 1, and 6 for each block beyond that: a face to dig steps into or build up |
+| A block up | 1, and 16 for each block beyond that: a face to dig steps into or build up, which by hand takes about as long as walking that far |
 | A few blocks down | A quarter each, and 2 for each block beyond three: a fall, or a way down to find |
 | Water | 1.5 a block |
 | Lava | 10 a block |
