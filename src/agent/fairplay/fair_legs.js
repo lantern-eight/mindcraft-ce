@@ -1020,6 +1020,17 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Both editions use the same names.
     const SPIKE = /^(pointed_dripstone|sulfur_spike)$/;
 
+    // Where the fall of a step down ends up counting from. A vine slows a fall and the fall starts again below it,
+    // so down a column of vines the bot knows of, it is the lowest vine over the landing; otherwise the step's
+    // start. A vine never seen is open ground to a search, not a vine, and takes no fall.
+    function slideFrom(movements, node, move) {
+        for (let y = move.y; y < node.y; y++) {
+            const block = movements.getBlock({ x: move.x, y, z: move.z }, 0, 0, 0);
+            if (block.climbable && !block.physical) return y;
+        }
+        return node.y;
+    }
+
     function withoutBlindDrops(movements, node, neighbors) {
         const here = bot.entity?.position;
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
@@ -1034,7 +1045,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.y > node.y && move.toPlace?.length && isWater(movements.getBlock(node, 0, 0, 0))
                 && isWater(movements.getBlock(node, 0, 1, 0))) return false;
             if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
-            if (node.y - move.y > movements.maxDropDown
+            if (node.y - move.y > movements.maxDropDown && slideFrom(movements, node, move) - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             // Nothing over the bot's head is dug with sand or gravel over it: what is over it falls on the bot, and
             // the next block of the column after it. That is digging straight up, or the room over its head that a

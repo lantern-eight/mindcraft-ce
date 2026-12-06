@@ -378,6 +378,20 @@ test('a long drop is planned only into still water seen to be deep, not into a t
     assert.ok(drops(2).length > 0, 'a jump into a still pool two deep, as the library plans it');
 });
 
+test('a long way down is planned down a column of vines the bot has seen, and not down vines it never saw', () => {
+    // A stone wall at x 4, eight blocks high, hung with vines on its west face all the way down.
+    const wall = w => { w.fill('stone', [4, 1, -2], [6, 8, 2]); w.fill('vine', [3, 1, 0], [3, 8, 0]); };
+    const down = (seenFromBelow) => {
+        const { bot, lookAround, standAt } = setup(wall);
+        if (seenFromBelow) lookAround(); // from the ground in front of the wall: the vines and their foot
+        standAt(4.5, 9, 0.5);
+        lookAround();
+        return Object.keys(movesFrom(new pf.Movements(bot), 4, 9, 0)).filter(cell => Number(cell.split(',')[1]) < 5);
+    };
+    assert.deepEqual(down(true), ['3,1,0'], 'down the vines to their foot, eight blocks below');
+    assert.deepEqual(down(false), [], 'from the top alone the vines below the lip are never seen: no way down');
+});
+
 test('a cell never seen under water the bot has seen is taken for water, not for ground to walk on', () => {
     // A lake 12 deep, its surface at y 0, from x 4 out past what the bot can see. Taken for open ground,
     // the cells under the surface had a route across walk on a floor just under it: the bot sank and drowned.
