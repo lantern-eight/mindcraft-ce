@@ -230,7 +230,9 @@ try {
             bot.off('path_update', onPath);
         }
         const moved = bot.entity.position.distanceTo(start);
-        assert.ok(moved > 5, `the bot moved away (${moved.toFixed(1)} blocks: ${track.join(' ')})`);
+        // It runs until the zombie is out of sight again, which the wall beside the gap makes a few blocks: how
+        // few depends on how often the run was planned again on the way. Standing still would be none.
+        assert.ok(moved > 3, `the bot moved away (${moved.toFixed(1)} blocks: ${track.join(' ')})`);
         await cmd('kill @e[type=zombie]');
         await cmd('difficulty peaceful');
         return { reflex, heardBeforeSeen: /heard: zombie/.test(report) };
