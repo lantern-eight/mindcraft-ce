@@ -194,3 +194,5 @@ Mindcraft-CE's is edited for it.
 - `tests/fairplay_skyline.test.js`: what is in view from far off.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
+  `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a
+  trip stood trapped, deaths in a loop, digs, placings, swims and failed legs.

@@ -23,6 +23,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `corridors_custom` turns the ground (`heights`) or the skyline (`far_view`) off. See `docs/corridors.md`.
 - The routing head-to-head and `fleet.js` take `--planner=stretches`, `tiles`, `heights` or `far`, to walk the
   same routes with each way of making a long walk, and each trip records its legs that failed.
+- `tests/live/round_check.js` reads a round of route trips and counts, for each route, the trips that stood
+  trapped, died in a loop, dug, built, swam or failed a leg, and with `--against=` flags where the round did
+  worse than another.
 
 ## [1.41.0-bedrock.1.43.1] - 2026-12-06
 

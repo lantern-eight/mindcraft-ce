@@ -233,7 +233,9 @@ declined.
    them (Bedrock's from `origin/bedrock`: fetch first). Fair play's view can be either, and people use both.
    The routes are run once in full on that tip too, on both editions: `node tests/live/fleet.js
    --routes=java,bedrock`. They don't gate the release: a trip over natural land can miss. Read how many
-   trips arrive on each route, and look into a route that does worse than it has been doing.
+   trips arrive on each route, and look into a route that does worse than it has been doing:
+   `node tests/live/round_check.js <round> --against=<the last release's round>` also counts the trips that
+   stood trapped, died in a loop, dug or swam more than before.
    The `fix/` branches it broke off are offered upstream, when the maintainer says so, and their lines are in
    `docs/upstream.md`.
 2. A last commit, "Release X": the Unreleased lines move under a heading with the version and the date,
