@@ -12,6 +12,18 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+### Changed
+
+- The pinned pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `02cac68`) has
+  PrismarineJS/mineflayer-pathfinder#384, as `main`'s pin has for Java: seagrass, kelp, bubble columns and
+  waterlogged blocks count as water when a route is planned. And the fix `main`'s pin has for a column of
+  vines: a bot on top of a vine-hung trunk or cliff climbs down them, where it found no way down. Mindcraft-CE's pathfinder patch is redone for its
+  line numbers.
+- The pinned physics (`lantern-eight/prismarine-physics` `bedrock-combined`, now at `2aa26b6`) has
+  PrismarineJS/prismarine-physics#135 and #173, as `main`'s pin has. On Bedrock, #135 counts block faces that
+  touch as touching despite floating-point rounding, so the bot no longer stalls on tight stairs. #173, a bot
+  that holds sneak in water sinking, is for Java versions and changes nothing on Bedrock.
+
 ## [1.41.0-bedrock.1.43.0] - 2026-12-06
 
 Released with `main`'s 1.41.0-bedrock.1.43.0, which it brings to `bedrock`: these are the pins that came with it.
