@@ -3,13 +3,14 @@
 //
 // World memory keeps every block the bot has seen, by name (memory/cells.js). For the tiles round where the bot
 // stands, this reads those cells and works out, for each column, the highest ground it has seen there, and
-// whether water or lava lies over it. That is the ground as the bot saw it, from wherever it saw it: the top
+// whether water or lava lies over it, and whether the ground on top is a way someone laid (a path, a bridge).
+// That is the ground as the bot saw it, from wherever it saw it: the top
 // of a hill it looked up at is the highest block of it that was in view, not the hill's real top.
 //
 // It reads memory only, never the game, so a survey holds nothing the bot didn't see. A tile is a column of
 // memory's 16-block cubes, so a survey reads whole cubes, the few round the bot's own height.
 import { tileOf, TILE, UNSEEN, WATER, LAVA } from './tiles.js';
-import { groundKinds, GROUND, WET } from './ground.js';
+import { groundKinds, isPaved, GROUND, WET } from './ground.js';
 
 const REACH = 2;      // tiles round the bot's own that are surveyed: its sight reaches a tile and a half
 const BELOW = 40;     // how far under the bot's feet, and over them, the cubes read reach
@@ -27,7 +28,7 @@ export function memorySurvey({ getMemory, isSolid }) {
     /** One tile's survey from memory's cells, or null when the bot remembers no ground in it. */
     function surveyTile(cells, tx, tz, feet) {
         const heights = new Int16Array(TILE * TILE).fill(UNSEEN), liquids = new Int16Array(TILE * TILE).fill(UNSEEN);
-        const wet = new Uint8Array(TILE * TILE);
+        const wet = new Uint8Array(TILE * TILE), paved = new Uint8Array(TILE * TILE);
         let any = false;
         const x0 = tx * TILE, z0 = tz * TILE;
         for (let cy = Math.floor((feet - BELOW) / 16); cy <= Math.floor((feet + OVER) / 16); cy++) {
@@ -36,17 +37,19 @@ export function memorySurvey({ getMemory, isSolid }) {
                 const kind = kindOf(name);
                 if (!kind) return;
                 const column = (z - z0) * TILE + (x - x0);
-                if (kind === GROUND) { if (y + 1 > heights[column]) { heights[column] = y + 1; any = true; } }
+                if (kind === GROUND) {
+                    if (y + 1 > heights[column]) { heights[column] = y + 1; paved[column] = isPaved(name) ? 1 : 0; any = true; }
+                }
                 else if (y > liquids[column]) { liquids[column] = y; wet[column] = kind === WET ? WATER : LAVA; any = true; }
             });
         }
         if (!any) return null;
         // Water or lava over the highest ground seen is what the column is: its surface is where a walk goes.
         for (let column = 0; column < heights.length; column++) {
-            if (liquids[column] >= heights[column]) heights[column] = liquids[column];
+            if (liquids[column] >= heights[column]) { heights[column] = liquids[column]; paved[column] = 0; }
             else wet[column] = 0;
         }
-        return { heights, wet };
+        return { heights, wet, paved };
     }
 
     return (bot, map) => {

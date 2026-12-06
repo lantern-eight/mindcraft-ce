@@ -37,6 +37,9 @@ const DROP = 3;
 const SHEER_DOWN = 2;
 const ASIDE = 0.4;            // stepping a column to the side on the way across
 const WET = 1.5;              // a block of water: swum, at about the price of two and a half walked
+// A block of a way someone laid (a path, a bridge, a road; ground.js): it goes somewhere and is walked without a
+// misstep, so a crossing along one costs what a crossing walked before does (WALKED).
+const PAVED = WALKED - 1;
 const BURNS = 10;             // a block of lava
 const FAR = 0.5;              // heights known only from far off count this much
 const GENTLE = TILE / 2;      // the rise across a tile that a slope walked without digging makes, at most
@@ -164,13 +167,14 @@ export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
             for (let lane = 0; lane < lanes; lane++) {
                 const [survey, index] = row[lane];
                 const height = survey ? survey.heights[index] : UNSEEN, kind = survey ? survey.wet[index] : 0;
+                const laid = survey?.paved?.[index] === 1;
                 let best = Infinity, bestHeight = NaN;
                 for (let from = Math.max(0, lane - 1); from <= Math.min(lanes - 1, lane + 1); from++) {
                     const known = height !== UNSEEN && !Number.isNaN(heights[from]);
                     const cost = costs[from] + (from === lane ? 0 : ASIDE) + (known ? stepCost(heights[from], height) : 0);
                     if (cost < best) { best = cost; bestHeight = height === UNSEEN ? heights[from] : height; }
                 }
-                nextCosts[lane] = best + (kind === LAVA ? BURNS : kind === WATER ? WET : 0);
+                nextCosts[lane] = best + (kind === LAVA ? BURNS : kind === WATER ? WET : laid ? PAVED : 0);
                 nextHeights[lane] = bestHeight;
             }
             costs = nextCosts; heights = nextHeights;
@@ -227,7 +231,7 @@ export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
         /**
          * What was seen of a tile's ground. Seen near by: `heights`, for each of its 256 columns (z * 16 + x)
          * the height the ground can be stood on at, or UNSEEN, and `wet`, WATER or LAVA where the column is
-         * that. Seen from far off (`far`): one height `y` for the whole tile and the share of it that is water
+         * that, and `paved`, 1 where the ground on top is a way someone laid. Seen from far off (`far`): one height `y` for the whole tile and the share of it that is water
          * (`wet`), which counts for less and never replaces a survey made near by: beside one, only its
          * height is kept (`farY`), for as long as the survey near by is thin.
          */
@@ -237,16 +241,17 @@ export function createTileMap({ now = Date.now, markMs = MARK_MS } = {}) {
                 const wet = survey.wet ?? 0;
                 if (old && !old.far) {
                     if (old.farY === survey.y) return;
-                    surveys.set(key, { heights: old.heights, wet: old.wet, farY: survey.y });
+                    surveys.set(key, { heights: old.heights, wet: old.wet, paved: old.paved, farY: survey.y });
                 } else {
                     if (old && old.y === survey.y && old.wet === wet) return;
                     surveys.set(key, { far: true, y: survey.y, wet });
                 }
             } else {
-                const wet = survey.wet ?? new Uint8Array(AREA);
+                const wet = survey.wet ?? new Uint8Array(AREA), paved = survey.paved ?? null;
                 // The same survey again changes nothing, and what was worked out from the old one stands.
-                if (old && !old.far && sameColumns(old.heights, survey.heights) && sameColumns(old.wet, wet)) return;
-                surveys.set(key, { heights: survey.heights, wet, farY: old ? (old.far ? old.y : old.farY) ?? null : null });
+                if (old && !old.far && sameColumns(old.heights, survey.heights) && sameColumns(old.wet, wet)
+                    && (old.paved && paved ? sameColumns(old.paved, paved) : old.paved === paved)) return;
+                surveys.set(key, { heights: survey.heights, wet, paved, farY: old ? (old.far ? old.y : old.farY) ?? null : null });
             }
             surveyed++;
             guesses.clear();

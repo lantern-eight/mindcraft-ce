@@ -33,6 +33,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- A long walk's corridor follows a path, a road or a bridge someone laid where it goes the right way: the bot
+  remembers seeing it, and its map counts it as cheap to cross as ground it has walked before.
 - A route goes round a field rather than across it, and never drops or jumps onto farmland: a landing tramples
   farmland back to dirt and uproots its crops. Where a field is the only way, the bot still crosses it on foot.
 

@@ -108,6 +108,9 @@ No code was copied for these. They are credited because the work builds on them.
   (R. Korf, *Real-Time Heuristic Search*, 1990). Planning waypoints on a map, walking one leg and planning again
   is also how the routed travel of [Cartography for Mindcraft](https://github.com/mindcraft-ce/mindcraft-ce/pull/141)
   (by milkucha) goes. Used by `src/agent/corridor/`.
+- **Making a path or a bridge someone laid cheaper to walk** comes from the routed travel milkucha offered to
+  Mindcraft-CE ([pull request #173](https://github.com/mindcraft-ce/mindcraft-ce/pull/173), MIT). Idea only, no
+  code: the price in `src/agent/corridor/tiles.js` is this fork's own.
 - **Checking that the routes and the walking agree about vines** comes from the CornBotVL fork
   [`marlucool/mindcraft-ce`](https://github.com/marlucool/mindcraft-ce) (MIT), which lists that check among its
   pathfinder fixes. Idea only, no code: the price on a climb up vines in `src/agent/fairplay/fair_legs.js` is
@@ -301,7 +304,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/fetch_way.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/store_way.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`,
   `src/agent/action_hold.js`, `src/models/prompt_cache.js`
-- `tests/fairplay_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
+- `tests/fairplay_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/corridor_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/bag_room.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,

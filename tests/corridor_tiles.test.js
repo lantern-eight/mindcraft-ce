@@ -108,6 +108,35 @@ test('water costs more than land, and heights seen only from far off count for l
     assert.equal(map.cost(tile(0, 1), tile(1, 1)), near, 'a far look does not replace a near one');
 });
 
+test('a crossing along a path or a bridge someone laid costs what one walked before does', () => {
+    const map = createTileMap();
+    const lane = z => Uint8Array.from({ length: 256 }, (_, i) => ((i >> 4) === z ? 1 : 0));
+    // Open grass, and the same with a path across it, three lanes off the middle.
+    map.survey(0, 0, ground(64));
+    map.survey(1, 0, ground(64));
+    map.survey(0, 1, { ...ground(64), paved: lane(11) });
+    map.survey(1, 1, { ...ground(64), paved: lane(11) });
+    const grass = map.cost(tile(0, 0), tile(1, 0)), path = map.cost(tile(0, 1), tile(1, 1));
+    assert.equal(grass, TILE);
+    assert.ok(path < TILE * 0.7, `along the path ${path}`);
+    // No cheaper than walked, and walked crossings are not made cheaper again by a path.
+    map.walkedCrossing(tile(0, 1), tile(1, 1));
+    assert.equal(map.cost(tile(0, 1), tile(1, 1)), TILE * 0.6);
+    // A bridge over a lake: the planks are ground, and the crossing costs far less than the swim beside it.
+    const lake = { ...ground(62), wet: new Uint8Array(256).fill(WATER) };
+    const bridge = {
+        heights: Int16Array.from(lake.heights, (y, i) => ((i >> 4) === 8 ? 63 : y)),
+        wet: Uint8Array.from(lake.wet, (w, i) => ((i >> 4) === 8 ? 0 : w)),
+        paved: lane(8),
+    };
+    map.survey(0, 3, ground(63));
+    map.survey(1, 3, lake);
+    map.survey(0, 4, ground(63));
+    map.survey(1, 4, bridge);
+    const swim = map.cost(tile(0, 3), tile(1, 3)), over = map.cost(tile(0, 4), tile(1, 4));
+    assert.ok(over < TILE && swim > TILE + 8, `over the bridge ${over}, swimming ${swim}`);
+});
+
 test('a tile not seen among seen ones is taken to stand as high as they do: a gap in a mountain is no way through', () => {
     const map = createTileMap();
     // A ridge along z = 5, seen from the plain at z = 4, with the tile at x 3 hidden.

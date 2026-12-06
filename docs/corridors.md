@@ -44,7 +44,8 @@ picture, walk the next bit of it looking where they step, and change the picture
 The picture is kept in tiles of 16 blocks. For a tile, the map may hold:
 
 - **A survey made near by:** for each column of the tile, how high the ground the bot saw there stands, and
-  whether it is water or lava. It is read from world memory, for the tiles round the bot, before each leg.
+  whether it is water or lava, or a way someone laid (a path, a road, a bridge). It is read from world memory,
+  for the tiles round the bot, before each leg.
 - **A survey made from far off:** one height for the whole tile, and whether it is water. See
   [the far view](#the-far-view).
 
@@ -83,6 +84,7 @@ Everything on the map is a price, never a wall. A crossing costs its length in b
 | A block up | 1, and 16 for each block beyond that: a face to dig steps into or build up, which by hand takes about as long as walking that far |
 | A few blocks down | A quarter each, and 2 for each block beyond three: a fall, or a way down to find |
 | Water | 1.5 a block |
+| A way someone laid | Six tenths a block, as if walked before: a dirt path, a road of cobblestone or bricks, a bridge of planks or slabs, seen as the top of the ground |
 | Lava | 10 a block |
 | Seen only from far off | The rise between the two tiles at half price: 1 a block for the first 8, a slope that can be walked, and 16 a block past that |
 | Not seen, beside seen tiles | The same, from the height guessed for it |
