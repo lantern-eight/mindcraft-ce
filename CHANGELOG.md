@@ -51,6 +51,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A route no longer climbs the vines on a tree trunk as a way on: a climb up vines costs about six blocks of
   walking a block. On Bedrock a bot crossing a dark oak forest climbed the vines into the leaves, found no way
   on and slid back down, again and again, for up to a minute and a half.
+- A bot on top of a trunk or a cliff hung with vines it knows of climbs down them, where it found no way down
+  at all (the pathfinder pin has a fix of this fork's, PrismarineJS/mineflayer-pathfinder#442).
+- Java: seagrass, kelp, bubble columns and waterlogged blocks count as water when a route is planned, so a walk
+  through a lake bed no longer takes a plant for open air (the pathfinder pin now has
+  PrismarineJS/mineflayer-pathfinder#384).
+- Java: the bot no longer stalls on tight stairs. When two block faces touch, floating-point rounding could
+  leave them a hair apart, and the bot slid into the face and got set back by the server (prismarine-physics
+  pinned to a fork with PrismarineJS/prismarine-physics#135). A bot that holds sneak in water now sinks, as a
+  player does (PrismarineJS/prismarine-physics#173).
 
 ## [1.41.0-bedrock.1.43.1] - 2026-12-06
 
