@@ -17,7 +17,8 @@
 // And a long walk by a bot with fair legs is made a stretch at a time before goToGoal plans to the goal itself
 // (fairplay/stretches.js): a search for a goal hundreds of blocks off over land the bot has only partly seen
 // doesn't finish in time, and a player crossing country heads for a point on the way instead. Between
-// stretches the guide is asked again, since the bot may have come within reach of a way it knows.
+// stretches the guide is asked again, since the bot may have come within reach of a way it knows. Another
+// module can install its own way of making a long walk in place of stretches (setLongWalk).
 //
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code,
 // so a setter there would let that code swap the guide.
@@ -26,6 +27,16 @@ import { fairLegsOf } from '../fairplay/fair_legs.js';
 import { walkInStretches } from '../fairplay/stretches.js';
 
 let guide = null;
+let longWalk = walkInStretches;
+
+/**
+ * Installs the way a long walk is made before goToGoal plans to the goal itself, or puts stretches back with
+ * null. It is called as walkInStretches is, and like it only ever has to get the bot closer.
+ * @param {((bot: object, goal: object, log: Function, options: {between: Function|null}) => Promise<unknown>)|null} fn
+ */
+export function setLongWalk(fn) {
+    longWalk = fn ?? walkInStretches;
+}
 
 /**
  * Installs the guide, or removes it with null.
@@ -46,7 +57,7 @@ export async function followKnownWay(bot, goal, log) {
     // Between stretches, the guide is asked again: the bot may have come near a way it knows. Not once the way
     // turned out to be blocked by someone's build: the guide said so already, and that verdict stands.
     const between = guide && !way?.noDigging ? async () => { await guide(bot, goal, log); } : null;
-    await walkInStretches(bot, goal, log, { between });
+    await longWalk(bot, goal, log, { between });
     await fairLegsOf(bot)?.lookAhead(goal);
     return way;
 }
