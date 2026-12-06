@@ -99,6 +99,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   was written down as the lasting rock behind a face it had seen, so it stayed, in patches, after the bot came
   up, or after daylight came in through a hole it had dug: routes threaded the open cells between the patches,
   straight up into a pond the bot had just plugged a hole into.
+- A bot standing a little off the middle of its block steps back before it sets a block in the cell beside it.
+  A stream running down a tunnel pushes the bot against the next cell, and a block for a step up there was
+  refused by the server, the bot's side being in the way: the route asked for it again ten times and more
+  before anything else was tried. The placing now walks the bot back toward the middle of its own cell first.
 - The bot finds its way back to a place it walked to, by the way it walked, however that walk ended. The trail
   drops a crumb every four blocks, so a walk can end most of that past its last crumb, and a place counted as
   on the trail only within three blocks of a crumb: now and then the bot knew no way back to where it had just
