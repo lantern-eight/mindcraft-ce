@@ -9,6 +9,19 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Corridors** (`corridors`, on by default, with fair play): a walk to somewhere far off is planned twice, as a
+  person crosses country. A map of the land in 16-block tiles picks the corridor, and the bot walks along it a
+  short leg at a time, each leg an ordinary walk that ends anywhere as near the goal as the tile it was steered
+  at. The map knows where the bot has walked (cheap from then on, so a trip back keeps to the way out), the
+  ground it has seen (from world memory: a face costs more than a slope, water more than land), the skyline it
+  sees from far off (which side of a mountain is lower), and what it tried that failed. A leg that gets nowhere
+  marks the crossing with a cost, so the next plan goes round it, and comes back to it only when no way is
+  cheaper. Everything on the map is a price, never a wall. Before, a long walk went a stretch at a time
+  straight toward the goal and learned nothing from a stretch that failed; `corridors: false` keeps that.
+  `corridors_custom` turns the ground (`heights`) or the skyline (`far_view`) off. See `docs/corridors.md`.
+
 ## [1.41.0-bedrock.1.43.1] - 2026-12-06
 
 A correction to the Bedrock docs. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.

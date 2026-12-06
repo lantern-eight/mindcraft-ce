@@ -177,6 +177,13 @@ const settings = {
     // with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off;
     // false leaves walks as Mindcraft-CE has them. See docs/stuck-recovery.md.
     "stuck_recovery": true,
+    // Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country.
+    // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
+    // a short leg at a time, going round what failed. false walks it a stretch at a time toward the goal
+    // instead. corridors_custom turns parts of the map off: "heights": false (the ground it has seen, from
+    // world memory) or "far_view": false (the skyline seen from far off). See docs/corridors.md.
+    "corridors": true,
+    "corridors_custom": {},
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_chests
     // and protect_animals are reserved. Works with fair play on or off. See docs/good-neighbor.md.

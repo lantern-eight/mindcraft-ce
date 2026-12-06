@@ -102,6 +102,12 @@ No code was copied for these. They are credited because the work builds on them.
   Planning for Partially-Known Environments*, 1994; S. Koenig and M. Likhachev, *D\* Lite*, 2002). Used by
   the route planning in `src/agent/fairplay/fair_legs.js`, which searches afresh each time where those
   repair the last search.
+- **Planning a long walk on a coarse map and walking it in short legs planned in full** is hierarchical
+  pathfinding (A. Botea, M. Müller and J. Schaeffer, *Near Optimal Hierarchical Path-Finding*, 2004), and
+  **raising the price of a step that failed, so the next plan goes round it,** is learning real-time search
+  (R. Korf, *Real-Time Heuristic Search*, 1990). Planning waypoints on a map, walking one leg and planning again
+  is also how the routed travel of [Cartography for Mindcraft](https://github.com/mindcraft-ce/mindcraft-ce/pull/141)
+  (by milkucha) goes. Used by `src/agent/corridor/`.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
   heard lines in `src/agent/fairplay/perception.js`, through a player's screen.
@@ -271,6 +277,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/neighbor/` (all files)
 - `src/agent/explore/` (all files)
 - `src/agent/recovery/` (all files)
+- `src/agent/corridor/` (all files)
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/dig_down_way.js`, `src/agent/library/smelt_way.js`, `src/agent/library/stairs_down.js`,

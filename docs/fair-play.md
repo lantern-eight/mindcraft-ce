@@ -239,7 +239,10 @@ assume I can walk there, and look when I get to it."
   stands only where it can, on the ground: on a ladder or a vine a bot that presses nothing slides down,
   and in water it sinks, so there it walks the best part so far while the search goes on. Nor does it stand
   when it is getting away from something: then the best part so far leads away, which is all the walk is for.
-- **A long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
+- **A long walk goes along a corridor.** For a goal more than 96 blocks off, a rough map of what the bot has
+  seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed:
+  [corridors.md](corridors.md). With `corridors` off it goes a stretch at a time instead, as the next point says.
+- **Without corridors, a long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
   of 64 blocks, each ending anywhere 64 blocks nearer the goal, at whatever height that turns out to be, and
   plans to the goal itself once it is near. A stretch that had to end at one point on the straight line
   sent bots round and round under a mountain's face for whole trips when that point was on the face. A search for a goal hundreds of blocks off, over a
@@ -258,10 +261,10 @@ assume I can walk there, and look when I get to it."
   goal. In there the bot is underground, the walk is planned to the goal itself, and a search for a goal
   hundreds of blocks off ends at the cave wall nearest it: the bot stood there for the rest of the trip. A
   player on the way to a place across the hills who walks into a cave turns round. The bot keeps a trail of
-  the spots where it stood in the open while stretching. When it is underground between stretches, or for
-  three seconds in the middle of one (which is stopped), it walks back to a spot on that trail sixteen blocks
+  the spots where it stood in the open on a long walk. When it is underground between two legs or stretches of
+  one, or for three seconds in the middle of one (which is stopped), it walks back to a spot on that trail sixteen blocks
   out and ten clear of the way in, takes where it turned and the way in for a dead end for a while, and
-  stretches on from there. While it goes round them, world memory follows no remembered way into them
+  goes on from there. While it goes round them, world memory follows no remembered way into them
   either: the trail the bot laid going in is the way it just gave up. It goes back twice from one way in. After that, or with no such spot within 48 blocks (a walk that began in a cave
   has none), the walk is planned from where it is, as before.
 - **A pocket it goes round in for a minute, no nearer the goal, is a dead end for a while.** The search ends

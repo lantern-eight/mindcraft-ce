@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: CC0-1.0
+// A long walk along a corridor: plan on the tile map, walk a leg, mark what failed, plan again. Nothing walks
+// here: a stand-in walk moves the bot tile by tile over a drawn land, where some tiles can't be entered, and
+// ends in the nearest tile the leg accepts, or goes nowhere when it can't reach one.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pf from 'mineflayer-pathfinder';
+import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
+import { walkerBot } from './helpers/walker_bot.js';
+import { createPerception } from '../src/agent/fairplay/perception.js';
+import { resolvePolicy } from '../src/agent/fairplay/policy.js';
+import { installFairLegs, fairLegsOf } from '../src/agent/fairplay/fair_legs.js';
+import { longWalkEndsOf } from '../src/agent/fairplay/long_walk.js';
+import { walkCorridor, corridorLegsOf, tileMapOf, FROM, NEAR } from '../src/agent/corridor/walker.js';
+import { tileOf, tileKey, TILE } from '../src/agent/corridor/tiles.js';
+import { GoalRegion } from '../src/agent/corridor/leg_goal.js';
+
+function stoodBot({ legs = true, at = [8.5, 1, 8.5] } = {}) {
+    const world = fixtureWorld({ min: [-16, -4, -16], max: [16, 8, 16] });
+    world.fill('stone', [-16, 0, -16], [16, 0, 16]);
+    const bot = walkerBot(world, { position: at });
+    if (legs) {
+        const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
+        const perception = createPerception({ bot, policy, ...NO_BUDGETS });
+        installFairLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
+    }
+    return bot;
+}
+
+const pause = () => new Promise(resolve => setTimeout(resolve, 4));
+// The tiles round a tile, those straight across first: a walk over open land keeps to the line.
+const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const FAST = { watchMs: 1 };
+
+/**
+ * A land of tiles, some of which can't be entered (`shut(tx, tz)`), and a walk over it: from the bot's tile to
+ * the nearest tile the goal accepts, a tile at a time, no further than `reach` tiles of searching. `oneWay`
+ * lists crossings that can be made only as a fall: [from tx, from tz, to tx, to tz].
+ */
+function land({ shut = () => false, reach = 8, oneWay = [] } = {}) {
+    const visited = [];
+    const drops = new Set(oneWay.map(([ax, az, bx, bz]) => `${ax},${az}>${bx},${bz}`));
+    const climbs = new Set(oneWay.map(([ax, az, bx, bz]) => `${bx},${bz}>${ax},${az}`));
+    const walk = async (bot, goal) => {
+        const start = tileOf(bot.entity.position.x, bot.entity.position.z);
+        const centre = t => ({ x: t.tx * TILE + 8, y: 1, z: t.tz * TILE + 8 });
+        const isEnd = t => (goal instanceof GoalRegion ? goal.isEnd(centre(t)) : tileKey(t.tx, t.tz) === tileKey(...Object.values(tileOf(goal.x, goal.z))));
+        const came = new Map([[tileKey(start.tx, start.tz), null]]);
+        let queue = [start], found = null;
+        while (queue.length && !found) {
+            const next = [];
+            for (const t of queue) {
+                if (isEnd(t) && t !== start) { found = t; break; }
+                for (const [dx, dz] of AROUND) {
+                    const n = { tx: t.tx + dx, tz: t.tz + dz }, key = tileKey(n.tx, n.tz);
+                    if (came.has(key) || shut(n.tx, n.tz) || climbs.has(`${t.tx},${t.tz}>${n.tx},${n.tz}`)) continue;
+                    if (Math.max(Math.abs(n.tx - start.tx), Math.abs(n.tz - start.tz)) > reach) continue;
+                    came.set(key, t);
+                    next.push(n);
+                }
+            }
+            queue = next;
+        }
+        if (!found) throw new Error('No path to the goal!');
+        const way = [];
+        for (let t = found; t; t = came.get(tileKey(t.tx, t.tz))) way.unshift(t);
+        for (let i = 1; i < way.length; i++) {
+            if (bot.interrupt_code) throw new Error('interrupted');
+            const fell = drops.has(`${way[i - 1].tx},${way[i - 1].tz}>${way[i].tx},${way[i].tz}`);
+            const c = centre(way[i]);
+            bot.entity.position = bot.entity.position.offset(c.x - bot.entity.position.x, fell ? -6 : 0, c.z - bot.entity.position.z);
+            visited.push([way[i].tx, way[i].tz]);
+            await pause();
+        }
+    };
+    return { walk, visited };
+}
+
+const goalAt = (x, z) => new pf.goals.GoalNear(x, 1, z, 2);
+const leftOf = (bot, x, z) => Math.hypot(bot.entity.position.x - x, bot.entity.position.z - z);
+
+test('a far goal is walked to along a corridor of legs, until it is near enough to plan to', async () => {
+    const bot = stoodBot(), { walk, visited } = land();
+    const legs = await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, ...FAST });
+    assert.ok(legs >= 10 && legs <= 30, `${legs} legs`);
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, `${leftOf(bot, 808, 8)} left`);
+    assert.ok(visited.every(([, tz]) => tz === 0), 'straight along the line over open land');
+    assert.equal(longWalkEndsOf(bot).at(-1).why, 'near');
+    assert.ok(corridorLegsOf(bot).every(leg => leg.ok));
+});
+
+test('a wall across the way is gone round: what failed is marked, and not tried again and again', async () => {
+    // Tiles x 20 are shut for z from -12 to 6: the way round is by the south end, 7 tiles off the line.
+    const bot = stoodBot(), { walk } = land({ shut: (tx, tz) => tx === 20 && tz >= -12 && tz <= 6, reach: 4 });
+    const legs = await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, ...FAST });
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, `arrived, ${leftOf(bot, 808, 8)} left after ${legs} legs`);
+    const record = corridorLegsOf(bot), failed = record.filter(leg => leg.why);
+    assert.ok(failed.length >= 1 && failed.length <= 12, `${failed.length} legs failed`);
+    assert.ok(tileMapOf(bot).marksNow().length >= failed.length, 'each left a mark');
+    assert.ok(legs <= 60, `${legs} legs`);
+});
+
+test('a pocket is left by the way in: the walk comes back out and round', async () => {
+    // A pocket open to the west: walls at z -3 and z 3 from x 14 to 20, and its end wall at x 20.
+    const shut = (tx, tz) => (tx === 20 && Math.abs(tz) <= 3) || (Math.abs(tz) === 3 && tx >= 14 && tx <= 20);
+    const bot = stoodBot(), { walk, visited } = land({ shut, reach: 4 });
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, ...FAST });
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, `arrived, ${leftOf(bot, 808, 8)} left`);
+    assert.ok(visited.some(([tx, tz]) => tx > 14 && tx < 20 && Math.abs(tz) < 3), 'it went into the pocket first');
+});
+
+test('the trip back keeps to the way it came by: no leg fails at the wall a second time', async () => {
+    const bot = stoodBot(), { walk } = land({ shut: (tx, tz) => tx === 20 && tz >= -12 && tz <= 2, reach: 4 });
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, ...FAST });
+    await pause();
+    const turned = Date.now();
+    await walkCorridor(bot, goalAt(8, 8), () => {}, { walk, ...FAST });
+    assert.ok(leftOf(bot, 8, 8) <= NEAR, `back, ${leftOf(bot, 8, 8)} left`);
+    const back = corridorLegsOf(bot).filter(leg => leg.at >= turned);
+    assert.ok(back.length && back.every(leg => !leg.why), `every leg of the way back arrived: ${JSON.stringify(back.filter(leg => leg.why))}`);
+});
+
+test('a drop the bot fell down is not a way back up', async () => {
+    // A cliff along x 10: every crossing from x 10 to x 11 is a fall. Back from the east, the way it came is no way.
+    const oneWay = [];
+    for (let z = -40; z <= 40; z++) for (let dz = -1; dz <= 1; dz++) oneWay.push([10, z, 11, z + dz]);
+    const bot = stoodBot(), { walk } = land({ oneWay, reach: 4 });
+    await walkCorridor(bot, goalAt(408, 8), () => {}, { walk, ...FAST });
+    const map = tileMapOf(bot);
+    assert.ok(map.hasWalked({ tx: 10, tz: 0 }, { tx: 11, tz: 0 }), 'down is walked');
+    assert.ok(!map.hasWalked({ tx: 11, tz: 0 }, { tx: 10, tz: 0 }), 'up is not');
+    assert.ok(map.hasWalked({ tx: 12, tz: 0 }, { tx: 11, tz: 0 }), 'level ground is walked both ways');
+});
+
+test('no corridor without fair legs, for a goal that follows an entity, near by, deep down, or inside a leg', async () => {
+    const { walk } = land();
+    assert.equal(await walkCorridor(stoodBot({ legs: false }), goalAt(808, 8), () => {}, { walk, ...FAST }), 0);
+    const bot = stoodBot();
+    assert.equal(await walkCorridor(bot, new pf.goals.GoalFollow({ position: bot.entity.position }, 2), () => {}, { walk, ...FAST }), 0);
+    assert.equal(await walkCorridor(bot, goalAt(8 + FROM - 1, 8), () => {}, { walk, ...FAST }), 0);
+    assert.equal(await walkCorridor(bot, new pf.goals.GoalNear(808, -40, 8, 2), () => {}, { walk, ...FAST }), 0);
+    assert.equal(longWalkEndsOf(bot).at(-1).why, 'deep');
+    // The walk of a leg is itself a walk, and asks for a corridor again: it gets none.
+    let inner = null;
+    const nested = async (b, goal) => { inner ??= await walkCorridor(b, goalAt(808, 8), () => {}, { walk, ...FAST }); return walk(b, goal); };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: nested, ...FAST });
+    assert.equal(inner, 0);
+});
+
+test('an interrupted trip stops and says so', async () => {
+    const bot = stoodBot(), { walk } = land();
+    let legs = 0;
+    const cut = async (b, goal) => { if (++legs === 3) b.interrupt_code = true; return walk(b, goal); };
+    await assert.rejects(walkCorridor(bot, goalAt(808, 8), () => {}, { walk: cut, ...FAST }));
+    assert.equal(longWalkEndsOf(bot).at(-1).why, 'interrupted');
+});
+
+test('between legs the travel guide is asked again, and a way it follows to near the goal ends the walk', async () => {
+    const bot = stoodBot(), { walk } = land();
+    let asked = 0;
+    const between = async () => { if (++asked === 2) bot.entity.position = bot.entity.position.offset(780 - bot.entity.position.x, 0, 0); };
+    const legs = await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, between, ...FAST });
+    assert.equal(legs, 2);
+    assert.equal(longWalkEndsOf(bot).at(-1).why, 'near');
+});
+
+test('a walk that leads underground goes back out, marks the way in, and goes round', async () => {
+    const bot = stoodBot(), fair = fairLegsOf(bot), { walk } = land();
+    // A cave on the line: within tiles x 6 and 7, z 0, the bot is underground.
+    fair.underground = () => { const t = tileOf(bot.entity.position.x, bot.entity.position.z); return t.tx >= 6 && t.tx <= 7 && t.tz === 0 ? 'stone' : null; };
+    const shunned = [];
+    fair.shun = (x, y, z) => { shunned.push([x, z]); };
+    bot.pathfinder.setGoal = () => {};
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, ...FAST });
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, `arrived, ${leftOf(bot, 808, 8)} left ${JSON.stringify(longWalkEndsOf(bot))} ${JSON.stringify(corridorLegsOf(bot))}`);
+    assert.ok(shunned.length >= 2, 'the place is one its legs go round');
+    assert.ok(longWalkEndsOf(bot).some(end => end.why === 'wentBack'));
+    assert.ok(tileMapOf(bot).marksNow().some(([, , , , why]) => why === 'underground'), 'and the corridor is marked');
+});
+
+test('a leg that stands still too long is stopped and counts as a failure', async () => {
+    const bot = stoodBot();
+    let stopped = 0, release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) { stopped++; release?.(); } };
+    // The first leg never moves the bot; after it is stopped the walk carries on over open land.
+    const { walk } = land();
+    let first = true;
+    const stuck = async (b, goal) => {
+        if (!first) return walk(b, goal);
+        first = false;
+        const alive = setInterval(() => {}, 5);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(alive);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: stuck, watchMs: 1, stillMs: 20 });
+    assert.equal(stopped, 1);
+    assert.equal(corridorLegsOf(bot)[0].why, 'noWay');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});

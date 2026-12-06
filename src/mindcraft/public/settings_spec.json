@@ -355,6 +355,16 @@
         "default": true,
         "description": "Stuck recovery: a walk that isn't getting anywhere tries the next thing instead of the same thing. It looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off. See docs/stuck-recovery.md."
     },
+    "corridors": {
+        "type": "boolean",
+        "default": true,
+        "description": "Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country. A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it a short leg at a time, going round what failed. Off, it walks a stretch at a time toward the goal instead. See docs/corridors.md."
+    },
+    "corridors_custom": {
+        "type": "object",
+        "default": {},
+        "description": "Parts of the corridor map turned off: \"heights\": false leaves out the ground the bot has seen (from world memory), \"far_view\": false the skyline seen from far off."
+    },
     "good_neighbor": {
         "type": "object",
         "default": {

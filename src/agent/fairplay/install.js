@@ -46,6 +46,8 @@ import { setAttackReach, setFaceBeforeHit } from '../library/attack_reach.js';
 import { setDigDownWay } from '../library/dig_down_way.js';
 import { digStairsDown } from '../library/stairs_down.js';
 import { installFairLegs } from './fair_legs.js';
+import { installCorridors } from '../corridor/install.js';
+import { farView } from './skyline.js';
 import { withSearchHint } from './commands.js';
 import { attachWorldMemory, placeBank } from '../memory/install.js';
 import { adoptFormerScope } from '../memory/files.js';
@@ -330,6 +332,8 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
         // time they need it, so they keep working when a new dimension brings a new one.
         if (policy.route_planning === 'seen' && bot.pathfinder) {
             handle.legs ??= installFairLegs(bot, { getPerception: () => handle.perception, getEntities: () => fairQueries.entities(bot) });
+            // A long walk on those legs is planned along a corridor, when `corridors` is on.
+            handle.corridors ??= installCorridors(bot, { config, getMemory: () => handle.memory, farView: farView(bot, { getPerception: () => handle.perception }) });
         }
         checkWiring();
     };
