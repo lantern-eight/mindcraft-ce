@@ -53,6 +53,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   on and slid back down, again and again, for up to a minute and a half.
 - A bot on top of a trunk or a cliff hung with vines it knows of climbs down them, where it found no way down
   at all (the pathfinder pin has a fix of this fork's, PrismarineJS/mineflayer-pathfinder#442).
+- A bot building a pillar up out of a shaft no longer ends its walk partway up with no path. When the block
+  placed under it showed up late, while it was still rising, a new route search began inside that block,
+  where the only way on is to dig (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#443).
 - Java: seagrass, kelp, bubble columns and waterlogged blocks count as water when a route is planned, so a walk
   through a lake bed no longer takes a plant for open air (the pathfinder pin now has
   PrismarineJS/mineflayer-pathfinder#384).
