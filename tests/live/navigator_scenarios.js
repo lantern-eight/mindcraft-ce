@@ -227,7 +227,17 @@ try {
         const text = await walkTo(FAR);
         bot.off('move', watch);
         assert.ok(distanceTo(FAR) <= 1.5, `it stopped ${distanceTo(FAR).toFixed(1)} blocks short: ${text}`);
-        assert.deepEqual(changed(), [], 'no block was broken or placed');
+        // What the walk said, what the navigator did, and the crumbs it had to go by at each end, when it dug.
+        const went = () => {
+            const here = bot.entity.position;
+            const crumbs = spot => [0, 1, 2, 3].reduce((found, _) => {
+                const crumb = trail().nearest(spot, { maxDistance: 12, filter: c => !found.some(f => f.id === c.id) });
+                return crumb ? [...found, crumb] : found;
+            }, []).map(c => `${c.id}@${c.x.toFixed(1)},${c.z.toFixed(1)}`);
+            return JSON.stringify({ text, trip: trips.at(-1), at: [here.x, here.y, here.z].map(n => Number(n.toFixed(1))), current: trail().current,
+                nearStart: crumbs(START), nearFar: crumbs(FAR), digs });
+        };
+        assert.deepEqual(changed(), [], `no block was broken or placed (${went()})`);
         assert.ok(farthestEast >= LENGTH - 1, `it went round by the far corner (x reached ${farthestEast.toFixed(1)})`);
         assert.match(text, /Following a way you have walked before/);
         assert.equal(trips.at(-1).reached, 'end', 'the navigator took it all the way');
