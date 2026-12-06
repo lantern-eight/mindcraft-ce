@@ -22,6 +22,26 @@ export function suiteJobs(suites, views) {
     return jobs;
 }
 
+/**
+ * One route job for each run of each route on each edition: every route there is, spread over the fleet.
+ * @param {string[]} editions - 'java', 'bedrock'
+ * @param {{name: string, editions?: string[]}[]} routes - the routes there are; one that names its editions
+ *   is run only on those
+ * @param {number} runs - how many trips of each route on each edition
+ */
+export function allRouteJobs(editions, routes, runs) {
+    for (const edition of editions) if (!SUITES[edition]) throw new Error(`--routes= takes java or bedrock, not "${edition}"`);
+    if (!Number.isInteger(runs) || runs < 1) throw new Error(`--route-runs= takes a whole number of trips, 1 or more, not "${runs}"`);
+    const jobs = [];
+    for (const edition of editions) {
+        for (const route of routes) {
+            if (route.editions && !route.editions.includes(edition)) continue;
+            for (let run = 1; run <= runs; run++) jobs.push({ edition, route: route.name, run });
+        }
+    }
+    return jobs;
+}
+
 /** How much of a machine a script needs to itself: 1 (one run's share), 'half' or 'all' (live_suites.js). */
 export const sizeOf = script => SIZES[script] ?? 1;
 

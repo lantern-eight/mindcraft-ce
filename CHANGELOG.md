@@ -25,6 +25,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - `tests/live/cave_scout.js` finds cave routes in either edition's land: it saves what a box of the seeded land
   holds, lists its cave systems with the two floors of each farthest apart, says how alike two editions' boxes
   are, and lists route ends both have, joined by open cave in both.
+- `tests/live/fleet.js --routes=java,bedrock` runs every route of the routing head-to-head on the editions
+  named, two trips of each (`--route-runs=` for another count). A release runs them all once, to read how many
+  trips arrive: the routes are a yardstick over natural land, not a check, and a trip that misses doesn't
+  change how the round exits.
 
 ### Changed
 

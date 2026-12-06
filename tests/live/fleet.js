@@ -5,6 +5,7 @@
 //        [--kit=dirt] [--view=all] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
+//        [--routes=java,bedrock] [--route-runs=2]
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
 //   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
 //
@@ -12,6 +13,11 @@
 // (tests/live/live_suites.js) is a scene job of its own, once with each view in --views= (both if left out).
 // The round exits 1 if any scene failed. A release runs both suites both ways:
 //   node tests/live/fleet.js --suite=java,bedrock
+//
+// --routes= runs every route there is (routing_meter.js) on the editions named, --route-runs= trips of each (2
+// if left out). The routes are a yardstick, not a check: a trip over natural land can miss, the table says
+// how many arrived, and a miss doesn't change how the round exits. A release runs them all once, to read:
+//   node tests/live/fleet.js --routes=java,bedrock
 //
 // --maps draws the round's pictures when it ends (tests/live/route_map.js, which says what each is), in
 // server_data/route-maps/<name>/; with kinds after it, only those. Off by default: a round is measured the
@@ -89,7 +95,7 @@ import os, { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
-import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
+import { suiteJobs, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -191,7 +197,9 @@ for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
     if (ROUTES.find(r => r.name === route).editions?.includes(edition) === false) throw new Error(`${spec}: the route ${route} is only for ${ROUTES.find(r => r.name === route).editions.join(', ')}`);
     for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, route, run });
 }
-if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --scene= or --suite=');
+// --routes=java,bedrock: every route on those editions, --route-runs= trips of each (2 if left out).
+if (option('routes', null)) jobs.push(...allRouteJobs(option('routes').split(',').filter(Boolean), ROUTES, Number(option('route-runs', 2))));
+if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --routes=, --scene= or --suite=');
 // Scenes first, then routes, the longest of each first (fleet_plan.js says why). A scene's length is the middle
 // of its runs in the rounds kept in server_data/ (its typical length before it has any); a route's is its time
 // limit, how long its runs can take.
@@ -578,7 +586,7 @@ const results = [];
 const lastStart = new Map();
 const queue = [...ordered];
 const save = () => writeFileSync(out, JSON.stringify({
-    name, contender, jobs: routeJobs,
+    name, contender, jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', 2)) } : {}),
     libraries: Object.fromEntries(Object.entries(libraries).map(([edition, set]) => [edition, { name: set.name, source: set.source, pins: set.pins }])),
     scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
     trips: results.filter(trip => trip.kind !== 'scene'), sceneRuns: results.filter(trip => trip.kind === 'scene'),
