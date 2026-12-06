@@ -123,6 +123,8 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         let lastSeen = now();
         const seeing = setInterval(() => { if (ids.some(id => mobInView(bot, id))) lastSeen = now(); }, 250);
 
+        // The hits this move answers. Run from once, they are spent: only new ones send the bot away again.
+        const answered = decision.reason === 'unseen hits' ? hits.slice() : [];
         let result, ended = null;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
@@ -165,6 +167,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         } finally {
             clearInterval(seeing);
             mode.active = false;
+            for (const hit of answered) { const i = hits.indexOf(hit); if (i >= 0) hits.splice(i, 1); }
             for (const id of ids) claims.claim(`id:${id}`, MODE_NAME, CLAIM_MS);
             hold.release(HOLD_AFTER_MS);
         }

@@ -12,9 +12,12 @@ export const JAVA_SCRIPTS = ['fairplay_perception_smoke', 'fairplay_scenarios', 
 
 // The quickest first: if the bot can't join or the console doesn't answer, the smoke test says so in half a
 // minute, before the skills walk spends seven minutes on it. The fight arena and the routing head-to-head are
-// left out: they measure rather than check.
-export const BEDROCK_SCRIPTS = ['bedrock_smoke', 'bedrock_perception', 'bedrock_memory', 'bedrock_memory_scenarios',
-    'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting', 'bedrock_farming', 'bedrock_neighbor', 'bedrock_turning', 'bedrock_explore', 'bedrock_threats', 'bedrock_hazards', 'bedrock_legs', 'bedrock_skills'];
+// left out: they measure rather than check. A script in both lists is one set of scenes that runs on either
+// edition (stage.js).
+export const BEDROCK_SCRIPTS = ['bedrock_smoke', 'bedrock_perception', 'narrow_view_scenarios', 'look_first_scenarios',
+    'bedrock_memory', 'bedrock_memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'bedrock_hazards', 'travel_scenarios',
+    'explore_scenarios', 'turning_scenarios', 'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting',
+    'bedrock_farming', 'bedrock_neighbor', 'danger_scenarios', 'bedrock_threats', 'bedrock_skills'];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
 
@@ -33,7 +36,7 @@ export const TYPICAL_MINUTES = {
     mob_scenarios: 6.3, threat_scenarios: 6, villager_scenarios: 0.4, agent_scenarios: 1.9, narration_scenarios: 0.8,
     bedrock_smoke: 0.6, bedrock_perception: 0.7, bedrock_memory: 0.5, bedrock_memory_scenarios: 2.2, bedrock_fair_play: 1.4,
     bedrock_storage: 1.5, bedrock_stow: 3.1, bedrock_smelting: 9, bedrock_farming: 7.5, bedrock_neighbor: 1.7,
-    bedrock_turning: 1.8, bedrock_explore: 2.2, bedrock_threats: 7, bedrock_hazards: 2.2, bedrock_legs: 1.5, bedrock_skills: 8.3,
+    bedrock_threats: 7, bedrock_hazards: 2.2, bedrock_skills: 8.3,
 };
 
 // How much of a machine a script needs to itself, for the scripts that fail when other runs crowd the CPU:
@@ -42,10 +45,12 @@ export const TYPICAL_MINUTES = {
 // evidence: a script that failed in a crowded round and passed when rerun on quiet machines.
 //   danger_scenarios: the walk round a danger zone must keep 16 blocks off; a starved route search settles for
 //     a nearer way. navigator_scenarios, bedrock_neighbor: the walk back must find the planks just built across
-//     its way. legs_scenarios, bedrock_legs: the bot under ice must break through before its air runs out, and
-//     a long trip must be planned whole at once. narration_scenarios (all of a machine, since it still failed
-//     with half): the server must answer a torch's placement within 5 s.
+//     its way. legs_scenarios: the bot under ice must break through before its air runs out.
+//     bedrock_threats: the shield must be up between the sound of a skeleton's shot and its arrow landing.
+//     narration_scenarios (all of a machine, since it still failed with half): the server must answer a
+//     torch's placement within 5 s.
 export const SIZES = {
-    danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', bedrock_legs: 'half', bedrock_neighbor: 'half',
+    danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', bedrock_neighbor: 'half',
+    bedrock_threats: 'half',
     narration_scenarios: 'all',
 };

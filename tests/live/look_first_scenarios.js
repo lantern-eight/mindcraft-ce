@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for skills that are given a block by its coordinates (no model calls, free to run).
-//   node tests/live/look_first_scenarios.js [--port=55923] [--only=<regex>]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/look_first_scenarios.js [--edition=java|bedrock] [--port=55923] [--only=<regex>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // Under fair play these skills look at a block before they decide anything from it (look_first.js):
 // told to break or build at a spot inside the ground, the bot goes to look, and says it can't see the
@@ -9,15 +10,13 @@
 // each block it will stand on before stepping onto it (stairs_down.js), and goToSurface climbs by what
 // the bot knows of the column above it. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55923);
@@ -33,10 +32,10 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(), world_memory: true });
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
@@ -45,8 +44,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {
@@ -80,8 +79,7 @@ try {
         await cmd(`give ${NAME} dirt 16`);
         await delay(1500);
     }
-    await cmd('gamerule doDaylightCycle false');
-    await cmd('time set noon');
+    await stage.freezeDay();
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
 
     await step('told to break a block under the floor, the bot goes to look, and says it cannot see it rather than what it is', async () => {
@@ -181,8 +179,8 @@ try {
         return { said: lines };
     });
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('after all of that, the bot issued no command of its own', () => {
+        stage.sentNoCommand(bot);
     });
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {
@@ -191,5 +189,5 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
 }

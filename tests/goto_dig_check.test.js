@@ -12,13 +12,13 @@ import settings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
 import { initBot } from '../src/utils/mcdata.js';
 import { goToPosition } from '../src/agent/library/skills.js';
+import { needsBedrockLibraries } from './helpers/bedrock_libraries.js';
 
 const version = '1.21.11';
 
 // A bot whose pathfinder, once it sets off, digs `blockName` for a while and then arrives, unless stopped. It holds
 // `heldName`, or nothing.
-function diggingBot(blockName, heldName = null) {
-    const registry = minecraftData(version);
+function diggingBot(blockName, heldName = null, registry = minecraftData(version)) {
     const Block = prismarineBlock(registry);
     const block = Block.fromStateId(registry.blocksByName[blockName].defaultState, 0);
     const calls = { stopped: false };
@@ -123,4 +123,33 @@ test('route planning leaves out what the walk would stop digging, so it goes rou
     await goToPosition(gold.bot, 5, 64, 0, 1);
     assert.equal(gold.calls.movements.exclusionBreak(at('diamond_ore')), 100, 'diamond ore with a gold pickaxe is left out');
     assert.equal(gold.calls.movements.exclusionBreak(at('stone')), 0, 'stone with one is dug');
+});
+
+test('on Bedrock, where a thin layer of snow is named snow_layer, a walk through it goes on too', { skip: needsBedrockLibraries }, async () => {
+    // The list of snow is in Java's names. Bedrock calls the thin layer "snow_layer" and the whole block "snow":
+    // read by its own name, the layer was no snow, and a walk stopped at the first one in its way.
+    const { default: registryFactory } = await import('prismarine-registry');
+    const registry = registryFactory('bedrock_1.26.60');
+    registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
+    // The game data the skills use from here on is Bedrock's, handed over as a Bedrock bot hands it over on login.
+    setSettings({ ...settings, minecraft_version: '1.26.60', minecraft_edition: 'bedrock', host: '127.0.0.1', port: 1, auth: 'offline' });
+    const loader = initBot('GameData');
+    loader.on('error', () => {});
+    loader.registry = registry;
+    loader.emit('login');
+    loader.end();
+
+    for (const name of ['snow_layer', 'snow']) {
+        const { bot, calls } = diggingBot(name, null, registry);
+        assert.equal(await goToPosition(bot, 5, 64, 0, 1), true, name);
+        assert.equal(calls.stopped, false, `${name} breaks by hand in a moment`);
+        assert.doesNotMatch(bot.output, /Cannot break/);
+        const Block = prismarineBlock(registry);
+        const at = block => Object.assign(Block.fromStateId(registry.blocksByName[block].defaultState, 0), { position: new Vec3(1, 64, 0) });
+        assert.equal(calls.movements.exclusionBreak(at(name)), 0, `a route digs ${name} by hand`);
+        assert.equal(calls.movements.exclusionBreak(at('stone')), 100, 'and leaves stone out');
+    }
+    const stone = diggingBot('stone', null, registry);
+    assert.equal(await goToPosition(stone.bot, 5, 64, 0, 1), false);
+    assert.match(stone.bot.output, /Cannot break stone with current tools/);
 });

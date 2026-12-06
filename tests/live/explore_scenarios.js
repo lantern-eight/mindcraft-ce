@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live checks of exploring against a real server (no model calls, free to run).
-//   node tests/live/explore_scenarios.js [--port=55940] [--only=<part of a scene's name>]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/explore_scenarios.js [--edition=java|bedrock] [--port=55940] [--only=<part of a scene's name>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The unit tests run the exploring loop on a pretend world. These run !explore and !exploreFor as the model
 // calls them, under strict fair play with world memory, on the flat ground of a fresh world: real legs, the
@@ -16,15 +17,13 @@
 //   6. A lake the bot saw from its shore earlier: exploring that way, it turns aside before reaching it.
 //   7. A tunnel that bends, under a stone roof: the bot follows the passage it sees, and digs none of it.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -41,10 +40,10 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline',
+    setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, explore: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
@@ -55,8 +54,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
@@ -127,11 +126,10 @@ try {
     };
     /** Builds a scene while the bot is far away, keeping the chunks loaded so the console can build there. */
     const build = async (x0, z0, x1, z1, commands) => {
-        await cmd(`forceload add ${x0} ${z0} ${x1} ${z1}`);
-        await delay(2000);
+        await stage.keepLoaded(x0, z0, x1, z1);
         for (const command of commands) await cmd(command);
-        await cmd('kill @e[type=!player]');
-        await cmd('forceload remove all');
+        await stage.clearEntities();
+        await stage.letGo();
     };
 
     // ---- 1. A heading kept from one call to the next ----
@@ -262,13 +260,18 @@ try {
         }
         assert.deepEqual(holes, [], 'the rock above is whole');
         assert.deepEqual(tunnel.slice(0, 5), [], 'nothing dug out of the rock beside the tunnel');
-        assert.ok(trip.dx >= 30 && trip.dz <= -25, `followed the tunnel round its bend: ${JSON.stringify(trip)}`);
+        // Said if it didn't: the last arm's floor as the world has it, from the bend on, and as the bot believes it.
+        const lastArm = () => {
+            const xs = [20, 22, 24, 26, 28, 30, 34, 40, 50, 60, 66];
+            return JSON.stringify({ at: bot.entity.position.floored(), world: xs.map(x => rawName(x, G, Z - 30) ?? '?'), believed: xs.map(x => handle.perception.blockAt(new Vec3(x, G, Z - 30))?.name ?? '?') });
+        };
+        assert.ok(trip.dx >= 30 && trip.dz <= -25, `followed the tunnel round its bend: ${JSON.stringify(trip)}; the last arm: ${lastArm()}`);
         assert.ok(['ok', 'blocked'].includes(trip.outcome), trip.text);
         return trip;
     });
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('after all of that, the bot issued no command of its own', () => {
+        stage.sentNoCommand(bot);
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
@@ -278,5 +281,5 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
 }

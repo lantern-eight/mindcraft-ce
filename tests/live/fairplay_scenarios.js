@@ -207,8 +207,32 @@ try {
         await bot.modes.update();
         await waitFor(() => agent.actions.executing, 3000, () => 'no reflex fired once the zombie was in view');
         const reflex = agent.actions.currentActionLabel;
-        await waitFor(() => !agent.actions.executing, 30000, () => 'the reflex never finished');
-        assert.ok(bot.entity.position.distanceTo(start) > 5, 'the bot moved away');
+        // Where the bot went while the reflex ran, with each route it was given and each one dropped.
+        const track = [];
+        const onReset = why => track.push(`reset:${why}`);
+        const onPath = result => track.push(`path:${result.status}/${result.path.length}`);
+        bot.on('path_reset', onReset);
+        bot.on('path_update', onPath);
+        const tracking = setInterval(() => { const p = bot.entity.position; track.push(`${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); }, 500);
+        try {
+            // What the bot is doing when a reflex doesn't end: the action under way, where the zombie is and
+            // whether the bot still sees it, which way it faces, and what its legs are set to.
+            const state = () => {
+                const zombie = Object.values(bot.entities).find(e => e.name === 'zombie'), p = bot.entity.position;
+                return `action ${agent.actions.currentActionLabel}; zombie ${zombie ? p.distanceTo(zombie.position).toFixed(1) : '?'} away, `
+                    + `${/\d+ zombie/.test(getCommand('!entities').perform(agent)) ? 'seen' : 'not seen'}; yaw ${bot.entity.yaw.toFixed(2)}; `
+                    + `goal ${bot.pathfinder.goal?.constructor?.name ?? 'none'}, moving ${bot.pathfinder.isMoving()}, interrupt ${bot.interrupt_code}`;
+            };
+            await waitFor(() => !agent.actions.executing, 30000, () => `the reflex never finished (${state()}; ${track.slice(0, 12).join(' ')} ... ${track.slice(-6).join(' ')})`);
+        } finally {
+            clearInterval(tracking);
+            bot.off('path_reset', onReset);
+            bot.off('path_update', onPath);
+        }
+        const moved = bot.entity.position.distanceTo(start);
+        // It runs until the zombie is out of sight again, which the wall beside the gap makes a few blocks: how
+        // few depends on how often the run was planned again on the way. Standing still would be none.
+        assert.ok(moved > 3, `the bot moved away (${moved.toFixed(1)} blocks: ${track.join(' ')})`);
         await cmd('kill @e[type=zombie]');
         await cmd('difficulty peaceful');
         return { reflex, heardBeforeSeen: /heard: zombie/.test(report) };

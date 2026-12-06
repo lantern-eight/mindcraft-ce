@@ -3,9 +3,11 @@
 // ripeness only when it is in view), the field commands and what they say, and the `farming` setting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import Vec3 from 'vec3';
 import settings from '../settings.js';
 import { getCommand, getCommands, parseCommandMessage } from '../src/agent/commands/index.js';
 import { createPerception } from '../src/agent/fairplay/perception.js';
@@ -17,6 +19,7 @@ import { findField } from '../src/agent/farming/field.js';
 import { ME, SHARED, createFieldBook } from '../src/agent/farming/field_book.js';
 import { installFarming } from '../src/agent/farming/install.js';
 import { blockReader, fieldMovements, ownerText } from '../src/agent/farming/tend.js';
+import { climbOut, fieldWaterAt } from '../src/agent/farming/water_exit.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
@@ -80,6 +83,82 @@ test('the field\'s walking rules forbid landing on its farmland and stepping int
         assert.equal(m.exclusionStep({ position: { x: 4, y: 0, z: 0 } }), 100, 'the water');
         assert.equal(m.exclusionStep({ position: { x: 3, y: 1, z: 0 } }), 0, 'walking among the wheat');
     } finally { done(); }
+});
+
+test('a bot in the field\'s water sinks, presses against the farmland, creeps up to the first kick, lets go, and steps out', async () => {
+    // The game's part is played by hand here: where the bot is, how it moves, what it touches, tick by tick.
+    const keys = {}, looks = [];
+    const bot = new EventEmitter();
+    bot.entity = { position: new Vec3(6.7, 0.5, 0.5), velocity: new Vec3(0, -0.05, 0), onGround: false, isInWater: true, isCollidedHorizontally: false };
+    bot.setControlState = (key, on) => { keys[key] = on; };
+    bot.look = yaw => { looks.push(yaw); return Promise.resolve(); };
+    const cells = [];
+    for (let x = 5; x <= 7; x++) for (let z = -1; z <= 1; z++) if (x !== 6 || z !== 0) cells.push({ x, y: 0, z });
+    const field = { cells, between: [{ x: 6, y: 0, z: 0, name: 'water' }] };
+    const tick = (change = {}) => { Object.assign(bot.entity, change); bot.emit('physicsTick'); };
+    const at = (y, vy) => ({ position: new Vec3(bot.entity.position.x, y, 0.5), velocity: new Vec3(0, vy, 0) });
+
+    const climbing = climbOut(bot, field);
+    tick();
+    assert.deepEqual(keys, {}, 'sinking, it presses nothing');
+    tick({ ...at(0, 0), onGround: true });
+    tick();
+    assert.equal(keys.forward, true, 'on the bottom, it walks up to the rim');
+    assert.ok(!keys.jump, 'without swimming up yet');
+    assert.ok(Math.abs(looks.at(-1) + Math.PI / 2) < 1e-9, 'toward the farmland nearest it, to the east');
+    tick({ isCollidedHorizontally: true });
+    tick();
+    assert.equal(keys.jump, true, 'pressed against the rim, it swims up');
+    tick({ ...at(0.2, 0.04), onGround: false });
+    assert.equal(keys.jump, true, 'all the way to just under where the kick can come');
+    tick(at(0.26, 0.04));
+    assert.equal(keys.jump, false, 'from there it creeps: no push while the feet still rise');
+    assert.equal(keys.forward, true);
+    tick(at(0.29, 0.005));
+    assert.equal(keys.jump, true, 'and one more once they have nearly stopped');
+    tick(at(0.36, 0.3));
+    assert.deepEqual(keys, { forward: false, jump: false }, 'at the kick it lets go, so that no second kick follows');
+    tick({ ...at(0.98, 0.1), isInWater: false, isCollidedHorizontally: false });
+    assert.equal(keys.forward, true, 'over the rim, it steps on');
+    assert.equal(keys.jump, false);
+    bot.entity.position.x = 7.1;
+    tick({ ...at(0.9375, 0), onGround: true });
+    assert.equal(await climbing, true, 'and stands on the farmland');
+    assert.deepEqual(keys, { forward: false, jump: false }, 'with the keys let go');
+    assert.equal(bot.listenerCount('physicsTick'), 0);
+});
+
+test('a bot lifted out of the field\'s water without a kick of its own lets go of the keys in the air', async () => {
+    // Bedrock's server lifts the swimmer: the bot is put over the rim, and its own speed never showed a kick.
+    const keys = {};
+    const bot = new EventEmitter();
+    bot.entity = { position: new Vec3(6.7, 0, 0.5), velocity: new Vec3(0, 0, 0), onGround: true, isInWater: true, isCollidedHorizontally: true };
+    bot.setControlState = (key, on) => { keys[key] = on; };
+    bot.look = () => Promise.resolve();
+    const field = { cells: [{ x: 7, y: 0, z: 0 }], between: [{ x: 6, y: 0, z: 0, name: 'water' }] };
+    const tick = (change = {}) => { Object.assign(bot.entity, change); bot.emit('physicsTick'); };
+    const at = (y, vy) => ({ position: new Vec3(bot.entity.position.x, y, 0.5), velocity: new Vec3(0, vy, 0) });
+
+    const climbing = climbOut(bot, field);
+    tick(); tick(); tick();
+    tick({ ...at(0.35, 0.005), onGround: false });
+    assert.deepEqual(keys, { forward: true, jump: true }, 'creeping up against the rim');
+    tick({ ...at(1.28, 0.13), isInWater: false, isCollidedHorizontally: false });
+    assert.deepEqual(keys, { forward: false, jump: false }, 'lifted out, it holds nothing: no jump for the landing');
+    tick(at(1.41, 0.05));
+    assert.deepEqual(keys, { forward: true, jump: false }, 'over the rim, it steps on');
+    bot.entity.position.x = 7.1;
+    tick({ ...at(0.9375, 0), onGround: true });
+    assert.equal(await climbing, true);
+});
+
+test('a bot that isn\'t in the field\'s water has nothing to climb out of', async () => {
+    const bot = new EventEmitter();
+    bot.entity = { position: new Vec3(7.5, 0.9375, 0.5), velocity: new Vec3(0, 0, 0), onGround: true, isInWater: false };
+    bot.setControlState = () => { throw new Error('no key is pressed'); };
+    const field = { cells: [{ x: 7, y: 0, z: 0 }], between: [{ x: 6, y: 0, z: 0, name: 'water' }] };
+    assert.equal(fieldWaterAt(bot, field), null);
+    assert.equal(await climbOut(bot, field), true);
 });
 
 test('owners and permissions are read as the model gives them, without guessing who "me" is', () => {

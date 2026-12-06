@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
+import { suiteJobs, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
 
 test('a suite becomes one scene job for each script and view', () => {
@@ -17,6 +17,18 @@ test('a suite becomes one scene job for each script and view', () => {
     assert.equal(both.length, (SUITES.java.length + SUITES.bedrock.length) * 2);
     assert.throws(() => suiteJobs(['pocket'], VIEWS), /java or bedrock/);
     assert.throws(() => suiteJobs(['java'], ['wide']), /narrow or all/);
+});
+
+test('every route becomes a job for each run on each edition that has it', () => {
+    const routes = [{ name: 'lake' }, { name: 'cave', editions: ['java'] }];
+    assert.deepEqual(allRouteJobs(['java', 'bedrock'], routes, 2), [
+        { edition: 'java', route: 'lake', run: 1 }, { edition: 'java', route: 'lake', run: 2 },
+        { edition: 'java', route: 'cave', run: 1 }, { edition: 'java', route: 'cave', run: 2 },
+        { edition: 'bedrock', route: 'lake', run: 1 }, { edition: 'bedrock', route: 'lake', run: 2 },
+    ]);
+    assert.throws(() => allRouteJobs(['pocket'], routes, 2), /java or bedrock/);
+    assert.throws(() => allRouteJobs(['java'], routes, 0), /whole number/);
+    assert.throws(() => allRouteJobs(['java'], routes, NaN), /whole number/);
 });
 
 test('every script in the suites has a typical length to order the first round by', () => {

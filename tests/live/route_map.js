@@ -36,7 +36,7 @@
 // heights are within a block of each other on both editions (routing_meter.js).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ROUTES, SEED } from './routing_meter.js';
+import { ROUTES, seedOf } from './routing_meter.js';
 import { loadRounds, chooseGrouping, groupTrips, boxOf, tripName, labelMachines } from '../helpers/route_map/trips.js';
 import { landForMaps, readLand } from '../helpers/route_map/land.js';
 import { routeMap, profile, heat, difference, timeline, closeUp } from '../helpers/route_map/draw.js';
@@ -89,18 +89,23 @@ const write = async (name, canvas) => {
 };
 
 const boxes = Object.fromEntries(routes.map(route => [route.name, boxOf(everything.filter(trip => trip.route === route.name), route)]));
-let world = option('land', null), landNote = null;
-if (routes.length && !world && kinds.some(kind => kind !== 'timeline')) {
-    const land = await landForMaps({ seed: SEED, boxes: Object.values(boxes), make: !flag('no-make-land'), report: say });
-    world = land.world; landNote = land.note;
-    if (landNote) say({ note: landNote });
-    if (!world) throw new Error(landNote);
+// The land of each seed the routes are in: the one given (--land=), or the kept land of that seed.
+const givenLand = option('land', null), worlds = new Map();
+if (routes.length && !givenLand && kinds.some(kind => kind !== 'timeline')) {
+    for (const seed of new Set(routes.map(seedOf))) {
+        const seedBoxes = routes.filter(route => seedOf(route) === seed).map(route => boxes[route.name]);
+        const land = await landForMaps({ seed, boxes: seedBoxes, make: !flag('no-make-land'), report: say });
+        if (land.note) say({ note: land.note });
+        if (!land.world) throw new Error(land.note);
+        worlds.set(seed, land.world);
+    }
 }
+const worldOf = route => givenLand ?? worlds.get(seedOf(route));
 const roundsLine = compareFiles.length ? `${roundName} against ${compareFiles.map(f => path.basename(f).replace(/\.json$/, '')).join('+')}` : roundName;
 
 for (const route of routes) {
     const box = boxes[route.name];
-    const land = await readLand(world, box);
+    const land = await readLand(worldOf(route), box);
     const routeTrips = everything.filter(trip => trip.route === route.name);
     const groups = groupTrips(routeTrips, by);
     const note = `${roundsLine} · ${routeTrips.length} trips${land.missing ? ` · ${land.missing} chunks of land not made, drawn as a check` : ''}`;

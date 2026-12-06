@@ -283,9 +283,32 @@ try {
         await bot.modes.update();
         await waitFor(() => agent.actions.executing, 3000, () => 'no reflex fired once the zombie was in view');
         const reflex = agent.actions.currentActionLabel;
-        await waitFor(() => !agent.actions.executing, 30000, () => 'the reflex never finished');
+        // Where the bot went while the reflex ran, with each route it was given and each one dropped.
+        const track = [];
+        const onReset = why => track.push(`reset:${why}`);
+        const onPath = result => track.push(`path:${result.status}/${result.path.length}`);
+        bot.on('path_reset', onReset);
+        bot.on('path_update', onPath);
+        const tracking = setInterval(() => { const p = bot.entity.position; track.push(`${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); }, 500);
+        try {
+            // What the bot is doing when a reflex doesn't end: the action under way, where the zombie is and
+            // whether the bot still sees it, which way it faces, and what its legs are set to.
+            const state = () => {
+                const zombie = zombies()[0], p = bot.entity.position;
+                return `action ${agent.actions.currentActionLabel}; zombie ${zombie ? p.distanceTo(zombie.position).toFixed(1) : '?'} away, `
+                    + `${/\d+ zombie/.test(getCommand('!entities').perform(agent)) ? 'seen' : 'not seen'}; yaw ${bot.entity.yaw.toFixed(2)}; `
+                    + `goal ${bot.pathfinder.goal?.constructor?.name ?? 'none'}, moving ${bot.pathfinder.isMoving()}, interrupt ${bot.interrupt_code}`;
+            };
+            await waitFor(() => !agent.actions.executing, 30000, () => `the reflex never finished (${state()}; ${track.slice(0, 12).join(' ')} ... ${track.slice(-6).join(' ')})`);
+        } finally {
+            clearInterval(tracking);
+            bot.off('path_reset', onReset);
+            bot.off('path_update', onPath);
+        }
         const moved = bot.entity.position.distanceTo(start);
-        assert.ok(moved > 5, `the bot moved away (${moved.toFixed(1)} blocks)`);
+        // It runs until the zombie is out of sight again, which the wall beside the gap makes a few blocks: how
+        // few depends on how often the run was planned again on the way. Standing still would be none.
+        assert.ok(moved > 3, `the bot moved away (${moved.toFixed(1)} blocks: ${track.join(' ')})`);
         await cmd('difficulty peaceful'); // which takes the zombie away
         await cmd('time set noon');
         await fill(...WALL, 'air');
@@ -369,12 +392,25 @@ try {
             const p = bot.entity.position;
             for (const dy of [0.2, 1.5]) if (bot.blockAt(p.offset(0, dy, 0))?.name === 'powder_snow') { inSnow++; break; }
         };
-        bot.on('physicsTick', onTick);
+        // What the walk did and when: each route it was given, each time it was dropped and why, each block dug,
+        // and where the bot was every two seconds.
+        const started = Date.now(), story = [];
+        const say = text => story.push(`${((Date.now() - started) / 1000).toFixed(1)} ${text}`);
+        const where = () => { const q = bot.entity.position; return `${q.x.toFixed(1)},${q.y.toFixed(1)},${q.z.toFixed(1)}`; };
+        const onPath = r => say(`path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length}: ${(r.path ?? []).slice(0, 6).map(n => `${Math.floor(n.x)},${n.y},${Math.floor(n.z)}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}`).join(' ')}`);
+        const onReset = reason => say(`reset ${reason} at ${where()}`);
+        const onDug = block => say(`dug ${block?.name} ${block?.position} from ${where()}`);
+        const sampler = setInterval(() => say(`at ${where()} ground ${bot.entity.onGround}`), 2000);
+        bot.on('physicsTick', onTick); bot.on('path_update', onPath); bot.on('path_reset', onReset); bot.on('diggingCompleted', onDug);
         const goal = at(...cell);
         const result = await act('test:walk', () => skills.goToPosition(bot, goal.x, goal.y, goal.z, 1));
-        bot.off('physicsTick', onTick);
+        clearInterval(sampler);
+        bot.off('physicsTick', onTick); bot.off('path_update', onPath); bot.off('path_reset', onReset); bot.off('diggingCompleted', onDug);
         const p = bot.entity.position;
-        return { text: (result.text ?? '').trim(), inSnow, left: Number(Math.hypot(p.x - goal.x - 0.5, p.z - goal.z - 0.5).toFixed(1)) };
+        const trip = { text: (result.text ?? '').trim(), inSnow, left: Number(Math.hypot(p.x - goal.x - 0.5, p.z - goal.z - 0.5).toFixed(1)) };
+        // Kept out of the trip's listed fields, as a scene's result is the trip spread out.
+        Object.defineProperty(trip, 'story', { value: story.slice(0, 300) });
+        return trip;
     };
 
     await step('a drift of powder snow across the way is walked round, not waded through', async () => {
@@ -395,7 +431,10 @@ try {
         await tpTo([10, 1, 33], -90, 2500);
         assert.equal(rawName([10, 2, 33]), 'powder_snow', 'its head is in the snow');
         const before = powderIn(...WIDE);
+        const began = Date.now();
         const trip = await walkWatchingSnow([10, 3, 44]);
+        // A walk out of the drift that took long, or didn't get out, tells its story.
+        if (trip.left > 2 || Date.now() - began > 35000) console.log(JSON.stringify({ driftStory: trip.story }));
         assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
         const dug = before - powderIn(...WIDE);
         assert.ok(dug >= 2, `it dug its way through the snow (${dug} blocks)`);

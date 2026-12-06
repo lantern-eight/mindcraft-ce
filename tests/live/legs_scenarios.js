@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
-// Live checks of fair legs against a real server (no model calls, free to run).
-//   node tests/live/legs_scenarios.js [--port=55932] [--only=7,8] [--story]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+// Live checks of fair legs against a real server, on either edition (no model calls, free to run).
+//   node tests/live/legs_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=7,8] [--story]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would
@@ -22,11 +23,11 @@
 //   7. Gravel fallen onto the bot, at its feet and head, in a deposit with gravel over every block round it.
 //      It digs its way out.
 //   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
+//   9. Deep snow across the way and on the steps of a hill. The bot digs the snow it can't step up onto.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -34,8 +35,7 @@ import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55932);
@@ -54,23 +54,24 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(), world_memory: true });
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installFairLegs, fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+    const { STRETCH_FROM } = await import('../../src/agent/fairplay/stretches.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
@@ -106,6 +107,8 @@ try {
         bot.pathfinder.setGoal(null);
         bot.clearControlStates();
         await cmd(`tp ${NAME} ${x + 0.5} ${G} ${z + 0.5} -90 0`);
+        // The move shows on the bot when the server's word of it has come, which on a busy machine can be late.
+        await waitFor(() => Math.hypot(bot.entity.position.x - (x + 0.5), bot.entity.position.z - (z + 0.5)) < 1, 20000, () => `the bot was never moved to ${x}, ${z}`);
         await delay(2500);
     };
     /**
@@ -116,14 +119,13 @@ try {
      * what lets the console build there with no player near.
      */
     const build = async (x0, z0, x1, z1, commands) => {
-        await cmd(`forceload add ${x0} ${z0} ${x1} ${z1}`);
-        await delay(2000);
+        await stage.keepLoaded(x0, z0, x1, z1);
         await cmd(`fill ${x0} ${G} ${z0} ${x1} ${G + 5} ${z1} air`);
         await cmd(`fill ${x0} ${G - 1} ${z0} ${x1} ${G - 1} ${z1} grass_block`);
         await cmd(`fill ${x0} ${G - 3} ${z0} ${x1} ${G - 2} ${z1} dirt`);
         for (const command of commands) await cmd(command);
-        await cmd('kill @e[type=!player]');
-        await cmd('forceload remove all');
+        await stage.clearEntities();
+        await stage.letGo();
     };
     /** The whole of a route search, as the cells of the route. */
     const plan = (goal, movements = new pf.Movements(bot)) => {
@@ -136,9 +138,15 @@ try {
      * the pathfinder took up, how often the route was planned again and why, how low the bot got.
      */
     const walk = async (spot, { deadlineMs = 90000 } = {}) => {
-        let firstRoute = null, lowest = Infinity;
+        // The first route the pathfinder hands out, and the first one that is a search's whole answer: a search
+        // that takes longer than one tick hands out how far it has got first, and goes on.
+        let firstRoute = null, firstWhole = null, lowest = Infinity;
         const resets = {};
-        const onUpdate = result => { firstRoute ??= result.path.map(node => node.hash); };
+        const onUpdate = result => {
+            const cells = result.path.map(node => node.hash);
+            firstRoute ??= cells;
+            if (result.status !== 'partial') firstWhole ??= cells;
+        };
         const onReset = reason => { resets[reason] = (resets[reason] ?? 0) + 1; };
         const onMove = () => { lowest = Math.min(lowest, bot.entity.position.y); };
         bot.on('path_update', onUpdate); bot.on('path_reset', onReset); bot.on('move', onMove);
@@ -149,11 +157,15 @@ try {
         const result = await Promise.race([act('test:walk', () => skills.goToPosition(bot, spot.x, spot.y, spot.z, 1)), deadline]);
         clearTimeout(timer);
         bot.off('path_update', onUpdate); bot.off('path_reset', onReset); bot.off('move', onMove);
-        return {
-            text: (result.text ?? result.message ?? '').trim(), firstRoute, resets, lowest: Number(lowest.toFixed(2)),
+        const trip = {
+            text: (result.text ?? result.message ?? '').trim(), firstRoute, firstWholeSteps: firstWhole?.length ?? null, resets, lowest: Number(lowest.toFixed(2)),
             replans: (handle.legs?.replans ?? 0) - replansBefore, seconds: Number(((Date.now() - started) / 1000).toFixed(1)),
             left: Number(distanceTo(spot).toFixed(1)),
         };
+        // The way the bot set out: the first search's whole answer, which it stands and waits for. Kept out of
+        // the trip's listed fields, as a scene's result is the trip spread out.
+        Object.defineProperty(trip, 'setOut', { value: firstWhole ?? firstRoute ?? [] });
+        return trip;
     };
     /** Every cell in a box that is not what `expected(x, y, z)` says was built. */
     const changed = (x0, z0, x1, z1, expected) => {
@@ -191,14 +203,37 @@ try {
         await bot.look(-Math.PI / 2, -0.6, true);
         await settled();
 
+        // What the bot takes the ground round the bank for, as rows of runs ("x from..to: what"), with where it
+        // stands: the two ways round the bank cost the same, so which a plan takes turns on this alone.
+        const picture = () => {
+            const rows = [`at ${bot.entity.position.x.toFixed(2)}, ${bot.entity.position.z.toFixed(2)}`];
+            for (const z of [Z - 16, Z - 15, Z - 14, Z - 1, Z, Z + 1, Z + 14, Z + 15, Z + 16]) {
+                const runs = [];
+                for (let x = 0; x <= 21; x++) {
+                    const note = `${handle.legs.cellNote(x, G, z)} / ${handle.legs.cellNote(x, G - 1, z)}`;
+                    if (runs.at(-1)?.note === note) runs.at(-1).to = x; else runs.push({ from: x, to: x, note });
+                }
+                rows.push(`z ${z}: ${runs.map(run => `${run.from}..${run.to} ${run.note}`).join('; ')}`);
+            }
+            return rows.join('\n');
+        };
+
         await step('1: a solid bank and a hollow one look alike, and the bot plans the same way through both', async () => {
+            const before = picture();
             const solid = plan(goal);
             await cmd(`fill 7 ${G} ${Z - 13} 13 ${G + 2} ${Z + 13} air`); // hollow it out, unseen
             await settled();
             assert.equal(rawName(10, G, Z), 'air', 'the bank really is hollow now');
             const hollow = plan(goal);
             assert.equal(solid.status, 'success');
-            assert.deepEqual(hollow.cells, solid.cells, 'the same route');
+            // The bank lies evenly to either side of the bot and of the goal, so the ways round its two ends are
+            // one as good as the other, cell for cell: a plan may take either.
+            const roundTheOtherEnd = cells => cells.map(cell => { const [x, y, z] = cell.split(',').map(Number); return `${x},${y},${2 * Z - z}`; });
+            const sameWay = hollow.cells.join() === solid.cells.join() || hollow.cells.join() === roundTheOtherEnd(solid.cells).join();
+            if (!sameWay) {
+                console.log(`the plans differ: solid cost ${solid.cost}, hollow cost ${hollow.cost}\nbefore the solid plan:\n${before}\nbefore the hollow plan:\n${picture()}`);
+                assert.deepEqual(hollow.cells, solid.cells, 'the same route');
+            }
             assert.equal(hollow.cost, solid.cost);
             assert.equal(handle.memory.cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
             // Behind the face it sees, the bot takes the bank to go on (a player can't see into it either), so a
@@ -244,7 +279,9 @@ try {
             assert.equal(handle.memory.cells.read(30, G, Z), null, 'the bot has not seen the wall');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-            assert.ok(trip.firstRoute?.includes(`30,${G},${Z}`), 'it set out straight for the goal, through where the wall is');
+            // Through the wall anywhere along it: a route that steps a cell aside and back costs the same as one
+            // that doesn't, and the search may hand over either.
+            assert.ok(trip.setOut.some(cell => inWall(...cell.split(',').map(Number))), `it set out for the goal through where the wall is: ${trip.setOut.join(' ')}`);
             // Planned again when it saw the wall: by fair legs' own look at the way ahead, or by the pathfinder
             // itself when a block near the route changed (grass the flat world turns to dirt, say) and the new
             // plan was made over what the bot had seen by then. Either is a new plan; a route that went through
@@ -284,7 +321,7 @@ try {
             assert.deepEqual(changed(-6, Z - 16, 50, Z + 16, expected), [], 'the scene is as built');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-            assert.ok(trip.firstRoute?.includes(`32,${G},${Z}`), 'it set out straight for the goal, over where the trench is');
+            assert.ok(trip.setOut.some(cell => { const [x, y, z] = cell.split(',').map(Number); return inTrench(x, y - 1, z); }), `it set out for the goal over where the trench is: ${trip.setOut.join(' ')}`);
             assert.ok(trip.replans >= 1, 'and planned again when it saw the trench');
             assert.ok(trip.lowest >= G - 0.1, `it never left the level ground (lowest y ${trip.lowest})`);
             assert.deepEqual(changed(-6, Z - 16, 50, Z + 16, expected), [], 'nothing was dug or placed');
@@ -296,25 +333,35 @@ try {
     // ---- 4. Beyond what the server has sent ----
     {
         const Z = 400;
-        const goal = { x: 90, y: G, z: Z };
-        await placeAt(0, Z);
+        // The bot starts at the east side of its chunk, and the goal is in the first chunk east of it that the
+        // server has not sent: as near as a goal beyond the loaded chunks can be, so that on either edition's
+        // view distance it is walked as one trip, not a stretch at a time.
+        const START_X = 15;
+        await placeAt(START_X, Z);
         await settled();
+        let edge = 16;
+        while (edge < 400 && bot.blockAt(new Vec3(edge, G - 1, Z)) !== null) edge += 16;
+        const goal = { x: edge + 10, y: G, z: Z };
+        const far = goal.x - START_X;
 
         await step('4: a trip to beyond the loaded chunks is planned at once and walked', async () => {
             assert.equal(bot.blockAt(new Vec3(goal.x, G - 1, Z)), null, 'the goal is in a chunk the server has not sent');
+            assert.ok(far <= STRETCH_FROM, `the goal, ${far} blocks off, is near enough to be one trip`);
             const trip = await walk(goal, { deadlineMs: 120000 });
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             assert.match(trip.text, /Found non-destructive path/);
-            assert.ok(trip.firstRoute.length >= 80, `the first route already led to the goal (${trip.firstRoute.length} steps)`);
+            // One search, to the goal: not a route to the edge of the loaded chunks and another from there. How
+            // many ticks the search took is the machine's speed, so it is the first whole answer that counts.
+            assert.ok(trip.firstWholeSteps >= far - 10, `the first search already led to the goal (${trip.firstWholeSteps} steps; ${trip.firstRoute?.length} in its first tick)`);
             const { firstRoute, ...rest } = trip;
-            return { ...rest, firstRouteSteps: firstRoute.length };
+            return { ...rest, far, firstRouteSteps: firstRoute.length };
         });
 
         await step('for comparison: the same trip as stock Mindcraft plans it', async () => {
             // Recorded, not asserted: it is here to show what scene 4 changes.
             handle.legs.stop();
-            await placeAt(0, Z + 60);
-            const trip = await walk({ x: 90, y: G, z: Z + 60 }, { deadlineMs: 120000 });
+            await placeAt(START_X, Z + 60);
+            const trip = await walk({ x: goal.x, y: G, z: Z + 60 }, { deadlineMs: 120000 });
             handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute?.length ?? 0 };
@@ -346,7 +393,7 @@ try {
             const { firstRoute, ...rest } = trip;
             return { ...rest, inSnow };
         };
-        await build(-6, Z - 16, 50, Z + 16, [drift(20, Z - 6, 26, Z + 6), drift(20, Z + 30, 34, Z + 44)]);
+        await build(-6, Z - 16, 50, Z + 46, [drift(20, Z - 6, 26, Z + 6), drift(20, Z + 30, 34, Z + 44)]);
 
         await step('5: a drift of powder snow across the way is walked round, not waded through', async () => {
             await placeAt(0, Z);
@@ -417,7 +464,7 @@ try {
             const at = () => ((Date.now() - started) / 1000).toFixed(1);
             const sampler = setInterval(() => {
                 const p = bot.entity.position;
-                story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} head ${rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z))} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} breach ${handle.legs.replanWhy.breach ?? 0}`);
+                story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} head ${rawName(Math.floor(p.x), Math.floor(p.y + 1.6), Math.floor(p.z))} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} breach ${handle.legs.replanWhy.breach ?? 0} underground ${handle.legs.underground() ?? 'no'}`);
                 const open = leaksNow();
                 for (const cell of open) if (!openSince.has(cell)) openSince.set(cell, Date.now());
                 for (const cell of openSince.keys()) if (!open.includes(cell)) openSince.delete(cell);
@@ -432,6 +479,12 @@ try {
                     story.push(`${at()} block ${q.x},${q.y},${q.z} ${before.name} -> ${now.name}`);
             };
             bot.on('blockUpdate', onChange);
+            // Each dig as it ends, and each time the pathfinder drops its route, with why.
+            const onDug = kind => block => story.push(`${at()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position}`);
+            const digEnds = ['diggingCompleted', 'diggingAborted'].map(kind => [kind, onDug(kind)]);
+            for (const [kind, fn] of digEnds) bot.on(kind, fn);
+            const onReset = why => story.push(`${at()} reset ${why}`);
+            bot.on('path_reset', onReset);
             // A route is printed when it changes: the pathfinder hands the same one on every tick while it works.
             let lastPath = '';
             const onPath = r => {
@@ -446,6 +499,8 @@ try {
             clearInterval(sampler);
             bot.off('blockUpdate', onChange);
             bot.off('path_update', onPath);
+            bot.off('path_reset', onReset);
+            for (const [kind, fn] of digEnds) bot.off(kind, fn);
             console.log(`scene 6 story (G ${G}):\n  ` + story.slice(0, 600).join('\n  '));
             bot.off('death', onDeath); bot.off('breath', onAir); bot.off('move', onAir);
             const breaches = (handle.legs.replanWhy.breach ?? 0) - breachesBefore;
@@ -457,7 +512,14 @@ try {
             // A hole opened in the last moments may be one the bot was plugging when the scene's deadline stopped
             // it: only one open for more than the second or two a plug takes counts.
             const ended = Date.now();
-            const leaks = leaksNow().filter(cell => openSince.has(cell) && ended - openSince.get(cell) > 2000);
+            let leaks = leaksNow().filter(cell => openSince.has(cell) && ended - openSince.get(cell) > 2000);
+            // Water a plugged hole let in runs on down the tunnels for some seconds before it is gone, and water
+            // under a hole still open stays: only what is still there once the rest has drained is a leak.
+            for (let waited = 0; leaks.length && waited < 15000; waited += 500) {
+                await delay(500);
+                const open = leaksNow();
+                leaks = leaks.filter(cell => open.includes(cell));
+            }
             assert.equal(died, false, `the bot did not die (${trip.text})`);
             assert.ok(lowestAir > 0, `it never ran out of air (lowest ${lowestAir})`);
             if (!wentUp) assert.deepEqual(leaks, [], 'no hole into the pond was left open');
@@ -477,28 +539,57 @@ try {
         const at = () => ((Date.now() - started) / 1000).toFixed(1);
         const sampler = setInterval(() => {
             const p = bot.entity.position, cell = dy => rawName(Math.floor(p.x), Math.floor(p.y + dy), Math.floor(p.z));
-            story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} ${cell(0.01)}/${cell(1.6)} ground ${bot.entity.onGround} `
+            story.push(`${at()} feet ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} ${cell(0.01)}/${cell(1.6)} ground ${bot.entity.onGround} yaw ${bot.entity.yaw?.toFixed(2)} `
                 + `water ${bot.entity.isInWater} air ${bot.oxygenLevel} hp ${bot.health?.toFixed(1)} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
         }, 1000);
         const onDig = kind => block => story.push(`${at()} ${kind} ${block?.name} with ${bot.heldItem?.name ?? 'hand'} ${block?.position}`);
-        const digEvents = ['diggingCompleted', 'diggingAborted'].map(kind => [kind, onDig(kind)]);
+        const digEvents = ['diggingStarted', 'diggingCompleted', 'diggingAborted'].map(kind => [kind, onDig(kind)]);
         let lastHealth = bot.health;
         digEvents.push(['health', () => { if (bot.health !== lastHealth) story.push(`${at()} health ${lastHealth?.toFixed(1)} -> ${bot.health?.toFixed(1)}`); lastHealth = bot.health; }]);
         for (const [kind, fn] of digEvents) bot.on(kind, fn);
         let lastPath = '';
         const onPath = r => {
-            const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} `
-                + `cells ${r.path?.slice(0, 10).map(n => `${n.x - 0.5},${n.y},${n.z - 0.5}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ')}`;
+            const cellsOf = nodes => nodes.map(n => `${Math.floor(n.x)},${n.y},${Math.floor(n.z)}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`).join(' ');
+            // Where a long route begins and where it ends: a route that leads away is told by its far end.
+            const text = `path ${r.status} cost ${r.cost?.toFixed?.(1)} steps ${r.path?.length} cells ${cellsOf(r.path?.slice(0, 10) ?? [])}`
+                + (r.path?.length > 10 ? ` ... ${cellsOf(r.path.slice(Math.max(10, r.path.length - 8)))}` : '');
+            const was = lastPath;
             if (text !== lastPath) story.push(`${at()} ${text}`);
             lastPath = text;
+            if (moveNotes++ < 3) story.push(`${at()} ${movesNote()}`);
+            // What the bot takes the first cells of a new route for, and by which rule where it hasn't seen them.
+            if (text !== was && handle.legs?.cellNote) {
+                story.push(`${at()} takes ${(r.path ?? []).slice(0, 8).map(n => `${Math.floor(n.x)},${n.y},${Math.floor(n.z)}=${handle.legs.cellNote(Math.floor(n.x), n.y, Math.floor(n.z))}`).join(' | ')}`);
+            }
+        };
+        // The steps open to the bot from the cell it is in, each with its price, and what the prices rest on: what
+        // it carries, what effects it is under, and the pathfinder's own prices.
+        let moveNotes = 0;
+        const movesNote = () => {
+            try {
+                const m = bot.pathfinder.movements, here = bot.entity.position.floored();
+                const steps = m.getNeighbors({ x: here.x, y: here.y, z: here.z, remainingBlocks: m.countScaffoldingItems() })
+                    .map(n => `${n.x},${n.y},${n.z}:${n.cost.toFixed(1)}${n.toBreak?.length ? 'd' + n.toBreak.length : ''}${n.toPlace?.length ? 'p' : ''}`);
+                const effects = Object.keys(bot.entity.effects ?? {}).join(',') || 'none';
+                return `moves from ${here.x},${here.y},${here.z}: ${steps.join(' ')}; holds ${bot.inventory.items().map(i => `${i.name}x${i.count}`).join(',')}`
+                    + `; effects ${effects}; food ${bot.food}; prices liquid ${m.liquidCost} dig ${m.digCost} place ${m.placeCost} entity ${m.entityCost}`;
+            } catch (error) { return `moves: ${error.message}`; }
         };
         const onReset = reason => story.push(`${at()} reset ${reason}`);
+        // Each block it tries to place, and what the game said when it would not go.
+        const place = bot.placeBlock;
+        bot.placeBlock = async (reference, face, ...rest) => {
+            const what = `${bot.heldItem?.name ?? 'nothing'} on ${reference?.name} ${reference?.position} face ${face}`;
+            try { const done = await place.call(bot, reference, face, ...rest); story.push(`${at()} placed ${what}`); return done; }
+            catch (error) { story.push(`${at()} place failed: ${what}: ${error?.message}`); throw error; }
+        };
         bot.on('death', onDeath); bot.on('breath', onAir); bot.on('move', onAir); bot.on('path_update', onPath); bot.on('path_reset', onReset);
         try {
             const { firstRoute, ...rest } = await walk(spot, options);
             return { ...rest, died, lowestAir, story: story.slice(0, 400) };
         } finally {
             clearInterval(sampler);
+            bot.placeBlock = place;
             for (const [kind, fn] of digEvents) bot.off(kind, fn);
             bot.off('death', onDeath); bot.off('breath', onAir); bot.off('move', onAir); bot.off('path_update', onPath); bot.off('path_reset', onReset);
         }
@@ -521,10 +612,9 @@ try {
             await cmd(`give ${NAME} stone_pickaxe`);
             await cmd(`give ${NAME} stone_shovel`);
             await cmd(`give ${NAME} cobblestone 64`);
-            await cmd(`effect clear ${NAME}`);
+            await stage.clearEffects(NAME);
             await placeAt(0, Z);
-            await cmd(`tp ${NAME} 14.5 ${G} ${Z + 0.5} -90 0`);
-            await delay(1500);
+            await stage.dropIn(bot, 14.5, G, Z + 0.5);
             assert.equal(rawName(14, G + 1, Z), 'gravel', 'its head is in the gravel');
             const trip = await walkAlive({ x: 24, y: G, z: Z });
             if (STORY || trip.died || trip.left > 2) console.log(`scene 7 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
@@ -552,8 +642,7 @@ try {
             await cmd(`give ${NAME} stone_pickaxe`);
             await cmd(`give ${NAME} cobblestone 64`);
             await placeAt(0, Z);
-            await cmd(`tp ${NAME} 14.5 ${G + 3} ${Z + 0.5} -90 0`);
-            await delay(1500);
+            await stage.dropIn(bot, 14.5, G + 3, Z + 0.5);
             assert.equal(rawName(14, G + 5, Z), 'ice', 'ice over its head');
             const trip = await walkAlive({ x: 24, y: G, z: Z });
             // Out of the water, it went down without digging into the basin's walls beside the pond, which it saw
@@ -573,8 +662,99 @@ try {
         });
     }
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    // ---- 9. Deep snow ----
+    {
+        // Snow lies in layers, and a body stands on top of them: deep snow is most of a block higher than the
+        // ground beside it. Thin snow, then deep snow right across the way, then a hill that rises a block a
+        // step with deep and thin snow on its steps by turns, and the goal on top.
+        const Z = 900;
+        const thin = stage.block('snow', { layers: 2 }), deep = stage.block('snow', { layers: 8 });
+        const hill = [];
+        for (let i = 0; i < 5; i++) {
+            hill.push(`fill ${16 + i} ${G} ${Z - 8} ${16 + i} ${G + i} ${Z + 8} stone`);
+            hill.push(`fill ${16 + i} ${G + i + 1} ${Z - 8} ${16 + i} ${G + i + 1} ${Z + 8} ${i % 2 ? thin : deep}`);
+        }
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 8 ${G} ${Z - 8} 11 ${G} ${Z + 8} ${thin}`,
+            `fill 12 ${G} ${Z - 8} 15 ${G} ${Z + 8} ${deep}`,
+            ...hill,
+            `fill 21 ${G} ${Z - 8} 26 ${G + 4} ${Z + 8} stone`,
+        ]);
+
+        await step('9: over deep snow and up a snowy hill, the bot clears the snow it can\'t step onto and never sticks', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await settled();
+            // Where the bot was each time the walk gave a step up as stuck, and the snow there and a block on.
+            const stuckAt = [];
+            const lying = (x, y, z) => { const block = bot.blockAt(new Vec3(x, y, z)); return `${block?.name}${JSON.stringify(block?.getProperties?.() ?? {})}`; };
+            const onReset = reason => {
+                if (reason !== 'stuck') return;
+                const p = bot.entity.position, x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+                // What the bot takes each of those cells for: in view, remembered, or never seen.
+                const known = (cx, cy, cz) => { const block = handle.perception.believedAt(cx, cy, cz); return !block ? 'unseen' : `${block.name} ${block.rememberedAt === undefined ? 'in view' : 'remembered'}`; };
+                stuckAt.push(`at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} in ${lying(x, y, z)} (${known(x, y, z)}), east of it ${lying(x + 1, y, z)} (${known(x + 1, y, z)}) under ${lying(x + 1, y + 1, z)} (${known(x + 1, y + 1, z)})`);
+            };
+            bot.on('path_reset', onReset);
+            const trip = await walkAlive({ x: 24, y: G + 5, z: Z }, { deadlineMs: 60000 });
+            bot.off('path_reset', onReset);
+            if (STORY || trip.resets.stuck || trip.left > 2) console.log(`scene 9 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.ok(!trip.resets.stuck, `it never stuck against the snow: ${JSON.stringify(trip.resets)} ${stuckAt.join('; ')}`);
+            assert.ok(trip.seconds < 40, `it took ${trip.seconds} s`);
+            const { story, ...rest } = trip;
+            return rest;
+        });
+    }
+
+    // ---- 10. A stone pit, with empty hands ----
+    {
+        // A shaft four blocks deep in a block of stone, the bot at the bottom of it with nothing in its hands, and
+        // the goal on the grass outside. Nothing leads out: the walls are too high to climb, there is nothing to
+        // build with, and a walk digs no stone without a pickaxe. With stuck recovery on, a walk that finds no
+        // route at all digs plain rock by hand: two blocks of wall, twice over, and it is out.
+        const Z = 1000;
+        const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
+        const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+        const inBlock = (x, y, z) => x >= 12 && x <= 16 && z >= Z - 2 && z <= Z + 2 && y >= G && y <= G + 4;
+        const inShaft = (x, y, z) => x === 14 && z === Z && y >= G + 1 && y <= G + 4;
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 12 ${G} ${Z - 2} 16 ${G + 4} ${Z + 2} stone`,
+            `fill 14 ${G + 1} ${Z} 14 ${G + 4} ${Z} air`,
+        ]);
+
+        await step('10: at the bottom of a stone pit with empty hands, the bot digs out by hand', async () => {
+            assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+            try {
+                await cmd(`clear ${NAME}`);
+                await placeAt(0, Z);
+                await stage.dropIn(bot, 14.5, G + 1, Z + 0.5);
+                assert.equal(rawName(15, G + 1, Z), 'stone', 'stone round it');
+                // A trip that fails is made again, as whoever sent the bot would: the first may end on a wall the bot
+                // had not yet turned to see.
+                const started = Date.now(), story = [];
+                let trip = null, trips = 0;
+                while (Date.now() - started < 150000 && !(trip && trip.left <= 2)) {
+                    trip = await walkAlive({ x: 24, y: G, z: Z }, { deadlineMs: 150000 - (Date.now() - started) });
+                    story.push(`--- trip ${++trips}: ${trip.text}`, ...trip.story);
+                }
+                const dug = [];
+                for (let x = 12; x <= 16; x++) for (let y = G; y <= G + 4; y++) for (let z = Z - 2; z <= Z + 2; z++) {
+                    if (inBlock(x, y, z) && !inShaft(x, y, z) && rawName(x, y, z) !== 'stone') dug.push(`${x},${y},${z}`);
+                }
+                if (STORY || trip.left > 2) console.log(`scene 10 story (G ${G}):\n  ${story.join('\n  ')}`);
+                assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short after ${trips} trips: ${trip.text}`);
+                assert.ok(dug.length >= 2 && dug.length <= 8, `it dug a few blocks of the wall and no more: ${dug}`);
+                const { story: last, ...rest } = trip;
+                return { ...rest, trips, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), dug };
+            } finally {
+                setLastResorts(null);
+            }
+        });
+    }
+
+    await step('after all of that, the bot issued no command of its own', () => {
+        stage.sentNoCommand(bot);
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
@@ -584,5 +764,5 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
 }

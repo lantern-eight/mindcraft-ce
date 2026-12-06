@@ -12,6 +12,29 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.41.0-bedrock.1.43.0] - 2026-12-06
+
+Released with `main`'s 1.41.0-bedrock.1.43.0, which it brings to `bedrock`: these are the pins that came with it.
+
+### Changed
+
+- The pinned pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `8ed3b0c`) has the fixes
+  `main`'s pathfinder pin brings for Java in that release, made again on the Bedrock branch: a route search
+  looks at its cheapest step first, a bot digs a block in its way from a ladder while holding on to it, digs out
+  a block its head is in before anything on its route, climbs out over a broken roof only where the roof is
+  ice, sinks to a step that lies under it in water and passes by the steps it has swum up past, and goes to the
+  step before a dig first, however near the dig is. Mindcraft-CE's pathfinder patch is redone for its line
+  numbers.
+- The pinned Bedrock adapter (`lantern-eight/mineflayer` `bedrock-combined`, now at `0b20d99`) ends a dig that
+  was stopped at once, and leaves the dig begun after it alone. A walk that changed its route in the middle of
+  a dig had digs that failed one after another, and a bot buried by falling gravel sometimes suffocated before
+  it was out. A dig asked for without a look no longer turns the bot to the block first. And a late answer
+  from the server that names the hotbar slot the bot has just left no longer has the bot take itself to hold
+  that slot's item: a bot that set a block down and took out its pickaxe at once could stop its walk there.
+- The pinned physics (`lantern-eight/prismarine-physics` `bedrock-combined`, now at `f94991f`) is built on the
+  commit `main` pins, with 26.3 in every list of version features, and a Bedrock bot climbs a ladder or a vine
+  by jumping, as a Bedrock player does.
+
 ## [1.37.0-bedrock.1.39.0] - 2026-12-04
 
 Released with `main`'s 1.37.0-bedrock.1.39.0, which it brings to `bedrock`: these are the pins that came with it.
@@ -66,5 +89,5 @@ above this one.
   ([Pix3lPirat3/mineflayer#17](https://github.com/Pix3lPirat3/mineflayer/pull/17)). The bot already let go of its
   keys that way since 1.9.0-bedrock.1.10.0, so nothing changes for a player.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.37.0-bedrock.1.39.0...bedrock
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...bedrock
 [1.9.0-bedrock.1.10.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.9.0-bedrock.1.10.1...v1.9.0-bedrock.1.10.2

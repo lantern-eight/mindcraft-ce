@@ -33,7 +33,7 @@ import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { seededLand, serverOnLand } from '../helpers/seeded_land.js';
 import { startCartography } from '../helpers/cartography_service.js';
 import { cartographyClient } from '../helpers/cartography_client.js';
-import { CONTENDERS, BOT_NAMES, SEED, ROUTES, deadlineFor, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk, summarize } from './routing_meter.js';
+import { CONTENDERS, BOT_NAMES, seedFor, routesFor, deadlineFor, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk, summarize } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const contender = option('contender', null);
@@ -50,13 +50,15 @@ const NIGHT = process.argv.includes('--night');
 // The routes are in the land of one game version; another version makes other land.
 if (GAME_VERSION !== '26.3') throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
 const wanted = option('routes', null)?.split(',');
-const routes = ROUTES.filter(route => (!wanted || wanted.includes(route.name)) && (!route.editions || route.editions.includes('java')));
+const routes = routesFor(wanted, 'java');
 const out = path.resolve(option('out', `server_data/routing-h2h-${contender}-${Date.now()}.json`));
 
 const NAME = BOT_NAMES[contender];
 const fair = contender === 'ours' || contender === 'together';
 const usesMap = contender === 'theirs' || contender === 'together';
 
+// One land for the run: the routes' seed. The land is made the first time a seed is played, and kept.
+const SEED = seedFor(routes);
 const worldFolder = await seededLand({ seed: SEED, report: line => console.log(JSON.stringify({ makingLand: line })) });
 const client = usesMap ? cartographyClient() : null;
 const trips = [];

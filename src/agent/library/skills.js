@@ -2,6 +2,7 @@ import * as mc from "../../utils/mcdata.js";
 import * as world from "./world.js";
 import { collectBlocks } from './mining.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
+import { walkWith, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
@@ -501,20 +502,33 @@ export async function collectBlock(bot, blockType, num=1, exclude=null) {
 // each side and half a block taller and deeper. So any cell in the 3 by 3 columns round the item will do, at
 // the item's own height or one block below it: one below covers an item at rest on the lip of the hole its ore
 // left. One block above it will not do, since the box reaches only half a block under the feet, so an item in
-// a pit beside the bot still means stepping down into the pit.
+// a pit beside the bot still means stepping down into the pit. Two blocks below it will do for an item lying on
+// a full block: the box reaches half a block over the bot's head, so an item on top of a wall two blocks high
+// is picked up from the wall's foot.
 //
 // GoalFollow keeps track of the item if it slides, and plans again once it has moved more than a block.
+const OVER_HEAD = 2.2;   // how far over the bot's feet an item may lie and be picked up: a little under the box's top
 class GoalPickUp extends pf.goals.GoalFollow {
-    constructor(item, previousApproach) {
+    constructor(item, previousApproach, inLiquid = () => false) {
         super(item, 1);
         this.previousApproach = previousApproach;
+        this.inLiquid = inLiquid;
     }
 
     isEnd(node) {
         // Once an approach stalls, try a different column around the drop.
         if (node.x === this.previousApproach?.x && node.z === this.previousApproach?.z) return false;
+        if (Math.abs(this.x - node.x) > 1 || Math.abs(this.z - node.z) > 1) return false;
         const below = this.y - node.y; // how far the bot's feet are under the item's cell
-        return Math.abs(this.x - node.x) <= 1 && Math.abs(this.z - node.z) <= 1 && (below === 0 || below === 1);
+        // An item lying on a block lower than a full one (farmland, a slab, a path) is in the cell under the
+        // feet of a bot standing beside it, and still within reach: the pickup box goes half a block below the
+        // feet.
+        const atTheFeet = below === -1 && node.y - this.entity.position.y <= 0.5;
+        const overHead = below === 2 && this.entity.position.y - node.y <= OVER_HEAD;
+        if (below !== 0 && below !== 1 && !atTheFeet && !overHead) return false;
+        // Standing in water ends the walk only for an item that is in water itself: one lying beside the water
+        // is fetched from the bank.
+        return !this.inLiquid(node) || this.inLiquid(this.entity.position.floored());
     }
 }
 
@@ -541,6 +555,9 @@ async function stepToward(bot, item, maxMs = 800) {
     }
 }
 
+// What a step taken in water adds to the cost of a pick-up walk, in steps on dry ground.
+const WADING_COST = 4;
+
 export async function pickupNearbyItems(bot, allowDig=false) {
     assertActionOwner(bot);
     /**
@@ -562,6 +579,11 @@ export async function pickupNearbyItems(bot, allowDig=false) {
     const digging = new pf.Movements(bot);
     digging.canDig = true;
     digging.allow1by1towers = false;
+    // Each step taken in water costs a pick-up walk a few steps on dry ground, so it goes round a pond to an
+    // item on the far bank, and still swims to one out in the water.
+    walking.liquidCost = WADING_COST;
+    digging.liquidCost = WADING_COST;
+    const inLiquid = cell => Boolean(bot.pathfinder.movements?.getBlock?.(cell, 0, 0, 0)?.liquid);
     let pickedUp = 0;
     const restore = () => { if (previous) bot.pathfinder.setMovements(previous); };
     const unregister = onActionCleanup(bot, restore);
@@ -580,7 +602,7 @@ export async function pickupNearbyItems(bot, allowDig=false) {
             attempts.set(nearest.id, tries + 1);
             bot.pathfinder.setMovements(tries > 0 && allowDig ? digging : walking);
             try {
-                await cancellable(bot, () => bot.pathfinder.goto(new GoalPickUp(nearest, approaches.get(nearest.id))),
+                await cancellable(bot, () => bot.pathfinder.goto(new GoalPickUp(nearest, approaches.get(nearest.id), inLiquid)),
                     3000, () => bot.pathfinder.setGoal(null));
                 await new Promise(resolve => setTimeout(resolve, 400));
                 if (bot.entities[nearest.id]) {
@@ -1176,6 +1198,7 @@ export async function searchPath(bot, movements, goal, timeoutMs) {
 // another block the tool can't harvest still stops the walk, however quickly it would break, since digging it
 // wastes it (diamond ore with a gold pickaxe breaks in about a second and drops nothing).
 const SNOW = new Set(['snow', 'snow_block', 'powder_snow']);
+const isSnow = block => SNOW.has(mc.javaNameOf(block.name)); // the list is in Java's names (edition seam)
 
 /**
  * Would goToPosition stop a walk that digs this block with the best tool the bot has: one it can't harvest, and
@@ -1183,7 +1206,7 @@ const SNOW = new Set(['snow', 'snow_block', 'powder_snow']);
  * of planning through it and being stopped at the first block, again on every try.
  */
 function walkStopsAt(bot, block) {
-    if (!block?.type || typeof block.canHarvest !== 'function' || SNOW.has(block.name)) return false;
+    if (!block?.type || typeof block.canHarvest !== 'function' || isSnow(block)) return false;
     const tool = bot.pathfinder?.bestHarvestTool?.(block) ?? null;
     return !block.canHarvest(tool ? tool.type : null);
 }
@@ -1214,7 +1237,7 @@ export async function goToGoal(bot, goal) {
     const destructiveMovements = new pf.Movements(bot);
     // Neither digs what goToPosition would stop it digging (walkStopsAt): the route goes round it instead.
     for (const movements of [nonDestructiveMovements, destructiveMovements]) {
-        movements.exclusionAreasBreak?.push(block => (walkStopsAt(bot, block) ? 100 : 0));
+        movements.exclusionAreasBreak?.push(block => (walkStopsAt(bot, block) ? wastedDigPrice(bot, block) : 0));
     }
     keepToWay(knownWay, nonDestructiveMovements, destructiveMovements);
 
@@ -1241,7 +1264,8 @@ export async function goToGoal(bot, goal) {
 
     bot.pathfinder.setMovements(final_movements);
     try {
-        await bot.pathfinder.goto(goal);
+        // Fork hook (docs/core-hooks.md, 39): the walk is made through the last resorts, which try more when it fails.
+        await walkWith(bot, goal, log, () => bot.pathfinder.goto(goal));
         clearInterval(doorCheckInterval);
         return true;
     } catch (err) {
@@ -1347,7 +1371,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         if (bot.targetDigBlock) {
             const targetBlock = bot.targetDigBlock;
             const itemId = bot.heldItem ? bot.heldItem.type : null;
-            if (!targetBlock.canHarvest(itemId) && !SNOW.has(targetBlock.name)) {
+            if (!targetBlock.canHarvest(itemId) && !isSnow(targetBlock) && wastedDigPrice(bot, targetBlock) >= 100) {
                 log(bot, `Pathfinding stopped: Cannot break ${targetBlock.name} with current tools.`);
                 bot.pathfinder.stop();
                 bot.stopDigging();

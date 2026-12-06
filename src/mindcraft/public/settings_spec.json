@@ -350,6 +350,11 @@
         "default": true,
         "description": "Farming: adds !tendField, which harvests the ripe crops of the field nearest the bot, replants them and sows the empty farmland, and !markField, which says whose a field is. Works with fair play on or off. See docs/farming.md."
     },
+    "stuck_recovery": {
+        "type": "boolean",
+        "default": true,
+        "description": "Stuck recovery: a walk that isn't getting anywhere tries the next thing instead of the same thing. It looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off. See docs/stuck-recovery.md."
+    },
     "good_neighbor": {
         "type": "object",
         "default": {

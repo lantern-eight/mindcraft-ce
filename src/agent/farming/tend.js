@@ -27,6 +27,7 @@ import { harvestPlan } from './harvest_plan.js';
 import { visitOrder } from './visit_order.js';
 import { ME, SHARED, mayTend, sameOwner } from './field_book.js';
 import { fieldBox, findField, NO_STEP, stepCost } from './field.js';
+import { climbOut, fieldWaterAt } from './water_exit.js';
 
 /** How far from the bot a field is looked for among what it perceives. */
 export const FIELD_RANGE = 32;
@@ -38,6 +39,8 @@ const BASE_MS = 60_000, PER_CELL_MS = 4000, MAX_MS = 10 * 60_000;
 const WALK_MS = 15_000, DROPS_MS = 1500, PLANT_MS = 1000;
 // How close to stand to the crop being worked: within reach, and near enough to step onto its drops.
 const WORK_DISTANCE = 2;
+// How many times one walk climbs out of the field's water and sets off again.
+const SLIPS = 2;
 // Passes over the field: later passes take in cells that came into view during the first.
 const PASSES = 3;
 
@@ -147,21 +150,34 @@ export function noJumping(bot) {
     return () => { if (bot.setControlState === guarded) bot.setControlState = press; };
 }
 
-/** Walks within `distance` of a cell's crop, on the field's own rules. True when there. */
+/**
+ * Walks within `distance` of a cell's crop, on the field's own rules. True when there.
+ *
+ * A bot in the field's water climbs out first (water_exit.js), and one that slips in on the way stops
+ * walking, climbs out and sets off again: a field walk holds jump off, and no walk leaves the water
+ * without it.
+ */
 export async function walkTo(bot, field, cell, distance = WORK_DISTANCE) {
-    if (distanceFromEye(bot, cell) <= distance + 1) return true;
-    const previous = bot.pathfinder.movements;
-    bot.pathfinder.setMovements(fieldMovements(bot, field));
-    const jumpAgain = noJumping(bot);
-    try {
-        await cancellable(bot, () => bot.pathfinder.goto(new pf.goals.GoalNear(cell.x, cell.y + 1, cell.z, distance)),
-            WALK_MS, () => bot.pathfinder.setGoal(null));
-    } catch {
-        if (stopped(bot)) return false;
-    } finally {
-        jumpAgain();
-        if (previous && !stopped(bot)) bot.pathfinder.setMovements(previous);
+    for (let slips = 0; slips <= SLIPS && !stopped(bot); slips++) {
+        if (fieldWaterAt(bot, field)) await climbOut(bot, field, () => stopped(bot));
+        if (distanceFromEye(bot, cell) <= distance + 1) return true;
+        const previous = bot.pathfinder.movements;
+        bot.pathfinder.setMovements(fieldMovements(bot, field));
+        const jumpAgain = noJumping(bot);
+        const watch = setInterval(() => { if (fieldWaterAt(bot, field)) bot.pathfinder.setGoal(null); }, 100);
+        try {
+            await cancellable(bot, () => bot.pathfinder.goto(new pf.goals.GoalNear(cell.x, cell.y + 1, cell.z, distance)),
+                WALK_MS, () => bot.pathfinder.setGoal(null));
+        } catch {
+            if (stopped(bot)) return false;
+        } finally {
+            clearInterval(watch);
+            jumpAgain();
+            if (previous && !stopped(bot)) bot.pathfinder.setMovements(previous);
+        }
+        if (!fieldWaterAt(bot, field)) break;
     }
+    if (fieldWaterAt(bot, field) && !stopped(bot)) await climbOut(bot, field, () => stopped(bot));
     return distanceFromEye(bot, cell) <= distance + 1.5;
 }
 

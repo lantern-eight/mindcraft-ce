@@ -1,0 +1,118 @@
+# Stuck Recovery
+
+Stuck recovery is what the bot does when a walk isn't getting anywhere. A walk left to itself tries the same
+thing over and over: it plans a route, fails, and plans the same route again. A player doesn't. They look
+about, go back a little and try another way, and when nothing else is left they dig, and then they say they
+are stuck. Stuck recovery makes every walk the bot's skills make do the same, one step at a time.
+
+- [Turning It On](#turning-it-on)
+- [The Two Ways a Walk Stops](#the-two-ways-a-walk-stops)
+- [The Ladder](#the-ladder)
+- [Digging Rock by Hand](#digging-rock-by-hand)
+- [What the Model Is Told](#what-the-model-is-told)
+- [Limits](#limits)
+- [Code Layout](#code-layout)
+- [Tests](#tests)
+
+## Turning It On
+
+`stuck_recovery` in `settings.js`, on by default. `false` leaves walks as Mindcraft-CE has them: a walk the
+pathfinder can't make fails, and one it can't finish keeps trying.
+
+It works with fair play on or off, and needs nothing else from this fork. With fair play on, the routes it
+opens are planned by fair legs like any other, and a place the bot backed out of is one its legs go round for
+a few minutes.
+
+## The Two Ways a Walk Stops
+
+- **Shut in.** The pathfinder finds no route at all: nothing the bot can walk, climb, swim, build or dig with
+  its tools leads anywhere. A bot with no pickaxe that has dropped into a hollow in the rock is the usual case.
+  A walk never digs a block the bot's tools can't harvest (digging it would waste it), so stone holds a bot
+  with empty hands.
+- **Stuck.** The bot has a route and can't take a step of it. The pathfinder gives a step up as stuck when
+  the bot has stood at it for a few seconds, and plans again, usually the same route. Three of those at one
+  place, within six blocks of each other, and the walk is taken for stuck.
+
+A walk that fails for any other reason (a search that ran out of time, a goal that changed, an interruption)
+fails as it always did.
+
+## The Ladder
+
+Each rung is tried once, and then the walk is made again.
+
+| | Stuck | Shut in |
+|---|---|---|
+| 1 | **Look round.** One full turn on the spot, a quarter at a time. With fair play on, the bot now knows what is beside and behind it | |
+| 2 | **Back out and go round.** The bot walks back ten blocks the way it came, and with fair play on, its legs take the spot for a dead end for three minutes: the next route goes round it where it can | |
+| 3 | **Dig rock by hand.** For the rest of this walk, a route may dig plain rock without a pickaxe | **Dig rock by hand** |
+| 4 | **Say so.** The walk ends, with a message that says where the bot is stuck, what it tried, and what would help | **Say so** |
+
+The bot remembers the place it stuck at and the rungs it took there for five minutes. A later walk that
+sticks within six blocks of that place carries on up the ladder instead of starting over. Where every rung
+is taken, it digs by hand, as the walk before it was doing. Where a walk that was digging got nowhere, it
+ends at once. Somewhere else, or later, or after a walk that arrived, the ladder starts at the bottom.
+
+The way back is the bot's own trail: the spots it stood on in the last few hundred blocks of walking, kept
+while it walks.
+
+## Digging Rock by Hand
+
+Plain rock is worth nothing, and a few blocks of it by hand is a minute's work, so a player shut in by stone
+punches out. The bot does that, and only that:
+
+- **Only as a last resort**, for the one walk the ladder allows it on. Every other walk digs only what the
+  bot's tools can harvest.
+- **Only the rock the land is made of:** stone, deepslate, granite, diorite, andesite, tuff, calcite,
+  dripstone, sandstone, red sandstone, terracotta, netherrack, basalt, smooth basalt, blackstone and end
+  stone. Never ore, which would be wasted, and never cobblestone, bricks or anything else more likely to be
+  part of something built.
+- **As little as it can.** Each block dug by hand costs a route its digging time and twenty blocks of walking
+  more, so the way out digs the fewest blocks and walks wherever it can walk.
+
+The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool.
+
+## What the Model Is Told
+
+The walk's own messages, in the action's output:
+
+- `Stuck: backed out to try another way.`
+- `No way out of here on foot: digging rock by hand where nothing else leads out.` or `Still stuck: digging
+  rock by hand where nothing else gets on.`
+- When no rung is left, the walk fails with one of:
+  - `shut in at x, y, z: nothing leads out, and digging rock by hand found no way either. A pickaxe or blocks
+    to build with would get out`
+  - `stuck at x, y, z: looked round, backed out and tried another way, and dug by hand where that was
+    possible. It needs a pickaxe, blocks to build with, or another place to go`
+
+## Limits
+
+- Digging out by hand is slow: stone takes seven and a half seconds a block, deepslate twice that. A bot a
+  long way under the ground digs for a long time.
+- The route out is the pathfinder's: it digs toward the goal, not toward the nearest daylight.
+- With fair play off, nothing makes the next route go round the place the bot backed out of, so backing out
+  helps only when the world has changed meanwhile.
+- A walk that isn't stuck by the pathfinder's own measure, but wanders without getting nearer, is not this
+  module's business: fair legs take a place the bot goes round and round in for a dead end
+  ([fair-play.md](fair-play.md)).
+- Only walks made through `goToGoal` in `skills.js` climb the ladder. Code that drives the pathfinder itself
+  (following a player, travel along a remembered trail) does not.
+
+## Code Layout
+
+| File | What it holds |
+|---|---|
+| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts |
+| `src/agent/recovery/ladder.js` | The ladder: watches a walk, tells stuck from shut in, takes the next rung, remembers the place |
+| `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk |
+| `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
+
+The hooks in `skills.js` and `agent.js` are in [core-hooks.md](core-hooks.md), number 39.
+
+## Tests
+
+- `tests/recovery_ladder.test.js`: the order of the rungs, the place remembered, what is left alone.
+- `tests/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
+  out and one that doesn't.
+- Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,
+  cobblestone left standing, and stuck against deep snow up to "says it is stuck") and
+  `tests/live/legs_scenarios.js`, scene 10 (a stone pit with empty hands, fair play on).

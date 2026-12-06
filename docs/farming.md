@@ -71,7 +71,14 @@ It needs neither fair play nor world memory:
 **Walking on a field.** Walking on farmland never harms it; a jump or a fall onto it can trample it back
 to dirt. So among the crops the bot never jumps, never steps down onto farmland, and never steps into the
 field's water (climbing out of it lands on farmland). It doesn't dig or place blocks there either. A crop it
-can only reach by jumping is left, and said so.
+can only reach by jumping is left, and said so. A bot that slips into the field's water all the same, off the
+edge it walks along, climbs out with care (`water_exit.js`): the game kicks a swimmer upward for every tick
+spent pressed against a rim, and two or three kicks end in a fall of more than half a block onto the farmland,
+which tramples it. So the bot sinks to the bottom, presses against the rim, swims up to just under where the
+kick can come and creeps up from there (a swimmer rising fast is past that height before the kick comes), lets
+go at the one kick, and steps onto the farmland from a quarter of a block over it. On Bedrock the game lifts
+the swimmer itself, half a block over the rim however the keys are held, and a fall of that height tramples
+now and then (two falls in forty, measured): the climb can cost the one cell it lands on.
 
 **When to stop.** Every break destroys a plant, so when two breaks in a row bring nothing into the bag
 (drops lost in water, through a gap), the round stops and says why instead of cutting the rest. A round also
@@ -213,8 +220,11 @@ asks**; on its own idea it does neither, and says so if the model tries.
 - **`!compost(item, count)`** puts up to `count` of the item the player named into the composter nearest
   the bot, within 16 blocks, looking round for one first when none is in view. Each click takes one item
   whether or not the level rises. When the composter is full it waits the second it takes to ripen, and
-  clicks it once more for the bone meal, which it picks up. It composts nothing the player didn't name, and
-  says how full the composter is at the end:
+  clicks it once more for the bone meal, which it picks up. A composter is hollow, and fetching the bone meal
+  that pops out over it can leave the bot standing inside, where no walk leads out: it jumps back out, as a
+  player does, hopping again if a hop gets it nowhere, and it is on the ground beside the composter, not on
+  its rim, when the composting is done. It composts nothing the player didn't name, and says how full the
+  composter is at the end:
 
 > Put 64 wheat_seeds in the composter at -2, 70, 0 and took 2 bone_meal out. It is at level 3 of 7 now;
 > each wheat_seeds has a 30% chance to raise it. You have 2 bone_meal.

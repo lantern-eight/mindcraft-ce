@@ -31,6 +31,12 @@
 // will have carried the feet clear by the time the click goes out, worked out from how fast the bot is rising,
 // and the bot looks at the point it will click while it waits, so that the look before the click is already done.
 //
+// A bot standing beside the cell can reach into it too: off the middle of its own cell, in a stream that pushes
+// it, say, its side is a little way into the cell the block goes in, and the server refuses that as well. No
+// jump clears it. A player shuffles back, and so does the placing: it walks the bot toward the middle of its own
+// cell, with whichever key takes it most nearly that way as it faces, until its body is out of the cell, and
+// goes ahead then.
+//
 // On Java the click goes out the moment the look is done, but mineflayer's look first turns to the very middle
 // of the face clicked, and fair play turns the head no faster than a player can (turn_speed.js). Looking
 // straight down, as a bot building a pillar does, the middle of the face below is often round the other way in
@@ -54,6 +60,9 @@ const CLICK_LAG_TICKS = 0;
 const GRAVITY = 0.08, DRAG = 0.98;
 // The longest a placing waits for the bot to clear the cell: the rest of one jump and the whole of the next.
 const MAX_WAIT_MS = 1500;
+// How far clear of the cell's side a body standing beside it must be, and the longest a placing waits for the
+// bot to step back that far.
+const SIDE_CLEARANCE = 0.05, STEP_BACK_MS = 1000;
 // A player's body, as the game measures it: 0.6 blocks across, 1.8 tall.
 const HALF_WIDTH = 0.3, HEIGHT = 1.8;
 // How far a player reaches to place a block, as mineflayer's ray from the eye measures it.
@@ -70,6 +79,22 @@ export function bodyInCell(feet, cell) {
 export function bodyOverCell(feet, cell) {
     return feet.x + HALF_WIDTH > cell.x && feet.x - HALF_WIDTH < cell.x + 1
         && feet.z + HALF_WIDTH > cell.z && feet.z - HALF_WIDTH < cell.z + 1;
+}
+
+/** Is the bot, standing at `feet` in another column, close enough to this cell for its side to be in it? */
+export function reachesIn(feet, cell) {
+    if (Math.floor(feet.x) === cell.x && Math.floor(feet.z) === cell.z) return false;
+    const half = HALF_WIDTH + SIDE_CLEARANCE;
+    return feet.x + half > cell.x && feet.x - half < cell.x + 1 && feet.z + half > cell.z && feet.z - half < cell.z + 1
+        && feet.y + HEIGHT > cell.y && feet.y < cell.y + 1;
+}
+
+/** The movement key that takes a bot facing `yaw` most nearly along (dx, dz). */
+export function keyToward(yaw, dx, dz) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const ways = { forward: [-sin, -cos], back: [sin, cos], left: [-cos, sin], right: [cos, -sin] };
+    const along = key => ways[key][0] * dx + ways[key][1] * dz;
+    return Object.keys(ways).reduce((best, key) => (along(key) > along(best) ? key : best));
 }
 
 /** Where feet at height `y`, rising `vy` a tick, are `ticks` game ticks on, in the air. */
@@ -116,9 +141,29 @@ export function placeClear(bot, { clickLagTicks = CLICK_LAG_TICKS, clickAtCrossh
     const place = bot.placeBlock?.bind(bot);
     if (!place) return;
     const tick = () => new Promise(resolve => bot.once('physicsTick', resolve));
+    // Walks a bot standing beside the cell back toward the middle of its own, until its body is out of the cell.
+    const stepBack = async (entity, cell) => {
+        const until = Date.now() + STEP_BACK_MS, held = bot.heldItem?.type ?? null;
+        let key = null;
+        try {
+            while (Date.now() < until && bot.entity === entity && entity.onGround && reachesIn(entity.position, cell)) {
+                const p = entity.position;
+                const next = keyToward(entity.yaw ?? 0, Math.floor(p.x) + 0.5 - p.x, Math.floor(p.z) + 0.5 - p.z);
+                if (next !== key) {
+                    if (key) bot.setControlState(key, false);
+                    bot.setControlState(key = next, true);
+                }
+                await tick();
+            }
+        } finally {
+            if (key) bot.setControlState(key, false);
+        }
+        if ((bot.heldItem?.type ?? null) !== held) throw new Error('The block to place is no longer in hand');
+    };
     bot.placeBlock = async function (referenceBlock, faceVector, ...rest) {
         const entity = bot.entity;
         const cell = referenceBlock?.position && faceVector ? referenceBlock.position.plus(new Vec3(faceVector.x, faceVector.y, faceVector.z)) : null;
+        if (cell && entity?.position && entity.onGround && typeof bot.setControlState === 'function' && reachesIn(entity.position, cell)) await stepBack(entity, cell);
         // A pillar's block, on top of the one under the feet, clicked where the crosshair is (above).
         const atCrosshair = faceVector?.y === 1 && clickAtCrosshair && typeof bot._placeBlockWithOptions === 'function';
         const inCell = cell && entity?.position && (!entity.onGround || faceVector.y === 1) && bodyInCell(entity.position, cell);
