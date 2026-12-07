@@ -31,7 +31,7 @@ import { installToolCare } from './toolcare/install.js';
 import { installTrips } from './trips/install.js';
 import { installWorldMemory } from './memory/install.js';
 import { pushPositionIfMoved } from './topography/service.js';
-import { Feed } from './topography/feed.js';
+import { feedFor } from './memory/map_feed.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -90,8 +90,9 @@ export class Agent {
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
-        // The feed owns the chunk events and the seen ledger (see topography/feed.js).
-        this.feed = new Feed(this);
+        // The feed owns the chunk events and the seen ledger (see topography/feed.js). Under fair play it is
+        // fed from world memory instead (memory/map_feed.js).
+        this.feed = feedFor(this);
         this.seen = this.feed.seen;
         try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
         

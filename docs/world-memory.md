@@ -13,6 +13,7 @@ walk back to "the base" by the way it came, and say "two chests are gone" when i
 - [Finding the Way](#finding-the-way)
 - [Noticing Changes](#noticing-changes)
 - [Is It Fair?](#is-it-fair)
+- [The Map](#the-map)
 - [Speed and Size](#speed-and-size)
 - [Known Limits](#known-limits)
 - [For Developers](#for-developers)
@@ -259,6 +260,24 @@ World memory holds only what a player in the bot's place could know:
 It does remember perfectly, which a person doesn't. A player has coordinates on the debug screen and can
 write things down; the bot's notes are just more thorough.
 
+## The Map
+
+Mindcraft-CE can use [Cartography](https://github.com/milkucha/cartography-service), a map service that runs
+beside the bot (`cartography_enabled`, off by default). The bot sends it the land, and it answers with a terrain
+block in the prompt and map commands (`!overview`, `!topography`, `!shoreline` and others). Mindcraft-CE's own
+feed sends every chunk the server sends the bot, underground and behind walls too.
+
+Under fair play the map is fed from world memory instead: what the bot has seen, and nothing else. A column goes
+to the map when the bot first remembers something in it, and again whenever what it remembers there changes; on
+a spawn or in a new dimension, memory round the bot is sent afresh. Cells the bot never saw go as air, so the map
+takes a column's ground to be the highest block seen in it, and knows nothing of a column the bot saw nothing of.
+The map's list of the chunks it may answer for holds the columns sent, while they are loaded round the bot. With
+fair play on and world memory off, nothing is sent at all. With fair play off, the map gets Mindcraft-CE's feed,
+as it would without this fork.
+
+The map's own `!recall` (what the ground was like at a spot) shares its name with memory's. With world memory
+on, memory's keeps the name, and a spot asked of it as `"x z"` is passed on to the map's whenever the map is on.
+
 ## Speed and Size
 
 World memory is built so it never slows the game.
@@ -333,6 +352,7 @@ All of it lives in `src/agent/memory/`:
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
+| `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `scope.js` | Which world and dimension the bot is in: memory, the chest book, the field book and smelting's jobs are kept one per scope |
 | `files.js` | Folders per world, atomic writes, damaged files set aside |
 
