@@ -410,7 +410,7 @@ const toolsHeld = bot => bot.inventory?.items?.().filter(isTool)
 // at, the crumbs nearest the target, and whether the trail joins them. A back trip that doesn't follow the
 // way it came shows why here. Each crumb is [id, x, y, z, links], a link [to, seconds, blocked, ledge].
 function trailAt(agent, here, target) {
-    const trail = agent.fairPlay?.memory?.trail;
+    const trail = agent.worldMemory?.memory?.trail;
     if (!trail?.size) return null;
     const crumbs = [];
     for (let id = 0, seen = 0; seen < trail.size && id < trail.size * 4 + 1000; id++) {
@@ -441,7 +441,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         trailAtStart = trailAt(agent, { x: p.x, y: p.y, z: p.z }, { x: to[0], y: to[1], z: to[2] });
     } catch (error) { trailAtStart = { error: error.message }; }
     // What the navigator made of each goal: followed the trail, how far, or why not. The first few are kept.
-    const navigator = agent.fairPlay?.navigator;
+    const navigator = agent.worldMemory?.navigator;
     const follow = navigator?.follow;
     const follows = [];
     let followsIdle = 0;

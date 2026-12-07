@@ -144,7 +144,8 @@ const settings = {
     },
     // World memory: the bot remembers every block it has seen, chests and what was in them, places, the
     // ways it has walked, and notices when a place has changed. Trips to places it has been follow the way
-    // it walked. Needs fair_play on; false turns it off. See docs/world-memory.md.
+    // it walked. Works with fair play on or off: it records only what was in view either way. false turns it
+    // off. See docs/world-memory.md.
     "world_memory": true,
     // Chest sorting: adds !sortChests, which tidies the chests and barrels around the bot (part stacks
     // merged, each kind of item together, related kinds in the same chest). Works with fair play on or

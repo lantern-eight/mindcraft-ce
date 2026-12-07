@@ -11,12 +11,12 @@ import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
 import { initModes } from '../src/agent/modes.js';
 import { getCommand } from '../src/agent/commands/index.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
+import { setWorldQueries, worldQueries } from '../src/agent/library/world_queries.js';
 import { installFairPlay } from '../src/agent/fairplay/install.js';
 import { MemoryBank } from '../src/agent/memory_bank.js';
 import { openMemory } from '../src/agent/memory/store.js';
 import { scopeDir } from '../src/agent/memory/files.js';
-import { placeBank } from '../src/agent/memory/install.js';
+import { installWorldMemory, placeBank } from '../src/agent/memory/install.js';
 import { namePlace, placesText, recallCommand, recallText, withNotes } from '../src/agent/memory/commands.js';
 
 const SCOPE = 'local:55916/w1/overworld';
@@ -181,6 +181,54 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
     }
 });
 
+test('with fair play off, world_memory still records only what was in view, and brings nothing else of fair play', async () => {
+    const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
+    w.fill('stone', [-16, 0, -16], [16, 0, 16]);
+    w.set('chest', 3, 1, 3);
+    w.set('chest', -3, 1, -3);                       // behind the bot: memory sees all round
+    w.fill('stone', [5, 1, -3], [5, 3, 3]);
+    w.set('sand', 8, 1, 0);                          // behind the wall
+    const bot = stubBot(w);
+    bot._client = new EventEmitter();
+    bot.game = { gameMode: 'creative', dimension: 'overworld', minY: -64, height: 384 };
+    bot.worldIdentity = 'w2';
+    const said = [];
+    bot.chat = message => said.push(message);
+    bot.entity.onGround = true;
+    const agent = {
+        name: 'Plain', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+        prompter: { profile: {}, getInitModes: () => ({}) },
+        actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+    };
+    initModes(agent);
+    const memoryDir = mkdtempSync(path.join(tmpdir(), 'plain-memory-'));
+    const config = { fair_play: 'off', world_memory: true, host: 'localhost', port: 1 };
+    assert.equal(installFairPlay(agent, { config, memoryDir }), null, 'fair play is off');
+    const handle = installWorldMemory(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
+    try {
+        assert.equal(agent.worldMemory, handle);
+        assert.equal(installWorldMemory(agent, { config, memoryDir }), handle, 'opened once');
+        assert.equal(handle.policy.fov_degrees, 360, 'all round the bot');
+        assert.equal(handle.policy.sight, 'rays', 'but never through a wall');
+        handle.recorder.tick({ budgetMs: Infinity });
+        assert.equal(handle.memory.cells.read(3, 1, 3), 'chest');
+        assert.equal(handle.memory.cells.read(-3, 1, -3), 'chest');
+        assert.equal(handle.memory.cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
+        assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
+
+        // Nothing else of fair play: world.js answers as the stock bot does, slash commands go out, and a
+        // creative bot is not stopped.
+        assert.equal(agent.fairPlay, undefined);
+        assert.equal(worldQueries().blockAt(bot, new Vec3(8, 1, 0))?.name, 'sand', 'world.js still sees the sand');
+        bot.chat('/time set day');
+        assert.deepEqual(said, ['/time set day']);
+        assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
+    } finally {
+        bot.emit('end');
+        setWorldQueries(null);
+    }
+});
+
 test('memory\'s !recall takes the name from the map\'s, stays shown with the map off, and passes the map a spot', async () => {
     const { blacklistCommands, getCommand, isCommandHidden, registerCommand } = await import('../src/agent/commands/index.js');
     const { topographyList } = await import('../src/agent/commands/topography.js');
@@ -191,7 +239,7 @@ test('memory\'s !recall takes the name from the map\'s, stays shown with the map
     const perform = map.perform;
     map.perform = (agent, x, z) => `the map at ${x}, ${z}`;
     try {
-        const agent = name => ({ prompter: { profile: { cartography_enabled: name === 'on' } }, fairPlay: { memory: null }, bot: { entity: { position: { x: 0, y: 64, z: 0 } } } });
+        const agent = name => ({ prompter: { profile: { cartography_enabled: name === 'on' } }, worldMemory: { memory: null }, bot: { entity: { position: { x: 0, y: 64, z: 0 } } } });
         assert.equal(isCommandHidden(agent('off'), '!recall'), false, 'the map being off does not hide memory\'s command');
         assert.equal(isCommandHidden(agent('off'), '!overview'), true, 'it still hides the map\'s own');
         assert.equal(recallCommand.perform(agent('on'), '120 -40'), 'the map at 120, -40');

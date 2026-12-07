@@ -57,6 +57,7 @@ file.
 | 42 | `src/agent/library/skills.js` (`goToGoal`; plus the new `src/agent/library/trip_way.js`) | One import and one line after `keepToWay`: `shapeForTrip(bot, nonDestructiveMovements, destructiveMovements)` | A trip the model sends with `!goToXZ` or `!goToXYZ` says how it may get there (on foot only, digging, building, or any), and every walk of the trip plans that way. With no way set, the movements are left as they are, so stock travel is unchanged |
 | 43 | `src/agent/agent.js` | One import and one call: `installTrips(this)` right after `installToolCare(this)` | Adds the trip commands when `trips` is on. It is its own call because it works with fair play off |
 | 44 | `src/agent/commands/index.js` (`isCommandHidden`, `commandUnavailableMessage`) | A map command is told by the command itself, one of `topographyList`, rather than by its name alone, through a new `isMapCommand` | World memory's `!recall` takes over the map's command of the same name. Asked by name, it would be hidden whenever the map is off, and the map's notes would be given in place of its answers |
+| 45 | `src/agent/agent.js` | One import and one call: `installWorldMemory(this)` right after `installFairPlay(this)` | World memory runs with fair play off too. With fair play on, fair play opens it first so the two share one perception, and this call finds it open |
 
 ## Replaced Pieces
 

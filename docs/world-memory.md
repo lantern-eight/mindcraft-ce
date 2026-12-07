@@ -25,8 +25,11 @@ World memory is **on by default**. To turn it off, in `settings.js`:
 "world_memory": false,
 ```
 
-It needs `fair_play` to be on (`"strict"` or `"custom"`), because it sees through fair play's eyes. With
-fair play off it does nothing, whatever this setting says. With `world_memory` off, nothing here runs:
+It works with `fair_play` on or off. Either way it records only what was in view: it sees through fair
+play's eyes, perception, which never sees through a wall. With fair play on, memory sees as fair play does (its
+field of view and rules of sight). With fair play off, it sees all round the bot, as nothing then turns the bot
+to look, and only memory's eyes are on: the bot's searches, reach and commands are the stock bot's, and what it
+remembers adds to them. With `world_memory` off, nothing here runs:
 the bot knows only what it touches and sees now, has no `!recall`, and every walk is planned afresh.
 
 Memory is kept per world and dimension, under `bots/<name>/memory/`. The Nether never mixes with the
@@ -301,7 +304,6 @@ load only when something asks about that part of the world.
   across a valley, travel is planned as before unless the trail happens to lead much closer.
 - **Only a block seen going up marks a way blocked before setting off.** One that was there before the
   bot first saw the spot, or that it never saw, is found when a hop fails, as before.
-- **It needs fair play on.** Recording with fair play off is planned.
 - **Only names are kept for ordinary blocks,** not which way a stair faces or how grown one plant is.
   Things (chests, doors, beds) keep their full state.
 - **Ridden travel is not on the trail:** boats, minecarts, elytra and portals. On foot, ladders and
@@ -330,7 +332,8 @@ All of it lives in `src/agent/memory/`:
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
-| `install.js` | Starts it for one agent, and stands in for the saved-places bank |
+| `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
+| `scope.js` | Which world and dimension the bot is in: memory, the chest book, the field book and smelting's jobs are kept one per scope |
 | `files.js` | Folders per world, atomic writes, damaged files set aside |
 
 **The store never touches the game.** The five layers are plain data handed names, positions and a clock,

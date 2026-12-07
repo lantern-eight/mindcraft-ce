@@ -202,7 +202,7 @@ const DIMENSION_LABELS = { overworld: 'the Overworld', the_nether: 'the Nether',
  * @param {object} options
  * @param {object|null} options.memory - the open memory; null when world memory is off
  * @param {object} options.here - the bot's position
- * @param {string} options.scope - the open memory's scope, ending in its dimension (fairplay/install.js `scopeOf`)
+ * @param {string} options.scope - the open memory's scope, ending in its dimension (memory/scope.js `scopeOf`)
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {string} options.player - who shared it
  * @param {{name: string, spot: object, dimension: string|null, format: string}} options.waypoint
@@ -294,7 +294,7 @@ export function withNotes(result, memory) {
     return { ...result, text: add(result.text), message: add(result.message) };
 }
 
-const memoryOf = agent => agent.fairPlay?.memory ?? null;
+const memoryOf = agent => agent.worldMemory?.memory ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 
 // The map's own !recall (Cartography) tells what the ground was like at a spot given by x and z. This command
@@ -333,7 +333,7 @@ export const rememberToldPlaceCommand = {
         'where': { type: 'string', description: 'The position the player gave, e.g. "300 64 -120" or "300 -120".' },
     },
     perform: (agent, name, where) => (memoryOf(agent)
-        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, agent.fairPlay?.asker?.() ?? {}) : OFF),
+        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, agent.worldMemory?.asker?.() ?? {}) : OFF),
 };
 
 export const forgetPlaceCommand = {

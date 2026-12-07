@@ -27,6 +27,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- **World memory works with fair play off.** `world_memory` turns it on by itself: the bot remembers what it has
+  seen, recalls it, and follows the ways it walked, whatever `fair_play` says. It still records only what was in
+  view, never through a wall: with fair play off it looks all round the bot, and nothing else of fair play comes
+  with it (searches, reach and slash commands stay the stock bot's). With fair play on, nothing changes.
 - With prompt caching on, the map's terrain block goes after the conversation with the stats and inventory,
   since it is read round the bot each turn. In the system prompt it kept the whole conversation out of the
   cache whenever the map was on.

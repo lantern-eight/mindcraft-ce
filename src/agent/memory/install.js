@@ -1,18 +1,32 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns world memory on for one agent, in one world.
+// Turns world memory on for one agent, behind its own setting (`world_memory`), with fair play on or off.
 //
-// World memory is its own feature behind its own setting (`world_memory`). It needs eyes to know what
-// is in view, and those are perception's, so for now it is started from the fair-play installer, which
-// already makes a perception service at every spawn. Each server, world and dimension gets its own
-// memory: a spawn in a new dimension closes one and opens another.
+// Memory records only what was in view. Those are perception's eyes (fairplay/perception.js): it says what the
+// bot saw, and only that is stored, so memory is never x-ray. Memory uses the eyes and nothing else of fair play:
+// no reach limit, chat guard, operator check or fair answers to world.js come with it. With fair play on, the
+// fair-play installer opens memory itself and the two share one perception, under fair play's rules of sight.
+// With fair play off, memory makes a perception of its own just to record, under strict sight all round the bot
+// (nothing behind a wall, in every direction), and world.js keeps answering as the stock bot does.
+//
+// Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
+import settings from '../settings.js';
+import { resolvePolicy } from '../fairplay/policy.js';
 import { fairLegsOf } from '../fairplay/fair_legs.js';
 import { createPerception } from '../fairplay/perception.js';
 import { protectorOf } from '../neighbor/enforce.js';
 import { setTravelGuide } from '../library/travel_guide.js';
 import { placeCostAt } from '../library/place_costs.js';
+import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
+import * as skills from '../library/skills.js';
+import pf from 'mineflayer-pathfinder';
+import { requestWatcher } from '../storage/asker.js';
+import { waypointListener } from './waypoints.js';
+import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
+import { adoptFormerScope } from './files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
 import { createRecorder } from './recorder.js';
+import { isFormerScope, scopeOf } from './scope.js';
 import { openMemory } from './store.js';
 
 // What a spot in a place the bot's legs turned back from costs a remembered way: enough that no way is followed
@@ -55,12 +69,12 @@ async function guide(bot, goal, log) {
 }
 
 /**
- * Opens the memory for a scope, and starts the recorder that fills it and the perception that answers
+ * Opens the memory for a scope, and makes the recorder that fills it and the perception that answers
  * from it.
  * @param {object} options
  * @param {object} options.bot - the mineflayer bot, spawned
- * @param {object} options.policy - the fair-play policy perception works under
- * @param {string} options.scope - which world and dimension, from `scopeOf` in fairplay/install.js
+ * @param {object} options.policy - the rules of sight perception works under (fairplay/policy.js)
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {object} [options.perceptionOptions] - passed on to createPerception
  * @returns {{memory: object, recorder: object, perception: object, navigator: object|null}}
@@ -92,6 +106,171 @@ export function attachWorldMemory({ bot, policy, scope, baseDir, perceptionOptio
     } else navigators.delete(bot);
     return { memory, recorder, perception, navigator };
 }
+
+/**
+ * The rules of sight memory records under: fair play's own when it is on, so that memory and fair play see
+ * alike. With it off, strict sight all round the bot: only what a line from its eyes reaches, in every
+ * direction, as nothing else of fair play turns the bot to look.
+ * @param {object} config - the settings, with the profile's over them
+ */
+export function memoryPolicy(config) {
+    const policy = resolvePolicy(config);
+    if (policy.mode !== 'off') return policy;
+    return resolvePolicy({ ...config, fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
+}
+
+/**
+ * Turns world memory on for an agent, once: opens it at every spawn into a new world or dimension, records what
+ * the bot sees, saves it, and adds the commands that ask it. The fair-play installer calls this itself when fair
+ * play is on, so that the two share one perception; agent.js calls it after that, which then finds it already on.
+ * @param {object} agent - the CE Agent, after initModes
+ * @param {object} [options]
+ * @param {object} [options.config] - the settings
+ * @param {object} [options.policy] - the rules of sight to record under; `memoryPolicy(config)` when not given
+ * @param {string} [options.memoryDir] - where each world's memory is kept
+ * @param {boolean} [options.wrapActions] - add change notes to action results here. Fair play adds them itself,
+ *   with its own sentence for an empty-handed search, so that the two come in one order
+ * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
+ */
+export function installWorldMemory(agent, { config = settings, policy = null, memoryDir = null, perceptionOptions = {},
+    wrapActions = true, saveEveryMs = 60_000 } = {}) {
+    if (agent.worldMemory) return agent.worldMemory;
+    // The shipped settings turn world memory on. A config that leaves the key out gets none.
+    if (config.world_memory !== true) return null;
+    const bot = agent.bot;
+    const rules = policy ?? memoryPolicy({ ...config, ...(agent.prompter?.profile ?? {}) });
+    const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
+    const perceptionListeners = new Set();
+    const handle = {
+        memory: null, recorder: null, perception: null, navigator: null, scope: null, policy: rules,
+        waypoints: null, asker: () => ({}),
+        /** The action result with any change the bot noticed along the way added, once each. */
+        withNotes: result => withNotes(result, handle.memory),
+        /**
+         * Calls `listener(perception)` with each new perception memory opens (one per world and dimension),
+         * and with the one open now. Fair play hangs its own wiring on it.
+         * @returns {() => void} stops listening
+         */
+        onPerception(listener) {
+            perceptionListeners.add(listener);
+            if (handle.perception) listener(handle.perception);
+            return () => perceptionListeners.delete(listener);
+        },
+        /** Saves what the bot remembers. The timer's saves get a few milliseconds and carry on next time. */
+        save({ budgetMs = 8 } = {}) {
+            try {
+                handle.memory?.save({ budgetMs });
+            } catch (error) { console.warn('[world memory] Could not save what the bot remembers:', error.message); }
+        },
+    };
+
+    // Each spawn may be a new dimension (or a new world identity), and each scope has its own memory.
+    const onSpawn = () => {
+        const scope = scopeOf(bot, config);
+        if (handle.scope === scope && handle.perception) return;
+        handle.save({ budgetMs: Infinity });
+        handle.recorder?.stop();
+        handle.perception?.stop();
+        handle.scope = scope;
+        // Memory kept under this world's old name (scopes once included the address) is brought along.
+        adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
+        Object.assign(handle, attachWorldMemory({ bot, policy: rules, scope, baseDir: worldDir, perceptionOptions }));
+        handle.recorder.start();
+        handle.perception.start();
+        for (const listener of perceptionListeners) listener(handle.perception);
+    };
+    bot.on('spawn', onSpawn);
+    if (bot.entity?.position && bot.registry) onSpawn(); // already spawned (tests, late install)
+
+    const saveTimer = setInterval(() => handle.save(), saveEveryMs);
+    saveTimer.unref?.();
+    bot.on('end', () => {
+        clearInterval(saveTimer);
+        handle.recorder?.stop();
+        handle.perception?.stop();
+        handle.save({ budgetMs: Infinity });
+    });
+
+    if (wrapActions && agent.actions?.runAction) {
+        const runAction = agent.actions.runAction.bind(agent.actions);
+        agent.actions.runAction = async (label, fn, options) => handle.withNotes(await runAction(label, fn, options));
+    }
+
+    // The model's ways to ask what the bot remembers. The map's !recall gives way to memory's, which passes it
+    // the questions put as a spot.
+    if (getCommand('!recall') && getCommand('!recall') !== recallCommand) blacklistCommands(['!recall']);
+    registerCommand(recallCommand);
+    registerCommand(placesCommand);
+    registerCommand(namePlaceCommand);
+    // Places a player told the bot of. Who is behind each request is kept, so only a player can tell (the model
+    // acting on its own idea can't make one up) and the place records who said so.
+    const watcher = requestWatcher(agent);
+    handle.asker = () => watcher.behind();
+    registerCommand(rememberToldPlaceCommand);
+    registerCommand(forgetPlaceCommand);
+    registerCommand(goToPlaceCommandSpec, { action: true });
+    // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
+    // line of chat, and noted for the model, with no model call to read it.
+    handle.waypoints = waypointListener(agent, (player, waypoint) => {
+        const reply = tellWaypoint({ memory: handle.memory, here: agent.bot?.entity?.position, scope: handle.scope,
+            baseDir: worldDir, player, waypoint });
+        if (!reply) return false;
+        try { agent.openChat?.(reply); } catch { /* chat may not be ready yet */ }
+        return true;
+    });
+    // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places.
+    if (agent.memory_bank) agent.memory_bank = placeBank(() => handle.memory, agent.memory_bank);
+
+    agent.worldMemory = handle;
+    console.log('[world memory] On.');
+    return handle;
+}
+
+/**
+ * Walks to a place's spot. A told place may have no height: then anywhere at that x and z will do, and
+ * the pathfinder finds the ground. Ordinary travel plans the way, through the trail where it leads there.
+ */
+async function walkToSpot(bot, spot) {
+    if (spot.y !== null) return skills.goToPosition(bot, spot.x, spot.y, spot.z, 2);
+    try {
+        await skills.goToGoal(bot, new pf.goals.GoalNearXZ(spot.x, spot.z, 2));
+    } catch (error) {
+        skills.log(bot, `Pathfinding stopped: ${error.message}.`);
+        return false;
+    }
+    const p = bot.entity.position;
+    return Math.hypot(p.x - spot.x, p.z - spot.z) <= 3;
+}
+
+/** Runs a command's work as one of the bot's actions, as the built-in action commands do. */
+export function asAction(label, fn) {
+    const run = async (agent, args, structured) => {
+        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
+        if (structured) return result;
+        if (result.interrupted && !result.timedout) return;
+        return result.message;
+    };
+    const perform = (agent, ...args) => run(agent, args, false);
+    perform.structured = (agent, ...args) => run(agent, args, true);
+    return perform;
+}
+
+// !goToPlace: an action, as walking is. After arriving at a told spot it lets the look-around the arrival
+// started finish, so the place is checked against what the bot saw there.
+const goToPlaceCommandSpec = {
+    name: '!goToPlace',
+    description: 'Go to a place you know by name: one you found, named, or were told of (see !places). A told place is confirmed once you see it.',
+    params: { 'name': { type: 'string', description: 'The name of the place.' } },
+    perform: asAction('goToPlace', async (agent, name) => skills.log(agent.bot, await goToPlace(agent, name, {
+        goTo: walkToSpot,
+        settle: async () => {
+            // The look-around starts on the recorder's next slice after the bot stops; give it that, then let it finish.
+            await new Promise(r => setTimeout(r, 400));
+            const recorder = agent.worldMemory?.recorder;
+            for (let waited = 0; recorder?.busy && waited < 5000 && !agent.bot.interrupt_code; waited += 100) await new Promise(r => setTimeout(r, 100));
+        },
+    }))),
+};
 
 /**
  * Saved places, kept in world memory. It stands in for Mindcraft-CE's MemoryBank (a name-to-position

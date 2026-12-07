@@ -9,15 +9,15 @@
 //      the server. This also catches CE's login-time /skin command and any cheat branch a port forgets.
 //   3. Permission watch: if the server makes the bot an operator or puts it outside survival, strict fair
 //      play stops acting and says why, instead of quietly playing with powers a survival player lacks.
-//   4. On spawn (and on every respawn, since the dimension may change): the perception service, with
-//      world memory for this world and dimension when it is on, and the fair query provider for world.js.
+//   4. On spawn (and on every respawn, since the dimension may change): the perception service, and the
+//      fair query provider for world.js. With world memory on, memory opens it and the two share it.
 //   5. Reach guard, on the first spawn: the bot's click, dig, place and hit methods only work on targets
 //      within a player's reach and in view.
 //   6. For the model: a sentence added to an empty-handed search explaining that "not found" now means
 //      "not seen".
-//   7. World memory, when `world_memory` is on: the bot remembers every block it has seen, things,
-//      places, a trail and changes (src/agent/memory/). It adds !recall, !places and !namePlace, and
-//      saved places move into it. With it off, the bot knows only what it touches and sees now.
+//   7. World memory, when `world_memory` is on, opened first so that it records with fair play's eyes
+//      (src/agent/memory/install.js, which also runs with fair play off). With it off, the bot knows only
+//      what it touches and sees now.
 //   8. Fair legs, on the first spawn: the pathfinder plans its routes over what the bot has seen, not
 //      over every loaded block (fair_legs.js).
 //   9. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (stairs_down.js).
@@ -49,16 +49,12 @@ import { installFairLegs } from './fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
 import { farView } from './skyline.js';
 import { withSearchHint } from './commands.js';
-import { attachWorldMemory, placeBank } from '../memory/install.js';
-import { adoptFormerScope } from '../memory/files.js';
-import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from '../memory/commands.js';
-import { waypointListener } from '../memory/waypoints.js';
-import { requestWatcher } from '../storage/asker.js';
-import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
+import { asAction, installWorldMemory } from '../memory/install.js';
+import { scopeOf } from '../memory/scope.js';
+import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
 import Vec3 from 'vec3';
-import pf from 'mineflayer-pathfinder';
 
 /**
  * Locks cheat mode off on a ModeController instance (bot.modes). Returns false from setOn when it
@@ -132,34 +128,6 @@ export function watchPermissions(bot, { onViolation, onClear }) {
 }
 
 /**
- * The memory scope: which world, and which dimension of it, the bot is in. Memory and the chest book are kept
- * one per scope.
- *
- * A world is named by the `world_id` setting, or else by its seed as the server shares it (hashed). Not by
- * the server's address: a world opened to LAN gets a new port every session, and memory keyed by the address
- * started empty each time, losing chest owners players had told the bot about, which it can't see again for
- * itself. Only when there is no seed to go by (some servers hide it by sending zero) is the address used, as
- * the one thing that tells worlds apart.
- */
-export function scopeOf(bot, config = settings) {
-    const dimension = bot.game?.dimension || 'unknown';
-    const seed = bot.worldIdentity && !/^[0,]+$/.test(String(bot.worldIdentity)) ? String(bot.worldIdentity) : null;
-    const world = config.world_id || seed;
-    return world ? `world:${world}/${dimension}` : `${config.host}:${config.port}/unknown/${dimension}`;
-}
-
-/**
- * Whether `old` is how `scope` used to be written, before scopes left out the address:
- * `host:port/<world>/<dimension>` for the same world and dimension, at any address.
- */
-export function isFormerScope(old, scope) {
-    const match = /^world:(.+)\/([^/]+)$/.exec(scope);
-    if (!match || old.startsWith('world:')) return false;
-    const [, world, dimension] = match;
-    return old.endsWith(`/${world}/${dimension}`) && old.slice(0, -(world.length + dimension.length + 2)).includes(':');
-}
-
-/**
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options.wiringWorld] - what the wiring check asks; world.js, or a stand-in in tests
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
@@ -192,7 +160,10 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
             // An empty-handed search gets one sentence explaining what "not found" means under fair play.
             // And, with world memory on, any change the bot noticed along the way, once.
             const reason = violation ?? wiringBroken;
-            if (!reason) return withNotes(withSearchHint(await runAction(label, fn, options), { remembers: worldMemory }), handle.memory);
+            if (!reason) {
+                const result = withSearchHint(await runAction(label, fn, options), { remembers: !!agent.worldMemory });
+                return agent.worldMemory ? agent.worldMemory.withNotes(result) : result;
+            }
             const text = `Refused: fair play is on, but ${reason}.`;
             return { status: 'blocked', text, code: 'fair_play', success: false, message: text, interrupted: false, timedout: false };
         };
@@ -209,8 +180,12 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     const heardListeners = new Set(); // see handle.onHeard
     const handle = {
         policy, chatGuard,
-        perception: null,
-        memory: null, recorder: null, navigator: null, scope: null, // world memory, when `world_memory` is on
+        perception: null, scope: null,
+        // World memory, when `world_memory` is on: its own handle is agent.worldMemory (memory/install.js).
+        get memory() { return agent.worldMemory?.memory ?? null; },
+        get recorder() { return agent.worldMemory?.recorder ?? null; },
+        get navigator() { return agent.worldMemory?.navigator ?? null; },
+        get waypoints() { return agent.worldMemory?.waypoints ?? null; },
         legs: null, // route planning over what the bot has seen, unless the policy says `route_planning: "all"`
         get violation() { return violation ?? wiringBroken; },
         wiring: null, // the last wiring check's result: { status: 'ok' | 'broken' | 'skipped', reason }
@@ -269,37 +244,26 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     };
     let runner = null;
 
-    // The shipped settings turn world memory on. A config that leaves the key out gets none, the same
-    // way a config that leaves `fair_play` out gets no fair play: the bot then knows only what is in view.
-    const worldMemory = config.world_memory === true;
-    const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
-    // Saving on the timer gets a few milliseconds and carries on next time; the save at the end takes all it needs.
-    const saveMap = ({ budgetMs = 8 } = {}) => {
-        try {
-            handle.memory?.save({ budgetMs });
-        } catch (error) { console.warn('[fair play] Could not save what the bot remembers:', error.message); }
-    };
+    // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
+    const memoryHandle = installWorldMemory(agent, { config, policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs });
 
-    // Each spawn may be a new dimension (or a new world identity), and each scope has its own memory.
+    // Each spawn may be a new dimension (or a new world identity). With world memory on, memory has opened this
+    // one's perception; without it, fair play makes its own.
     const onSpawn = () => {
         permissions.check();
-        const scope = scopeOf(bot, config);
-        if (handle.scope === scope && handle.perception) return;
-        saveMap({ budgetMs: Infinity });
-        handle.recorder?.stop();
-        handle.perception?.stop();
-        handle.scope = scope;
-        if (worldMemory) {
-            // Memory kept under this world's old name (scopes once included the address) is brought along.
-            adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
-            // Perception answers from world memory for what is out of sight.
-            Object.assign(handle, attachWorldMemory({ bot, policy, scope, baseDir: worldDir, perceptionOptions }));
-            handle.recorder.start();
+        if (memoryHandle) {
+            if (handle.perception === memoryHandle.perception) return;
+            handle.perception = memoryHandle.perception;
+            handle.scope = memoryHandle.scope;
         } else {
+            const scope = scopeOf(bot, config);
+            if (handle.scope === scope && handle.perception) return;
+            handle.perception?.stop();
+            handle.scope = scope;
             handle.perception = createPerception({ bot, policy, ...perceptionOptions });
+            handle.perception.start();
         }
         handle.perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
-        handle.perception.start();
         registerFairPlay(bot, { perception: handle.perception, policy });
         setWorldQueries(fairQueries);
         // By the first spawn the bot's plugins are loaded, so its methods exist to be wrapped.
@@ -334,7 +298,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
             handle.legs ??= installFairLegs(bot, { getPerception: () => handle.perception, getEntities: () => fairQueries.entities(bot) });
             // A long walk on those legs is planned along a corridor, when `corridors` is on.
             handle.corridors ??= installCorridors(bot, {
-                config, getMemory: () => handle.memory, farView: farView(bot, { getPerception: () => handle.perception }),
+                config, getMemory: () => agent.worldMemory?.memory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
                 // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
                 lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
             });
@@ -365,9 +329,8 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     bot.on('spawn', onSpawn);
     if (bot.entity?.position && bot.registry) onSpawn(); // already spawned (tests, late install)
 
-    const saveTimer = setInterval(saveMap, saveEveryMs);
-    saveTimer.unref?.();
-    bot.on('end', () => { clearInterval(saveTimer); handle.legs?.stop(); handle.recorder?.stop(); handle.perception?.stop(); saveMap({ budgetMs: Infinity }); });
+    // Memory stops its own perception and saves itself at the end.
+    bot.on('end', () => { handle.legs?.stop(); if (!memoryHandle) handle.perception?.stop(); });
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
     if (narrowView) registerCommand(lookAroundCommandSpec, { action: true });
@@ -381,32 +344,6 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
         registerMode(idle.mode, { before: names[names.indexOf('idle_staring') + 1] ?? null });
     }
 
-    // The model's ways to ask what the bot remembers.
-    if (worldMemory) {
-        // The map's !recall gives way to memory's, which passes it the questions put as a spot.
-        if (getCommand('!recall') && getCommand('!recall') !== recallCommand) blacklistCommands(['!recall']);
-        registerCommand(recallCommand);
-        registerCommand(placesCommand);
-        registerCommand(namePlaceCommand);
-        // Places a player told the bot of. Who is behind each request is kept, so only a player can tell
-        // (the model acting on its own idea can't make one up) and the place records who said so.
-        const watcher = requestWatcher(agent);
-        handle.asker = () => watcher.behind();
-        registerCommand(rememberToldPlaceCommand);
-        registerCommand(forgetPlaceCommand);
-        registerCommand(goToPlaceCommandSpec, { action: true });
-        // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered
-        // in a line of chat, and noted for the model, with no model call to read it.
-        handle.waypoints = waypointListener(agent, (player, waypoint) => {
-            const reply = tellWaypoint({ memory: handle.memory, here: agent.bot?.entity?.position, scope: handle.scope,
-                baseDir: worldDir, player, waypoint });
-            if (!reply) return false;
-            try { agent.openChat?.(reply); } catch { /* chat may not be ready yet */ }
-            return true;
-        });
-        // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places.
-        if (agent.memory_bank) agent.memory_bank = placeBank(() => handle.memory, agent.memory_bank);
-    }
     agent.fairPlay = handle;
     console.log(`[fair play] ${policy.mode} mode is on.`);
     return handle;
@@ -420,48 +357,3 @@ const lookAroundCommandSpec = {
     perform: asAction('lookAround', async agent => skills.log(agent.bot, await lookAroundCommand(agent.bot))),
 };
 
-/**
- * Walks to a place's spot. A told place may have no height: then anywhere at that x and z will do, and
- * the pathfinder finds the ground. Ordinary travel plans the way, through the trail where it leads there.
- */
-async function walkToSpot(bot, spot) {
-    if (spot.y !== null) return skills.goToPosition(bot, spot.x, spot.y, spot.z, 2);
-    try {
-        await skills.goToGoal(bot, new pf.goals.GoalNearXZ(spot.x, spot.z, 2));
-    } catch (error) {
-        skills.log(bot, `Pathfinding stopped: ${error.message}.`);
-        return false;
-    }
-    const p = bot.entity.position;
-    return Math.hypot(p.x - spot.x, p.z - spot.z) <= 3;
-}
-
-// !goToPlace: an action, as walking is. After arriving at a told spot it lets the look-around the arrival
-// started finish, so the place is checked against what the bot saw there.
-const goToPlaceCommandSpec = {
-    name: '!goToPlace',
-    description: 'Go to a place you know by name: one you found, named, or were told of (see !places). A told place is confirmed once you see it.',
-    params: { 'name': { type: 'string', description: 'The name of the place.' } },
-    perform: asAction('goToPlace', async (agent, name) => skills.log(agent.bot, await goToPlace(agent, name, {
-        goTo: walkToSpot,
-        settle: async () => {
-            // The look-around starts on the recorder's next slice after the bot stops; give it that, then let it finish.
-            await new Promise(r => setTimeout(r, 400));
-            const recorder = agent.fairPlay?.recorder;
-            for (let waited = 0; recorder?.busy && waited < 5000 && !agent.bot.interrupt_code; waited += 100) await new Promise(r => setTimeout(r, 100));
-        },
-    }))),
-};
-
-/** Runs a command's work as one of the bot's actions, as the built-in action commands do. */
-function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
-}

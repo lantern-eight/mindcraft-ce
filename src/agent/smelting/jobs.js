@@ -47,7 +47,7 @@ export function holdsOnly(job, { input, output }) {
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension, from `scopeOf` in fairplay/install.js
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js
  * @param {() => number} [options.now]
  */
 export function createJobs({ scope, now = Date.now } = {}) {

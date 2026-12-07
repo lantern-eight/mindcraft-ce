@@ -29,6 +29,7 @@ import { installFarming } from './farming/install.js';
 import { installStuckRecovery } from './recovery/install.js';
 import { installToolCare } from './toolcare/install.js';
 import { installTrips } from './trips/install.js';
+import { installWorldMemory } from './memory/install.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 
@@ -121,6 +122,9 @@ export class Agent {
         // Fair play (off unless settings.fair_play says otherwise): locks cheat mode, guards slash
         // commands, and on spawn makes every world search answer only from what the bot has seen.
         installFairPlay(this);
+        // World memory (settings.world_memory): the bot remembers what it has seen. Fair play opens it itself
+        // when it is on; this opens it when fair play is off.
+        installWorldMemory(this);
         // Chest sorting (off unless settings.chest_sorting is true): adds the chest commands.
         installStorage(this);
         // Threat reflexes (off unless settings.threat_reflexes is true): the creeper reflex.

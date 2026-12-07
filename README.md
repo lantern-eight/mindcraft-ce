@@ -24,7 +24,7 @@ says what works, what doesn't and how to try it.
 |---|---|
 | **What it is** | Mindcraft-CE's agent (native tool calling, optional Brain, Task and RP agents) with fair play added |
 | **Fair play** | On by default. One setting, `fair_play: "off"`, gives stock Mindcraft-CE behavior back |
-| **World memory** | On by default, with fair play. `world_memory: false` turns it off |
+| **World memory** | On by default, with fair play on or off; it records only what was in view either way. `world_memory: false` turns it off |
 | **Chest sorting** | On by default. The bot tidies only chests it was approved to sort. `chest_sorting: false` turns it off |
 | **Putting away and fetching** | On by default with chest sorting. "Put your things away", "get me some iron" and "bring me 10 iron": the bot uses its own and shared chests, and a player's when a player asks. `store_and_fetch: false` turns it off |
 | **Smelting** | On by default. The bot loads a free furnace with the fuel it needs, shuts it and comes back for what is done, as a player does, or loads it and goes off to do something else (`!loadFurnace`, `!collectFurnace`). A big smelt is shared between several furnaces, and ores and food go to a blast furnace or smoker. `smelting: false` keeps Mindcraft-CE's own |

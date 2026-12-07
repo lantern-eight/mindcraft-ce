@@ -498,11 +498,11 @@ test('the setting turns the chest commands on, and what the bot is told about ch
     assert.match(getCommand('!chests').perform(agent, 8), /chest at 0, 64, 0: Alice's\. Sorted only when asked/);
     // With world memory on, a sign the bot remembers next to a chest is shown as a hint.
     const asked = [];
-    agent.fairPlay = { memory: { things: { within: (min, max, options) => { asked.push({ min, max, options }); return [{ name: 'oak_wall_sign', text: 'Alice' }]; } } } };
+    agent.worldMemory = { memory: { things: { within: (min, max, options) => { asked.push({ min, max, options }); return [{ name: 'oak_wall_sign', text: 'Alice' }]; } } } };
     assert.match(getCommand('!chests').perform(agent, 8), /A sign beside it says "Alice"$/);
     assert.deepEqual(asked[0], { min: { x: -1, y: 63, z: -1 }, max: { x: 1, y: 65, z: 1 }, options: { kinds: ['sign'] } });
     assert.equal(installed.book().ownerOf(found('0,64,0')), 'Alice', 'a sign is shown, never taken as the owner');
-    agent.fairPlay = null;
+    agent.worldMemory = null;
     const said = await getCommand('!sortChests').perform(agent, 'Alice', 8);
     assert.match(said, /^Sorted 1 chest \(Alice's\) in \d+ moves: 3 stacks are now 2\./);
     const structured = await getCommand('!sortChest').perform.structured(agent, 0, 64, 0);

@@ -357,7 +357,7 @@
     "world_memory": {
         "type": "boolean",
         "default": true,
-        "description": "World memory: the bot remembers every block it has seen, chests and their contents, places, the ways it has walked, and notices when a place has changed. Trips to places it has been follow the way it walked. Needs fair_play on. See docs/world-memory.md."
+        "description": "World memory: the bot remembers every block it has seen, chests and their contents, places, the ways it has walked, and notices when a place has changed. Trips to places it has been follow the way it walked. Works with fair play on or off, and records only what was in view either way. See docs/world-memory.md."
     },
     "chest_sorting": {
         "type": "boolean",
