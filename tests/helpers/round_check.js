@@ -91,13 +91,13 @@ export function checkTrip(trip) {
     };
 }
 
-const COUNTS = ['trapped', 'trappedSeconds', 'deaths', 'loopedDeaths', 'dug', 'placeTries', 'waterSeconds', 'failedLegs', 'stuckResets'];
+export const COUNTS = ['trapped', 'trappedSeconds', 'deaths', 'loopedDeaths', 'dug', 'placeTries', 'waterSeconds', 'failedLegs', 'stuckResets'];
 
 /**
  * The trips of a round in groups, by edition, route and leg, with their counts summed, and all of them as one
  * group per edition.
  * @param {object[]} trips
- * @returns {Map<string, {trips: number, arrived: number, secondsMid: number, [count: string]: number}>}
+ * @returns {Map<string, {trips: number, arrived: number, secondsMid: number, secondsSlowest: number, [count: string]: number}>}
  */
 export function summarize(trips) {
     const groups = new Map();
@@ -116,6 +116,7 @@ export function summarize(trips) {
     for (const group of groups.values()) {
         const times = group.times.sort((a, b) => a - b);
         group.secondsMid = times.length ? times[Math.floor(times.length / 2)] : null;
+        group.secondsSlowest = times.length ? times.at(-1) : null;
         delete group.times;
     }
     return groups;

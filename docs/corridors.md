@@ -223,4 +223,6 @@ of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed bac
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
   `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a
-  trip stood trapped, deaths in a loop, digs, placings, swims and failed legs.
+  trip stood trapped, deaths in a loop, digs, placings, swims and failed legs. Each release keeps its full route
+  round's record in `tests/live/route_results.json` (`--record`), and `--against=release` compares a round with
+  the last release's, so the comparison doesn't need an old round still in `server_data/`.

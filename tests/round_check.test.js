@@ -49,3 +49,45 @@ test('a round is flagged where it arrived less, died in a loop, or dug much more
     assert.equal(after.get('java all').trips, 4);
     assert.equal(after.get('java peaks there').secondsMid, 100);
 });
+
+test('a release keeps a short record of its round: per edition, route and leg, naming no machine', async () => {
+    const { recordOf, addResult, readResults, lastRecorded, groupsOf } = await import('./helpers/route_results.js');
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const path = await import('node:path');
+    const trip = (edition, route, leg, arrived, seconds, extra = {}) => ({ edition, route, leg, arrived, seconds, run: 1,
+        machine: 'a-machine-name', view: 'narrow', contender: 'ours', kit: 'none', planner: null, night: false,
+        track: trackOf([...walking(0, seconds, 0, 200)]), ...extra });
+    const round = {
+        routeRuns: 2,
+        libraries: { java: { name: 'x', source: 'a-branch', pins: ['mineflayer-pathfinder#a57669f'] } },
+        trips: [trip('java', 'lake', 'there', true, 300, { dug: 4 }), trip('java', 'lake', 'there', true, 340),
+            trip('java', 'lake', 'back', false, 900, { machine: 'another' }), trip('bedrock', 'lake', 'there', true, 360)],
+    };
+    const record = recordOf(round, { release: '1.0.0-bedrock.1.0.0', date: '2026-12-07', gameVersions: { java: '26.3' } });
+    assert.equal(record.machines, 2);
+    assert.doesNotMatch(JSON.stringify(record), /a-machine-name|another|a-branch/, 'no machine or branch named');
+    assert.deepEqual(record.libraries, { java: ['mineflayer-pathfinder#a57669f'] });
+    assert.deepEqual(record.game_versions, { java: '26.3', bedrock: null });
+    const there = record.editions.java.routes['lake there'];
+    assert.equal(there.trips, 2); assert.equal(there.arrived, 2);
+    assert.equal(there.secondsMid, 340); assert.equal(there.secondsSlowest, 340);
+    assert.equal(there.dug, 4);
+    assert.equal(record.editions.java.routes['lake back'].secondsMid, null, 'no arrivals, no time');
+    assert.equal(record.editions.java.all.trips, 3);
+
+    // Kept in the file, once per release and view; a newer release is compared with the one before it.
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'route-results-')), 'results.json');
+    addResult(record, file);
+    addResult({ ...record }, file);
+    assert.equal(readResults(file).length, 1, 'the same release recorded again replaces its record');
+    addResult({ ...record, view: 'all' }, file);
+    addResult({ ...record, release: '1.1.0-bedrock.1.1.0' }, file);
+    assert.equal(lastRecorded(readResults(file), { release: '1.1.0-bedrock.1.1.0', view: 'narrow' }).release, '1.0.0-bedrock.1.0.0');
+    assert.equal(lastRecorded(readResults(file), { release: '1.0.0-bedrock.1.0.0', view: 'all' }), null);
+
+    // Its groups compare with a round's as summarize gives them.
+    const recorded = groupsOf(record);
+    const now = summarize([trip('java', 'lake', 'there', false, 900), trip('java', 'lake', 'there', true, 300)]);
+    assert.ok(worseThan(now, recorded).some(flag => flag.key === 'java lake there' && /arrived 1\/2 against 2\/2/.test(flag.what)));
+});

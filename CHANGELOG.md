@@ -26,6 +26,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - `tests/live/round_check.js` reads a round of route trips and counts, for each route, the trips that stood
   trapped, died in a loop, dug, built, swam or failed a leg, and with `--against=` flags where the round did
   worse than another.
+- Each release keeps a record of its full route round in `tests/live/route_results.json`: for each edition,
+  route and leg, the trips, arrivals, times and what went wrong on the way, with the libraries and settings it
+  ran on. `round_check.js --record` writes it, and `--against=release` compares a round with the last release.
 - **Tool care** (`tool_care`, on by default): a walk that digs its way uses a plain tool before an enchanted one,
   while the plain one is no more than twice as slow, and never a tool's last few uses, so a Silk Touch pickaxe
   isn't spent on the stone in the way and a nearly broken one doesn't break halfway through a tunnel. See
