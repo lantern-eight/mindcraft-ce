@@ -39,8 +39,8 @@ Optional support for [Cartography for Mindcraft-CE](https://github.com/milkucha/
 local map service (Python, standard library only). The bot forwards the chunks it loads; the service builds a
 terrain map from them. With it, the bot gets a short terrain summary in its prompt (`$TOPOGRAPHY`) and map
 commands (`!topography`, `!overview`, `!flatAreas`, `!shoreline`, `!landforms`, `!area_composition`,
-`!bridgeSpan`, `!recall`), which native tool calling exposes as tools, and long-range routing for
-`!goToCoordinates` and `!goToRememberedPlace`. It needs no server mod or world save,
+`!bridgeSpan`, `!recall`), which native tool calling exposes as tools, and long-range routing for far
+`skills.goToPosition` walks. It needs no server mod or world save,
 and the bot only knows what it has seen. Only the Overworld is mapped: chunks from other dimensions are sent
 with their own dimension and ignored by the service, and the map commands answer that terrain data is
 Overworld-only.
@@ -61,8 +61,9 @@ a profile `cartography_token` is sent as the bearer token for that service (a pr
 never sends the global token). `topography_perception`,
 `topography_feed` (`bot` or `off`), `topography_routing` and `topography_debug` can also be set per profile.
 
-**Routing.** With `topography_routing` on (the default once Cartography is enabled), `!goToCoordinates` and
-`!goToRememberedPlace` ask the service for a route (`GET /route`) when the target is far (its chunk is not
+**Routing.** With `topography_routing` on (the default once Cartography is enabled), `skills.goToPosition`
+(behind `!goToCoordinates`, `!goToRememberedPlace` and the skills that walk to a spot, such as
+`!searchForBlock`) asks the service for a route (`GET /route`) when the target is far (its chunk is not
 loaded, or it is 96 blocks or more away) and walk it waypoint by waypoint with the ordinary pathfinder,
 re-planning at each one. The route only uses ground the bot has seen, goes around wide water and cliffs, and
 follows a shoreline when water blocks the way (at most 150 blocks without progress per side, 600 per trip).
