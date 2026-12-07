@@ -180,7 +180,7 @@ test('!goToPlace walks to a told place, with no height when none was said, and s
     memory.places.tell('village', { x: 20, y: null, z: 0 }, { by: 'Steve' });
     memory.places.tell('cave', { x: -20, y: 30, z: 0 });
     const bot = { entity: { position: { ...HERE } } };
-    const agent = { bot, fairPlay: { memory } };
+    const agent = { bot, worldMemory: { memory } };
     const trips = [];
     const goTo = (_, spot) => { trips.push(spot); bot.entity.position = { x: spot.x, y: spot.y ?? 64, z: spot.z }; return true; };
 

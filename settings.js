@@ -144,7 +144,8 @@ const settings = {
     },
     // World memory: the bot remembers every block it has seen, chests and what was in them, places, the
     // ways it has walked, and notices when a place has changed. Trips to places it has been follow the way
-    // it walked. Needs fair_play on; false turns it off. See docs/world-memory.md.
+    // it walked. Works with fair play on or off: it records only what was in view either way. false turns it
+    // off. See docs/world-memory.md.
     "world_memory": true,
     // Chest sorting: adds !sortChests, which tidies the chests and barrels around the bot (part stacks
     // merged, each kind of item together, related kinds in the same chest). Works with fair play on or
@@ -187,11 +188,12 @@ const settings = {
     // nothing, or any. Every walk of the trip plans that way. Works with fair play on or off; false leaves the
     // commands out. See docs/trips.md.
     "trips": true,
-    // Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country.
+    // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
     // bot gets hurt or hungry, night falls far from the goal, the way turns out much longer than it looked, or
-    // someone comes near. false walks it a stretch at a time toward the goal instead. corridors_custom turns
+    // someone comes near. false walks it a stretch at a time toward the goal instead (with fair play off, as stock
+    // Mindcraft-CE does). corridors_custom turns
     // parts of it off: "heights": false (the ground it has seen, from world memory), "far_view": false (the
     // skyline seen from far off) or "hand_back": false (walk on whatever changes). See docs/corridors.md.
     "corridors": true,
@@ -218,7 +220,23 @@ const settings = {
 
     "spawn_timeout": 30, // num seconds allowed for the bot to spawn before throwing error. Increase when spawning takes a while.
     "block_place_delay": 0, // delay between placing blocks (ms) if using newAction. helps avoid bot being kicked by anti-cheat mechanisms on servers.
-  
+
+    // Optional Cartography map service (https://github.com/milkucha/cartography-service).
+    // Off by default. The bot forwards chunks it loads and can read a short terrain summary into
+    // its prompt; only the Overworld is mapped. Profiles can override every value below.
+    "cartography_enabled": false,
+    "cartography_service_url": "", // empty uses CARTOGRAPHY_SERVICE_URL, then http://127.0.0.1:8090
+    "cartography_token": "", // bearer token for the service, if it needs one
+    "topography_perception": true, // add the TOPOGRAPHY block to prompts
+    "topography_seen_only": true, // tell the service which chunks this bot has seen
+    "topography_feed": "bot", // "bot" forwards loaded chunks; "off" disables the feed
+    "topography_debug": false,
+    "topography_far_line": true,
+    "topography_max_chars": 1200,
+    "topography_render_chunks": 16,
+    "topography_perception_materials": false,
+    "topography_perception_timeout_ms": 1500,
+
     "log_all_prompts": false, // log ALL prompts to file
 };
 

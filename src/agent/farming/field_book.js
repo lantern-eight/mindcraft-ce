@@ -35,7 +35,7 @@ export const defaultTending = owner => (sameOwner(owner, ME) || sameOwner(owner,
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension (fairplay/install.js `scopeOf`); one book per scope
+ * @param {string} options.scope - which world and dimension (memory/scope.js `scopeOf`); one book per scope
  * @param {() => number} [options.now]
  */
 export function createFieldBook({ scope, now = Date.now } = {}) {

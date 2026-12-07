@@ -40,6 +40,7 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -65,7 +66,9 @@ try {
     initModes(agent);
     const memoryDir = mkdtempSync(path.join(tmpdir(), 'memory-live-'));
     const MEMORY_DIR = memoryDir;
-    const handle = installFairPlay(agent, { memoryDir });
+    // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
+    installFairPlay(agent, { memoryDir });
+    const handle = installWorldMemory(agent, { memoryDir });
     assert.ok(handle?.memory, 'world memory is on');
     const memory = () => handle.memory;
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });

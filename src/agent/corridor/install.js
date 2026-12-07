@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns corridor planning on for a bot with fair legs. Called from fair play's install, where the legs are.
+// Turns corridor planning on for a bot with fair legs. With fair play on, it is called from fair play's install,
+// where the legs are. With fair play off, installRouting gives the bot the legs itself, planning over every block
+// the server has sent, and corridors on them.
 //
 // It is behind its own setting (`corridors`). On, a long walk is made along a corridor planned on the tile map
 // (walker.js) in place of stretches; off, travel is as it was. `corridors_custom` turns parts of the map off:
@@ -12,6 +14,10 @@ import { walkCorridor, takeHandBack } from './walker.js';
 import { memorySurvey } from './survey.js';
 import { PLAYER_NEAR } from './hand_back.js';
 import { worldQueries } from '../library/world_queries.js';
+import { resolvePolicy } from '../fairplay/policy.js';
+import { createPerception } from '../fairplay/perception.js';
+import { installFairLegs } from '../fairplay/fair_legs.js';
+import { farView } from '../fairplay/skyline.js';
 
 /**
  * What the hand-back weighs: the bot's health and food, the time of day, and the other players near it, as the
@@ -51,4 +57,45 @@ export function installCorridors(bot, { config = settings, getMemory = () => nul
         return handedBack ? { handBack: handedBack } : null;
     });
     return { heights: Boolean(heights), farView: Boolean(far), handBack: Boolean(handBack) };
+}
+
+/**
+ * This fork's routing for a bot with fair play off: corridors over the land, and fair legs walking each leg.
+ * Fair play installs both itself when it is on. Off, nothing limits what the bot may know, so the legs are given
+ * a view that sees every block the server has sent: they plan over all of it, as the stock pathfinder does, and
+ * bring what they add to it (the look at the way ahead, going round what failed, knowing when the bot is
+ * underground). The corridor map is the same as under fair play: the ground world memory holds, when it is on,
+ * the skyline, the trail and what failed. Only with `corridors` on: off, travel is stock Mindcraft-CE's.
+ * @param {object} agent - the CE Agent, after fair play and world memory are installed
+ * @param {object} [options]
+ * @param {object} [options.config] - the settings
+ * @returns {object|null} the routing handle (also on agent.routing), or null when fair play is on or corridors off
+ */
+export function installRouting(agent, { config = settings } = {}) {
+    const merged = { ...config, ...(agent.prompter?.profile ?? {}) };
+    if (resolvePolicy(merged).mode !== 'off' || merged.corridors !== true) return null;
+    const bot = agent.bot;
+    // Every block in view, all round: the rules of seeing alone, with nothing of fair play's enforced.
+    const policy = resolvePolicy({ ...merged, fair_play: 'custom', fair_play_custom: { sight: 'all', fov_degrees: 360 } });
+    const handle = { perception: null, legs: null, corridors: null };
+    const getPerception = () => handle.perception;
+    const onSpawn = () => {
+        if (!bot.pathfinder || !bot.registry) return;
+        // A new dimension is new land: a view of its own.
+        if (handle.perception && handle.dimension === bot.game?.dimension) return;
+        handle.perception?.stop();
+        handle.dimension = bot.game?.dimension;
+        handle.perception = createPerception({ bot, policy });
+        handle.perception.start();
+        handle.legs ??= installFairLegs(bot, { getPerception });
+        // The bot sees all round at once, so it never turns to look before planning.
+        handle.corridors ??= installCorridors(bot, { config: merged, getMemory: () => agent.worldMemory?.memory ?? null,
+            farView: farView(bot, { getPerception }) });
+    };
+    bot.on('spawn', onSpawn);
+    bot.on('end', () => handle.perception?.stop());
+    if (bot.entity?.position && bot.registry) onSpawn(); // already spawned (tests, late install)
+    agent.routing = handle;
+    console.log('[corridors] On, with fair play off.');
+    return handle;
 }

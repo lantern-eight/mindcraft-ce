@@ -41,7 +41,7 @@ const toldCellOf = p => ({ x: Math.floor(p.x), y: p.y === null || p.y === undefi
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension, from `scopeOf` in fairplay/install.js; one set of places per scope
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js; one set of places per scope
  * @param {() => number} [options.now]
  * @param {number} [options.joinDistance] - a thing this close to a place belongs to it
  */

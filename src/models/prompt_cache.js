@@ -87,11 +87,12 @@ export function markForCache(body, { uncachedTail = 0, setting } = {}) {
 //   max_messages, which during a task is every two or three steps, as each step stores two turns. A task
 //   keeps every turn the new summary covers in its own history, so the model loses nothing by reading the
 //   summary after the conversation instead of before it.
+// - The map's terrain block ($TOPOGRAPHY), with Cartography on, is read round the bot each turn.
 //
 // The goal ($SELF_PROMPT) changes only when one is set or dropped, so it stays in the cached system prompt.
 // Each part's line in the fresh block, where it needs a label of its own to make sense there.
 const changing = { '$STATS': '$STATS', '$INVENTORY': '$INVENTORY', '$EXAMPLES': '$EXAMPLES', '$CODE_DOCS': '$CODE_DOCS',
-    '$ACTION': '$ACTION', '$MEMORY': "Summarized memory: '$MEMORY'" };
+    '$ACTION': '$ACTION', '$MEMORY': "Summarized memory: '$MEMORY'", '$TOPOGRAPHY': '$TOPOGRAPHY' };
 const freshHeading = 'CURRENT STATE (fresh, takes precedence over older observations):';
 
 // How to lay out a request from `template` for `model`, or null to send it as before: for a model other

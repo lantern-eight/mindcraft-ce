@@ -1,6 +1,6 @@
 {
     "name": "mindcraft",
-    "version": "1.42.0-bedrock.1.44.0",
+    "version": "1.43.0-bedrock.1.45.0",
     "license": "MIT AND CC0-1.0",
     "type": "module",
     "engines": {
@@ -50,7 +50,8 @@
         "mineflayer-pathfinder": "$mineflayer-pathfinder",
         "minecraft-protocol": "github:lantern-eight/node-minecraft-protocol#3473413d32ee09af55aa77579000391be3bb9753",
         "prismarine-chunk": "github:lantern-eight/prismarine-chunk#a96fd7050163b5ae3cbce240deab453a03cd3bc2",
-        "prismarine-physics": "github:lantern-eight/prismarine-physics#860b030cf581ec8dabb31aafd41fa47a57de2337"
+        "prismarine-physics": "github:lantern-eight/prismarine-physics#860b030cf581ec8dabb31aafd41fa47a57de2337",
+        "protodef": "1.19.0"
     },
     "scripts": {
         "postinstall": "patch-package --error-on-fail",
