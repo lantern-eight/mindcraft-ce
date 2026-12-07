@@ -9,6 +9,16 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.43.1-bedrock.1.45.1] - 2026-12-07
+
+A module's command that loses its name to another command is now named in a warning. Built on the same
+Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Fixed
+
+- A module's command whose name is already taken by another command now logs a warning naming it, instead of
+  going missing without a sign. Adding the same command twice stays quiet.
+
 ## [1.43.0-bedrock.1.45.0] - 2026-12-07
 
 Mindcraft-CE's `develop` comes in, with Cartography's map service (`cartography_enabled`, off by default): a terrain
@@ -2562,7 +2572,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.0-bedrock.1.45.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.1-bedrock.1.45.1...HEAD
+[1.43.1-bedrock.1.45.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.0-bedrock.1.45.0...v1.43.1-bedrock.1.45.1
 [1.43.0-bedrock.1.45.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...v1.43.0-bedrock.1.45.0
 [1.42.0-bedrock.1.44.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...v1.42.0-bedrock.1.44.0
 [1.41.0-bedrock.1.43.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...v1.41.0-bedrock.1.43.1
