@@ -2,8 +2,8 @@
 // The skyline: which pieces of far land a player standing where the bot stands would see.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { skylineFrom } from '../src/agent/fairplay/skyline.js';
-import { screenOf } from '../src/agent/fairplay/sight.js';
+import { skylineFrom } from '../src/agent/perception/skyline.js';
+import { screenOf } from '../src/agent/perception/sight.js';
 
 const eye = { x: 8, y: 66, z: 8 };
 /** Land from a function of the piece: its height, or null where nothing is loaded. */

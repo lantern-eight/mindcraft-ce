@@ -21,7 +21,7 @@
 // walk) or while a reflex is moving it, except a hit's glance in a fight, and a sound waits for a dig in
 // progress to finish. A hit or a shot
 // doesn't wait. Only through a player's screen: seeing all around, there is nothing to turn for.
-import { describeDirection } from '../fairplay/perception.js';
+import { describeDirection } from '../perception/perception.js';
 import * as world from '../library/world.js';
 
 const HOLD_MS = 1000;            // how long a glance holds the head
@@ -46,7 +46,7 @@ export function createGlance({ now = Date.now } = {}) {
     const notes = [];      // { kind, direction, band, at, from: {x, z} }
     let pending = null;    // { yaw, at, urgent, note } waiting for a break in the work
 
-    // Through a player's screen? Fair play's look memory knows (fairplay/look_around.js).
+    // Through a player's screen? Fair play's look memory knows (perception/look_around.js).
     const narrow = agent => Boolean(agent.fairPlay?.looks?.getScreen?.());
 
     function noted(kind, direction, band, here) {

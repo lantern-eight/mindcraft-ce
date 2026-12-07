@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { GoalBesideCell, lookForMissingDrop } from '../src/agent/fairplay/missing_drop.js';
-import { watchLooks } from '../src/agent/fairplay/look_around.js';
-import { screenOf } from '../src/agent/fairplay/sight.js';
+import { watchLooks } from '../src/agent/perception/look_around.js';
+import { screenOf } from '../src/agent/perception/sight.js';
 import { lookForDrop, setDropLook } from '../src/agent/library/drop_look.js';
 import { collectBlocks } from '../src/agent/library/mining.js';
 

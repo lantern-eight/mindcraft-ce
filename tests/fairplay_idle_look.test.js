@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { createIdleLook } from '../src/agent/fairplay/idle_look.js';
-import { watchLooks, looksOf } from '../src/agent/fairplay/look_around.js';
-import { screenOf } from '../src/agent/fairplay/sight.js';
+import { watchLooks, looksOf } from '../src/agent/perception/look_around.js';
+import { screenOf } from '../src/agent/perception/sight.js';
 
 function idler({ mobs = [], narrow = true } = {}) {
     let t = 1_000_000;

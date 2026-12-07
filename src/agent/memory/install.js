@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: CC0-1.0
 // Turns world memory on for one agent, behind its own setting (`world_memory`), with fair play on or off.
 //
-// Memory records only what was in view. Those are perception's eyes (fairplay/perception.js): it says what the
-// bot saw, and only that is stored, so memory is never x-ray. Memory uses the eyes and nothing else of fair play:
+// Memory records only what was in view. Those are perception's eyes (perception/perception.js): it says what the
+// bot saw, and only that is stored, so memory is never x-ray. Memory needs the eyes and nothing of fair play:
 // no reach limit, chat guard, operator check or fair answers to world.js come with it. With fair play on, the
-// fair-play installer opens memory itself and the two share one perception, under fair play's rules of sight.
-// With fair play off, memory makes a perception of its own just to record, under strict sight all round the bot
-// (nothing behind a wall, in every direction), and world.js keeps answering as the stock bot does.
+// fair-play installer opens memory itself, with its own rules of sight, and the two share one perception.
+// Opened alone, memory makes a perception just to record, under strict sight all round the bot (nothing
+// behind a wall, in every direction), and world.js keeps answering as the stock bot does.
 //
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
 import settings from '../settings.js';
-import { resolvePolicy } from '../fairplay/policy.js';
 import { fairLegsOf } from '../fairplay/fair_legs.js';
-import { createPerception } from '../fairplay/perception.js';
+import { createPerception } from '../perception/perception.js';
+import { sightRules } from '../perception/rules.js';
 import { protectorOf } from '../neighbor/enforce.js';
 import { setTravelGuide } from '../library/travel_guide.js';
 import { placeCostAt } from '../library/place_costs.js';
@@ -73,19 +73,19 @@ async function guide(bot, goal, log) {
  * from it.
  * @param {object} options
  * @param {object} options.bot - the mineflayer bot, spawned
- * @param {object} options.policy - the rules of sight perception works under (fairplay/policy.js)
+ * @param {object} options.rules - the rules of sight perception works under (perception/rules.js)
  * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {object} [options.perceptionOptions] - passed on to createPerception
  * @returns {{memory: object, recorder: object, perception: object, navigator: object|null}}
  */
-export function attachWorldMemory({ bot, policy, scope, baseDir, perceptionOptions = {} }) {
+export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {} }) {
     // The recorder and perception need each other: perception answers from what the recorder wrote,
     // and the recorder looks with perception's eyes. The recorder is made first and given its eyes after.
     let recorder = null;
     const memory = openMemory({ baseDir, scope, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
     recorder = createRecorder({ bot, memory });
-    const perception = createPerception({ bot, policy, memory: recorder.view, ...perceptionOptions });
+    const perception = createPerception({ bot, rules, memory: recorder.view, ...perceptionOptions });
     recorder.attach(perception);
     // Travel follows the trail from here on. A bot without the pathfinder (a test stub) simply has none.
     // A remembered block stands in the way when it is solid and is not a door or gate, which opens.
@@ -108,16 +108,11 @@ export function attachWorldMemory({ bot, policy, scope, baseDir, perceptionOptio
 }
 
 /**
- * The rules of sight memory records under: fair play's own when it is on, so that memory and fair play see
- * alike. With it off, strict sight all round the bot: only what a line from its eyes reaches, in every
- * direction, as nothing else of fair play turns the bot to look.
- * @param {object} config - the settings, with the profile's over them
+ * The rules of sight memory records under when it is given none: strict sight all round the bot. Only what a
+ * line from its eyes reaches, in every direction, as nothing turns the bot to look. Fair play gives memory its
+ * own rules, so that the two see alike.
  */
-export function memoryPolicy(config) {
-    const policy = resolvePolicy(config);
-    if (policy.mode !== 'off') return policy;
-    return resolvePolicy({ ...config, fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
-}
+export const RECORDING_RULES = sightRules({ fov_degrees: 360 });
 
 /**
  * Turns world memory on for an agent, once: opens it at every spawn into a new world or dimension, records what
@@ -126,23 +121,23 @@ export function memoryPolicy(config) {
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options]
  * @param {object} [options.config] - the settings
- * @param {object} [options.policy] - the rules of sight to record under; `memoryPolicy(config)` when not given
+ * @param {object} [options.rules] - the rules of sight to record under; RECORDING_RULES when not given
  * @param {string} [options.memoryDir] - where each world's memory is kept
  * @param {boolean} [options.wrapActions] - add change notes to action results here. Fair play adds them itself,
  *   with its own sentence for an empty-handed search, so that the two come in one order
  * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
  */
-export function installWorldMemory(agent, { config = settings, policy = null, memoryDir = null, perceptionOptions = {},
+export function installWorldMemory(agent, { config = settings, rules = null, memoryDir = null, perceptionOptions = {},
     wrapActions = true, saveEveryMs = 60_000 } = {}) {
     if (agent.worldMemory) return agent.worldMemory;
     // The shipped settings turn world memory on. A config that leaves the key out gets none.
     if (config.world_memory !== true) return null;
     const bot = agent.bot;
-    const rules = policy ?? memoryPolicy({ ...config, ...(agent.prompter?.profile ?? {}) });
+    const sight = rules ?? RECORDING_RULES;
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
     const perceptionListeners = new Set();
     const handle = {
-        memory: null, recorder: null, perception: null, navigator: null, scope: null, policy: rules,
+        memory: null, recorder: null, perception: null, navigator: null, scope: null, rules: sight,
         waypoints: null, asker: () => ({}),
         /** The action result with any change the bot noticed along the way added, once each. */
         withNotes: result => withNotes(result, handle.memory),
@@ -174,7 +169,7 @@ export function installWorldMemory(agent, { config = settings, policy = null, me
         handle.scope = scope;
         // Memory kept under this world's old name (scopes once included the address) is brought along.
         adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
-        Object.assign(handle, attachWorldMemory({ bot, policy: rules, scope, baseDir: worldDir, perceptionOptions }));
+        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions }));
         handle.recorder.start();
         handle.perception.start();
         for (const listener of perceptionListeners) listener(handle.perception);

@@ -96,7 +96,7 @@ of `raknet-native`. As above, npm installs them and none of their code is in thi
 No code was copied for these. They are credited because the work builds on them.
 
 - **Ray walking through a grid of cells** follows J. Amanatides and A. Woo, *A Fast Voxel Traversal
-  Algorithm for Ray Tracing* (Eurographics 1987). Used by the sight test in `src/agent/fairplay/sight.js`.
+  Algorithm for Ray Tracing* (Eurographics 1987). Used by the sight test in `src/agent/perception/sight.js`.
 - **Taking ground that has not been seen for passable, and planning again as it comes into view** is the
   freespace assumption of robot navigation in unknown terrain (A. Stentz, *Optimal and Efficient Path
   Planning for Partially-Known Environments*, 1994; S. Koenig and M. Likhachev, *D\* Lite*, 2002). Used by
@@ -131,7 +131,7 @@ No code was copied for these. They are credited because the work builds on them.
   `src/agent/trips/` and `src/agent/library/trip_way.js` are this fork's own.
 - **Telling a sound by which side of the bot it came from** (front, behind, left, right) comes from
   [`benpham3206/Agent37`](https://github.com/benpham3206/Agent37) (`bridge/sounds.js`). Used by perception's
-  heard lines in `src/agent/fairplay/perception.js`, through a player's screen.
+  heard lines in `src/agent/perception/perception.js`, through a player's screen.
 - **A gaze with a shape, a budget of looks per mob and a floor on how often the head turns** come from the idle
   look-around in the [`winnerspiros/mindcraft`](https://github.com/winnerspiros/mindcraft) fork
   (`src/agent/modes.js`). Used by `src/agent/fairplay/idle_look.js`.
@@ -294,6 +294,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 (`SPDX-License-Identifier: CC0-1.0`).
 
 - `src/agent/fairplay/` (all files)
+- `src/agent/perception/` (all files)
 - `src/agent/memory/` (all files)
 - `src/agent/storage/` (all files but `keep_plan.js`, which is MIT: see above)
 - `src/agent/edition/` (all files)
@@ -313,7 +314,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/fetch_way.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/store_way.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`,
   `src/agent/action_hold.js`, `src/models/prompt_cache.js`
-- `tests/fairplay_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/trips_*.test.js`, `tests/corridor_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
+- `tests/fairplay_*.test.js`, `tests/perception_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/trips_*.test.js`, `tests/corridor_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/bag_room.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
@@ -345,7 +346,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/legs_scenarios.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/bedrock_*.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results.json`, `tests/live/round_check.js`,
   `tests/live/route_results.json`
-- `docs/fair-play.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
+- `docs/fair-play.md`, `docs/perception.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/prompt-caching.md`
 - `README.md`, `CHANGELOG.md`, `CLAUDE.md`, and this file, and on the `bedrock` branch `CHANGELOG-bedrock.md`
 

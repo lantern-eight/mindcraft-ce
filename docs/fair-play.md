@@ -543,14 +543,13 @@ Fair play is honest about what it doesn't cover yet:
 
 ## For Developers
 
-All of it lives in `src/agent/fairplay/`:
+What the bot sees and hears is [perception](perception.md), a module of its own in `src/agent/perception/`:
+the sight geometry, the one place that reads raw world data, and the rules of sight. World memory and
+corridors use it with fair play off too. Fair play is the rules on top of it, in `src/agent/fairplay/`:
 
 | File | What it is |
 |---|---|
-| `sight.js` | The geometry: can a straight line from the eye reach this block, point or mob? Pure, no mineflayer |
-| `block_scan.js` | A fast private read of chunk data, for perception only |
-| `perception.js` | **The boundary.** The one place that reads raw world data; it returns only what touch, sight, memory and hearing allow |
-| `policy.js` | Turns the settings into one frozen object of rules |
+| `policy.js` | Turns the settings into one frozen object of rules: perception's rules of sight, and fair play's own |
 | `fair_queries.js` | The provider plugged into `world.js`, where the through-walls switches are applied |
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
@@ -584,13 +583,13 @@ Pieces" in [`core-hooks.md`](core-hooks.md).
 **Writing or porting a skill.** Plan walks with the pathfinder, never with a search of your own over
 `bot.blockAt`, so that fair legs cover them. Find blocks and entities with `world.*`, never with `bot.findBlocks`,
 `bot.findBlock`, `bot.nearestEntity`, `bot.entities` or `bot.players[name].entity`. A test
-(`tests/fairplay_raw_search_lint.test.js`) fails the build if one of those appears outside the fair-play
-modules. Don't send slash commands, write the bot's position, or touch `bot._client`.
+(`tests/fairplay_raw_search_lint.test.js`) fails the build if one of those appears outside perception and
+fair play. Don't send slash commands, write the bot's position, or touch `bot._client`.
 
 **Tests.**
 
 ```bash
-npm test                                      # all unit tests; fair-play ones are tests/fairplay_*.test.js
+npm test                                      # all unit tests; fair play's are tests/fairplay_*.test.js, perception's tests/perception_*.test.js
 node tests/live/fairplay_scenarios.js         # the whole stack on a real server, about 90 seconds
 node tests/live/fairplay_scenarios.js --no-world-memory   # the same, with world memory off
 node tests/live/legs_scenarios.js             # route planning: a wall and a trench not seen from the start, and a long trip

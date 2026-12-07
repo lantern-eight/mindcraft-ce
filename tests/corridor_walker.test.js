@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import pf from 'mineflayer-pathfinder';
 import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
 import { walkerBot } from './helpers/walker_bot.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { installFairLegs, fairLegsOf } from '../src/agent/fairplay/fair_legs.js';
 import { longWalkEndsOf } from '../src/agent/fairplay/long_walk.js';
@@ -21,7 +21,7 @@ function stoodBot({ legs = true, at = [8.5, 1, 8.5] } = {}) {
     const bot = walkerBot(world, { position: at });
     if (legs) {
         const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
-        const perception = createPerception({ bot, policy, ...NO_BUDGETS });
+        const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
         installFairLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
     }
     return bot;

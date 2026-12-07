@@ -17,7 +17,7 @@
 // It reads the loaded world, as sight does, to tell what is in view: this file is perception, and what it
 // hands on is only what passed the line-of-sight test.
 import Vec3 from 'vec3';
-import { groundKinds, GROUND, WET, MOLTEN } from '../corridor/ground.js';
+import { groundKinds, GROUND, WET, MOLTEN } from './ground.js';
 
 const PIECE = 16;        // blocks a side: a tile of the corridor map
 const RANGE = 160;       // how far the skyline is read: ten chunks, what a server sends a player at the least

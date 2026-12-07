@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { stares, safePitch, guardGaze } from '../src/agent/reflexes/gaze.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { fairQueries, registerFairPlay } from '../src/agent/fairplay/fair_queries.js';
 import { setWorldQueries } from '../src/agent/library/world_queries.js';
@@ -57,7 +57,7 @@ test('a narrow view: an enderman behind the bot counts for the look that turns t
     const east = { id: 4, name: 'enderman', type: 'hostile', position: new Vec3(20.5, 1, 0.5), height: 2.9, width: 0.6 };
     const bot = stubBot(world, { entities: [south, east] });
     const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 70 } });
-    const perception = createPerception({ bot, policy, ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
     setWorldQueries(fairQueries);
     registerFairPlay(bot, { perception, policy });
     try {

@@ -24,7 +24,7 @@ import convoManager from '../conversation.js';
 import { holdActions } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
-import { describeDirection } from '../fairplay/perception.js';
+import { describeDirection } from '../perception/perception.js';
 import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp } from './mob_decide.js';
 import { backAwayFacing, retreatFrom, takeCover } from './moves.js';
 import { mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';

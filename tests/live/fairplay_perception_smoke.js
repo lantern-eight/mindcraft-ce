@@ -31,7 +31,7 @@ let bot;
 try {
     setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' });
     const { initBot } = await import('../../src/utils/mcdata.js');
-    const { createPerception } = await import('../../src/agent/fairplay/perception.js');
+    const { createPerception } = await import('../../src/agent/perception/perception.js');
     const { resolvePolicy } = await import('../../src/agent/fairplay/policy.js');
     const { fairQueries, registerFairPlay } = await import('../../src/agent/fairplay/fair_queries.js');
     const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
@@ -58,7 +58,7 @@ try {
     await delay(2500);
 
     const policy = resolvePolicy(fairPlaySettings());
-    const perception = createPerception({ bot, policy, searchBudgetMs: Infinity });
+    const perception = createPerception({ bot, rules: policy, searchBudgetMs: Infinity });
     // Through a player's screen the bot sees one side at a time, so it turns to each thing a scene asks
     // about, as a player would. Seeing all around, turning changes nothing.
     const face = (x, y, z) => bot.lookAt(new Vec3(x, y, z), true);

@@ -57,7 +57,7 @@ const port = server ? server.port : Number(givenPort);
 
 setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' });
 const { initBot } = await import('../../src/utils/mcdata.js');
-const { createPerception } = await import('../../src/agent/fairplay/perception.js');
+const { createPerception } = await import('../../src/agent/perception/perception.js');
 const { resolvePolicy } = await import('../../src/agent/fairplay/policy.js');
 const { openMemory } = await import('../../src/agent/memory/store.js');
 const { createRecorder } = await import('../../src/agent/memory/recorder.js');
@@ -86,7 +86,7 @@ const withMemory = (scope, recorderOptions = {}, policy = ALL_AROUND) => {
     const memory = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'fair-bench-')), scope,
         canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
     recorder = createRecorder({ bot, memory, ...recorderOptions });
-    const eyes = createPerception({ bot, policy, memory: recorder.view, searchBudgetMs: Infinity });
+    const eyes = createPerception({ bot, rules: policy, memory: recorder.view, searchBudgetMs: Infinity });
     recorder.attach(eyes);
     return { recorder, eyes, memory };
 };

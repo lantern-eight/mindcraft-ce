@@ -13,7 +13,7 @@
 // first (fair play's look round, a look at a time, stopping once they are seen), as a player turns back.
 import * as world from '../library/world.js';
 import { goToPlayer } from '../library/skills.js';
-import { lookAround } from '../fairplay/look_around.js';
+import { lookAround } from '../perception/look_around.js';
 
 /** How close it walks before it throws: near enough that the throw lands at their feet. */
 export const HAND_OVER_DISTANCE = 2;

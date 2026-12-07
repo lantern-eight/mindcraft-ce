@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { createReachGuard, installReachGuard } from '../src/agent/fairplay/reach_guard.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import '../src/agent/bedrock/edition.js'; // registers Bedrock's answers at the edition seam
@@ -34,7 +34,7 @@ function setup(build, { custom = null, entities = [], deciding = true, edition =
         bot[name] = async target => { sent.push([name, target.name ?? target.username]); return name; };
     bot.attack = target => { sent.push(['attack', target.name]); };
     const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: view === 'all' ? 360 : 70, ...custom } });
-    const perception = createPerception({ bot, policy, ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
     // Hand-built game data has no edition, and counts as Java's; `edition` names another game.
     const guard = createReachGuard({ policy, getPerception: () => perception, getRegistry: () => (edition ? { version: { type: edition } } : bot.registry) });
     let isDeciding = deciding;
@@ -188,7 +188,7 @@ test('a mob known only from where it was last seen is hit, or not, by where it i
     const zombie = { id: 7, type: 'hostile', name: 'zombie', position: new Vec3(2.5, 1, 0.5), height: 1.95, width: 0.6 };
     const { world, bot, sent } = setup(() => {}, { entities: [zombie] });
     const allAround = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
-    const perception = createPerception({ bot, policy: allAround, ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: allAround, ...NO_BUDGETS });
     assert.equal(perception.entities()[0], zombie);
     world.fill('stone', [-2, 1, 1], [3, 4, 1]); // a wall north of the bot, out of the line to where it stood
     zombie.position = new Vec3(0.5, 1, 2.5);      // within reach, behind the wall

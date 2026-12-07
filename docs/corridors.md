@@ -185,7 +185,7 @@ The map holds these, and a survival player has each of them:
 
 The legs are planned by fair legs like any other walk, over what the bot has seen. The far view is the one
 part that reads the loaded world, to tell what is in view; it lives with fair play's perception
-(`src/agent/fairplay/skyline.js`) and hands on nothing that failed the line-of-sight test.
+(`src/agent/perception/skyline.js`) and hands on nothing that failed the line-of-sight test.
 
 ## With Fair Play Off
 
@@ -221,10 +221,10 @@ the map on or off. Under fair play the map knows only what world memory holds (`
 | `src/agent/corridor/leg_goal.js` | The pathfinder goal of a leg: a region of tiles |
 | `src/agent/corridor/walker.js` | The walk: plan, leg, judge, mark, plan again |
 | `src/agent/corridor/survey.js` | Reads the ground round the bot from world memory into the map |
-| `src/agent/corridor/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
+| `src/agent/perception/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
 | `src/agent/corridor/hand_back.js` | When the walk stops to hand the trip back, and what it says |
 | `src/agent/corridor/install.js` | The setting, and the hook into travel |
-| `src/agent/fairplay/skyline.js` | The far view |
+| `src/agent/perception/skyline.js` | The far view |
 | `src/agent/fairplay/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
 
 It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`. The one edit to a file
@@ -240,7 +240,7 @@ of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed bac
   look round before the first plan and after a failed leg, a trip handed back once when the bot is hurt.
 - `tests/corridor_hand_back.test.js`: the reasons to hand a trip back, and that only a change counts, once.
 - `tests/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
-- `tests/fairplay_skyline.test.js`: what is in view from far off.
+- `tests/perception_skyline.test.js`: what is in view from far off.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
   `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a

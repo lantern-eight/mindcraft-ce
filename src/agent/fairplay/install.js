@@ -26,7 +26,7 @@
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import settings from '../settings.js';
 import { resolvePolicy } from './policy.js';
-import { createPerception } from './perception.js';
+import { createPerception } from '../perception/perception.js';
 import { editionOf } from '../edition/index.js';
 import { fairQueries, registerFairPlay } from './fair_queries.js';
 import { setWorldQueries, worldQueries } from '../library/world_queries.js';
@@ -36,7 +36,7 @@ import { createReachGuard, installReachGuard } from './reach_guard.js';
 import { installWalkingGaze } from './walking_gaze.js';
 import { installTurnSpeed } from './turn_speed.js';
 import { installDigAim } from './dig_aim.js';
-import { lookAround, lookAroundCommand, lookBeforeSearching, watchLooks } from './look_around.js';
+import { lookAround, lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { setSearchLook } from '../library/search_look.js';
 import { setDropLook } from '../library/drop_look.js';
 import { lookForMissingDrop } from './missing_drop.js';
@@ -47,7 +47,7 @@ import { setDigDownWay } from '../library/dig_down_way.js';
 import { digStairsDown } from '../library/stairs_down.js';
 import { installFairLegs } from './fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
-import { farView } from './skyline.js';
+import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
 import { asAction, installWorldMemory } from '../memory/install.js';
 import { scopeOf } from '../memory/scope.js';
@@ -245,7 +245,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     let runner = null;
 
     // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
-    const memoryHandle = installWorldMemory(agent, { config, policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs });
+    const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs });
 
     // Each spawn may be a new dimension (or a new world identity). With world memory on, memory has opened this
     // one's perception; without it, fair play makes its own.
@@ -260,7 +260,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
             if (handle.scope === scope && handle.perception) return;
             handle.perception?.stop();
             handle.scope = scope;
-            handle.perception = createPerception({ bot, policy, ...perceptionOptions });
+            handle.perception = createPerception({ bot, rules: policy, ...perceptionOptions });
             handle.perception.start();
         }
         handle.perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });

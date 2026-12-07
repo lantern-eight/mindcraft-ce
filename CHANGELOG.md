@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- What the bot has seen and heard is a module of its own, perception (`src/agent/perception/`,
+  [docs/perception.md](docs/perception.md)), which fair play, world memory and corridors build on. The bot
+  sees and hears as before. World memory and corridors no longer read fair play's settings to run with fair
+  play off, and a search cut short by its time budget is logged under `[perception]`.
+
 ## [1.43.1-bedrock.1.45.1] - 2026-12-07
 
 A module's command that loses its name to another command is now named in a warning. Built on the same

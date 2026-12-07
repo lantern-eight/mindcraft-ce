@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Perception: what this bot knows about the world right now, under the fair-play rules.
+// Perception: what this bot knows about the world right now, under the rules of sight it is given (rules.js).
 //
 // Mineflayer receives every block in every loaded chunk and every entity the server tracks, walls or no
 // walls. Perception is the one place allowed to read that raw data, and it only *returns* what a survival
@@ -11,7 +11,8 @@
 //               With world memory off it remembers nothing out of view;
 //   - hearing:  sounds the server actually sent, as "zombie, north-east, close" (never coordinates);
 //   - players:  name tags show through walls within 64 blocks unless the player is sneaking, when on screen.
-// The fair query provider (world.js), the fair bot facade (generated code), and the guards all ask here.
+// Whatever must know only what the bot could asks here: fair play's answers to world.js, its facade for
+// generated code and its guards, world memory's recorder, and route planning.
 //
 // How it answers "what block is there?":
 //   - a cell the bot touches or sees right now: the live block (and memory is corrected to match);
@@ -21,7 +22,7 @@
 //     chunks aren't loaded any more;
 //   - anything else: unknown.
 //
-// Interface used by the rest of fair play:
+// What it answers:
 //   blockAt(pos)            the block the bot knows there (live or remembered), else null
 //   believedAt(x, y, z)     the same for route planning, which also needs "known to be empty" told from "never seen"
 //   findBlocks(options)     mineflayer findBlocks options; positions of known matching blocks, nearest first
@@ -37,8 +38,6 @@
 import Vec3 from 'vec3';
 import { buildStopsSightTable, createSight, inView, screenOf } from './sight.js';
 import { lazyStateTable, scanSection, sectionsInRange } from './block_scan.js';
-import { stateOfProps } from '../memory/block_state.js';
-import { isCrop } from '../memory/kinds.js';
 import { editionOf } from '../edition/index.js';
 
 const PLAYER_EYE_HEIGHT = 1.62;
@@ -118,9 +117,10 @@ export function soundSubject(soundName) {
 /**
  * @param {object} options
  * @param {object} options.bot - the mineflayer bot
- * @param {object} options.policy - from resolvePolicy
+ * @param {object} options.rules - the rules of sight (rules.js `sightRules`); fair play's policy holds them too
  * @param {object} [options.memory] - what the bot remembers: world memory's view of its store
- *   (memory/recorder.js `view`). Without one the bot only knows what it touches and sees now
+ *   (memory/recorder.js `view`), with `get`, `recall`, `sawOpen`, `observeBlock`, `observeCell` and
+ *   `hidesState`. Without one the bot only knows what it touches and sees now
  * @param {function} [options.getStateId] - (x, y, z) => state id or null; defaults to a fast live reader
  * @param {function} [options.getColumn] - (chunkX, chunkZ) => chunk column or null; defaults to the bot's world
  * @param {function} [options.now] - wall clock in ms, for memory and "how long ago"
@@ -129,7 +129,7 @@ export function soundSubject(soundName) {
  * @param {number} [options.searchBudgetMs] - most time one findBlocks() may spend scanning
  * @param {function} [options.warn] - where a search cut short by that budget is reported
  */
-export function createPerception({ bot, policy, memory = null, getStateId = null, getColumn = null, now = Date.now,
+export function createPerception({ bot, rules, memory = null, getStateId = null, getColumn = null, now = Date.now,
     clock = () => performance.now(), permanenceMs = 3000, searchBudgetMs = 200, warn = console.warn } = {}) {
     const edition = editionOf(bot.registry);
     const liveReader = getStateId ? null : liveStateReader(bot, edition);
@@ -137,8 +137,8 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
     const columnAt = getColumn ?? ((cx, cz) => bot.world.getColumn(cx, cz));
     const stopsSight = buildStopsSightTable(bot.registry);
     const sight = createSight({ getStateId: readState, stopsSight });
-    const blockSightDistance = policy.sight_distance === 'server' ? Infinity : policy.sight_distance;
-    const narrowView = (policy.fov_degrees ?? 360) < 360;
+    const blockSightDistance = rules.sight_distance === 'server' ? Infinity : rules.sight_distance;
+    const narrowView = (rules.fov_degrees ?? 360) < 360;
     const nameOfState = stateId => bot.registry.blocksByStateId[stateId]?.name;
 
     const lastSeenEntity = new Map(); // entity id -> { at, x, y, z, yaw, pitch }: when and where last seen
@@ -155,7 +155,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         cutsSinceWarning++;
         const at = clock();
         if (at - lastWarning < 60_000) return; // at most one line a minute, saying how many since the last
-        warn(`[fair play] A block search within ${maxDistance} blocks ran out of its ${searchBudgetMs} ms and answered from what it had scanned`
+        warn(`[perception] A block search within ${maxDistance} blocks ran out of its ${searchBudgetMs} ms and answered from what it had scanned`
             + (cutsSinceWarning > 1 ? ` (${cutsSinceWarning} searches cut short since the last note).` : '.'));
         lastWarning = at;
         cutsSinceWarning = 0;
@@ -193,7 +193,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         eyeNow = e;
         // The screen is worked out once per facing, not per question.
         if (narrowView && (yaw !== screenYaw || pitch !== screenPitch || !screen)) {
-            screen = screenOf(yaw, pitch, policy.fov_degrees);
+            screen = screenOf(yaw, pitch, rules.fov_degrees);
             screenYaw = yaw; screenPitch = pitch;
         }
         viewOpts = narrowView ? { maxDistance: blockSightDistance, screen } : { maxDistance: blockSightDistance };
@@ -211,7 +211,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
 
     /** Sight only: is this cell visible from the eye right now? */
     function visibleNow(x, y, z) {
-        if (policy.sight === 'all') return true;
+        if (rules.sight === 'all') return true;
         const dx = x - cacheX + 512, dy = y - cacheY + 512, dz = z - cacheZ + 512;
         const cacheable = dx >= 0 && dx < 1024 && dy >= 0 && dy < 1024 && dz >= 0 && dz < 1024;
         const key = (dx * 1024 + dy) * 1024 + dz;
@@ -220,7 +220,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
             if (known !== undefined) return known;
         }
         let seen;
-        if (policy.sight === 'open_face') {
+        if (rules.sight === 'open_face') {
             seen = sight.hasOpenFace(x, y, z)
                 && Math.hypot(x + 0.5 - eyeNow.x, y + 0.5 - eyeNow.y, z + 0.5 - eyeNow.z) <= blockSightDistance;
         } else if (sight.blocksSight(x, y, z)) {
@@ -264,7 +264,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         // A saved state id is trusted only while it still means the same block; ids shift between game
         // versions. World memory keeps the properties by name instead, which survive a game update.
         const stateId = Number.isInteger(entry.stateId) && nameOfState(entry.stateId) === entry.name ? entry.stateId
-            : entry.state ? stateOfProps(bot.registry, entry.name, entry.state)
+            : entry.state ? edition.stateOfProps(bot.registry, entry.name, entry.state)
             : (type.defaultState ?? type.minStateId);
         const Block = blockClass();
         const block = Block ? Block.fromStateId(stateId, 0) : {
@@ -273,11 +273,12 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         };
         block.position = new Vec3(entry.x, entry.y, entry.z);
         block.rememberedAt = entry.lastSeen; // marks it as memory, and says how old the memory is
-        // Memory keeps an ordinary block's name, not its state, so the stand-in above is in the block's default
-        // state. For a crop that would claim a fact: the default is a seedling, and a search for ripe wheat
-        // would pass over every field out of view as young. A remembered crop says nothing of its growth.
+        // Memory keeps an ordinary block's name, not its state, so the stand-in is in the block's default
+        // state. For some blocks that would claim a fact, and memory says which: a crop's default is a seedling,
+        // and a search for ripe wheat would pass over every field out of view as young. Such a block says
+        // nothing of its state.
         const stateKnown = (Number.isInteger(entry.stateId) && nameOfState(entry.stateId) === entry.name) || Boolean(entry.state);
-        if (!stateKnown && isCrop(entry.name)) block.getProperties = () => ({});
+        if (!stateKnown && memory?.hidesState?.(entry.name)) block.getProperties = () => ({});
         return block;
     }
 
@@ -318,7 +319,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
     function believedAt(x, y, z, range = Infinity) {
         if (!bot.entity?.position) return null;
         beginLook();
-        const inRange = policy.sight === 'all'
+        const inRange = rules.sight === 'all'
             || (x + 0.5 - eyeNow.x) ** 2 + (y + 0.5 - eyeNow.y) ** 2 + (z + 0.5 - eyeNow.z) ** 2 <= range * range;
         if (touching(x, y, z) || (inRange && visibleNow(x, y, z))) {
             const live = bot.blockAt(new Vec3(x, y, z));
@@ -439,18 +440,18 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         beginLook();
         const here = bot.entity.position;
         const t = now();
-        const entityView = { ...viewOpts, maxDistance: policy.entity_distance };
+        const entityView = { ...viewOpts, maxDistance: rules.entity_distance };
         const out = [];
         for (const entity of Object.values(bot.entities)) {
             if (entity === bot.entity || !entity.position) continue;
             const distance = entity.position.distanceTo(here);
             let known = false;
-            if (entity.type === 'player' && policy.players_through_walls === 'nametag'
+            if (entity.type === 'player' && rules.players_through_walls === 'nametag'
                 && distance <= NAMETAG_RANGE && entity.eyeHeight !== CROUCH_EYE_HEIGHT && nameTagOnScreen(entity)) {
                 known = true; // a standing player's name tag shows through walls, when it is on screen
-            } else if (policy.sight === 'all' && distance <= policy.entity_distance) {
+            } else if (rules.sight === 'all' && distance <= rules.entity_distance) {
                 known = true;
-            } else if (distance <= policy.entity_distance && sight.canSeeEntity(eyeNow, entity, entityView)) {
+            } else if (distance <= rules.entity_distance && sight.canSeeEntity(eyeNow, entity, entityView)) {
                 known = true;
             }
             if (known) {
@@ -518,7 +519,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
     function hearSound(soundName, position) {
         const subject = soundSubject(soundName);
         if (!subject || !position || !bot.entity?.position) return;
-        if (Math.hypot(position.x - bot.entity.position.x, position.y - bot.entity.position.y, position.z - bot.entity.position.z) > policy.hearing_radius) return;
+        if (Math.hypot(position.x - bot.entity.position.x, position.y - bot.entity.position.y, position.z - bot.entity.position.z) > rules.hearing_radius) return;
         const sound = { subject, source: soundSource(subject), position: { x: position.x, y: position.y, z: position.z }, at: now() };
         heardLog.push(sound);
         if (heardLog.length > 50) heardLog.shift();
@@ -528,7 +529,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         let inView = null;
         const told = describeSound(sound, bot.entity.position, () => (inView ??= entities()));
         for (const listener of heardListeners) {
-            try { listener(told); } catch (error) { warn(`[fair play] A listener for sounds failed: ${error.message}`); }
+            try { listener(told); } catch (error) { warn(`[perception] A listener for sounds failed: ${error.message}`); }
         }
     }
 
@@ -642,7 +643,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         },
         /** Sight only, right now (no touch, no memory): can the bot see this point? */
         seesPoint: point => {
-            if (policy.sight === 'all') return true;
+            if (rules.sight === 'all') return true;
             beginLook();
             return sight.canSeePoint(eyeNow, point, viewOpts);
         },
@@ -659,9 +660,9 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
          */
         seenWithin: (entity, ms) => {
             const live = liveOf(entity);
-            if (policy.sight === 'all') return true;
+            if (rules.sight === 'all') return true;
             beginLook();
-            if (sight.canSeeEntity(eyeNow, live, { ...viewOpts, maxDistance: policy.entity_distance })) {
+            if (sight.canSeeEntity(eyeNow, live, { ...viewOpts, maxDistance: rules.entity_distance })) {
                 const p = live.position;
                 lastSeenEntity.set(live.id, { at: now(), x: p.x, y: p.y, z: p.z, yaw: live.yaw, pitch: live.pitch });
                 return true;
@@ -673,7 +674,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
         seesEntity: entity => {
             entity = liveOf(entity); // a stand-in's own spot is where the mob was, not where it is
             beginLook();
-            return policy.sight === 'all' || sight.canSeeEntity(eyeNow, entity, { ...viewOpts, maxDistance: policy.entity_distance });
+            return rules.sight === 'all' || sight.canSeeEntity(eyeNow, entity, { ...viewOpts, maxDistance: rules.entity_distance });
         },
         /**
          * The screen the bot sees through right now (sight.js `screenOf`), or null when it sees all around.
@@ -696,7 +697,7 @@ export function createPerception({ bot, policy, memory = null, getStateId = null
             beginLook();
             const all = { maxDistance };
             return Object.values(bot.entities).filter(entity => entity !== bot.entity && entity.position && filter(entity)
-                && (policy.sight === 'all' ? entity.position.distanceTo(bot.entity.position) <= maxDistance
+                && (rules.sight === 'all' ? entity.position.distanceTo(bot.entity.position) <= maxDistance
                     : sight.canSeeEntity(eyeNow, entity, all)));
         },
         knowsCell: pos => blockAt(pos) !== null,

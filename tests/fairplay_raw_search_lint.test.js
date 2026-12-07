@@ -11,8 +11,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = 'src';
-// The fair-play modules are the boundary itself: perception is the one place that may read raw data.
-const SKIP = ['src/agent/fairplay/', 'src/agent/library/world_queries.js'];
+// Perception and fair play are the boundary itself: perception is the one place that may read raw data.
+const SKIP = ['src/agent/perception/', 'src/agent/fairplay/', 'src/agent/library/world_queries.js'];
 
 // Raw ways of asking mineflayer what is out there.
 const RAW_SEARCH = [

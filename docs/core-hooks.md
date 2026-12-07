@@ -1,7 +1,7 @@
 # Core Hooks
 
 Every edit this fork makes to a file that came from Mindcraft-CE is listed here. New code lives in
-`src/agent/fairplay/`, `src/agent/memory/`, `src/agent/storage/`, `src/agent/reflexes/`, `src/agent/smelting/`, `src/agent/neighbor/`,
+`src/agent/fairplay/`, `src/agent/perception/`, `src/agent/memory/`, `src/agent/storage/`, `src/agent/reflexes/`, `src/agent/smelting/`, `src/agent/neighbor/`,
 `src/agent/explore/`, `src/agent/farming/`, `src/agent/recovery/`, `src/agent/corridor/`, `src/agent/toolcare/`, `src/agent/trips/` and `src/agent/edition/` and needs no entry.
 
 **Why this list exists:** when CE updates, merge it, then re-check each hook below and run the tests. A short

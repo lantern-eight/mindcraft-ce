@@ -26,8 +26,8 @@ World memory is **on by default**. To turn it off, in `settings.js`:
 "world_memory": false,
 ```
 
-It works with `fair_play` on or off. Either way it records only what was in view: it sees through fair
-play's eyes, perception, which never sees through a wall. With fair play on, memory sees as fair play does (its
+It works with `fair_play` on or off. Either way it records only what was in view: it sees through
+[perception](perception.md), which never sees through a wall. With fair play on, memory sees as fair play does (its
 field of view and rules of sight). With fair play off, it sees all round the bot, as nothing then turns the bot
 to look, and only memory's eyes are on: the bot's searches, reach and commands are the stock bot's, and what it
 remembers adds to them. With `world_memory` off, nothing here runs:
