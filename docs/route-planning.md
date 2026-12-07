@@ -357,5 +357,6 @@ believes. Two more methods are wrapped: `getNeighbors`, to add level slantwise s
 The legs import the [edition seam](edition-seam.md) and the pathfinder, and are handed the perception to
 plan from. They import nothing from fair play.
 
-Tests are `tests/legs_*.test.js`; `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a
+Tests are `tests/legs_*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
+fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a
 trench not seen from the start, water, ice, and a long trip.

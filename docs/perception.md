@@ -78,5 +78,6 @@ any other module of this fork; what the bot remembers is handed to it.
   look around, and keeps only the cells perception says are in view.
 - **What depends on the edition is asked of the edition seam,** never read from game data, chunks or packets.
 
-Tests are `tests/perception_*.test.js`. `node tests/live/fairplay_perception_smoke.js` runs perception alone on
+Tests are `tests/perception_*.test.js`; `perception_imports.test.js` fails the build when a file here imports
+anything but the edition seam. `node tests/live/fairplay_perception_smoke.js` runs perception alone on
 a real server, and `tests/live/fairplay_perception_bench.js` times it for each release.
