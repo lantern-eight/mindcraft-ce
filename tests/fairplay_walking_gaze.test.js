@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { installWalkingGaze, WALKING_PITCH } from '../src/agent/fairplay/walking_gaze.js';
+import { installWalkingGaze, WALKING_PITCH, DESCENT_PITCH } from '../src/agent/fairplay/walking_gaze.js';
 import { guardGaze } from '../src/agent/reflexes/gaze.js';
 
 function walker({ screen = {}, moving = true } = {}) {
@@ -37,7 +37,7 @@ test('the pathfinder\'s level look while walking is tilted down under a narrow v
     assert.equal(allAround.looks.at(-1), 0, 'all around, the walk looks as it always has');
 });
 
-test('on a step up the look stays level, so the cell the head goes into is in view', async () => {
+test('on a step up the look stays level, so the cell the head goes into is in view; on a step down it looks at the floor below', async () => {
     const { bot, looks } = walker();
     const handlers = {};
     // The walker's bot has no events: give it some, then put the gaze on again over a fresh look.
@@ -51,6 +51,9 @@ test('on a step up the look stays level, so the cell the head goes into is in vi
     emit('path_update', { path: [{ x: 1.5, y: 64, z: 0.5 }, { x: 2.5, y: 65, z: 0.5 }] });
     await events.look(1, 0);
     assert.equal(looks.at(-1), WALKING_PITCH, 'the next step is level: at the ground ahead');
+    emit('path_update', { path: [{ x: 1.5, y: 63, z: 0.5 }, { x: 2.5, y: 62, z: 0.5 }] });
+    await events.look(1, 0);
+    assert.equal(looks.at(-1), DESCENT_PITCH, 'the next step is a block down: further down, at its floor');
     emit('path_update', { path: [{ x: 1.5, y: 65, z: 0.5 }] });
     emit('path_reset', 'stuck');
     await events.look(1, 0);

@@ -393,6 +393,8 @@ enderman's eyes, and seen by perception and world memory. The idle look-around g
   sees two and backs away. Before, every hit counted as the first zombie's while it was in reach: in the
   Bedrock arena the bot fought one for 15 s while the other hit it from behind, and backed away only when
   that one came into view. With the look it backed away about half a second after the first hit from behind.
+  A mob seen falling close by, on the side hits came from, accounts for them: the zombie that hit the bot from
+  behind and was then turned on and killed leaves nothing unseen to back away from.
 - **Seeing all around,** there is nothing to turn for, and the glance does nothing.
 
 ## Danger Zones

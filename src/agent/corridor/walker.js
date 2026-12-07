@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: CC0-1.0
+// A long walk made along a corridor: plan on the tile map, walk a short leg, look at how it went, plan again.
+//
+// A route planned block by block to a goal hundreds of blocks off, over land the bot has only partly seen,
+// doesn't finish in time; and a walk made of straight stretches toward the goal has no way to learn from the
+// one that failed. At the foot of a mountain it tried the same face again, and from a pocket under it the only
+// way on that it knew was straight ahead. A player crossing country keeps a rough picture: this way was a dead
+// end, that slope can be walked, the lake lies to the right. So the walk is planned twice. The tile map
+// (tiles.js) and the plan over it (field.js) pick the corridor, the line of 16-block tiles that costs least
+// from where the bot stands to the goal. The bot then walks one leg along it, LEG tiles on, as an ordinary
+// walk planned block by block by fair legs, which ends anywhere as near the goal as that tile (leg_goal.js).
+//
+// After each leg the corridor is planned again, with what the leg showed:
+//   - tiles the bot crossed on foot are walked crossings, cheap from then on, so a trip back keeps to the way
+//     out, and a way round found once is found again;
+//   - a leg that got the bot no nearer marks the crossing it couldn't make, in that direction, with a cost
+//     that depends on why: nothing moved, it walked and got nowhere, or the way led underground. The next
+//     plan goes round it when another way is cheaper, and comes back to it when none is;
+//   - the corridor chosen last time is a little cheaper than the rest, so the plan changes its mind only for
+//     a way that is clearly better, not at every tile that comes into view.
+//
+// The walk ends, and the walk to the goal itself is planned as before, when the goal is near, when a goal
+// lies deep in the ground (a player heads for the way in they know), when the bot is underground with no way
+// back to the daylight, or when leg after leg fails. A bot that finds itself underground on the way goes
+// back out and round, as on any long walk (fairplay/long_walk.js). And it stops, handing the trip back to
+// whoever sent the bot with the reason, when something changes on the way that a player would stop and think
+// about: hurt, hungry, night, a way much longer than it looked, someone near (hand_back.js).
+//
+// It runs from travel_guide.js in place of stretches when it is installed (install.js), so it needs no hook
+// of its own in skills.js. A leg is itself a goToGoal: a mark on the bot stops it from starting another.
+import { fairLegsOf } from '../fairplay/fair_legs.js';
+import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, backToDaylight, daylightWatch, noteEnd } from '../fairplay/long_walk.js';
+import { createTileMap, tileOf, neighborsOf, TILE } from './tiles.js';
+import { planField } from './field.js';
+import { GoalRegion } from './leg_goal.js';
+import { reasonsNow, handBackWatch, handBackText } from './hand_back.js';
+
+export const FROM = 96;      // a goal farther than this is walked to along a corridor
+export const NEAR = 48;      // and the corridor is left when the goal is this near: the walk plans to the goal itself
+export const LEG = 2;        // tiles down the corridor a leg is steered at
+const REACH = 5;             // tiles from where a leg began that it may end in
+const MOST_LEGS = 240;       // a bound on one walk
+const MOST_FAILS = 6;        // legs in a row that got nowhere before the walk gives the corridor up
+const GAINED = TILE / 2;     // a leg that brought the way left down by this much got somewhere
+const MOVED = 4;             // blocks: a leg that moved the bot less than this went nowhere
+const GOT_ON = 2;            // blocks nearer its aim, or higher than it had been, that a leg counts as getting on
+const LEG_STILL_MS = 40_000; // a leg that hasn't got on in this long is stopped
+const LEG_MOST_MS = 120_000; // and no leg goes on longer than this
+const GLANCE_MS = 1000;      // how often the bot takes in the land far off as it walks
+const FELL = 3.5;            // a drop of this many blocks in one fall is a crossing one way only
+const SAME_GOAL = 8;         // blocks: a goal this near the last walk's is the same trip
+const TRIP_KEPT_MS = 10 * 60_000; // how long a trip's corridor is kept to after its last leg
+const LEGS_KEPT = MOST_LEGS;  // the last legs kept, for a trip's record
+
+// For each bot: its tile map, the trip it is on (the goal and the corridor chosen last), the last legs
+// walked, for a trip's record, and the plan its leg is walking by.
+const statesOf = new WeakMap();
+function stateOf(bot) {
+    let state = statesOf.get(bot);
+    if (!state) statesOf.set(bot, state = { map: createTileMap(), trip: null, legs: [], last: null, plan: null, handBack: null });
+    return state;
+}
+/** The bot's tile map, made when first asked for. */
+export const tileMapOf = bot => stateOf(bot).map;
+/** The last legs a bot walked along corridors: { at, from, aim, end, ok, why, ms, planMs, toGo }, for a trip's record. */
+export const corridorLegsOf = bot => statesOf.get(bot)?.legs ?? [];
+/** The plan a bot's last leg was walked by: { field, from, aim, kept } (field.js), or null; for a replay to draw. */
+export const corridorPlanOf = bot => statesOf.get(bot)?.plan ?? null;
+/** Why the bot's last long walk handed its trip back, as text for the model, once; null when it didn't. */
+export function takeHandBack(bot) {
+    const state = statesOf.get(bot);
+    const text = state?.handBack ?? null;
+    if (state) state.handBack = null;
+    return text;
+}
+
+const tileHere = bot => tileOf(bot.entity.position.x, bot.entity.position.z);
+const same = (a, b) => a.tx === b.tx && a.tz === b.tz;
+const beside = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.tz - b.tz)) === 1;
+
+/**
+ * Keeps the map's walked crossings up to date as the bot moves: called a few times a second while it walks.
+ * A crossing made by falling counts one way only.
+ */
+function noteStep(bot, state) {
+    const position = bot.entity?.position;
+    if (!position) return;
+    const tile = tileOf(position.x, position.z), last = state.last;
+    if (bot.entity.onGround === false && !bot.entity.isInWater) return;
+    if (last && !same(last.tile, tile) && beside(last.tile, tile)) {
+        state.map.walkedCrossing(last.tile, tile, { fell: last.y - position.y >= FELL });
+    }
+    state.last = { tile, y: position.y };
+}
+
+/**
+ * Walks a bot with fair legs toward a far goal along a corridor, a leg at a time, and returns when the goal is
+ * near enough to plan to, or the corridor has stopped getting it nearer. Does nothing for a bot without fair
+ * legs, a goal near by or with no place, or a walk that is itself a leg. Rejects only when the trip was
+ * interrupted.
+ * @param {object} bot
+ * @param {object} goal - the pathfinder goal of the whole walk
+ * @param {(bot: object, text: string) => void} [log]
+ * @param {object} [options]
+ * @param {(bot: object, goal: object) => Promise<unknown>} [options.walk] - one leg's walk; goToGoal by default
+ * @param {() => Promise<unknown>} [options.between] - run before each leg after the first: the travel guide,
+ *   which takes the bot along a way it knows when one has come within reach
+ * @param {(bot: object, map: object) => void} [options.survey] - run before each plan: writes what the bot
+ *   knows of the land round it into the map
+ * @param {(bot: object, map: object) => void} [options.glance] - run every second of a leg: writes the land
+ *   the bot sees far off into the map, as it turns and walks
+ * @param {(bot: object, each: () => void) => Promise<unknown>} [options.lookRound] - turns the bot to the ways
+ *   it hasn't looked lately, calling `each` at every look; run before the first plan and after a leg that failed
+ * @param {(bot: object) => {health?: number, food?: number, timeOfDay?: number, players?: string[]}} [options.handBack] -
+ *   what the bot knows of itself and who is near, as it perceives them; with it, the walk hands the trip back
+ *   when that changes for the worse (hand_back.js), and takeHandBack says why
+ * @param {number} [options.watchMs], [options.underMs], [options.stillMs], [options.mostMs] - the limits, shorter in tests
+ * @returns {Promise<number>} how many legs were walked
+ */
+export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null, glance = null, lookRound = null,
+    handBack = null, watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS } = {}) {
+    const legs = fairLegsOf(bot);
+    if (onLongWalk(bot) || !legs) return 0;
+    const to = placeOf(goal);
+    if (!to) return 0;
+    const left = () => { const p = bot.entity.position; return Math.hypot(to.x - p.x, to.z - p.z); };
+    if (left() <= FROM) return 0;
+    if (deepGoal(bot, goal)) { noteEnd(bot, 'deep', left(), 0); return 0; }
+    walk ??= async (b, g) => (await import('../library/skills.js')).goToGoal(b, g);
+
+    const state = stateOf(bot), { map } = state;
+    // A walk to the goal of the last one, soon after it, is the same trip going on: its corridor is kept to.
+    if (!state.trip || Math.hypot(state.trip.to.x - to.x, state.trip.to.z - to.z) > SAME_GOAL || Date.now() - state.trip.at > TRIP_KEPT_MS) {
+        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null };
+    }
+    const trip = state.trip, goalTile = tileOf(to.x, to.z);
+    state.last = null;
+    state.handBack = null;
+
+    let walked = 0, fails = 0, why = null, legOn = null, glanced = 0, look = true;
+    // The bot is looked at as it goes: its crossings from tile to tile are noted, the land it sees far off is
+    // taken in, a spot in the open joins its trail, a leg that has run underground too long is stopped when
+    // there is a spot to go back to, and so is one that has stopped getting on or gone on too long.
+    const watch = daylightWatch(bot, legs, {
+        watchMs, underMs,
+        also: () => {
+            noteStep(bot, state);
+            if (!legOn) return;
+            const now = Date.now(), here = bot.entity.position;
+            if (glance && now - glanced >= GLANCE_MS) { glanced = now; glance(bot, map); legOn.goal.fresh(); }
+            // A leg is getting on while the bot keeps coming nearer its aim than it has been, or keeps
+            // climbing higher than it has been: one going back and forth at the foot of a face, or down
+            // into a hollow beside its way, does neither.
+            const near = legOn.goal.across({ x: Math.floor(here.x), z: Math.floor(here.z) });
+            if (near <= legOn.nearest - GOT_ON || here.y >= legOn.highest + GOT_ON) {
+                legOn.nearest = Math.min(legOn.nearest, near);
+                legOn.highest = Math.max(legOn.highest, here.y);
+                legOn.markAt = now;
+            }
+            if (now - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
+                legOn = null;
+                bot.pathfinder?.setGoal(null);
+            }
+        },
+    });
+    setOnLongWalk(bot, true);
+    try {
+        while (walked < MOST_LEGS && left() > NEAR && fails < MOST_FAILS) {
+            if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw new Error('Travel interrupted'); }
+            watch.look();
+            if (legs.underground?.()) {
+                let back = null;
+                try {
+                    back = await backToDaylight(bot, legs, walk, log);
+                } catch (error) {
+                    noteEnd(bot, 'interrupted', left(), walked);
+                    throw error;
+                }
+                // The tile the bot turned in is marked too, from every side: a way into it leads underground.
+                if (back) {
+                    const turned = tileOf(back.turned.x, back.turned.z);
+                    for (const tile of neighborsOf(turned.tx, turned.tz)) map.mark(tile, turned, 'underground');
+                }
+                if (!back?.out) { why = 'underground'; break; }
+                noteEnd(bot, 'wentBack', left(), walked);
+                watch.inTheOpen();
+                state.last = null;
+                continue;
+            }
+            // The way the bot knows is looked for again between legs, not only when the walk began: a trip back
+            // whose trail broke where it fell down a cliff passes near the part that leads home only later.
+            if (walked && between) {
+                await between();
+                state.last = null;
+                if (left() <= NEAR) { why = 'near'; break; }
+            }
+            // A way is chosen as a person chooses one: having looked round. The land far off is taken in the
+            // way the bot faces, so a plan made facing the goal knows the face ahead and nothing of the open
+            // land to either side of it. Setting out, and where a leg has just failed, the bot turns round
+            // first, and what each look shows goes into the map.
+            if (look && lookRound) {
+                const see = () => glance?.(bot, map);
+                try {
+                    see();
+                    await lookRound(bot, see);
+                } catch (error) {
+                    if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
+                }
+            }
+            look = false;
+            const planning = Date.now();
+            survey?.(bot, map);
+            const from = tileHere(bot);
+            const field = planField(map, from, goalTile, { kept: trip.kept });
+            const corridor = field.corridor(from, LEG + 1);
+            if (corridor.length < 2) { why = 'near'; break; }
+            // The trip is handed back when something has changed for the worse since it began. What the rest
+            // of the way costs is weighed against the share of the first plan that is left.
+            const toGo = field.toGo(from);
+            trip.first ??= { toGo, left: left() };
+            if (handBack) {
+                const planned = trip.first.left > 0 ? trip.first.toGo * left() / trip.first.left : null;
+                const now = reasonsNow({ ...handBack(bot), left: left(), toGo, planned });
+                const reason = trip.watch ? trip.watch.check(now) : null;
+                trip.watch ??= handBackWatch(now);
+                if (reason) {
+                    why = 'handBack';
+                    state.handBack = handBackText(reason, left());
+                    log(bot, state.handBack);
+                    break;
+                }
+            }
+            const aim = corridor[corridor.length - 1], within = field.toGo(aim);
+            const accepts = tile => field.toGo(tile) <= within && Math.max(Math.abs(tile.tx - from.tx), Math.abs(tile.tz - from.tz)) <= REACH;
+            state.plan = { field, from, aim, kept: trip.kept };
+            trip.kept = field.crossings(field.corridor(from));
+            trip.at = Date.now();
+
+            const began = Date.now(), start = bot.entity.position.clone(), planMs = began - planning;
+            walked++;
+            const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed }));
+            legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y };
+            watch.walking(true);
+            try {
+                await walk(bot, region);
+            } catch (error) {
+                if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
+                // A leg that couldn't be walked all the way is judged, as any, by where it left the bot.
+            } finally {
+                legOn = null;
+                watch.walking(false);
+            }
+            watch.look();
+
+            const here = bot.entity.position;
+            const at = tileHere(bot), ok = region.isEnd({ x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) });
+            let failed = null;
+            // One stopped underground is no sign that the corridor is wrong: the bot goes back and round.
+            if (!ok && !(legs.underground?.() && wayBack(bot, Date.now()))) {
+                const gained = field.toGo(from) - field.toGo(at);
+                if (gained < GAINED) {
+                    failed = bot.entity.position.distanceTo(start) < MOVED ? 'noWay' : 'stalled';
+                    // Every way on from here that the plan would take is marked: the leg was free to end in
+                    // any tile nearer the goal, and reached none of them. So the next plan leaves this tile
+                    // another way, and doesn't send the bot at the same ground by the tile beside it.
+                    for (const tile of neighborsOf(at.tx, at.tz)) if (field.toGo(tile) < field.toGo(at)) map.mark(at, tile, failed);
+                }
+            }
+            fails = failed ? fails + 1 : ok ? 0 : fails;
+            look = Boolean(failed);
+            state.legs.push({ at: began, from: [from.tx, from.tz], aim: [aim.tx, aim.tz], end: [at.tx, at.tz], ok, why: failed,
+                ms: Date.now() - began, planMs, toGo: Math.round(field.toGo(at)) });
+            if (state.legs.length > LEGS_KEPT) state.legs.shift();
+        }
+        why ??= left() <= NEAR ? 'near' : fails >= MOST_FAILS ? 'stale' : 'most';
+        noteEnd(bot, why, left(), walked);
+        if (walked && why !== 'handBack') log(bot, `Walked ${walked} legs toward the goal; ${Math.round(left())} blocks left.`);
+        return walked;
+    } finally {
+        watch.stop();
+        setOnLongWalk(bot, false);
+    }
+}

@@ -1,8 +1,8 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index a54f9fd..5fbf3bf 100644
+index 2ee91af..a41f89c 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
-@@ -97,6 +97,7 @@ function inject (bot) {
+@@ -96,6 +96,7 @@ function inject (bot) {
    }
  
    bot.pathfinder.getPathTo = (movements, goal, timeout) => {
@@ -10,7 +10,7 @@ index a54f9fd..5fbf3bf 100644
      const generator = bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout })
      const { value: { result, astarContext: context } } = generator.next()
      astarContext = context
-@@ -288,6 +289,9 @@ function inject (bot) {
+@@ -291,6 +292,9 @@ function inject (bot) {
    }
  
    bot.pathfinder.stop = () => {
@@ -20,7 +20,7 @@ index a54f9fd..5fbf3bf 100644
      stopPathing = true
    }
  
-@@ -304,9 +308,16 @@ function inject (bot) {
+@@ -307,10 +311,17 @@ function inject (bot) {
    function postProcessPath (path) {
      for (let i = 0; i < path.length; i++) {
        const curPoint = path[i]
@@ -30,16 +30,17 @@ index a54f9fd..5fbf3bf 100644
 +      // raw corner coordinates and the executor steers into the frame
 +      if (curPoint.toBreak.length > 0 || curPoint.toPlace.some(p => !p.useOne)) break
        const b = bot.blockAt(new Vec3(curPoint.x, curPoint.y, curPoint.z))
--      if (b && (b.type === waterType || ((b.type === ladderId || b.type === vineId) && i + 1 < path.length && path[i + 1].y < curPoint.y))) {
 +      // An openable block is a doorway: its node is the floor centre. getPositionOnTopOf
 +      // would put it on top of the swung-open leaf (offset ~0.9 and a block up), which
 +      // the walk simulation can never reach — the bot stands in the open doorway until 'stuck'
 +      const doorway = stateMovements && stateMovements.openable && b && stateMovements.openable.has(b.type)
-+      if (b && (b.type === waterType || doorway || ((b.type === ladderId || b.type === vineId) && i + 1 < path.length && path[i + 1].y < curPoint.y))) {
+       const liquid = b && b.boundingBox === 'empty' && (stateMovements.liquids.has(b.type) || b.isWaterlogged === true)
+-      if (b && (liquid || ((b.type === ladderId || b.type === vineId) && i + 1 < path.length && path[i + 1].y < curPoint.y))) {
++      if (b && (liquid || doorway || ((b.type === ladderId || b.type === vineId) && i + 1 < path.length && path[i + 1].y < curPoint.y))) {
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -808,6 +819,7 @@ function inject (bot) {
+@@ -812,6 +823,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -47,7 +48,7 @@ index a54f9fd..5fbf3bf 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -852,6 +864,7 @@ function inject (bot) {
+@@ -856,6 +868,7 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -55,7 +56,7 @@ index a54f9fd..5fbf3bf 100644
                  if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -934,6 +947,9 @@ function inject (bot) {
+@@ -938,6 +951,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)
@@ -122,7 +123,7 @@ index 0b8b9de..994129f 100644
        // otherwise chaining waypoints does not work properly.
        setTimeout(() => {
 diff --git a/node_modules/mineflayer-pathfinder/lib/movements.js b/node_modules/mineflayer-pathfinder/lib/movements.js
-index d9959a6..c08fb50 100644
+index ba37405..8ab434e 100644
 --- a/node_modules/mineflayer-pathfinder/lib/movements.js
 +++ b/node_modules/mineflayer-pathfinder/lib/movements.js
 @@ -50,7 +50,7 @@ class Movements {
@@ -134,7 +135,7 @@ index d9959a6..c08fb50 100644
      // Bedrock names water and lava that are still spreading as blocks of their own.
      if (registry.blocksByName.flowing_lava) this.blocksToAvoid.add(registry.blocksByName.flowing_lava.id)
  
-@@ -67,7 +67,7 @@ class Movements {
+@@ -68,7 +68,7 @@ class Movements {
  
      this.climbables = new Set()
      this.climbables.add(registry.blocksByName.ladder.id)
@@ -143,7 +144,7 @@ index d9959a6..c08fb50 100644
      this.emptyBlocks = new Set()
  
      this.replaceables = new Set()
-@@ -103,13 +103,13 @@ class Movements {
+@@ -104,13 +104,13 @@ class Movements {
        }
      })
      registry.blocksArray.forEach(block => {
@@ -159,7 +160,7 @@ index d9959a6..c08fb50 100644
  
      this.exclusionAreasStep = []
      this.exclusionAreasBreak = []
-@@ -295,6 +295,7 @@ class Movements {
+@@ -296,6 +296,7 @@ class Movements {
      cost += this.exclusionStep(block) // Is excluded so can't move or break
      cost += this.getNumEntitiesAt(block.position, 0, 0, 0) * this.entityCost
      if (block.safe) return cost
@@ -167,7 +168,7 @@ index d9959a6..c08fb50 100644
      if (!this.safeToBreak(block)) return 100 // Can't break, so can't move
      toBreak.push(block.position)
  
-@@ -390,7 +391,7 @@ class Movements {
+@@ -391,7 +392,7 @@ class Movements {
          cost += this.exclusionBreak(blockD)
          toBreak.push(blockD.position)
        }
@@ -176,7 +177,7 @@ index d9959a6..c08fb50 100644
        toPlace.push({ x: node.x, y: node.y - 1, z: node.z, dx: dir.x, dy: 0, dz: dir.z })
        cost += this.placeCost // additional cost for placing a block
      }
-@@ -399,7 +400,7 @@ class Movements {
+@@ -400,7 +401,7 @@ class Movements {
      if (cost > 100) return
  
      // Open fence gates
@@ -185,7 +186,7 @@ index d9959a6..c08fb50 100644
        toPlace.push({ x: node.x + dir.x, y: node.y, z: node.z + dir.z, dx: 0, dy: 0, dz: 0, useOne: true }) // Indicate that a block should be used on this block not placed
      } else {
        cost += this.safeOrBreak(blockC, toBreak)
-@@ -417,6 +418,9 @@ class Movements {
+@@ -418,6 +419,9 @@ class Movements {
  
      const blockC = this.getBlock(node, dir.x, 0, dir.z) // Landing block or standing on block when jumping up by 1
      const y = blockC.physical ? 1 : 0
@@ -195,7 +196,7 @@ index d9959a6..c08fb50 100644
  
      const block0 = this.getBlock(node, 0, -1, 0)
  
-@@ -425,6 +429,7 @@ class Movements {
+@@ -426,6 +430,7 @@ class Movements {
      const blockB1 = this.getBlock(node, 0, y + 1, dir.z)
      const blockC1 = this.getBlock(node, 0, y, dir.z)
      const blockD1 = this.getBlock(node, 0, y - 1, dir.z)
@@ -203,7 +204,7 @@ index d9959a6..c08fb50 100644
      cost1 += this.safeOrBreak(blockB1, toBreak1)
      cost1 += this.safeOrBreak(blockC1, toBreak1)
      if (blockD1.height - block0.height > 1.2) cost1 += this.safeOrBreak(blockD1, toBreak1)
-@@ -434,6 +439,7 @@ class Movements {
+@@ -435,6 +440,7 @@ class Movements {
      const blockB2 = this.getBlock(node, dir.x, y + 1, 0)
      const blockC2 = this.getBlock(node, dir.x, y, 0)
      const blockD2 = this.getBlock(node, dir.x, y - 1, 0)
@@ -211,7 +212,7 @@ index d9959a6..c08fb50 100644
      cost2 += this.safeOrBreak(blockB2, toBreak2)
      cost2 += this.safeOrBreak(blockC2, toBreak2)
      if (blockD2.height - block0.height > 1.2) cost2 += this.safeOrBreak(blockD2, toBreak2)
-@@ -722,6 +728,12 @@ class Movements {
+@@ -737,6 +743,12 @@ class Movements {
  
      return neighbors
    }
