@@ -253,7 +253,7 @@ World memory holds only what a player in the bot's place could know:
   front.
 - **The trail** is the bot's own past positions, and a route is made only of spots it has stood on.
   Ordinary travel is held to what the bot has seen as well, but has to guess at what it has not
-  ([how the bot plans a route](fair-play.md#how-the-bot-plans-a-route)). The trail guesses at nothing.
+  ([how the bot plans a route](route-planning.md)). The trail guesses at nothing.
 - **A change** is only noticed by looking again.
 - **A told place** is only what a player said, and is never treated as seen until the bot has seen it.
 

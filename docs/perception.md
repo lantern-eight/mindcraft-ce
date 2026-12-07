@@ -7,6 +7,7 @@ far off. It is a module of its own, in `src/agent/perception/`, and other module
 
 - **[Fair play](fair-play.md)** answers every search, command and skill from it, so the bot knows only what
   a survival player in its place could.
+- **[Route planning](route-planning.md)** has the pathfinder plan over what it knows.
 - **[World memory](world-memory.md)** records what it has in view, with fair play on or off.
 - **[Corridors](corridors.md)** take the far land for their map from it.
 - **[Threat reflexes](threat-reflexes.md)** and looking around use its sight tests.

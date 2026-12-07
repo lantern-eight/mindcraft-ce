@@ -8,8 +8,8 @@ import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
 import { walkerBot } from './helpers/walker_bot.js';
 import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
-import { installFairLegs, fairLegsOf } from '../src/agent/fairplay/fair_legs.js';
-import { walkInStretches, stretchEndsOf, STRETCH, STRETCH_FROM } from '../src/agent/fairplay/stretches.js';
+import { installFairLegs, fairLegsOf } from '../src/agent/legs/fair_legs.js';
+import { walkInStretches, stretchEndsOf, STRETCH, STRETCH_FROM } from '../src/agent/legs/stretches.js';
 
 function stoodBot({ legs = true } = {}) {
     const world = fixtureWorld({ min: [-16, -4, -16], max: [16, 8, 16] });

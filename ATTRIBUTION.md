@@ -100,7 +100,7 @@ No code was copied for these. They are credited because the work builds on them.
 - **Taking ground that has not been seen for passable, and planning again as it comes into view** is the
   freespace assumption of robot navigation in unknown terrain (A. Stentz, *Optimal and Efficient Path
   Planning for Partially-Known Environments*, 1994; S. Koenig and M. Likhachev, *D\* Lite*, 2002). Used by
-  the route planning in `src/agent/fairplay/fair_legs.js`, which searches afresh each time where those
+  the route planning in `src/agent/legs/fair_legs.js`, which searches afresh each time where those
   repair the last search.
 - **Planning a long walk on a coarse map and walking it in short legs planned in full** is hierarchical
   pathfinding (A. Botea, M. Müller and J. Schaeffer, *Near Optimal Hierarchical Path-Finding*, 2004), and
@@ -116,12 +116,12 @@ No code was copied for these. They are credited because the work builds on them.
   in `route_travel.js`. Idea only, no code: `src/agent/corridor/hand_back.js` is this fork's own.
 - **Checking that the routes and the walking agree about vines** comes from the CornBotVL fork
   [`marlucool/mindcraft-ce`](https://github.com/marlucool/mindcraft-ce) (MIT), which lists that check among its
-  pathfinder fixes. Idea only, no code: the price on a climb up vines in `src/agent/fairplay/fair_legs.js` is
+  pathfinder fixes. Idea only, no code: the price on a climb up vines in `src/agent/legs/fair_legs.js` is
   this fork's own answer.
 - **Pricing a route's landing on farmland** comes from
   [`simondoccumentmanager2-glitch/mindcraft`](https://github.com/simondoccumentmanager2-glitch/mindcraft)
   ("Yosi"), which lists it among its movement rules. Idea only, no code: the price on a step onto farmland in
-  `src/agent/fairplay/fair_legs.js` is this fork's own.
+  `src/agent/legs/fair_legs.js` is this fork's own.
 - **Sparing good tools on a walk's digs** (a plain tool before an enchanted one, never a tool's last uses) comes
   from the same fork's movement rules (`movement_rules.js`). Idea only, no code: the choice in
   `src/agent/toolcare/` is this fork's own.
@@ -295,6 +295,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 
 - `src/agent/fairplay/` (all files)
 - `src/agent/perception/` (all files)
+- `src/agent/legs/` (all files)
 - `src/agent/memory/` (all files)
 - `src/agent/storage/` (all files but `keep_plan.js`, which is MIT: see above)
 - `src/agent/edition/` (all files)
@@ -314,7 +315,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/fetch_way.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/store_way.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`,
   `src/agent/action_hold.js`, `src/models/prompt_cache.js`
-- `tests/fairplay_*.test.js`, `tests/perception_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/trips_*.test.js`, `tests/corridor_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
+- `tests/fairplay_*.test.js`, `tests/perception_*.test.js`, `tests/legs_*.test.js`, `tests/memory_*.test.js`, `tests/storage_*.test.js` (but `tests/storage_keep_plan.test.js`, which is MIT), `tests/reflexes_*.test.js`, `tests/neighbor_*.test.js`, `tests/explore_*.test.js`, `tests/farming_*.test.js`, `tests/recovery_*.test.js`, `tests/toolcare_*.test.js`, `tests/trips_*.test.js`, `tests/corridor_*.test.js`, `tests/smelting_*.test.js`, `tests/edition.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
   `tests/skills_missing_player.test.js`, `tests/skills_chest_kinds.test.js`, `tests/skin_command.test.js`, `tests/command_blacklist.test.js`,
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/bag_room.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
@@ -346,7 +347,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/legs_scenarios.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/bedrock_*.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results.json`, `tests/live/round_check.js`,
   `tests/live/route_results.json`
-- `docs/fair-play.md`, `docs/perception.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
+- `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/prompt-caching.md`
 - `README.md`, `CHANGELOG.md`, `CLAUDE.md`, and this file, and on the `bedrock` branch `CHANGELOG-bedrock.md`
 

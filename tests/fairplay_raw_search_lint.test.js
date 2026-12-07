@@ -91,6 +91,16 @@ const ALLOWED = [
         why: "The map's seen list asks which columns are loaded. Under fair play it is given the columns sent from memory instead (memory/map_feed.js).",
     },
     {
+        file: 'src/agent/legs/fair_legs.js',
+        line: 'export function installFairLegs(bot, { getPerception, getEntities = () => getPerception()?.entities() ?? [], sightRange = 24,',
+        why: 'Asks perception, which gives only the mobs the bot can perceive, for the ones a route has to go round. It is the fair list, not the raw entity table.',
+    },
+    {
+        file: 'src/agent/legs/fair_legs.js',
+        line: 'lamps = (getPerception()?.findBlocks({ matching: [...lampLight.keys()], maxDistance: 48, count: 256 }) ?? [])',
+        why: 'Asks perception for the lamps the bot knows of, to tell lit ground from dark. It is the fair search, not mineflayer\'s.',
+    },
+    {
         file: 'src/agent/memory/recorder.js',
         line: 'for (const entity of perception.entities()) {',
         why: 'Asks perception, which gives only the animals the bot can perceive. It is the fair list, not the raw entity table.',

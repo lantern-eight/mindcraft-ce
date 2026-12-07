@@ -240,6 +240,7 @@ all, to look into a world after a run.
 |---|---|
 | [docs/fair-play.md](docs/fair-play.md) | What fair play does, every switch, known limits, and the code layout |
 | [docs/perception.md](docs/perception.md) | What the bot has seen and heard: the rules of sight, what perception answers, and the modules that build on it |
+| [docs/route-planning.md](docs/route-planning.md) | How a route is planned over what the bot has seen: what unseen ground counts as, what a walk looks at as it goes, and what each kind of step costs |
 | [docs/world-memory.md](docs/world-memory.md) | What the bot remembers with world memory on, what the model can ask, and how changes are noticed |
 | [docs/chest-sorting.md](docs/chest-sorting.md) | Whose chests the bot sorts, what a sort does, putting away and fetching, what the model can ask, and what happens when things go wrong |
 | [docs/smelting.md](docs/smelting.md) | How the bot smelts: which furnace, which fuel, the wait with the furnace shut, when it stops, and loading a furnace and coming back |

@@ -225,7 +225,7 @@ the map on or off. Under fair play the map knows only what world memory holds (`
 | `src/agent/corridor/hand_back.js` | When the walk stops to hand the trip back, and what it says |
 | `src/agent/corridor/install.js` | The setting, and the hook into travel |
 | `src/agent/perception/skyline.js` | The far view |
-| `src/agent/fairplay/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
+| `src/agent/legs/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
 
 It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`. The one edit to a file
 of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed back (core hook 41 in

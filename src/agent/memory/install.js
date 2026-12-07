@@ -10,7 +10,7 @@
 //
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
 import settings from '../settings.js';
-import { fairLegsOf } from '../fairplay/fair_legs.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { protectorOf } from '../neighbor/enforce.js';

@@ -303,7 +303,7 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
     }
 
     /**
-     * What the bot believes fills a cell, for planning a route (fair_legs.js). Unlike blockAt it tells
+     * What the bot believes fills a cell, for planning a route (legs/fair_legs.js). Unlike blockAt it tells
      * "I know this is empty" from "I have never seen this", which is the difference between a drop and
      * ground the bot simply has not looked at yet.
      *

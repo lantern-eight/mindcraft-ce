@@ -22,7 +22,7 @@
 // How it hooks in: no file of Mindcraft-CE's or of the pathfinder's is edited. Every route search asks the
 // pathfinder's `Movements` class for the steps from a cell (`getNeighbors`), and this wraps that method on
 // the class, once, at run time, adding each step's price for bots that have places priced. Any other bot
-// gets the steps exactly as before. Fair legs (src/agent/fairplay/fair_legs.js) wraps the same method to
+// gets the steps exactly as before. Fair legs (src/agent/legs/fair_legs.js) wraps the same method to
 // add steps of its own, so it calls patchRoutePricing() again after its own wrap: the pricing stays the
 // outermost layer and prices those steps too, and a copy of it further in lets the call through unpriced,
 // so no step is priced twice.

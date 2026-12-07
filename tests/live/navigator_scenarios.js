@@ -51,7 +51,7 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+    const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');

@@ -15,6 +15,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   [docs/perception.md](docs/perception.md)), which fair play, world memory and corridors build on. The bot
   sees and hears as before. World memory and corridors no longer read fair play's settings to run with fair
   play off, and a search cut short by its time budget is logged under `[perception]`.
+- Route planning over what the bot has seen is a module of its own too (`src/agent/legs/`,
+  [docs/route-planning.md](docs/route-planning.md)), where its part of the fair-play guide has moved. Routes
+  are planned as before.
 
 ## [1.43.1-bedrock.1.45.1] - 2026-12-07
 

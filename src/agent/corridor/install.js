@@ -16,7 +16,7 @@ import { PLAYER_NEAR } from './hand_back.js';
 import { worldQueries } from '../library/world_queries.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { installFairLegs } from '../fairplay/fair_legs.js';
+import { installFairLegs } from '../legs/fair_legs.js';
 import { farView } from '../perception/skyline.js';
 
 /**

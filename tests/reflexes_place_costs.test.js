@@ -12,7 +12,7 @@ import { addPlaceCosts, placeCostAt } from '../src/agent/library/place_costs.js'
 import { createDangerZones } from '../src/agent/reflexes/danger_zones.js';
 import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
-import { installFairLegs } from '../src/agent/fairplay/fair_legs.js';
+import { installFairLegs } from '../src/agent/legs/fair_legs.js';
 
 const near = (x, y, z, range = 1) => new pf.goals.GoalNear(x, y, z, range);
 

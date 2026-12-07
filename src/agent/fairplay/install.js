@@ -19,7 +19,7 @@
 //      (src/agent/memory/install.js, which also runs with fair play off). With it off, the bot knows only
 //      what it touches and sees now.
 //   8. Fair legs, on the first spawn: the pathfinder plans its routes over what the bot has seen, not
-//      over every loaded block (fair_legs.js).
+//      over every loaded block (legs/fair_legs.js).
 //   9. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (stairs_down.js).
 //  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
@@ -45,7 +45,7 @@ import { registerMode } from '../modes.js';
 import { setAttackReach, setFaceBeforeHit } from '../library/attack_reach.js';
 import { setDigDownWay } from '../library/dig_down_way.js';
 import { digStairsDown } from '../library/stairs_down.js';
-import { installFairLegs } from './fair_legs.js';
+import { installFairLegs } from '../legs/fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
 import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
