@@ -2,6 +2,7 @@ import * as mc from "../../utils/mcdata.js";
 import * as world from "./world.js";
 import { collectBlocks } from './mining.js';
 import { assertActionOwner, actionContext, onActionCleanup, cancellable } from '../action_context.js';
+import { routeOrNull } from './route_travel.js';
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import settings from "../../../settings.js";
@@ -1372,7 +1373,7 @@ function startDoorInterval(bot) {
     return doorCheckInterval;
 }
 
-export async function goToPosition(bot, x, y, z, min_distance=2) {
+export async function goToPosition(bot, x, y, z, min_distance=2, { route = true, label = null } = {}) {
     assertActionOwner(bot);
     /**
      * Navigate to the given position.
@@ -1381,7 +1382,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
      * @param {number} y, the y coordinate to navigate to. If null, the bot's current y coordinate will be used.
      * @param {number} z, the z coordinate to navigate to. If null, the bot's current z coordinate will be used.
      * @param {number} distance, the distance to keep from the position. Defaults to 2.
-     * @returns {Promise<boolean>} true if the position was reached, false otherwise.
+     * @returns {Promise<boolean|object>} true if the position was reached, false otherwise. A far walk routed over the map returns the trip's result instead, {status, text}, with status 'ok' when it arrived.
      * @example
      * let position = world.world.getNearestBlock(bot, "oak_log", 64).position;
      * await skills.goToPosition(bot, position.x, position.y, position.x + 20);
@@ -1396,6 +1397,19 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         return true;
     }
     
+    // Every far walk is routed over the Cartography map when routing is on (see route_travel.js); null means
+    // walk it with the pathfinder alone. The route's own legs pass `route: false`, so a leg is never routed
+    // again. `label` names a remembered place in the trip's report. Routing needs the agent, which only a
+    // running action knows.
+    const agent = route ? actionContext(bot)?.agent : null;
+    if (agent) {
+        const routed = await routeOrNull(agent, { x, y, z }, { closeness: min_distance, label });
+        if (routed) {
+            log(bot, routed.text);
+            return routed;
+        }
+    }
+
     const checkDigProgress = () => {
         if (bot.interrupt_code) return;
         if (bot.targetDigBlock) {

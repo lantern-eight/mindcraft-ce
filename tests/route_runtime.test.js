@@ -11,6 +11,7 @@ import { initModes } from '../src/agent/modes.js';
 import { getCommand } from '../src/agent/commands/index.js';
 import { executeTool } from '../src/agent/commands/tool_registry.js';
 import { setRouteDeps, MAX_UNSTUCK_RESUMES } from '../src/agent/library/route_travel.js';
+import * as skills from '../src/agent/library/skills.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(condition, ms = 5000) {
@@ -24,7 +25,8 @@ async function until(condition, ms = 5000) {
 function stepRoute(step = 40, ground = 70) {
     const calls = [];
     const fn = async (agent, from, to) => {
-        calls.push({ from: { ...from } });
+        calls.push({ from: { ...from }, to: { ...to } });
+        if (calls.length > 100) throw new Error('runaway route requests');
         const dx = to.x - from.x, dz = to.z - from.z;
         const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / step));
         const waypoints = [];
@@ -37,8 +39,11 @@ function stepRoute(step = 40, ground = 70) {
     return fn;
 }
 
-/** goTo behaviours by call: 'walk' (arrive), 'stuck' (no movement, clock runs on), 'hang' (no movement, clock still). */
-function setup(t, script = []) {
+/**
+ * goTo behaviours by call: 'walk' (arrive), 'stuck' (no movement, clock runs on), 'hang' (no movement, clock still).
+ * With `realLegs`, legs go through the route's own skills.goToPosition instead, which fails on the fake bot.
+ */
+function setup(t, script = [], { realLegs = false } = {}) {
     let clock = 0;
     const bot = new EventEmitter();
     Object.assign(bot, {
@@ -74,17 +79,18 @@ function setup(t, script = []) {
     const goCalls = [];
     const moves = [];
     const fetchRoute = stepRoute();
+    const goTo = async (b, x, y, z) => {
+        const kind = script[goCalls.length] ?? 'walk';
+        goCalls.push(kind);
+        if (kind === 'walk') { Object.assign(b.entity.position, { x, y, z }); return true; }
+        return await new Promise(resolve => {
+            const timer = kind === 'stuck' ? setInterval(() => { clock += 25000; }, 2) : null;
+            stopLeg = () => { clearInterval(timer); stopLeg = null; resolve(false); };
+        });
+    };
     const restore = setRouteDeps({
         fetchRoute,
-        goTo: async (b, x, y, z) => {
-            const kind = script[goCalls.length] ?? 'walk';
-            goCalls.push(kind);
-            if (kind === 'walk') { Object.assign(b.entity.position, { x, y, z }); return true; }
-            return await new Promise(resolve => {
-                const timer = kind === 'stuck' ? setInterval(() => { clock += 25000; }, 2) : null;
-                stopLeg = () => { clearInterval(timer); stopLeg = null; resolve(false); };
-            });
-        },
+        ...(realLegs ? {} : { goTo }),
         moveAway: async (b, distance) => { moves.push(distance); b.entity.position.x += distance; return true; },
         now: () => clock, sleep: ms => wait(Math.min(ms, 50)), nearbyPlaces: () => [], settlementInside: async () => null,
         watchIntervalMs: 5, legTimeoutMs: 3000, handoverWaitMs: 200,
@@ -180,4 +186,34 @@ test('a trip that crashes unpauses unstuck and the command falls back to plain p
     // plain pathfinding on the fake bot fails (no real pathfinder); only the unpause matters here
     await goTo.perform.structured(s.agent, 200, 70, 0, 2);
     assert.deepEqual(s.events, ['pause', 'unpause']);
+});
+
+test('a far skills.goToPosition is routed whichever action calls it', async t => {
+    const s = setup(t);
+    let walked = null;
+    // like most skills, this one ignores what goToPosition returns: the trip's report still reaches the output
+    const result = await s.agent.actions.runAction('action:anySkill', async () => {
+        walked = await skills.goToPosition(s.bot, 200, 70, 0, 2);
+        return true;
+    });
+    assert.equal(walked.status, 'ok');
+    assert.match(walked.text, /You have reached \(200, 70, 0\)/);
+    assert.equal(result.status, 'ok');
+    assert.match(result.text, /Trip: /);
+    assert.ok(s.fetchRoute.calls.length >= 1);
+    assert.deepEqual(s.events, ['pause', 'unpause']);
+});
+
+test('skills.goToPosition with route: false is not routed', async t => {
+    const s = setup(t);
+    await s.agent.actions.runAction('action:anySkill', () => skills.goToPosition(s.bot, 200, 70, 0, 2, { route: false }));
+    assert.equal(s.fetchRoute.calls.length, 0);
+    assert.deepEqual(s.events, []);
+});
+
+test('the route walks its legs without routing them again', async t => {
+    const s = setup(t, [], { realLegs: true });
+    await goTo.perform.structured(s.agent, 200, 70, 0, 2);
+    assert.ok(s.fetchRoute.calls.length >= 1);
+    for (const call of s.fetchRoute.calls) assert.deepEqual(call.to, { x: 200, y: 70, z: 0 }, 'only the trip itself asks for a route');
 });

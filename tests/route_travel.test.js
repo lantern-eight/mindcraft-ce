@@ -451,13 +451,15 @@ test('memory off or absent is a no-op', async () => {
     }
 });
 
-test('the commands are registered and wired to the router', async () => {
+test('the commands are registered and routing has one call site, in goToPosition', async () => {
     const { getCommand } = await import('../src/agent/commands/index.js');
     assert.ok(getCommand('!goToCoordinates'));
     assert.ok(getCommand('!goToRememberedPlace'));
     const fs = await import('node:fs');
-    const source = fs.readFileSync(new URL('../src/agent/commands/actions.js', import.meta.url), 'utf8');
-    assert.equal((source.match(/routeOrNull\(/g) ?? []).length, 2);
+    const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+    const calls = source => (source.match(/routeOrNull\(/g) ?? []).length;
+    assert.equal(calls(read('../src/agent/commands/actions.js')), 0);
+    assert.equal(calls(read('../src/agent/library/skills.js')), 1);
 });
 
 // ---- shore-following ----

@@ -51,7 +51,7 @@ export class ActionManager {
             if (cancelledBeforeStart()) return this._cancelledBeforeStart();
             this.agent.clearBotLogs();
             const controller = new AbortController();
-            owner = {id: ++this.sequence, bot: this.agent.bot, controller, signal: controller.signal, cleanups:new Set()};
+            owner = {id: ++this.sequence, agent: this.agent, bot: this.agent.bot, controller, signal: controller.signal, cleanups:new Set()};
             this.owner = owner;
             this.executing = true;
             this.currentActionLabel = label;

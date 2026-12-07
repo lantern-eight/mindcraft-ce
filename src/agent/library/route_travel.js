@@ -1,5 +1,5 @@
 /**
- * Map-based long-range travel for `!goToCoordinates` / `!goToRememberedPlace`.
+ * Map-based long-range travel for far `skills.goToPosition` walks, whichever command or skill started them.
  *
  * Asks the topography service for a route over everything this bot has seen (`GET /route`), then walks it
  * one waypoint at a time with the ordinary pathfinder (`skills.goToPosition`), replanning at each waypoint
@@ -143,9 +143,10 @@ async function fetchSettlementInside(agent, pos, { fetchImpl = globalThis.fetch,
     return (data?.settlements ?? []).find(s => s?.inside) ?? null;
 }
 
+/** One leg of the route, walked with the pathfinder alone: a leg is never routed again. */
 async function defaultGoTo(bot, x, y, z, closeness) {
     const skills = await import('./skills.js');
-    return await skills.goToPosition(bot, x, y, z, closeness);
+    return await skills.goToPosition(bot, x, y, z, closeness, { route: false });
 }
 
 async function defaultMoveAway(bot, distance) {
