@@ -18,7 +18,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   memory keeps the name `!recall`, and a spot asked of it as `"x z"` is passed on to the map's.
 - **Under fair play the map is fed from world memory:** what the bot has seen, sent when memory changes, never the
   chunks the server sent, which hold what is underground and behind walls. With world memory off nothing is sent.
-  With fair play off the map gets Mindcraft-CE's feed. See `docs/world-memory.md`, "The Map".
+  With fair play off the map gets Mindcraft-CE's feed on Java Edition. On Bedrock Edition, whose chunks that feed
+  can't read, the map is fed from world memory either way. See `docs/world-memory.md`, "The Map".
 - From Mindcraft-CE's `develop`: the Andy API's anonymous limits, a warning at startup for an Andy profile with
   no key, and one chat line when the limit is reached; a Claude model's default output limit that fits older
   models (8,192 tokens on Claude 3.5, 4,096 on Claude 3); and a hand-over in `!givePlayer` that stands where a

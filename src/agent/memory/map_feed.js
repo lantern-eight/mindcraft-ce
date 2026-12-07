@@ -13,8 +13,10 @@
 // The map also keeps a list of the chunks the bot has "seen", which it answers for. Here those are the columns
 // this feed has sent, for as long as the server has them loaded round the bot.
 //
-// With fair play off the map gets Mindcraft-CE's own feed, as it would without this fork. With fair play on and
-// world memory off nothing is sent: there is nothing the bot could fairly tell the map.
+// With fair play off the map gets Mindcraft-CE's own feed, as it would without this fork. That feed reads chunks in
+// the shape Java Edition keeps them, so on Bedrock Edition the map is fed from world memory whatever fair play is
+// set to. With world memory off nothing is sent then: under fair play there is nothing the bot could fairly tell
+// the map, and on Bedrock nothing the map could read.
 import settings from '../settings.js';
 import { resolvePolicy } from '../fairplay/policy.js';
 import { Feed } from '../topography/feed.js';
@@ -26,14 +28,16 @@ const AIR = 'minecraft:air';
 const RESEND_AFTER_MS = 5000; // the stock feed's wait before it sends a chunk again
 
 /**
- * The map's feed for an agent: Mindcraft-CE's when fair play is off, and one fed from world memory when it is on.
- * Chosen when the bot is made, before anything loads, so that the stock feed never sends a chunk under fair play.
+ * The map's feed for an agent: Mindcraft-CE's on Java Edition with fair play off, and one fed from world memory
+ * otherwise. Chosen when the bot is made, before anything loads, so that the stock feed never sends a chunk under
+ * fair play.
  * @param {object} agent
  * @param {object} [options] - passed to the feed (tests)
  */
 export function feedFor(agent, options = {}) {
     const config = { ...settings, ...(agent?.prompter?.profile ?? {}) };
-    return resolvePolicy(config).mode === 'off' ? new Feed(agent, options) : new MemoryFeed(agent, options);
+    const stock = resolvePolicy(config).mode === 'off' && config.minecraft_edition !== 'bedrock';
+    return stock ? new Feed(agent, options) : new MemoryFeed(agent, options);
 }
 
 /** A chunk name in the map's spelling: Java Edition's, with its namespace. */

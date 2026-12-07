@@ -273,7 +273,9 @@ a spawn or in a new dimension, memory round the bot is sent afresh. Cells the bo
 takes a column's ground to be the highest block seen in it, and knows nothing of a column the bot saw nothing of.
 The map's list of the chunks it may answer for holds the columns sent, while they are loaded round the bot. With
 fair play on and world memory off, nothing is sent at all. With fair play off, the map gets Mindcraft-CE's feed,
-as it would without this fork.
+as it would without this fork, on Java Edition. That feed reads chunks in Java's shape only, so on Bedrock Edition
+the map is fed from world memory whatever fair play is set to, with block names put into Java's, which the map
+reads; there the map needs world memory on.
 
 The map's own `!recall` (what the ground was like at a spot) shares its name with memory's. With world memory
 on, memory's keeps the name, and a spot asked of it as `"x z"` is passed on to the map's whenever the map is on.

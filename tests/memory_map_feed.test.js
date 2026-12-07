@@ -58,11 +58,16 @@ function setUp({ memory = true } = {}) {
 
 const chunkPosts = calls => calls.filter(call => call.url.endsWith('/chunk_raw'));
 
-test('fair play off keeps Mindcraft-CE\'s feed; on, the map is fed from memory', () => {
+test('fair play off on Java keeps Mindcraft-CE\'s feed; on, the map is fed from memory', () => {
     const off = feedFor({ name: 'a', prompter: { profile: { fair_play: 'off' } } });
     assert.equal(off.constructor, Feed);
     const on = feedFor({ name: 'b', prompter: { profile: { fair_play: 'strict' } } });
     assert.ok(on instanceof MemoryFeed);
+});
+
+test('on Bedrock the map is fed from memory with fair play off too, as the stock feed reads only Java\'s chunks', () => {
+    const bedrock = feedFor({ name: 'c', prompter: { profile: { fair_play: 'off', minecraft_edition: 'bedrock' } } });
+    assert.ok(bedrock instanceof MemoryFeed);
 });
 
 test('the map gets what memory holds round the bot, unseen cells as air, and never a raw chunk', async () => {
