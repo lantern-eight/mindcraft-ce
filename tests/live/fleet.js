@@ -107,7 +107,7 @@ const flag = name => process.argv.includes(`--${name}`);
 const contender = option('contender', 'ours');
 if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONTENDERS.join(', ')}`);
 const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`);
-const passOn = ['kit', 'view', 'planner'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
+const passOn = ['kit', 'view', 'planner', 'model'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
 if (flag('night')) passOn.push('--night');
 const only = option('only', null)?.split(',');
 const fleetFile = path.resolve(option('machines', 'fleet.json'));
@@ -134,7 +134,22 @@ const machines = config.machines.filter(machine => !only || only.includes(machin
 if (!machines.length) throw new Error('No machines: check --machines= and --only=');
 
 // The jobs: one a run.
-const SCRIPTS = { java: 'tests/live/routing_head_to_head.js', bedrock: 'tests/live/bedrock_routing_head_to_head.js' };
+// --driver=model walks each Java trip with a real agent and a model asked to make it (routing_model.js), where the
+// head-to-head walks it with the travel skill itself; --model= names the model it asks.
+const driver = option('driver', 'skill');
+if (!['skill', 'model'].includes(driver)) throw new Error('--driver= skill or model');
+// The model's key goes to each run in its environment, over ssh, and is never written on the machines: from this
+// machine's environment, or else its keys.json.
+const MODEL_KEYS = { claude: 'ANTHROPIC_API_KEY' };
+const modelKey = (() => {
+    if (driver !== 'model') return null;
+    const key = Object.entries(MODEL_KEYS).find(([prefix]) => option('model', '').startsWith(prefix))?.[1];
+    if (!key) return null;
+    let value = process.env[key];
+    if (!value && existsSync('keys.json')) value = JSON.parse(readFileSync('keys.json', 'utf8'))[key];
+    return value ? { key, value } : null;
+})();
+const SCRIPTS = { java: driver === 'model' ? 'tests/live/routing_model.js' : 'tests/live/routing_head_to_head.js', bedrock: 'tests/live/bedrock_routing_head_to_head.js' };
 // --maps, or --maps=kinds: the round's pictures, drawn here once the round's results are in.
 const mapKinds = flag('maps') ? '' : option('maps', null);
 const drawMaps = files => {
@@ -411,7 +426,7 @@ function busyPorts(machine) {
     const cached = busyCache.get(machine.name);
     if (cached && Date.now() - cached.at < 10000) return cached.ports;
     // A scene job carries the slot's number as --fleet-slot=, since a scene script has no map port.
-    const ports = onMachine(machine, "ps -eo args | grep -E 'routing_head_to_head\\.js|--fleet-slot=' | grep -v grep || true").then(({ out }) => {
+    const ports = onMachine(machine, "ps -eo args | grep -E 'routing_head_to_head\\.js|routing_model\\.js|--fleet-slot=' | grep -v grep || true").then(({ out }) => {
         // A scene carries its share of the machine as --fleet-weight= too, so another round counts it at its size.
         const found = new Map();
         for (const line of out.split('\n')) {
@@ -535,6 +550,7 @@ async function run(job, slot) {
         `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
+        ...(modelKey && edition === 'java' ? [`export ${modelKey.key}=${quote(modelKey.value)}`] : []),
         'mkdir -p server_data/fleet-logs',
         `node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
         'code=$?',
@@ -607,7 +623,7 @@ const results = [];
 const lastStart = new Map();
 const queue = [...ordered];
 const save = () => writeFileSync(out, JSON.stringify({
-    name, contender, jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', 2)) } : {}),
+    name, contender, ...(driver === 'model' ? { driver, model: option('model', null) } : {}), jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', 2)) } : {}),
     libraries: Object.fromEntries(Object.entries(libraries).map(([edition, set]) => [edition, { name: set.name, source: set.source, pins: set.pins }])),
     ...(Object.keys(codeSources).length ? { code: Object.fromEntries(Object.entries(codeSources).map(([edition, { ref }]) => [edition, ref])) } : {}),
     scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
