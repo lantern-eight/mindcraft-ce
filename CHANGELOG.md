@@ -25,6 +25,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   runs it with `--driver=model --model=<model>`, and with `--code-java=<ref>` runs another checkout's code, such
   as plain Mindcraft-CE, on the same routes.
 
+### Changed
+
+- With prompt caching on, the map's terrain block goes after the conversation with the stats and inventory,
+  since it is read round the bot each turn. In the system prompt it kept the whole conversation out of the
+  cache whenever the map was on.
+
 ### Fixed
 
 - An Andy API key set in the environment is used when `keys.json` still holds the `"optional"` placeholder
