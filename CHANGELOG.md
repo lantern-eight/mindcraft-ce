@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- An Andy API key set in the environment is used when `keys.json` still holds the `"optional"` placeholder
+  from `keys.example.json`, instead of the bot going on anonymously.
+
 ## [1.42.0-bedrock.1.44.0] - 2026-12-07
 
 Corridors: a walk to somewhere far off picks its way on a map of 16-block tiles first, then walks it a short leg
