@@ -61,6 +61,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
     let indexDirty = false;
     let uses = 0;
     let lastCube = null;            // most reads and writes land in the cube the one before did
+    const changeListeners = new Set(); // see onChange
 
     const savedIndex = storage.loadIndex();
     if (savedIndex?.version === FORMAT_VERSION) {
@@ -320,6 +321,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
             if (cube.cells[i] !== value) {
                 cube.cells[i] = value;
                 touch(cube);
+                for (const listener of changeListeners) listener(cube.cx, cube.cz);
                 // Each time a name arrives in a cell, not only the first time the cube meets it: saving
                 // leaves out of the index a name no cell held then, while the cube keeps the name's
                 // number. Without this a block that comes back after a save, under that old number, is
@@ -377,6 +379,17 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
          */
         seenOpen(x, y, z, depth = 0) {
             return openFrom(x, y, z, depth, -1) || (depth > 0 && openFrom(x, y, z, depth, 1));
+        },
+
+        /**
+         * Calls `listener(cx, cz)` with the chunk column of each cell whose remembered block changes from now on
+         * (a cell first seen holding a block included; one seen empty for the first time is not, as nothing
+         * was there to know of). For the map's feed, which sends a column again when what is known of it changes.
+         * @returns {() => void} stops listening
+         */
+        onChange(listener) {
+            changeListeners.add(listener);
+            return () => changeListeners.delete(listener);
         },
 
         /** Does the bot remember any cell in this cube? */

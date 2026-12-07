@@ -9,6 +9,52 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.43.0-bedrock.1.45.0] - 2026-12-07
+
+Mindcraft-CE's `develop` comes in, with Cartography's map service (`cartography_enabled`, off by default): a terrain
+block in the prompt and map commands. Under fair play the map is told only what world memory holds, never the
+chunks the server sent. World memory and corridors no longer need fair play: each runs from its own setting, and
+memory still records only what was in view. Built on Mindcraft-CE commit `9da32467`.
+
+### Added
+
+- From Mindcraft-CE's `develop`: **Cartography**, an optional map service (`cartography_enabled`, off by
+  default). The bot sends it the land it loads, and gets a terrain block in its prompt (`$TOPOGRAPHY`) and map
+  commands (`!topography`, `!overview`, `!flatAreas`, `!shoreline`, `!landforms`, `!area_composition`,
+  `!bridgeSpan`, `!recall`). It needs the service running beside the bot; see its README. With world memory on,
+  memory keeps the name `!recall`, and a spot asked of it as `"x z"` is passed on to the map's.
+- **Under fair play the map is fed from world memory:** what the bot has seen, sent when memory changes, never the
+  chunks the server sent, which hold what is underground and behind walls. With world memory off nothing is sent.
+  With fair play off the map gets Mindcraft-CE's feed on Java Edition. On Bedrock Edition, whose chunks that feed
+  can't read, the map is fed from world memory either way. See `docs/world-memory.md`, "The Map".
+- From Mindcraft-CE's `develop`: the Andy API's anonymous limits, a warning at startup for an Andy profile with
+  no key, and one chat line when the limit is reached; a Claude model's default output limit that fits older
+  models (8,192 tokens on Claude 3.5, 4,096 on Claude 3); and a hand-over in `!givePlayer` that stands where a
+  thrown stack lands at the player's feet, and counts what the player picked up.
+- `tests/live/routing_model.js` walks the routes with a model at the wheel: the bot is told in chat where to go,
+  as a player would, and the trip records whether it got there and what the model's tokens cost. `fleet.js`
+  runs it with `--driver=model --model=<model>`, and with `--code-java=<ref>` runs another checkout's code, such
+  as plain Mindcraft-CE, on the same routes.
+
+### Changed
+
+- **World memory works with fair play off.** `world_memory` turns it on by itself: the bot remembers what it has
+  seen, recalls it, and follows the ways it walked, whatever `fair_play` says. It still records only what was in
+  view, never through a wall: with fair play off it looks all round the bot, and nothing else of fair play comes
+  with it (searches, reach and slash commands stay the stock bot's). With fair play on, nothing changes.
+- **Corridors work with fair play off.** With `corridors` on (the default), a far walk is planned on the tile map
+  and walked a leg at a time, as under fair play, on legs that plan over every block the server sent. Before,
+  a bot with fair play off travelled as stock Mindcraft-CE does; `corridors: false` still gives that. See
+  `docs/corridors.md`, "With Fair Play Off".
+- With prompt caching on, the map's terrain block goes after the conversation with the stats and inventory,
+  since it is read round the bot each turn. In the system prompt it kept the whole conversation out of the
+  cache whenever the map was on.
+
+### Fixed
+
+- An Andy API key set in the environment is used when `keys.json` still holds the `"optional"` placeholder
+  from `keys.example.json`, instead of the bot going on anonymously.
+
 ## [1.42.0-bedrock.1.44.0] - 2026-12-07
 
 Corridors: a walk to somewhere far off picks its way on a map of 16-block tiles first, then walks it a short leg
@@ -2516,7 +2562,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.0-bedrock.1.45.0...HEAD
+[1.43.0-bedrock.1.45.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...v1.43.0-bedrock.1.45.0
 [1.42.0-bedrock.1.44.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...v1.42.0-bedrock.1.44.0
 [1.41.0-bedrock.1.43.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...v1.41.0-bedrock.1.43.1
 [1.41.0-bedrock.1.43.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...v1.41.0-bedrock.1.43.0

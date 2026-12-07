@@ -16,7 +16,7 @@ import { setSmeltWay } from '../library/smelt_way.js';
 import { fetcherOf } from '../library/fetch_way.js';
 import { editionOf } from '../edition/index.js';
 import { lookBeforeSearch } from '../library/search_look.js';
-import { scopeOf } from '../fairplay/install.js';
+import { scopeOf } from '../memory/scope.js';
 import { scopeDir } from '../memory/files.js';
 import { loadJobs } from './jobs.js';
 import { smeltingCommands, withReadyNotes } from './commands.js';
@@ -62,7 +62,7 @@ export function installSmelting(agent, { config = settings, jobsDir = null } = {
         // where the bot can get a bucket for a lava farm. Only furnaces here: chests and shelves are fetched
         // from by chest storage, below, by its rules of whose.
         knownBuckets: bot => {
-            const things = agent.fairPlay?.memory?.things;
+            const things = agent.worldMemory?.memory?.things;
             if (!things || !bot.entity?.position) return [];
             const furnace = name => editionOf(bot.registry).furnaceOf({ name }) !== null;
             // An empty bucket only: with none remembered anywhere, "bucket" also finds lava and water buckets.

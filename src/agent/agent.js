@@ -29,6 +29,10 @@ import { installFarming } from './farming/install.js';
 import { installStuckRecovery } from './recovery/install.js';
 import { installToolCare } from './toolcare/install.js';
 import { installTrips } from './trips/install.js';
+import { installWorldMemory } from './memory/install.js';
+import { installRouting } from './corridor/install.js';
+import { pushPositionIfMoved } from './topography/service.js';
+import { feedFor } from './memory/map_feed.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -36,6 +40,8 @@ export function skinCommand(profile) {
 }
 
 export class Agent {
+    legacyStopGeneration = 0;
+
     async start(load_mem=false, init_message=null, count_id=0) {
         this.last_sender = null;
         this.count_id = count_id;
@@ -85,6 +91,11 @@ export class Agent {
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
+        // The feed owns the chunk events and the seen ledger (see topography/feed.js). Under fair play it is
+        // fed from world memory instead (memory/map_feed.js).
+        this.feed = feedFor(this);
+        this.seen = this.feed.seen;
+        try { this.feed.attach(this.bot); } catch (e) { console.warn('[topography] chunk feed:', e?.message || e); }
         
         // Connection Handler
         const onDisconnect = (event, reason) => {
@@ -113,6 +124,11 @@ export class Agent {
         // Fair play (off unless settings.fair_play says otherwise): locks cheat mode, guards slash
         // commands, and on spawn makes every world search answer only from what the bot has seen.
         installFairPlay(this);
+        // World memory (settings.world_memory): the bot remembers what it has seen. Fair play opens it itself
+        // when it is on; this opens it when fair play is off.
+        installWorldMemory(this);
+        // This fork's routing (settings.corridors) with fair play off. Fair play installs its own when it is on.
+        installRouting(this);
         // Chest sorting (off unless settings.chest_sorting is true): adds the chest commands.
         installStorage(this);
         // Threat reflexes (off unless settings.threat_reflexes is true): the creeper reflex.
@@ -304,6 +320,7 @@ export class Agent {
     }
 
     async handleMessage(source, message, max_responses=null) {
+        const legacyStopGeneration = this.legacyStopGeneration;
         await this.checkTaskDone();
         if (!source || !message) {
             console.warn('Received empty message from', source);
@@ -329,6 +346,7 @@ export class Agent {
                     return false;
                 }
                 if (['!stop', '!restart', '!clearChat'].includes(user_command_name)) this.agentSystem?.cancelTask();
+                if (user_command_name === '!stop' && !this.agentSystem) this.legacyStopGeneration++;
                 this.routeResponse(source, `*${source} used ${user_command_name.substring(1)}*`);
                 if (user_command_name === '!newAction') {
                     // all user-initiated commands are ignored by the bot except for this one
@@ -349,7 +367,8 @@ export class Agent {
         message = await handleEnglishTranslation(message);
         console.log('received message from', source, ':', message);
 
-        const checkInterrupt = () => this.self_prompter.shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
+        const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration ||
+            this.self_prompter.shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
         
         let behavior_log = this.bot.modes.flushBehaviorLog().trim();
         if (behavior_log.length > 0) {
@@ -374,6 +393,7 @@ export class Agent {
             if (checkInterrupt()) break;
             let history = this.history.getHistory();
             let res = await this.prompter.promptConvo(history);
+            if (checkInterrupt()) break;
 
             console.log(`${this.name} full response to ${source}: ""${res}""`);
 
@@ -415,6 +435,8 @@ export class Agent {
                         this.routeResponse(source, pre_message);
                 }
 
+                // Stop this command chain as well as any legacy turn awaiting a reply.
+                if (command_name === '!stop') this.legacyStopGeneration++;
                 let execute_res = await executeCommand(this, res);
 
                 console.log('Agent executed:', command_name, 'and got:', execute_res);
@@ -521,7 +543,7 @@ export class Agent {
         this.bot.on('death', () => {
             this.agentSystem?.cancelTask();
             this.actions.cancelResume();
-            this.actions.stop();
+            this.actions.stop().catch(error => console.error('Error stopping after death:', error));
         });
         this.bot.on('kicked', (reason) => {
             if (!this._disconnectHandled) {
@@ -538,8 +560,14 @@ export class Agent {
                 if (death_pos) {
                     death_pos_text = `x: ${death_pos.x.toFixed(2)}, y: ${death_pos.y.toFixed(2)}, z: ${death_pos.z.toFixed(2)}`;
                 }
-                let dimention = this.bot.game.dimension;
-                this.handleMessage('system', `You died at position ${death_pos_text || "unknown"} in the ${dimention} dimension with the final message: '${message}'. Your place of death is saved as 'last_death_position' if you want to return. Previous actions were stopped and you have respawned.`);
+                const dimension = this.bot.game.dimension;
+                const note = `You died at position ${death_pos_text || "unknown"} in the ${dimension} dimension with the final message: '${message}'. Your place of death is saved as 'last_death_position'. Previous actions were stopped.`;
+                try {
+                    if (this.agentSystem) await this.agentSystem.recordWorldEvent(note);
+                    else await this.handleMessage('system', `${note} You have respawned and can return if needed.`);
+                } catch (error) {
+                    console.error('Error handling death message:', error);
+                }
             }
         });
         this.bot.on('idle', () => {
@@ -578,6 +606,7 @@ export class Agent {
         this.agentSystem?.tick();
         await this.bot.modes.update();
         this.self_prompter.update(delta);
+        pushPositionIfMoved(this);
         await this.checkTaskDone();
     }
 

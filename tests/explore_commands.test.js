@@ -29,10 +29,10 @@ function setup({ sees = null, memory = null } = {}) {
     };
     const bot = { registry: { blocksByName: { sand: {}, red_sand: {}, oak_log: {} }, entitiesByName: { cow: {} } }, game: { dimension: 'overworld' } };
     const agent = {
-        bot, fairPlay: memory ? { memory } : null,
+        bot, worldMemory: memory ? { memory } : null,
         actions: { async runAction(label, fn) { const r = await fn(); return { ...r, message: r.text, interrupted: false, label }; } },
     };
-    const [explore, exploreFor] = exploreCommands({ memoryOf: a => a.fairPlay?.memory ?? null, legsFor });
+    const [explore, exploreFor] = exploreCommands({ memoryOf: a => a.worldMemory?.memory ?? null, legsFor });
     return { agent, bot, pos, calls, explore, exploreFor };
 }
 

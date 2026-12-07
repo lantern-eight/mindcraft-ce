@@ -17,6 +17,8 @@ import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
 import { scopeDir } from './files.js';
 import { fieldOwnersOf } from '../library/field_owners.js';
+import { topographyList } from '../commands/topography.js';
+import settings from '../settings.js';
 
 export const ago = ms => {
     const seconds = Math.round(ms / 1000);
@@ -200,7 +202,7 @@ const DIMENSION_LABELS = { overworld: 'the Overworld', the_nether: 'the Nether',
  * @param {object} options
  * @param {object|null} options.memory - the open memory; null when world memory is off
  * @param {object} options.here - the bot's position
- * @param {string} options.scope - the open memory's scope, ending in its dimension (fairplay/install.js `scopeOf`)
+ * @param {string} options.scope - the open memory's scope, ending in its dimension (memory/scope.js `scopeOf`)
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {string} options.player - who shared it
  * @param {{name: string, spot: object, dimension: string|null, format: string}} options.waypoint
@@ -292,17 +294,28 @@ export function withNotes(result, memory) {
     return { ...result, text: add(result.text), message: add(result.message) };
 }
 
-const memoryOf = agent => agent.fairPlay?.memory ?? null;
+const memoryOf = agent => agent.worldMemory?.memory ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 
-// Registered in place of fair play's own !recall, which only knows block types.
+// The map's own !recall (Cartography) tells what the ground was like at a spot given by x and z. This command
+// takes over its name, so a question put as a spot goes on to the map whenever the map is on.
+const mapRecall = topographyList.find(command => command.name === '!recall');
+const mapOn = agent => (agent.prompter?.profile?.cartography_enabled ?? settings.cartography_enabled ?? false) !== false;
+const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
+
+// Registered in place of fair play's own !recall, which only knows block types, and of the map's.
 export const recallCommand = {
     name: '!recall',
     description: 'Ask what you remember, however far away: a block type ("sand", "iron_ore"), a kind of thing ("chest", "door", "bed"), '
-        + 'an item to find in the containers you looked into ("iron"), an animal, a crop, a place name, or "changes" for what you noticed had changed.',
+        + 'an item to find in the containers you looked into ("iron"), an animal, a crop, a place name, or "changes" for what you noticed had changed. '
+        + 'With the map on, a spot as "x z" tells what the ground there was like.',
     params: { 'what': { type: 'string', description: 'What to recall.' } },
-    perform: (agent, what) => (memoryOf(agent)
-        ? recallText(memoryOf(agent), agent.bot.entity.position, what, { ownerOf: fieldOwnersOf(agent.bot) }) : OFF),
+    perform: (agent, what) => {
+        const spot = mapRecall && mapOn(agent) ? String(what ?? '').match(SPOT) : null;
+        if (spot) return mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
+        return memoryOf(agent)
+            ? recallText(memoryOf(agent), agent.bot.entity.position, what, { ownerOf: fieldOwnersOf(agent.bot) }) : OFF;
+    },
 };
 
 export const placesCommand = {
@@ -320,7 +333,7 @@ export const rememberToldPlaceCommand = {
         'where': { type: 'string', description: 'The position the player gave, e.g. "300 64 -120" or "300 -120".' },
     },
     perform: (agent, name, where) => (memoryOf(agent)
-        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, agent.fairPlay?.asker?.() ?? {}) : OFF),
+        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, agent.worldMemory?.asker?.() ?? {}) : OFF),
 };
 
 export const forgetPlaceCommand = {

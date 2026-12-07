@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { scopeOf, isFormerScope } from '../src/agent/fairplay/install.js';
+import { scopeOf, isFormerScope } from '../src/agent/memory/scope.js';
 import { adoptFormerScope, scopeDir } from '../src/agent/memory/files.js';
 import { openMemory } from '../src/agent/memory/store.js';
 import { createChestBook, loadChestBook } from '../src/agent/storage/chest_book.js';

@@ -20,7 +20,7 @@
 // (agent.js), so their protector is there to answer.
 import settings from '../settings.js';
 import { registerCommand } from '../commands/index.js';
-import { scopeOf } from '../fairplay/install.js';
+import { scopeOf } from '../memory/scope.js';
 import { scopeDir } from '../memory/files.js';
 import { requestWatcher } from '../storage/asker.js';
 import { farmingCommands } from './commands.js';
@@ -74,12 +74,12 @@ export function installFarming(agent, { config = settings, bookDir = null } = {}
     const mayTill = a => (x, y, z, name) => {
         const protector = protectorOf(a.bot);
         if (protector) return !protector.refusal({ name, position: { x, y, z } });
-        return a.fairPlay?.memory?.cells?.tagOf?.(x, y, z) !== 'built';
+        return a.worldMemory?.memory?.cells?.tagOf?.(x, y, z) !== 'built';
     };
 
     const commands = farmingCommands({
         book: bookNow, save, asker: () => watcher.behind(),
-        memory: a => a.fairPlay?.memory ?? null, tending: permits.tending, mayTill,
+        memory: a => a.worldMemory?.memory ?? null, tending: permits.tending, mayTill,
         // With chest storage's putting away on, a round takes its harvest to the field's chest. Asked for when
         // the round runs, so it doesn't matter which of the two was installed first.
         store: a => storerOf(a.bot),
@@ -87,7 +87,7 @@ export function installFarming(agent, { config = settings, bookDir = null } = {}
     for (const { command, action } of commands) registerCommand(command, { action });
     // Tending its own fields on its own idea, among the idle modes, before the idle look around.
     const own = fieldTendingMode({
-        book: bookNow, save, memory: a => a.fairPlay?.memory ?? null, tending: permits.tending, store: a => storerOf(a.bot),
+        book: bookNow, save, memory: a => a.worldMemory?.memory ?? null, tending: permits.tending, store: a => storerOf(a.bot),
     });
     registerMode(own.mode, { before: 'idle_staring' });
     // !recall names whose a remembered field is, from the book.

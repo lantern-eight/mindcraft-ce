@@ -9,18 +9,25 @@
 // And how fast the bot turns, to measure what a player's turning costs a scene:
 //   MC_TEST_TURN=instant   (or --turn=instant)   the facing changes at once, as mineflayer turns
 //   anything else                                strict's, a player on a controller
+// And whether fair play is on at all, for the scenes about something that works without it (world memory):
+//   MC_TEST_FAIR=off   (or --fair=off)   fair play off
+//   anything else                       on, with the view and turn above
 // Environment variables, so that a runner (fleet.js) can set them for every script it starts.
 const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const chosen = option('view') ?? process.env.MC_TEST_VIEW;
 const turn = option('turn') ?? process.env.MC_TEST_TURN;
+const fair = option('fair') ?? process.env.MC_TEST_FAIR;
 
 /** 'all' or 'narrow'. */
 export const LIVE_VIEW = chosen === 'all' ? 'all' : 'narrow';
 /** 'instant' or 'strict'. */
 export const LIVE_TURN = turn === 'instant' ? 'instant' : 'strict';
+/** 'off' or 'on'. */
+export const LIVE_FAIR = fair === 'off' ? 'off' : 'on';
 
 /** The fair-play settings for that view and turn, to spread into setSettings or resolvePolicy. */
 export function fairPlaySettings() {
+    if (LIVE_FAIR === 'off') return { fair_play: 'off' };
     const custom = {
         ...(LIVE_VIEW === 'all' ? { fov_degrees: 360 } : {}),
         ...(LIVE_TURN === 'instant' ? { turn_speed: 'instant' } : {}),

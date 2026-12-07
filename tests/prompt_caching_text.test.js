@@ -43,6 +43,12 @@ test('the parts that change leave the system prompt, in the template\'s order; t
         'A (given at the end of the conversation) $EXAMPLES');
 });
 
+test('the map\'s terrain block, read round the bot each turn, leaves the system prompt; its guide stays', () => {
+    const layout = cacheLayout({anthropic: {}}, 'RULES\n$STATS\n$TOPOGRAPHY\n$TOPO_GUIDE\n$INVENTORY\nBegin:');
+    assert.equal(layout.system, 'RULES\n(given at the end of the conversation)\n\n$TOPO_GUIDE\n\nBegin:');
+    assert.equal(layout.parts, '$STATS\n$TOPOGRAPHY\n$INVENTORY');
+});
+
 test('another provider, or prompt caching off, keeps the request as it was', () => {
     assert.equal(cacheLayout({}, 'RULES $STATS'), null);
     assert.equal(cacheLayout({anthropic: {}}, 'RULES $STATS', {setting: 'off'}), null);

@@ -76,6 +76,7 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -127,7 +128,9 @@ try {
         };
         agent.actions = new ActionManager(agent);
         initModes(agent);
-        handle = installFairPlay(agent, { memoryDir: MEMORY_DIR });
+        // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
+        installFairPlay(agent, { memoryDir: MEMORY_DIR });
+        handle = installWorldMemory(agent, { memoryDir: MEMORY_DIR });
         assert.ok(handle?.memory, 'world memory is on');
         await delay(1500);
         await settled();
