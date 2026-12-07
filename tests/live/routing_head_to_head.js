@@ -90,7 +90,8 @@ async function runRoute(route, run) {
         const { initBot } = await import('../../src/utils/mcdata.js');
         const { ActionManager } = await import('../../src/agent/action_manager.js');
         const { initModes } = await import('../../src/agent/modes.js');
-        const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+        // A plain Mindcraft-CE checkout (fleet.js --code-java=) has no fair play; only its two contenders without it run there.
+        const { installFairPlay } = fair ? await import('../../src/agent/fairplay/install.js') : {};
         const { MemoryBank } = await import('../../src/agent/memory_bank.js');
         const skills = await import('../../src/agent/library/skills.js');
 

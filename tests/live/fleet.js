@@ -2,7 +2,7 @@
 // Runs the routing head-to-head and the live scenes across several machines at once, and gathers the results
 // into one table. No model calls, free to run.
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
-//        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
+//        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--name=round] [--code-java=ref] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--routes=java,bedrock] [--route-runs=2]
@@ -63,6 +63,11 @@
 // same libraries, a pin is tried by changing the package files here, and rounds on different pins can overlap.
 // A set no round has used for a day is removed: each is a whole install, and a pin being tried leaves one for
 // every version of it. --no-sync runs each checkout's own code and libraries.
+//
+// --code-java= and --code-bedrock= (a Git ref) take an edition's `src/`, `main.js` and `settings.js` from that ref
+// instead of this checkout, and its `profiles/` (the prompts the agent is given), with `tests/` still from here: so
+// the routing head-to-head can measure a plain Mindcraft-CE checkout (its `stock` and `theirs` contenders) on the
+// libraries --libs-java= names.
 //
 // Rounds can overlap. A round's code is its own copy, so a second round can start while the first is still
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
@@ -303,6 +308,19 @@ for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
     libraries[edition] = { source, name: libraryName(files), pins: pinsOf(files.get('package-lock.json')), folder };
 }
 
+// Each edition's code, where a Git ref is named for it: written out to a folder here, to copy from.
+const codeSources = {};
+for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
+    const ref = option(`code-${edition}`, null);
+    if (!ref) continue;
+    const folder = mkdtempSync(path.join(tmpdir(), 'fleet-code-'));
+    const archive = spawnSync('git', ['archive', '--format=tar', ref, 'src', 'profiles', 'main.js', 'settings.js'], { maxBuffer: 256 * 1024 * 1024 });
+    if (archive.status !== 0) throw new Error(`Code from ${ref}: git says ${String(archive.stderr).trim()}`);
+    const unpacked = spawnSync('tar', ['-x', '-C', folder], { input: archive.stdout });
+    if (unpacked.status !== 0) throw new Error(`Code from ${ref}: tar says ${String(unpacked.stderr).trim()}`);
+    codeSources[edition] = { ref, folder };
+}
+
 /**
  * Copies this checkout's code into a round's own folder in a machine's checkout of one edition, and the
  * edition's libraries into their own folder there, installing them if this is the first round to ask for them.
@@ -332,12 +350,15 @@ async function sync(machine, dir, edition) {
         child.stderr.on('data', data => { out += data; });
         child.on('close', code => resolve({ code, out }));
     });
+    // The code named for the edition keeps its own settings_spec.json; this checkout's comes from the machine's.
+    const from = codeSources[edition] ? `${codeSources[edition].folder}/` : '';
     const copied = await Promise.all([
-        copy('src/', `${target}src/`, ['--exclude', 'mindcraft/public/settings_spec.json']),
+        copy(`${from}src/`, `${target}src/`, from ? [] : ['--exclude', 'mindcraft/public/settings_spec.json']),
         copy('tests/', `${target}tests/`, ['--exclude', 'live/bedrock-server']),
-        copy('settings.js', target),
+        copy(`${from}settings.js`, target),
         // Copied, not linked: a link would load the checkout's own src/ beside it, not the round's.
-        copy('main.js', target),
+        copy(`${from}main.js`, target),
+        ...(from ? [copy(`${from}profiles/`, `${target}profiles/`)] : []),
         // The package files and patches only; the libraries themselves are installed there.
         copy(`${set.folder}/`, machine.local ? `${dir}/${LIBS}/` : `${machine.ssh}:${dir}/${LIBS}/`),
     ]).then(results => results.find(r => r.code !== 0) ?? { code: 0, out: '' });
@@ -348,9 +369,9 @@ async function sync(machine, dir, edition) {
     return onMachine(machine, [
         'set -e', `cd ${quote(dir)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : []),
-        `cp src/mindcraft/public/settings_spec.json ${quote(`${CODE}/src/mindcraft/public/`)}`,
+        ...(from ? [] : [`cp src/mindcraft/public/settings_spec.json ${quote(`${CODE}/src/mindcraft/public/`)}`]),
         'for entry in *; do',
-        '  case "$entry" in src|tests|settings.js|main.js|node_modules) continue ;; esac',
+        `  case "$entry" in src|tests|settings.js|main.js|node_modules${from ? '|profiles' : ''}) continue ;; esac`,
         `  ln -s "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
         'done',
         'set +e',
@@ -588,6 +609,7 @@ const queue = [...ordered];
 const save = () => writeFileSync(out, JSON.stringify({
     name, contender, jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', 2)) } : {}),
     libraries: Object.fromEntries(Object.entries(libraries).map(([edition, set]) => [edition, { name: set.name, source: set.source, pins: set.pins }])),
+    ...(Object.keys(codeSources).length ? { code: Object.fromEntries(Object.entries(codeSources).map(([edition, { ref }]) => [edition, ref])) } : {}),
     scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
     trips: results.filter(trip => trip.kind !== 'scene'), sceneRuns: results.filter(trip => trip.kind === 'scene'),
 }, null, 1));

@@ -8,17 +8,22 @@
 //   theirs     fair play off, with the map fed every chunk the server sends, and the map's routing for far trips
 //   together   fair play on, with the map fed only what world memory holds, the map's routing for far trips,
 //              and fair legs walking each of its legs
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
-import { editionOf } from '../../src/agent/edition/index.js';
-import { stretchEndsOf } from '../../src/agent/fairplay/stretches.js';
-import { corridorLegsOf, tileMapOf } from '../../src/agent/corridor/walker.js';
 import { faceExactly } from '../helpers/live_view.js';
-import { startMemoryFeed } from '../helpers/memory_feed.js';
-import { startLoadedFeed } from '../helpers/loaded_feed.js';
+
+// The harness also measures a plain Mindcraft-CE checkout (fleet.js --code-java=), which has none of this fork's
+// modules. Each of them is loaded only where the checkout has it; what it measures is left out of a trip where not.
+async function forkModule(file) {
+    return existsSync(new URL(file, import.meta.url)) ? import(file) : null;
+}
+const edition = await forkModule('../../src/agent/edition/index.js');
+const stretches = await forkModule('../../src/agent/fairplay/stretches.js');
+const corridorWalker = await forkModule('../../src/agent/corridor/walker.js');
+const fairLegs = await forkModule('../../src/agent/fairplay/fair_legs.js');
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitUntil = async (check, timeoutMs) => {
@@ -179,21 +184,27 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     const handle = fair ? modules.installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'h2h-memory-')) }) : null;
     if (fair && !handle) throw new Error('fair play did not install');
     // This fork's bot walks with stuck recovery, as its settings have it; the other walks without.
-    const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
-    const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
-    setLastResorts(null);
-    if (fair) installStuckRecovery(agent, { config: { stuck_recovery: true } });
+    const recovery = await forkModule('../../src/agent/recovery/install.js');
+    const lastResort = await forkModule('../../src/agent/library/last_resort.js');
+    lastResort?.setLastResorts(null);
+    if (fair) recovery.installStuckRecovery(agent, { config: { stuck_recovery: true } });
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
     let feed = null, mapFeed = null;
     const mapHandBacks = []; // why "together" handed a trip to fair travel, each time
-    if (contender === 'theirs' && bedrock) mapFeed = startLoadedFeed({ bot, url: mapUrl, agent: agent.name });
+    if (contender === 'theirs' && bedrock) {
+        const { startLoadedFeed } = await import('../helpers/loaded_feed.js');
+        mapFeed = startLoadedFeed({ bot, url: mapUrl, agent: agent.name });
+    }
     else if (contender === 'theirs') {
         const { Feed } = await import(client.feed);
         feed = new Feed(agent);
         feed.attach(bot);
     }
-    if (contender === 'together') mapFeed = startMemoryFeed({ getMemory: () => handle.memory, url: mapUrl, agent: agent.name, translate: bedrock });
+    if (contender === 'together') {
+        const { startMemoryFeed } = await import('../helpers/memory_feed.js');
+        mapFeed = startMemoryFeed({ getMemory: () => handle.memory, url: mapUrl, agent: agent.name, translate: bedrock });
+    }
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
     let running = true;
     (async () => {
@@ -376,7 +387,7 @@ function underground(bot, p) {
  */
 function dark(bot, p) {
     // Through the edition seam: the library's own reading of a Bedrock block is dark everywhere.
-    const light = editionOf(bot.registry).lightAt(bot, p);
+    const light = edition?.editionOf(bot.registry).lightAt(bot, p);
     if (!light) return null;
     return (light.block ?? 0) === 0 && light.sky < 8;
 }
@@ -713,7 +724,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     };
     // What fair legs believed of the first steps of that route, for a bot that has them: a step planned onto
     // ground that isn't there shows as `unseen` ground.
-    const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+    const fairLegsOf = target => fairLegs?.fairLegsOf(target) ?? null;
     const believedOf = cells => {
         const legs = fairLegsOf(bot);
         if (!legs || !cells) return null;
@@ -968,7 +979,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
-        stretchEnds: stretchEndsOf(bot).filter(end => end.at >= started)
+        stretchEnds: (stretches?.stretchEndsOf(bot) ?? []).filter(end => end.at >= started)
             .map(({ at, ...end }) => ({ t: Math.round((at - started) / 1000), ...end })),
         // The planner the trip was asked to walk with, and with corridors, the legs that failed and what is marked.
         planner: plannerAsked(),
@@ -982,13 +993,13 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
  * in, the seconds it took, and 1 when it failed); null with none.
  */
 function corridorRecord(bot, started) {
-    const legs = corridorLegsOf(bot).filter(leg => leg.at >= started);
+    const legs = (corridorWalker?.corridorLegsOf(bot) ?? []).filter(leg => leg.at >= started);
     if (!legs.length) return null;
     const seconds = ms => Math.round(ms / 1000);
     return {
         legs: legs.length, failed: legs.filter(leg => leg.why).map(({ at, ...leg }) => ({ t: seconds(at - started), ...leg })),
         all: legs.map(leg => [seconds(leg.at - started), ...leg.from, ...leg.aim, ...leg.end, seconds(leg.ms), leg.why ? 1 : 0]),
-        slowest: Math.max(...legs.map(leg => leg.ms)), slowestPlan: Math.max(...legs.map(leg => leg.planMs)), marks: tileMapOf(bot).marksNow().filter(([, , , , , cost]) => cost >= 64).length,
+        slowest: Math.max(...legs.map(leg => leg.ms)), slowestPlan: Math.max(...legs.map(leg => leg.planMs)), marks: corridorWalker.tileMapOf(bot).marksNow().filter(([, , , , , cost]) => cost >= 64).length,
     };
 }
 
