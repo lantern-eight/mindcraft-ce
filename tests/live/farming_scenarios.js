@@ -267,7 +267,7 @@ try {
         await act('test:pickup', () => skills.pickupNearbyItems(bot));
         bot.off('physicsTick', onTick);
         bot.off('path_update', onRoute);
-        const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+        const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
         const where = `drops at ${JSON.stringify(drops)}, left: ${JSON.stringify(lying())}, the bot at ${bot.entity.position}, dead ends: ${JSON.stringify(fairLegsOf(bot)?.deadEnds())}, routes: ${JSON.stringify(routes)}`;
         assert.ok(have('wheat') >= 1, `the wheat was picked up (${where})`);
         if (!afloat) {

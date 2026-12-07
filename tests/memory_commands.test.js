@@ -208,8 +208,8 @@ test('with fair play off, world_memory still records only what was in view, and 
     try {
         assert.equal(agent.worldMemory, handle);
         assert.equal(installWorldMemory(agent, { config, memoryDir }), handle, 'opened once');
-        assert.equal(handle.policy.fov_degrees, 360, 'all round the bot');
-        assert.equal(handle.policy.sight, 'rays', 'but never through a wall');
+        assert.equal(handle.rules.fov_degrees, 360, 'all round the bot');
+        assert.equal(handle.rules.sight, 'rays', 'but never through a wall');
         handle.recorder.tick({ budgetMs: Infinity });
         assert.equal(handle.memory.cells.read(3, 1, 3), 'chest');
         assert.equal(handle.memory.cells.read(-3, 1, -3), 'chest');

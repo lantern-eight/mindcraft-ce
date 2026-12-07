@@ -8,7 +8,7 @@
 import settings from '../settings.js';
 import { javaNameOf } from '../../utils/mcdata.js';
 import { setLastResorts } from '../library/last_resort.js';
-import { fairLegsOf } from '../fairplay/fair_legs.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
 import { createHandDig } from './hand_dig.js';
 import { createLadder } from './ladder.js';
 

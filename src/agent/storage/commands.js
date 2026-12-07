@@ -22,7 +22,7 @@
 import Vec3 from 'vec3';
 import { assertActionOwner } from '../action_context.js';
 import { toolResult } from '../tool_result.js';
-import { buildStopsSightTable, createSight } from '../fairplay/sight.js';
+import { buildStopsSightTable, createSight } from '../perception/sight.js';
 import { editionOf } from '../edition/index.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';

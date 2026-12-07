@@ -34,7 +34,7 @@ import { withinAttackReach } from '../library/attack_reach.js';
 import { holdActions, holdKind } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
-import { describeDirection } from '../fairplay/perception.js';
+import { describeDirection } from '../perception/perception.js';
 import { fairPlayOf } from '../fairplay/fair_queries.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';

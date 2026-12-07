@@ -18,7 +18,6 @@
 // set to. With world memory off nothing is sent then: under fair play there is nothing the bot could fairly tell
 // the map, and on Bedrock nothing the map could read.
 import settings from '../settings.js';
-import { resolvePolicy } from '../fairplay/policy.js';
 import { Feed } from '../topography/feed.js';
 import { javaNameOf } from '../../utils/mcdata.js';
 
@@ -36,7 +35,7 @@ const RESEND_AFTER_MS = 5000; // the stock feed's wait before it sends a chunk a
  */
 export function feedFor(agent, options = {}) {
     const config = { ...settings, ...(agent?.prompter?.profile ?? {}) };
-    const stock = resolvePolicy(config).mode === 'off' && config.minecraft_edition !== 'bedrock';
+    const stock = (config.fair_play ?? 'off') === 'off' && config.minecraft_edition !== 'bedrock';
     return stock ? new Feed(agent, options) : new MemoryFeed(agent, options);
 }
 

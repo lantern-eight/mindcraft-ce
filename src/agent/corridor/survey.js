@@ -10,7 +10,7 @@
 // It reads memory only, never the game, so a survey holds nothing the bot didn't see. A tile is a column of
 // memory's 16-block cubes, so a survey reads whole cubes, the few round the bot's own height.
 import { tileOf, TILE, UNSEEN, WATER, LAVA } from './tiles.js';
-import { groundKinds, isPaved, GROUND, WET } from './ground.js';
+import { groundKinds, isPaved, GROUND, WET } from '../perception/ground.js';
 
 const REACH = 2;      // tiles round the bot's own that are surveyed: its sight reaches a tile and a half
 const BELOW = 40;     // how far under the bot's feet, and over them, the cubes read reach

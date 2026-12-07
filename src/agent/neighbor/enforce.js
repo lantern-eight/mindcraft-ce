@@ -7,7 +7,7 @@
 //     Mindcraft's block collecting asks it about every block it might collect. This module replaces that
 //     method on the class once, at run time, and for a guarded bot adds the protection rule after the
 //     library's own answer. No file of the pathfinder or of Mindcraft-CE is edited; a bot that isn't
-//     guarded gets the library's own answer. (The same arrangement as fair play's fair_legs.js; patching
+//     guarded gets the library's own answer. (The same arrangement as legs/fair_legs.js; patching
 //     the class rather than one Movements object is nengoxx's, and it reaches the Movements objects that
 //     skills make for themselves.)
 //   - `bot.dig` is wrapped, so a skill, generated code, or the pathfinder digging on a plan made before the

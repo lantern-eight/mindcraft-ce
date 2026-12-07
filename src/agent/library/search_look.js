@@ -4,7 +4,7 @@
 // collectBlocks, goToNearestBlock, goToNearestEntity and attackNearest each search for the nearest thing of a
 // kind and act on it. A player who can see only what is in front of them turns round before giving up, or
 // before walking off to a far one when a near one may be behind them. A module can install, for a bot, a way
-// of looking around at that moment: fair play does, under a narrowed field of view (fairplay/look_around.js).
+// of looking around at that moment: fair play does, under a narrowed field of view (perception/look_around.js).
 // With nothing installed nothing happens, so stock behavior is unchanged.
 //
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code, so a

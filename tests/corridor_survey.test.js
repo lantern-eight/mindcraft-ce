@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { memorySurvey } from '../src/agent/corridor/survey.js';
 import { createTileMap, UNSEEN, WATER } from '../src/agent/corridor/tiles.js';
-import { isPaved } from '../src/agent/corridor/ground.js';
+import { isPaved } from '../src/agent/perception/ground.js';
 
 /** World memory's cells, holding the blocks given as { 'x,y,z': name }. */
 function memoryOf(blocks) {

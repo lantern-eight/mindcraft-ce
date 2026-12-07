@@ -8,7 +8,7 @@ import { EventEmitter } from 'node:events';
 import * as world from '../src/agent/library/world.js';
 import { setWorldQueries, worldQueries } from '../src/agent/library/world_queries.js';
 import { initModes } from '../src/agent/modes.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { checkFairWiring } from '../src/agent/fairplay/wiring_check.js';
@@ -23,7 +23,7 @@ function ground(build = () => {}) {
     w.fill('stone', [-8, -12, -8], [8, 0, 8]);
     build(w);
     const bot = stubBot(w);
-    const perception = createPerception({ bot, policy: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
     return { w, bot, perception };
 }
 
@@ -67,7 +67,7 @@ test('with no buried block under the bot to test with, the check is skipped, not
     const w = fixtureWorld({ min: [-8, -4, -8], max: [8, 8, 8] });
     w.fill('stone', [-8, 0, -8], [8, 0, 8]); // one layer of floor over nothing loaded
     const bot = stubBot(w);
-    const perception = createPerception({ bot, policy: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
     assert.equal(checkFairWiring({ bot, perception, world, queries: worldQueries() }).status, 'skipped');
 });
 

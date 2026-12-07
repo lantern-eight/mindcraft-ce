@@ -51,7 +51,7 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+    const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);

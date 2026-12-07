@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixtureWorld } from './helpers/fixture_world.js';
 import { walkerBot } from './helpers/walker_bot.js';
-import { fairLegsOf } from '../src/agent/fairplay/fair_legs.js';
+import { fairLegsOf } from '../src/agent/legs/fair_legs.js';
 import { installRouting } from '../src/agent/corridor/install.js';
 
 /** A bot on a stone floor, with a diamond block shut inside the stone where no player could see it. */

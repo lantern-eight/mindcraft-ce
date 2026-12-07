@@ -11,8 +11,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = 'src';
-// The fair-play modules are the boundary itself: perception is the one place that may read raw data.
-const SKIP = ['src/agent/fairplay/', 'src/agent/library/world_queries.js'];
+// Perception and fair play are the boundary itself: perception is the one place that may read raw data.
+const SKIP = ['src/agent/perception/', 'src/agent/fairplay/', 'src/agent/library/world_queries.js'];
 
 // Raw ways of asking mineflayer what is out there.
 const RAW_SEARCH = [
@@ -89,6 +89,16 @@ const ALLOWED = [
         file: 'src/agent/topography/seen.js',
         line: 'const columns = await Promise.resolve(bot.world?.getColumns?.());',
         why: "The map's seen list asks which columns are loaded. Under fair play it is given the columns sent from memory instead (memory/map_feed.js).",
+    },
+    {
+        file: 'src/agent/legs/fair_legs.js',
+        line: 'export function installFairLegs(bot, { getPerception, getEntities = () => getPerception()?.entities() ?? [], sightRange = 24,',
+        why: 'Asks perception, which gives only the mobs the bot can perceive, for the ones a route has to go round. It is the fair list, not the raw entity table.',
+    },
+    {
+        file: 'src/agent/legs/fair_legs.js',
+        line: 'lamps = (getPerception()?.findBlocks({ matching: [...lampLight.keys()], maxDistance: 48, count: 256 }) ?? [])',
+        why: 'Asks perception for the lamps the bot knows of, to tell lit ground from dark. It is the fair search, not mineflayer\'s.',
     },
     {
         file: 'src/agent/memory/recorder.js',

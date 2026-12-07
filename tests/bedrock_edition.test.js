@@ -14,9 +14,9 @@ import chunkFactory from 'prismarine-chunk';
 import { editionOf } from '../src/agent/edition/index.js';
 import { bedrockEdition } from '../src/agent/bedrock/edition.js';
 import { javaEdition } from '../src/agent/edition/java.js';
-import { buildStopsSightTable } from '../src/agent/fairplay/sight.js';
-import { scanSection } from '../src/agent/fairplay/block_scan.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { buildStopsSightTable } from '../src/agent/perception/sight.js';
+import { scanSection } from '../src/agent/perception/block_scan.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { needsBedrockLibraries } from './helpers/bedrock_libraries.js';
 
@@ -487,7 +487,7 @@ test('standing on a flat grass floor, the bot knows the grass and not the dirt o
     const bot = bedrockBot(registry, columns, [0.5, -60, 0.5]);
     // Seeing all around: the blocks asked about lie on every side of the bot.
     const allAround = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
-    const perception = createPerception({ bot, policy: allAround, searchBudgetMs: Infinity });
+    const perception = createPerception({ bot, rules: allAround, searchBudgetMs: Infinity });
     const nameAt = (x, y, z) => perception.blockAt(new Vec3(x, y, z))?.name ?? null;
 
     assert.equal(nameAt(4, -61, 2), 'grass_block', 'the floor a few blocks off');
@@ -547,7 +547,7 @@ test('perception turns a Bedrock cry into what a player would make of it', { ski
     const registry = bedrockRegistry();
     const bot = Object.assign(bedrockBot(registry, flatColumns(registry), [0.5, -60, 0.5]), { _client: new EventEmitter() });
     bot.entities[40] = { id: 40, name: 'creeper', type: 'hostile', position: new Vec3(0.5, -60, -9.5), height: 1.7 };
-    const perception = createPerception({ bot, policy: resolvePolicy({ fair_play: 'strict' }), searchBudgetMs: Infinity, tickBudgetMs: Infinity });
+    const perception = createPerception({ bot, rules: resolvePolicy({ fair_play: 'strict' }), searchBudgetMs: Infinity, tickBudgetMs: Infinity });
     perception.start();
     bot._client.emit('entity_event', { runtime_entity_id: '40', event_id: 'hurt_animation', data: 4 });
     bot._client.emit('level_sound_event', { sound_id: 'fuse', position: { x: 0.5, y: -60, z: -9.5 }, entity_type: 'minecraft:creeper' });
