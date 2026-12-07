@@ -188,11 +188,12 @@ const settings = {
     // nothing, or any. Every walk of the trip plans that way. Works with fair play on or off; false leaves the
     // commands out. See docs/trips.md.
     "trips": true,
-    // Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country.
+    // Corridors: a walk to somewhere far off is planned twice, as a person crosses country, with fair play on or off.
     // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
     // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
     // bot gets hurt or hungry, night falls far from the goal, the way turns out much longer than it looked, or
-    // someone comes near. false walks it a stretch at a time toward the goal instead. corridors_custom turns
+    // someone comes near. false walks it a stretch at a time toward the goal instead (with fair play off, as stock
+    // Mindcraft-CE does). corridors_custom turns
     // parts of it off: "heights": false (the ground it has seen, from world memory), "far_view": false (the
     // skyline seen from far off) or "hand_back": false (walk on whatever changes). See docs/corridors.md.
     "corridors": true,

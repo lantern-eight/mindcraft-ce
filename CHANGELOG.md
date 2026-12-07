@@ -35,6 +35,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   seen, recalls it, and follows the ways it walked, whatever `fair_play` says. It still records only what was in
   view, never through a wall: with fair play off it looks all round the bot, and nothing else of fair play comes
   with it (searches, reach and slash commands stay the stock bot's). With fair play on, nothing changes.
+- **Corridors work with fair play off.** With `corridors` on (the default), a far walk is planned on the tile map
+  and walked a leg at a time, as under fair play, on legs that plan over every block the server sent. Before,
+  a bot with fair play off travelled as stock Mindcraft-CE does; `corridors: false` still gives that. See
+  `docs/corridors.md`, "With Fair Play Off".
 - With prompt caching on, the map's terrain block goes after the conversation with the stats and inventory,
   since it is read round the bot each turn. In the system prompt it kept the whole conversation out of the
   cache whenever the map was on.

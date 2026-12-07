@@ -30,6 +30,7 @@ import { installStuckRecovery } from './recovery/install.js';
 import { installToolCare } from './toolcare/install.js';
 import { installTrips } from './trips/install.js';
 import { installWorldMemory } from './memory/install.js';
+import { installRouting } from './corridor/install.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { feedFor } from './memory/map_feed.js';
 
@@ -126,6 +127,8 @@ export class Agent {
         // World memory (settings.world_memory): the bot remembers what it has seen. Fair play opens it itself
         // when it is on; this opens it when fair play is off.
         installWorldMemory(this);
+        // This fork's routing (settings.corridors) with fair play off. Fair play installs its own when it is on.
+        installRouting(this);
         // Chest sorting (off unless settings.chest_sorting is true): adds the chest commands.
         installStorage(this);
         // Threat reflexes (off unless settings.threat_reflexes is true): the creeper reflex.

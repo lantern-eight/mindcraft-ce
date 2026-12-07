@@ -59,6 +59,7 @@ file.
 | 44 | `src/agent/commands/index.js` (`isCommandHidden`, `commandUnavailableMessage`) | A map command is told by the command itself, one of `topographyList`, rather than by its name alone, through a new `isMapCommand` | World memory's `!recall` takes over the map's command of the same name. Asked by name, it would be hidden whenever the map is off, and the map's notes would be given in place of its answers |
 | 45 | `src/agent/agent.js` | One import and one call: `installWorldMemory(this)` right after `installFairPlay(this)` | World memory runs with fair play off too. With fair play on, fair play opens it first so the two share one perception, and this call finds it open |
 | 46 | `src/agent/agent.js` | The map's chunk feed is made by `feedFor(this)` (`src/agent/memory/map_feed.js`) instead of `new Feed(this)`: Mindcraft-CE's feed on Java Edition with fair play off, one fed from world memory otherwise (fair play on, or Bedrock, whose chunks the stock feed can't read) | The feed starts as soon as the bot is made, before fair play installs, and would send the first chunks the server sends. It has to be the right feed from the start |
+| 47 | `src/agent/agent.js` | One import and one call: `installRouting(this)` (`src/agent/corridor/install.js`) right after `installWorldMemory(this)` | This fork's routing runs with fair play off too: fair legs over every loaded block, and corridors on them, when `corridors` is on. With fair play on, fair play installs both itself, and this does nothing |
 
 ## Replaced Pieces
 

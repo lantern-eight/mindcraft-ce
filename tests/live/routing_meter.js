@@ -3,7 +3,9 @@
 // (bedrock_routing_head_to_head.js): the routes, the four contenders, and how a trip is walked and measured.
 //
 // The four contenders are the four ways fair play and Mindcraft-CE's cartography can be set:
-//   stock      fair play off, no map: Mindcraft-CE's travel skill and the pathfinder, over every loaded block
+//   stock      fair play off, no map: on a Mindcraft-CE checkout, its travel skill and the pathfinder over every
+//              loaded block; on this fork's, its routing over every loaded block (corridors, unless --planner= says
+//              not), with world memory
 //   ours       fair play on, with world memory: fair legs plan over what the bot saw, trails walked are kept
 //   theirs     fair play off, with the map fed every chunk the server sends, and the map's routing for far trips
 //   together   fair play on, with the map fed only what world memory holds, the map's routing for far trips,
@@ -148,7 +150,7 @@ export function contenderSettings(contender, { fairPlay, mapUrl = '', planner = 
     const usesMap = contender === 'theirs' || contender === 'together';
     return {
         ...plannerSettings(planner),
-        ...(fair ? { ...fairPlay, world_memory: true } : { fair_play: 'off', world_memory: false }),
+        ...(fair ? { ...fairPlay, world_memory: true } : { fair_play: 'off', world_memory: true }),
         cartography_enabled: usesMap, cartography_service_url: mapUrl, topography_feed: usesMap ? 'bot' : 'off',
     };
 }
@@ -182,13 +184,18 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     const { bot } = agent;
     const fair = contender === 'ours' || contender === 'together';
     modules.initModes(agent);
-    const handle = fair ? modules.installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'h2h-memory-')) }) : null;
+    const memoryDir = mkdtempSync(path.join(tmpdir(), 'h2h-memory-'));
+    // With fair play off, world memory on its own, where the checkout has it, as the agent installs it.
+    const memory = fair ? null : await forkModule('../../src/agent/memory/install.js');
+    const handle = fair ? modules.installFairPlay(agent, { memoryDir }) : memory?.installWorldMemory(agent, { memoryDir }) ?? null;
     if (fair && !handle) throw new Error('fair play did not install');
-    // This fork's bot walks with stuck recovery, as its settings have it; the other walks without.
+    // This fork's bot walks with stuck recovery, as its settings have it, and with fair play off on this fork's
+    // routing (corridor/install.js), as the agent installs it. A Mindcraft-CE checkout has neither.
     const recovery = await forkModule('../../src/agent/recovery/install.js');
     const lastResort = await forkModule('../../src/agent/library/last_resort.js');
     lastResort?.setLastResorts(null);
-    if (fair) recovery.installStuckRecovery(agent, { config: { stuck_recovery: true } });
+    recovery?.installStuckRecovery(agent, { config: { stuck_recovery: true } });
+    if (!fair) (await forkModule('../../src/agent/corridor/install.js'))?.installRouting?.(agent);
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
     let feed = null, mapFeed = null;
