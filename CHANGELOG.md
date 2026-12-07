@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.42.0-bedrock.1.44.0] - 2026-12-07
+
+Corridors: a walk to somewhere far off picks its way on a map of 16-block tiles first, then walks it a short leg
+at a time, learning from the legs that fail (`corridors`). Trips say how they may get there and `!goToXZ` goes
+by x and z alone (`trips`); a walk that digs spares good and nearly broken tools (`tool_care`). Routes slide down
+vines, keep clear of farmland, and look at the floor of a step down; the pathfinder and physics pins take
+fixes for water plants, vines, touching faces and a search started on a block just placed. Built on the same
+Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
 ### Added
 
 - **Corridors** (`corridors`, on by default, with fair play): a walk to somewhere far off is planned twice, as a
@@ -2507,7 +2516,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...HEAD
+[1.42.0-bedrock.1.44.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...v1.42.0-bedrock.1.44.0
 [1.41.0-bedrock.1.43.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...v1.41.0-bedrock.1.43.1
 [1.41.0-bedrock.1.43.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...v1.41.0-bedrock.1.43.0
 [1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0
