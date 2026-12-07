@@ -198,6 +198,9 @@ over the machines in `fleet.json`, or, without one, side by side on the machine 
 takes about as long as its longest script.
 `MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer does, instead of
 at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both switches too.
+`MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the two world
+memory scripts (`memory_scenarios.js`, `bedrock_memory_scenarios.js`) then check that memory still records only
+what was in view.
 
 Eight of them are one set of scenes for both editions: `narrow_view_scenarios.js`, `look_first_scenarios.js`,
 `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
