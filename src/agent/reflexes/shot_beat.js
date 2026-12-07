@@ -17,7 +17,7 @@
 // (a skeleton shooting), a direction and a rough distance, never where; the archer is one the bot sees on that
 // side. Without fair play there is no hearing, and no beat. How often each kind shoots is the edition's answer
 // (shotBeatMs); on Java there is none, since the bow drawn is there to see. Pure: time comes from `now`.
-import { describeDirection } from '../fairplay/perception.js';
+import { describeDirection } from '../perception/perception.js';
 
 export const EARLY_MS = 400;    // up this long before a shot is due: a shield blocks a moment after it goes up
 export const LATE_MS = 300;     // and this long after, for a shot a little late (its sound ends the wait)

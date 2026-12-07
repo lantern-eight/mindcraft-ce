@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: CC0-1.0
-// A fast, private scan of the chunk data the client holds. For perception.js only.
+// A fast scan of the chunk data the client holds, for perception.js and world memory's recorder.
 //
 // mineflayer's own block search builds a full Block object for every cell it looks at. On real terrain
 // that made one pass over the 32 blocks around the bot cost about 80 ms. This reads the raw block state
 // ids straight from the chunk columns instead (about 10 ms for the same volume) and leaves it to the
 // caller to decide, cell by cell, what deserves a closer look.
 //
-// What comes out of here is raw: cells the bot may have no way of seeing. So nothing outside perception
-// may call it, and perception puts every cell through the sight rules before returning anything.
+// What comes out of here is raw: cells the bot may have no way of seeing. So nothing else may call it:
+// perception puts every cell through the rules of sight before returning anything, and the recorder keeps
+// only the cells perception says are in view.
 import { editionOf } from '../edition/index.js';
 
 // Distance along one axis from a point to a row of 16 cells starting at `low` (0 when the point is

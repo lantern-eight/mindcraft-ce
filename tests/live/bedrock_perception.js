@@ -69,7 +69,7 @@ async function tearDown() {
 try {
     setSettings({ ...rootSettings, ...bedrockTestSettings(server), ...fairPlaySettings() });
     const { initBot } = await import('../../src/utils/mcdata.js');
-    const { createPerception } = await import('../../src/agent/fairplay/perception.js');
+    const { createPerception } = await import('../../src/agent/perception/perception.js');
     const { resolvePolicy } = await import('../../src/agent/fairplay/policy.js');
     const { fairQueries, registerFairPlay } = await import('../../src/agent/fairplay/fair_queries.js');
     const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
@@ -93,7 +93,7 @@ try {
     });
 
     const policy = resolvePolicy(fairPlaySettings());
-    const perception = createPerception({ bot, policy, searchBudgetMs: Infinity });
+    const perception = createPerception({ bot, rules: policy, searchBudgetMs: Infinity });
     const id = name => bot.registry.blocksByName[name].id;
     const coords = list => list.map(p => [p.x - origin.x, p.y - origin.y, p.z - origin.z]);
 

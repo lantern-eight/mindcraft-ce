@@ -9,7 +9,7 @@ import { Vec3 } from 'vec3';
 import { reachTo, pickTarget, shouldStepBack, openWayTo, charged, fightLetGo, withinLeash, fightMelee } from '../src/agent/reflexes/melee.js';
 import { createShield } from '../src/agent/reflexes/shield.js';
 import { createItemUse, EATING } from '../src/agent/reflexes/item_use.js';
-import { watchLooks } from '../src/agent/fairplay/look_around.js';
+import { watchLooks } from '../src/agent/perception/look_around.js';
 
 const eye = { x: 0.5, y: 65.62, z: 0.5 };
 const mob = (id, x, z, extra = {}) => ({ id, name: 'zombie', position: { x, y: 64, z }, width: 0.6, height: 1.95, ...extra });

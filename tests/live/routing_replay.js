@@ -268,7 +268,7 @@ const dumpBeliefs = label => {
 if (beliefBox) {
     dumpBeliefs('start');
     if (flag('look-first')) {
-        const { lookAround } = await import('../../src/agent/fairplay/look_around.js');
+        const { lookAround } = await import('../../src/agent/perception/look_around.js');
         await lookAround(bot, {}).catch(error => console.log('look failed', error?.message));
         dumpBeliefs('after a look round');
     }

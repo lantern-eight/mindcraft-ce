@@ -23,7 +23,7 @@
 import convoManager from '../conversation.js';
 import * as world from '../library/world.js';
 import { log } from '../library/skills.js';
-import { describeDirection } from '../fairplay/perception.js';
+import { describeDirection } from '../perception/perception.js';
 import { chooseFight, joinsFight, fightScope, LOW_HEALTH } from './mob_decide.js';
 import { fightMelee } from './melee.js';
 import { mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';

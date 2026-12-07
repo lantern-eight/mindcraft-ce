@@ -10,7 +10,7 @@
 //     the bot's own blocks are known across restarts; without it, only what it placed this session is its own.
 import Vec3 from 'vec3';
 import settings from '../settings.js';
-import { resolvePolicy } from '../fairplay/policy.js';
+import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
 import { createGrants, grantListener } from './grants.js';
@@ -26,15 +26,15 @@ const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now
  * @returns {{protector: object, stop: () => void}|null} null when the rule is off
  */
 export function installGoodNeighbor(agent, { config = settings } = {}) {
-    const policy = resolvePolicy(config);
-    if (policy.good_neighbor?.protect_builds !== true) return null;
+    const rules = goodNeighborRules(config);
+    if (rules.protect_builds !== true) return null;
     const bot = agent.bot;
     const edition = () => editionOf(bot.registry);
     const javaName = name => (bot.registry ? edition().javaNameOf(bot.registry, name) : name);
 
     // The areas from the settings. One that can't be read is said once and left out, not guessed at.
     const areas = [];
-    for (const area of policy.good_neighbor.protected_areas ?? []) {
+    for (const area of rules.protected_areas ?? []) {
         const compiled = compileArea(area);
         if (compiled) areas.push(compiled);
         else console.warn(`[good neighbor] A protected area needs a name and either min and max corners or x, z and radius: ${JSON.stringify(area)}`);

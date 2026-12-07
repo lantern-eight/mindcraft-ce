@@ -12,7 +12,7 @@ import chunkFactory from 'prismarine-chunk';
 import blockFactory from 'prismarine-block';
 import { editionOf, registerEdition } from '../src/agent/edition/index.js';
 import { javaEdition, shelfClickAt } from '../src/agent/edition/java.js';
-import { lazyStateTable, scanSection } from '../src/agent/fairplay/block_scan.js';
+import { lazyStateTable, scanSection } from '../src/agent/perception/block_scan.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 
 test('Java game data gets the Java answers, and so does game data built by hand', () => {

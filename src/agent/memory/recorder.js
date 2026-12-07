@@ -19,8 +19,8 @@
 // The look-around is spread over many short slices (a few milliseconds each), so it never holds up the
 // bot's own movement. Nothing runs while the bot stands still and no block near it changes.
 import Vec3 from 'vec3';
-import { boxInView, buildStopsSightTable } from '../fairplay/sight.js';
-import { scanSection, sectionsInRange } from '../fairplay/block_scan.js';
+import { boxInView, buildStopsSightTable } from '../perception/sight.js';
+import { scanSection, sectionsInRange } from '../perception/block_scan.js';
 import { editionOf } from '../edition/index.js';
 import { propsOfState } from './block_state.js';
 import { AIR, OTHER_NAME } from './cells.js';
@@ -645,6 +645,11 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
          * from above.
          */
         sawOpen: (x, y, z) => cells.seenOpen(x, y, z, radius),
+        /**
+         * Is this a block whose default state would say something the bot doesn't know, when memory holds its
+         * name alone? A crop's default is a seedling, so a crop remembered by name says nothing of its growth.
+         */
+        hidesState: name => isCrop(name),
     };
 
     return {

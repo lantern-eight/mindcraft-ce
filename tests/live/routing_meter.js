@@ -23,9 +23,9 @@ async function forkModule(file) {
     return existsSync(new URL(file, import.meta.url)) ? import(file) : null;
 }
 const edition = await forkModule('../../src/agent/edition/index.js');
-const stretches = await forkModule('../../src/agent/fairplay/stretches.js');
+const stretches = await forkModule('../../src/agent/legs/stretches.js');
 const corridorWalker = await forkModule('../../src/agent/corridor/walker.js');
-const fairLegs = await forkModule('../../src/agent/fairplay/fair_legs.js');
+const fairLegs = await forkModule('../../src/agent/legs/fair_legs.js');
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitUntil = async (check, timeoutMs) => {

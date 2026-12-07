@@ -21,7 +21,7 @@
 // mindcraft fork (ATTRIBUTION.md); the code is this fork's own.
 import * as world from '../library/world.js';
 import { editionOf } from '../edition/index.js';
-import { looksOf, stalestHeading } from './look_around.js';
+import { looksOf, stalestHeading } from '../perception/look_around.js';
 
 // The kinds of the game's entities that are alive: a player or a mob. An item lying on the ground, a boat, an
 // arrow or an armor stand is not looked at as a mob is; an item at the bot's feet had it staring at the ground.

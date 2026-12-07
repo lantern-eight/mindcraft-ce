@@ -10,7 +10,7 @@ import * as world from '../library/world.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import { newGroundAlong } from './heading.js';
 import { LEG } from './explorer.js';
-import { fairLegsOf } from '../fairplay/fair_legs.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -107,7 +107,7 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
         }
         // With fair legs, a route's first steps must land on ground the bot has looked at, and a bot that has just
         // turned for a new leg has its eyes on the horizon, not on the ground at its feet. A player glances at
-        // where they are about to step, as travel does before it plans (fair_legs.js, lookAhead). Without the
+        // where they are about to step, as travel does before it plans (legs/fair_legs.js, lookAhead). Without the
         // glance every first step on open ground was refused, the leg found no way, and the bot turned aside
         // from a way that was open.
         await fairLegsOf(bot)?.lookAhead(goal);

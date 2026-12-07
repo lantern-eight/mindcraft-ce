@@ -3,7 +3,7 @@
 //
 // Through a player's screen the bot sees one side at a time. A player who wants to know what is about turns
 // round, and so does the bot: before giving up a search, when the model asks (!lookAround), before it picks
-// the way of a long walk (corridor/walker.js), and while it stands idle. Each turn is an ordinary look, so it is paced like any other (turn_speed.js), the enderman
+// the way of a long walk (corridor/walker.js), and while it stands idle. Each turn is an ordinary look, so it is paced like any other (fair play's turn_speed.js), the enderman
 // gaze guard has every step, and perception and world memory see what each step faces.
 //
 // The circle is kept as eight headings (north, north-east, ...). A heading counts as looked at when the

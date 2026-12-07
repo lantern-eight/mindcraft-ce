@@ -577,7 +577,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 Outside the folder: `src/agent/action_hold.js` (the hold), `src/agent/library/path_verdicts.js` (the kept
 path verdicts), `src/agent/library/place_costs.js` (the prices on places that every route search pays, which
 other features can put prices on too), the `isFusing`, `isAiming`, `isAggressive`, `onHurt`, `meleeOf` and `survivalReach` questions in the edition seam, `isDrawing`, `shotBeatMs` and `raiseShield` for the shield, and
-perception's `onHeard` listener (`src/agent/fairplay/perception.js`), which passes a sound on with what
+perception's `onHeard` listener (`src/agent/perception/perception.js`), which passes a sound on with what
 `heard()` gives and never its position.
 
 ## Testing

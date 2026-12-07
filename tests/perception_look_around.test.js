@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, stalestHeading } from '../src/agent/fairplay/look_around.js';
-import { screenOf } from '../src/agent/fairplay/sight.js';
+import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, stalestHeading } from '../src/agent/perception/look_around.js';
+import { screenOf } from '../src/agent/perception/sight.js';
 import { setSearchLook, lookBeforeSearch } from '../src/agent/library/search_look.js';
 
 function looker({ narrow = true } = {}) {

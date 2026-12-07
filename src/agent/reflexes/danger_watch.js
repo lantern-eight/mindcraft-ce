@@ -19,7 +19,7 @@
 // why the bot's walks go round that way; the others come with a reflex's own line already.
 import * as world from '../library/world.js';
 import { editionOf } from '../edition/index.js';
-import { describeDirection } from '../fairplay/perception.js';
+import { describeDirection } from '../perception/perception.js';
 import { pointFromSound, slackOfBand } from './picture.js';
 import { say } from './mobs.js';
 

@@ -9,6 +9,22 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.43.2-bedrock.1.45.2] - 2026-12-07
+
+What the bot has seen and heard, and the planning of routes over it, are modules of their own, so world memory,
+corridors and the rest build on them without fair play. The bot sees, hears and walks as before. Built on the
+same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Changed
+
+- What the bot has seen and heard is a module of its own, perception (`src/agent/perception/`,
+  [docs/perception.md](docs/perception.md)), which fair play, world memory and corridors build on. The bot
+  sees and hears as before. World memory and corridors no longer read fair play's settings to run with fair
+  play off, and a search cut short by its time budget is logged under `[perception]`.
+- Route planning over what the bot has seen is a module of its own too (`src/agent/legs/`,
+  [docs/route-planning.md](docs/route-planning.md)), where its part of the fair-play guide has moved. Routes
+  are planned as before.
+
 ## [1.43.1-bedrock.1.45.1] - 2026-12-07
 
 A module's command that loses its name to another command is now named in a warning. Built on the same
@@ -2572,7 +2588,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.1-bedrock.1.45.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.2-bedrock.1.45.2...HEAD
+[1.43.2-bedrock.1.45.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.1-bedrock.1.45.1...v1.43.2-bedrock.1.45.2
 [1.43.1-bedrock.1.45.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.0-bedrock.1.45.0...v1.43.1-bedrock.1.45.1
 [1.43.0-bedrock.1.45.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...v1.43.0-bedrock.1.45.0
 [1.42.0-bedrock.1.44.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...v1.42.0-bedrock.1.44.0

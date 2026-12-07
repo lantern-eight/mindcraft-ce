@@ -11,11 +11,11 @@
 // its movements to keepToWay below, which makes them dig nothing after such a verdict.
 //
 // And before goToGoal plans, a bot with fair legs looks at the ground it is about to step on, if it hasn't
-// seen it (fair_legs.js, lookAhead): its first steps must land on ground it has seen. This is done here, after
+// seen it (legs/fair_legs.js, lookAhead): its first steps must land on ground it has seen. This is done here, after
 // any guide has moved the bot and before the planning, so that it needs no hook of its own in skills.js.
 //
 // And a long walk by a bot with fair legs is made a stretch at a time before goToGoal plans to the goal itself
-// (fairplay/stretches.js): a search for a goal hundreds of blocks off over land the bot has only partly seen
+// (legs/stretches.js): a search for a goal hundreds of blocks off over land the bot has only partly seen
 // doesn't finish in time, and a player crossing country heads for a point on the way instead. Between
 // stretches the guide is asked again, since the bot may have come within reach of a way it knows. Another
 // module can install its own way of making a long walk in place of stretches (setLongWalk). Such a walk may stop
@@ -25,8 +25,8 @@
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code,
 // so a setter there would let that code swap the guide.
 
-import { fairLegsOf } from '../fairplay/fair_legs.js';
-import { walkInStretches } from '../fairplay/stretches.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
+import { walkInStretches } from '../legs/stretches.js';
 
 let guide = null;
 let longWalk = walkInStretches;

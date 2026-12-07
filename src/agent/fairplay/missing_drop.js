@@ -16,7 +16,7 @@ import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { cancellable } from '../action_context.js';
 import * as world from '../library/world.js';
-import { lookAround, looksOf } from './look_around.js';
+import { lookAround, looksOf } from '../perception/look_around.js';
 
 const HOLD_MS = 300;       // a look is held this long, so perception sees what it faces
 const NEAR_CELL = 3;       // blocks across: an item in view this near where the drop should lie is it, or near enough

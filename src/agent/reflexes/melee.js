@@ -43,7 +43,7 @@ import { isRanged } from './mob_decide.js';
 import { safeCell } from './moves.js';
 import { EATING } from './item_use.js';
 import { shieldTuning } from './shield.js';
-import { looksOf } from '../fairplay/look_around.js';
+import { looksOf } from '../perception/look_around.js';
 
 const BEAT_MS = 50;                 // a game tick: how often the fight looks again
 const TICK_MS = 50;                 // the margin a swing waits beyond the recharge, for the server's clock
