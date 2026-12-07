@@ -63,6 +63,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   placed under it showed up late, while it was still rising, a new route search began inside that block,
   where the only way on is to dig (the pathfinder pin has a fix of this fork's,
   PrismarineJS/mineflayer-pathfinder#443).
+- The mob reflex no longer backs away from hits it has already accounted for. A zombie that hit the bot from
+  behind, then came into view and was killed, left its hits counted as something unseen, and a bot fit to
+  fight backed away from nothing.
 - Java: seagrass, kelp, bubble columns and waterlogged blocks count as water when a route is planned, so a walk
   through a lake bed no longer takes a plant for open air (the pathfinder pin now has
   PrismarineJS/mineflayer-pathfinder#384).

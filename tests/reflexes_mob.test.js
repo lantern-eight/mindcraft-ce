@@ -146,6 +146,32 @@ test('hits from something unseen send the bot away once: the same hits do not se
     }
 });
 
+test('hits from a zombie that then comes into view and is killed are its own: the bot does not back away from them', async () => {
+    const { agent, bot, installed } = makeAgent();
+    const west = { x: -1, z: 0 };
+    try {
+        installed.mob.hits.push({ at: Date.now(), direction: west, explained: false }, { at: Date.now(), direction: west, explained: false });
+        const [hitter] = put(bot, zombie(-1, 0.5));
+        bot.emit('entityDead', hitter);
+        delete bot.entities[hitter.id];
+        installed.mob.round(agent);
+        await delay(20);
+        assert.equal(agent.actions.executing, false, 'nothing unseen is left to back away from');
+        assert.ok(installed.mob.hits.every(hit => hit.explained));
+        // One seen falling on the other side doesn't account for them.
+        installed.mob.hits.push({ at: Date.now(), direction: west, explained: false }, { at: Date.now(), direction: west, explained: false });
+        const [east] = put(bot, zombie(2, 0.5));
+        bot.emit('entityDead', east);
+        delete bot.entities[east.id];
+        installed.mob.round(agent);
+        await delay(20);
+        assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'hits from the west, a zombie dead to the east');
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
+    } finally {
+        bot.stopWalking();
+    }
+});
+
 test('a zombie out of view is taken to keep coming: toward the bot at its pace, never nearer than a block', () => {
     const seen = { x: 0, y: 64, z: 0 };
     assert.deepEqual(followedTo(seen, { x: 10, y: 64, z: 0 }, 0), seen, 'just seen: where it was');
