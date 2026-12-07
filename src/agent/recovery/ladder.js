@@ -13,8 +13,10 @@
 // later walk that sticks there carries on up the ladder instead of starting at the bottom again. Where every
 // rung is taken it digs by hand, as the walk before it was doing, and where a walk that was digging found no
 // way either, it ends at once, saying why. A walk that arrives clears the place: what was tried there worked.
+// A trip told it may not dig (library/trip_way.js) has no digging rung: it says it is stuck instead.
 
 import pf from 'mineflayer-pathfinder';
+import { mayDig as tripMayDig } from '../library/trip_way.js';
 
 export const STUCK_LIMIT = 3;       // times the pathfinder gives a step up as stuck, at one place, before the walk is
 export const SAME_PLACE = 6;        // blocks: how near two spots are to count as the one place
@@ -45,11 +47,12 @@ async function turnRound(bot) {
  * @param {(bot: object) => Promise<void>} [options.lookRound] - looks all round from where the bot stands
  * @param {(bot: object, spot: {x: number, y: number, z: number}) => void} [options.shun] - has later routes go
  *   round a spot, where the bot's legs can
+ * @param {(bot: object) => boolean} [options.mayDig] - whether the trip in flight may dig its way
  * @param {() => number} [options.now]
  * @param {number} [options.sampleMs] - how often the trail looks where the bot is
  * @returns {{walk: Function, placeOf: Function}}
  */
-export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, now = Date.now, sampleMs = 250 }) {
+export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, mayDig = tripMayDig, now = Date.now, sampleMs = 250 }) {
     const places = new WeakMap();   // bot -> { spot, taken: Set of rungs, spent, at }: the place it last stuck at, and whether a walk digging there got nowhere
     const trails = new WeakMap();   // bot -> the spots it walked over lately, oldest first
 
@@ -143,9 +146,15 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                 place.at = now();
                 let moved = false;
                 while (!moved) {
-                    let rung = RUNGS[why].find(name => !place.taken.has(name));
+                    const canDig = mayDig(bot);
+                    let rung = RUNGS[why].find(name => !place.taken.has(name) && (name !== 'dig' || canDig));
                     // Every rung was taken here by a walk before this one: this one digs, as that one was doing.
-                    if (!rung && !digging && !place.spent) rung = 'dig';
+                    if (!rung && !digging && !place.spent && canDig) rung = 'dig';
+                    if (!rung && !canDig) {
+                        throw new Error(why === 'shutIn'
+                            ? `shut in at ${cellText(here)}: nothing leads out on foot, and this trip was told not to dig`
+                            : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and this trip was told not to dig`);
+                    }
                     if (!rung) {
                         place.spent = true;
                         throw new Error(why === 'shutIn'

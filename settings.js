@@ -177,6 +177,25 @@ const settings = {
     // with no pickaxe, and then says where it is stuck and what would help. Works with fair play on or off;
     // false leaves walks as Mindcraft-CE has them. See docs/stuck-recovery.md.
     "stuck_recovery": true,
+    // Tool care: a walk that digs its way uses a plain tool before an enchanted one, while the plain one is
+    // no more than twice as slow, and never a tool's last few uses, so a route goes round what only a worn
+    // tool could dig. Works with fair play on or off; false lets the pathfinder pick the fastest tool, as
+    // Mindcraft-CE does. See docs/tool-care.md.
+    "tool_care": true,
+    // Trips: adds !goToXZ (a place on the map by x and z alone, ending on the ground there) and !goToXYZ, which
+    // both say how the trip may get there: on foot only, digging but placing nothing, building but digging
+    // nothing, or any. Every walk of the trip plans that way. Works with fair play on or off; false leaves the
+    // commands out. See docs/trips.md.
+    "trips": true,
+    // Corridors: with fair play on, a walk to somewhere far off is planned twice, as a person crosses country.
+    // A coarse map of what the bot has seen, walked and tried picks the corridor, and the walk goes along it
+    // a short leg at a time, going round what failed. It stops and hands the trip back, saying why, when the
+    // bot gets hurt or hungry, night falls far from the goal, the way turns out much longer than it looked, or
+    // someone comes near. false walks it a stretch at a time toward the goal instead. corridors_custom turns
+    // parts of it off: "heights": false (the ground it has seen, from world memory), "far_view": false (the
+    // skyline seen from far off) or "hand_back": false (walk on whatever changes). See docs/corridors.md.
+    "corridors": true,
+    "corridors_custom": {},
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_chests
     // and protect_animals are reserved. Works with fair play on or off. See docs/good-neighbor.md.

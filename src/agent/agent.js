@@ -27,6 +27,8 @@ import { installSmelting } from './smelting/install.js';
 import { installExplore } from './explore/install.js';
 import { installFarming } from './farming/install.js';
 import { installStuckRecovery } from './recovery/install.js';
+import { installToolCare } from './toolcare/install.js';
+import { installTrips } from './trips/install.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -127,6 +129,12 @@ export class Agent {
         // Stuck recovery (off unless settings.stuck_recovery is true): a walk that is stuck or shut in
         // tries the next thing: looks round, backs out, digs plain rock by hand, and then says so.
         installStuckRecovery(this);
+        // Tool care (off unless settings.tool_care is true): a walk's digs use a plain tool before an
+        // enchanted one, and never a tool's last few uses.
+        installToolCare(this);
+        // Trips (off unless settings.trips is true): adds !goToXZ and !goToXYZ, which say how a trip may get
+        // there: on foot only, digging, building, or any.
+        installTrips(this);
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');

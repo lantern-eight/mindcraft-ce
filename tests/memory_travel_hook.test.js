@@ -39,3 +39,16 @@ test('what the guide found comes back, and a way blocked by someone\'s build mak
     } finally { setTravelGuide(null); }
     assert.equal(await followKnownWay({}, {}, () => {}), null, 'no guide: nothing found');
 });
+
+test('a long walk that hands the trip back says so through the hook, with what the guide found', async () => {
+    const { setLongWalk } = await import('../src/agent/library/travel_guide.js');
+    setTravelGuide(async () => ({ followed: true }));
+    setLongWalk(async () => ({ handBack: 'Stopped the walk with 300 blocks to go: night has fallen.' }));
+    try {
+        const way = await followKnownWay({}, {}, () => {});
+        assert.equal(way.followed, true);
+        assert.match(way.handBack, /night has fallen/);
+        setLongWalk(async () => null);
+        assert.equal((await followKnownWay({}, {}, () => {})).handBack, undefined, 'a walk that went on hands nothing back');
+    } finally { setTravelGuide(null); setLongWalk(null); }
+});

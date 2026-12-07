@@ -260,7 +260,9 @@ try {
             await cmd('summon zombie -2 70 -5.5 {IsBaby:0b,PersistenceRequired:1b,Tags:["pair"]}');
             await cmd(`damage @e[type=zombie,tag=pair] 1 minecraft:player_attack by ${NAME}`);
             spawned = performance.now();
-            await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z)), 5000,
+            // And both back inside the crowd's 8 blocks, with a little to spare: the hit knocks them back, and one
+            // still out past 8 as the reflexes come on is a lone zombie coming with another behind it.
+            await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
                 () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
             await faceExactly(bot, (180 - 135) * Math.PI / 180, 0);
         } finally {

@@ -5,7 +5,8 @@
 // where a head-to-head record says it did. No model calls, free to run.
 //   node tests/live/routing_replay.js --route=lake --at=-124,92,891 [--back] [--seconds=120] [--tour]
 //        [--give=dirt:32] [--tp] [--there-first] [--first-seconds=900] [--edition=java|bedrock] [--port=56990]
-//        [--steps=6] [--beliefs=x0,y0,z0,x1,y1,z1 [--belief-every=30] [--look-first]]
+//        [--steps=6] [--beliefs=x0,y0,z0,x1,y1,z1 [--belief-every=30] [--look-first]] [--corridor]
+//        [--planner=stretches|tiles|heights|far]
 //        [--out=file.json] [--snapshots] [--maps[=kinds]]
 // --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
 // start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
@@ -38,6 +39,8 @@ import { fairPlaySettings } from '../helpers/live_view.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROUTES, seedOf, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk } from './routing_meter.js';
+import { corridorPlanOf, tileMapOf } from '../../src/agent/corridor/walker.js';
+import { UNSEEN } from '../../src/agent/corridor/tiles.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -271,6 +274,37 @@ if (beliefBox) {
     }
     setInterval(() => dumpBeliefs('now'), Number(option('belief-every', 30)) * 1000).unref?.();
 }
+// The corridor plan of each leg of a long walk (--corridor): where the bot is, the line of tiles the plan takes
+// with what each crossing costs ('!' where one is marked as failed), and the tile map round the bot, a row per
+// tile of z: the height of each tile's ground as the map has it ('n' seen near by, bare seen from far off, '~'
+// water, '.' not seen), '@' the bot's tile and '*' the tiles of the line. A walk that turns the wrong way at a
+// mountain is planned over this picture, and it shows what the picture held when it turned.
+let planSaid = null;
+const dumpCorridor = () => {
+    const plan = corridorPlanOf(bot);
+    if (!plan || plan === planSaid) return;
+    planSaid = plan;
+    const { field, from, kept } = plan, map = tileMapOf(bot), p = bot.entity.position;
+    const line = field.corridor(from, 12), onLine = new Map(line.map((tile, i) => [`${tile.tx},${tile.tz}`, i]));
+    const out = [`${at()} CORRIDOR at ${Math.round(p.x)},${Math.round(p.y)},${Math.round(p.z)} tile ${from.tx},${from.tz} cost to go ${Math.round(field.toGo(from))}`];
+    out.push('  line: ' + line.map((tile, i) => `${tile.tx},${tile.tz}` + (i ? `(${Math.round(map.cost(line[i - 1], tile, kept))}${map.markOf(line[i - 1], tile) ? '!' : ''})` : '')).join(' > '));
+    for (let tz = from.tz - 7; tz <= from.tz + 7; tz++) {
+        let row = String(tz).padStart(5) + ' ';
+        for (let tx = from.tx - 9; tx <= from.tx + 9; tx++) {
+            const survey = map.surveyOf(tx, tz), on = onLine.get(`${tx},${tz}`);
+            let cell = ' . ';
+            if (survey?.far) cell = String(Math.round(survey.y)).padStart(3) + (survey.wet ? '~' : '');
+            else if (survey) {
+                const seen = [...survey.heights].filter(height => height !== UNSEEN).sort((a, b) => a - b);
+                cell = seen.length ? `${String(seen[seen.length >> 1]).padStart(3)}n` : ' n ';
+            }
+            row += (on === undefined ? ' ' : on === 0 ? '@' : '*') + cell.padEnd(5);
+        }
+        out.push(row);
+    }
+    console.log(out.join('\n'));
+};
+if (flag('corridor')) setInterval(dumpCorridor, 250).unref?.();
 let deadEndsSaid = '[]', replanWhySaid = '{}', watchSaid = '';
 const watched = [];
 const each = setInterval(() => {

@@ -488,9 +488,26 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
 
     // ---- The trail ----
 
+    // The cell the feet were last in, to know when the bot has moved into another.
+    let bodyAt = null;
+
     function onMove() {
         const p = bot.entity?.position;
         if (!p) return;
+        // Touch: the bot knows what its body is in and what it stands on, eyes or not. A look-around takes a
+        // while, so a bot on the move would pass through cells between two of them, up a column of vines say,
+        // and keep nothing of them; each cell the body enters is recorded as it enters it.
+        const fx = Math.floor(p.x), fy = Math.floor(p.y), fz = Math.floor(p.z);
+        if (bodyAt?.x !== fx || bodyAt.y !== fy || bodyAt.z !== fz) {
+            bodyAt = { x: fx, y: fy, z: fz };
+            for (let dy = -1; dy <= 1; dy++) {
+                const stateId = readState(fx, fy + dy, fz);
+                if (stateId == null) continue;
+                record(fx, fy + dy, fz, stateId);
+                // Open air is kept only where the bot knows it to be open, as for the air it looks through.
+                if (isAir.get(stateId)) cells.sawEmpty(fx, fy + dy, fz);
+            }
+        }
         const under = readState(Math.floor(p.x), Math.floor(p.y + 0.01), Math.floor(p.z));
         const kind = under == null ? 'walk' : moveKindOf(registry.blocksByStateId[under]?.name);
         const supported = Boolean(bot.entity.onGround) || Boolean(bot.entity.isInWater) || kind === 'ladder' || kind === 'water';
