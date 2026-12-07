@@ -408,7 +408,7 @@ try {
             assert.match(log, /Tending my field at .*: it was mostly ripe/, `the mode said what it was doing: ${log}`);
             for (let x = X0; x <= X1; x++) {
                 assert.equal(raw(x, Y + 1, -2)?.name, 'wheat', `the cut wheat at ${x} was replanted: ${log} ${bot.output ?? ''}`);
-                assert.ok(ageAt(x, Y + 1, -2) < 7, `with a new plant at ${x}`);
+                assert.ok(ageAt(x, Y + 1, -2) < 7, `with a new plant at ${x}: ${log} ${bot.output ?? ''}`);
                 assert.equal(ageAt(x, Y + 1, -1), 2, `the young wheat at ${x} is left`);
             }
             assert.ok(have('wheat') > 0, 'the harvest reached the bag');
