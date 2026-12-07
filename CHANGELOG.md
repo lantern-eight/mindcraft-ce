@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- A module's command whose name is already taken by another command now logs a warning naming it, instead of
+  going missing without a sign. Adding the same command twice stays quiet.
+
 ## [1.43.0-bedrock.1.45.0] - 2026-12-07
 
 Mindcraft-CE's `develop` comes in, with Cartography's map service (`cartography_enabled`, off by default): a terrain
