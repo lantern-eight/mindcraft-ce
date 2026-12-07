@@ -149,7 +149,7 @@ export function contenderSettings(contender, { fairPlay, mapUrl = '', planner = 
     return {
         ...plannerSettings(planner),
         ...(fair ? { ...fairPlay, world_memory: true } : { fair_play: 'off', world_memory: false }),
-        cartography_enabled: usesMap, cartography_service_url: mapUrl, topography_feed: contender === 'theirs' ? 'bot' : 'off',
+        cartography_enabled: usesMap, cartography_service_url: mapUrl, topography_feed: usesMap ? 'bot' : 'off',
     };
 }
 
@@ -173,8 +173,9 @@ export function standInAgent(name, bot, { ActionManager, MemoryBank }) {
 
 /**
  * Installs a contender on a joined bot, and starts its update loop (the modes, and the map's position updates).
- * On Bedrock (`bedrock` true) the map is fed by stand-ins: Mindcraft-CE's chunk feed reads Java's chunks only
- * (tests/helpers/loaded_feed.js says why), and world memory's names are put into Java's, the map's own.
+ * "Together" feeds the map from world memory, with the agent's own feed (src/agent/memory/map_feed.js). On Bedrock
+ * (`bedrock` true) "theirs" is fed by a stand-in: Mindcraft-CE's chunk feed reads Java's chunks only
+ * (tests/helpers/loaded_feed.js says why).
  * @returns {{ handle, feedStats: () => object|undefined, travelOnce: (to: number[]) => Promise, mapCaughtUp: () => Promise, stop: () => void }}
  */
 export async function setUpContender({ contender, agent, modules, client, mapUrl, bedrock = false }) {
@@ -202,8 +203,10 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
         feed.attach(bot);
     }
     if (contender === 'together') {
-        const { startMemoryFeed } = await import('../helpers/memory_feed.js');
-        mapFeed = startMemoryFeed({ getMemory: () => handle.memory, url: mapUrl, agent: agent.name, translate: bedrock });
+        // The agent's own feed under fair play: the map is told what world memory holds.
+        const { MemoryFeed } = await import('../../src/agent/memory/map_feed.js');
+        feed = new MemoryFeed(agent, { getMemory: () => handle.memory });
+        feed.attach(bot);
     }
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
     let running = true;
@@ -248,8 +251,13 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     };
     return {
         handle, travelOnce,
-        /** Waits until the Bedrock stand-in feed has sent the map what the bot has loaded. */
-        mapCaughtUp: async () => { if (mapFeed?.pending) { await waitUntil(() => mapFeed.pending() === 0, 120000); await delay(1000); } },
+        /** Waits until the feed has sent the map what it has to send now. */
+        mapCaughtUp: async () => {
+            if (mapFeed?.pending) await waitUntil(() => mapFeed.pending() === 0, 120000);
+            else if (feed) await waitUntil(() => !feed.queue.size && !feed.dirty.size && !feed.inflight, 120000);
+            else return;
+            await delay(1000);
+        },
         feedStats: () => (feed ? { sent: feed.sent, failed: feed.failed, dropped: feed.dropped } : mapFeed ? { ...mapFeed.stats } : undefined),
         /** Why the map handed back to fair travel since last asked ("together" only). */
         takeHandBacks: () => mapHandBacks.splice(0),
