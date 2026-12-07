@@ -136,7 +136,8 @@ The code is in `src/agent/neighbor/`:
 | `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops): it can free a block or add advice to its refusal, never protect one, and protected areas come first |
 | `grants.js` | Blocks a player let the bot break: reading `!allowBreak` from a player's own chat message, keeping each grant for one break and ten minutes |
 | `enforce.js` | Puts the rule under the pathfinder's `safeToBreak` and the bot's `dig` |
-| `install.js` | Reads the settings, builds the reader (fair play's view, or the raw world), and guards the bot |
+| `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
+| `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot |
 
 It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). Its tests are
 `tests/neighbor_*.test.js`, and `tests/live/neighbor_scenarios.js` checks it on a real server.

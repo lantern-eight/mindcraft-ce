@@ -9,6 +9,7 @@
 // Each rule is then checked in exactly one place (see the design doc, section 3.10). That is what makes
 // the switches cheap: flipping `ores_through_walls` changes one category in the query provider and
 // nothing else.
+import { goodNeighborRules } from '../neighbor/rules.js';
 
 export const STRICT_RULES = Object.freeze({
     // Information
@@ -70,10 +71,6 @@ const RANGES = {
     hearing_radius: { min: 0, max: Infinity, minInclusive: true, text: 'a number of blocks, 0 or more' },
 };
 
-const GOOD_NEIGHBOR_DEFAULTS = Object.freeze({
-    protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: Object.freeze([]),
-});
-
 function validate(rules) {
     for (const [key, value] of Object.entries(rules)) {
         if (!(key in STRICT_RULES)) throw new Error(`Unknown fair_play_custom rule: ${key}`);
@@ -118,14 +115,10 @@ export function resolvePolicy(settings = {}) {
         rules = { ...STRICT_RULES, ...custom };
     } else throw new Error(`fair_play must be "strict", "custom" or "off", not ${JSON.stringify(mode)}`);
 
-    const goodNeighbor = mode === 'off' && !settings.good_neighbor
-        ? { protect_builds: false, protect_chests: false, protect_animals: false, protected_areas: [] }
-        : { ...GOOD_NEIGHBOR_DEFAULTS, ...(settings.good_neighbor ?? {}) };
-
     return deepFreeze({
         mode, ...rules,
         slash_allowlist: [...rules.slash_allowlist],
-        good_neighbor: goodNeighbor,
+        good_neighbor: goodNeighborRules(settings),
         command_permissions: { owners: [...(settings.command_permissions?.owners ?? [])] },
     });
 }
