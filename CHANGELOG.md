@@ -9,6 +9,86 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.42.0-bedrock.1.44.0] - 2026-12-07
+
+Corridors: a walk to somewhere far off picks its way on a map of 16-block tiles first, then walks it a short leg
+at a time, learning from the legs that fail (`corridors`). Trips say how they may get there and `!goToXZ` goes
+by x and z alone (`trips`); a walk that digs spares good and nearly broken tools (`tool_care`). Routes slide down
+vines, keep clear of farmland, and look at the floor of a step down; the pathfinder and physics pins take
+fixes for water plants, vines, touching faces and a search started on a block just placed. Built on the same
+Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
+
+### Added
+
+- **Corridors** (`corridors`, on by default, with fair play): a walk to somewhere far off is planned twice, as a
+  person crosses country. A map of the land in 16-block tiles picks the corridor, and the bot walks along it a
+  short leg at a time, each leg an ordinary walk that ends anywhere as near the goal as the tile it was steered
+  at. The map knows where the bot has walked (cheap from then on, so a trip back keeps to the way out), the
+  ground it has seen (from world memory: a face costs more than a slope, water more than land), the skyline it
+  sees from far off (which side of a mountain is lower), and what it tried that failed. A leg that gets nowhere
+  marks the crossing with a cost, so the next plan goes round it, and comes back to it only when no way is
+  cheaper. Everything on the map is a price, never a wall. Before, a long walk went a stretch at a time
+  straight toward the goal and learned nothing from a stretch that failed; `corridors: false` keeps that.
+  `corridors_custom` turns the ground (`heights`) or the skyline (`far_view`) off. See `docs/corridors.md`.
+- The routing head-to-head and `fleet.js` take `--planner=stretches`, `tiles`, `heights` or `far`, to walk the
+  same routes with each way of making a long walk, and each trip records its legs that failed.
+- `tests/live/round_check.js` reads a round of route trips and counts, for each route, the trips that stood
+  trapped, died in a loop, dug, built, swam or failed a leg, and with `--against=` flags where the round did
+  worse than another.
+- Each release keeps a record of its full route round in `tests/live/route_results.json`: for each edition,
+  route and leg, the trips, arrivals, times and what went wrong on the way, with the libraries and settings it
+  ran on. `round_check.js --record` writes it, and `--against=release` compares a round with the last release.
+- **Tool care** (`tool_care`, on by default): a walk that digs its way uses a plain tool before an enchanted one,
+  while the plain one is no more than twice as slow, and never a tool's last few uses, so a Silk Touch pickaxe
+  isn't spent on the stone in the way and a nearly broken one doesn't break halfway through a tunnel. See
+  `docs/tool-care.md`.
+- **Trips** (`trips`, on by default): `!goToXZ` goes to a place on the map by x and z alone and ends on the ground
+  there, whatever its height; it and `!goToXYZ` say how the trip may get there: on foot only, digging but placing
+  nothing, building but digging nothing, or any. Every walk of the trip plans that way, and with stuck recovery a
+  trip told not to dig doesn't dig its way out by hand. See `docs/trips.md`.
+
+### Changed
+
+- A long walk along a corridor stops and hands the trip back to the model, saying why, when something changes
+  on the way: the bot gets hurt or hungry, night falls with 150 blocks or more to go, the way turns out much
+  longer than it looked, or another player comes near. The model decides whether to go on. Only a change since
+  the trip set out counts, once a trip. `corridors_custom.hand_back: false` walks on regardless.
+- A long walk's corridor follows a path, a road or a bridge someone laid where it goes the right way: the bot
+  remembers seeing it, and its map counts it as cheap to cross as ground it has walked before.
+- A route goes round a field rather than across it, and never drops or jumps onto farmland: a landing tramples
+  farmland back to dirt and uproots its crops. Where a field is the only way, the bot still crosses it on foot.
+
+### Fixed
+
+- A route no longer climbs the vines on a tree trunk as a way on: a climb up vines costs about six blocks of
+  walking a block. On Bedrock a bot crossing a dark oak forest climbed the vines into the leaves, found no way
+  on and slid back down, again and again, for up to a minute and a half.
+- A bot on top of a trunk or a cliff hung with vines it knows of climbs down them, where it found no way down
+  at all (the pathfinder pin has a fix of this fork's, PrismarineJS/mineflayer-pathfinder#442).
+- Gathering a tree under fair play, the drop of a log broken above the bot's head is looked for on the ground
+  under it, a few blocks round, where it falls. It was looked for where the log had been, and one that fell
+  and rolled two blocks aside was left behind.
+- World memory keeps the blocks the bot's body passed through, by touch, as it passes. Of a quick climb up vines
+  or a ladder it kept only what a look-around caught, and on the way back down the bot took the middle of the
+  climb for unknown ground and dug down beside it.
+- A bot building a pillar up out of a shaft no longer ends its walk partway up with no path. When the block
+  placed under it showed up late, while it was still rising, a new route search began inside that block,
+  where the only way on is to dig (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#443).
+- Under fair play's narrow view, the bot looks well down on a step down, at the floor it is stepping onto.
+  Its walking look never showed that floor, and underground a cell never seen counts as rock: on Bedrock a
+  bot digging a stair down stepped into a hole over a deep cave and fell to its death.
+- The mob reflex no longer backs away from hits it has already accounted for. A zombie that hit the bot from
+  behind, then came into view and was killed, left its hits counted as something unseen, and a bot fit to
+  fight backed away from nothing.
+- Java: seagrass, kelp, bubble columns and waterlogged blocks count as water when a route is planned, so a walk
+  through a lake bed no longer takes a plant for open air (the pathfinder pin now has
+  PrismarineJS/mineflayer-pathfinder#384).
+- Java: the bot no longer stalls on tight stairs. When two block faces touch, floating-point rounding could
+  leave them a hair apart, and the bot slid into the face and got set back by the server (prismarine-physics
+  pinned to a fork with PrismarineJS/prismarine-physics#135). A bot that holds sneak in water now sinks, as a
+  player does (PrismarineJS/prismarine-physics#173).
+
 ## [1.41.0-bedrock.1.43.1] - 2026-12-06
 
 A correction to the Bedrock docs. Built on the same Mindcraft-CE commit as 1.25.0-bedrock.1.27.0.
@@ -2436,7 +2516,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...HEAD
+[1.42.0-bedrock.1.44.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.1...v1.42.0-bedrock.1.44.0
 [1.41.0-bedrock.1.43.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.41.0-bedrock.1.43.0...v1.41.0-bedrock.1.43.1
 [1.41.0-bedrock.1.43.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.40.0-bedrock.1.42.0...v1.41.0-bedrock.1.43.0
 [1.40.0-bedrock.1.42.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.39.0-bedrock.1.41.0...v1.40.0-bedrock.1.42.0

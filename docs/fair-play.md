@@ -66,7 +66,9 @@ Details that matter:
 - **While it walks, it looks a little down,** 25° below level, at the ground a few steps ahead, as a player
   does. Looking level, the ground closer than about 2.3 blocks is below the screen, and the bot would step
   onto ground it had never seen. Touch covers the cells around its feet either way. On a step up it looks
-  level, as a player looks up a stair: tilted down, the cell its head goes into is above the screen.
+  level, as a player looks up a stair: tilted down, the cell its head goes into is above the screen. On a
+  step down it looks 50° down, at the floor it steps onto: underground a cell never seen counts as rock, and
+  a hole it steps into could be over a deep drop.
 - **A mob that steps out of view stays known for 3 seconds,** so reflexes don't flicker when something
   walks behind a tree. It is known where it was last seen, standing still: the bot can't follow it
   behind the wall.
@@ -185,7 +187,9 @@ assume I can walk there, and look when I get to it."
   height into water. Fair legs keep a drop longer than the pathfinder's usual four blocks only when it
   lands in still water (a source, not a stream running or falling down a wall) with more water seen under
   it: a trickle on the floor of a shaft, or a waterfall down its side, doesn't break a fall of fifty blocks.
-  Nor does it swim into a waterfall with no ground seen close under it: falling water carries a swimmer
+  Down a column of vines it knows of (seen, or climbed through), the fall counts from the lowest vine over
+  where it lands, since a vine slows a fall: a bot that climbed a vine-hung trunk climbs back down it. Vines
+  it never saw are open ground to the search, and take no fall. Nor does it swim into a waterfall with no ground seen close under it: falling water carries a swimmer
   down with it. And it never swims up a waterfall: down a mountain's stepped face the water runs across a
   ledge every few blocks, so there was always ground close under the next step up, and bots swam up the
   falls to a ledge twenty blocks up with no way on, or lost the stream forty blocks up and fell to their
@@ -239,7 +243,10 @@ assume I can walk there, and look when I get to it."
   stands only where it can, on the ground: on a ladder or a vine a bot that presses nothing slides down,
   and in water it sinks, so there it walks the best part so far while the search goes on. Nor does it stand
   when it is getting away from something: then the best part so far leads away, which is all the walk is for.
-- **A long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
+- **A long walk goes along a corridor.** For a goal more than 96 blocks off, a rough map of what the bot has
+  seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed:
+  [corridors.md](corridors.md). With `corridors` off it goes a stretch at a time instead, as the next point says.
+- **Without corridors, a long walk goes a stretch at a time.** For a goal more than 96 blocks off, the bot first walks stretches
   of 64 blocks, each ending anywhere 64 blocks nearer the goal, at whatever height that turns out to be, and
   plans to the goal itself once it is near. A stretch that had to end at one point on the straight line
   sent bots round and round under a mountain's face for whole trips when that point was on the face. A search for a goal hundreds of blocks off, over a
@@ -258,10 +265,10 @@ assume I can walk there, and look when I get to it."
   goal. In there the bot is underground, the walk is planned to the goal itself, and a search for a goal
   hundreds of blocks off ends at the cave wall nearest it: the bot stood there for the rest of the trip. A
   player on the way to a place across the hills who walks into a cave turns round. The bot keeps a trail of
-  the spots where it stood in the open while stretching. When it is underground between stretches, or for
-  three seconds in the middle of one (which is stopped), it walks back to a spot on that trail sixteen blocks
+  the spots where it stood in the open on a long walk. When it is underground between two legs or stretches of
+  one, or for three seconds in the middle of one (which is stopped), it walks back to a spot on that trail sixteen blocks
   out and ten clear of the way in, takes where it turned and the way in for a dead end for a while, and
-  stretches on from there. While it goes round them, world memory follows no remembered way into them
+  goes on from there. While it goes round them, world memory follows no remembered way into them
   either: the trail the bot laid going in is the way it just gave up. It goes back twice from one way in. After that, or with no such spot within 48 blocks (a walk that began in a cave
   has none), the walk is planned from where it is, as before.
 - **A pocket it goes round in for a minute, no nearer the goal, is a dead end for a while.** The search ends
@@ -275,6 +282,13 @@ assume I can walk there, and look when I get to it."
   another way is clearly better. Over ground not yet seen every route is a guess, and without this the bot
   turned from one guessed way to another and back, at a mountain's foot for minutes.
 - **Only mobs the bot knows of** make a route cost more.
+- **A climb up vines costs more,** about six blocks of walking a block up. Vines hang off tree trunks and
+  cliffs into leaves and overhangs, and the top of them is seldom a way on: a route went up the vines of a
+  dark oak's trunk, found nothing at the top, and the bot slid back down, over and over. A player climbs a
+  ladder to get somewhere, not the vines on a tree. Where vines are the only way up, a route still takes them.
+- **A step onto farmland costs more,** about three blocks of walking, and a drop or a running jump onto it
+  about thirty more: a player walks round a field, and a landing from any height tramples farmland back to
+  dirt and uproots what grows on it. Where a field is the only way, a route still crosses it on foot.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With
   no other way down, it drops.
@@ -417,11 +431,15 @@ player's legs do.
 - A skill that searches (`!collectBlocks`, `!searchForBlock`, `!searchForEntity`, `!attack`) looks round
   first when it found nothing, or only something more than a step or two away, unless the bot has looked
   every way from about there in the last fifteen seconds. What the bot saw before, memory already answers.
+- A long walk along a [corridor](corridors.md) looks round before it picks its way, and again where a leg of
+  it failed, so the land far off is known on every side, not only the side the bot happened to face.
 - Gathering picks up only the drops the bot can see. When a block it broke gave nothing, the bot looks at
   the floor where the block was, and if no item is to be seen there, steps over to the hole when it is at
   or below its feet, and looks again. A drop at the bottom of a hole beside the feet can hide behind the
-  block the bot stands on, or below the screen, and it was left on the ground. The bot never knows where
-  the drop is, only where the block was.
+  block the bot stands on, or below the screen, and it was left on the ground. The drop of a block broken
+  above the feet, such as the top log of a tree, falls and spreads as it does: the bot looks for it on the
+  ground under where the block was, a few blocks round. The bot never knows where the drop is, only where
+  the block was.
 - With world memory on, `!recall("sand")` lists the nearest sand the bot remembers seeing: where, how far,
   which way, how long ago. Searches like `!searchForBlock` use the same memory.
 - "Could not find any sand" now means "haven't seen any". An empty-handed search says so, so the model

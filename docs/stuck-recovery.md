@@ -71,6 +71,9 @@ punches out. The bot does that, and only that:
 
 The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool.
 
+A trip the model sent on foot only, or building but not digging ([trips.md](trips.md)), has no digging rung:
+it looks round and backs out, and then says so.
+
 ## What the Model Is Told
 
 The walk's own messages, in the action's output:
@@ -83,6 +86,9 @@ The walk's own messages, in the action's output:
     to build with would get out`
   - `stuck at x, y, z: looked round, backed out and tried another way, and dug by hand where that was
     possible. It needs a pickaxe, blocks to build with, or another place to go`
+- On a trip told not to dig, the walk fails with `shut in at x, y, z: nothing leads out on foot, and this trip was
+  told not to dig` or `stuck at x, y, z: looked round, backed out and tried another way, and this trip was told
+  not to dig`.
 
 ## Limits
 

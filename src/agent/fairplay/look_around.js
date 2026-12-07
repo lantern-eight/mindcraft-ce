@@ -2,8 +2,8 @@
 // Looking around: which ways the bot has looked lately, and turning to the ones it hasn't.
 //
 // Through a player's screen the bot sees one side at a time. A player who wants to know what is about turns
-// round, and so does the bot: before giving up a search, when the model asks (!lookAround), and while it
-// stands idle. Each turn is an ordinary look, so it is paced like any other (turn_speed.js), the enderman
+// round, and so does the bot: before giving up a search, when the model asks (!lookAround), before it picks
+// the way of a long walk (corridor/walker.js), and while it stands idle. Each turn is an ordinary look, so it is paced like any other (turn_speed.js), the enderman
 // gaze guard has every step, and perception and world memory see what each step faces.
 //
 // The circle is kept as eight headings (north, north-east, ...). A heading counts as looked at when the
@@ -83,9 +83,10 @@ export const looksOf = bot => memories.get(bot) ?? null;
  * @param {number} [options.since] - and only if looked at since this time: the start of a look round asked for
  * @param {number} [options.holdMs] - how long each look is held
  * @param {() => boolean} [options.stop] - true to stop part way (an interrupted action)
+ * @param {() => void} [options.each] - called at every look, once it has been held
  * @returns {Promise<number>} how many looks it took
  */
-export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, holdMs = HOLD_MS, stop = () => Boolean(bot.interrupt_code) } = {}) {
+export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, holdMs = HOLD_MS, stop = () => Boolean(bot.interrupt_code), each = null } = {}) {
     const memory = looksOf(bot);
     if (!memory) return 0;
     let looks = 0;
@@ -97,6 +98,7 @@ export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, h
         memory.note();
         looks++;
         await new Promise(resolve => setTimeout(resolve, holdMs));
+        each?.();
     }
     return looks;
 }

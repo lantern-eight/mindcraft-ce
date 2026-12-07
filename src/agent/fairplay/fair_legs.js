@@ -134,6 +134,18 @@ const NEAR_REPLAN = 6;
 const PLAN_CACHE_MS = 1500;
 const PLAN_CACHE_REACH = 8;
 const FAR_REPLAN_GAP_MS = 3000;
+// Each block climbed up a vine costs this much on top. Vines hang off tree trunks and cliffs into canopies and
+// overhangs, and the top of one is seldom a way on; on Bedrock a bot climbs them only while it jumps, and slips
+// back down when it lets go. A player climbs a ladder to get somewhere, not the vines on a tree. Where the vines
+// are the only way up, a route still takes them.
+const VINE_CLIMB_PRICE = 6;
+// Farmland is a field someone sowed. A player walks round a field rather than across it, and never jumps or
+// drops onto one: landing from any height tramples farmland back to dirt and uproots what grows there. So a step
+// onto farmland costs FIELD_PRICE on top, and one that lands on it, down a drop or at the end of a running jump,
+// TRAMPLE_PRICE more. Where a field is the only way, a route still crosses it, on foot. A bot tending its own
+// field walks it as before: what it works on is a step or two away, and a short way costs little more.
+const FIELD_PRICE = 3;
+const TRAMPLE_PRICE = 30;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -1008,6 +1020,17 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Both editions use the same names.
     const SPIKE = /^(pointed_dripstone|sulfur_spike)$/;
 
+    // Where the fall of a step down ends up counting from. A vine slows a fall and the fall starts again below it,
+    // so down a column of vines the bot knows of, it is the lowest vine over the landing; otherwise the step's
+    // start. A vine never seen is open ground to a search, not a vine, and takes no fall.
+    function slideFrom(movements, node, move) {
+        for (let y = move.y; y < node.y; y++) {
+            const block = movements.getBlock({ x: move.x, y, z: move.z }, 0, 0, 0);
+            if (block.climbable && !block.physical) return y;
+        }
+        return node.y;
+    }
+
     function withoutBlindDrops(movements, node, neighbors) {
         const here = bot.entity?.position;
         const seenWater = block => !block.unseen && !block.inferred && isWater(block);
@@ -1022,7 +1045,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.y > node.y && move.toPlace?.length && isWater(movements.getBlock(node, 0, 0, 0))
                 && isWater(movements.getBlock(node, 0, 1, 0))) return false;
             if (SPIKE.test(movements.getBlock(move, 0, -1, 0).name)) return false;
-            if (node.y - move.y > movements.maxDropDown
+            if (node.y - move.y > movements.maxDropDown && slideFrom(movements, node, move) - move.y > movements.maxDropDown
                 && !pool(movements.getBlock(move, 0, 0, 0), movements.getBlock(move, 0, -1, 0))) return false;
             // Nothing over the bot's head is dug with sand or gravel over it: what is over it falls on the bot, and
             // the next block of the column after it. That is digging straight up, or the room over its head that a
@@ -1518,7 +1541,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 if (!handy(movements, node.y - move.y) && intoHole(node, move)) move.cost += HOLE_PRICE;
             }
             if (move.y > node.y && believed(move.x, move.y - 1, move.z)?.unseen) move.cost += UNSEEN_CLIMB_PRICE;
+            if (move.y > node.y && move.x === node.x && move.z === node.z && movements.getBlock(node, 0, 0, 0)?.name === 'vine') {
+                move.cost += VINE_CLIMB_PRICE;
+            }
             if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
+            const ground = movements.getBlock(move, 0, -1, 0);
+            if (ground && !ground.unseen && javaName(ground) === 'farmland') {
+                move.cost += FIELD_PRICE;
+                const leap = Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1;
+                if (move.y < node.y || leap) move.cost += TRAMPLE_PRICE;
+            }
             if (move.toBreak?.length) {
                 // What water near a dig costs is weighed against digging somewhere else instead, so it grows with
                 // the price these movements put on a dig, as the dig itself does.

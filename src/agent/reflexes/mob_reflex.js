@@ -223,7 +223,16 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             hits.push({ at: now(), direction, explained });
             bot.emit?.('threat_reflex', { event: 'felt', at: performance.now(), direction, unseen: !explained, mode: MODE_NAME });
         });
-        bot.on?.('entityDead', entity => dying.add(entity.id));
+        bot.on?.('entityDead', entity => {
+            // A mob seen falling close by, on the side hits came from, accounts for them: a player who turns on the
+            // zombie that hit them from behind and kills it knows who hit them. Left unexplained, the hits
+            // would count as something unseen still out there once the mob that dealt them is gone.
+            const here = bot.entity?.position;
+            const mob = here && mobsAround(bot, dying).find(m => m.id === entity.id);
+            if (mob?.seenNow)
+                for (const hit of hits) if (!hit.explained && explainsHit(mob, hit.direction, here)) hit.explained = true;
+            dying.add(entity.id);
+        });
         bot.on?.('entityGone', entity => dying.delete(entity.id));
     }
 

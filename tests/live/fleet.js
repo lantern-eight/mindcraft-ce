@@ -2,7 +2,7 @@
 // Runs the routing head-to-head and the live scenes across several machines at once, and gathers the results
 // into one table. No model calls, free to run.
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
-//        [--kit=dirt] [--view=all] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
+//        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--name=round] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--routes=java,bedrock] [--route-runs=2]
@@ -102,7 +102,7 @@ const flag = name => process.argv.includes(`--${name}`);
 const contender = option('contender', 'ours');
 if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONTENDERS.join(', ')}`);
 const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`);
-const passOn = ['kit', 'view'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
+const passOn = ['kit', 'view', 'planner'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
 if (flag('night')) passOn.push('--night');
 const only = option('only', null)?.split(',');
 const fleetFile = path.resolve(option('machines', 'fleet.json'));

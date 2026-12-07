@@ -1,0 +1,228 @@
+# Corridors
+
+A walk to somewhere far off is planned twice, as a person crosses country. A rough map of the land picks the
+way, the corridor; the bot then walks along it a short leg at a time, each leg an ordinary walk planned block
+by block. What a leg shows goes back into the map, and the corridor is planned again.
+
+- [Turning It On](#turning-it-on)
+- [Why Twice](#why-twice)
+- [The Tile Map](#the-tile-map)
+- [What a Crossing Costs](#what-a-crossing-costs)
+- [The Walk](#the-walk)
+- [When a Leg Fails](#when-a-leg-fails)
+- [Why It Is Fair](#why-it-is-fair)
+- [Limits](#limits)
+- [Code Layout](#code-layout)
+- [Tests](#tests)
+
+## Turning It On
+
+`corridors` in `settings.js`, on by default. It works where fair play plans the bot's routes
+(`fair_play` `"strict"`, or `"custom"` with `route_planning` left as it is); with fair play off, travel is
+stock Mindcraft-CE's. `false` makes a long walk a stretch at a time, straight toward the goal, as before.
+
+`corridors_custom` turns one part of the map off:
+
+| Key | Off means |
+|---|---|
+| `"heights": false` | The map knows only where the bot has walked and what failed, not the ground it has seen. It is also off without `world_memory`, which is where the ground it has seen is kept |
+| `"far_view": false` | The map knows nothing of land the bot hasn't been near: no skyline |
+| `"hand_back": false` | The walk goes on whatever changes on the way, and never [hands the trip back](#handing-the-trip-back) |
+
+## Why Twice
+
+The pathfinder plans over blocks. Under fair play it plans over the blocks the bot has seen and takes the rest
+for open ground ([fair-play.md](fair-play.md)). For a goal a few dozen blocks off that works well. For one
+hundreds of blocks off it doesn't: the search can't finish, and a walk made of straight stretches toward the
+goal has no way to learn from the stretch that failed. At the foot of a mountain it tried the same face again.
+
+A player doesn't plan a long walk block by block either. They keep a rough picture: the mountain is higher on
+the left, the gully was a dead end, the lake lies that way, this is the way I came. They pick a way on that
+picture, walk the next bit of it looking where they step, and change the picture as they go.
+
+## The Tile Map
+
+The picture is kept in tiles of 16 blocks. For a tile, the map may hold:
+
+- **A survey made near by:** for each column of the tile, how high the ground the bot saw there stands, and
+  whether it is water or lava, or a way someone laid (a path, a road, a bridge). It is read from world memory,
+  for the tiles round the bot, before each leg.
+- **A survey made from far off:** one height for the whole tile, and whether it is water. See
+  [the far view](#the-far-view).
+
+A survey made near by counts over one made from far off, unless it is thin: fewer than half of the tile's
+columns, as when the bot stands at the foot of a face and sees the foot and nothing over it. A thin survey
+leaves the tile at the height seen from far off, and adds what its own columns show of the way across.
+
+And for a crossing from one tile into the next, in that direction:
+
+- **Walked:** the bot crossed it on foot. A crossing made by falling counts one way only.
+- **Failed:** a leg across it got nowhere, with why.
+
+A tile the bot hasn't seen, beside tiles it has, is taken to stand as high as they do on average: a gap in
+what was seen of a mountain is more mountain, not a way through. A tile with nothing known beside it is open
+ground, as it is to fair legs.
+
+### The Far View
+
+A player sees more than the blocks near them: the game draws the land out to the edge of what is loaded. For
+each tile within 160 blocks, the far view takes the height of the ground at its middle, and keeps it only if a
+straight line from the bot's eye to that spot clears the land between, and the spot lies in the direction the
+bot faces. A valley behind a ridge stays unknown; the peak behind it doesn't. It is looked at before each
+leg and every second of the walk, so the picture builds up as the bot turns and walks on.
+
+That one height a tile is enough to choose which side of a mountain to go round, and it counts for half of
+what the same ground seen near by would. It never plans a step: the legs do that, over what the bot has seen
+close to.
+
+## What a Crossing Costs
+
+Everything on the map is a price, never a wall. A crossing costs its length in blocks, and then:
+
+| | Cost |
+|---|---|
+| Walked before | Six tenths of its length, whatever the ground |
+| A block up | 1, and 16 for each block beyond that: a face to dig steps into or build up, which by hand takes about as long as walking that far |
+| A few blocks down | A quarter each, and 2 for each block beyond three: a fall, or a way down to find |
+| Water | 1.5 a block |
+| A way someone laid | Six tenths a block, as if walked before: a dirt path, a road of cobblestone or bricks, a bridge of planks or slabs, seen as the top of the ground |
+| Lava | 10 a block |
+| Seen only from far off | The rise between the two tiles at half price: 1 a block for the first 8, a slope that can be walked, and 16 a block past that |
+| Not seen, beside seen tiles | The same, from the height guessed for it |
+| A leg failed here | 64 to 240 on top, by why, doubling each time, for 15 minutes; half of that on the other crossings of the tile it led into |
+| On the corridor chosen last time | 15% off |
+
+Across two surveyed tiles the cost is that of the cheapest line of columns from the middle of one to the
+middle of the other, which may step aside as a walk does. So a gully one block wide through a cliff is a way
+through, and a boulder is walked round. A column whose ground wasn't seen is taken to be level with the one
+before it.
+
+Because a failed or steep crossing only costs more, there is always a way to plan. When every way round is
+dearer than the face, the bot goes at the face.
+
+## The Walk
+
+A goal more than 96 blocks off starts it.
+
+1. The ground round the bot, and the skyline, are written into the map. Setting out, and after a leg that
+   failed, the bot first looks round, a look at a time, and the skyline each look shows goes in too: the far
+   view sees only the way the bot faces, and a way chosen facing the goal would know the face ahead and
+   nothing of the open land to either side of it. Seeing all around, there is nothing to turn for.
+2. The way to the goal is worked out from every tile in a box round the trip: outward from the goal, each tile
+   gets the cost of its cheapest way there. The corridor is the line of tiles down that slope from where the
+   bot stands.
+3. The bot walks a leg, steered at the tile two down the corridor. The leg has arrived when the bot is in
+   that tile **or in any other from which the way left is no dearer**: a walk that finds the slope easier one
+   tile to the left has done as well. Being in a tile means standing on its ground: a spot more than 8
+   blocks under where the map has that ground (the middle of what was seen of it) is the bottom of a pit, a
+   cave or a ravine, and doesn't count. The leg's search is steered the same way: when it can't finish, the
+   bot walks to the spot it found nearest, and a spot under the ground of the tile aimed at is as far off
+   as the climb out of it. Where the map can only guess how high that tile stands, the guess steers.
+4. The crossings it made are marked walked, and it starts again from 1.
+
+Between legs the bot also asks whether it has come near a way it remembers walking
+([world-memory.md](world-memory.md)), and follows that when it has. When the goal is within 48 blocks, the
+walk is planned to the goal itself.
+
+The corridor is not used underground, where a line of tiles across the surface means nothing, nor toward a
+goal deep in the ground. A bot that finds itself underground on the way has walked into a cave mouth: it goes
+back out to the daylight, marks the tile, has its legs go round the place, and carries on.
+
+## Handing the Trip Back
+
+A long walk takes minutes, and a lot can change on the way. A player sent on an errand stops and thinks again
+when it does; a bot that walks on regardless arrives in the dark, starving, or not at all. So before each leg
+the walk looks for a change, and when it finds one it stops where it is and says why, and the model decides:
+
+| What changed | When |
+|---|---|
+| Hurt | Health 6 of 20 or under |
+| Hungry | Food 6 of 20 or under |
+| Night | Night has fallen (from when mobs start to spawn until the sky lightens) with 150 blocks or more to go |
+| The way is much longer | What the plan says the rest of the way costs is 1.4 times, and 64 blocks more than, what the first plan of the trip said it would |
+| Someone near | Another player within 12 blocks, as the bot perceives them |
+
+What it says, for one: "Stopped the walk with 312 blocks to go: night has fallen. To go on, give the same
+command again; or do something about it first." The walk to the goal ends there.
+
+Only a change counts: what was already so when the trip set out (sent off at night, or hungry) was the model's
+to weigh when it sent the bot. And a trip is handed back once: sent on again to the same goal, it goes on to
+the end.
+
+## When a Leg Fails
+
+A leg that brought the bot no nearer, by the plan's own reckoning, marks the map:
+
+| What happened | Marked |
+|---|---|
+| The walk found no way and the bot didn't move | Every crossing out of the bot's tile that the plan would take, at the highest price |
+| The bot walked and got no nearer | The same crossings, at a lower price |
+| The way led underground | The tile it turned back in, from every side |
+
+A leg is stopped when it has stopped getting on: for 40 seconds the bot has come no nearer the tile it is
+steered at and has climbed no higher, as when it paces the foot of a face or has gone down into a hollow
+beside its way. No leg goes on for more than 2 minutes.
+
+The next plan goes round the mark where another way is cheaper, and comes back to it where none is. Six failed
+legs in a row end the corridor, and the walk is planned to the goal itself, as a walk with no corridor is.
+
+## Why It Is Fair
+
+The map holds these, and a survival player has each of them:
+
+- where the bot has walked, and what it tried that failed: its own past;
+- the ground it saw near by: read from world memory, which records only what was in view;
+- the skyline: only land a straight line from its eye reaches, in the direction it faces, and only one height
+  for each 16-block tile of it. To see more of it the bot turns its head, as a player would, with every turn
+  paced like any other look;
+- a guess at the height of a tile it hasn't seen, made from the tiles beside it that it has: its own
+  reckoning, from nothing but the three above.
+
+The legs are planned by fair legs like any other walk, over what the bot has seen. The far view is the one
+part that reads the loaded world, to tell what is in view; it lives with fair play's perception
+(`src/agent/fairplay/skyline.js`) and hands on nothing that failed the line-of-sight test.
+
+## Limits
+
+- The map lasts as long as the bot runs. Walked crossings and surveys are built again after a restart, from
+  walking and from world memory.
+- The far view is one height a tile, read at its middle. A narrow ridge between two middles isn't seen, and a
+  tile whose middle is a pond is taken for water.
+- A cliff the bot hasn't seen is open ground to the map, as to fair legs. It is found by walking up to it.
+- Trees are not ground. A forest is priced as the ground under it.
+
+## Code Layout
+
+| File | What it does |
+|---|---|
+| `src/agent/corridor/tiles.js` | The tile map: surveys, walked and failed crossings, and what a crossing costs. Never touches the game |
+| `src/agent/corridor/field.js` | The plan: the cost to the goal from every tile round the trip, and the corridor down it |
+| `src/agent/corridor/leg_goal.js` | The pathfinder goal of a leg: a region of tiles |
+| `src/agent/corridor/walker.js` | The walk: plan, leg, judge, mark, plan again |
+| `src/agent/corridor/survey.js` | Reads the ground round the bot from world memory into the map |
+| `src/agent/corridor/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
+| `src/agent/corridor/hand_back.js` | When the walk stops to hand the trip back, and what it says |
+| `src/agent/corridor/install.js` | The setting, and the hook into travel |
+| `src/agent/fairplay/skyline.js` | The far view |
+| `src/agent/fairplay/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
+
+It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`. The one edit to a file
+of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed back (core hook 41 in
+[core-hooks.md](core-hooks.md)).
+
+## Tests
+
+- `tests/corridor_tiles.test.js`: what crossings cost, what the map makes of a tile seen two ways, and which
+  way the corridor goes.
+- `tests/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
+  kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into, a
+  look round before the first plan and after a failed leg, a trip handed back once when the bot is hurt.
+- `tests/corridor_hand_back.test.js`: the reasons to hand a trip back, and that only a change counts, once.
+- `tests/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
+- `tests/fairplay_skyline.test.js`: what is in view from far off.
+- Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
+  `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
+  `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a
+  trip stood trapped, deaths in a loop, digs, placings, swims and failed legs. Each release keeps its full route
+  round's record in `tests/live/route_results.json` (`--record`), and `--against=release` compares a round with
+  the last release's, so the comparison doesn't need an old round still in `server_data/`.

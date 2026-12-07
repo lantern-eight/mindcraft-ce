@@ -352,17 +352,19 @@ test('a wall torn down in front of a bot that stood a quiet while looking at it 
 test('a cell out of view for minutes is not counted as watched because its cube stayed in view', () => {
     // A pillar with a slab of glowstone on its east side. Seen from the east, then the bot walks round to
     // the west, where the pillar hides the glowstone but not the floor, which shares the glowstone's cube.
-    const { world, lookAround, notes, now, walkTo, memory } = setup(w => {
+    const { world, bot, lookAround, notes, now, walkTo, memory } = setup(w => {
         w.fill('stone', [5, 1, -1], [5, 4, 1]);
         w.fill('glowstone', [6, 1, -1], [6, 4, 1]);
     });
-    walkTo(10, 1, 0);
+    // Round the pillar, not through it.
+    const roundTo = x => { walkTo(bot.entity.position.x, 1, 3.5); walkTo(x, 1, 3.5); walkTo(x, 1, 0); };
+    roundTo(10);
     lookAround();
     assert.equal(memory.cells.read(6, 2, 0), 'glowstone', 'seen from the east');
-    walkTo(1, 1, 0);
+    roundTo(1);
     for (let s = 0; s < 120; s++) { now.advance(1000); lookAround(); }   // looking around all the while
     world.fill('air', [6, 1, -1], [6, 4, 1]);
-    walkTo(10, 1, 0);
+    roundTo(10);
     lookAround();
     assert.deepEqual(notes(), ['Noticed near 6, 4, 1: Gone: glowstone 12.'], 'it last saw the glowstone minutes ago, from the other side');
 });
@@ -437,6 +439,20 @@ test('walking drops crumbs, and the walk test keeps crumbs either side of a wall
     assert.equal(recorder.canWalkStraight({ x: 4.5, y: 1, z: 2.5 }, { x: 4.5, y: 1, z: 4.5 }), false, 'glass can be seen through, not walked through');
     assert.equal(recorder.canWalkStraight({ x: 9.5, y: 1, z: -7 }, { x: 12.5, y: 1, z: -7 }), false, 'nor can a hole in the floor be walked over');
     assert.equal(recorder.canWalkStraight({ x: 0.5, y: 1, z: 0.5 }, { x: 0.5, y: 1, z: 200 }), false, 'what is not loaded is not known');
+});
+
+test('the cells the body passes through are known by touch, with no look-around between', () => {
+    const { memory, walkTo } = setup(w => {
+        w.fill('stone', [4, 1, -1], [4, 8, 1]);                     // a wall
+        w.fill('vine', [3, 1, 0], [3, 8, 0]);                       // hung with vines up its face
+    }, { policy: NARROW });
+    walkTo(3.5, 1, 0.5);
+    walkTo(3.5, 9, 0.5); // up the vines, no tick: no look-around ever runs
+    for (let y = 1; y <= 8; y++) assert.equal(memory.cells.read(3, y, 0), 'vine', `the vine at height ${y}, climbed through`);
+    assert.equal(memory.cells.read(3, 9, 0), 'air', 'and the open air over the top of them, where it stands');
+    assert.equal(memory.cells.read(3, 11, 0), null, 'but not the air higher up, out of reach of its body');
+    assert.equal(memory.cells.read(4, 5, 0), null, 'the wall beside it was neither seen nor stood in');
+    assert.equal(memory.cells.read(1, 0, 0), 'stone', 'the floor walked over on the way to it');
 });
 
 test('opening a container records what is in it, and closing it records what the bot left', async () => {

@@ -14,6 +14,8 @@
 //   3. A ladder up a tower.
 //   4. A gap of two blocks to jump, high up.
 //   5. Vines up a tree trunk.
+//   6. Back down the vines of 5, the way it came up: climbed down, not jumped, nor dug.
+//   7. A stone shaft with the bot at its bottom, blocks in its bag and no pickaxe: it builds a pillar up and out.
 //
 // Each must succeed in any view and at any turn speed: slower is fine, a fall or a stall is not. Run it with
 // MC_TEST_TURN=instant (and MC_TEST_VIEW=all) to compare: tests/helpers/live_view.js reads both. Each scene is
@@ -305,6 +307,44 @@ try {
             }
             assert.deepEqual(changed, [], `it climbed the vines, digging and placing nothing: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             return trip;
+        });
+
+        // ---- 6. Back down the vines ----
+        // On top of the trunk, six blocks up: more than the pathfinder drops in one go. The bot saw the foot of the
+        // trunk and the vines on its way up, as a player who climbed up knows the way down.
+        await step('6: back down the vines it came up: climbed down, unhurt, nothing dug', async () => {
+            const trip = await walk({ x: 2, y: G, z: Z });
+            assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            assert.equal(trip.damage, 0, `it took no fall: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            const changed = [];
+            for (let y = G; y <= G + 5; y++) for (let x = 10; x <= 12; x++) for (let z = Z - 1; z <= Z + 1; z++) {
+                if (rawName(x, y, z) !== 'dark_oak_log') changed.push(`${x},${y},${z}:${rawName(x, y, z)}`);
+            }
+            assert.deepEqual(changed, [], `the trunk is as built: ${JSON.stringify(trip)}`);
+            return trip;
+        });
+    }
+
+    // ---- 7. A pillar up out of a shaft ----
+    {
+        const Z = 700, DEPTH = 5;
+        // A shaft one block across in a block of stone DEPTH high, its floor at the ground: the top is G + DEPTH.
+        await build(-4, Z - 6, 20, Z + 6, [
+            `fill 8 ${G} ${Z - 2} 12 ${G + DEPTH - 1} ${Z + 2} stone`,
+            `fill 10 ${G} ${Z} 10 ${G + DEPTH - 1} ${Z} air`,
+        ]);
+        await placeAt(10, G, Z);
+        await cmd(`clear ${NAME}`);
+        await cmd(`give ${NAME} dirt 16`);
+        await settled();
+
+        await step('7: up out of a stone shaft with blocks and no pickaxe: a pillar, unhurt', async () => {
+            const trip = await walk({ x: 11, y: G + DEPTH, z: Z }, { deadlineMs: 120000 });
+            assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            assert.equal(trip.damage, 0, `it took no harm: ${JSON.stringify(trip)}`);
+            const used = 16 - count('dirt');
+            assert.ok(used >= DEPTH - 1, `it built its way up: ${used} dirt placed`);
+            return { ...trip, used };
         });
     }
 

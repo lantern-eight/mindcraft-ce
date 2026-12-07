@@ -378,6 +378,20 @@ test('a long drop is planned only into still water seen to be deep, not into a t
     assert.ok(drops(2).length > 0, 'a jump into a still pool two deep, as the library plans it');
 });
 
+test('a long way down is planned down a column of vines the bot has seen, and not down vines it never saw', () => {
+    // A stone wall at x 4, eight blocks high, hung with vines on its west face all the way down.
+    const wall = w => { w.fill('stone', [4, 1, -2], [6, 8, 2]); w.fill('vine', [3, 1, 0], [3, 8, 0]); };
+    const down = (seenFromBelow) => {
+        const { bot, lookAround, standAt } = setup(wall);
+        if (seenFromBelow) lookAround(); // from the ground in front of the wall: the vines and their foot
+        standAt(4.5, 9, 0.5);
+        lookAround();
+        return Object.keys(movesFrom(new pf.Movements(bot), 4, 9, 0)).filter(cell => Number(cell.split(',')[1]) < 5);
+    };
+    assert.deepEqual(down(true), ['3,1,0'], 'down the vines to their foot, eight blocks below');
+    assert.deepEqual(down(false), [], 'from the top alone the vines below the lip are never seen: no way down');
+});
+
 test('a cell never seen under water the bot has seen is taken for water, not for ground to walk on', () => {
     // A lake 12 deep, its surface at y 0, from x 4 out past what the bot can see. Taken for open ground,
     // the cells under the surface had a route across walk on a floor just under it: the bot sank and drowned.
@@ -2231,6 +2245,48 @@ test('a ladder whose plate the game gives as a shape in a passable cell is climb
     const cost = (s, from, to) => movesFrom(new pf.Movements(s.bot), ...from)[to.join(',')]?.cost;
     assert.ok(cost(scene, [5, 1, 2], [5, 1, 1]) >= cost(plain, [5, 1, 2], [5, 1, 1]) + 10, 'the edge is priced');
     assert.equal(cost(scene, [5, 1, 3], [6, 1, 2]), cost(plain, [5, 1, 3], [6, 1, 2]), 'a block away is not');
+});
+
+test('a climb up vines costs more than one up a ladder, so a route goes round a tree rather than up its vines', () => {
+    // Two trunks side by side, one hung with vines and one with a ladder, each on its west face.
+    const { bot, lookAround } = setup(w => {
+        w.fill('oak_log', [5, 1, 0], [5, 6, 0]);
+        w.fill('vine', [4, 1, 0], [4, 6, 0]);
+        w.fill('oak_log', [5, 1, 6], [5, 6, 6]);
+        w.fill('ladder', [4, 1, 6], [4, 6, 6]);
+    });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    const up = (x, y, z) => movesFrom(movements, x, y, z)[`${x},${y + 1},${z}`]?.cost;
+    const vine = up(4, 2, 0), ladder = up(4, 2, 6);
+    assert.ok(vine && ladder, 'both can be climbed');
+    assert.ok(vine >= ladder + 4, `a block up the vines ${vine}, up the ladder ${ladder}`);
+    // Walking through the vines at the foot of the trunk costs nothing more.
+    assert.equal(movesFrom(movements, 3, 1, 0)['4,1,0']?.cost, movesFrom(movements, 3, 1, 3)['4,1,3']?.cost);
+});
+
+test('a route goes round a field rather than across it, and never drops or jumps onto farmland', () => {
+    // A field of farmland, x 3 to 7 and z -3 to 3, sunk a block into the stone floor, so that a step onto it
+    // from the floor is a drop. The bot stands at its rim, where it sees down onto it.
+    const { bot, lookAround } = setup(w => {
+        w.fill('farmland', [3, -1, -3], [7, -1, 3]);
+        w.fill('air', [3, 0, -3], [7, 0, 3]);
+    }, { position: [2.5, 1, 0.5] });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    const into = (from, to) => movesFrom(movements, ...from)[to.join(',')]?.cost;
+    // Along the field on it, against along the floor beside it.
+    const onField = into([4, 0, 0], [5, 0, 0]), onFloor = into([4, 1, 8], [5, 1, 8]);
+    assert.ok(onField && onFloor, 'both can be walked');
+    assert.ok(onField >= onFloor + 3, `a step on the field ${onField}, on the floor ${onFloor}`);
+    // Down off the floor onto it: a landing that tramples.
+    const dropOnto = into([2, 1, 0], [3, 0, 0]);
+    assert.ok(dropOnto >= onField + 30, `a drop onto the field ${dropOnto}`);
+    // Over the field, the route goes round it.
+    const route = planRoute(bot, movements, near(10, 1, 0));
+    assert.equal(route.status, 'success');
+    assert.ok(!route.path.some(step => step.y === 0 && step.x >= 3 && step.x <= 7 && Math.abs(step.z) <= 3),
+        `no step on the field: ${route.path.map(s => `${s.x},${s.y},${s.z}`).join(' ')}`);
 });
 
 test('a route digs on beside water, as a player swimming does, but not beside lava', () => {
