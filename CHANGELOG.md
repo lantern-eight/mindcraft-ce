@@ -9,6 +9,22 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- From Mindcraft-CE's `develop`: **Cartography**, an optional map service (`cartography_enabled`, off by
+  default). The bot sends it the land it loads, and gets a terrain block in its prompt (`$TOPOGRAPHY`) and map
+  commands (`!topography`, `!overview`, `!flatAreas`, `!shoreline`, `!landforms`, `!area_composition`,
+  `!bridgeSpan`, `!recall`). It needs the service running beside the bot; see its README. With world memory on,
+  memory keeps the name `!recall`, and a spot asked of it as `"x z"` is passed on to the map's.
+- From Mindcraft-CE's `develop`: the Andy API's anonymous limits, a warning at startup for an Andy profile with
+  no key, and one chat line when the limit is reached; a Claude model's default output limit that fits older
+  models (8,192 tokens on Claude 3.5, 4,096 on Claude 3); and a hand-over in `!givePlayer` that stands where a
+  thrown stack lands at the player's feet, and counts what the player picked up.
+- `tests/live/routing_model.js` walks the routes with a model at the wheel: the bot is told in chat where to go,
+  as a player would, and the trip records whether it got there and what the model's tokens cost. `fleet.js`
+  runs it with `--driver=model --model=<model>`, and with `--code-java=<ref>` runs another checkout's code, such
+  as plain Mindcraft-CE, on the same routes.
+
 ### Fixed
 
 - An Andy API key set in the environment is used when `keys.json` still holds the `"optional"` placeholder
