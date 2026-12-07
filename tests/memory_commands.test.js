@@ -17,7 +17,7 @@ import { MemoryBank } from '../src/agent/memory_bank.js';
 import { openMemory } from '../src/agent/memory/store.js';
 import { scopeDir } from '../src/agent/memory/files.js';
 import { placeBank } from '../src/agent/memory/install.js';
-import { namePlace, placesText, recallText, withNotes } from '../src/agent/memory/commands.js';
+import { namePlace, placesText, recallCommand, recallText, withNotes } from '../src/agent/memory/commands.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -178,5 +178,29 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
     } finally {
         bot.emit('end');
         setWorldQueries(null);
+    }
+});
+
+test('memory\'s !recall takes the name from the map\'s, stays shown with the map off, and passes the map a spot', async () => {
+    const { blacklistCommands, getCommand, isCommandHidden, registerCommand } = await import('../src/agent/commands/index.js');
+    const { topographyList } = await import('../src/agent/commands/topography.js');
+    const map = topographyList.find(command => command.name === '!recall');
+    const taken = getCommand('!recall');
+    blacklistCommands(['!recall']);
+    registerCommand(recallCommand);
+    const perform = map.perform;
+    map.perform = (agent, x, z) => `the map at ${x}, ${z}`;
+    try {
+        const agent = name => ({ prompter: { profile: { cartography_enabled: name === 'on' } }, fairPlay: { memory: null }, bot: { entity: { position: { x: 0, y: 64, z: 0 } } } });
+        assert.equal(isCommandHidden(agent('off'), '!recall'), false, 'the map being off does not hide memory\'s command');
+        assert.equal(isCommandHidden(agent('off'), '!overview'), true, 'it still hides the map\'s own');
+        assert.equal(recallCommand.perform(agent('on'), '120 -40'), 'the map at 120, -40');
+        assert.equal(recallCommand.perform(agent('on'), '120, -40'), 'the map at 120, -40');
+        assert.match(recallCommand.perform(agent('off'), '120 -40'), /World memory is off/, 'with the map off a spot is asked of memory');
+        assert.match(recallCommand.perform(agent('on'), 'sand'), /World memory is off/, 'anything else is asked of memory');
+    } finally {
+        map.perform = perform;
+        blacklistCommands(['!recall']);
+        if (taken) registerCommand(taken);
     }
 });

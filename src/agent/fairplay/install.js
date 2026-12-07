@@ -54,7 +54,7 @@ import { adoptFormerScope } from '../memory/files.js';
 import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from '../memory/commands.js';
 import { waypointListener } from '../memory/waypoints.js';
 import { requestWatcher } from '../storage/asker.js';
-import { registerCommand } from '../commands/index.js';
+import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
 import Vec3 from 'vec3';
@@ -383,6 +383,8 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
 
     // The model's ways to ask what the bot remembers.
     if (worldMemory) {
+        // The map's !recall gives way to memory's, which passes it the questions put as a spot.
+        if (getCommand('!recall') && getCommand('!recall') !== recallCommand) blacklistCommands(['!recall']);
         registerCommand(recallCommand);
         registerCommand(placesCommand);
         registerCommand(namePlaceCommand);

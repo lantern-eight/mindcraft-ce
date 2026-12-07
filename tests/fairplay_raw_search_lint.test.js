@@ -50,6 +50,11 @@ const ALLOWED = [
         why: 'Stops that half step as soon as the item is picked up. Again only "is it gone", for an item already found fairly.',
     },
     {
+        file: 'src/agent/library/skills.js',
+        line: "for (const entity of Object.values(bot.entities ?? {})) {",
+        why: 'Notes the ids of the item stacks already lying about before a stack is tossed to a player, so that only the new one is counted as the gift. It learns nothing about where anything is.',
+    },
+    {
         file: 'src/agent/memory/recorder.js',
         line: 'for (const entity of perception.entities()) {',
         why: 'Asks perception, which gives only the animals the bot can perceive. It is the fair list, not the raw entity table.',
