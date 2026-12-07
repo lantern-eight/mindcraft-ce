@@ -1,6 +1,6 @@
 {
     "name": "mindcraft",
-    "version": "1.42.0-bedrock.1.44.0",
+    "version": "1.43.0-bedrock.1.45.0",
     "license": "MIT AND CC0-1.0",
     "type": "module",
     "engines": {
@@ -54,7 +54,8 @@
         "prismarine-registry": "github:lantern-eight/prismarine-registry#9f6206a619d52977694fcf52eb42b8d58849a5fa",
         "prismarine-block": "github:lantern-eight/prismarine-block#e4fcd1cc89f38cec27f3035e6475797c05d0b1ae",
         "bedrock-protocol": "github:lantern-eight/bedrock-protocol#01702fddc6704b168b3ce201fb0cf9282e8b4961",
-        "nethernet": "github:PrismarineJS/node-nethernet#6431f0f98a4c82d919e59fdbdb54e576e939b9dd"
+        "nethernet": "github:PrismarineJS/node-nethernet#6431f0f98a4c82d919e59fdbdb54e576e939b9dd",
+        "protodef": "1.19.0"
     },
     "scripts": {
         "postinstall": "patch-package --error-on-fail",

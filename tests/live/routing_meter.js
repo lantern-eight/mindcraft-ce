@@ -3,22 +3,29 @@
 // (bedrock_routing_head_to_head.js): the routes, the four contenders, and how a trip is walked and measured.
 //
 // The four contenders are the four ways fair play and Mindcraft-CE's cartography can be set:
-//   stock      fair play off, no map: Mindcraft-CE's travel skill and the pathfinder, over every loaded block
+//   stock      fair play off, no map: on a Mindcraft-CE checkout, its travel skill and the pathfinder over every
+//              loaded block; on this fork's, its routing over every loaded block (corridors, unless --planner= says
+//              not), with world memory
 //   ours       fair play on, with world memory: fair legs plan over what the bot saw, trails walked are kept
 //   theirs     fair play off, with the map fed every chunk the server sends, and the map's routing for far trips
 //   together   fair play on, with the map fed only what world memory holds, the map's routing for far trips,
 //              and fair legs walking each of its legs
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
-import { editionOf } from '../../src/agent/edition/index.js';
-import { stretchEndsOf } from '../../src/agent/fairplay/stretches.js';
-import { corridorLegsOf, tileMapOf } from '../../src/agent/corridor/walker.js';
 import { faceExactly } from '../helpers/live_view.js';
-import { startMemoryFeed } from '../helpers/memory_feed.js';
-import { startLoadedFeed } from '../helpers/loaded_feed.js';
+
+// The harness also measures a plain Mindcraft-CE checkout (fleet.js --code-java=), which has none of this fork's
+// modules. Each of them is loaded only where the checkout has it; what it measures is left out of a trip where not.
+async function forkModule(file) {
+    return existsSync(new URL(file, import.meta.url)) ? import(file) : null;
+}
+const edition = await forkModule('../../src/agent/edition/index.js');
+const stretches = await forkModule('../../src/agent/fairplay/stretches.js');
+const corridorWalker = await forkModule('../../src/agent/corridor/walker.js');
+const fairLegs = await forkModule('../../src/agent/fairplay/fair_legs.js');
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitUntil = async (check, timeoutMs) => {
@@ -143,8 +150,8 @@ export function contenderSettings(contender, { fairPlay, mapUrl = '', planner = 
     const usesMap = contender === 'theirs' || contender === 'together';
     return {
         ...plannerSettings(planner),
-        ...(fair ? { ...fairPlay, world_memory: true } : { fair_play: 'off', world_memory: false }),
-        cartography_enabled: usesMap, cartography_service_url: mapUrl, topography_feed: contender === 'theirs' ? 'bot' : 'off',
+        ...(fair ? { ...fairPlay, world_memory: true } : { fair_play: 'off', world_memory: true }),
+        cartography_enabled: usesMap, cartography_service_url: mapUrl, topography_feed: usesMap ? 'bot' : 'off',
     };
 }
 
@@ -168,32 +175,46 @@ export function standInAgent(name, bot, { ActionManager, MemoryBank }) {
 
 /**
  * Installs a contender on a joined bot, and starts its update loop (the modes, and the map's position updates).
- * On Bedrock (`bedrock` true) the map is fed by stand-ins: Mindcraft-CE's chunk feed reads Java's chunks only
- * (tests/helpers/loaded_feed.js says why), and world memory's names are put into Java's, the map's own.
+ * "Together" feeds the map from world memory, with the agent's own feed (src/agent/memory/map_feed.js). On Bedrock
+ * (`bedrock` true) "theirs" is fed by a stand-in: Mindcraft-CE's chunk feed reads Java's chunks only
+ * (tests/helpers/loaded_feed.js says why).
  * @returns {{ handle, feedStats: () => object|undefined, travelOnce: (to: number[]) => Promise, mapCaughtUp: () => Promise, stop: () => void }}
  */
 export async function setUpContender({ contender, agent, modules, client, mapUrl, bedrock = false }) {
     const { bot } = agent;
     const fair = contender === 'ours' || contender === 'together';
     modules.initModes(agent);
-    const handle = fair ? modules.installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'h2h-memory-')) }) : null;
+    const memoryDir = mkdtempSync(path.join(tmpdir(), 'h2h-memory-'));
+    // With fair play off, world memory on its own, where the checkout has it, as the agent installs it.
+    const memory = fair ? null : await forkModule('../../src/agent/memory/install.js');
+    const handle = fair ? modules.installFairPlay(agent, { memoryDir }) : memory?.installWorldMemory(agent, { memoryDir }) ?? null;
     if (fair && !handle) throw new Error('fair play did not install');
-    // This fork's bot walks with stuck recovery, as its settings have it; the other walks without.
-    const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
-    const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
-    setLastResorts(null);
-    if (fair) installStuckRecovery(agent, { config: { stuck_recovery: true } });
+    // This fork's bot walks with stuck recovery, as its settings have it, and with fair play off on this fork's
+    // routing (corridor/install.js), as the agent installs it. A Mindcraft-CE checkout has neither.
+    const recovery = await forkModule('../../src/agent/recovery/install.js');
+    const lastResort = await forkModule('../../src/agent/library/last_resort.js');
+    lastResort?.setLastResorts(null);
+    recovery?.installStuckRecovery(agent, { config: { stuck_recovery: true } });
+    if (!fair) (await forkModule('../../src/agent/corridor/install.js'))?.installRouting?.(agent);
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
     let feed = null, mapFeed = null;
     const mapHandBacks = []; // why "together" handed a trip to fair travel, each time
-    if (contender === 'theirs' && bedrock) mapFeed = startLoadedFeed({ bot, url: mapUrl, agent: agent.name });
+    if (contender === 'theirs' && bedrock) {
+        const { startLoadedFeed } = await import('../helpers/loaded_feed.js');
+        mapFeed = startLoadedFeed({ bot, url: mapUrl, agent: agent.name });
+    }
     else if (contender === 'theirs') {
         const { Feed } = await import(client.feed);
         feed = new Feed(agent);
         feed.attach(bot);
     }
-    if (contender === 'together') mapFeed = startMemoryFeed({ getMemory: () => handle.memory, url: mapUrl, agent: agent.name, translate: bedrock });
+    if (contender === 'together') {
+        // The agent's own feed under fair play: the map is told what world memory holds.
+        const { MemoryFeed } = await import('../../src/agent/memory/map_feed.js');
+        feed = new MemoryFeed(agent, { getMemory: () => handle.memory });
+        feed.attach(bot);
+    }
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
     let running = true;
     (async () => {
@@ -237,8 +258,13 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     };
     return {
         handle, travelOnce,
-        /** Waits until the Bedrock stand-in feed has sent the map what the bot has loaded. */
-        mapCaughtUp: async () => { if (mapFeed?.pending) { await waitUntil(() => mapFeed.pending() === 0, 120000); await delay(1000); } },
+        /** Waits until the feed has sent the map what it has to send now. */
+        mapCaughtUp: async () => {
+            if (mapFeed?.pending) await waitUntil(() => mapFeed.pending() === 0, 120000);
+            else if (feed) await waitUntil(() => !feed.queue.size && !feed.dirty.size && !feed.inflight, 120000);
+            else return;
+            await delay(1000);
+        },
         feedStats: () => (feed ? { sent: feed.sent, failed: feed.failed, dropped: feed.dropped } : mapFeed ? { ...mapFeed.stats } : undefined),
         /** Why the map handed back to fair travel since last asked ("together" only). */
         takeHandBacks: () => mapHandBacks.splice(0),
@@ -376,7 +402,7 @@ function underground(bot, p) {
  */
 function dark(bot, p) {
     // Through the edition seam: the library's own reading of a Bedrock block is dark everywhere.
-    const light = editionOf(bot.registry).lightAt(bot, p);
+    const light = edition?.editionOf(bot.registry).lightAt(bot, p);
     if (!light) return null;
     return (light.block ?? 0) === 0 && light.sky < 8;
 }
@@ -399,7 +425,7 @@ const toolsHeld = bot => bot.inventory?.items?.().filter(isTool)
 // at, the crumbs nearest the target, and whether the trail joins them. A back trip that doesn't follow the
 // way it came shows why here. Each crumb is [id, x, y, z, links], a link [to, seconds, blocked, ledge].
 function trailAt(agent, here, target) {
-    const trail = agent.fairPlay?.memory?.trail;
+    const trail = agent.worldMemory?.memory?.trail;
     if (!trail?.size) return null;
     const crumbs = [];
     for (let id = 0, seen = 0; seen < trail.size && id < trail.size * 4 + 1000; id++) {
@@ -430,7 +456,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         trailAtStart = trailAt(agent, { x: p.x, y: p.y, z: p.z }, { x: to[0], y: to[1], z: to[2] });
     } catch (error) { trailAtStart = { error: error.message }; }
     // What the navigator made of each goal: followed the trail, how far, or why not. The first few are kept.
-    const navigator = agent.fairPlay?.navigator;
+    const navigator = agent.worldMemory?.navigator;
     const follow = navigator?.follow;
     const follows = [];
     let followsIdle = 0;
@@ -713,7 +739,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     };
     // What fair legs believed of the first steps of that route, for a bot that has them: a step planned onto
     // ground that isn't there shows as `unseen` ground.
-    const { fairLegsOf } = await import('../../src/agent/fairplay/fair_legs.js');
+    const fairLegsOf = target => fairLegs?.fairLegsOf(target) ?? null;
     const believedOf = cells => {
         const legs = fairLegsOf(bot);
         if (!legs || !cells) return null;
@@ -968,7 +994,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
-        stretchEnds: stretchEndsOf(bot).filter(end => end.at >= started)
+        stretchEnds: (stretches?.stretchEndsOf(bot) ?? []).filter(end => end.at >= started)
             .map(({ at, ...end }) => ({ t: Math.round((at - started) / 1000), ...end })),
         // The planner the trip was asked to walk with, and with corridors, the legs that failed and what is marked.
         planner: plannerAsked(),
@@ -982,13 +1008,13 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
  * in, the seconds it took, and 1 when it failed); null with none.
  */
 function corridorRecord(bot, started) {
-    const legs = corridorLegsOf(bot).filter(leg => leg.at >= started);
+    const legs = (corridorWalker?.corridorLegsOf(bot) ?? []).filter(leg => leg.at >= started);
     if (!legs.length) return null;
     const seconds = ms => Math.round(ms / 1000);
     return {
         legs: legs.length, failed: legs.filter(leg => leg.why).map(({ at, ...leg }) => ({ t: seconds(at - started), ...leg })),
         all: legs.map(leg => [seconds(leg.at - started), ...leg.from, ...leg.aim, ...leg.end, seconds(leg.ms), leg.why ? 1 : 0]),
-        slowest: Math.max(...legs.map(leg => leg.ms)), slowestPlan: Math.max(...legs.map(leg => leg.planMs)), marks: tileMapOf(bot).marksNow().filter(([, , , , , cost]) => cost >= 64).length,
+        slowest: Math.max(...legs.map(leg => leg.ms)), slowestPlan: Math.max(...legs.map(leg => leg.planMs)), marks: corridorWalker.tileMapOf(bot).marksNow().filter(([, , , , , cost]) => cost >= 64).length,
     };
 }
 

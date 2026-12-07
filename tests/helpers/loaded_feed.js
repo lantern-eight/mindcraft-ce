@@ -6,7 +6,7 @@
 // edition seam instead (`sectionSummary`, `readStateId`), and gives the map Java's block names, which are the
 // names it knows.
 //
-// Like memory_feed.js it sends the map program's `POST /chunk_raw` form, one 16-block cube a section. It is
+// Like the feed it stands in for, it sends the map program's `POST /chunk_raw` form, one 16-block cube a section. It is
 // the unfair feed on purpose: the "theirs" contender plays with fair play off and a map of all it loaded.
 import { Vec3 } from 'vec3';
 import { editionOf } from '../../src/agent/edition/index.js';

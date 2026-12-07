@@ -20,6 +20,7 @@ const RAW_SEARCH = [
     [/\.nearestEntity\(/, 'nearestEntity'],
     [/\.entities\b/, 'the entity table'],
     [/\.players\[[^\]]+\]\??\.entity/, "a player's entity from the player list"],
+    [/\.getColumn(?:s|At)?\??\.?\(/, 'a raw chunk column'],
 ];
 
 // The few raw reads that are allowed, each with its reason. Matched by file and by the exact line.
@@ -48,6 +49,46 @@ const ALLOWED = [
         file: 'src/agent/library/skills.js',
         line: 'while (Date.now() < until && bot.entities[item.id] && !bot.interrupt_code) {',
         why: 'Stops that half step as soon as the item is picked up. Again only "is it gone", for an item already found fairly.',
+    },
+    {
+        file: 'src/agent/library/skills.js',
+        line: "for (const entity of Object.values(bot.entities ?? {})) {",
+        why: 'Notes the ids of the item stacks already lying about before a stack is tossed to a player, so that only the new one is counted as the gift. It learns nothing about where anything is.',
+    },
+    {
+        file: 'src/agent/edition/java.js',
+        line: 'const column = bot.world?.getColumnAt?.(pos);',
+        why: 'The light at a cell, which a player sees as how bright the place is. It reads no block.',
+    },
+    {
+        file: 'src/agent/bedrock/edition.js',
+        line: 'const column = bot.world.getColumn(x >> 4, z >> 4);',
+        why: 'Works out the sky light Bedrock does not send, from the blocks over a cell, for the light at it as a player sees it.',
+    },
+    {
+        file: 'src/agent/bedrock/edition.js',
+        line: 'if (!bot.world?.getColumn?.(x >> 4, z >> 4)) return null;',
+        why: 'The same: whether the cell is loaded at all before its light is worked out.',
+    },
+    {
+        file: 'src/agent/storage/commands.js',
+        line: 'const column = bot.world?.getColumn?.(x >> 4, z >> 4);',
+        why: 'The sight test itself: a ray from the eyes reads the blocks it passes, the same check fair play sees with.',
+    },
+    {
+        file: 'src/agent/topography/feed.js',
+        line: 'const columns = dimension ? this.bot?.world?.getColumns?.() ?? [] : [];',
+        why: "Mindcraft-CE's map feed. It runs only with fair play off: under fair play the map is fed from world memory (memory/map_feed.js).",
+    },
+    {
+        file: 'src/agent/topography/feed.js',
+        line: 'const column = this.bot?.world?.getColumn?.(cx, cz);',
+        why: "The same feed's chunk read, with fair play off only.",
+    },
+    {
+        file: 'src/agent/topography/seen.js',
+        line: 'const columns = await Promise.resolve(bot.world?.getColumns?.());',
+        why: "The map's seen list asks which columns are loaded. Under fair play it is given the columns sent from memory instead (memory/map_feed.js).",
     },
     {
         file: 'src/agent/memory/recorder.js',

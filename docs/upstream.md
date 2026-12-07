@@ -9,7 +9,7 @@ How a fix is made and offered is in [CLAUDE.md](../CLAUDE.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.37.0-bedrock.1.39.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.43.0-bedrock.1.45.0`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -26,25 +26,7 @@ holds the fix and nothing else.
 | [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
 | [#175](https://github.com/mindcraft-ce/mindcraft-ce/pull/175) | Asking whether the bot can walk to a mob or an item reads the whole path search, not only its first 40 ms, so a monster seen near by is fled or fought |
 | [#177](https://github.com/mindcraft-ce/mindcraft-ce/pull/177) | A drop lying on a block lower than a full one (farmland, a slab, a path) is picked up from beside it, and a pick-up walk ends in water only for a drop that is in water, so a drop beside a field's water is no longer fetched by wading in. And a drop on top of something two blocks high is picked up from its foot |
-
-### Merged, Not Yet Taken In
-
-Merged into `develop` since this fork last took it in. This fork already has each of them, so the next merge of
-`develop` brings changes it has, and their lines come out with the release that has that merge.
-
-| Pull request | Fix |
-|---|---|
-| [#116](https://github.com/mindcraft-ce/mindcraft-ce/pull/116) | Position packets stay in their own tick once the client sends `tick_end` |
-| [#147](https://github.com/mindcraft-ce/mindcraft-ce/pull/147) | `putInChest`, `takeFromChest` and `viewChest` use the nearest chest, trapped chest or barrel, not chests alone |
-| [#150](https://github.com/mindcraft-ce/mindcraft-ce/pull/150) | With native tools on, the system prompt no longer holds a second copy of the tool list, which already goes in the request's tools field: about 7,000 tokens less a call |
-| [#151](https://github.com/mindcraft-ce/mindcraft-ce/pull/151) | With native tools on, Claude and Gemini get the conversation's system notes where they happened, not glued onto the end of the system prompt |
-| [#152](https://github.com/mindcraft-ce/mindcraft-ce/pull/152) | Claude 4.6 and later on the text path: no request ending on the bot's own turn, 16,000 tokens by default (kept out of the tool path's parameters), a refusal said as one, one retry after an empty reply. Ported from r77tchan's fork |
-| [#153](https://github.com/mindcraft-ce/mindcraft-ce/pull/153) | The same on the native tool path: no request ending on the bot's own turn, 16,000 tokens by default, a refusal raised as declined |
-| [#154](https://github.com/mindcraft-ce/mindcraft-ce/pull/154) | Usage counts prompt cache writes per role and prices them by `cache_write_per_million` when the rates give one |
-| [#155](https://github.com/mindcraft-ce/mindcraft-ce/pull/155) | With native tools off, the conversing prompt puts its fixed instructions and the command list before the parts that change each turn, so providers that cache a repeated start can reuse them |
-| [#156](https://github.com/mindcraft-ce/mindcraft-ce/pull/156) | Collecting a crop takes only fully grown plants, and says the crop is not grown yet when nothing else is there |
-| [#157](https://github.com/mindcraft-ce/mindcraft-ce/pull/157) | Collecting walks up to a plant (it has no collision box for the line-of-sight goal), and that walk and its pickup never dig, place or leap |
-| [#159](https://github.com/mindcraft-ce/mindcraft-ce/pull/159) | Collecting sugar cane, bamboo or cactus leaves the bottom block of each plant to grow back |
+| [#180](https://github.com/mindcraft-ce/mindcraft-ce/pull/180) | An Andy key set in the environment is used when `keys.json` still holds the `"optional"` placeholder copied from `keys.example.json`, so the bot isn't held to the anonymous limits |
 
 ### Merged, With a Difference Kept
 

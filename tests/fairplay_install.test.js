@@ -15,6 +15,7 @@ import { installFairPlay, lockModes, makeChatGuard, guardChat, watchPermissions 
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { withSearchHint, SEARCH_HINT, SEARCH_HINT_NO_MEMORY } from '../src/agent/fairplay/commands.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
+import { recallCommand } from '../src/agent/memory/commands.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 const quiet = () => {};
@@ -187,7 +188,7 @@ test('R1 end to end: once installed, a skill cannot open a chest it cannot see, 
     setWorldQueries(null);
 });
 
-test('with world memory off the bot knows what is in view, nothing beyond it, and has no !recall', () => {
+test('with world memory off the bot knows what is in view, nothing beyond it, and has no memory !recall', () => {
     const { bot, handle } = fairAgent(w => {
         w.set('chest', 6, 1, 0);
         w.fill('stone', [6, 1, 3], [6, 5, 8]); // a wall to hide behind, south of the chest
@@ -196,7 +197,7 @@ test('with world memory off the bot knows what is in view, nothing beyond it, an
     assert.equal(handle.perception.blockAt(chest)?.name, 'chest', 'in view');
     bot.moveTo(6.5, 1, 10.5); // behind the wall
     assert.equal(handle.perception.blockAt(chest), null, 'out of view, it is not remembered');
-    assert.equal(getCommand('!recall'), undefined, 'nothing to recall, so no command for it');
+    assert.notEqual(getCommand('!recall'), recallCommand, 'nothing to recall, so no memory command for it');
     bot.emit('end');
     setWorldQueries(null);
 });

@@ -10,7 +10,7 @@
 // the chest book, one file per server, world and dimension, under the bot's own folder.
 import settings from '../settings.js';
 import { registerCommand } from '../commands/index.js';
-import { isFormerScope, scopeOf } from '../fairplay/install.js';
+import { isFormerScope, scopeOf } from '../memory/scope.js';
 import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../memory/files.js';
 import { requestWatcher } from './asker.js';
@@ -60,7 +60,7 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
     // to a chest says (world memory keeps that), the list of chests shows it. Only shows: the bot
     // never takes an owner from a sign.
     const signNear = (bot, chest) => {
-        const things = agent.fairPlay?.memory?.things;
+        const things = agent.worldMemory?.memory?.things;
         if (!things) return null;
         const cells = [chest, chest.also].filter(Boolean);
         const edge = (axis, pick, by) => pick(...cells.map(cell => cell[axis])) + by;
@@ -76,12 +76,12 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
     // What the bot believes is in a chest: what world memory saw the last time it looked. Without
     // memory, or for a chest it never opened, nothing is believed and putting away opens it to see.
     const contentsOf = chest => {
-        const seen = agent.fairPlay?.memory?.things?.get(chest.x, chest.y, chest.z)?.contents;
+        const seen = agent.worldMemory?.memory?.things?.get(chest.x, chest.y, chest.z)?.contents;
         return seen && Number.isFinite(seen.freeSlots) ? { items: seen.items ?? {}, free: seen.freeSlots } : null;
     };
     // Items with a name like this one that the bot remembers in chests ("iron" finds iron_ingot and raw_iron).
     const similar = name => {
-        const things = agent.fairPlay?.memory?.things;
+        const things = agent.worldMemory?.memory?.things;
         if (!things) return [];
         const feet = agent.bot.entity?.position ?? { x: 0, y: 0, z: 0 };
         const words = [name, ...name.split('_').filter(word => word.length > 3)];

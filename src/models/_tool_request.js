@@ -1,6 +1,7 @@
 // Separate from sendRequest: develop's text, vision and embedding contracts stay intact.
 import { randomUUID } from 'node:crypto';
 import { markForCache } from './prompt_cache.js';
+import { defaultClaudeMaxTokens } from './claude_limits.js';
 
 const defaults = {
     openai: 'gpt-5.4-mini', anthropic: 'claude-sonnet-4-6', google: 'gemini-2.5-flash',
@@ -12,6 +13,8 @@ const defaults = {
 
 export function normalizeToolResponse(text, calls = []) {
     if (text != null && typeof text !== 'string') throw new Error('Provider returned non-text completion content');
+    // OpenAI-compatible providers may send "tool_calls": null for a plain text answer.
+    calls ??= [];
     if (!Array.isArray(calls)) throw new Error('Provider returned an invalid tool call list');
     const normalized = calls.map(call => ({
         ...call, id: call.id || randomUUID(), name: call.name || call.function?.name,
@@ -81,9 +84,10 @@ export async function sendToolRequest(provider, turns, systemMessage, tools = []
         const closed = messages[messages.length - 1].role === 'assistant';
         if (closed) messages.push({ role: 'user', content: '_' });
         // Without a thinking budget, newer models still think by default and that thinking counts toward
-        // max_tokens: 4,096 ended long turns as "truncated".
+        // max_tokens: 4,096 ended long turns as "truncated". Older models cap output lower, so the
+        // default is model-aware (see claude_limits.js).
         const body = {
-            ...params, model, max_tokens: params.max_tokens || (params.thinking?.budget_tokens ? params.thinking.budget_tokens + 1000 : 16000),
+            ...params, model, max_tokens: params.max_tokens || defaultClaudeMaxTokens(model, params.thinking?.budget_tokens),
             system: schemaInstructions(systemMessage, responseFormat),
             messages, ...(tools.length ? { tools: tools.map(t => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters })) } : {}),
         };

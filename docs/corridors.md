@@ -11,15 +11,20 @@ by block. What a leg shows goes back into the map, and the corridor is planned a
 - [The Walk](#the-walk)
 - [When a Leg Fails](#when-a-leg-fails)
 - [Why It Is Fair](#why-it-is-fair)
+- [With Fair Play Off](#with-fair-play-off)
+- [With the Map](#with-the-map)
 - [Limits](#limits)
 - [Code Layout](#code-layout)
 - [Tests](#tests)
 
 ## Turning It On
 
-`corridors` in `settings.js`, on by default. It works where fair play plans the bot's routes
-(`fair_play` `"strict"`, or `"custom"` with `route_planning` left as it is); with fair play off, travel is
-stock Mindcraft-CE's. `false` makes a long walk a stretch at a time, straight toward the goal, as before.
+`corridors` in `settings.js`, on by default, with fair play on or off. Where fair play plans the bot's routes
+(`fair_play` `"strict"`, or `"custom"` with `route_planning` left as it is), the legs are planned over what the
+bot has seen. With fair play off, the bot walks on the same legs, which then plan over every block the server
+has sent, as the stock pathfinder does ([With Fair Play Off](#with-fair-play-off)). `false` makes a long walk a
+stretch at a time, straight toward the goal, under fair play; with fair play off, travel is then stock
+Mindcraft-CE's.
 
 `corridors_custom` turns one part of the map off:
 
@@ -181,6 +186,22 @@ The map holds these, and a survival player has each of them:
 The legs are planned by fair legs like any other walk, over what the bot has seen. The far view is the one
 part that reads the loaded world, to tell what is in view; it lives with fair play's perception
 (`src/agent/fairplay/skyline.js`) and hands on nothing that failed the line-of-sight test.
+
+## With Fair Play Off
+
+Corridors don't need fair play. With it off, `installRouting` (`install.js`, core hook 47) gives the bot fair legs
+itself, with a view that sees every block the server has sent: the legs plan over all of it, as the stock
+pathfinder does, and add what they bring to it (the look at the way ahead, going round a step that failed,
+knowing when the bot is underground). The tile map is the same as under fair play: the ground from world memory
+(when `world_memory` is on), the skyline, the bot's trail and what failed. With fair play on, fair play's own
+install does all of this, over what the bot has seen.
+
+## With the Map
+
+Mindcraft-CE's map service (Cartography, `cartography_enabled`) adds map commands and a terrain block in the
+prompt. It doesn't walk the bot: a far walk is still planned on the tile map and walked a leg at a time, with
+the map on or off. Under fair play the map knows only what world memory holds (`docs/world-memory.md`,
+"The Map"), so it never tells the model of land the bot hasn't seen.
 
 ## Limits
 
