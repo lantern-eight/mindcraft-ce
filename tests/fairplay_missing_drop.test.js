@@ -140,6 +140,9 @@ test('looking for scattered pieces, the bot looks every way afresh, and not at a
     assert.equal(await lookForMissingDrop(bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), true);
     assert.ok(turned.length >= 3, `it turned right round (${turned.length} looks)`);
     turned.length = 0;
+    // A moment later, as the next piece breaks: looks are timed to the millisecond, and the first round's last
+    // looks would otherwise count as made after the second began.
+    await new Promise(resolve => setTimeout(resolve, 5));
     assert.equal(await lookForMissingDrop(bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), true, 'again, though it has just looked every way');
     assert.ok(turned.length >= 3, 'every way afresh: a piece may have landed since');
     const wide = seeker({ narrow: false });
