@@ -15,12 +15,20 @@
 // A player climbing looks up the stair, so while the next step of the route is higher than the feet, the
 // pathfinder's level look is left level: the ground of that step is still in view, below the middle.
 //
+// On a step down it looks further down, by DESCENT_PITCH. The floor of a step down lies under the cell ahead,
+// too steep below the eye for the walking look to show it, and underground a cell never seen is taken for rock:
+// a hole the bot steps down into would be floored with rock it had never seen, over whatever is really there. A
+// player going down a stair or into a hole looks where the foot goes, and sees a drop under it before stepping.
+//
 // The pathfinder is not changed: the look it asks for is. The tilt is told to whatever wraps bot.look
 // outside this (`pitchFor`), so the enderman gaze guard judges the look that is really made.
 
 // 25 degrees down: the bottom of a screen 70 tall then meets the ground about one block ahead of the
 // feet, and the top still shows the land ahead to a little above the horizon.
 export const WALKING_PITCH = -25 * Math.PI / 180;
+// 50 degrees down on a step down: the bottom of the screen is then nearly straight down, and the floor of the
+// next step, a block lower and up to a block and a half ahead, is in view, as is a shaft under it.
+export const DESCENT_PITCH = -50 * Math.PI / 180;
 
 /**
  * Tilts the pathfinder's level look down while it walks under a narrow view. Once per bot.
@@ -38,13 +46,17 @@ export function installWalkingGaze(bot, { getScreen }) {
         bot.on('path_update', result => { route = Array.isArray(result?.path) ? result.path : null; });
         for (const event of ['path_reset', 'path_stop', 'goal_reached']) bot.on(event, () => { route = null; });
     }
-    const climbing = () => {
+    // How far the next step of the route is above the feet (below, when negative); 0 with no route.
+    const rise = () => {
         const next = route?.[0], feet = bot.entity?.position;
-        return Boolean(next && feet && next.y > feet.y + 0.5);
+        return next && feet ? next.y - feet.y : 0;
     };
     // The pathfinder's walking look is level, never forced: bot.look(yaw, 0). Others pass their own pitch.
-    const pitchFor = (yaw, pitch, force) =>
-        (pitch === 0 && !force && bot.pathfinder?.isMoving?.() && getScreen() && !climbing()) ? WALKING_PITCH : pitch;
+    const pitchFor = (yaw, pitch, force) => {
+        if (pitch !== 0 || force || !bot.pathfinder?.isMoving?.() || !getScreen()) return pitch;
+        const step = rise();
+        return step > 0.5 ? pitch : step < -0.5 ? DESCENT_PITCH : WALKING_PITCH;
+    };
     const walking = (yaw, pitch, force) => look(yaw, pitchFor(yaw, pitch, force), force);
     walking.pitchFor = pitchFor;
     // Kept on the bot, not the function, so it holds whatever wraps bot.look after this.

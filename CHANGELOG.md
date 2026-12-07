@@ -63,6 +63,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   placed under it showed up late, while it was still rising, a new route search began inside that block,
   where the only way on is to dig (the pathfinder pin has a fix of this fork's,
   PrismarineJS/mineflayer-pathfinder#443).
+- Under fair play's narrow view, the bot looks well down on a step down, at the floor it is stepping onto.
+  Its walking look never showed that floor, and underground a cell never seen counts as rock: on Bedrock a
+  bot digging a stair down stepped into a hole over a deep cave and fell to its death.
 - The mob reflex no longer backs away from hits it has already accounted for. A zombie that hit the bot from
   behind, then came into view and was killed, left its hits counted as something unseen, and a bot fit to
   fight backed away from nothing.

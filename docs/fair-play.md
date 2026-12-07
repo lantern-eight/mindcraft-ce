@@ -66,7 +66,9 @@ Details that matter:
 - **While it walks, it looks a little down,** 25° below level, at the ground a few steps ahead, as a player
   does. Looking level, the ground closer than about 2.3 blocks is below the screen, and the bot would step
   onto ground it had never seen. Touch covers the cells around its feet either way. On a step up it looks
-  level, as a player looks up a stair: tilted down, the cell its head goes into is above the screen.
+  level, as a player looks up a stair: tilted down, the cell its head goes into is above the screen. On a
+  step down it looks 50° down, at the floor it steps onto: underground a cell never seen counts as rock, and
+  a hole it steps into could be over a deep drop.
 - **A mob that steps out of view stays known for 3 seconds,** so reflexes don't flicker when something
   walks behind a tree. It is known where it was last seen, standing still: the bot can't follow it
   behind the wall.
