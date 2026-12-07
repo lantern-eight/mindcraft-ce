@@ -53,12 +53,20 @@ export function getCommand(name) {
 }
 
 // Lets a module add a command of its own without editing the lists in actions.js and queries.js.
-// Returns false when a command of that name already exists. `action: true` says the command makes the
-// bot do something, as opposed to answering a question, so isAction() treats it like the built-in ones.
+// Returns false when a command of that name already exists. A different command holding the name is
+// warned about, since the module's command then goes missing; the same command again (a module installed
+// twice in one process) is quietly left as it is. A module that means to take over a name blacklists the
+// old command first. `action: true` says the command makes the bot do something, as opposed to answering
+// a question, so isAction() treats it like the built-in ones.
 export function registerCommand(command, { action = false } = {}) {
     if (!command?.name?.startsWith('!') || typeof command.perform !== 'function')
         throw new Error('A command needs a name starting with "!" and a perform function');
-    if (commandMap[command.name]) return false;
+    const holder = commandMap[command.name];
+    if (holder) {
+        if (holder !== command)
+            console.warn(`Command ${command.name} was not added: another command already has that name`);
+        return false;
+    }
     commandMap[command.name] = command;
     commandList.push(command);
     if (action) actionsList.push(command);
