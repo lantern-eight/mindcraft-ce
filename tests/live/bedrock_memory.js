@@ -53,7 +53,7 @@ const AROUND = [[1, 1, 0], [1, 2, 0], [-1, 1, 0], [-1, 2, 0], [0, 1, 1], [0, 2, 
 try {
     setSettings({ ...rootSettings, ...bedrockTestSettings(server) });
     const { initBot } = await import('../../src/utils/mcdata.js');
-    const { createPerception } = await import('../../src/agent/fairplay/perception.js');
+    const { createPerception } = await import('../../src/agent/perception/perception.js');
     const { resolvePolicy } = await import('../../src/agent/fairplay/policy.js');
     const { openMemory } = await import('../../src/agent/memory/store.js');
     const { createRecorder } = await import('../../src/agent/memory/recorder.js');
@@ -77,7 +77,7 @@ try {
     const memory = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'bedrock-memory-')), scope: 'live/overworld', now,
         canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
     recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity });
-    const perception = createPerception({ bot, policy: resolvePolicy(fairPlaySettings()), memory: recorder.view,
+    const perception = createPerception({ bot, rules: resolvePolicy(fairPlaySettings()), memory: recorder.view,
         now, searchBudgetMs: Infinity });
     recorder.attach(perception);
 

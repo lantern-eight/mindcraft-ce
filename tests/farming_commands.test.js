@@ -10,7 +10,7 @@ import path from 'node:path';
 import Vec3 from 'vec3';
 import settings from '../settings.js';
 import { getCommand, getCommands, parseCommandMessage } from '../src/agent/commands/index.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { setWorldQueries } from '../src/agent/library/world_queries.js';
@@ -47,7 +47,7 @@ function farm() {
 
 function fair(w, options = {}) {
     const bot = stubBot(w, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, pitch: -0.4, ...options });
-    const perception = createPerception({ bot, policy: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
     registerFairPlay(bot, { perception, policy: STRICT });
     setWorldQueries(fairQueries);
     return { bot, done: () => { setWorldQueries(null); unregisterFairPlay(bot); } };

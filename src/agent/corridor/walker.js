@@ -22,14 +22,14 @@
 // The walk ends, and the walk to the goal itself is planned as before, when the goal is near, when a goal
 // lies deep in the ground (a player heads for the way in they know), when the bot is underground with no way
 // back to the daylight, or when leg after leg fails. A bot that finds itself underground on the way goes
-// back out and round, as on any long walk (fairplay/long_walk.js). And it stops, handing the trip back to
+// back out and round, as on any long walk (legs/long_walk.js). And it stops, handing the trip back to
 // whoever sent the bot with the reason, when something changes on the way that a player would stop and think
 // about: hurt, hungry, night, a way much longer than it looked, someone near (hand_back.js).
 //
 // It runs from travel_guide.js in place of stretches when it is installed (install.js), so it needs no hook
 // of its own in skills.js. A leg is itself a goToGoal: a mark on the bot stops it from starting another.
-import { fairLegsOf } from '../fairplay/fair_legs.js';
-import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, backToDaylight, daylightWatch, noteEnd } from '../fairplay/long_walk.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
+import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, backToDaylight, daylightWatch, noteEnd } from '../legs/long_walk.js';
 import { createTileMap, tileOf, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';
 import { GoalRegion } from './leg_goal.js';

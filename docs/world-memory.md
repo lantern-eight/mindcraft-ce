@@ -26,8 +26,8 @@ World memory is **on by default**. To turn it off, in `settings.js`:
 "world_memory": false,
 ```
 
-It works with `fair_play` on or off. Either way it records only what was in view: it sees through fair
-play's eyes, perception, which never sees through a wall. With fair play on, memory sees as fair play does (its
+It works with `fair_play` on or off. Either way it records only what was in view: it sees through
+[perception](perception.md), which never sees through a wall. With fair play on, memory sees as fair play does (its
 field of view and rules of sight). With fair play off, it sees all round the bot, as nothing then turns the bot
 to look, and only memory's eyes are on: the bot's searches, reach and commands are the stock bot's, and what it
 remembers adds to them. With `world_memory` off, nothing here runs:
@@ -253,7 +253,7 @@ World memory holds only what a player in the bot's place could know:
   front.
 - **The trail** is the bot's own past positions, and a route is made only of spots it has stood on.
   Ordinary travel is held to what the bot has seen as well, but has to guess at what it has not
-  ([how the bot plans a route](fair-play.md#how-the-bot-plans-a-route)). The trail guesses at nothing.
+  ([how the bot plans a route](route-planning.md)). The trail guesses at nothing.
 - **A change** is only noticed by looking again.
 - **A told place** is only what a player said, and is never treated as seen until the bot has seen it.
 

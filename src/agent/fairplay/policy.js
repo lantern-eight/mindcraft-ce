@@ -9,23 +9,22 @@
 // Each rule is then checked in exactly one place (see the design doc, section 3.10). That is what makes
 // the switches cheap: flipping `ores_through_walls` changes one category in the query provider and
 // nothing else.
+//
+// The rules about what the bot sees and hears are perception's (perception/rules.js, which says what each
+// means): the policy holds them with fair play's own, and hands the whole to the perception it sees with.
+import { goodNeighborRules } from '../neighbor/rules.js';
+import { SIGHT_RULES, sightRuleFault } from '../perception/rules.js';
 
 export const STRICT_RULES = Object.freeze({
-    // Information
-    sight: 'rays',                  // 'rays' | 'open_face' | 'all'
+    // Information. The rules of sight first: sight, players_through_walls ('nametag', or true for known
+    // through walls, or false), fov_degrees, sight_distance, entity_distance, hearing_radius
+    ...SIGHT_RULES,
     ores_through_walls: false,
     containers_through_walls: false,
     stations_through_walls: false,
     mobs_through_walls: false,
-    players_through_walls: 'nametag', // 'nametag' | true | false
-    fov_degrees: 70,                // the game's field-of-view number: the screen's height in degrees, 30 to
-                                    // 110, or 360 for all around. 70 is Java's default, about 102 across on a
-                                    // 16:9 screen, and is used on Bedrock too, whose own default is 60
     turn_speed: 180,                // how fast the head turns, in degrees a second: 180 is a player on a
                                     // controller, a half turn in a second. 'instant' turns as mineflayer does
-    sight_distance: 'server',       // 'server' (whatever is loaded) or a number of blocks
-    entity_distance: 64,
-    hearing_radius: 16,
     route_planning: 'seen',         // 'seen' (routes are planned over what the bot has seen) | 'all' (over every loaded block)
     // Actions
     interact_through_walls: false,
@@ -56,44 +55,24 @@ export const OFF_RULES = Object.freeze({
 });
 
 const CHOICES = {
-    sight: ['rays', 'open_face', 'all'],
-    players_through_walls: ['nametag', true, false],
     route_planning: ['seen', 'all'],
     generated_code: ['off', 'wrapped', 'raw'],
 };
-
-// The numeric switches, and the numbers each may take.
-const RANGES = {
-    // The game's own slider runs from 30 to 110. 360 is not a screen: it means the bot sees all around.
-    fov_degrees: { min: 30, max: 110, minInclusive: true, also: [360], text: 'the game\'s field of view, 30 to 110 degrees, or 360 for all around' },
-    entity_distance: { min: 0, max: Infinity, minInclusive: true, text: 'a number of blocks, 0 or more' },
-    hearing_radius: { min: 0, max: Infinity, minInclusive: true, text: 'a number of blocks, 0 or more' },
-};
-
-const GOOD_NEIGHBOR_DEFAULTS = Object.freeze({
-    protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: Object.freeze([]),
-});
 
 function validate(rules) {
     for (const [key, value] of Object.entries(rules)) {
         if (!(key in STRICT_RULES)) throw new Error(`Unknown fair_play_custom rule: ${key}`);
         const expected = STRICT_RULES[key];
-        if (CHOICES[key]) {
+        if (key in SIGHT_RULES) {
+            const fault = sightRuleFault(key, value);
+            if (fault) throw new Error(`fair_play_custom.${key} ${fault}`);
+        } else if (CHOICES[key]) {
             if (!CHOICES[key].includes(value)) throw new Error(`fair_play_custom.${key} must be one of ${CHOICES[key].join(', ')}`);
-        } else if (key === 'sight_distance') {
-            if (value !== 'server' && !(Number.isFinite(value) && value > 0)) throw new Error('fair_play_custom.sight_distance must be "server" or a positive number');
         } else if (key === 'turn_speed') {
             if (value !== 'instant' && !(Number.isFinite(value) && value >= 30 && value <= 3600))
                 throw new Error('fair_play_custom.turn_speed must be "instant" or a number of degrees a second, 30 to 3600');
         } else if (key === 'reach_blocks' || key === 'reach_entities') {
             if (value !== 'survival' && !(Number.isFinite(value) && value > 0)) throw new Error(`fair_play_custom.${key} must be "survival" or a positive number`);
-        } else if (RANGES[key]) {
-            // A number out of range doesn't fail loudly where it is used: a negative hearing radius just
-            // hears nothing, and an infinite one hears the whole server. Catch it here, at startup.
-            const { min, max, minInclusive, also = [], text } = RANGES[key];
-            const inRange = also.includes(value)
-                || (Number.isFinite(value) && (minInclusive ? value >= min : value > min) && value <= max);
-            if (!inRange) throw new Error(`fair_play_custom.${key} must be ${text}`);
         } else if (key === 'slash_allowlist') {
             if (!Array.isArray(value) || !value.every(v => typeof v === 'string' && /^[a-z0-9_:-]+$/i.test(v)))
                 throw new Error('fair_play_custom.slash_allowlist must be a list of command names');
@@ -118,14 +97,10 @@ export function resolvePolicy(settings = {}) {
         rules = { ...STRICT_RULES, ...custom };
     } else throw new Error(`fair_play must be "strict", "custom" or "off", not ${JSON.stringify(mode)}`);
 
-    const goodNeighbor = mode === 'off' && !settings.good_neighbor
-        ? { protect_builds: false, protect_chests: false, protect_animals: false, protected_areas: [] }
-        : { ...GOOD_NEIGHBOR_DEFAULTS, ...(settings.good_neighbor ?? {}) };
-
     return deepFreeze({
         mode, ...rules,
         slash_allowlist: [...rules.slash_allowlist],
-        good_neighbor: goodNeighbor,
+        good_neighbor: goodNeighborRules(settings),
         command_permissions: { owners: [...(settings.command_permissions?.owners ?? [])] },
     });
 }

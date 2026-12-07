@@ -19,7 +19,7 @@ import { bedrockEdition } from '../src/agent/bedrock/edition.js';
 import { bedrockNamesFor, bedrockToJava } from '../src/agent/bedrock/names.js';
 import { propsOfState, stateOfProps } from '../src/agent/memory/block_state.js';
 import { isCrop, isRipe, kindOf, moveKindOf, partnerOffset, translateNamesWith } from '../src/agent/memory/kinds.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { openMemory } from '../src/agent/memory/store.js';
 import { createRecorder } from '../src/agent/memory/recorder.js';
@@ -185,7 +185,7 @@ test('the recorder keeps a Bedrock door, bed, chest, sign and field as the thing
         recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity });
         // Seeing all around: the things are on every side of the bot.
         const allAround = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
-        const perception = createPerception({ bot, policy: allAround, memory: recorder.view,
+        const perception = createPerception({ bot, rules: allAround, memory: recorder.view,
             now, searchBudgetMs: Infinity });
         recorder.attach(perception);
         recorder.tick();

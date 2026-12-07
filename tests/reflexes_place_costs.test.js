@@ -10,9 +10,9 @@ import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
 import { planRoute, walkerBot } from './helpers/walker_bot.js';
 import { addPlaceCosts, placeCostAt } from '../src/agent/library/place_costs.js';
 import { createDangerZones } from '../src/agent/reflexes/danger_zones.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
-import { installFairLegs } from '../src/agent/fairplay/fair_legs.js';
+import { installFairLegs } from '../src/agent/legs/fair_legs.js';
 
 const near = (x, y, z, range = 1) => new pf.goals.GoalNear(x, y, z, range);
 
@@ -98,7 +98,7 @@ test("fair legs' own steps are priced too, and each step only once, whichever is
     const zones = createDangerZones();
     zones.note('illagers', { x: 60.5, y: 1, z: 0.5 });
     addPlaceCosts(bot, { priceAt: (x, y, z) => (on ? zones.priceAt(x, y, z) : 0) });
-    const perception = createPerception({ bot, policy: resolvePolicy({ fair_play: 'strict' }), ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: resolvePolicy({ fair_play: 'strict' }), ...NO_BUDGETS });
     const legs = installFairLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
     try {
         const movements = new pf.Movements(bot);

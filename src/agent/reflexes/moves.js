@@ -17,7 +17,7 @@
 // the two reflexes would fight over the bot.
 //
 // The walking itself goes through the pathfinder, so under fair play its route is planned over what the
-// bot has seen (fair_legs.js), like every other walk.
+// bot has seen (legs/fair_legs.js), like every other walk.
 //
 // A back-off or a retreat can be given a guard: something to hold a shield up against while it lasts (an
 // archer drawing, a creeper about to blow that the bot can't get clear of). Then the bot stops, faces it
@@ -187,7 +187,7 @@ export function awayFrom(position, points) {
  *
  * It steps only onto a cell it touches open at the feet and the head. What is under that cell it may not
  * know: the ground behind the bot was never in view. A player backing off a lit creeper takes that chance,
- * and so does the bot, as a route through ground it hasn't seen does (fair_legs.js); but known lava, fire
+ * and so does the bot, as a route through ground it hasn't seen does (legs/fair_legs.js); but known lava, fire
  * or a known drop of more than 2 it won't step onto. It stops when `blocked()` says the shield is needed
  * instead: cornered, it got nowhere.
  * @returns {Promise<number>} when it took its first step back (performance.now()), or 0 if it took none

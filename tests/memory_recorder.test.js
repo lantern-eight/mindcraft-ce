@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { openMemory } from '../src/agent/memory/store.js';
 import { createRecorder } from '../src/agent/memory/recorder.js';
@@ -43,7 +43,7 @@ function setup(build = () => {}, { baseDir = mkdtempSync(path.join(tmpdir(), 'me
     const memory = openMemory({ baseDir, scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
     recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity, ...(tickClock ? { clock: tickClock } : {}) });
     // Perception is handed world memory as its memory, and leaves the looking around to the recorder.
-    const perception = createPerception({ bot, policy, memory: recorder.view, now, ...NO_BUDGETS });
+    const perception = createPerception({ bot, rules: policy, memory: recorder.view, now, ...NO_BUDGETS });
     recorder.attach(perception);
     recorder.listen(); // hear the bot move, dig, place and open things; the tests call tick() themselves
     const lookAround = () => { bot.emit('blockUpdate', null, { position: bot.entity.position }); recorder.tick(); };

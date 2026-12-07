@@ -15,10 +15,10 @@ import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
 import { planRoute, walkerBot } from './helpers/walker_bot.js';
-import { createPerception } from '../src/agent/fairplay/perception.js';
+import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { wayPriceAt } from '../src/agent/memory/install.js';
-import { fairLegsOf, installFairLegs } from '../src/agent/fairplay/fair_legs.js';
+import { fairLegsOf, installFairLegs } from '../src/agent/legs/fair_legs.js';
 import { javaEdition } from '../src/agent/edition/java.js';
 import { openMemory } from '../src/agent/memory/store.js';
 import { createRecorder } from '../src/agent/memory/recorder.js';
@@ -58,11 +58,11 @@ function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 
     if (memory) {
         store = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'legs-')), scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
         recorder = createRecorder({ bot, memory: store, now, tickBudgetMs: Infinity });
-        perception = createPerception({ bot, policy, memory: recorder.view, now, ...NO_BUDGETS });
+        perception = createPerception({ bot, rules: policy, memory: recorder.view, now, ...NO_BUDGETS });
         recorder.attach(perception);
         recorder.listen();
     } else {
-        perception = createPerception({ bot, policy, now, ...NO_BUDGETS });
+        perception = createPerception({ bot, rules: policy, now, ...NO_BUDGETS });
     }
     // The tests call check() themselves, and time stands still unless a test moves it.
     const handle = legs ? installFairLegs(bot, { getPerception: () => perception, clock: now, checkEveryMs: 0, ...(edition ? { edition } : {}) }) : null;

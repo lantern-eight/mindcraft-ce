@@ -14,10 +14,10 @@ import { walkCorridor, takeHandBack } from './walker.js';
 import { memorySurvey } from './survey.js';
 import { PLAYER_NEAR } from './hand_back.js';
 import { worldQueries } from '../library/world_queries.js';
-import { resolvePolicy } from '../fairplay/policy.js';
-import { createPerception } from '../fairplay/perception.js';
-import { installFairLegs } from '../fairplay/fair_legs.js';
-import { farView } from '../fairplay/skyline.js';
+import { createPerception } from '../perception/perception.js';
+import { sightRules } from '../perception/rules.js';
+import { installFairLegs } from '../legs/fair_legs.js';
+import { farView } from '../perception/skyline.js';
 
 /**
  * What the hand-back weighs: the bot's health and food, the time of day, and the other players near it, as the
@@ -73,10 +73,10 @@ export function installCorridors(bot, { config = settings, getMemory = () => nul
  */
 export function installRouting(agent, { config = settings } = {}) {
     const merged = { ...config, ...(agent.prompter?.profile ?? {}) };
-    if (resolvePolicy(merged).mode !== 'off' || merged.corridors !== true) return null;
+    if ((merged.fair_play ?? 'off') !== 'off' || merged.corridors !== true) return null;
     const bot = agent.bot;
-    // Every block in view, all round: the rules of seeing alone, with nothing of fair play's enforced.
-    const policy = resolvePolicy({ ...merged, fair_play: 'custom', fair_play_custom: { sight: 'all', fov_degrees: 360 } });
+    // Every loaded block counts as seen, all round.
+    const rules = sightRules({ sight: 'all', fov_degrees: 360 });
     const handle = { perception: null, legs: null, corridors: null };
     const getPerception = () => handle.perception;
     const onSpawn = () => {
@@ -85,7 +85,7 @@ export function installRouting(agent, { config = settings } = {}) {
         if (handle.perception && handle.dimension === bot.game?.dimension) return;
         handle.perception?.stop();
         handle.dimension = bot.game?.dimension;
-        handle.perception = createPerception({ bot, policy });
+        handle.perception = createPerception({ bot, rules });
         handle.perception.start();
         handle.legs ??= installFairLegs(bot, { getPerception });
         // The bot sees all round at once, so it never turns to look before planning.
