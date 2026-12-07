@@ -8,8 +8,9 @@
 //        [--port=55960] [--mind-port=] [--map-port=8260] [--view=all] [--out=file.json]
 // Needs what the head-to-head needs, and a key for the model (keys.json or the environment). `stock` and `ours`
 // play this checkout's code with fair play off and on; `theirs` is the code's own Cartography client (a
-// Mindcraft-CE checkout with it, run by fleet.js --code-java=), fed every chunk the bot loads. A plain
-// Mindcraft-CE checkout plays `stock` and `theirs`.
+// Mindcraft-CE checkout with it, run by fleet.js --code-java=), fed every chunk the bot loads; `together` is this
+// checkout with fair play on and the map on, fed what world memory holds. A plain Mindcraft-CE checkout plays
+// `stock` and `theirs`.
 //
 // Each run starts a fresh server on the route's land, a fresh map and a fresh agent with no memory. The agent
 // is put at the start, asked to go to the end, and, if it gets there, asked to go back. A trip is there when
@@ -29,7 +30,6 @@ import { CONTENDERS, ARRIVED, seedFor, routesFor, deadlineFor, contenderSettings
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const contender = option('contender', null);
 if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONTENDERS.join(', ')}`);
-if (contender === 'together') throw new Error('together needs the Cartography client in this code; the model driver plays stock, ours and theirs');
 const MODEL = option('model', null);
 if (!MODEL) throw new Error('--model= names the model the agent plays with (it is paid for: ask first)');
 const port = Number(option('port', 55960));
@@ -40,7 +40,7 @@ if (GAME_VERSION !== '26.3') throw new Error(`No routes for game version ${GAME_
 const routes = routesFor(option('routes', null)?.split(','), 'java');
 const out = path.resolve(option('out', `server_data/routing-model-${contender}-${Date.now()}.json`));
 const fair = contender === 'ours';
-const usesMap = contender === 'theirs';
+const usesMap = contender === 'theirs' || contender === 'together';
 // One name a slot, so runs side by side on one machine keep their memory folders apart. At most 16 letters.
 const NAME = `Rm${contender[0].toUpperCase()}${mindPort}`.slice(0, 16);
 // The words Cartography for Mindcraft's results asked their bots with, from a player.
