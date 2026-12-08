@@ -9,6 +9,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.43.5-bedrock.1.45.5] - 2026-12-08
+
+A fix to a live test, released on its own. Nothing changes for a player. Built on the same Mindcraft-CE commit
+as 1.43.0-bedrock.1.45.0.
+
+### Fixed
+
+- The look-first live scene's tilling step puts water beside the strip it tills. Dry farmland with nothing
+  planted turns back to dirt, and on a Bedrock server that can come within a few ticks of the hoe, before the
+  seeds land, so the step failed about one run in four on some machines.
+
 ## [1.43.4-bedrock.1.45.4] - 2026-12-08
 
 A bot climbing down a column of vines no longer falls past it. On Bedrock, released with this version's pins,
@@ -2617,7 +2628,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...HEAD
+[1.43.5-bedrock.1.45.5]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...v1.43.5-bedrock.1.45.5
 [1.43.4-bedrock.1.45.4]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.3-bedrock.1.45.3...v1.43.4-bedrock.1.45.4
 [1.43.3-bedrock.1.45.3]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.2-bedrock.1.45.2...v1.43.3-bedrock.1.45.3
 [1.43.2-bedrock.1.45.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.1-bedrock.1.45.1...v1.43.2-bedrock.1.45.2

@@ -124,6 +124,9 @@ try {
     await step('tilling a block in view works as it always did', async () => {
         await reset();
         await cmd('fill 2 69 -1 2 69 1 grass_block');
+        // Water within four blocks keeps the new farmland wet. Dry farmland with nothing planted turns back
+        // to dirt, and on Bedrock that can come within a few ticks of the hoe, before the seeds are down.
+        await cmd('setblock 4 69 0 water');
         await cmd(`give ${NAME} iron_hoe`);
         await cmd(`give ${NAME} wheat_seeds 4`);
         await delay(800);
