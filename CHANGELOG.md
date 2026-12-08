@@ -73,6 +73,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A stop gets a sleeping bot out of bed at once. `goToBed` waited for morning whatever happened, which on a
   server where not enough players sleep could be the whole night, and the next action started with the bot
   still lying down.
+- A crafting table or a furnace the bot puts down to use goes beside it, not into the spot where it stands.
+  The search for a free spot took the bot's own cell, the nearest air with ground under it, so the bot had to
+  step out of the way first, and could fail there.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
