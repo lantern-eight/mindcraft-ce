@@ -116,7 +116,8 @@ try {
     // Hits the bot's shield stopped: the shield's block sound where the bot stands (an entity status, 29,
     // before 1.21.5), counted once.
     let blocked = 0, lastBlock = 0;
-    const onBlock = () => { if (Date.now() - lastBlock > 100) { lastBlock = Date.now(); blocked++; } };
+    const blocks = []; // when each was heard (performance.now), for a scene's account of its arrows
+    const onBlock = () => { if (Date.now() - lastBlock > 100) { lastBlock = Date.now(); blocked++; blocks.push(performance.now()); } };
     edition.onSound(bot, (name, at) => { if (/shield\.block/.test(name ?? '') && at && bot.entity && bot.entity.position.distanceTo(at) < 2) onBlock(); });
     bot._client.on('entity_status', packet => { if (packet.entityId === bot.entity?.id && packet.entityStatus === 29) onBlock(); });
 
@@ -344,26 +345,75 @@ try {
             await delay(1500);
             await lookAbout(); // the bot sees its pen
             const blocksBefore = blocked, damageBefore = damage;
-            // The arrows shot in the pen, and when the shield went up and came down: a shield raised with nothing
-            // stopped says whether no arrow came, or one came while the shield was down or faced away.
-            const t0 = Date.now(), arrows = [];
-            const onArrow = entity => { if (entity.name === 'arrow') arrows.push(Number(((Date.now() - t0) / 1000).toFixed(1))); };
+            // An account of the arrows, for a shield raised with nothing stopped: when each was shot and from
+            // where, where it was last seen and how far from the bot, when the shield was up (the bot holding its
+            // off-hand item up, sampled every 50 ms), and when a block was heard or a hit felt. Times are seconds
+            // from the skeleton's summoning, all on one clock.
+            const t0 = performance.now(), since = at => Number(((at - t0) / 1000).toFixed(2));
+            const spot = p => `(${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`;
+            const shots = [], flying = new Map(), hurts = [], shieldTimes = [];
+            const onArrow = entity => {
+                if (entity.name !== 'arrow') return;
+                const shot = { shot: since(performance.now()), from: spot(entity.position) };
+                shots.push(shot);
+                flying.set(entity.id, { shot, entity });
+            };
+            const lastSeen = ({ shot, entity }, still) => {
+                shot.at = `${spot(entity.position)}${still ? ', still there' : ''}`;
+                shot.fromBot = Number(entity.position.distanceTo(bot.entity.position).toFixed(1));
+            };
+            const onGone = entity => {
+                const record = flying.get(entity.id);
+                if (!record) return;
+                record.shot.gone = since(performance.now());
+                lastSeen(record, false);
+                flying.delete(entity.id);
+            };
+            const onHurt = () => { if (bot.health < lastHealth) hurts.push(since(performance.now())); };
+            let shieldUp = false;
+            const sampler = setInterval(() => {
+                if (Boolean(bot.usingHeldItem) === shieldUp) return;
+                shieldUp = !shieldUp;
+                shieldTimes.push(`${shieldUp ? 'up' : 'down'} ${since(performance.now())}`);
+            }, 50);
+            const account = () => {
+                for (const record of flying.values()) lastSeen(record, true);
+                const heard = blocks.filter(at => at >= t0).map(since);
+                return `arrows ${JSON.stringify(shots)}; shield ${shieldTimes.join(', ')}; blocks heard ${JSON.stringify(heard)}; hurt ${JSON.stringify(hurts)}`;
+            };
+            const stopWatching = () => {
+                clearInterval(sampler);
+                bot.off('entitySpawn', onArrow);
+                bot.off('entityGone', onGone);
+                bot.off('health', onHurt);
+            };
             bot.on('entitySpawn', onArrow);
-            await cmd('summon skeleton 5.5 70 0.5 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}');
-            // When no cover is ever looked for: where the bot is and faces, where the skeleton is, and whether the bot
-            // sees it, beside what the reflexes did.
-            const skeletons = () => Object.values(bot.entities).filter(e => e.name === 'skeleton')
-                .map(e => `(${e.position.x.toFixed(1)}, ${e.position.z.toFixed(1)}${fair.perception.seesEntity(e) ? ', in view' : ', not in view'})`);
-            await waitFor(() => decided('mob_safety').some(e => e.stance === 'take_cover'), 15000, () => `the bot at (${bot.entity.position.x.toFixed(1)}, ${bot.entity.position.z.toFixed(1)}) facing ${Math.round(bot.entity.yaw * 180 / Math.PI)}, skeletons at ${skeletons().join(', ') || 'none'}, damage ${damage.toFixed(1)}: ${JSON.stringify(events)}`);
-            await delay(12000);
-            bot.off('entitySpawn', onArrow);
+            bot.on('entityGone', onGone);
+            bot.prependListener('health', onHurt);
+            let told;
+            try {
+                await cmd('summon skeleton 5.5 70 0.5 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}');
+                // When no cover is ever looked for: where the bot is and faces, where the skeleton is, and whether the
+                // bot sees it, beside what the reflexes did.
+                const skeletons = () => Object.values(bot.entities).filter(e => e.name === 'skeleton')
+                    .map(e => `(${e.position.x.toFixed(1)}, ${e.position.z.toFixed(1)}${fair.perception.seesEntity(e) ? ', in view' : ', not in view'})`);
+                await waitFor(() => decided('mob_safety').some(e => e.stance === 'take_cover'), 15000, () => `the bot at (${bot.entity.position.x.toFixed(1)}, ${bot.entity.position.z.toFixed(1)}) facing ${Math.round(bot.entity.yaw * 180 / Math.PI)}, skeletons at ${skeletons().join(', ') || 'none'}, damage ${damage.toFixed(1)}: ${JSON.stringify(events)}`);
+                await delay(12000);
+                // A skeleton misses often: its arrows fly past the bot into the pen's wall as well as into the
+                // shield, and a few shots can all miss. With a shield, the watch goes on for more shots until one
+                // is stopped.
+                if (shield) await waitFor(() => blocked > blocksBefore, 15000).catch(() => {});
+            } finally {
+                told = account();
+                stopWatching();
+            }
             const raised = events.filter(e => e.event === 'shield').length;
             const fell = events.filter(e => e.event === 'cover').map(e => e.ended);
             assert.ok(fell.every(ended => ended === 'no cover' || ended === 'no way there'), `no cover was found: ${fell}`);
             if (shield) assert.ok(raised > 0 && blocked > blocksBefore, `the shield went up (${raised}) and stopped arrows (${blocked - blocksBefore}); `
-                + `arrows shot at ${JSON.stringify(arrows)} s, damage ${(damage - damageBefore).toFixed(1)}, shield ${JSON.stringify(events.filter(e => e.event === 'shield'))}`);
+                + `damage ${(damage - damageBefore).toFixed(1)}; ${told}`);
             else assert.equal(raised, 0);
-            return { damage: Number(damage.toFixed(1)), raised, blocked: blocked - blocksBefore, arrows: arrows.length, moves: decided('mob_safety').length };
+            return { damage: Number(damage.toFixed(1)), raised, blocked: blocked - blocksBefore, arrows: shots.length, moves: decided('mob_safety').length };
         });
     }
 
