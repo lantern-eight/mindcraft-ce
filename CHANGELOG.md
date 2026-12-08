@@ -62,6 +62,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   name, and so is an item. A block search where no name is one the game knows fails and names them. Both
   used to find nothing, which read as no such block nearby. A search for several blocks still skips a name
   the game doesn't know and finds the rest.
+- `craftRecipe` waits for crafted armor to go on before it reports, so the next action doesn't start while the
+  bot is still dressing. Armor that fails to go on is reported, and the craft still counts as done.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
