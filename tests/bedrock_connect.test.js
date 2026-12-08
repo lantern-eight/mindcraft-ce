@@ -187,6 +187,15 @@ test('recipes are the ones the server sent, asked for by item number', () => {
     assert.equal(registry.recipes[2], 'the installed table', "the bot's registry is left as it was");
 });
 
+test('recipes are found for an item numbered below 0, as many are on Bedrock', () => {
+    const registry = { version: { type: 'bedrock' } };
+    const slab = { id: 904, type: 'shaped', width: 3, height: 1, result: { type: -166, count: 6 }, requiresTable: true,
+        ingredients: [{ name: 'bamboo_block', id: -1050, count: 3 }],
+        shape: [{ name: 'bamboo_block', id: -1050, count: 1 }, { name: 'bamboo_block', id: -1050, count: 1 }, { name: 'bamboo_block', id: -1050, count: 1 }] };
+    const bot = { recipesAll: id => (id === -166 ? [slab] : []) };
+    assert.deepEqual(gameDataFor(registry, bot).recipes[-166], [{ inShape: [[-1050, -1050, -1050]], result: { id: -166, count: 6 } }]);
+});
+
 test('a resource pack the server offers is accepted', () => {
     const { bot, calls, createBot } = fakeMineflayer();
     initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });

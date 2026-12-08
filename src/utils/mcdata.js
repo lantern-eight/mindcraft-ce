@@ -531,14 +531,14 @@ export function ingredientsFromPrismarineRecipe(recipe) {
     let requiredIngedients = {};
     if (recipe.inShape)
         for (const ingredient of recipe.inShape.flat()) {
-            if(ingredient.id<0) continue; //prismarine-recipe uses id -1 as an empty crafting slot
+            if(ingredient.id===-1) continue; //prismarine-recipe uses id -1 as an empty crafting slot. Fork hook (docs/core-hooks.md): only -1, as Bedrock numbers many items below 0
             const ingredientName = getItemName(ingredient.id);
             requiredIngedients[ingredientName] ??=0;
             requiredIngedients[ingredientName] += ingredient.count;
         }
     if (recipe.ingredients)
         for (const ingredient of recipe.ingredients) {
-            if(ingredient.id<0) continue;
+            if(ingredient.id===-1) continue;
             const ingredientName = getItemName(ingredient.id);
             requiredIngedients[ingredientName] ??=0;
             requiredIngedients[ingredientName] -= ingredient.count;
