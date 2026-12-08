@@ -1460,8 +1460,10 @@ export function startDoorInterval(bot) {
                      block.name.includes('fence_gate') ||
                      block.name.includes('trapdoor'))) 
                 {
-                    // An open door isn't in the way, and clicking it would shut it on the bot.
-                    if (block.getProperties?.()?.open === true) continue;
+                    // An open door isn't in the way, and clicking it would shut it on the bot. Bedrock Edition
+                    // keeps the open state as open_bit (docs/core-hooks.md, B5).
+                    const state = block.getProperties?.() ?? {};
+                    if (state.open === true || Boolean(state.open_bit)) continue;
                     bot.activateBlock(block).catch(error => console.warn('Door interaction:', error.message));
                     break;
                 }
