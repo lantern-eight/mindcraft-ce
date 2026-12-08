@@ -64,6 +64,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the game doesn't know and finds the rest.
 - `craftRecipe` waits for crafted armor to go on before it reports, so the next action doesn't start while the
   bot is still dressing. Armor that fails to go on is reported, and the craft still counts as done.
+- `craftRecipe` picks, among an item's recipes, the one it can make as many times as asked, or else the one
+  it can make the most times. With two bamboo and four planks, crafting sticks twice used the bamboo recipe,
+  which runs once, and made one stick instead of eight.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 

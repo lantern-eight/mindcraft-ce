@@ -303,6 +303,10 @@ No code was copied for these. They are credited because the work builds on them.
   Idea only, no code: `getNearestBlocks` in `src/agent/library/world.js` skips an unknown name in a list and
   refuses only a search where no name is known, and `src/utils/mcdata.js` reads a name with the `minecraft:`
   namespace as the bare name.
+- **Choosing among an item's recipes by how many times the bot can make each** comes from the same fork (its
+  commit `d0a4eb4`, MIT), which looks recipes up for the whole count asked. Idea only, no code: `craftRecipe`
+  in `src/agent/library/skills.js` picks the first recipe that reaches the count, or else the one that comes
+  closest.
 
 ## What This Fork Added
 
@@ -351,7 +355,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
   `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
-  `tests/round_check.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`
+  `tests/round_check.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
+  `tests/craft_recipe_choice.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
