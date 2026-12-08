@@ -20,6 +20,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With `narrate_behavior` on, what the bot's modes say reaches chat at most once every 2 seconds, and the same
   line at most once every 30 seconds, so a reflex that keeps failing ("I'm on fire!" every 300 ms) no longer
   gets the bot kicked for spam. The behavior log still has every line. From hashtagakiaki's fork.
+- A dead bot's modes wait until it has respawned. It no longer says "I'm dying!" while dead and runs off as
+  soon as it is back, and the hit that killed it no longer counts as a danger in its next life. From
+  hashtagakiaki's fork.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
