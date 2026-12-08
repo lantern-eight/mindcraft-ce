@@ -91,3 +91,22 @@ test('a legacy stop ends the command chain and suppresses an already pending tur
     assert.equal(stops, 1);
     assert.ok(!replies.includes('Starting the earlier task.'));
 });
+
+test('cleanKill saves history and exits even when chat throws on a closed connection', t => {
+    const agent = new Agent();
+    const events = [];
+    Object.assign(agent, {
+        name: 'Andy',
+        bot: { chat() { throw new Error('write after end'); } },
+        history: {
+            add: async (role, msg) => { events.push(['add', role, msg]); },
+            save: async () => { events.push('save'); }
+        }
+    });
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+
+    agent.cleanKill('Disconnected', 1);
+
+    assert.deepEqual(events, [['add', 'system', 'Disconnected'], 'save', ['exit', 1]]);
+});
