@@ -132,9 +132,11 @@ try {
         bot.on('move', onMove);
         // Why the route was planned again, counted, and each route as it was handed out: said when a walk goes wrong.
         const resets = {}, routes = [];
-        const onReset = reason => { resets[reason] = (resets[reason] ?? 0) + 1; };
         // The route being walked: the pathfinder walks the array it hands out, dropping each step as it reaches it.
+        // Once the route is reset, stopped or done with, there is none until the next one is handed out.
         let walking = null;
+        const onReset = reason => { resets[reason] = (resets[reason] ?? 0) + 1; walking = null; };
+        const onEnd = () => { walking = null; };
         const onPath = result => {
             walking = result.path;
             const p = bot.entity.position;
@@ -147,7 +149,7 @@ try {
             });
             if (digs.length) routes.push(`     digs ${digs.join('; ')}`);
         };
-        bot.on('path_reset', onReset); bot.on('path_update', onPath);
+        bot.on('path_reset', onReset); bot.on('path_update', onPath); bot.on('path_stop', onEnd); bot.on('goal_reached', onEnd);
         // And where the bot was four times a second, which way it faced, the keys it held and what it was pressed
         // against: a walk that stood still says what it was doing meanwhile.
         // On a ladder or a vine, also the shapes the bot's world gives the block its feet are in, and with no key
@@ -176,6 +178,7 @@ try {
         const result = await Promise.race([act('test:walk', () => skills.goToPosition(bot, spot.x, spot.y, spot.z, 0.5)), deadline]);
         clearTimeout(timer);
         bot.off('move', onMove); bot.off('path_reset', onReset); bot.off('path_update', onPath);
+        bot.off('path_stop', onEnd); bot.off('goal_reached', onEnd);
         clearInterval(sampler);
         const at = bot.entity.position;
         const trip = {
