@@ -12,6 +12,21 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.43.4-bedrock.1.45.4] - 2026-12-08
+
+Released with `main`'s 1.43.4-bedrock.1.45.4, which it brings to `bedrock`: these are the pins that came with it.
+
+### Fixed
+
+- The pinned physics (`lantern-eight/prismarine-physics` `bedrock-combined`, now at `aa9aade`): before it moves,
+  a Bedrock player a hair into the side of a block is set back on its face. A bot climbing a ladder sometimes
+  stood a hair inside the ladder's plate, walked through it instead of climbing, and wedged against the trunk
+  behind it partway up, about one run in 20 to 40 of the turning scenes' ladder.
+- The pinned pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `ca1a572`) has the
+  fix `main`'s pin has for climbing down a column of vines: the bot walks to the edge and creeps off it, keeping
+  near the wall the vines hang on, where about one run in five of the turning scenes' climb down fell past the
+  column. Mindcraft-CE's pathfinder patch is redone for its line numbers.
+
 ## [1.42.0-bedrock.1.44.0] - 2026-12-07
 
 Released with `main`'s 1.42.0-bedrock.1.44.0, which it brings to `bedrock`: these are the pins that came with it.
@@ -108,5 +123,5 @@ above this one.
   ([Pix3lPirat3/mineflayer#17](https://github.com/Pix3lPirat3/mineflayer/pull/17)). The bot already let go of its
   keys that way since 1.9.0-bedrock.1.10.0, so nothing changes for a player.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...bedrock
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...bedrock
 [1.9.0-bedrock.1.10.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.9.0-bedrock.1.10.1...v1.9.0-bedrock.1.10.2
