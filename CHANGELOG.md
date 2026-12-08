@@ -35,6 +35,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   server sends as NBT printed as `[object Object]`, its pieces were lost, and a connection that failed
   printed as `{}`. A login turned away with "Connection throttled" says to wait before reconnecting. From
   Raven-July's and soupscode's forks.
+- An action that was stopped can no longer turn the bot's head or place a block after the next one has
+  started, as it already couldn't dig or click. From Raven-July's fork.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
