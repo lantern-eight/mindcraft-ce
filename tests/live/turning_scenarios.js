@@ -26,6 +26,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
+import WalkPhysics from 'mineflayer-pathfinder/lib/physics.js';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
@@ -131,8 +132,13 @@ try {
         bot.on('move', onMove);
         // Why the route was planned again, counted, and each route as it was handed out: said when a walk goes wrong.
         const resets = {}, routes = [];
-        const onReset = reason => { resets[reason] = (resets[reason] ?? 0) + 1; };
+        // The route being walked: the pathfinder walks the array it hands out, dropping each step as it reaches it.
+        // Once the route is reset, stopped or done with, there is none until the next one is handed out.
+        let walking = null;
+        const onReset = reason => { resets[reason] = (resets[reason] ?? 0) + 1; walking = null; };
+        const onEnd = () => { walking = null; };
         const onPath = result => {
+            walking = result.path;
             const p = bot.entity.position;
             routes.push(`${((Date.now() - started) / 1000).toFixed(1)}s at ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}: ${result.status}, ${result.path.length} steps`
                 + ` ${result.path.slice(0, 8).map(n => `${n.x},${n.y},${n.z}${n.toBreak?.length ? `d${n.toBreak.length}` : ''}${n.toPlace?.length ? `p${n.toPlace.length}` : ''}`).join(' ')}`);
@@ -143,13 +149,26 @@ try {
             });
             if (digs.length) routes.push(`     digs ${digs.join('; ')}`);
         };
-        bot.on('path_reset', onReset); bot.on('path_update', onPath);
+        bot.on('path_reset', onReset); bot.on('path_update', onPath); bot.on('path_stop', onEnd); bot.on('goal_reached', onEnd);
         // And where the bot was four times a second, which way it faced, the keys it held and what it was pressed
         // against: a walk that stood still says what it was doing meanwhile.
+        // On a ladder or a vine, also the shapes the bot's world gives the block its feet are in, and with no key
+        // held, the next step and whether the pathfinder's walk simulation says the bot can get to it.
+        const sim = new WalkPhysics(bot);
+        const climbing = (p, held) => {
+            const block = bot.blockAt(p.floored());
+            if (!block || !['ladder', 'vine'].includes(block.name)) return '';
+            const shapes = JSON.stringify((block.shapes ?? []).map(shape => shape.map(n => Number(n.toFixed(3)))));
+            const next = walking?.[0];
+            if (held.length || !next) return ` shapes ${shapes}`;
+            let can;
+            try { can = `straight ${sim.canStraightLine(walking)} walkJump ${sim.canWalkJump(walking)}`; } catch (err) { can = `sim failed: ${err.message}`; }
+            return ` shapes ${shapes} next ${next.x},${next.y},${next.z} ${can}`;
+        };
         const sampler = setInterval(() => {
             const p = bot.entity.position, held = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak'].filter(key => bot.getControlState(key));
             routes.push(`${((Date.now() - started) / 1000).toFixed(1)}s   at ${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)} yaw ${(bot.entity.yaw * 180 / Math.PI).toFixed(0)} pitch ${(bot.entity.pitch * 180 / Math.PI).toFixed(0)}`
-                + ` keys ${held.join('+') || 'none'} ground ${bot.entity.onGround} against ${Boolean(bot.entity.isCollidedHorizontally)} in ${rawName(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
+                + ` keys ${held.join('+') || 'none'} ground ${bot.entity.onGround} against ${Boolean(bot.entity.isCollidedHorizontally)} in ${rawName(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))}${climbing(p, held)} why ${JSON.stringify(handle.legs?.replanWhy ?? {})}`);
         }, 250);
         const replansBefore = handle.legs?.replans ?? 0;
         const healthBefore = health();
@@ -159,6 +178,7 @@ try {
         const result = await Promise.race([act('test:walk', () => skills.goToPosition(bot, spot.x, spot.y, spot.z, 0.5)), deadline]);
         clearTimeout(timer);
         bot.off('move', onMove); bot.off('path_reset', onReset); bot.off('path_update', onPath);
+        bot.off('path_stop', onEnd); bot.off('goal_reached', onEnd);
         clearInterval(sampler);
         const at = bot.entity.position;
         const trip = {

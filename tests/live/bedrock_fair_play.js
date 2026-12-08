@@ -96,6 +96,7 @@ try {
 
     let agent, handle, act;
     const sent = []; // the name of every packet the bot sends, to show no command ever left it
+    const said = []; // the text of every chat message it sends
     const count = item => bot.inventory.items().filter(i => i.name === item).reduce((n, i) => n + i.count, 0);
     const rawName = cell => bot.blockAt(at(...cell))?.name; // the test may peek at the truth; the bot may not
 
@@ -107,7 +108,11 @@ try {
         await freshStart(server, [bot]); // the world as a script expects it, whatever the last run left
         for (const method of ['write', 'queue']) {
             const send = bot._client[method].bind(bot._client);
-            bot._client[method] = (name, ...rest) => { sent.push(name); return send(name, ...rest); };
+            bot._client[method] = (name, ...rest) => {
+                sent.push(name);
+                if (name === 'text') said.push(rest[0]?.message);
+                return send(name, ...rest);
+            };
         }
         origin = bot.entity.position.floored().offset(0, 40, 0);
         await cmd('gamerule domobspawning false');
@@ -155,6 +160,22 @@ try {
         await delay(1200);
         assert.equal(count('diamond'), 0);
         assert.ok(!sent.includes('command_request'), 'no command was sent');
+    });
+
+    await step('V1: nor does one on a later line of a message, and one where a long message is cut is sent as chat', async () => {
+        bot.chat('on my way\n /give @s diamond 64');
+        bot.chat('a'.repeat(256) + '/give @s diamond 64');
+        await delay(1200);
+        assert.equal(count('diamond'), 0);
+        assert.ok(!sent.includes('command_request'), 'no command was sent');
+        assert.ok(!said.some(text => text.includes('on my way')), 'the whole message was dropped');
+        assert.ok(said.includes('∕give @s diamond 64'), `the long one was said, its slash made plain: ${JSON.stringify(said)}`);
+    });
+
+    await step('V1: what a player cannot type is taken out of the bot\'s chat', async () => {
+        bot.chat('§cred\x07 sky\tat night');
+        await delay(500);
+        assert.ok(said.includes('red sky at night'), `the bot said: ${JSON.stringify(said)}`);
     });
 
     await step('what the model reads about its surroundings leaves out the buried diamonds', () => {

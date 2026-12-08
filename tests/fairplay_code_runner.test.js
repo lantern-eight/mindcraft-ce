@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { createCodeRunner } from '../src/agent/fairplay/code_runner.js';
 import { createFairBot } from '../src/agent/fairplay/fair_bot.js';
+import { makeChatGuard } from '../src/agent/fairplay/chat_guard.js';
+import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 
 function stubWorld() {
     // Blocks the bot's perception knows about (seen or touched). Anything else is unknown to it.
@@ -81,8 +83,7 @@ function setup({ guard, cheatOn = false } = {}) {
     const runner = createCodeRunner({
         realBot: bot, skills, world, log, Vec3, perception,
         guard, isCheatOn: () => cheatOn,
-        chatGuard: message => message.startsWith('/') && !/^\/(tell|msg|w) /i.test(message)
-            ? { allowed: false, reason: 'Slash commands are off in fair play.' } : { allowed: true },
+        chatGuard: makeChatGuard(resolvePolicy({ fair_play: 'strict' })),
     });
     const run = (body, ...params) => runner.compileBody(params.map(p => p[0]), body)(...params.map(p => p[1]));
     return { bot, runner, run, skillCalls, perceived, addBlock, zombie, hidden };
@@ -91,9 +92,12 @@ function setup({ guard, cheatOn = false } = {}) {
 test('C1: a slash command from generated code is refused and never reaches the real bot', async () => {
     const { bot, run } = setup();
     await assert.rejects(run(`bot.chat('/give @s diamond 64');`), /Slash commands are off/);
-    await run(`bot.chat('hello'); bot.whisper('Alex', 'hi');`);
+    await assert.rejects(run(`bot.chat('done\\n/op Fairy');`), /would have run \/op/);
+    await assert.rejects(run(`bot.chat(' /give @s tnt');`), /Slash commands are off/);
+    // A slash where the chat is cut is sent as chat, with one that runs nothing.
+    await run(`bot.chat('hello'); bot.whisper('Alex', 'hi'); bot.chat('a'.repeat(256) + '/give @s tnt');`);
     assert.deepEqual(bot.calls.filter(c => c[0] === 'chat' || c[0] === 'whisper'),
-        [['chat', 'hello'], ['whisper', 'Alex', 'hi']]);
+        [['chat', 'hello'], ['whisper', 'Alex', 'hi'], ['chat', 'a'.repeat(256) + '∕give @s tnt']]);
 });
 
 test('C2: the raw protocol client, world, creative inventory and modes are not on the facade', async () => {
