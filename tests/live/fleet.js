@@ -340,11 +340,16 @@ for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
 // begins at ten), and copying a round's code opens several at once to each checkout. A step turned away before it
 // got in is tried again after a moment. Only a login the server refused counts: those are the messages ssh gives
 // for one, before anything of the step has run. A connection that drops partway through a step is not tried again.
+// A step that can be made again from the start whatever it got done (`repeatable`: emptying a folder, copying
+// with rsync) is also tried again when the connection closes or drops: past that limit some ssh servers close the
+// connection with only "Connection closed by <address> port 22", and rsync with "unexpected end of file".
 const TURNED_AWAY = /kex_exchange_identification|banner exchange/;
-async function unlessTurnedAway(machine, step) {
+const DROPPED = /Connection closed by|Connection reset by|unexpected end of file|Broken pipe/;
+async function unlessTurnedAway(machine, step, { repeatable = false } = {}) {
     for (let tries = 1; ; tries++) {
         const result = await step();
-        if (machine.local || result.code === 0 || tries === 4 || !TURNED_AWAY.test(result.out)) return result;
+        const again = TURNED_AWAY.test(result.out) || (repeatable && DROPPED.test(result.out));
+        if (machine.local || result.code === 0 || tries === 4 || !again) return result;
         await new Promise(resolve => setTimeout(resolve, 1000 * tries + Math.random() * 2000));
     }
 }
@@ -368,7 +373,7 @@ async function sync(machine, dir, edition) {
         'find server_data/fleet-logs -type f -mtime +7 -delete',
         "find server_data -maxdepth 1 -type d -name 'land-run-*' -mmin +1440 -exec rm -rf {} +",
         `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)}`, `mkdir -p ${quote(LIBS)}`,
-    ].join('\n')));
+    ].join('\n')), { repeatable: true });
     if (prepare.code !== 0) return prepare;
     const target = machine.local ? `${dir}/${CODE}/` : `${machine.ssh}:${dir}/${CODE}/`;
     const extra = !machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : [];
@@ -377,7 +382,7 @@ async function sync(machine, dir, edition) {
         let out = '';
         child.stderr.on('data', data => { out += data; });
         child.on('close', code => resolve({ code, out }));
-    }));
+    }), { repeatable: true });
     // The code named for the edition keeps its own settings_spec.json; this checkout's comes from the machine's.
     const from = codeSources[edition] ? `${codeSources[edition].folder}/` : '';
     const copied = await Promise.all([
