@@ -55,6 +55,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - What the threat reflexes say in chat keeps the same pace as the modes' narration: at most one line every 2
   seconds, and the same line at most once in 30, so a long fight that keeps deciding again can't get the bot
   kicked for spam. The behavior log still has every line.
+- `smeltItem` says so when it has no free spot for the furnace it carries, the furnace can't be placed, or the
+  furnace it placed can't be found, and smelts nothing. It crashed on the missing spot, and after a failed
+  placement said it had no furnace at all.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
