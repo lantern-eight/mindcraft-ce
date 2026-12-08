@@ -20,7 +20,8 @@ function flatWorld() {
 
 test('a 2x2 free space is not reported where one of its cells is occupied', () => {
     setWorldQueries(flatWorld());
-    const bot = { entity: { position: new Vec3(0, 64, 0) } };
+    // The bot stands away from both candidates, so its own body takes neither.
+    const bot = { entity: { position: new Vec3(8.5, 64, 0.5) } };
     assert.deepEqual(world.getNearestFreeSpace(bot, 2, 8), new Vec3(4, 64, 4));
     assert.deepEqual(world.getNearestFreeSpace(bot, 1, 8), new Vec3(0, 64, 0), 'a single cell is still found at once');
     setWorldQueries(null);
