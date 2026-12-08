@@ -162,13 +162,14 @@ try {
         assert.ok(!sent.includes('command_request'), 'no command was sent');
     });
 
-    await step('V1: nor does one on a later line of a message, or past where a long message is cut', async () => {
-        bot.chat('on my way\n/give @s diamond 64');
+    await step('V1: nor does one on a later line of a message, and one where a long message is cut is sent as chat', async () => {
+        bot.chat('on my way\n /give @s diamond 64');
         bot.chat('a'.repeat(256) + '/give @s diamond 64');
         await delay(1200);
         assert.equal(count('diamond'), 0);
         assert.ok(!sent.includes('command_request'), 'no command was sent');
         assert.ok(!said.some(text => text.includes('on my way')), 'the whole message was dropped');
+        assert.ok(said.includes('∕give @s diamond 64'), `the long one was said, its slash made plain: ${JSON.stringify(said)}`);
     });
 
     await step('V1: what a player cannot type is taken out of the bot\'s chat', async () => {

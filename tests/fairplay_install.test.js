@@ -12,7 +12,10 @@ import { setWorldQueries } from '../src/agent/library/world_queries.js';
 import { withAction } from '../src/agent/action_context.js';
 import { withinAttackReach } from '../src/agent/library/attack_reach.js';
 import { installFairPlay, lockModes, watchPermissions } from '../src/agent/fairplay/install.js';
-import { makeChatGuard, guardChat, chatPieces, cleanChat } from '../src/agent/fairplay/chat_guard.js';
+import { makeChatGuard, guardChat, chatPieces, cleanChat, runsAsCommand } from '../src/agent/fairplay/chat_guard.js';
+import { Agent } from '../src/agent/agent.js';
+import { serverProxy } from '../src/agent/mindserver_proxy.js';
+import { setSettings } from '../src/agent/settings.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { withSearchHint, SEARCH_HINT, SEARCH_HINT_NO_MEMORY } from '../src/agent/fairplay/commands.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
@@ -50,11 +53,13 @@ test('L1b: with cheat_mode allowed by a custom policy, the lock stays out of the
     assert.equal(agent.bot.modes.isOn('cheat'), true);
 });
 
-test('L2: only whispers get through as slash commands; a leading space makes plain chat', () => {
+test('L2: only whispers get through as slash commands; a leading space hides none', () => {
     const guard = makeChatGuard(STRICT);
+    // Java servers before 1.19 trim chat before they look for the '/', so ' /give' runs there.
     const verdicts = ['/give @s diamond 64', '/tp 0 100 0', '/skin clear', '/tell Alex hi', '/TELL Alex hi',
         '/minecraft:msg Alex hi', ' /give @s diamond', 'hello there'].map(m => guard(m).allowed);
-    assert.deepEqual(verdicts, [false, false, false, true, true, true, true, true]);
+    assert.deepEqual(verdicts, [false, false, false, true, true, true, false, true]);
+    assert.deepEqual(guard('  /tell Alex hi'), { allowed: true, message: '/tell Alex hi' }, 'sent as the command it is');
     assert.equal(makeChatGuard(resolvePolicy({ fair_play: 'custom', fair_play_custom: { slash_commands: true } }))('/tp 0 0 0').allowed, true);
 
     const sent = [];
@@ -74,31 +79,44 @@ function piecingBot({ oldVersion = false } = {}) {
     const bot = {
         supportFeature: name => oldVersion && name === 'lessCharsInChat',
         chat: message => {
-            for (const piece of chatPieces(message, oldVersion ? 100 : 256)) (piece.startsWith('/') ? commands : chats).push(piece);
+            for (const piece of chatPieces(message, oldVersion ? 100 : 256)) (runsAsCommand(piece) ? commands : chats).push(piece);
         },
         whisper: (username, message) => whispers.push([username, message]),
     };
     return { bot, commands, chats, whispers };
 }
 
-test('L2: a command on a later line or past the cut is caught, and the whole message is dropped', () => {
+test('L2: a command on a line of its own is caught, and the whole message is dropped', () => {
     const guard = makeChatGuard(STRICT);
-    const refused = ['ok\n/give @s diamond 64', 'a'.repeat(256) + '/op Steve', 'hi\r/tp 0 300 0',
-        'x'.repeat(300) + '\n\n/minecraft:kill @a'];
+    const refused = ['ok\n/give @s diamond 64', 'ok\n  /op Steve', 'x'.repeat(300) + '\n\n/minecraft:kill @a'];
     for (const message of refused) assert.equal(guard(message).allowed, false, JSON.stringify(message.slice(-30)));
     assert.match(guard('ok\n/give @s diamond').reason, /would have run \/give, so none of it was sent/);
-    const letThrough = ['ok\n/tell Alex hi', 'see 1/2 of the field', 'a'.repeat(254) + ' /give is a command',
-        'a'.repeat(100) + '/tp 0 300 0'];
-    assert.equal(guard('a'.repeat(255) + ' /give is a command').allowed, false, 'the slash lands on the cut');
-    for (const message of letThrough) assert.equal(guard(message).allowed, true, JSON.stringify(message.slice(-30)));
+    const letThrough = ['ok\n/tell Alex hi', 'see 1/2 of the field', 'a'.repeat(254) + ' /give is a command'];
+    for (const message of letThrough) assert.deepEqual(guard(message), { allowed: true, message }, JSON.stringify(message.slice(-30)));
 
     const { bot, commands, chats } = piecingBot();
     guardChat(bot, guard, quiet);
     bot.chat('Done!\n/give @s diamond_block 64');
-    bot.chat('a'.repeat(256) + '/gamemode creative');
     bot.chat('All done.\n/tell Alex the wheat is in');
     assert.deepEqual(commands, ['/tell Alex the wheat is in']);
     assert.deepEqual(chats, ['All done.']);
+});
+
+test('L2: a slash a cut puts at the start of a piece is made plain, and the message is sent', () => {
+    const guard = makeChatGuard(STRICT);
+    // The cut lands where the message's length puts it: on the slash, or on spaces in front of it.
+    for (const [message, sent] of [
+        ['a'.repeat(256) + '/op Steve', 'a'.repeat(256) + '∕op Steve'],
+        ['a'.repeat(255) + ' /give is a command', 'a'.repeat(255) + ' ∕give is a command'],
+        ['a'.repeat(256) + '  /gamemode creative', 'a'.repeat(256) + '  ∕gamemode creative'],
+        ['hi\r/tp 0 300 0', 'hi /tp 0 300 0'], // a carriage return on its own splits nothing
+    ]) assert.deepEqual(guard(message), { allowed: true, message: sent }, JSON.stringify(message.slice(-30)));
+
+    const { bot, commands, chats } = piecingBot();
+    guardChat(bot, guard, quiet);
+    bot.chat('a'.repeat(256) + '/gamemode creative');
+    assert.deepEqual(commands, []);
+    assert.deepEqual(chats, ['a'.repeat(256), '∕gamemode creative']);
 });
 
 test('L2: on versions that cut chat at 100 characters, the guard cuts there too', () => {
@@ -107,15 +125,32 @@ test('L2: on versions that cut chat at 100 characters, the guard cuts there too'
     bot.chat('a'.repeat(100) + '/tp 0 300 0');
     bot.chat('a'.repeat(98) + ' /tp is how admins move');
     assert.deepEqual(commands, []);
-    assert.equal(chats.join(''), 'a'.repeat(98) + ' /tp is how admins move');
+    assert.equal(chats.join(''), 'a'.repeat(100) + '∕tp 0 300 0' + 'a'.repeat(98) + ' /tp is how admins move');
+});
+
+test('L2: a reply openChat made plain is sent whole when cleaning it moves the cuts', async t => {
+    setSettings({ only_chat_with: [], chat_ingame: true, speak: false, language: 'en' });
+    t.mock.method(serverProxy, 'getSocket', () => ({ emit() {} }));
+    const { bot, commands, chats } = piecingBot();
+    const warned = [];
+    guardChat(bot, makeChatGuard(STRICT), message => warned.push(message));
+    const agent = new Agent();
+    agent.name = 'Fairy';
+    agent.bot = bot;
+    // The '/' of "and/or" is two past the cut; taking out the colour code '§c' brings it onto the cut.
+    await agent.openChat('§c' + 'a'.repeat(252) + ' and/or more');
+    assert.deepEqual(warned, []);
+    assert.deepEqual(commands, []);
+    assert.equal(chats.join('').trimEnd(), 'a'.repeat(252) + ' and∕or more');
 });
 
 test('L2: what a player cannot type is taken out before it is sent', () => {
     assert.equal(cleanChat('§cred §lbold'), 'red bold');
     assert.equal(cleanChat('a § sign, §Zno code'), 'a  sign, Zno code', 'a sign that starts no code goes alone');
     assert.equal(cleanChat('one\ttwo\x07\x7f'), 'one two');
-    assert.equal(cleanChat('line one\r\nline two\rline three'), 'line one\nline two\nline three');
+    assert.equal(cleanChat('line one\r\nline two\rline three'), 'line one\nline two line three');
     assert.equal(cleanChat('/tell Alex hi\nthere'), '/tell Alex hi there', 'a command is sent whole, on one line');
+    assert.equal(cleanChat('  /tell Alex hi'), '/tell Alex hi', 'and without the spaces in front of it');
 
     const guard = makeChatGuard(STRICT);
     assert.equal(guard('\x00/give @s diamond').allowed, false, 'a hidden character does not hide a command');

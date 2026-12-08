@@ -93,10 +93,11 @@ test('C1: a slash command from generated code is refused and never reaches the r
     const { bot, run } = setup();
     await assert.rejects(run(`bot.chat('/give @s diamond 64');`), /Slash commands are off/);
     await assert.rejects(run(`bot.chat('done\\n/op Fairy');`), /would have run \/op/);
-    await assert.rejects(run(`bot.chat('a'.repeat(256) + '/give @s tnt');`), /would have run \/give/);
-    await run(`bot.chat('hello'); bot.whisper('Alex', 'hi');`);
+    await assert.rejects(run(`bot.chat(' /give @s tnt');`), /Slash commands are off/);
+    // A slash where the chat is cut is sent as chat, with one that runs nothing.
+    await run(`bot.chat('hello'); bot.whisper('Alex', 'hi'); bot.chat('a'.repeat(256) + '/give @s tnt');`);
     assert.deepEqual(bot.calls.filter(c => c[0] === 'chat' || c[0] === 'whisper'),
-        [['chat', 'hello'], ['whisper', 'Alex', 'hi']]);
+        [['chat', 'hello'], ['whisper', 'Alex', 'hi'], ['chat', 'a'.repeat(256) + '∕give @s tnt']]);
 });
 
 test('C2: the raw protocol client, world, creative inventory and modes are not on the facade', async () => {
