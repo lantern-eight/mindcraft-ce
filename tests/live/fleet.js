@@ -336,14 +336,11 @@ for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
     codeSources[edition] = { ref, folder };
 }
 
-/**
- * Copies this checkout's code into a round's own folder in a machine's checkout of one edition, and the
- * edition's libraries into their own folder there, installing them if this is the first round to ask for them.
- */
 // A machine's ssh server turns away new connections past its limit of ones still logging in (Windows' OpenSSH
 // begins at ten), and copying a round's code opens several at once to each checkout. A step turned away before it
-// got in is tried again after a moment; each step can be run again from the start.
-const TURNED_AWAY = /kex_exchange_identification|Connection (reset|closed) by .* port \d+|banner exchange/;
+// got in is tried again after a moment. Only a login the server refused counts: those are the messages ssh gives
+// for one, before anything of the step has run. A connection that drops partway through a step is not tried again.
+const TURNED_AWAY = /kex_exchange_identification|banner exchange/;
 async function unlessTurnedAway(machine, step) {
     for (let tries = 1; ; tries++) {
         const result = await step();
@@ -352,6 +349,10 @@ async function unlessTurnedAway(machine, step) {
     }
 }
 
+/**
+ * Copies this checkout's code into a round's own folder in a machine's checkout of one edition, and the
+ * edition's libraries into their own folder there, installing them if this is the first round to ask for them.
+ */
 async function sync(machine, dir, edition) {
     const set = libraries[edition];
     const CODE = codeOf(edition);
