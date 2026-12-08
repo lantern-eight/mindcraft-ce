@@ -24,6 +24,9 @@
 //      It digs its way out.
 //   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
 //   9. Deep snow across the way and on the steps of a hill. The bot digs the snow it can't step up onto.
+//  10. A stone pit with the bot at its bottom and nothing in its hands. It digs its way out by hand.
+//  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
+//      up to the bend and on round it.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -750,6 +753,42 @@ try {
             } finally {
                 setLastResorts(null);
             }
+        });
+    }
+
+    // ---- 11. Round the bend of a corridor ----
+    {
+        // A corridor a block wide, open to the sky, cut into a mass of cobblestone three blocks high: it runs south
+        // and turns east, and the goal is down the east arm. The bot is set down in the south arm two blocks short of
+        // the bend, facing the wall, having never looked round the bend: the floor of the east arm is hidden by the
+        // corner of the wall. With nothing in its hands it digs no cobblestone, so the only way is round the bend.
+        const Z = 1100;
+        const inCorridor = (x, y, z) => y >= G && y <= G + 2 && ((x === 14 && z >= Z - 4 && z <= Z) || (z === Z && x >= 14 && x <= 20));
+        const inMass = (x, y, z) => x >= 10 && x <= 22 && z >= Z - 6 && z <= Z + 4 && y >= G && y <= G + 2;
+        const expected = (x, y, z) => (inCorridor(x, y, z) ? 'air' : inMass(x, y, z) ? 'cobblestone' : ground(y));
+        const goal = { x: 19, y: G, z: Z };
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 10 ${G} ${Z - 6} 22 ${G + 2} ${Z + 4} cobblestone`,
+            `fill 14 ${G} ${Z - 4} 14 ${G + 2} ${Z} air`,
+            `fill 14 ${G} ${Z} 20 ${G + 2} ${Z} air`,
+        ]);
+
+        await step('11: two blocks short of a bend it has never looked round, the bot walks up to it and on round', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await stage.dropIn(bot, 14.5, G, Z - 1.5);
+            await settled();
+            await sent(4, Z - 10, 30, Z + 10);
+            assert.deepEqual(changed(4, Z - 10, 30, Z + 10, expected), [], 'the scene is as built');
+            // The first cell of floor round the bend shows past the corner, at a slant, to a bot that sees all around;
+            // the one after it is behind the corner from here whichever way the bot looks.
+            assert.equal(handle.memory.cells.read(16, G - 1, Z), null, 'the bot has not seen the floor round the bend');
+            const trip = await walkAlive(goal, { deadlineMs: 60000 });
+            if (STORY || trip.left > 2) console.log(`scene 11 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.deepEqual(changed(4, Z - 10, 30, Z + 10, expected), [], 'nothing was dug or placed');
+            const { story, ...rest } = trip;
+            return rest;
         });
     }
 
