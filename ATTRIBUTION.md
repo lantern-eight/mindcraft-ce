@@ -125,6 +125,9 @@ No code was copied for these. They are credited because the work builds on them.
 - **Sparing good tools on a walk's digs** (a plain tool before an enchanted one, never a tool's last uses) comes
   from the same fork's movement rules (`movement_rules.js`). Idea only, no code: the choice in
   `src/agent/toolcare/` is this fork's own.
+- **Looking at every piece mineflayer sends a chat message in, and taking out what a server kicks for** (control
+  characters and `§`) come from the same fork's `src/agent/chat_safety.js`. Idea only, no code:
+  `src/agent/fairplay/chat_guard.js` is this fork's own.
 - **A trip that says how it may get there** (on foot only, digging, building, or any) **and a goal by x and z
   alone** come from [`Void0312Aurora/mindcraft`](https://github.com/Void0312Aurora/mindcraft) (branch
   `mct/mvp-environment`), whose runtime has walk policies and area goals. Idea only, no code:

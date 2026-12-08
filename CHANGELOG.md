@@ -13,6 +13,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - A reply longer than one chat message no longer runs a slash command partway through. mineflayer sends long
   chat in pieces, and a piece that happened to start with `/` went to the server as a command.
+- Fair play's chat guard checks every piece a message is sent in, so a slash command on a later line of a
+  message, or past where a long one is cut, no longer gets through; the whole message is dropped. It also takes
+  formatting codes (`§`) and control characters out of what the bot says, so the server doesn't kick it for them.
 
 ## [1.43.2-bedrock.1.45.2] - 2026-12-07
 

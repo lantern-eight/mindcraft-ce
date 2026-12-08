@@ -11,7 +11,8 @@ import * as world from '../src/agent/library/world.js';
 import { setWorldQueries } from '../src/agent/library/world_queries.js';
 import { withAction } from '../src/agent/action_context.js';
 import { withinAttackReach } from '../src/agent/library/attack_reach.js';
-import { installFairPlay, lockModes, makeChatGuard, guardChat, watchPermissions } from '../src/agent/fairplay/install.js';
+import { installFairPlay, lockModes, watchPermissions } from '../src/agent/fairplay/install.js';
+import { makeChatGuard, guardChat, chatPieces, cleanChat } from '../src/agent/fairplay/chat_guard.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { withSearchHint, SEARCH_HINT, SEARCH_HINT_NO_MEMORY } from '../src/agent/fairplay/commands.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from './helpers/fixture_world.js';
@@ -63,6 +64,73 @@ test('L2: only whispers get through as slash commands; a leading space makes pla
     bot.chat('hi');
     bot.chat('/tell Alex hi');
     assert.deepEqual(sent, ['hi', '/tell Alex hi']);
+});
+
+// A bot whose chat sends pieces as mineflayer's does, sorting out each piece the server would take as a command.
+function piecingBot({ oldVersion = false } = {}) {
+    const commands = [];
+    const chats = [];
+    const whispers = [];
+    const bot = {
+        supportFeature: name => oldVersion && name === 'lessCharsInChat',
+        chat: message => {
+            for (const piece of chatPieces(message, oldVersion ? 100 : 256)) (piece.startsWith('/') ? commands : chats).push(piece);
+        },
+        whisper: (username, message) => whispers.push([username, message]),
+    };
+    return { bot, commands, chats, whispers };
+}
+
+test('L2: a command on a later line or past the cut is caught, and the whole message is dropped', () => {
+    const guard = makeChatGuard(STRICT);
+    const refused = ['ok\n/give @s diamond 64', 'a'.repeat(256) + '/op Steve', 'hi\r/tp 0 300 0',
+        'x'.repeat(300) + '\n\n/minecraft:kill @a'];
+    for (const message of refused) assert.equal(guard(message).allowed, false, JSON.stringify(message.slice(-30)));
+    assert.match(guard('ok\n/give @s diamond').reason, /would have run \/give, so none of it was sent/);
+    const letThrough = ['ok\n/tell Alex hi', 'see 1/2 of the field', 'a'.repeat(254) + ' /give is a command',
+        'a'.repeat(100) + '/tp 0 300 0'];
+    assert.equal(guard('a'.repeat(255) + ' /give is a command').allowed, false, 'the slash lands on the cut');
+    for (const message of letThrough) assert.equal(guard(message).allowed, true, JSON.stringify(message.slice(-30)));
+
+    const { bot, commands, chats } = piecingBot();
+    guardChat(bot, guard, quiet);
+    bot.chat('Done!\n/give @s diamond_block 64');
+    bot.chat('a'.repeat(256) + '/gamemode creative');
+    bot.chat('All done.\n/tell Alex the wheat is in');
+    assert.deepEqual(commands, ['/tell Alex the wheat is in']);
+    assert.deepEqual(chats, ['All done.']);
+});
+
+test('L2: on versions that cut chat at 100 characters, the guard cuts there too', () => {
+    const { bot, commands, chats } = piecingBot({ oldVersion: true });
+    guardChat(bot, makeChatGuard(STRICT), quiet);
+    bot.chat('a'.repeat(100) + '/tp 0 300 0');
+    bot.chat('a'.repeat(98) + ' /tp is how admins move');
+    assert.deepEqual(commands, []);
+    assert.equal(chats.join(''), 'a'.repeat(98) + ' /tp is how admins move');
+});
+
+test('L2: what a player cannot type is taken out before it is sent', () => {
+    assert.equal(cleanChat('§cred §lbold'), 'red bold');
+    assert.equal(cleanChat('a § sign, §Zno code'), 'a  sign, Zno code', 'a sign that starts no code goes alone');
+    assert.equal(cleanChat('one\ttwo\x07\x7f'), 'one two');
+    assert.equal(cleanChat('line one\r\nline two\rline three'), 'line one\nline two\nline three');
+    assert.equal(cleanChat('/tell Alex hi\nthere'), '/tell Alex hi there', 'a command is sent whole, on one line');
+
+    const guard = makeChatGuard(STRICT);
+    assert.equal(guard('\x00/give @s diamond').allowed, false, 'a hidden character does not hide a command');
+    assert.equal(guard('§a/op Steve').allowed, false);
+    assert.equal(guard('hi§r').message, 'hi');
+    const open = makeChatGuard(resolvePolicy({ fair_play: 'custom', fair_play_custom: { slash_commands: true } }));
+    assert.deepEqual(open('§k/tp 0 0 0'), { allowed: true, message: '/tp 0 0 0' });
+
+    const { bot, chats, whispers } = piecingBot();
+    guardChat(bot, guard, quiet);
+    bot.chat('§6gold\tstar');
+    bot.chat(42);
+    bot.whisper('Alex', '§chi\x07 there');
+    assert.deepEqual(chats, ['gold star', '42']);
+    assert.deepEqual(whispers, [['Alex', 'hi there']]);
 });
 
 test("the chat guard survives mineflayer injecting bot.chat after the install hook runs", () => {
