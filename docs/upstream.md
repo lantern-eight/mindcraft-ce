@@ -27,6 +27,7 @@ holds the fix and nothing else.
 | [#175](https://github.com/mindcraft-ce/mindcraft-ce/pull/175) | Asking whether the bot can walk to a mob or an item reads the whole path search, not only its first 40 ms, so a monster seen near by is fled or fought |
 | [#177](https://github.com/mindcraft-ce/mindcraft-ce/pull/177) | A drop lying on a block lower than a full one (farmland, a slab, a path) is picked up from beside it, and a pick-up walk ends in water only for a drop that is in water, so a drop beside a field's water is no longer fetched by wading in. And a drop on top of something two blocks high is picked up from its foot |
 | [#180](https://github.com/mindcraft-ce/mindcraft-ce/pull/180) | An Andy key set in the environment is used when `keys.json` still holds the `"optional"` placeholder copied from `keys.example.json`, so the bot isn't held to the anonymous limits |
+| [#189](https://github.com/mindcraft-ce/mindcraft-ce/pull/189) | A chat reply long enough to be sent in pieces no longer runs a slash command where a piece would start with `/`: `openChat` puts a space in front of it |
 
 ### Merged, With a Difference Kept
 
