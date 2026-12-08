@@ -76,6 +76,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A crafting table or a furnace the bot puts down to use goes beside it, not into the spot where it stands.
   The search for a free spot took the bot's own cell, the nearest air with ground under it, so the bot had to
   step out of the way first, and could fail there.
+- `placeBlock` says so and places nothing when the bot stands on the spot and finds no way to step back from
+  it. The failed walk escaped the skill as a bare "No path to the goal!" error.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
