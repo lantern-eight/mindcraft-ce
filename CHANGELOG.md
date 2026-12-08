@@ -78,8 +78,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   step out of the way first, and could fail there.
 - `placeBlock` says so and places nothing when the bot stands on the spot and finds no way to step back from
   it. The failed walk escaped the skill as a bare "No path to the goal!" error.
-- `goToBed` passes over a bed someone is already in and goes to the nearest free one. It took the nearest bed
-  of all, and the foot of a taken bed looks free, since the game marks only the head.
+- `goToBed` passes over a bed someone is already in and goes to the nearest free one, on either edition. It
+  took the nearest bed of all, and the foot of a taken bed looks free, since the game marks only the head.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 

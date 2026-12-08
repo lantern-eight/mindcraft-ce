@@ -1901,9 +1901,14 @@ export async function goToBed(bot) {
         // not includes('bed'), which also matches bedrock. Bedrock Edition has one block for every color of
         // bed, named just "bed" (docs/core-hooks.md).
         if (!(block.name.endsWith('_bed') || block.name === 'bed')) return false;
-        return (block.getProperties?.() ?? {}).occupied !== true;
+        // Bedrock Edition marks a taken bed with occupied_bit, and its foot with a head_piece_bit of 0.
+        const state = block.getProperties?.() ?? {};
+        return state.occupied !== true && !state.occupied_bit;
     };
-    const isFoot = block => (block.getProperties?.() ?? {}).part === 'foot';
+    const isFoot = block => {
+        const state = block.getProperties?.() ?? {};
+        return state.part === 'foot' || ('head_piece_bit' in state && !state.head_piece_bit);
+    };
     const beds = world.getNearestBlocksWhere(bot, bedHalfNotTaken, 32, 32).filter(block => !isFoot(block));
     if (beds.length === 0) {
         log(bot, `Could not find a bed to sleep in.`);
