@@ -461,9 +461,13 @@ const active = new Map();
 // Which machine is holding for which big job (job id to machine name): it takes nothing else until the job fits.
 const reservations = new Map();
 const activeOn = machine => { if (!active.has(machine.name)) active.set(machine.name, new Map()); return active.get(machine.name); };
-/** Everything running on a machine now: what it reports, and what this round has just handed it. */
-async function runsOn(machine) {
-    return new Map([...await busyPorts(machine), ...activeOn(machine)]);
+/**
+ * Everything running on a machine now: what it reports (`busy`, busyPorts' answer), and what this round has just
+ * handed it. A slot reads this and chooses its run in one step, with nothing awaited between, so slots asking at
+ * the same moment each see what the ones before them took.
+ */
+function runsOn(machine, busy) {
+    return new Map([...busy, ...activeOn(machine)]);
 }
 
 // A lock for each slot on this machine, so that two rounds started from here never start runs in the same
@@ -651,7 +655,7 @@ async function work(slot) {
         // Free: no other round from here holds it, nothing runs on its ports on its machine, and the machine is
         // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
         if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
-        const inUse = await runsOn(slot.machine);
+        const inUse = runsOn(slot.machine, await busyPorts(slot.machine));
         const capacity = capacityOf(slot.machine);
         const { index, reserve } = inUse.has(mapPort(slot)) ? { index: -1 }
             : chooseJob(queue, { edition: slot.edition, machine: slot.machine.name, capacity, inUse, sceneCap, reservations });
