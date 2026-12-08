@@ -23,6 +23,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A dead bot's modes wait until it has respawned. It no longer says "I'm dying!" while dead and runs off as
   soon as it is back, and the hit that killed it no longer counts as a danger in its next life. From
   hashtagakiaki's fork.
+- An OpenAI-compatible endpoint (`url` set on an `openai` model) gets the stop sequence for every model but
+  OpenAI's o-series and GPT-5, which refuse one. A model with a "5", "o1" or "o3" anywhere in its name
+  (`qwen2.5`, `gemini-2.5-flash`) went without it and could run on past the end of its turn, and o4 models
+  were sent one. From Kizuno18's and marlucool's forks.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
