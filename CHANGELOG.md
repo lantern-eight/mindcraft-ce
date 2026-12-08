@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- A bot climbing down a column of vines from the top of a trunk or a cliff walks to the edge and creeps off it,
+  steering to come to rest near the wall the vines hang on. Sprinting to the edge, or still heading for the
+  middle while it drifted past it, it carried on past the column, one block wide, and fell the whole way down.
+  The pinned pathfinder (`lantern-eight/mineflayer-pathfinder`, now at `71aa528`) has the fix, added to
+  PrismarineJS/mineflayer-pathfinder#442.
+
 ## [1.43.3-bedrock.1.45.3] - 2026-12-08
 
 What the bot says in chat can no longer run a slash command partway through a message, with fair play or
