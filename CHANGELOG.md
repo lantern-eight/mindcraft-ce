@@ -51,6 +51,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   process's exit code. From Kizuno18's fork.
 - The threat reflexes (`threat_reflexes`) still answer an enderman or a zombified piglin that has turned on
   someone: one in view with its arms raised counts among the hostile mobs around.
+- What the threat reflexes say in chat keeps the same pace as the modes' narration: at most one line every 2
+  seconds, and the same line at most once in 30, so a long fight that keeps deciding again can't get the bot
+  kicked for spam. The behavior log still has every line.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 

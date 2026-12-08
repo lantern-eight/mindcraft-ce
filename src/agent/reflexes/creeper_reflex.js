@@ -27,7 +27,6 @@
 // isn't read from that (it would read the live creeper behind the wall), the picture estimates it instead.
 import Vec3 from 'vec3';
 import convoManager from '../conversation.js';
-import settings from '../settings.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { withinAttackReach } from '../library/attack_reach.js';
@@ -35,6 +34,7 @@ import { holdActions, holdKind } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
+import { say } from './mobs.js';
 import { fairPlayOf } from '../fairplay/fair_queries.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';
@@ -321,8 +321,3 @@ function sayLine(decision, where) {
     return `${what} (${where}); ${doing}${decision.reason === 'ordered' ? ', as I was told to' : ''}.`;
 }
 
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
-}
