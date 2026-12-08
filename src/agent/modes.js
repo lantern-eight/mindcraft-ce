@@ -6,9 +6,22 @@ import convoManager from './conversation.js';
 import { heldFrom } from './action_hold.js'; // fork hook (docs/core-hooks.md)
 import { editionOf } from './edition/index.js'; // fork hook (docs/core-hooks.md)
 
+// What modes say goes to game chat at most once every 2 seconds, and the same line at most once every
+// 30 seconds. Modes update every 300 ms and a reflex that keeps failing fires again on each update, while
+// a server kicks a client for spam at about ten messages faster than one a second. The behavior log
+// keeps every line.
+const NARRATION_INTERVAL_MS = 2000;
+const NARRATION_REPEAT_MS = 30000;
+const lastNarration = new WeakMap(); // agent -> { at, message }: the line last said in chat
+
 async function say(agent, message) {
     agent.bot.modes.behavior_log += message + '\n';
     if (agent.shut_up || !settings.narrate_behavior) return;
+    const now = Date.now();
+    const last = lastNarration.get(agent);
+    if (last && (now - last.at < NARRATION_INTERVAL_MS ||
+        (last.message === message && now - last.at < NARRATION_REPEAT_MS))) return;
+    lastNarration.set(agent, { at: now, message });
     agent.openChat(message);
 }
 

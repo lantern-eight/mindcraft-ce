@@ -17,6 +17,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   on the goodbye it could no longer send in chat. From lianghua1's fork.
 - A bot that is kicked or loses its connection while playing saves its conversation before it exits, so a
   restarted bot with memory loading on picks up where it left off. It used to exit without saving.
+- With `narrate_behavior` on, what the bot's modes say reaches chat at most once every 2 seconds, and the same
+  line at most once every 30 seconds, so a reflex that keeps failing ("I'm on fire!" every 300 ms) no longer
+  gets the bot kicked for spam. The behavior log still has every line. From hashtagakiaki's fork.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
