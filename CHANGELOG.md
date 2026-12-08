@@ -58,6 +58,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - `smeltItem` says so when it has no free spot for the furnace it carries, the furnace can't be placed, or the
   furnace it placed can't be found, and smelts nothing. It crashed on the missing spot, and after a failed
   placement said it had no furnace at all.
+- A block named with the game's `minecraft:` namespace, such as `minecraft:oak_log`, is found like the bare
+  name, and so is an item. A block search where no name is one the game knows fails and names them. Both
+  used to find nothing, which read as no such block nearby. A search for several blocks still skips a name
+  the game doesn't know and finds the rest.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 

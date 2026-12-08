@@ -297,6 +297,11 @@ No code was copied for these. They are credited because the work builds on them.
   rarely worth it**, follows the chrisjoyce911 farming research note. **Going back to a field on the bot's own
   idea when its food runs low, and a try that backs off instead of repeating on a beat**, follow the food
   decisions in `library/farming.js` of the asanrivas fork. Used by `src/agent/farming/`.
+- **A block search that refuses names the game doesn't know, instead of finding none of them,** comes from
+  the [`hashtagakiaki/mindcraft`](https://github.com/hashtagakiaki/mindcraft) fork (its commit `4b2b836`, MIT).
+  Idea only, no code: `getNearestBlocks` in `src/agent/library/world.js` skips an unknown name in a list and
+  refuses only a search where no name is known, and `src/utils/mcdata.js` reads a name with the `minecraft:`
+  namespace as the bare name.
 
 ## What This Fork Added
 
@@ -345,7 +350,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
   `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
-  `tests/round_check.test.js`
+  `tests/round_check.test.js`, `tests/world_block_names.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
