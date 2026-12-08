@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- A decision answered by OpenAI with no list of answers counts as a failed decision, as it should, instead of
+  an empty one that looked like it had worked. From Kizuno18's fork.
+
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
 A fix to a live test, released on its own. Nothing changes for a player. Built on the same Mindcraft-CE commit
