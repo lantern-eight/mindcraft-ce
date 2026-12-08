@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- The look-first live scene's tilling step puts water beside the strip it tills. Dry farmland with nothing
+  planted turns back to dirt, and on a Bedrock server that can come within a few ticks of the hoe, before the
+  seeds land, so the step failed about one run in four on some machines.
+
 ## [1.43.4-bedrock.1.45.4] - 2026-12-08
 
 A bot climbing down a column of vines no longer falls past it. On Bedrock, released with this version's pins,
