@@ -15,6 +15,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { delay, waitFor } from './vanilla_fixture.js';
+import { watchCommands } from '../helpers/command_watch.js';
 
 export { delay, waitFor };
 
@@ -88,6 +89,7 @@ async function javaStage(port) {
     const { GAME_VERSION } = await import('../helpers/game_version.js');
     const server = await vanillaFixture(port);
     const cmd = server.command;
+    const commands = new Map(); // each bot that joined: the commands it has sent (command_watch.js)
     return {
         edition: 'java',
         settings: { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' },
@@ -95,9 +97,10 @@ async function javaStage(port) {
         /** A block with states, written for this edition's console: `block('ladder', { facing: 'west' })`. */
         block: javaBlock,
         dropIn: (bot, x, y, z) => dropIn(cmd, bot, x, y, z),
-        /** Waits for a bot made with these settings to be in the world. */
+        /** Waits for a bot made with these settings to be in the world, and watches the commands it sends. */
         async join(bot) {
             await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('No spawn within 30 s'); })]);
+            commands.set(bot, watchCommands(bot));
         },
         /**
          * Has the server keep a box of the world loaded with no player near, so the console can build there
@@ -141,7 +144,8 @@ async function javaStage(port) {
         },
         /** Throws if the bot ran a command of its own: a fair player has none. */
         sentNoCommand(bot) {
-            assert.doesNotMatch(server.log, new RegExp(`${bot.username} issued server command`), 'the server log shows no command issued by the bot');
+            assert.ok(commands.has(bot), 'the bot joined through the stage, so its commands were watched');
+            assert.deepEqual(commands.get(bot), [], 'the bot sent no command');
         },
         stop: () => server.stop(),
     };

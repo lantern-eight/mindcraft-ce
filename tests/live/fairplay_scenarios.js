@@ -24,6 +24,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { watchCommands } from '../helpers/command_watch.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55922);
 const worldMemory = !process.argv.includes('--no-world-memory');
@@ -55,14 +56,7 @@ try {
     bot.on('error', error => console.error('Bot error:', error.message));
     await once(bot, 'spawn');
     const cmd = server.command;
-    // Every command the bot sends, watched at the packet: a vanilla server doesn't log a player's commands.
-    const commandsSent = [];
-    const write = bot._client.write.bind(bot._client);
-    bot._client.write = (name, params, ...rest) => {
-        if (name.startsWith('chat_command')) commandsSent.push(`/${params?.command}`);
-        else if (name === 'chat' && String(params?.message).startsWith('/')) commandsSent.push(params.message);
-        return write(name, params, ...rest);
-    };
+    const commandsSent = watchCommands(bot);
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {

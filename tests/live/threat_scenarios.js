@@ -22,6 +22,7 @@ import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { readFileSync } from 'node:fs';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
+import { watchCommands } from '../helpers/command_watch.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55931);
@@ -58,6 +59,7 @@ try {
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
     await once(bot, 'spawn');
+    const commandsSent = watchCommands(bot);
     const cmd = server.command;
 
     // The parts of an agent the reflexes use, without a model behind them. A message to the model is kept.
@@ -487,8 +489,8 @@ try {
         return { interruptionsIn30s: interruptions, otherReflexMoves: events.filter(e => e.event === 'decided' && e.mode !== 'creeper_safety').length };
     });
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('after all of that, the bot sent no command', () => {
+        assert.deepEqual(commandsSent, []);
     });
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {

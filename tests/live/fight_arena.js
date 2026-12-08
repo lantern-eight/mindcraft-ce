@@ -26,6 +26,7 @@ import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { ROUNDS, createMeter, summarize, printSummary } from './arena_meter.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { watchCommands } from '../helpers/command_watch.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55934);
@@ -80,6 +81,7 @@ try {
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
     await once(bot, 'spawn');
+    const commandsSent = watchCommands(bot);
     const cmd = server.command;
 
     const messages = [];
@@ -190,7 +192,7 @@ try {
     if (OUT) writeFileSync(OUT, JSON.stringify({ gameVersion: GAME_VERSION, fair: FAIR, runs: RUNS, results, summary }, null, 2));
 
     assert.ok(results.length > 0, 'at least one round ran');
-    assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`), 'the bot issued no command');
+    assert.deepEqual(commandsSent, [], 'the bot issued no command');
     console.log(JSON.stringify({ status: 'passed', rounds: results.length }));
 } catch (error) {
     console.error(error);
