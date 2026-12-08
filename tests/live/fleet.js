@@ -73,7 +73,7 @@
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
 // is busy while a head-to-head run on its ports is going on its machine (asked of the machine itself, so a
 // round started by an older copy of this script counts too), or while another round on this machine holds
-// its lock in the temporary folder (mindcraft-fleet-locks/), which rounds from every checkout here share. A machine can also have a limit on its runs at once (`maxRuns` in
+// its lock in the temporary folder (mindcraft-fleet-locks/), which rounds from every checkout here share. And a run's script takes its slot's lock on the machine itself (/tmp/mindcraft-fleet-slot-<port>) before it starts anything, so rounds started from anywhere, in the same moment, never run in one slot together: a run that finds it taken goes back in the queue. A machine can also have a limit on its runs at once (`maxRuns` in
 // fleet.json), counted over both editions and every round, so it has more slots than it runs at once and they
 // take whatever work is waiting; and --scene-cap= keeps the scenes on any one machine to that many, for timed
 // scenes a crowded machine can fail. A script that fails when the CPU is crowded is sized in live_suites.js
@@ -456,6 +456,27 @@ function busyPorts(machine) {
 }
 const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 
+// A slot's lock on its own machine, taken by the run's script before anything else, and let go when the script
+// ends. Rounds from other checkouts, other worktrees or other computers all take the same lock, at the moment
+// the run starts, so two of them that both found the slot free never run in it together: the second is told the
+// slot is busy and its run goes back in the queue. A lock whose script has ended without letting go is taken over.
+const SLOT_BUSY = 75;
+const holdSlot = slot => {
+    const dir = `/tmp/mindcraft-fleet-slot-${mapPort(slot)}`;
+    return [
+        `lock=${quote(dir)}`,
+        'if ! mkdir "$lock" 2>/dev/null; then',
+        '  holder=$(cat "$lock/pid" 2>/dev/null || echo 0)',
+        `  if [ "$holder" -gt 0 ] 2>/dev/null && kill -0 "$holder" 2>/dev/null; then echo "slot busy"; exit ${SLOT_BUSY}; fi`,
+        `  rm -rf "$lock"; mkdir "$lock" 2>/dev/null || { echo "slot busy"; exit ${SLOT_BUSY}; }`,
+        'fi',
+        'echo $$ > "$lock/pid"',
+        `trap 'rm -rf "$lock"' EXIT`,
+    ];
+};
+/** Whether a run's script found its slot taken on its machine, and started nothing. */
+const foundBusy = (code, out) => code === SLOT_BUSY && out.includes('slot busy');
+
 // The runs this round has handed out on each machine and not yet seen end, by slot port: a run just started may
 // not show on its machine yet, and the machine's limits must count it from the moment it is taken.
 const active = new Map();
@@ -520,6 +541,7 @@ async function runScene(job, slot) {
     const file = `tests/live/${job.scene}.js`;
     const script = [
         'set -u',
+        ...holdSlot(slot),
         `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
@@ -541,6 +563,7 @@ async function runScene(job, slot) {
     ].join('\n');
     const started = Date.now();
     const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', 40)) * 60000);
+    if (foundBusy(code, out)) return 'busy';
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (code === 255 && Date.now() - started < 60000 && !out.includes('exit ')) {
         say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
@@ -566,6 +589,7 @@ async function run(job, slot) {
     const args = [`--contender=${contender}`, `--routes=${job.route}`, '--runs=1', ...portArgs, ...passOn, `--out=server_data/fleet-logs/${tag}.json`];
     const script = [
         'set -u',
+        ...holdSlot(slot),
         `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
@@ -582,6 +606,7 @@ async function run(job, slot) {
     // Both legs at their time limits, and the server's start and the tear-down besides.
     const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + 10 * 60000;
     const { code, out } = await onMachine(machine, script, limitMs);
+    if (foundBusy(code, out)) return 'busy';
     let trips = [];
     const result = out.split(LOG_START)[0];
     try { trips = JSON.parse(result.slice(result.indexOf('{'))).trips ?? []; } catch { /* nothing came back */ }
@@ -690,6 +715,14 @@ async function work(slot) {
             lastStart.set(slot.machine.name, Date.now());
             busyCache.delete(slot.machine.name); // the run is about to show there
             const trips = await run(job, slot);
+            if (trips === 'busy') {
+                // Another round's run holds the slot on its machine: the run goes back, and the slot asks again later.
+                queue.unshift(job);
+                say(`${slot.machine.name}/${slot.edition}${slot.n} is busy with another round's run; ${jobName(job)} goes back in the queue`);
+                waiting.add(slot);
+                await sleep(20000);
+                continue;
+            }
             if (!trips) {
                 // Not reached: the run goes back for any slot, and this one waits a minute before trying its machine again.
                 queue.unshift(job);
