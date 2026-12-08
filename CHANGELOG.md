@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.43.3-bedrock.1.45.3] - 2026-12-08
+
+What the bot says in chat can no longer run a slash command partway through a message, with fair play or
+without. Built on the same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
 ### Fixed
 
 - A reply longer than one chat message no longer runs a slash command partway through. mineflayer sends long
@@ -2596,7 +2601,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.2-bedrock.1.45.2...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.3-bedrock.1.45.3...HEAD
+[1.43.3-bedrock.1.45.3]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.2-bedrock.1.45.2...v1.43.3-bedrock.1.45.3
 [1.43.2-bedrock.1.45.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.1-bedrock.1.45.1...v1.43.2-bedrock.1.45.2
 [1.43.1-bedrock.1.45.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.0-bedrock.1.45.0...v1.43.1-bedrock.1.45.1
 [1.43.0-bedrock.1.45.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.42.0-bedrock.1.44.0...v1.43.0-bedrock.1.45.0
