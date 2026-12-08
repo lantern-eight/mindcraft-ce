@@ -27,6 +27,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   OpenAI's o-series and GPT-5, which refuse one. A model with a "5", "o1" or "o3" anywhere in its name
   (`qwen2.5`, `gemini-2.5-flash`) went without it and could run on past the end of its turn, and o4 models
   were sent one. From Kizuno18's and marlucool's forks.
+- An Ollama thinking model that leaves its whole answer inside its reasoning no longer makes the bot reply
+  with nothing. The answer is asked for once more, and if it is still empty the reasoning stands in for it
+  (from the reply's `<think>` block, or from the reasoning newer Ollama versions send apart). From Kizuno18's
+  fork.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
