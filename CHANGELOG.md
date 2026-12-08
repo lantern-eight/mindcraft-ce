@@ -42,6 +42,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - self_defense and cowardice no longer take endermen and zombified piglins for enemies, so the bot doesn't
   start a fight with a neutral mob, or a whole group of them. Copper golems, the allay, fish and tadpoles,
   which the game data on some versions files with the hostile mobs, are left alone too. From Kizuno18's fork.
+- The threat reflexes (`threat_reflexes`) still answer an enderman or a zombified piglin that has turned on
+  someone: one in view with its arms raised counts among the hostile mobs around.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 

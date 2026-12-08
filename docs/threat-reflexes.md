@@ -104,8 +104,9 @@ the reflex doesn't wait for its next round when a hiss arrives.
 
 ## What the Mob Reflex Does
 
-It deals with every hostile mob but creepers. Each round it decides once, and the first rule that matches
-wins:
+It deals with every hostile mob but creepers. An enderman or a zombified piglin, neutral until provoked,
+counts once one in view has turned on someone, arms raised; a calm one is left alone. Each round it decides
+once, and the first rule that matches wins:
 
 | # | What | What the bot does |
 |---|---|---|

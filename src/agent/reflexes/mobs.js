@@ -17,6 +17,12 @@ import { offHandOf, shieldTuning } from './shield.js';
 
 const LOOK_WITHIN = 24;
 
+// Neutral mobs, which isHostile leaves out: they let a player be until provoked, and then attack. One in
+// view that has turned on someone, arms raised as a player sees it, counts with the hostile mobs.
+const PROVOKABLE = new Set(['enderman', 'zombified_piglin']);
+const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity.lastSeenAt === undefined
+    && edition.isAggressive(bot.registry, entity);
+
 /**
  * The hostile mobs within 24 blocks, nearest first, as plain objects for the decisions.
  * @param {object} bot
@@ -32,7 +38,7 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
     const here = bot.entity.position;
     const eye = { x: here.x, y: here.y + (bot.entity.eyeHeight ?? 1.62), z: here.z };
     return world.getNearbyEntities(bot, LOOK_WITHIN)
-        .filter(entity => mc.isHostile(entity) && entity.name !== 'creeper' && !dying.has(entity.id))
+        .filter(entity => (mc.isHostile(entity) || provoked(bot, edition, entity)) && entity.name !== 'creeper' && !dying.has(entity.id))
         .map(entity => {
             const seenNow = entity.lastSeenAt === undefined;
             return {
