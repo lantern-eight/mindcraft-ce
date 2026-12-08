@@ -45,6 +45,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - On the plain-text path (`use_function_calling` off), a reply to a player is no longer thrown away when
   another message comes in while it is being written. Replies to other bots and to the bot's own prompts
   still give way to the newer message. From Kizuno18's fork.
+- An agent that hangs (its connection to the MindServer drops but its process lives on) is restarted. If it
+  hasn't reconnected within 60 seconds (`MINDCRAFT_AGENT_WATCHDOG_MS` changes this), the MindServer kills
+  its process and it restarts as after a crash. An agent being stopped is never restarted, whatever its
+  process's exit code. From Kizuno18's fork.
 - The threat reflexes (`threat_reflexes`) still answer an enderman or a zombified piglin that has turned on
   someone: one in view with its arms raised counts among the hostile mobs around.
 
