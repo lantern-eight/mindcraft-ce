@@ -7,12 +7,14 @@ import Vec3 from 'vec3';
 import registryFactory from 'prismarine-registry';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 import { withAction } from '../src/agent/action_context.js';
 
 // skills.js reads block names from mcdata.js, which loads its game data when a bot logs in. A bot pointed
 // at a closed port never connects; telling it that it logged in loads the data all the same.
+// It plays Java Edition's test version whatever the branch's defaults are, so the names are Java's.
 async function loadGameData() {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' });
     const mc = await import('../src/utils/mcdata.js');
     const bot = mc.initBot('GameData');
     bot.on('error', () => {});
@@ -31,8 +33,8 @@ function botWithNoWay(mc, walkError = noPath) {
     const log = { name: 'oak_log', type: mc.getBlockId('oak_log'), position: new Vec3(-10, 64, 0) };
     const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0.5, 64, 0.5) };
     const bot = {
-        username: 'Andy', output: '', interrupt_code: false, version: rootSettings.minecraft_version,
-        registry: registryFactory(rootSettings.minecraft_version),
+        username: 'Andy', output: '', interrupt_code: false, version: GAME_VERSION,
+        registry: registryFactory(GAME_VERSION),
         entity: me, entities: { 1: me, 2: steve, 3: cow }, players: { Steve: { username: 'Steve', entity: steve } },
         modes: { isOn: () => false, pause: () => {}, unpause: () => {} },
         findBlocks: ({ matching }) => ([].concat(matching).includes(log.type) ? [log.position] : []),
