@@ -37,6 +37,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   Raven-July's and soupscode's forks.
 - An action that was stopped can no longer turn the bot's head or place a block after the next one has
   started, as it already couldn't dig or click. From Raven-July's fork.
+- An NPC bot working toward its goals takes one step at a time. Two idle moments close together could start
+  two steps at once, which fought over the bot. From Kizuno18's fork.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
