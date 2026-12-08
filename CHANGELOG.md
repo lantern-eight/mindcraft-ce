@@ -91,7 +91,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   server whatever their case; the name as written still comes first.
 - A block put down against a chest, a crafting table, a furnace, a door, a bed or another block that does
   something when clicked is placed, not used: the bot sneaks for that click, as a player would, and then
-  goes back to how it stood. The click opened the chest or the door and placed nothing. A torch is never
+  goes back to how it stood. The click opened the chest or the door and placed nothing. With a side of a
+  plain block in view too, the bot builds off that instead. Both editions' names are read. A torch is never
   hung under a ceiling, where it can't go.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08

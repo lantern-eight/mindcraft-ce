@@ -860,11 +860,13 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     dirs.push(...Object.values(dir_map).filter(d => !dirs.includes(d)));
     // A torch stands on a floor or hangs on a wall, never under a ceiling.
-    if (item_name.endsWith('torch')) dirs = dirs.filter(d => d.y !== 1);
+    if (mc.javaNameOf(item_name).endsWith('torch')) dirs = dirs.filter(d => d.y !== 1);
 
     // Only a neighbor the bot knows about, preferring one whose side it can see (look_first.js).
     const isEmpty = block => empty_blocks.includes(mc.javaNameOf(block.name));
-    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty) ?? {});
+    // A side of a block that does something when clicked comes after the rest (look_first.js).
+    const actsWhenClicked = block => mc.actsWhenClicked(mc.javaNameOf(block.name));
+    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty, actsWhenClicked) ?? {});
     if (!buildOffBlock) {
         log(bot, `Cannot place ${blockType} at ${targetBlock.position}: nothing to place on.`);
         return false;
@@ -897,7 +899,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, 4));
     }
     // From where the bot now stands another side may be the one in view.
-    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty) ?? { buildOffBlock, faceVec });
+    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty, actsWhenClicked) ?? { buildOffBlock, faceVec });
 
     // will throw error if an entity is in the way, and sometimes even if the block was placed
     try {
@@ -911,7 +913,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             // sneaks for that click, as a player would. The sneak it had before is put back after: a bot
             // may be sneaking for a reason of its own.
             const wasSneaking = Boolean(bot.getControlState?.('sneak'));
-            const sneak = !wasSneaking && mc.actsWhenClicked(buildOffBlock.name);
+            const sneak = !wasSneaking && actsWhenClicked(buildOffBlock);
             try {
                 if (sneak) {
                     bot.setControlState('sneak', true);
