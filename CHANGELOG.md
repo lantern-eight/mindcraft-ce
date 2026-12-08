@@ -84,6 +84,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `goToPlayer` said "You have reached" whatever the walk did, and the other two counted any walk as a success.
   `craftRecipe` and `smeltItem` stop when they can't get to their crafting table or furnace, instead of trying
   to use it from where they stand.
+- `!followPlayer` says why it can't follow: the player isn't online, or is too far away to see after the bot
+  waits up to 15 seconds for them to come into view. It failed without a word, and the bot started it again
+  about every second while idle. A resumable action that fails is no longer resumed.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 

@@ -39,7 +39,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 |---|---|---|
 | [marlucool/mindcraft-ce](https://github.com/marlucool/mindcraft-ce) | `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` returning whether the walk got there, in `src/agent/library/skills.js` (its branch `upstream/navigation-result-contract`, commits `d8ed517` and `3f861b2`) | MIT |
 | [phwoger/mindcraft-ce](https://github.com/phwoger/mindcraft-ce) | The declared result in the hunting loop of `src/agent/npc/item_goal.js` (its commit `f18b8f6`). In `src/agent/library/skills.js`, `craftRecipe`'s checks that its crafting table found a spot and was placed (`4724168`). Leaving worn armor out of `getInventoryCounts` in `src/agent/library/world.js` (`32a8e91`). The retry in `src/models/novita.js` calling its own method (`f18b8f6`). Listing an agent on the MindServer only after the server check, in `src/mindcraft/mindcraft.js` (`f18b8f6`). `attackNearest` refusing an empty mob type, in `src/agent/library/skills.js` (`6533ada`), and `attackEntity` naming a player it killed (`e16fc01`). The removal of a dead method and unused imports from `src/models/vllm.js` (`f18b8f6`) | MIT |
-| [fdsf53451001/mindcraft](https://github.com/fdsf53451001/mindcraft) | `goToBed` getting out of bed when it is stopped, in `src/agent/library/skills.js` (its commit `41d6fbd`) | MIT |
+| [fdsf53451001/mindcraft](https://github.com/fdsf53451001/mindcraft) | `goToBed` getting out of bed when it is stopped, in `src/agent/library/skills.js` (its commit `41d6fbd`). `followPlayer` waiting for a player out of view and saying why it can't follow, and a failed follow not being resumed (`cd3f51a`) | MIT |
 | [Kizuno18/mindcraft-upstream](https://github.com/Kizuno18/mindcraft-upstream) | In `src/agent/library/skills.js`, `smeltItem`'s checks that its furnace found a spot, was placed and was found again, with their test `tests/smelt_furnace_placement.test.js` (its commit `2aa4d74`, offered to Mindcraft-CE as its pull request 174). The stuck helper of the walks leaving an open door as it is (`00c7300`) | MIT |
 | [magic-sword/mindcraft](https://github.com/magic-sword/mindcraft) | Waiting for `craftRecipe`'s armor to go on, in `src/agent/library/skills.js` (its commit `c4f8e07`) | MIT |
 | [russellpwirtz/mindcraft](https://github.com/russellpwirtz/mindcraft) | `goToBed` passing over a bed someone is in, in `src/agent/library/skills.js` (its commit `fbf9574`), here looked for by the bed's head | MIT |
@@ -361,7 +361,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/round_check.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
-  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`
+  `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
+  `tests/follow_player_missing.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
