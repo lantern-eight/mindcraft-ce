@@ -8,7 +8,7 @@
 export const JAVA_SCRIPTS = ['fairplay_perception_smoke', 'fairplay_scenarios', 'narrow_view_scenarios', 'look_first_scenarios',
     'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios', 'explore_scenarios', 'turning_scenarios', 'mining_scenarios',
     'neighbor_scenarios', 'storage_scenarios', 'stow_scenarios', 'storage_agent_scenarios', 'smelting_scenarios', 'farming_scenarios', 'danger_scenarios', 'mob_scenarios', 'threat_scenarios',
-    'villager_scenarios', 'agent_scenarios', 'narration_scenarios'];
+    'villager_scenarios', 'agent_scenarios', 'narration_scenarios', 'crafting_scenarios'];
 
 // The quickest first: if the bot can't join or the console doesn't answer, the smoke test says so in half a
 // minute, before the skills walk spends seven minutes on it. The fight arena and the routing head-to-head are
@@ -17,7 +17,7 @@ export const JAVA_SCRIPTS = ['fairplay_perception_smoke', 'fairplay_scenarios', 
 export const BEDROCK_SCRIPTS = ['bedrock_smoke', 'bedrock_perception', 'narrow_view_scenarios', 'look_first_scenarios',
     'bedrock_memory', 'bedrock_memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'bedrock_hazards', 'travel_scenarios',
     'explore_scenarios', 'turning_scenarios', 'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting',
-    'bedrock_farming', 'bedrock_neighbor', 'danger_scenarios', 'bedrock_threats', 'bedrock_skills'];
+    'bedrock_farming', 'bedrock_neighbor', 'danger_scenarios', 'bedrock_threats', 'bedrock_skills', 'crafting_scenarios'];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
 
@@ -33,7 +33,7 @@ export const TYPICAL_MINUTES = {
     memory_scenarios: 2, navigator_scenarios: 3.2, legs_scenarios: 5.5, hazard_scenarios: 1.6, travel_scenarios: 1,
     explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 1.3, storage_scenarios: 1.5,
     stow_scenarios: 1.5, storage_agent_scenarios: 0.8, smelting_scenarios: 13, farming_scenarios: 7, danger_scenarios: 1.5,
-    mob_scenarios: 6.3, threat_scenarios: 6, villager_scenarios: 0.4, agent_scenarios: 1.9, narration_scenarios: 0.8,
+    mob_scenarios: 6.3, threat_scenarios: 6, villager_scenarios: 0.4, agent_scenarios: 1.9, narration_scenarios: 0.8, crafting_scenarios: 2.5,
     bedrock_smoke: 0.6, bedrock_perception: 0.7, bedrock_memory: 0.5, bedrock_memory_scenarios: 2.2, bedrock_fair_play: 1.4,
     bedrock_storage: 1.5, bedrock_stow: 3.1, bedrock_smelting: 9, bedrock_farming: 7.5, bedrock_neighbor: 1.7,
     bedrock_threats: 7, bedrock_hazards: 2.2, bedrock_skills: 8.3,
