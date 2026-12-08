@@ -80,6 +80,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   it. The failed walk escaped the skill as a bare "No path to the goal!" error.
 - `goToBed` passes over a bed someone is already in and goes to the nearest free one, on either edition. It
   took the nearest bed of all, and the foot of a taken bed looks free, since the game marks only the head.
+- `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` report a walk that didn't get there as a failure.
+  `goToPlayer` said "You have reached" whatever the walk did, and the other two counted any walk as a success.
+  `craftRecipe` and `smeltItem` stop when they can't get to their crafting table or furnace, instead of trying
+  to use it from where they stand.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
