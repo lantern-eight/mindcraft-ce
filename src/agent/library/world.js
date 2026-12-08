@@ -230,7 +230,12 @@ export function getPlayerEntity(bot, username) {
      * @example
      * let player = world.getPlayerEntity(bot, 'Steve');
      **/
-    return worldQueries().entities(bot).find(entity => entity.type === 'player' && entity.username === username) ?? null;
+    // Names are unique on a server whatever their case, and a model often writes one in another case than the
+    // game's. The name as written is looked for first, and then the same name in any case.
+    const players = worldQueries().entities(bot).filter(entity => entity.type === 'player');
+    const lower = String(username).toLowerCase();
+    return players.find(entity => entity.username === username)
+        ?? players.find(entity => entity.username?.toLowerCase() === lower) ?? null;
 }
 
 

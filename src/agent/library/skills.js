@@ -1677,13 +1677,15 @@ export async function followPlayer(bot, username, distance=4) {
      **/
     // The player's entity is known only while they are in view. A player who is online but out of view may
     // be on their way, so the bot waits a while for them; one who isn't online can't be followed at all.
+    // Online is judged by the name in any case, as the player is found.
+    const online = Object.keys(bot.players ?? {}).some(name => name.toLowerCase() === String(username).toLowerCase());
     let player = world.getPlayerEntity(bot, username);
-    for (let waited = 0; !player && bot.players?.[username] && waited < FOLLOW_WAIT_MS && !bot.interrupt_code; waited += 500) {
+    for (let waited = 0; !player && online && waited < FOLLOW_WAIT_MS && !bot.interrupt_code; waited += 500) {
         await new Promise(resolve => setTimeout(resolve, 500));
         player = world.getPlayerEntity(bot, username);
     }
     if (!player) {
-        if (bot.players?.[username])
+        if (online)
             log(bot, `${username} is too far away to see. Ask them to come closer, or go to their coordinates.`);
         else
             log(bot, `${username} is not online.`);

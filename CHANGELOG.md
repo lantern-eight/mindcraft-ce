@@ -87,6 +87,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - `!followPlayer` says why it can't follow: the player isn't online, or is too far away to see after the bot
   waits up to 15 seconds for them to come into view. It failed without a word, and the bot started it again
   about every second while idle. A resumable action that fails is no longer resumed.
+- A player named in another case than the game's, such as "steve" for "Steve", is found. Names are unique on a
+  server whatever their case; the name as written still comes first.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
