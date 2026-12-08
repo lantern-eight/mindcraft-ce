@@ -311,14 +311,15 @@ const walk = [
     { name: 'attackNearest: kill an animal', async run() {
         await give('iron_sword', 1);
         await cmd(`summon pig ${xyz(at(4, 0, 3))}`, 1500);
-        // Counted, not "no pig in sight": an animal that wandered in by itself is not this scene's.
+        // Counted, not "no pig in sight": an animal that wandered in by itself is not this scene's, and it may
+        // wander out of view again meanwhile. So there is at least one pig fewer, not exactly one.
         const pigs = () => Object.values(bot.entities).filter(entity => entity.name === 'pig');
         const before = pigs().length;
         assert.ok(before > 0, 'the pig did not appear');
         const ok = await withinTime(skills.attackNearest(bot, 'pig', true), 60000, 'attackNearest');
         assert.ok(ok, said());
         await delay(1000);
-        assert.equal(pigs().length, before - 1, `there were ${before} pigs and there are ${pigs().length}; ${said()}`);
+        assert.ok(pigs().length <= before - 1, `there were ${before} pigs and there are ${pigs().length}; ${said()}`);
     } },
     { name: 'goToPosition and goToNearestBlock', async run() {
         await setblock(6, 0, 5, 'chest');

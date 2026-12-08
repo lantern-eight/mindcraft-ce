@@ -5,8 +5,9 @@
 //   1. Mode lock: cheat mode can't be switched on by the model (!setMode), a player in chat, a profile,
 //      or generated code. The server would refuse a non-operator's /tp anyway; the lock keeps the commands
 //      from being sent at all.
-//   2. Chat guard: slash commands other than a short allowlist (whispers) are dropped before they reach
-//      the server. This also catches CE's login-time /skin command and any cheat branch a port forgets.
+//   2. Chat guard (chat_guard.js): a message that would run a slash command other than a short allowlist
+//      (whispers), in any of the pieces mineflayer sends it in, is dropped before it reaches the server.
+//      This also catches CE's login-time /skin command and any cheat branch a port forgets.
 //   3. Permission watch: if the server makes the bot an operator or puts it outside survival, strict fair
 //      play stops acting and says why, instead of quietly playing with powers a survival player lacks.
 //   4. On spawn (and on every respawn, since the dimension may change): the perception service, and the
@@ -26,6 +27,7 @@
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import settings from '../settings.js';
 import { resolvePolicy } from './policy.js';
+import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
 import { editionOf } from '../edition/index.js';
 import { fairQueries, registerFairPlay } from './fair_queries.js';
@@ -76,29 +78,6 @@ export function lockModes(modes, policy, warn = console.warn) {
         warn('[fair play] The profile turned cheat mode on; fair play turned it back off.');
         setOn('cheat', false);
     }
-}
-
-/** Decides whether a chat message may be sent: plain chat always, slash commands only from the allowlist. */
-export function makeChatGuard(policy) {
-    const allowed = new Set(policy.slash_allowlist.map(c => c.toLowerCase()));
-    return message => {
-        const text = String(message);
-        // mineflayer sends a message as a command only when its very first character is '/'.
-        if (policy.slash_commands === true || !text.startsWith('/')) return { allowed: true };
-        const command = text.slice(1).split(/\s+/)[0].toLowerCase().replace(/^minecraft:/, '');
-        if (allowed.has(command)) return { allowed: true };
-        return { allowed: false, reason: `Slash commands are off in fair play (/${command} was not sent).` };
-    };
-}
-
-/** Wraps the real bot.chat with the chat guard. Blocked messages are dropped with a warning. */
-export function guardChat(bot, chatGuard, warn = console.warn) {
-    const chat = bot.chat;
-    bot.chat = function (message, ...rest) {
-        const verdict = chatGuard(message);
-        if (!verdict.allowed) { warn(`[fair play] ${verdict.reason}`); return; }
-        return chat.call(this, message, ...rest);
-    };
 }
 
 /**

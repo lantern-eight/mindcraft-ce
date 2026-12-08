@@ -88,7 +88,7 @@ the bot plans to get somewhere.
 | Rule | What happens |
 |---|---|
 | **Reach** | Clicking, digging, placing against or hitting something needs it within a survival player's reach of the bot's eye (on Java 4.5 blocks for a block and 3 for a mob, on Bedrock 5 and 3) **and in view right now**. To place a block, the side being clicked must be in view. Under a narrowed field of view the bot turns to face a block within reach before clicking, digging or placing against it, as a player does; one behind a wall is still refused. It doesn't turn to hit a mob: what swings at one looks at it first |
-| **No slash commands** | A chat message starting with `/` is dropped before it reaches the server, except whispers (`/tell`, `/msg`, `/w`) |
+| **No slash commands** | A chat message that would run a slash command is dropped before it reaches the server, except whispers (`/tell`, `/msg`, `/w`). mineflayer sends a long or many-line message in pieces, and a piece starting with `/` runs as a command (on Java before 1.19, also one starting with spaces and then `/`), so every piece is checked. A line of the message that is a command stops the whole message. A `/` that a cut puts at the start of a piece is where the length happens to put it, so it is swapped for a slash that looks the same (`∕`) and the message is sent. Formatting codes (`§`) and control characters, which a player can't type and a server kicks for, are taken out of what the bot says |
 | **No cheat mode** | Mindcraft's `cheat` mode stays off whoever asks: the model, a player typing `!setMode("cheat", true)`, a profile, or generated code |
 | **Never an operator** | If the server makes the bot an operator, or puts it outside survival, it stops acting and says why until that is undone |
 | **Model-written code** | Runs in a compartment that is handed a stand-in for the bot: reads are copies, searches answer from what the bot perceives, actions go through the same reach rule, and the protocol client, raw world and events simply aren't there. `allow_insecure_coding` is still off by default |
@@ -244,6 +244,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `fair_queries.js` | The provider plugged into `world.js`, where the through-walls switches are applied |
 | `reach_guard.js` | Reach and line of sight for clicking, digging, placing and hitting |
 | `dig_aim.js` | Where the crosshair goes to dig a block: the nearest part of it in view, as a player aims |
+| `chat_guard.js` | What the bot may send in chat: no slash commands in any piece of a message, and nothing a player can't type |
 | `fair_bot.js`, `code_runner.js` | The stand-in bot and the compartment for model-written code |
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |
 | `install.js` | Switches all of the above on for one agent |

@@ -17,6 +17,8 @@
 // `skills.attackEntity(bot, mob)`) it is turned back into the live object, after checking the bot
 // still perceives it. Code never gets a live object, and can't make up a target it never saw.
 
+import { chatPieceLength } from './chat_guard.js';
+
 const CONTROLS = new Set(['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']);
 const PLAYER_NAME = /^[A-Za-z0-9_]{1,16}$/; // Minecraft's own username rule
 
@@ -27,7 +29,7 @@ const PLAYER_NAME = /^[A-Za-z0-9_]{1,16}$/; // Minecraft's own username rule
  * @param {object} deps.perception - { blockAt(pos), findBlocks(opts), entities() }: known blocks and
  *   perceived entities only (see docs: fair-play design 3.4)
  * @param {function} [deps.guard] - (action, liveTarget, extra) => void; throws to refuse
- * @param {function} [deps.chatGuard] - (message) => {allowed, reason}
+ * @param {function} [deps.chatGuard] - (message, pieceLength) => {allowed, reason, message}: see chat_guard.js
  */
 export function createFairBot(realBot, { Vec3, perception, guard = () => {}, chatGuard = () => ({ allowed: true }) }) {
     const harden = globalThis.harden;
@@ -307,9 +309,9 @@ export function createFairBot(realBot, { Vec3, perception, guard = () => {}, cha
         // ---- Chat ----
         chat: (message) => {
             const text = String(message);
-            const verdict = chatGuard(text);
+            const verdict = chatGuard(text, chatPieceLength(realBot));
             if (!verdict?.allowed) throw new Error(verdict?.reason || 'That message is not allowed.');
-            realBot.chat(text);
+            realBot.chat(verdict.message ?? text);
         },
         whisper: (username, message) => {
             // mineflayer builds "/tell <name> <message>", so a name with spaces could smuggle in a different command.
