@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- A reply longer than one chat message no longer runs a slash command partway through. mineflayer sends long
+  chat in pieces, and a piece that happened to start with `/` went to the server as a command.
+
 ## [1.43.2-bedrock.1.45.2] - 2026-12-07
 
 What the bot has seen and heard, and the planning of routes over it, are modules of their own, so world memory,
