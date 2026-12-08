@@ -946,7 +946,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // rim of a shaft at its own level, onto air it had never looked at, and fall sixty blocks. Once a step is
     // this near, check() (below) finds it gone and has the route planned again, by ground the bot has seen;
     // the walking gaze has usually seen the ground straight ahead by then. A step that digs its way or places
-    // its own ground is left alone: the bot looks at what it digs, and it stands on what it places.
+    // its own ground is left alone: the bot looks at what it digs, and it stands on what it places. So, for now,
+    // is a level step onto ground the bot can't see from where it stands, whichever way it turns (outOfSight):
+    // it is weighed again once the bot can see it.
     //
     // And a long drop is kept only into still water seen to be deep. The library lets a route drop any height
     // into water, and from the rim of a shaft the bot could see a trickle on its floor and a stream falling down
@@ -959,6 +961,45 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // the top of an overhang hides the drop under it: a bot walked off a ledge onto rock it had only guessed
     // at and fell thirty blocks.
     const lookedAt = block => !block.unseen && !block.inferred;
+
+    // Can the bot's eye not see the top of a cell from where it is, whichever way it turns? So the cell of the
+    // ground a step lands on, round the bend of a corridor, behind the corner of the wall. A player there walks up
+    // to the corner and looks round it; a cell they could see by turning their head, they look at first. Only what
+    // the bot knows stands in the way: a block it has looked at that it can't see through. A cell it hasn't looked
+    // at may be open, so a line through one is a line it might see along, and the top counts as in sight. The top
+    // is aimed at where perception aims at a face, its middle and near each corner, and is out of sight only when
+    // every one of those lines is cut.
+    const TOP_AIMS = [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]];
+    const SIGHT_STRIDE = 0.05; // how far apart along a line of sight the cells it passes are taken (blocks)
+    const hidesWhatIsBehind = block => lookedAt(block) && block.boundingBox === 'block' && bot.registry.blocks[block.type]?.transparent !== true;
+    function outOfSight(eye, x, y, z) {
+        return TOP_AIMS.every(([u, v]) => !lineOfSight(eye, x + u, y + 1.001, z + v));
+    }
+    // Is there nothing the bot knows of to hide the point from the eye? The cells along the line are taken at short
+    // strides; a stride that clips the corner of a cell can pass it by, which only counts more as in sight.
+    function lineOfSight(eye, px, py, pz) {
+        const dx = px - eye.x, dy = py - eye.y, dz = pz - eye.z;
+        const strides = Math.ceil(Math.hypot(dx, dy, dz) / SIGHT_STRIDE);
+        let cx = Math.floor(eye.x), cy = Math.floor(eye.y), cz = Math.floor(eye.z);
+        for (let i = 1; i <= strides; i++) {
+            const x = Math.floor(eye.x + dx * i / strides), y = Math.floor(eye.y + dy * i / strides), z = Math.floor(eye.z + dz * i / strides);
+            if (x === cx && y === cy && z === cz) continue;
+            cx = x; cy = y; cz = z;
+            if (hidesWhatIsBehind(believed(x, y, z))) return false;
+        }
+        return true;
+    }
+    const eyeOf = p => ({ x: p.x, y: p.y + (bot.entity?.eyeHeight ?? 1.62), z: p.z });
+
+    // The ground of near steps refused for not being looked at while the bot could see it from where it stands: a
+    // walk that finds no way at all looks at that ground and plans again (gotoLooking).
+    let refusedGround = { at: '', cells: new Map() };
+    const spotOf = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
+    function noteRefused(here, x, y, z) {
+        const at = spotOf(here);
+        if (refusedGround.at !== at) refusedGround = { at, cells: new Map() };
+        if (refusedGround.cells.size < 64) refusedGround.cells.set(`${x},${y},${z}`, { x, y, z });
+    }
 
     // Is there seen ground (or water that isn't falling) close under a cell: within the pathfinder's own drop
     // height, below the cell at `y`? Falling water is looked through, as it lands somewhere further down.
@@ -1129,7 +1170,18 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (!leap && move.y === node.y - 1 && move.toBreak?.some(b => b.x === move.x && b.y === move.y && b.z === move.z)
                 && notBelowGoal(move) && (deepRock() || deepGoal())) return true;
             const ground = movements.getBlock(move, 0, -1, 0);
-            return lookedAt(ground) || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid);
+            if (lookedAt(ground) || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid)) return true;
+            // A level step (or one up) next to the bot, onto ground it can't see from where it stands, is taken as a
+            // step further on is: round the bend of a corridor, the floor is behind the corner of the wall until the
+            // bot is at the bend. The route walks up to where the ground comes into sight, and from there the step is
+            // weighed again, by the look at the way ahead and before it is taken (checkStepUnderWay), and needs the
+            // ground looked at. Ground the bot could see from here and hasn't looked at is refused, and noted for a
+            // look should no other way be left. A step down is a drop, and its landing is always looked at first.
+            if (near && !leap && move.y >= node.y) {
+                if (outOfSight(eyeOf(here), move.x, move.y - 1, move.z)) return true;
+                noteRefused(here, move.x, move.y - 1, move.z);
+            }
+            return false;
         });
     }
 
@@ -1937,9 +1989,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // way is looked at, too, on the first tick its digs are over. The pathfinder's own tick has run by then (it
     // was installed first), so this comes before the walk's next tick takes the bot into the dug cell.
     let digStep = null;             // the step under way while it still had blocks to dig
+    let stepWeighed = null;         // the step under way last weighed by checkStepUnderWay
     const onTick = () => {
         const step = route?.[0];
         if (!step) { digStep = null; return; }
+        if (step !== stepWeighed && bot.entity?.onGround !== false) {
+            stepWeighed = step;
+            try { if (checkStepUnderWay(step)) return; } catch (error) { console.warn('[fair legs] Could not weigh the step under way:', error.message); }
+        }
         if (step.toBreak?.length) { digStep = step; return; }
         if (step !== digStep || bot.pathfinder?.isMining?.()) return;
         digStep = null;
@@ -2389,6 +2446,29 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return !at.liquid && !under.physical && !under.liquid && !at.climbable && !under.climbable;
     }
 
+    // The step under way, as the walk begins it, when it is a level step (or one up) onto ground the bot hasn't
+    // looked at and can see from where it stands: the route is planned again before the bot takes it. A route takes
+    // a step next to the bot on trust while its ground is out of sight (round the bend of a corridor, say), and the
+    // look at the way ahead, a few times a second, mostly finds it in sight before the bot gets there. This makes
+    // sure of it: a player at the corner looks round it before they step round. Weighed on the tick the step
+    // begins, after the pathfinder's own tick and before its next one moves the bot, so the bot stands where the
+    // ground is in sight while the route is planned, and the plan refuses the step until the ground is looked at.
+    function checkStepUnderWay(step) {
+        const here = bot.entity?.position, movements = bot.pathfinder?.movements;
+        if (!here || !movements || !step?.hash || step.toBreak?.length || step.toPlace?.length) return false;
+        const cell = cellOf(step), from = { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) };
+        if (cell.y < from.y || Math.max(Math.abs(cell.x - from.x), Math.abs(cell.z - from.z)) !== 1) return false;
+        if (here.y + (bot.entity.eyeHeight ?? 1.62) < cell.y + EYES_OVER) return false;
+        const unlooked = looking(() => {
+            if (movements.getBlock(cell, 0, 0, 0).liquid) return false;
+            if (lookedAt(movements.getBlock(cell, 0, -1, 0))) return false;
+            return !outOfSight(eyeOf(here), cell.x, cell.y - 1, cell.z);
+        });
+        if (!unlooked) return false;
+        noteRefused(here, cell.x, cell.y - 1, cell.z);
+        return replan(clock(), 'unlookedStep');
+    }
+
     // The step under way, when it ends on snow the bot now sees lying too deep to step onto and the route doesn't
     // dig it (digDeepSnow): snow on a step above the bot's eye shows how deep it lies only from close by.
     function snowedUnder(movements, step, here) {
@@ -2415,6 +2495,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // sends it: a walk to an item to pick up plans over the same ground as a walk to a place.
     // A skill that plans before it walks has looked for its goal already (lookedFor), and that look serves the
     // walk to it.
+    // A walk that finds no way at all, when steps next to the bot were refused for ground it could see from where it
+    // stands and hasn't looked at, looks at that ground and plans again (lookAtRefused), as a player at the corner
+    // of a corridor looks round it.
     const goto = pathfinder?.goto;
     const gotoLooking = goto && async function (goal, ...rest) {
         const looked = lookedFor === goal;
@@ -2423,8 +2506,41 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             try { await lookAhead(goal); } catch (error) { console.warn('[fair legs] Could not look ahead:', error.message); }
             lookedFor = null;
         }
-        return goto.call(this, goal, ...rest);
+        for (;;) {
+            try {
+                return await goto.call(this, goal, ...rest);
+            } catch (error) {
+                let lookedAgain = false;
+                if (error?.name === 'NoPath') {
+                    try { lookedAgain = await lookAtRefused(); } catch (lookError) { console.warn('[fair legs] Could not look at the ground:', lookError.message); }
+                }
+                // Not for a walk called off while it looked.
+                if (!lookedAgain || bot.interrupt_code) throw error;
+            }
+        }
     };
+
+    // Looks at the ground of a step refused next to the bot (noteRefused) that it can see from where it stands and
+    // still hasn't looked at, the nearest first, each once from where it stands. True when it looked.
+    let groundLooked = { at: '', cells: new Set() };
+    async function lookAtRefused() {
+        const p = bot.entity?.position;
+        if (!p || typeof bot.look !== 'function') return false;
+        const at = spotOf(p);
+        if (refusedGround.at !== at) return false;
+        if (groundLooked.at !== at) groundLooked = { at, cells: new Set() };
+        const eye = eyeOf(p);
+        const cell = looking(() => [...refusedGround.cells.entries()]
+            .filter(([key, c]) => !groundLooked.cells.has(key) && !lookedAt(believed(c.x, c.y, c.z)) && !outOfSight(eye, c.x, c.y, c.z))
+            .sort(([, a], [, b]) => Math.hypot(a.x + 0.5 - p.x, a.z + 0.5 - p.z) - Math.hypot(b.x + 0.5 - p.x, b.z + 0.5 - p.z))[0]);
+        if (!cell) return false;
+        const [key, { x, y, z }] = cell;
+        groundLooked.cells.add(key);
+        const dx = x + 0.5 - eye.x, dz = z + 0.5 - eye.z;
+        await bot.look(Math.atan2(-dx, -dz), Math.atan2(y + 1 - eye.y, Math.hypot(dx, dz)));
+        noteNews(); // what it sees now is news
+        return true;
+    }
     if (gotoLooking) pathfinder.goto = gotoLooking;
 
     let timer = null;
@@ -2476,7 +2592,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         },
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
-        /** How many plans were asked for, by why: { ranOut, landingGone, stepGone, stepDearer, deadEnd, dugOpen, breach, plugged }. */
+        /** How many plans were asked for, by why: { ranOut, landingGone, stepGone, stepDearer, unlookedStep, deadEnd, dugOpen, breach, plugged }. */
         get replanWhy() { return { ...replanWhy, last: lastReplan }; },
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */
         stop() {

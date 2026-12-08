@@ -2407,6 +2407,118 @@ test('a bot that has not seen the ground at its feet looks down toward the goal 
     assert.equal(bot.entity.pitch, 0);
 });
 
+// A corridor a block wide, open to the sky, cut into cobblestone three blocks high: it runs south from z -4 to the
+// bend at 6,1,0 and turns east there, on to x 12. The bot stands in the south arm two blocks short of the bend,
+// facing east into the wall, through a player's screen: the floor round the bend it has never looked at.
+const BEND = w => {
+    w.fill('cobblestone', [2, 1, -6], [12, 3, 4]);
+    w.fill('air', [6, 1, -4], [6, 3, 0]);
+    w.fill('air', [6, 1, 0], [12, 3, 0]);
+};
+/** Resolves once `done()` is true, checked every few ms, or after `ms` whatever it says. */
+const waitUntil = async (done, ms = 3000) => {
+    const until = Date.now() + ms;
+    while (!done() && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 5));
+};
+const shortOfTheBend = () => setup(BEND, { position: [6.5, 1, -1.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+
+test('next to the bot, a step onto ground it can\'t see from where it stands is taken on trust; one onto ground it could see needs a look', () => {
+    const { bot, legs, lookAround } = shortOfTheBend();
+    lookAround();
+    const lookedAt = (x, y, z) => { const block = legs.believed(x, y, z); return !block.unseen && !block.inferred; };
+    assert.ok(!lookedAt(7, 0, 0) && !lookedAt(8, 0, 0), 'the floor round the bend has not been looked at');
+    assert.ok(lookedAt(7, 2, -1), 'the corner of the wall has, at the height of its eyes');
+    const movements = new pf.Movements(bot);
+    // The floor of the second cell round the bend is behind the corner of the wall from where the bot stands: the
+    // step onto it is planned as one further on is, and weighed again when the bot gets to where it can see it.
+    assert.ok(movesFrom(movements, 7, 1, 0)['8,1,0'], 'the step onto ground behind the corner is kept');
+    // The floor of the first cell round the bend is in sight past the corner from here, though the bot hasn't looked
+    // at it: no step onto it until it has.
+    assert.equal(movesFrom(movements, 6, 1, 0)['7,1,0'], undefined, 'the step onto ground it could look at is refused');
+    // Once it has looked, the step is there.
+    bot.entity.yaw = Math.atan2(-(7.5 - 6.5), -(0.5 + 1.5));
+    bot.entity.pitch = -0.6;
+    lookAround();
+    assert.ok(lookedAt(7, 0, 0), 'a look round the corner shows the floor');
+    assert.ok(movesFrom(new pf.Movements(bot), 6, 1, 0)['7,1,0'], 'and the step onto it is planned');
+    legs.stop();
+});
+
+test('a level step whose ground the bot could see and hasn\'t looked at is planned again as it begins', () => {
+    const { bot, legs, lookAround, standAt } = shortOfTheBend();
+    lookAround();
+    // Fair legs' own listener on the game's tick, the last one put on: the pathfinder's walking is not run here.
+    const tick = bot.listeners('physicsTick').at(-1);
+    let replans = 0;
+    const setMovements = bot.pathfinder.setMovements;
+    bot.pathfinder.setMovements = movements => { replans++; return setMovements(movements); };
+    bot.pathfinder.setGoal(near(12, 1, 0, 0));
+    replans = 0;
+    // At the bend, still facing east into the wall: the step under way is round the bend, onto floor in sight from
+    // the bend that the bot hasn't looked at. The look at the way ahead never ran in time to see it.
+    standAt(6.5, 1, 0.5);
+    bot.entity.yaw = 0;
+    lookAround();
+    const step = (x, y, z, cost) => ({ hash: `${x},${y},${z}`, x, y, z, cost, toBreak: [], toPlace: [] });
+    bot.emit('path_update', { status: 'success', path: [step(7, 1, 0, 1), step(8, 1, 0, 2)] });
+    tick();
+    assert.equal(replans, 1, 'planned again before the bot steps round the corner');
+    assert.equal(legs.replanWhy.unlookedStep, 1);
+    // Looked at, the step is taken as it is.
+    bot.entity.yaw = -Math.PI / 2;
+    bot.entity.pitch = -0.6;
+    lookAround();
+    bot.emit('path_update', { status: 'success', path: [step(7, 1, 0, 1), step(8, 1, 0, 2)] });
+    tick();
+    assert.equal(replans, 1, 'ground it has looked at: the step stands');
+    legs.stop();
+});
+
+test('a walk left with no way but onto ground it could see and hasn\'t looked at looks at that ground, and goes on', async () => {
+    const { bot, legs, lookAround, standAt } = shortOfTheBend();
+    lookAround();
+    // Looks are taken in as the recorder does in the game, a few times a second.
+    const look = bot.look;
+    bot.look = async (...args) => { await look(...args); lookAround(); };
+    const goal = near(12, 1, 0, 0);
+    // The walk has set out (the look before it is made), and the bot has walked to the bend, its eyes on the way it
+    // came along. The floor further round the bend, behind the corner from where it set out, it hasn't looked at.
+    assert.equal(await legs.lookAhead(goal), true);
+    standAt(6.5, 1, 0.5);
+    bot.entity.yaw = Math.PI;
+    bot.entity.pitch = 0;
+    lookAround();
+    const lookedAt = (x, y, z) => { const block = legs.believed(x, y, z); return !block.unseen && !block.inferred; };
+    assert.ok(!lookedAt(8, 0, 0), 'the floor two cells round the bend has not been looked at');
+    let goals = 0;
+    bot.on('goal_updated', to => { if (to === goal) goals++; });
+    let ended = null;
+    const walk = bot.pathfinder.goto(goal).then(() => { ended = 'reached'; }, error => { ended = error.name; });
+    try {
+        assert.equal(goals, 1);
+        // The route is planned from the bend: the step round onto that floor is refused. Here the search finds no
+        // other way (the pathfinder's walking is not run in these tests, so its answer is given).
+        assert.equal(movesFrom(bot.pathfinder.movements, 7, 1, 0)['8,1,0'], undefined, 'the step onto it is refused');
+        const looks = bot.looks;
+        bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
+        await waitUntil(() => goals === 2 || ended);
+        assert.equal(ended, null, 'the walk goes on');
+        assert.equal(goals, 2, 'it is planned again');
+        assert.equal(bot.looks, looks + 1, 'after a look');
+        assert.ok(lookedAt(8, 0, 0), 'at the floor round the bend');
+        assert.ok(movesFrom(new pf.Movements(bot), 7, 1, 0)['8,1,0'], 'and the step onto it is planned');
+        // With nothing left it could look at, no way is no way.
+        bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
+        await waitUntil(() => ended);
+        assert.equal(ended, 'NoPath', 'the walk ends');
+    } finally {
+        bot.pathfinder.setGoal(null);
+        await Promise.race([walk, new Promise(resolve => setTimeout(resolve, 200))]);
+        legs.stop();
+    }
+});
+
+
 test('a walk the pathfinder is sent on directly begins with the same look at the ground ahead', async () => {
     // A skill that walks by the pathfinder's own goto, as picking up an item does, not through travel.
     const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });

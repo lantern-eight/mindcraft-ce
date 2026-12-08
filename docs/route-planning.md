@@ -75,7 +75,17 @@ assume I can walk there, and look when I get to it."
   the rim of a shaft at its own level, onto air it had never looked at. A step that digs its way or places
   its own ground, and swimming, are left alone. So is a step whose ground is still over the bot's eyes: up a
   ladder, under the lip of the ledge it leads to, the top of that ground is hidden by its own edge, and the
-  bot sees it as it comes up over it. A step off a rim refused this way has the bot look over it, and
+  bot sees it as it comes up over it. So, until it comes into sight, is a level step (or one up) onto ground the
+  bot can't see from where it stands, whichever way it turns: round the bend of a corridor the floor is hidden
+  by the corner of the wall until the bot is at the bend, and with that step refused, a bot two blocks short of
+  a bend it had never looked round had no way on. A player walks up to the corner and looks round it. Only a
+  block the bot has looked at, and can't see through, hides the ground; a line through a cell it hasn't looked
+  at is one it might see along. The route walks the bot up to where the ground comes into sight, and from there
+  the step needs the ground looked at like any other: the look at the way ahead finds it, and the step is weighed
+  once more as it begins, before the bot moves, and planned again with the bot standing where it can see it. A
+  walk that then finds no way at all, with steps beside the bot refused for ground it could see from where it
+  stands and hasn't looked at, looks at that ground, the nearest first and each once from where it stands, and
+  plans again. A step off a rim refused this way has the bot look over it, and
   when the foot of the drop stays out of sight past the rim, that stretch of rim is a drop with an unseen foot
   for a minute: no step into it under the rim, down off the rim or along under it, lands on ground the bot
   hasn't seen, near or far, and the route goes down some other way. A way down a few steps ahead onto ground
@@ -359,4 +369,4 @@ plan from. They import nothing from fair play.
 
 Tests are `tests/legs_*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a
-trench not seen from the start, water, ice, and a long trip.
+trench not seen from the start, water, ice, a long trip, and the bend of a corridor never looked round.

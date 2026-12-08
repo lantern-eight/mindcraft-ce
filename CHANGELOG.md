@@ -99,6 +99,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   goes back to how it stood. The click opened the chest or the door and placed nothing. With a side of a
   plain block in view too, the bot builds off that instead. Both editions' names are read. A torch is never
   hung under a ceiling, where it can't go.
+- A bot in a narrow corridor walks up to a bend it hasn't looked round, and looks round it, instead of stopping
+  short of it with no path. A step beside the bot onto ground it can't see from where it stands, behind the
+  corner of a wall, is taken on trust until the ground comes into sight; ground it could see and hasn't looked at
+  it looks at when there is no other way, and it never steps onto such ground without looking first.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
