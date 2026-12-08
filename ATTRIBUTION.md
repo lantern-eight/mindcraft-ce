@@ -38,6 +38,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | Fork | What was taken | License |
 |---|---|---|
 | [phwoger/mindcraft-ce](https://github.com/phwoger/mindcraft-ce) | The declared result in the hunting loop of `src/agent/npc/item_goal.js` (its commit `f18b8f6`). In `src/agent/library/skills.js`, `craftRecipe`'s checks that its crafting table found a spot and was placed (`4724168`). Leaving worn armor out of `getInventoryCounts` in `src/agent/library/world.js` (`32a8e91`). The retry in `src/models/novita.js` calling its own method (`f18b8f6`). Listing an agent on the MindServer only after the server check, in `src/mindcraft/mindcraft.js` (`f18b8f6`). `attackNearest` refusing an empty mob type, in `src/agent/library/skills.js` (`6533ada`), and `attackEntity` naming a player it killed (`e16fc01`). The removal of a dead method and unused imports from `src/models/vllm.js` (`f18b8f6`) | MIT |
+| [fdsf53451001/mindcraft](https://github.com/fdsf53451001/mindcraft) | `goToBed` getting out of bed when it is stopped, in `src/agent/library/skills.js` (its commit `41d6fbd`) | MIT |
 | [Kizuno18/mindcraft-upstream](https://github.com/Kizuno18/mindcraft-upstream) | In `src/agent/library/skills.js`, `smeltItem`'s checks that its furnace found a spot, was placed and was found again, with their test `tests/smelt_furnace_placement.test.js` (its commit `2aa4d74`, offered to Mindcraft-CE as its pull request 174). The stuck helper of the walks leaving an open door as it is (`00c7300`) | MIT |
 | [magic-sword/mindcraft](https://github.com/magic-sword/mindcraft) | Waiting for `craftRecipe`'s armor to go on, in `src/agent/library/skills.js` (its commit `c4f8e07`) | MIT |
 | [r77tchan/mindcraft](https://github.com/r77tchan/mindcraft) | Claude 4.6 and later on the text path of `src/models/claude.js` (its commits `b7aa235` and `c10134d`): closing a request that ends on an assistant turn with a user turn, room in `max_tokens` for thinking, saying so when a request is declined, and one more try after an empty reply. | MIT |
@@ -356,7 +357,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
   `tests/round_check.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
-  `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`
+  `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,

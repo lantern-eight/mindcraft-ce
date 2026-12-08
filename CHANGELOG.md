@@ -70,6 +70,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot that stands stuck while walking no longer shuts an open door, gate or trapdoor beside it, on either
   edition. The helper that opens doors in its way clicked whichever it found first, open or not, and could shut
   one on the bot.
+- A stop gets a sleeping bot out of bed at once. `goToBed` waited for morning whatever happened, which on a
+  server where not enough players sleep could be the whole night, and the next action started with the bot
+  still lying down.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
