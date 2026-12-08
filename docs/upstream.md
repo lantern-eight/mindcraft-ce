@@ -48,6 +48,7 @@ there is.
 | mineflayer | [PrismarineJS/mineflayer#4231](https://github.com/PrismarineJS/mineflayer/pull/4231) | `_syncWindow` waits for the answer to its own click, not an older copy of the window still on its way. This fork's chest sorting waits for the last copy itself |
 | mineflayer | [PrismarineJS/mineflayer#4232](https://github.com/PrismarineJS/mineflayer/pull/4232) | `moveSlotItem` checks the open window's cursor, not the inventory's. This fork's chest sorting makes its own clicks |
 | mineflayer | [PrismarineJS/mineflayer#4257](https://github.com/PrismarineJS/mineflayer/pull/4257) | A dig finishes when its block turns into water (ice over water, a waterlogged block), not only air, instead of being aborted after five seconds |
+| mineflayer | [PrismarineJS/mineflayer#4262](https://github.com/PrismarineJS/mineflayer/pull/4262) | A respawn drops the bot's effects; the server sends again only the ones the player keeps |
 | minecraft-data | [PrismarineJS/minecraft-data#1348](https://github.com/PrismarineJS/minecraft-data/pull/1348) | 26.3's entity attributes listed in the game's own order (stacked on #1345, the 26.3 data) |
 | minecraft-data | [PrismarineJS/minecraft-data#1349](https://github.com/PrismarineJS/minecraft-data/pull/1349) | Bedrock 1.21.60 biomes numbered by Bedrock's own ids |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#406](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/406) | `fullStop()` doesn't shift a Bedrock bot to the middle of its block |

@@ -23,7 +23,7 @@
         "groq-sdk": "1.3.0",
         "minecraft-assets": "1.17.0",
         "minecraft-data": "github:lantern-eight/node-minecraft-data#500546874f9ebc3ac1c1a324591c726f34a6ea5f",
-        "mineflayer": "github:lantern-eight/mineflayer#c205d3db59fcec26063f38b3a8e74061b15047f5",
+        "mineflayer": "github:lantern-eight/mineflayer#5195f6a272487d91c18e10ea4a5d17b204289dd4",
         "mineflayer-armor-manager": "2.0.1",
         "mineflayer-auto-eat": "5.0.3",
         "mineflayer-collectblock": "1.6.0",

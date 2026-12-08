@@ -11,6 +11,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot that dies with an effect on it, such as haste or speed, no longer digs and walks as if it still had
+  it after it respawns. Java Edition.
 - A decision answered by OpenAI with no list of answers counts as a failed decision, as it should, instead of
   an empty one that looked like it had worked. From Kizuno18's fork.
 - A bot shutting down after it lost its connection saves its conversation and exits, instead of stopping
