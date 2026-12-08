@@ -28,6 +28,12 @@ test('neutral mobs, golems, the allay and fish are not hostile', () => {
     }
 });
 
+test('a zombified piglin is not hostile on Bedrock, where it is a zombie_pigman', () => {
+    // On Bedrock the game data names it `zombie_pigman` and types it "hostile".
+    assert.equal(isHostile({ name: 'zombie_pigman', type: 'hostile' }), false);
+    assert.equal(isHostile({ name: 'enderman', type: 'hostile' }), false);
+});
+
 test('a mob with no name is not hostile', () => {
     assert.equal(isHostile(null), false);
     assert.equal(isHostile({ type: 'hostile' }), false);

@@ -42,6 +42,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - self_defense and cowardice no longer take endermen and zombified piglins for enemies, so the bot doesn't
   start a fight with a neutral mob, or a whole group of them. Copper golems, the allay, fish and tadpoles,
   which the game data on some versions files with the hostile mobs, are left alone too. From Kizuno18's fork.
+- On Bedrock too, self_defense and cowardice leave zombified piglins alone: Bedrock calls them `zombie_pigman`.
 - On the plain-text path (`use_function_calling` off), a reply to a player is no longer thrown away when
   another message comes in while it is being written. Replies to other bots and to the bot's own prompts
   still give way to the newer message. From Kizuno18's fork.

@@ -263,8 +263,9 @@ export function javaNameOf(name) {
 
 // Mobs the game data types as "mob" or "hostile" that never attack a player who leaves them alone: the
 // golems, the allay, fish and tadpoles, and the neutral mobs that fight back only when provoked.
+// Fork hook (docs/core-hooks.md): also by Bedrock's name for the zombified piglin, `zombie_pigman`.
 const NOT_HOSTILE = new Set(['iron_golem', 'snow_golem', 'copper_golem', 'allay',
-    'cod', 'salmon', 'pufferfish', 'tropical_fish', 'tadpole', 'enderman', 'zombified_piglin']);
+    'cod', 'salmon', 'pufferfish', 'tropical_fish', 'tadpole', 'enderman', 'zombified_piglin', 'zombie_pigman']);
 
 export function isHostile(mob) {
     if (!mob || !mob.name) return false;
