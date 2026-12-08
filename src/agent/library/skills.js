@@ -1894,9 +1894,17 @@ export async function goToBed(bot) {
      * @example
      * await skills.goToBed(bot);
      **/
-    // not includes('bed'), which also matches bedrock. Bedrock Edition has one block for every color of
-    // bed, named just "bed" (docs/core-hooks.md).
-    const beds = world.getNearestBlocksWhere(bot, block => block.name.endsWith('_bed') || block.name === 'bed', 32, 1);
+    // The game marks a bed taken on its head half only, so the foot of a taken bed looks free. The search
+    // finds the bed halves not marked taken, and the bot sleeps in the nearest head among them: a foot
+    // found without its head belongs to a bed someone is in.
+    const bedHalfNotTaken = block => {
+        // not includes('bed'), which also matches bedrock. Bedrock Edition has one block for every color of
+        // bed, named just "bed" (docs/core-hooks.md).
+        if (!(block.name.endsWith('_bed') || block.name === 'bed')) return false;
+        return (block.getProperties?.() ?? {}).occupied !== true;
+    };
+    const isFoot = block => (block.getProperties?.() ?? {}).part === 'foot';
+    const beds = world.getNearestBlocksWhere(bot, bedHalfNotTaken, 32, 32).filter(block => !isFoot(block));
     if (beds.length === 0) {
         log(bot, `Could not find a bed to sleep in.`);
         return false;

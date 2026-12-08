@@ -41,6 +41,7 @@ adapted here with its own test, and stays under the inherited code's MIT License
 | [fdsf53451001/mindcraft](https://github.com/fdsf53451001/mindcraft) | `goToBed` getting out of bed when it is stopped, in `src/agent/library/skills.js` (its commit `41d6fbd`) | MIT |
 | [Kizuno18/mindcraft-upstream](https://github.com/Kizuno18/mindcraft-upstream) | In `src/agent/library/skills.js`, `smeltItem`'s checks that its furnace found a spot, was placed and was found again, with their test `tests/smelt_furnace_placement.test.js` (its commit `2aa4d74`, offered to Mindcraft-CE as its pull request 174). The stuck helper of the walks leaving an open door as it is (`00c7300`) | MIT |
 | [magic-sword/mindcraft](https://github.com/magic-sword/mindcraft) | Waiting for `craftRecipe`'s armor to go on, in `src/agent/library/skills.js` (its commit `c4f8e07`) | MIT |
+| [russellpwirtz/mindcraft](https://github.com/russellpwirtz/mindcraft) | `goToBed` passing over a bed someone is in, in `src/agent/library/skills.js` (its commit `fbf9574`), here looked for by the bed's head | MIT |
 | [r77tchan/mindcraft](https://github.com/r77tchan/mindcraft) | Claude 4.6 and later on the text path of `src/models/claude.js` (its commits `b7aa235` and `c10134d`): closing a request that ends on an assistant turn with a user turn, room in `max_tokens` for thinking, saying so when a request is declined, and one more try after an empty reply. | MIT |
 | [Raven-July/mindcraft-ce-building](https://github.com/Raven-July/mindcraft-ce-building) | In `src/agent/connection_handler.js`, showing an Error's name and message and a reason's text in its own case, with the tests in `tests/disconnection_reason.test.js` (its commit `8d4e2c3`), and guarding `look` and `_placeBlockWithOptions` against a stopped action, in `src/agent/action_context.js` (`4c6490b`), both part of Mindcraft-CE's pull request #178 | MIT |
 | [soupscode/mindcraft](https://github.com/soupscode/mindcraft) | In `src/agent/connection_handler.js`, reading a kick reason's text through its NBT wrapping and its translation and extra pieces (its commit `633e988`), and knowing a throttled login (`edf4244`) | MIT |
@@ -358,7 +359,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
   `tests/round_check.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
-  `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`
+  `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
+  `tests/bed_occupied.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
