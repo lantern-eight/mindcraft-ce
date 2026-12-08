@@ -336,6 +336,19 @@ for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
     codeSources[edition] = { ref, folder };
 }
 
+// A machine's ssh server turns away new connections past its limit of ones still logging in (Windows' OpenSSH
+// begins at ten), and copying a round's code opens several at once to each checkout. A step turned away before it
+// got in is tried again after a moment. Only a login the server refused counts: those are the messages ssh gives
+// for one, before anything of the step has run. A connection that drops partway through a step is not tried again.
+const TURNED_AWAY = /kex_exchange_identification|banner exchange/;
+async function unlessTurnedAway(machine, step) {
+    for (let tries = 1; ; tries++) {
+        const result = await step();
+        if (machine.local || result.code === 0 || tries === 4 || !TURNED_AWAY.test(result.out)) return result;
+        await new Promise(resolve => setTimeout(resolve, 1000 * tries + Math.random() * 2000));
+    }
+}
+
 /**
  * Copies this checkout's code into a round's own folder in a machine's checkout of one edition, and the
  * edition's libraries into their own folder there, installing them if this is the first round to ask for them.
@@ -345,7 +358,7 @@ async function sync(machine, dir, edition) {
     const CODE = codeOf(edition);
     const LIBS = `server_data/fleet-libs/${set.name}`;
     // The folder, emptied of an earlier round of the same name; copies more than two days old go.
-    const prepare = await onMachine(machine, [
+    const prepare = await unlessTurnedAway(machine, () => onMachine(machine, [
         'set -e', `cd ${quote(dir)}`,
         'mkdir -p server_data/fleet-code',
         'find server_data/fleet-code -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} +',
@@ -355,16 +368,16 @@ async function sync(machine, dir, edition) {
         'find server_data/fleet-logs -type f -mtime +7 -delete',
         "find server_data -maxdepth 1 -type d -name 'land-run-*' -mmin +1440 -exec rm -rf {} +",
         `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)}`, `mkdir -p ${quote(LIBS)}`,
-    ].join('\n'));
+    ].join('\n')));
     if (prepare.code !== 0) return prepare;
     const target = machine.local ? `${dir}/${CODE}/` : `${machine.ssh}:${dir}/${CODE}/`;
     const extra = !machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : [];
-    const copy = (from, to, more = []) => new Promise(resolve => {
+    const copy = (from, to, more = []) => unlessTurnedAway(machine, () => new Promise(resolve => {
         const child = spawn('rsync', ['-a', ...extra, ...more, from, to]);
         let out = '';
         child.stderr.on('data', data => { out += data; });
         child.on('close', code => resolve({ code, out }));
-    });
+    }));
     // The code named for the edition keeps its own settings_spec.json; this checkout's comes from the machine's.
     const from = codeSources[edition] ? `${codeSources[edition].folder}/` : '';
     const copied = await Promise.all([
@@ -381,13 +394,13 @@ async function sync(machine, dir, edition) {
     // The checkout's own settings_spec.json (it differs between the branches), and links to its other folders.
     // Then the libraries: installed by the first round to ask for them, which holds a lock while it does; a
     // round that finds the lock waits for that install rather than starting its own.
-    return onMachine(machine, [
+    return unlessTurnedAway(machine, () => onMachine(machine, [
         'set -e', `cd ${quote(dir)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : []),
         ...(from ? [] : [`cp src/mindcraft/public/settings_spec.json ${quote(`${CODE}/src/mindcraft/public/`)}`]),
         'for entry in *; do',
         `  case "$entry" in src|tests|settings.js|main.js|node_modules${from ? '|profiles' : ''}) continue ;; esac`,
-        `  ln -s "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
+        `  ln -sfn "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
         'done',
         'set +e',
         `L=${quote(LIBS)}`,
@@ -409,7 +422,7 @@ async function sync(machine, dir, edition) {
         // Sets no round has used for a day go.
         'find server_data/fleet-libs -mindepth 2 -maxdepth 2 -name .used -mmin +1440 | while read -r used; do rm -rf "$(dirname "$used")"; done',
         `ln -sfn "$PWD/$L/node_modules" ${quote(`${CODE}/node_modules`)}`,
-    ].join('\n'));
+    ].join('\n')));
 }
 
 /**
@@ -449,9 +462,13 @@ const active = new Map();
 // Which machine is holding for which big job (job id to machine name): it takes nothing else until the job fits.
 const reservations = new Map();
 const activeOn = machine => { if (!active.has(machine.name)) active.set(machine.name, new Map()); return active.get(machine.name); };
-/** Everything running on a machine now: what it reports, and what this round has just handed it. */
-async function runsOn(machine) {
-    return new Map([...await busyPorts(machine), ...activeOn(machine)]);
+/**
+ * Everything running on a machine now: what it reports (`busy`, busyPorts' answer), and what this round has just
+ * handed it. A slot reads this and chooses its run in one step, with nothing awaited between, so slots asking at
+ * the same moment each see what the ones before them took.
+ */
+function runsOn(machine, busy) {
+    return new Map([...busy, ...activeOn(machine)]);
 }
 
 // A lock for each slot on this machine, so that two rounds started from here never start runs in the same
@@ -639,7 +656,7 @@ async function work(slot) {
         // Free: no other round from here holds it, nothing runs on its ports on its machine, and the machine is
         // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
         if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
-        const inUse = await runsOn(slot.machine);
+        const inUse = runsOn(slot.machine, await busyPorts(slot.machine));
         const capacity = capacityOf(slot.machine);
         const { index, reserve } = inUse.has(mapPort(slot)) ? { index: -1 }
             : chooseJob(queue, { edition: slot.edition, machine: slot.machine.name, capacity, inUse, sceneCap, reservations });

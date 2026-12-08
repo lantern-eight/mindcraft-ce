@@ -24,6 +24,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { watchCommands } from '../helpers/command_watch.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55922);
 const worldMemory = !process.argv.includes('--no-world-memory');
@@ -55,6 +56,7 @@ try {
     bot.on('error', error => console.error('Bot error:', error.message));
     await once(bot, 'spawn');
     const cmd = server.command;
+    const commandsSent = watchCommands(bot);
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {
@@ -103,7 +105,28 @@ try {
         bot.chat('/give @s diamond 64');
         await delay(1200);
         assert.equal(count('diamond'), 0);
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+        assert.deepEqual(commandsSent, [], 'no command was sent');
+    });
+
+    await step('V1: nor does one on a later line of a message, and one where a long message is cut is sent as chat', async () => {
+        bot.chat('on my way\n /give @s diamond 64');
+        bot.chat('a'.repeat(256) + '/give @s diamond 64');
+        await delay(1200);
+        assert.equal(count('diamond'), 0);
+        assert.deepEqual(commandsSent, [], 'no command was sent');
+        assert.doesNotMatch(server.log, /on my way/, 'the whole message was dropped');
+        assert.match(server.log, new RegExp(`<${NAME}> [^/ ]{1,3}give @s diamond 64`), 'the long one was said, its slash made plain');
+    });
+
+    await step('V1: what a player cannot type is taken out of the bot\'s chat, and the server keeps the bot', async () => {
+        let kicked = null;
+        const onKicked = reason => { kicked = reason; };
+        bot.once('kicked', onKicked);
+        bot.chat('§cred\x07 sky\tat night');
+        await waitFor(() => server.log.includes(`<${NAME}> red sky at night`) || kicked, 5000,
+            () => 'the message never reached the server');
+        bot.removeListener('kicked', onKicked);
+        assert.equal(kicked, null, `kicked: ${JSON.stringify(kicked)}`);
     });
 
     await step('F6: at spawn, fair play checked its own wiring: a block buried under the bot was unknown to it', async () => {
@@ -300,8 +323,8 @@ try {
         await waitFor(() => !handle.violation, 5000, () => 'the violation never cleared');
     });
 
-    await step('V2: after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('V2: after all of that, the bot sent no command', () => {
+        assert.deepEqual(commandsSent, []);
     });
 
     // Searches that ran out of time answered from part of the world: worth knowing, not a failure.

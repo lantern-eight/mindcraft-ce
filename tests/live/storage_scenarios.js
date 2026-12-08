@@ -27,6 +27,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { watchCommands } from '../helpers/command_watch.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55928);
 const NAME = 'Sorter';
@@ -59,6 +60,7 @@ try {
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
     await once(bot, 'spawn');
+    const commandsSent = watchCommands(bot);
     const cmd = server.command;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
@@ -484,8 +486,8 @@ try {
         assert.match(missing.text, /don't know of a chest or barrel at 41, 70, 3/);
     });
 
-    await step('after all of that, the server log shows no command issued by the bot', () => {
-        assert.doesNotMatch(server.log, new RegExp(`${NAME} issued server command`));
+    await step('after all of that, the bot sent no command', () => {
+        assert.deepEqual(commandsSent, []);
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));

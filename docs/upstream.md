@@ -9,7 +9,7 @@ How a fix is made and offered is in [CLAUDE.md](../CLAUDE.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.43.2-bedrock.1.45.2`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.43.3-bedrock.1.45.3`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -27,6 +27,7 @@ holds the fix and nothing else.
 | [#175](https://github.com/mindcraft-ce/mindcraft-ce/pull/175) | Asking whether the bot can walk to a mob or an item reads the whole path search, not only its first 40 ms, so a monster seen near by is fled or fought |
 | [#177](https://github.com/mindcraft-ce/mindcraft-ce/pull/177) | A drop lying on a block lower than a full one (farmland, a slab, a path) is picked up from beside it, and a pick-up walk ends in water only for a drop that is in water, so a drop beside a field's water is no longer fetched by wading in. And a drop on top of something two blocks high is picked up from its foot |
 | [#180](https://github.com/mindcraft-ce/mindcraft-ce/pull/180) | An Andy key set in the environment is used when `keys.json` still holds the `"optional"` placeholder copied from `keys.example.json`, so the bot isn't held to the anonymous limits |
+| [#189](https://github.com/mindcraft-ce/mindcraft-ce/pull/189) | A chat reply long enough to be sent in pieces no longer runs a slash command where a piece would start with `/`, after any spaces: `openChat` swaps that slash for one that looks the same and runs nothing |
 
 ### Merged, With a Difference Kept
 
