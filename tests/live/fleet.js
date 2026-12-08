@@ -73,7 +73,7 @@
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
 // is busy while a head-to-head run on its ports is going on its machine (asked of the machine itself, so a
 // round started by an older copy of this script counts too), or while another round on this machine holds
-// its lock in server_data/fleet-locks/. A machine can also have a limit on its runs at once (`maxRuns` in
+// its lock in the temporary folder (mindcraft-fleet-locks/), which rounds from every checkout here share. A machine can also have a limit on its runs at once (`maxRuns` in
 // fleet.json), counted over both editions and every round, so it has more slots than it runs at once and they
 // take whatever work is waiting; and --scene-cap= keeps the scenes on any one machine to that many, for timed
 // scenes a crowded machine can fail. A script that fails when the CPU is crowded is sized in live_suites.js
@@ -471,9 +471,11 @@ function runsOn(machine, busy) {
     return new Map([...busy, ...activeOn(machine)]);
 }
 
-// A lock for each slot on this machine, so that two rounds started from here never start runs in the same
-// slot at the same moment, before either run shows on the machine. A lock whose round has ended is taken over.
-const LOCKS = 'server_data/fleet-locks';
+// A lock for each slot, so that two rounds started from this machine never start runs in the same slot at the
+// same moment, before either run shows on the machine. A lock whose round has ended is taken over. The locks
+// are kept in the user's temporary folder, not the checkout, so that rounds started from other checkouts or
+// worktrees on this machine take the same locks.
+const LOCKS = path.join(tmpdir(), 'mindcraft-fleet-locks');
 const lockOf = slot => path.join(LOCKS, `${slot.machine.name}-${slot.edition}-${slot.n}`);
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } }
 function lock(slot) {
@@ -612,6 +614,13 @@ if (flag('dry-run')) {
         say(`  ${slot.machine.name} ${slot.edition} ${slot.n} in ${slot.side.dir}${busy ? ' (busy with another round)' : ''}`);
     }
     process.exit(0);
+}
+
+// A round still running under the same name keeps its folder and its copy of the code on the machines: this
+// one stops instead, before copying anything.
+if (!lock({ machine: { name: 'round' }, edition: name, n: 0 })) {
+    for (const set of Object.values(libraries)) rmSync(set.folder, { recursive: true, force: true });
+    throw new Error(`A round named ${name} is still running here: give this one another --name=`);
 }
 
 // Copy the code and the libraries to every checkout that will be used.
