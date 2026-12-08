@@ -31,6 +31,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   with nothing. The answer is asked for once more, and if it is still empty the reasoning stands in for it
   (from the reply's `<think>` block, or from the reasoning newer Ollama versions send apart). From Kizuno18's
   fork.
+- Why the bot was disconnected is logged in the server's own words, in their own case. A kick reason a newer
+  server sends as NBT printed as `[object Object]`, its pieces were lost, and a connection that failed
+  printed as `{}`. A login turned away with "Connection throttled" says to wait before reconnecting. From
+  Raven-July's and soupscode's forks.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
