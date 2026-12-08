@@ -67,6 +67,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - `craftRecipe` picks, among an item's recipes, the one it can make as many times as asked, or else the one
   it can make the most times. With two bamboo and four planks, crafting sticks twice used the bamboo recipe,
   which runs once, and made one stick instead of eight.
+- A bot that stands stuck while walking no longer shuts an open door, gate or trapdoor beside it. The helper
+  that opens doors in its way clicked whichever it found first, open or not, and could shut one on the bot.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
