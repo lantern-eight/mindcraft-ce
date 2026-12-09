@@ -707,7 +707,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // that.
         const light = edition?.lightAt(bot, new Vec3(x, y + 1, z)) ?? null;
         const under = light ? light.sky === 0 : roofOver(x, y + 1, z);
-        if (!under || daylightNear(x, y + 1, z)) return null;
+        if (!under) { if (daylit(x, y + 1, z)) daylightSeen = { x, y: y + 1, z }; return null; }
+        if (daylightNear(x, y + 1, z)) return null;
         // The rock it is in: what it stands on, or else the first natural ground it touches.
         for (const [dx, dy, dz] of [...SIDES, [0, 2, 0]]) { // SIDES starts with the cell underfoot
             const block = seen(x + dx, y + dy, z + dz);
@@ -744,18 +745,38 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Only what was seen counts, asked of perception
     // itself: the believed list would keep, for each cell asked about here, what it made of it before this
     // answer was known, and unseen rock round a cave would stay open ground in it.
+    //
+    // The grid is a sample: which cells it falls on shifts with each step the bot takes, and it looks at two
+    // heights only. So the lit cell last found is kept (daylightSeen), and asked about first: while it is within
+    // DAYLIGHT_KEPT of the bot's head each way, up and down too, and still open and lit, the daylight is near
+    // whether or not the sample falls on it again. A player who saw the light fall in from one step knows it is
+    // there from the next, and from a few blocks up a climb. It is kept a little farther than the grid looks, and
+    // dropped once the bot is past that: a bot that has gone in far enough to be underground stays underground
+    // until it is back within sight of the light, not from the first step back toward it: one step across the
+    // line doesn't turn every cell it hasn't seen from rock to open ground and back.
     const seenAt = seen;
-    const DAYLIGHT_REACH = 12, DAYLIGHT_STEP = 3;
+    const DAYLIGHT_REACH = 12, DAYLIGHT_STEP = 3, DAYLIGHT_KEPT = 16;
+    let daylightSeen = null;
+    const daylit = (cx, cy, cz) => {
+        const cell = seenAt(cx, cy, cz);
+        if (!cell || cell.boundingBox === 'block') return false;
+        const light = edition?.lightAt(bot, new Vec3(cx, cy, cz)) ?? null;
+        return light ? light.sky > 0 : !roofOver(cx, cy, cz);
+    };
     function daylightNear(x, y, z) {
+        const kept = daylightSeen;
+        if (kept) {
+            const away = Math.max(Math.abs(kept.x - x), Math.abs(kept.y - y), Math.abs(kept.z - z));
+            if (away <= DAYLIGHT_KEPT && daylit(kept.x, kept.y, kept.z)) return true;
+            daylightSeen = null;
+        }
         for (let dy = 0; dy <= DAYLIGHT_STEP; dy += DAYLIGHT_STEP)
             for (let dx = -DAYLIGHT_REACH; dx <= DAYLIGHT_REACH; dx += DAYLIGHT_STEP)
                 for (let dz = -DAYLIGHT_REACH; dz <= DAYLIGHT_REACH; dz += DAYLIGHT_STEP) {
                     const cx = x + dx, cy = y + dy, cz = z + dz;
-                    const cell = seenAt(cx, cy, cz);
-                    if (!cell || cell.boundingBox === 'block') continue;
-                    const light = edition?.lightAt(bot, new Vec3(cx, cy, cz)) ?? null;
-                    if (light) { if (light.sky > 0) return true; continue; }
-                    if (!roofOver(cx, cy, cz)) return true;
+                    if (!daylit(cx, cy, cz)) continue;
+                    daylightSeen = { x: cx, y: cy, z: cz };
+                    return true;
                 }
         return false;
     }
@@ -2604,10 +2625,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             const kept = new Set(withoutBlindDrops(movements, node, offered));
             return offered.map(move => [move.hash, Math.round(move.cost * 10) / 10, move.toBreak?.length ?? 0, move.toPlace?.length ?? 0, kept.has(move)]);
         },
-        /** What the bot takes a cell for, and for one it hasn't seen, the rule that says so: for a trip's record. */
+        /**
+         * What the bot takes a cell for, and for one it hasn't seen, the rule that says so, with `hang` when it is
+         * one near the bot over open air, which bears no weight: for a trip's record.
+         */
         cellNote(x, y, z) {
             const block = believed(x, y, z);
-            return `${block.name}${block.unseen ? '?' : ''}${block.inferred ? '~' : ''}${block.unseen || block.inferred ? ` ${ruleAt(x, y, z)}` : ''}`;
+            return `${block.name}${block.unseen ? '?' : ''}${block.inferred ? '~' : ''}${block.unseen || block.inferred ? ` ${ruleAt(x, y, z)}` : ''}${block.unseen && hangsOverOpenAir(x, y, z) ? ' hang' : ''}`;
         },
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },

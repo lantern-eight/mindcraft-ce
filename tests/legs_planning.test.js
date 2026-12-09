@@ -568,6 +568,51 @@ test('a dark hollow open to daylight a few blocks away is not underground: what 
     assert.ok(hollow.legs.believed(-30, 2, 0).unseen, 'far off, open ground');
 });
 
+test('daylight the bot has seen stays near for a few steps on, and far in it takes coming back to see it again', () => {
+    // A tunnel into stone, and one shaft of daylight down onto its floor. From one spot in the tunnel the shaft is
+    // among the cells the bot samples for daylight; from the next, a step on, the sample falls either side of it.
+    // The light is there all the same, and the bot has seen it.
+    const tunnel = w => {
+        w.fill('stone', [-40, 1, -12], [12, 14, 12]);
+        w.fill('air', [-30, 1, 0], [4, 2, 0]);
+        w.fill('air', [4, 3, 0], [4, 14, 0]);  // the shaft
+        w.fill('air', [0, 3, 0], [0, 10, 0]);  // a chimney up from the tunnel, shut at the top
+    };
+    const shaftLight = { ...javaEdition, lightAt: (bot, p) => ({ block: 0, sky: p.x === 4 && p.z === 0 ? 15 : 0 }) };
+    const { legs, lookAround, standAt } = setup(tunnel, { position: [1.5, 1, 0.5], edition: shaftLight });
+    lookAround();
+    assert.equal(legs.underground(), null, 'the shaft is in the sample: not underground');
+    standAt(0.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'a step on, the daylight it saw is still near');
+    assert.ok(legs.believed(-30, 5, 5).unseen, 'and rock it has not seen is open ground to it still');
+    // Up the chimney the light is below the heights the sample looks at, and no farther off.
+    standAt(0.5, 8, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'seven blocks up a climb from the light');
+    // Daylight the bot stood in counts the same.
+    const stood = setup(tunnel, { position: [4.5, 1, 0.5], edition: shaftLight });
+    stood.lookAround();
+    assert.equal(stood.legs.underground(), null, 'in the shaft: daylight on its head');
+    stood.standAt(2.5, 1, 0.5);
+    assert.equal(stood.legs.underground(), null, 'two steps into the tunnel, the shaft it stood in is near');
+    // Well down the tunnel it is underground, and stays so on the way back until the light is in the sample again.
+    standAt(0.5, 1, 0.5);
+    lookAround();
+    standAt(-11.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'sixteen blocks from the light: near still');
+    standAt(-13.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'eighteen blocks down the tunnel: underground');
+    standAt(-10.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), 'stone', 'three steps back, fifteen from the light: underground still');
+    standAt(-7.5, 1, 0.5);
+    lookAround();
+    assert.equal(legs.underground(), null, 'back where the sample reaches the light');
+});
+
 test('past the part of a cave the bot sees from outside is rock, as it is to a bot inside; past a built room, open ground', () => {
     // A hill with a wide chamber in it, and the bot on open ground outside, looking in at the mouth with a
     // narrow view: it sees a wedge of the chamber, and the rest of it lies to either side, out of view.
@@ -3329,7 +3374,7 @@ test('near the bot, a cell never seen over open air it has seen bears no weight:
     bot.inventory.items = () => [{ type: bot.registry.itemsByName.cobblestone.id, name: 'cobblestone', count: 32 }];
     lookAround();
     assert.equal(legs.cellNote(2, 6, 0), 'air', 'the air beside the pillar, a level below the bot\'s feet, is seen');
-    assert.equal(legs.cellNote(2, 9, 0), 'air? open', 'the air over it, at the height a route would build to, is not');
+    assert.equal(legs.cellNote(2, 9, 0), 'air? open hang', 'the air over it, at the height a route would build to, is not');
     const movements = new pf.Movements(bot);
     assert.equal(movements.getBlock(new Vec3(2, 7, 0), 0, 0, 0).physical, false, 'a cell never seen over that air bears no weight');
     // Each step of the route stands on something: a block the bot has seen, or one it places. None stands on a cell

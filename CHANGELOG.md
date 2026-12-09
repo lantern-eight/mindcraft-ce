@@ -25,6 +25,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot climbing a dark notch or hollow on a mountainside no longer goes in and out of it for the rest of a
+  trip. Whether the bot is underground, where ground it hasn't seen is rock, was judged from a few cells
+  sampled round its head at each step, so daylight a few blocks back and below was near at one step and gone
+  at the next: three blocks up the notch the bot had no route, and three blocks back it planned into the notch
+  again. Daylight the bot has seen now stays near until it is more than sixteen blocks away, up a climb too,
+  and a bot that has gone in past that stays underground until the light is back within twelve.
 - A bot making a field turns to look at water it only remembers before it tills beside it, and plans again
   from what is there. With the water behind it gone since it last looked, it tilled and sowed by where the
   water had been, and said that water kept the field wet.
