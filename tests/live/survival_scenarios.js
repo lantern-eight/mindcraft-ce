@@ -116,9 +116,14 @@ try {
     const isLava = name => /lava/.test(name ?? '');
     const isWater = name => /water/.test(name ?? '');
 
-    /** Builds a scene in its own strip of the world, keeping it loaded while the console builds. */
+    /**
+     * Builds a scene in its own strip of the world, keeping it loaded while the console builds. The strip is
+     * emptied above the ground first: the flat world grows villages, and a house standing over a pool is a roof
+     * the scene never meant.
+     */
     async function build(x0, z0, x1, z1, lines) {
         await stage.keepLoaded(x0, z0, x1, z1);
+        await cmd(`fill ${x0} ${G} ${z0} ${x1} ${G + 16} ${z1} air`);
         for (const line of lines) await cmd(line);
         stage.fillsFit();
         await stage.clearEntities();
@@ -147,6 +152,9 @@ try {
         await stage.giveEffect(NAME, 'instant_health', 1, 5);
         await stage.giveEffect(NAME, 'saturation', 1, 20);
         await delay(1000);
+        // Nothing lying about for the bot to go and pick up: something the building knocked loose drops a moment
+        // after it.
+        await stage.clearEntities();
         messages.length = 0;
         bot.modes.behavior_log = '';
         lastHealth = bot.health; lost = 0; deaths = 0;
@@ -238,6 +246,11 @@ try {
         return target ? `${target.name}@${target.position.x},${target.position.y},${target.position.z}` : '-';
     }
 
+    // The movement keys held, as letters (jump, sneak, forward, back, left, right), for a scene's story.
+    function held(bot) {
+        return ['jump', 'sneak', 'forward', 'back', 'left', 'right'].filter(key => bot.controlState?.[key]).map(key => key[0]).join('') || '-';
+    }
+
     async function waterScene({ z0, lid, seconds = 40 }) {
         const x0 = 10;
         const lines = lid === 'open'
@@ -256,6 +269,10 @@ try {
         // still in the air, and an eye pressed into the lid is not a breath.
         let lowestAir = 20, headInAirAt = null, wentUnder = false;
         const story = [];
+        // The times the server set the bot's position (a correction of where it went), for the story.
+        let teleports = 0;
+        const onTeleport = () => { teleports++; };
+        bot._client.on('position', onTeleport);
         while (Date.now() - dropped < seconds * 1000) {
             const air = bot.oxygenLevel;
             if (Number.isFinite(air)) lowestAir = Math.min(lowestAir, air);
@@ -263,10 +280,11 @@ try {
             else if (wentUnder && /^(cave_)?air$/.test(cellOf(1.62) ?? '')) headInAirAt ??= Date.now();
             if (story.length < 120 && (Date.now() - dropped) % 1000 < 110) {
                 const p = bot.entity.position;
-                story.push(`${((Date.now() - dropped) / 1000).toFixed(1)} ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} ${cellOf(0.01)}/${cellOf(1.62)} air ${air} hp ${bot.health?.toFixed(1)} ground ${bot.entity.onGround} dig ${digging(bot)} ${agent.actions.currentActionLabel || 'idle'}`);
+                story.push(`${((Date.now() - dropped) / 1000).toFixed(1)} ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} ${cellOf(0.01)}/${cellOf(1.62)} air ${air} hp ${bot.health?.toFixed(1)} ground ${bot.entity.onGround} dig ${digging(bot)} keys ${held(bot)} vy ${bot.entity.velocity.y.toFixed(2)}${bot.pathfinder?.goal ? ' walking' : ''} tp ${teleports} ${agent.actions.currentActionLabel || 'idle'}`);
             }
             await delay(100);
         }
+        bot._client.removeListener('position', onTeleport);
         const end = bot.entity.position;
         const outcome = {
             died: deaths > 0, lowestAir, endAir: bot.oxygenLevel, lost: round1(lost),
