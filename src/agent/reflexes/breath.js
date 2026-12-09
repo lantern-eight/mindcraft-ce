@@ -178,6 +178,9 @@ export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } 
         const air = bot.oxygenLevel;
         if (Number.isFinite(air)) {
             if (lastAir !== null && air < lastAir) droppedAt = now();
+            // Air coming back means the head is out and the bot is breathing: its air is no longer going down,
+            // however low it still is.
+            if (lastAir !== null && air > lastAir) droppedAt = -Infinity;
             lastAir = air;
         }
         // Where the bot was when it last moved a block: an action that stays put has stalled.

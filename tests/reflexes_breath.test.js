@@ -158,6 +158,47 @@ test('in open water, the idle mode leaves the first bubbles to jumping and swims
     }
 });
 
+test('with its air coming back, the mode starts no new swim, though the air is still low; under water again, it does', async () => {
+    const { setWorldQueries } = await import('../src/agent/library/world_queries.js');
+    const lidless = {};
+    for (let x = 0; x <= 2; x++) for (let z = 0; z <= 2; z++) lidless[`${x},63,${z}`] = 'air';
+    const cells = pond(lidless);
+    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
+    try {
+        let t = 0;
+        const swims = [];
+        // The way up costs air, read by the mode as the bot swims: the lowest it gets is read during the swim.
+        const breath = createBreath({ now: () => t, walk: async () => true, swim: async (_bot, cell) => {
+            swims.push(cell);
+            t += 750; bot.oxygenLevel -= 9; breath.round(agent);
+            return true;
+        } });
+        const bot = {
+            oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
+            blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
+            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+        };
+        const agent = {
+            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+            actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
+        };
+        const settle = () => new Promise(resolve => setTimeout(resolve, 10));
+        breath.round(agent);
+        for (const air of [19, 18, 17, 16]) { t += 750; bot.oxygenLevel = air; breath.round(agent); }
+        await settle();
+        assert.equal(swims.length, 1, 'it swam up once');
+        // Its head is out: the air comes back a little at a time, still under 16 for a while.
+        for (const air of [8, 10, 12, 14]) { t += 300; bot.oxygenLevel = air; breath.round(agent); await settle(); }
+        assert.equal(swims.length, 1, 'and does not swim again while it breathes');
+        // Back under water, the air falls again: the mode swims.
+        t += 750; bot.oxygenLevel = 13; breath.round(agent);
+        await settle();
+        assert.equal(swims.length, 2);
+    } finally {
+        setWorldQueries(null);
+    }
+});
+
 test('dry ground past walls the bot hasn\'t seen is left to the walk: the straight swim goes to the surface', async () => {
     const { setWorldQueries } = await import('../src/agent/library/world_queries.js');
     // Dry ground beside the pool at the bot's own level, nearer than the hole, with the pool's east and south walls

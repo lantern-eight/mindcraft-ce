@@ -273,6 +273,14 @@ try {
         let teleports = 0;
         const onTeleport = () => { teleports++; };
         bot._client.on('position', onTeleport);
+        // How many times the drowning reflex set off to swim for air: once a breath is had, it has no reason to
+        // set off again.
+        let swims = 0;
+        const runAction = agent.actions.runAction;
+        agent.actions.runAction = function (label, ...rest) {
+            if (label === 'mode:drowning_safety') swims++;
+            return runAction.call(this, label, ...rest);
+        };
         while (Date.now() - dropped < seconds * 1000) {
             const air = bot.oxygenLevel;
             if (Number.isFinite(air)) lowestAir = Math.min(lowestAir, air);
@@ -285,12 +293,12 @@ try {
             await delay(100);
         }
         bot._client.removeListener('position', onTeleport);
+        agent.actions.runAction = runAction;
         const end = bot.entity.position;
         const outcome = {
             died: deaths > 0, lowestAir, endAir: bot.oxygenLevel, lost: round1(lost),
             firstBreathSeconds: headInAirAt === null ? null : round1((headInAirAt - dropped) / 1000),
-            endHead: cellOf(1.62), endFrom: round1(Math.hypot(end.x - (sx + 0.5), end.z - (sz + 0.5))),
-            said: bot.modes.behavior_log.trim().split('\n').slice(-4),
+            endHead: cellOf(1.62), endFrom: round1(Math.hypot(end.x - (sx + 0.5), end.z - (sz + 0.5))), swims,
             // The air each second, and whether the head was out then (^) or under (_).
             air: story.map(line => line.match(/air (-?\d+)/)?.[1] + (/\/air /.test(line) ? '^' : '_')).join(' '),
         };
