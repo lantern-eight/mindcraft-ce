@@ -159,6 +159,8 @@ async function javaStage(port) {
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect give ${name} ${effect} ${seconds} ${level} true`); },
         /** Gives a player one tool already worn by `damage` uses. */
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item}[damage=${damage}] 1`); },
+        /** Puts a stack in one slot of a container block, in place of whatever the slot held. */
+        async putInSlot(x, y, z, slot, item, count = 1) { await cmd(`item replace block ${x} ${y} ${z} container.${slot} with ${item} ${count}`); },
         /** Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. */
         async summonArcher(x, y, z) {
             await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
@@ -249,6 +251,7 @@ async function bedrockStage() {
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },
+        async putInSlot(x, y, z, slot, item, count = 1) { await cmd(`replaceitem block ${x} ${y} ${z} slot.container ${slot} ${item} ${count}`); },
         async summonArcher(x, y, z) {
             await cmd(`summon skeleton ${x} ${y} ${z}`);
             await cmd('effect @e[type=skeleton] fire_resistance 30000 0 true');

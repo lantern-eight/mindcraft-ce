@@ -283,6 +283,12 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   again, a pickaxe enchanted from the console, and sugar cane, then the iron smelted. Bedrock's sugar cane
   block is `reeds`, and collecting takes the edition's own block names, so that is what the scene asks for
   there.
+- **`storage_agent_scenarios.js`** starts the whole agent on the server, on either edition: the MindServer and
+  an agent's own process (`node main.js`), answered from recorded model replies, so it makes no model calls
+  (`--live-model` asks a real model, which is paid for). The agent's player belongs to another program, so
+  the scene is built from the console, and what a chest holds is read back by a second player of the script's
+  own, waiting in a pit under the floor where the agent can't see it (`tests/helpers/whole_agent.js`).
+  `fleet.js` hands each run a MindServer port of its slot's own.
 
 A step marked as a known gap reports what happens and never fails the run, and when it starts passing
 the output says so. `tests/live/bedrock_fixture.js` explains each variable.
