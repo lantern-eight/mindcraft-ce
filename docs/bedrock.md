@@ -125,7 +125,8 @@ stay.
 | **Mobs' everyday noises** | Not heard. A Bedrock client makes a mob's moos and groans up by itself, and the server never sends them, so the bot hears a mob only when it is hurt or dies, or does something the server plays a sound for |
 | **Creepers' own rules** | The creeper reflex backs off the same way as on Java, and a lit creeper is read from its `ignited` flag and heard by its hiss (`fuse`), both checked by `bedrock_threats.js`. What a Bedrock creeper does is not measured yet: at what distances its fuse lights and runs down, and whether it needs to see its target. So the reflex finishes with a creeper that keeps following only by leaving it behind, never by going back in to hit it |
 | **A chunk still arriving** | Bedrock sends a chunk in sections, and never sends one that is all air. Until a section arrives the bot takes it for air, as mineflayer does, so for a moment after a chunk loads the bot can see through a part of it that isn't there yet |
-| **World memory** | Works. Checked on a server by `bedrock_memory.js`: what is in view is remembered and what is buried is not; doors, beds, chests and fields are remembered as the things they are, under Bedrock's names, a double chest as one; a door out of sight is known as it was last seen. And by `bedrock_memory_scenarios.js`, as the agent runs it: a chest opened and walked away from is recalled with what was in it and the way back; the trail, saved places, what a sign says, and the changes found after a minute out of sight, told once; memory saved to disk. Each world has its own memory, named by a hash of the seed the server sends |
+| **A place left and come back to** | A Bedrock client is meant to drop the chunks its server stops keeping up to date for it. The library keeps them, so the bot's world goes on holding a place the bot has left as it stood then. Back in sight of it, the bot sees it that way until the chunk arrives again, about a tenth of a second, and world memory, looking in that moment, takes what changed meanwhile for something it watched change: a chest taken while the bot was away may not be told as news |
+| **World memory** | Works, with the limit in the row before. Checked on a server by `memory_scenarios.js`, as the agent runs it: what is in view is remembered and what is buried is not; doors, beds, chests and fields are remembered as the things they are, under Bedrock's names, a double chest as one; a door out of sight is known as it was last seen; a chest opened and walked away from is recalled with what was in it and the way back; the trail, saved places, what a sign says, and the changes found after a minute out of sight, told once; memory saved to disk. Each world has its own memory, named by a hash of the seed the server sends |
 | **Standing in the middle of a block** | After a walk the bot may stand up to a third of a block off the middle. On Java the pathfinder moves the bot there in one go when it stops; a Bedrock server refuses that move, and has the last word on where a walk stopped up to a second later. Before the bot digs the block under its feet (as `digDown` does), it steps to the middle of its block, so it drops into the hole it digs. Nothing else is known to need the middle |
 | **Coming back after dying** | Works, with the death screen on or off. Checked on a 1.26.60 server with the world's `doimmediaterespawn` rule off: the bot came back from every one of 80 deaths, by the console's `kill`, by a fall, by two deaths in a row and in a fight with zombies. `bedrock_fight_arena.js` still turns the rule on and heals the bot at 4 health, counting that round as lost, so that a round is not spent waiting on a death |
 | **Block and state names in cheat mode** | Bedrock names some blocks and most block states its own way (a stair's `upside_down_bit` where Java has `half`). Mindcraft's lists of blocks are in Java's names, and each check against one asks the [edition seam](edition-seam.md) for the Java name of the block in front of the bot, so `placeBlock` builds over a thin layer of snow (`snow_layer`) and not over a block of snow (`snow`), and the checks for water and lava (in `digDown`, `breakBlockAt` and the reflex that keeps the bot alive) take Bedrock's `flowing_water` and `flowing_lava` for water and lava too. What is left: with fair play off and cheat mode on, `placeBlock` writes its `/setblock` line in Java's terms for a block that faces a way (a torch on a wall, a lever, stairs, a door's top half, a bed's head), which Bedrock writes another way. Not tried; fair play keeps cheat mode off |
@@ -165,8 +166,7 @@ node tests/live/skills_scenarios.js --edition=bedrock  # the stock skills, a sce
 node tests/live/skills_scenarios.js --edition=bedrock --only=useDoor,goToBed   # only the scenes whose names start so
 node tests/live/villager_scenarios.js --edition=bedrock   # villagers and trading
 node tests/live/fairplay_perception_smoke.js --edition=bedrock   # fair play's sight and hearing
-node tests/live/bedrock_memory.js                      # world memory's look-around
-node tests/live/bedrock_memory_scenarios.js            # world memory as the agent runs it (about 3 minutes)
+node tests/live/memory_scenarios.js --edition=bedrock   # world memory as the agent runs it (about 3 minutes)
 node tests/live/fairplay_scenarios.js --edition=bedrock   # fair play as a whole, as the agent runs it
 node tests/live/bedrock_storage.js                     # chest sorting
 node tests/live/bedrock_stow.js                        # putting away and fetching
@@ -191,14 +191,14 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   fair play's perception knows only what is in view, though the server sends the bot all of it. A door sealed
   in stone is opened and a creeper set off in a sealed cell, to hear both, and the hidden cow is walled in to
   hear it cry out: a Bedrock server sends no sound for a cow that is only standing there.
-- **`bedrock_memory.js`** puts a door, a bed, a double chest and a crop on such a platform, runs world
-  memory's look-around, and checks what it kept: each thing as one thing, nothing buried, and the door
-  as it was once the bot is walled in.
-- **`bedrock_memory_scenarios.js`** installs world memory with fair play, the way the agent does, and checks
-  what the bot is told: a double chest it opened and walked away from, recalled with what was in it and
-  how far it is; the trail it walked back there; a place it saved; what a sign says; and, after a minute
-  boxed in where it can see nothing, the hut that went up and the chest that went away, told once.
-  Then that memory is saved and that no command was sent. The Bedrock twin of `memory_scenarios.js`.
+- **`memory_scenarios.js`**, the same script as on Java, puts a door, a bed, a double chest, a crop and a
+  sign on such a platform and installs world memory with fair play, the way the agent does. It checks what
+  memory kept (each thing as one thing, under Bedrock's names, nothing buried, and the door as it was once
+  the bot is walled in) and what the bot is told: the chest it opened and walked away from, recalled with
+  what was in it and how far it is; the trail it walked back there; a place it saved and one it was only told
+  of; what the sign says; and, after a minute boxed in where it can see nothing, the hut that went up and the
+  chest that went away, told once. Then that memory is saved and that no command was sent. The sign's text is
+  written by the bot's own hands, as a player writes one: a Bedrock console can't write on a sign.
 - **`fairplay_scenarios.js`**, the same script as on Java, installs fair play the way the agent does, with
   world memory, and runs Mindcraft's real skills and reflexes on such a platform: diamonds buried in rock and
   one in view, a chest in a sealed room, a zombie held still behind a wall. It checks that the bot finds and
@@ -402,7 +402,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |

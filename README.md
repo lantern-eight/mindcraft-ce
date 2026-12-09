@@ -163,7 +163,7 @@ node tests/live/fairplay_scenarios.js
 | `smoke_scenarios.js` | The layer under the skills, on either edition, first in each suite and done in half a minute: joining through the repo's own start-up, game data, seeing blocks, chat out and back, walking ten blocks, digging by hand, picking up, placing, a block put back where one was dug, a chest, and crafting twice. It stops at the first step that fails |
 | `fairplay_perception_smoke.js` | Fair play's sight and hearing on real chunks, packets and sounds, on either edition: an ore inside rock, a chest in a sealed room, a cow in a sealed pen and the dirt under the floor all unknown, a cow behind glass seen, and a door opening, a blast and a cow's cry heard through stone |
 | `fairplay_scenarios.js` | Fair play as a whole, as the agent runs it, on either edition: no slash command leaves the client, the wiring check at spawn, buried diamonds left out of what the model reads and never dug for, a chest behind a wall not opened, a block dug just inside a survival player's reach and refused just past it, a zombie fled only once it is seen and never hit through a wall, a pig walked up to before it is hit, model-written code that sees no more than the bot, and no acting as an operator or in creative mode (`--no-world-memory` for the path without memory) |
-| `memory_scenarios.js` | World memory: what the bot is told it saw, and what changed while it was away (one step waits a minute) |
+| `memory_scenarios.js` | World memory as the agent runs it, on either edition: what is in view remembered from real chunk data and what is buried not, a door, a bed, a double chest and a field each remembered as one thing, a sign with what a player wrote on it, a door still known once the bot is walled in, a chest's contents recalled with the way back, the trail, saved places, a place the bot was only told of, and what changed in a minute it could not see, told once (that step waits the minute) |
 | `navigator_scenarios.js` | Travel back along the trail the bot walked |
 | `legs_scenarios.js` | Route planning over only what the bot has seen. |
 | `hazard_scenarios.js` | Walking past the blocks of the natural world that hurt, slow or trap a player: sweet berry bushes, cactus, magma, a lava pool, lit campfires, cobwebs with and without a way round, soul sand and ice before a pit. Each walk must arrive with no health lost and no fall |
@@ -203,9 +203,8 @@ over the machines in `fleet.json`, or, without one, side by side on the machine 
 takes about as long as its longest script.
 `MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer does, instead of
 at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both switches too.
-`MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the two world
-memory scripts (`memory_scenarios.js`, `bedrock_memory_scenarios.js`) then check that memory still records only
-what was in view.
+`MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the world
+memory script (`memory_scenarios.js`) then checks that memory still records only what was in view.
 
 Eight of them are one set of scenes for both editions: `narrow_view_scenarios.js`, `look_first_scenarios.js`,
 `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,

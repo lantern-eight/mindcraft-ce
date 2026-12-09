@@ -1,26 +1,29 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live world-memory scenarios against a real server (no model calls, free to run).
-//   node tests/live/memory_scenarios.js [--port=55924]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/memory_scenarios.js [--edition=java|bedrock] [--port=55924]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The unit tests check each layer on hand-built worlds with a stand-in bot. These check what only a real
-// server can: real chunk data, a real double chest, a real container window, the bot's real movement.
-// The server console is the "director" that builds each scene and moves the bot about, so the bot never
-// needs a command or operator rights itself. One scenario waits a minute on purpose: a change counts as
-// news only when the bot had not seen the spot for that long, and standing still in front of a spot all
-// that time counts as seeing it.
+// server can: real chunk data, a door and a bed with both their halves, a real double chest, a sign a
+// player wrote, a real container window, the bot's real movement. World memory is installed by its normal
+// hook, with fair play, and the checks are of what the model is told. The server console is the "director"
+// that builds each scene and moves the bot about, so the bot never needs a command or operator rights itself.
+// One scenario waits a minute on purpose: a change counts as news only when the bot had not seen the spot
+// for that long, and what changes in front of it counts as seen.
+//
+// MC_TEST_FAIR=off (or --fair=off) runs the scenes with fair play off, when memory opens by itself and
+// still records only what was in view.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
-import { fairPlaySettings } from '../helpers/live_view.js';
-import { watchCommands } from '../helpers/command_watch.js';
+import { openStage, delay, waitFor, EDITION } from './stage.js';
+import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55924);
 const NAME = 'Rememberer';
@@ -33,10 +36,30 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+// Memory keeps a world's own names for its blocks and their states, and the editions name some differently:
+// the plain wooden door and the bed, and the state that tells a door's top half from its bottom one.
+const NAMES = {
+    java: { door: 'oak_door', bed: 'red_bed', half: ['half', 'upper', 'lower'] },
+    bedrock: { door: 'wooden_door', bed: 'bed', half: ['upper_block_bit', '1', '0'] },
+}[EDITION];
+
+// A stone platform in the air, its top at y 69, with the bot in the middle at 0, 70, 0, and on it:
+const CHEST = [[4, 70, 0], [5, 70, 0]];   // east: a double chest
+const DOOR = [-2, 70, -6];                // north: a door standing by itself, the cell of its lower half
+const BED = [-3, 70, 3];                  // south-west: a bed
+const WHEAT = [-5, 70, -4];               // north-west: one young wheat plant on farmland
+const SIGN = [-6, 70, 6];                 // south-west: a sign
+
+// A box of stone round the bot's body where it stands in the middle, diagonals and lid included, which
+// hides everything else from it: the lid, the west and east sides, then the north and south walls. It comes
+// down in the opposite order. The corners of the two walls can't be seen from inside, and with the sides gone
+// first they would stand in view for a moment, stone the bot never saw put there.
+const BOX = [[[0, 72, 0], [0, 72, 0]], [[-1, 70, 0], [-1, 72, 0]], [[1, 70, 0], [1, 72, 0]], [[-1, 70, -1], [1, 72, -1]], [[-1, 70, 1], [1, 72, 1]]];
+
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(), world_memory: true });
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
@@ -45,12 +68,45 @@ try {
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
+    const { propsOfState } = await import('../../src/agent/memory/block_state.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const commandsSent = watchCommands(bot);
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
+    const fill = (a, b, block) => cmd(`fill ${a.join(' ')} ${b.join(' ')} ${block}`);
+    const set = (cell, block) => cmd(`setblock ${cell.join(' ')} ${block}`);
+    const box = async block => { for (const [a, b] of block === 'air' ? [...BOX].reverse() : BOX) await fill(a, b, block); };
+    await stage.noSpawning();
+    await stage.freezeDay();
+
+    // The platform and what stands on it.
+    await fill([-20, 69, -20], [20, 69, 20], 'stone');
+    await fill([-20, 70, -20], [20, 80, 20], 'air');
+    await stage.doubleChest(...CHEST[0]);
+    await stage.putInSlot(...CHEST[0], 0, 'iron_ingot', 30);
+    await stage.putInSlot(...CHEST[0], 5, 'bread', 6);
+    await stage.door(...DOOR);
+    await stage.bed(...BED);
+    await set([WHEAT[0], WHEAT[1] - 1, WHEAT[2]], 'farmland');
+    await set(WHEAT, 'wheat');
+    await stage.sign(...SIGN);
+    // A sign's text is a player's to write: the test writes it with the bot's own hands, standing in front
+    // of it, before memory is watching. A server takes a sign's text only from a player it opened the sign
+    // for, so the bot clicks the sign first, as a player does.
+    await cmd(`tp ${NAME} ${SIGN[0] + 0.5} 70 ${SIGN[2] + 2.5} 180 0`);
+    await delay(1500);
+    {
+        const sign = bot.blockAt(new Vec3(...SIGN));
+        const opened = once(bot, 'signOpen');
+        await bot.lookAt(sign.position.offset(0.5, 0.5, 0.5), true);
+        await bot.activateBlock(sign);
+        await Promise.race([opened, delay(5000).then(() => { throw new Error('The server never opened the sign'); })]);
+        bot.updateSign(sign, 'Iron\nin the east');
+        await delay(800);
+    }
+    await cmd(`tp ${NAME} 0.5 70 0.5 -90 0`);
+    await delay(1500);
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
@@ -77,18 +133,15 @@ try {
     const recall = what => getCommand('!recall').perform(agent, what);
     /** Lets the recorder finish the look-around it is in, and any it starts right after. */
     const settled = async () => { await delay(400); await waitFor(() => !handle.recorder.busy, 20000, () => 'the look-around never finished'); await delay(300); };
+    const cellsOf = thing => [thing, thing.also].filter(Boolean).map(p => [p.x, p.y, p.z].join(',')).sort();
+    const walkTo = (x, y, z) => act('test:walk', () => skills.goToPosition(bot, x, y, z, 0));
+    /** Puts the bot in the exact middle of the platform, facing east: a walk can end a little off it. */
+    const toMiddle = async () => { await cmd(`tp ${NAME} 0.5 70 0.5 -90 0`); await delay(1000); };
 
-    // A stone platform in the air with the bot in the middle, and a double chest a few blocks east. The
-    // chest faces west, so seen from the front its left half is the southern one.
-    await cmd('fill -20 69 -20 20 69 20 stone');
-    await cmd('fill -20 70 -20 20 80 20 air');
-    await cmd(`tp ${NAME} 0.5 70 0.5 -90 0`);
-    await cmd('setblock 4 70 0 chest[facing=west,type=right]');
-    await cmd('setblock 4 70 1 chest[facing=west,type=left]');
-    await cmd('item replace block 4 70 0 container.0 with iron_ingot 30');
-    await cmd('item replace block 4 70 0 container.5 with bread 6');
-    await delay(2500);
+    await delay(1500);
     await settled();
+    // Through a player's screen the bot looks round the platform, as a player arriving would.
+    await lookRound(bot, settled);
 
     await step('what is in view is remembered from real chunk data, and what is buried is not', () => {
         const cells = memory().cells;
@@ -100,11 +153,61 @@ try {
 
     await step('a real double chest is one thing, and it makes a place', () => {
         const things = memory().things;
-        assert.equal(things.count('chest'), 1, 'the game marks the halves left and right; memory joins them');
-        const chest = things.get(4, 70, 1);
-        assert.deepEqual([chest.x, chest.also?.x, chest.kind], [4, 4, 'container']);
-        assert.match(getCommand('!places').perform(agent), /an unnamed site near 4, 70, [01]: chest 1/);
+        assert.equal(things.count('chest'), 1, 'the two halves are one chest');
+        const chest = things.get(...CHEST[1]);
+        assert.equal(chest?.kind, 'container', JSON.stringify(chest));
+        assert.deepEqual(cellsOf(chest), CHEST.map(String), 'with its other half');
+        const places = getCommand('!places').perform(agent);
+        assert.match(places, /an unnamed site near [^\n]*chest 1/, places);
         return { state: chest.state };
+    });
+
+    await step('the door and the bed are each one thing, under the names this edition gives them', () => {
+        const things = memory().things;
+        const door = things.get(...DOOR);
+        assert.equal(door?.kind, 'passage', `door: ${JSON.stringify(door)}`);
+        assert.equal(door.name, NAMES.door);
+        assert.deepEqual(cellsOf(door), [String(DOOR), String([DOOR[0], DOOR[1] + 1, DOOR[2]])], 'both halves');
+        assert.equal(things.count(NAMES.door), 1);
+        const bed = things.get(...BED);
+        assert.equal(bed?.kind, 'bed', `bed: ${JSON.stringify(bed)}`);
+        assert.equal(bed.name, NAMES.bed);
+        assert.equal(cellsOf(bed).length, 2, 'both halves');
+        assert.equal(things.count(NAMES.bed), 1);
+        return { door: door.state, bed: bed.state };
+    });
+
+    await step('the wheat is a field, with one plant that is not ripe', () => {
+        const fields = memory().things.fieldsNear({ x: WHEAT[0], y: WHEAT[1], z: WHEAT[2] }, { maxDistance: 16 });
+        assert.ok(fields.some(field => field.crop === 'wheat' && field.count === 1 && field.ripe === 0), JSON.stringify(fields));
+    });
+
+    await step('the sign is remembered with what it says, as a player wrote it', () => {
+        const sign = memory().things.get(...SIGN);
+        assert.equal(sign?.kind, 'sign', JSON.stringify(sign));
+        assert.equal(sign.text, 'Iron / in the east');
+    });
+
+    await step('walled in, the bot still knows the door, as it last saw it', async () => {
+        await toMiddle();
+        await settled();
+        await box('stone');
+        await delay(1000);
+        try {
+            const [state, upper, lower] = NAMES.half;
+            handle.perception.invalidate();
+            const top = handle.perception.blockAt(new Vec3(DOOR[0], DOOR[1] + 1, DOOR[2]));
+            assert.ok(top?.rememberedAt, 'the upper half comes from memory, not from the world');
+            assert.equal(top.name, NAMES.door);
+            assert.equal(propsOfState(bot.registry, top.stateId)[state], upper);
+            const bottom = handle.perception.blockAt(new Vec3(...DOOR));
+            assert.ok(bottom?.rememberedAt, 'and the lower half');
+            assert.equal(propsOfState(bot.registry, bottom.stateId)[state], lower);
+        } finally {
+            await box('air');
+            await delay(800);
+            await settled();
+        }
     });
 
     await step('a full look-around fits in a few short slices', async () => {
@@ -128,16 +231,15 @@ try {
     });
 
     await step('L4: it opens the chest, walks away, and still knows what was inside', async () => {
-        await act('test:walk', () => skills.goToPosition(bot, 2, 70, 0, 0));
-        const block = bot.blockAt(new Vec3(4, 70, 0));
-        const container = await bot.openContainer(block);
+        await walkTo(2, 70, 0);
+        const container = await bot.openContainer(bot.blockAt(new Vec3(...CHEST[0])));
         await delay(400);
         container.close();
         await delay(400);
-        assert.deepEqual(memory().things.get(4, 70, 0).contents.items, { iron_ingot: 30, bread: 6 });
-        await act('test:walk', () => skills.goToPosition(bot, -14, 70, 0, 0));
+        assert.deepEqual(memory().things.get(...CHEST[0]).contents.items, { iron_ingot: 30, bread: 6 });
+        await walkTo(-14, 70, 0);
         const iron = recall('iron');
-        assert.match(iron, /^IN CONTAINERS YOU LOOKED INTO\n- chest at 4, 70, [01]: iron_ingot 30 \(looked .*\), 1\d blocks east, about \d+ seconds on foot by a way you know/);
+        assert.match(iron, /^IN CONTAINERS YOU LOOKED INTO\n- chest at [45], 70, 0: iron_ingot 30 \(looked .*\), 1\d blocks east, about \d+ seconds on foot by a way you know/, iron);
         return { recall: iron.split('\n')[1] };
     });
 
@@ -157,38 +259,20 @@ try {
         assert.match(recall('west end'), /^PLACE\n- "west end"/);
     });
 
-    await step('L3 and A6: back after a minute away, it notices a new hut and a missing chest, and says so once', async () => {
-        await act('test:walk', () => skills.goToPosition(bot, 0, 70, 0, 0));
+    await step('L3 and A6: after a minute unable to see, it notices a new hut and a missing chest, and says so once', async () => {
+        await walkTo(0, 70, 0);
+        await toMiddle();
         await settled();
-        // The director takes the bot far away, changes the place, waits out the minute, and brings it back.
-        // The place stays loaded meanwhile: a vanilla server unloads a chunk the player has left, and an edit
-        // made while it is unloading is lost, so the bot would come back to the place as it was.
-        await cmd('forceload add -16 -16 16 16');
-        // The far spot is loaded before the bot goes, so its platform is there when it lands. Built on
-        // chunks still loading, the platform was missing and the bot fell to its death.
-        await cmd('forceload add 288 288 319 319');
-        await delay(1000);
-        await cmd('fill 295 69 295 305 69 305 stone');
-        // A stone wall in front of it while it waits. It stands the whole minute looking at the wall, with
-        // nothing changing, and then sees the wall torn down: that happened in front of it, and is no news.
-        await cmd('fill 303 70 298 303 72 302 stone');
-        await cmd(`tp ${NAME} 300.5 70 300.5`);
-        await delay(1500);
-        assert.ok(bot.entity.position.x > 299 && bot.entity.position.y >= 69.9, `it stands on the far platform: ${bot.entity.position}`);
-        await cmd('fill 8 70 -8 12 72 -4 oak_planks');
-        await cmd('fill 9 70 -7 11 71 -5 air');
-        await cmd('setblock 4 70 0 air');
-        await cmd('setblock 4 70 1 air');
-        await cmd('kill @e[type=item]');
+        // Boxed in, the bot sees nothing of the platform while the director changes it and waits out the
+        // minute. Then the box is taken down in front of it: that it watched, and it is no news.
+        await box('stone');
+        await delay(800);
+        await fill([8, 70, -8], [12, 72, -4], 'oak_planks');
+        await fill([9, 70, -7], [11, 71, -5], 'air');
+        for (const cell of CHEST) await set(cell, 'air');
+        await stage.clearEntities(); // what the chest held, where a server drops it
         await delay(61_000);
-        await cmd('fill 303 70 298 303 72 302 air');
-        await delay(1500);
-        await settled();
-        await delay(2500);
-        await settled();
-        const watched = await act('test:noop', async () => true);
-        assert.doesNotMatch(watched.text ?? watched.message ?? '', /Noticed/, 'it watched the wall come down');
-        await cmd(`tp ${NAME} 0.5 70 0.5 -90 0`);
+        await box('air');
         await delay(1500);
         await settled();
         await delay(2500); // the two quiet seconds before a group of differences becomes a note
@@ -197,7 +281,10 @@ try {
         const text = result.text ?? result.message ?? '';
         assert.match(text, /Noticed .*Gone: chest 1\./, text);
         assert.match(text, /Noticed .*New: oak_planks \d+\./, text);
-        assert.ok(Number(text.match(/oak_planks (\d+)/)[1]) >= 20, 'the walls it can see are counted, not only the ground row');
+        assert.doesNotMatch(text, /stone/, `it watched its box of stone open: ${text}`);
+        // The hut stands partly on the chest's site, so its planks may be told in two notes.
+        const planks = [...text.matchAll(/New: [^\n]*oak_planks (\d+)/g)].reduce((sum, found) => sum + Number(found[1]), 0);
+        assert.ok(planks >= 20, `the walls it can see are counted, not only the ground row: ${text}`);
         assert.equal(memory().things.count('chest'), 0);
         const again = await act('test:noop', async () => true);
         assert.doesNotMatch(again.text ?? again.message ?? '', /Noticed/, 'a note is passed on once');
@@ -208,10 +295,10 @@ try {
     await step('a place a player told it of stays told until it walks there and sees it; a buried one it walks over stays told', async () => {
         // A walkway south to ground it has never been near, with a chest at the far end. The player gives
         // the lookout as x and z only, as players do, and a cellar ten blocks under the walkway's middle.
-        await cmd('forceload add -16 16 16 63');
-        await cmd('fill -6 69 21 6 69 60 stone');
-        await cmd('fill -6 70 21 6 75 60 air');
-        await cmd('setblock 1 70 52 chest[facing=north]');
+        await stage.keepLoaded(-16, 16, 16, 63);
+        await fill([-6, 69, 21], [6, 69, 60], 'stone');
+        await fill([-6, 70, 21], [6, 75, 60], 'air');
+        await set([1, 70, 52], 'chest');
         await delay(1500);
         const tell = (name, where) => getCommand('!rememberToldPlace').perform(agent, name, where);
         assert.match(tell('lookout', '0, 50'), /^Saved "lookout", as you were told: 0, \?, 50, 50 blocks south\./);
@@ -256,7 +343,6 @@ try {
 
     await step('memory is saved, in small files', async () => {
         assert.equal(memory().save(), 0);
-        const { readdirSync, statSync } = await import('node:fs');
         const dir = memory().dir;
         const files = readdirSync(dir);
         for (const name of ['trail.json', 'things.json', 'places.json', 'cells']) assert.ok(files.includes(name), `${name} is missing`);
@@ -266,7 +352,7 @@ try {
     });
 
     await step('after all of that, the bot sent no command', () => {
-        assert.deepEqual(commandsSent, []);
+        stage.sentNoCommand(bot);
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
@@ -276,5 +362,6 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
+    process.exit(process.exitCode ?? 0);
 }

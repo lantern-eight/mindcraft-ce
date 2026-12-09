@@ -35,7 +35,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
- *   `summonVillager`, `summonGrown`, `door`, `bed`
+ *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`, `putInSlot`
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
 export const GROUND_Y = -60;
@@ -176,6 +176,13 @@ async function javaStage(port) {
             await cmd(`setblock ${x} ${y} ${z} red_bed[part=foot,facing=south]`);
             await cmd(`setblock ${x} ${y} ${z + 1} red_bed[part=head,facing=south]`);
         },
+        /** Stands a wooden sign in a cell, with nothing written on it. */
+        async sign(x, y, z) { await cmd(`setblock ${x} ${y} ${z} oak_sign`); },
+        /** Sets a double chest in a cell and the next one east, its front to the north. */
+        async doubleChest(x, y, z) {
+            await cmd(`setblock ${x} ${y} ${z} chest[facing=north,type=left]`);
+            await cmd(`setblock ${x + 1} ${y} ${z} chest[facing=north,type=right]`);
+        },
         /** Gives a player an effect, without its particles. */
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect give ${name} ${effect} ${seconds} ${level} true`); },
         /** Gives a player one tool already worn by `damage` uses. */
@@ -284,6 +291,12 @@ async function bedrockStage() {
         // A Bedrock server sets both halves of a door, and of a bed, from the one block named.
         async door(x, y, z) { await cmd(`setblock ${x} ${y} ${z} wooden_door`); },
         async bed(x, y, z) { await cmd(`setblock ${x} ${y} ${z} bed`); },
+        async sign(x, y, z) { await cmd(`setblock ${x} ${y} ${z} standing_sign`); },
+        // Two chests set side by side, facing the same way, are paired by the server.
+        async doubleChest(x, y, z) {
+            await cmd(`setblock ${x} ${y} ${z} chest`);
+            await cmd(`setblock ${x + 1} ${y} ${z} chest`);
+        },
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },
