@@ -35,7 +35,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `fillsFit`, `sentNoCommand`, `stop`,
- *   `summonVillager`
+ *   `summonVillager`, `summonGrown`, `door`, `bed`
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
 export const GROUND_Y = -60;
@@ -79,8 +79,10 @@ const BEDROCK_BLOCKS = {
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
 };
+// The blocks the scenes set that Bedrock calls by another name: Java's block of snow is Bedrock's `snow`.
+const BEDROCK_NAMES = { snow_block: 'snow' };
 const bedrockBlock = (name, states) => {
-    if (!states || !Object.keys(states).length) return name;
+    if (!states || !Object.keys(states).length) return BEDROCK_NAMES[name] ?? name;
     if (!BEDROCK_BLOCKS[name]) throw new Error(`stage.js has no Bedrock way to write ${name} with states yet`);
     return BEDROCK_BLOCKS[name](states);
 };
@@ -138,6 +140,18 @@ async function javaStage(port) {
             const what = child ? 'Age:-24000' : `VillagerData:{profession:"minecraft:${profession}",level:${level},type:"minecraft:plains"}`;
             await cmd(`summon villager ${x} ${y} ${z} {NoAI:1b,${what}}`);
             return child ? { child: true } : { jobs: [job], level };
+        },
+        /** Summons a mob that is sure to be grown: a plain `summon` makes a child now and then. */
+        async summonGrown(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {Age:0,IsBaby:0b}`); },
+        /** Sets a wooden door in a cell and the one over it, shut, across the way east and west. */
+        async door(x, y, z) {
+            await cmd(`setblock ${x} ${y} ${z} oak_door[half=lower,facing=east]`);
+            await cmd(`setblock ${x} ${y + 1} ${z} oak_door[half=upper,facing=east]`);
+        },
+        /** Sets a bed down: one half in the cell given, the other in the next cell south. */
+        async bed(x, y, z) {
+            await cmd(`setblock ${x} ${y} ${z} red_bed[part=foot,facing=south]`);
+            await cmd(`setblock ${x} ${y} ${z + 1} red_bed[part=head,facing=south]`);
         },
         /** Gives a player an effect, without its particles. */
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect give ${name} ${effect} ${seconds} ${level} true`); },
@@ -221,6 +235,14 @@ async function bedrockStage() {
             await cmd(`summon villager ${x} ${y} ${z} 0 0 ${event}`);
             return child ? { child: true } : { jobs, level: 1 };
         },
+        // Each kind of mob has an event of its own that makes a grown one (BEDROCK_GROWN).
+        async summonGrown(kind, x, y, z) {
+            if (!BEDROCK_GROWN[kind]) throw new Error(`stage.js has no Bedrock event that makes a grown ${kind} yet`);
+            await cmd(`summon ${kind} ${x} ${y} ${z} 0 0 ${BEDROCK_GROWN[kind]}`);
+        },
+        // A Bedrock server sets both halves of a door, and of a bed, from the one block named.
+        async door(x, y, z) { await cmd(`setblock ${x} ${y} ${z} wooden_door`); },
+        async bed(x, y, z) { await cmd(`setblock ${x} ${y} ${z} bed`); },
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },
@@ -269,6 +291,8 @@ const BEDROCK_VILLAGERS = {
     'minecraft:spawn_armorer': ['armorer', 'weaponsmith', 'toolsmith'],
     'minecraft:spawn_farmer': ['farmer', 'fisherman', 'shepherd', 'fletcher', 'mason'],
 };
+// The event that makes a grown mob, for each kind the scenes summon that way.
+const BEDROCK_GROWN = { sheep: 'spawn_adult', zombie: 'minecraft:as_adult' };
 // The name of the one box a Bedrock server is asked to keep loaded.
 const AREA = 'stage';
 // The render distance a Bedrock bot asks for, in chunks.

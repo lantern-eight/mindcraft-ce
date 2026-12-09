@@ -25,8 +25,8 @@ Treat a Bedrock bot as something to experiment with on a world you can afford to
 ## Skills
 
 The skills are Mindcraft's own. They were written for Java Edition, and there is one copy of them for both
-editions. Each one below was run on a Bedrock server with fair play off, in a small scene of its own, and
-the world was checked afterwards:
+editions. Each one below is run on a Bedrock server, in a small scene of its own, and the world is checked
+afterwards:
 
 | | |
 |---|---|
@@ -41,8 +41,11 @@ the world was checked afterwards:
 `avoidEnemies` runs in `bedrock_fair_play.js` instead, with fair play on: the reflex that flees a monster
 in view calls it.
 
-One scene on flat ground shows that a skill works, not that it works everywhere. The scenes are in
-`tests/live/bedrock_skills.js` ([Testing](#testing)).
+One scene on flat ground shows that a skill works, not that it works everywhere. Most of the scenes are in
+`tests/live/skills_scenarios.js`, with fair play off; crafting, mining, smelting, tilling, picking items up
+and trading have scripts of their own (`crafting_scenarios.js`, `mining_scenarios.js`,
+`smelting_scenarios.js`, `look_first_scenarios.js`, `travel_scenarios.js`, `villager_scenarios.js`).
+`skills_scenarios.js` runs the same scenes on a Java server ([Testing](#testing)).
 
 ## Trying It
 
@@ -158,8 +161,8 @@ So they need Docker, and nothing to set. They make no model calls, and print one
 ```bash
 node tests/live/fleet.js --suite=bedrock               # every script below in the suite, both views, side by side
 node tests/live/smoke_scenarios.js --edition=bedrock   # the layer under the skills
-node tests/live/bedrock_skills.js                      # every skill, a scene each
-node tests/live/bedrock_skills.js --only=craftRecipe,goToBed   # only the scenes whose names start so
+node tests/live/skills_scenarios.js --edition=bedrock  # the stock skills, a scene each
+node tests/live/skills_scenarios.js --edition=bedrock --only=useDoor,goToBed   # only the scenes whose names start so
 node tests/live/villager_scenarios.js --edition=bedrock   # villagers and trading
 node tests/live/bedrock_perception.js                  # fair play's sight and hearing
 node tests/live/bedrock_memory.js                      # world memory's look-around
@@ -180,10 +183,9 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
 - **`smoke_scenarios.js`** joins through the repo's own start-up code and checks what every skill leans on:
   game data, seeing blocks, chat, walking, digging, picking up, placing, a chest, crafting. It is the first
   script of each edition's suite, and stops at the first step that fails.
-- **`bedrock_skills.js`** calls each stock skill the way the agent does, with fair play off, and checks
-  the world afterwards. It builds each scene from the console, so it needs one. A second bot joins for
-  the skills that need another player. Two scenes, the one with a monster and the one where the bot gets
-  hungry, set the difficulty to normal and back to peaceful.
+- **`skills_scenarios.js`** calls each stock skill the way the agent does, with fair play off, and checks
+  the world afterwards. A second bot joins for the skills that need another player. Two scenes, the one
+  with a monster and the one where the bot gets hungry, set the difficulty to normal and back to peaceful.
 - **`villager_scenarios.js`** summons a cleric, a second grown villager, one with no job and a child, each
   in a pen, and checks the job, level and age the bot reads for each, `!entities`, that the child is
   refused, and a trade with the cleric from showing its trades to the goods arriving.
@@ -266,15 +268,15 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   which is what it checks. The Bedrock twin of `farming_scenarios.js`; whose field it is is the same code on both
   editions and is left to that one.
 
-- **Scripts for both editions.** `narrow_view_scenarios.js`, `look_first_scenarios.js`,
+- **Scripts for both editions.** The three above, `narrow_view_scenarios.js`, `look_first_scenarios.js`,
   `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
   `turning_scenarios.js` and `danger_scenarios.js` are one set of scenes each, run on a Java server by
   default and on a Bedrock one with `--edition=bedrock` (or `MC_TEST_EDITION=bedrock`, which `fleet.js` sets).
   The `README.md` table says what each checks. `tests/live/stage.js` gives a script its server, its bot's
-  settings and the console lines that differ between the editions (a block with its states, a mob held
-  still, an effect, an item dropped on the ground, a stretch of the world kept loaded while a scene is built
-  beyond the server's reach), and both flat worlds have the ground at the same height, so a scene is written
-  once.
+  settings and the console lines that differ between the editions (a block with its states, a door, a bed, a
+  mob held still, a grown mob, a villager with a job, an effect, an item dropped on the ground, a stretch of
+  the world kept loaded while a scene is built beyond the server's reach), and both flat worlds have the
+  ground at the same height, so a scene is written once.
 
 A step marked as a known gap reports what happens and never fails the run, and when it starts passing
 the output says so. `tests/live/bedrock_fixture.js` explains each variable.
@@ -402,7 +404,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_skills.js`, `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js`, `tests/live/bedrock_neighbor.js` | The live tests of Bedrock's own: the skills, fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js`, `tests/live/bedrock_neighbor.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |
