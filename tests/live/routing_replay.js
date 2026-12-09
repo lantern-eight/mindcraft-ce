@@ -184,6 +184,49 @@ bot.on('path_update', r => {
     for (let dy = -1; dy <= 2; dy++) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]])
         box.push(`${dx},${dy},${dz}=${bot.blockAt(feet.offset(dx, dy, dz))?.name}`);
     console.log(at(), 'NO ROUTE at', key, '| has', held || 'nothing', '|', box.join(' '));
+    // What the legs believe round the spot, a slice per height, north at the top: '.' seen open, '#' seen solid,
+    // ',' never seen and taken for ground, 'H' never seen over open air and not taken for ground, and a letter for
+    // the rule that guessed a cell: D deepRock, C caveRock, W walledIn, N shadowNoted, S shadow, c cover, b beyond,
+    // o wasOpen.
+    const legs = contest.handle?.legs;
+    if (!legs?.cellNote) return;
+    const LETTER = { deepRock: 'D', caveRock: 'C', walledIn: 'W', shadowNoted: 'N', shadow: 'S', cover: 'c', beyond: 'b', wasOpen: 'o', underWater: '~', iceSheet: 'i' };
+    // Every cell the planner can reach from here, and for the ones farthest west the notes of the cells round
+    // them: where the reachable ground ends, and what ends it.
+    try {
+        const movements = bot.pathfinder.movements, reached = new Map(), queue = [{ x: feet.x, y: feet.y, z: feet.z, remainingBlocks: 0 }];
+        reached.set(`${feet.x},${feet.y},${feet.z}`, queue[0]);
+        while (queue.length && reached.size < 400) {
+            const node = queue.shift();
+            for (const move of movements.getNeighbors(node)) {
+                const k = `${Math.floor(move.x)},${Math.floor(move.y)},${Math.floor(move.z)}`;
+                if (reached.has(k) || move.toBreak.length || move.toPlace.length) continue;
+                reached.set(k, { x: Math.floor(move.x), y: Math.floor(move.y), z: Math.floor(move.z), remainingBlocks: 0 });
+                queue.push(reached.get(k));
+            }
+        }
+        const cells = [...reached.values()].sort((a, b) => a.x - b.x || a.z - b.z || a.y - b.y);
+        console.log(at(), 'REACHED', cells.length, cells.map(c => `${c.x},${c.y},${c.z}`).join(' '));
+        for (const c of cells.slice(0, 4)) {
+            const round = [];
+            for (let dy = -2; dy <= 3; dy++) for (const [dx, dz] of [[0, 0], [-1, 0], [0, 1], [0, -1], [-1, 1], [-1, -1]])
+                round.push(`${dx},${dy},${dz}=${legs.cellNote(c.x + dx, c.y + dy, c.z + dz)}`);
+            console.log(at(), 'EDGE', `${c.x},${c.y},${c.z}`, round.join(' | '));
+        }
+    } catch (error) { console.log(at(), 'REACHED failed', error.message); }
+    console.log(at(), 'BELIEVED round', key, 'underground', legs.underground?.() ?? 'no');
+    for (let dy = 3; dy >= -3; dy--) {
+        const rows = [];
+        for (let dz = -4; dz <= 4; dz++) {
+            let row = '';
+            for (let dx = -4; dx <= 4; dx++) {
+                const note = legs.cellNote(feet.x + dx, feet.y + dy, feet.z + dz), [name, rule, hang] = note.split(' ');
+                row += hang ? 'H' : !rule ? (/air/.test(name) ? '.' : '#') : rule === 'open' ? ',' : rule === 'seen' ? (/air/.test(name) ? '.' : '#') : (LETTER[rule] ?? '?');
+            }
+            rows.push(row);
+        }
+        console.log(`  y ${feet.y + dy}: ${rows.join(' | ')}`);
+    }
 });
 // At a stuck reset, the cells round the step under way: what the route believed (`?` never seen, `~` a guess),
 // what is really there, and what perception answers (`@` from memory). A bot pushing against something it
@@ -329,6 +372,7 @@ const each = setInterval(() => {
     if (outFile && tripStart !== null) fineTrack.push([Math.round((Date.now() - tripStart) / 1000), ...[p.x, p.y, p.z].map(v => Math.round(v * 10) / 10)]);
     console.log(at(), 'at', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2), 'ground', bot.entity.onGround, 'keys', Object.keys(c).filter(k => c[k]).join('+') || '-',
         'in', bot.blockAt(p.floored())?.name, 'on', bot.blockAt(p.offset(0, -0.5, 0).floored())?.name,
+        'underground', contest.handle?.legs?.underground?.() ?? 'no',
         ...(edition === 'bedrock' ? [] : ['sky', bot.world?.getSkyLight?.(p.floored()), 'skyOver', bot.world?.getSkyLight?.(p.floored().offset(0, 3, 0))]));
 }, 1000);
 // The travel is asked for as a trip asks for it: again whenever it comes back short, until the bot is there or
