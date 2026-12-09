@@ -36,7 +36,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
- *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`;
+ *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `litCreeper`, `onBlast`;
  *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
@@ -263,6 +263,23 @@ async function javaStage(port) {
         },
         /** Sets off a creeper's blast at a spot, a second on. It breaks no blocks. */
         async blast(x, y, z) { await cmd(`summon creeper ${x} ${y} ${z} {Fuse:1s,ignited:1b,ExplosionRadius:0b,NoAI:1b}`); },
+        /**
+         * Summons a mob with its wits about it, one that stays in the world: a zombie grown (a summon makes a
+         * baby now and then, which runs as fast as a player sprints), a creeper whose blast reaches nothing.
+         */
+        async summon(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {PersistenceRequired:1b${JAVA_SUMMONED[kind] ?? ''}}`); },
+        /**
+         * Summons a creeper already lit, standing where it is put, which goes off when its fuse has burned.
+         * `long` gives it a fuse of 10 s where the game's is 1.5 s, `silent` takes its hiss away, and `harmless`
+         * (unless turned off) takes its blast's reach away: it still goes off, and hurts nothing. Returns which
+         * of the three the creeper it made has.
+         */
+        async litCreeper(x, y, z, { long = false, silent = false, harmless = true } = {}) {
+            await cmd(`summon creeper ${x} ${y} ${z} {Fuse:${long ? 200 : 30}s,ignited:1b,NoAI:1b${harmless ? ',ExplosionRadius:0b' : ''}${silent ? ',Silent:1b' : ''}}`);
+            return { long, silent, harmless };
+        },
+        /** Calls `seen(at)` for every blast the server tells the bot of, with its middle. */
+        onBlast(bot, seen) { bot._client.on('explosion', packet => seen(packet.center ?? { x: packet.x, y: packet.y, z: packet.z })); },
         /** Throws if the server refused a `fill` for being too big. */
         fillsFit() { assert.doesNotMatch(server.log, /Too many blocks/, 'no fill was too big for the server'); },
         /** Drops one diamond in a cell, lying still where it lands, the way a mined block's drop appears. */
@@ -309,6 +326,10 @@ async function bedrockStage() {
     };
     let area = false;
     const letGo = async () => { if (area) { area = false; await cmd(`tickingarea remove ${AREA}`); } };
+    // Mob griefing is turned off once, by the first thing that needs the scene to outlast a blast: a bot
+    // joining puts the world's rules back as the game makes them.
+    let griefing = true;
+    const noGriefing = async () => { if (griefing) { griefing = false; await cmd('gamerule mobgriefing false'); } };
     return {
         edition: 'bedrock',
         settings: bedrockTestSettings(server),
@@ -338,7 +359,7 @@ async function bedrockStage() {
             await delay(2500);
             // The first bot in puts the world back as every script expects it. One that joins later, into a
             // scene already built, is only made fresh itself.
-            if (hands.size === 0) await freshStart(server, [bot]);
+            if (hands.size === 0) { await freshStart(server, [bot]); griefing = true; }
             else await freshBot(server, bot);
             hands.set(bot, { openContainer: bot.openContainer, openBlock: bot.openBlock, activateBlock: bot.activateBlock, updateSign: bot.updateSign });
             await cmd('gamerule domobspawning false');
@@ -454,6 +475,29 @@ async function bedrockStage() {
             await cmd('gamerule mobgriefing false');
             await cmd(`summon creeper ${x} ${y} ${z} 0 0 minecraft:start_exploding_forced`);
         },
+        // A Bedrock console can't weaken a creeper's blast. With mob griefing off it breaks no blocks, and
+        // hurts as any creeper's does.
+        async summon(kind, x, y, z) {
+            await noGriefing();
+            await cmd(`summon ${kind} ${x} ${y} ${z}${BEDROCK_SUMMONED[kind] ?? ''}`);
+        },
+        // A Bedrock console can give a creeper no fuse of its own length, no silence and no weaker blast, nor
+        // take its wits. Lit by the event the game's own creepers start exploding with, it burns for the
+        // game's 1.5 s, hisses, and blasts at full strength, whatever is asked; slowed until it can't take a
+        // step, it goes off where it was put. Mob griefing is off, so the scene stays standing.
+        async litCreeper(x, y, z) {
+            await noGriefing();
+            await cmd(`summon creeper ${x} ${y} ${z} 0 0 minecraft:start_exploding_forced`, 0);
+            await cmd('effect @e[type=creeper] slowness 30000 255 true', 0);
+            return { long: false, silent: false, harmless: false };
+        },
+        // A Bedrock server sends a blast as its sound, played where it went off. A lightning bolt strikes with
+        // the same sound, sent as the bolt's own, and is no blast.
+        onBlast(bot, seen) {
+            bot._client.on('level_sound_event', packet => {
+                if (packet?.sound_id === 'explode' && packet.entity_type !== 'minecraft:lightning_bolt') seen(packet.position);
+            });
+        },
         // A Bedrock console doesn't say what it refused; the scenes' fills are sized for both editions' limit.
         fillsFit() {},
         // A Bedrock console can't summon an item. It can drop what mining a block gives, which comes out with a
@@ -494,6 +538,10 @@ const BEDROCK_VILLAGERS = {
 };
 // The event that makes a grown mob, for each kind the scenes summon that way.
 const BEDROCK_GROWN = { sheep: 'spawn_adult', zombie: 'minecraft:as_adult' };
+// What `summon` adds for a kind of mob, as each edition's console writes it: a zombie grown, and on Java a
+// creeper whose blast reaches nothing.
+const JAVA_SUMMONED = { zombie: ',IsBaby:0b', creeper: ',ExplosionRadius:0b' };
+const BEDROCK_SUMMONED = { zombie: ' 0 0 minecraft:as_adult' };
 // The name of the one box a Bedrock server is asked to keep loaded.
 const AREA = 'stage';
 // The render distance a Bedrock bot asks for, in chunks.

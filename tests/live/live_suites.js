@@ -17,7 +17,7 @@ export const JAVA_SCRIPTS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fa
 export const BEDROCK_SCRIPTS = ['smoke_scenarios', 'fairplay_perception_smoke', 'narrow_view_scenarios', 'look_first_scenarios',
     'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios',
     'explore_scenarios', 'turning_scenarios', 'mining_scenarios', 'fairplay_scenarios', 'storage_scenarios', 'stow_scenarios', 'smelting_scenarios',
-    'farming_scenarios', 'neighbor_scenarios', 'danger_scenarios', 'bedrock_threats', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
+    'farming_scenarios', 'neighbor_scenarios', 'danger_scenarios', 'bedrock_threats', 'threat_scenarios', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
     'storage_agent_scenarios', 'agent_scenarios', 'narration_scenarios'];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
