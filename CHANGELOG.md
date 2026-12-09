@@ -25,6 +25,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot collecting a block it stands square in front of digs it, instead of giving it up as out of reach.
+  mineflayer's dig could answer "Block not in view" for a block right before the bot's eyes, by a rounding
+  error, and after two tries the bot left that block: it came back with fewer than it was asked for, or went
+  off for one farther away. Collecting now checks that answer with a ray of its own at the block.
 - `!givePlayer` tosses a stack from 2.6 to 3.6 blocks away, where it lands within reach of a player who
   stays still. It tossed from as near as 1.5 blocks, and a walk up to the player ended about 1.7 blocks off:
   from there a throw on a Java server, which lands 2.6 to 4 blocks off, went past the player two times in
