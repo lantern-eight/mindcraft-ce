@@ -2452,6 +2452,26 @@ test('a bot that has not seen the ground at its feet looks down toward the goal 
     assert.equal(bot.entity.pitch, 0);
 });
 
+test('a walk to within reach of a block begins with the same look at the ground', async () => {
+    const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    lookAround();
+    assert.equal(legs.believed(1, 0, 0).unseen, true, 'the ground a step ahead is out of view');
+    // The goal a dig walks to keeps its block as a position of its own, not as x and z.
+    const goal = new pf.goals.GoalLookAtBlock(new Vec3(12, 1, 0), bot.world);
+    assert.equal(goal.x, undefined);
+    const movements = new pf.Movements(bot);
+    const stepEast = () => movesFrom(movements, 0, 1, 0)['1,1,0'];
+    assert.equal(stepEast(), undefined, 'no plain step east, onto ground it has not looked at');
+
+    assert.equal(await legs.lookAhead(goal), true);
+    assert.ok(bot.entity.pitch < -0.3, 'it looked down');
+    assert.ok(Math.abs(bot.entity.yaw + Math.PI / 2) < 0.2, 'toward the block');
+    lookAround();
+    assert.ok(!legs.believed(1, 0, 0).unseen, 'and now it has seen the ground a step ahead');
+    assert.deepEqual(stepEast(), { cost: 1, dig: 0, place: 0 }, 'so the walk can take a plain step that way');
+});
+
 // A corridor a block wide, open to the sky, cut into cobblestone three blocks high: it runs south from z -4 to the
 // bend at 6,1,0 and turns east there, on to x 12. The bot stands in the south arm two blocks short of the bend,
 // facing east into the wall, through a player's screen: the floor round the bend it has never looked at.

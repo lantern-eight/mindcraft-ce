@@ -1836,11 +1836,16 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // drop goes, and the bot looks at the first cell of it it hasn't seen: the ways nearest the goal first, and
     // each column once from where it stands, so a landing the lip of the ledge keeps out of view doesn't hold
     // its eyes while there are others to look at.
+    //
+    // Most goals keep where they lead as x and z. One that walks within reach of a block (the pathfinder's
+    // GoalLookAtBlock, which a dig walks to, and GoalPlaceBlock) keeps that block as `pos`, and is looked toward
+    // the same.
     async function lookAhead(goal) {
         lookedFor = goal;
         const p = bot.entity?.position;
-        if (!goal || !p || typeof bot.look !== 'function' || !Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return false;
-        const toward = { x: goal.x + 0.5 - p.x, z: goal.z + 0.5 - p.z };
+        const spot = Number.isFinite(goal?.x) && Number.isFinite(goal?.z) ? goal : goal?.pos;
+        if (!spot || !p || typeof bot.look !== 'function' || !Number.isFinite(spot.x) || !Number.isFinite(spot.z)) return false;
+        const toward = { x: spot.x + 0.5 - p.x, z: spot.z + 0.5 - p.z };
         if (Math.hypot(toward.x, toward.z) < 1) return false;
         // The ground of the first step that way, and of the steps either side of it, not looked at: never seen,
         // or only taken for ground. The step rule takes neither for ground to step on, so both need the glance.

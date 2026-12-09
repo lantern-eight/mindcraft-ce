@@ -31,6 +31,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - On Bedrock, the bot hears a door, a trapdoor, a fence gate, a chest, a barrel, an ender chest and a shulker box
   open and shut. A Bedrock server names those sounds `door.open`, `chest.closed`, `shulkerbox.open` and the like,
   and fair play's hearing listened for other spellings, so none of them was ever heard there.
+- A bot walking up to a block to dig it looks at the ground in front of it first, as it does before any other
+  walk. It set off without that look, and one that had not yet seen the ground round its feet (through a player's
+  screen, with world memory off) set a block down to step up on rather than take a step on that ground.
 - A bot climbing a dark notch or hollow on a mountainside no longer goes in and out of it for the rest of a
   trip. Whether the bot is underground, where ground it hasn't seen is rock, was judged from a few cells
   sampled round its head at each step, so daylight a few blocks back and below was near at one step and gone
