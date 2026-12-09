@@ -38,7 +38,7 @@ afterwards:
 | **Villagers** | `showVillagerTrades`, `tradeWithVillager`, and `!entities` naming each villager's job and level and listing children apart |
 | **Fighting** | `attackNearest`, `defendSelf` |
 
-`avoidEnemies` runs in `bedrock_fair_play.js` instead, with fair play on: the reflex that flees a monster
+`avoidEnemies` runs in `fairplay_scenarios.js` instead, with fair play on: the reflex that flees a monster
 in view calls it.
 
 One scene on flat ground shows that a skill works, not that it works everywhere. Most of the scenes are in
@@ -121,7 +121,7 @@ stay.
 
 | Gap | What happens today |
 |---|---|
-| **Fair play** | Works, with the two limits in the next rows. Checked on a server by `fairplay_perception_smoke.js`: sight (the bot knows the blocks and mobs in view, and not ore inside rock, a chest in a sealed room, a mob behind a wall or the ground under its feet), and hearing a mob's cry, a door and a blast from behind a wall. And by `bedrock_fair_play.js`, as the agent runs it: what the model is told, skills that find and walk to only what the bot has seen, the reach guard, the reflex to flee a monster in view, model-written code, refusing to act as an operator or in creative mode, and no slash command sent. The reach guard holds the bot to a Bedrock player's reach, 5 blocks to a block and 3 to a mob, and a block 4.8 blocks away, past Java's reach, is dug |
+| **Fair play** | Works, with the two limits in the next rows. Checked on a server by `fairplay_perception_smoke.js`: sight (the bot knows the blocks and mobs in view, and not ore inside rock, a chest in a sealed room, a mob behind a wall or the ground under its feet), and hearing a mob's cry, a door and a blast from behind a wall. And by `fairplay_scenarios.js`, as the agent runs it: what the model is told, skills that find and walk to only what the bot has seen, the reach guard, the reflex to flee a monster in view, the combat plugin's swings at a monster out of view, model-written code, refusing to act as an operator or in creative mode, and no slash command sent. The reach guard holds the bot to a Bedrock player's reach, 5 blocks to a block and 3 to a mob: a block 4.8 blocks away, past Java's reach, is dug, and one 5.3 away is refused |
 | **Mobs' everyday noises** | Not heard. A Bedrock client makes a mob's moos and groans up by itself, and the server never sends them, so the bot hears a mob only when it is hurt or dies, or does something the server plays a sound for |
 | **Creepers' own rules** | The creeper reflex backs off the same way as on Java, and a lit creeper is read from its `ignited` flag and heard by its hiss (`fuse`), both checked by `bedrock_threats.js`. What a Bedrock creeper does is not measured yet: at what distances its fuse lights and runs down, and whether it needs to see its target. So the reflex finishes with a creeper that keeps following only by leaving it behind, never by going back in to hit it |
 | **A chunk still arriving** | Bedrock sends a chunk in sections, and never sends one that is all air. Until a section arrives the bot takes it for air, as mineflayer does, so for a moment after a chunk loads the bot can see through a part of it that isn't there yet |
@@ -167,7 +167,7 @@ node tests/live/villager_scenarios.js --edition=bedrock   # villagers and tradin
 node tests/live/fairplay_perception_smoke.js --edition=bedrock   # fair play's sight and hearing
 node tests/live/bedrock_memory.js                      # world memory's look-around
 node tests/live/bedrock_memory_scenarios.js            # world memory as the agent runs it (about 3 minutes)
-node tests/live/bedrock_fair_play.js                   # fair play as a whole, as the agent runs it
+node tests/live/fairplay_scenarios.js --edition=bedrock   # fair play as a whole, as the agent runs it
 node tests/live/bedrock_storage.js                     # chest sorting
 node tests/live/bedrock_stow.js                        # putting away and fetching
 node tests/live/bedrock_smelting.js                    # smelting
@@ -199,12 +199,14 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   how far it is; the trail it walked back there; a place it saved; what a sign says; and, after a minute
   boxed in where it can see nothing, the hut that went up and the chest that went away, told once.
   Then that memory is saved and that no command was sent. The Bedrock twin of `memory_scenarios.js`.
-- **`bedrock_fair_play.js`** installs fair play the way the agent does, with world memory, and runs
-  Mindcraft's real skills and reflexes on such a platform: diamonds buried in rock and one in view, a chest
-  in a sealed room, a zombie held still behind a wall. It checks that the bot finds and digs only what it has
-  seen, can't open the chest through the wall, flees the zombie only once it sees it, runs model-written
-  code that sees no more than it does, refuses to act while an operator or in creative mode, and never
-  sends a command. The Bedrock twin of `fairplay_scenarios.js`.
+- **`fairplay_scenarios.js`**, the same script as on Java, installs fair play the way the agent does, with
+  world memory, and runs Mindcraft's real skills and reflexes on such a platform: diamonds buried in rock and
+  one in view, a chest in a sealed room, a zombie held still behind a wall. It checks that the bot finds and
+  digs only what it has seen, can't open the chest through the wall, reaches a block as far as a Bedrock
+  player does and no farther, flees the zombie only once it sees it, never hits one it can't see, runs
+  model-written code that sees no more than it does, refuses to act while an operator or in creative mode, and
+  never sends a command. A Bedrock console can't summon a mob without its wits, so each mob is held still by
+  slowness at its strongest.
 - **`bedrock_threats.js`** installs fair play and the creeper reflex, lights creepers with Bedrock's own
   start-exploding event, penned in glass where the bot can see them, and checks that the bot reads the fuse
   from the `ignited` flag, steps away the moment the hiss arrives, is 7 or more blocks off at each blast and
@@ -400,7 +402,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |

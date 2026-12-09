@@ -34,7 +34,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
- *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `stop`,
+ *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `door`, `bed`
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
@@ -106,6 +106,7 @@ async function javaStage(port) {
     const server = await vanillaFixture(port);
     const cmd = server.command;
     const commands = new Map(); // each bot that joined: the commands it has sent (command_watch.js)
+    const chats = new Map(); // and the chat lines it has sent
     return {
         edition: 'java',
         settings: { host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' },
@@ -117,6 +118,13 @@ async function javaStage(port) {
         async join(bot) {
             await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('No spawn within 30 s'); })]);
             commands.set(bot, watchCommands(bot));
+            // A chat line has had a packet of its own since 1.19; before, it shared one with commands.
+            const lines = [], write = bot._client.write.bind(bot._client);
+            chats.set(bot, lines);
+            bot._client.write = (name, params, ...rest) => {
+                if (name === 'chat_message' || name === 'chat') lines.push(String(params?.message));
+                return write(name, params, ...rest);
+            };
         },
         /**
          * Has the server keep a box of the world loaded with no player near, so the console can build there
@@ -194,6 +202,8 @@ async function javaStage(port) {
             assert.ok(commands.has(bot), 'the bot joined through the stage, so its commands were watched');
             assert.deepEqual(commands.get(bot), [], 'the bot sent no command');
         },
+        /** The chat lines a bot has sent the server since it joined, each as it left the client. The list grows. */
+        said: bot => chats.get(bot),
         stop: () => server.stop(),
     };
 }
@@ -205,6 +215,7 @@ async function bedrockStage() {
     const cmd = (line, settleMs) => server.command(line, settleMs);
     // What each bot sent the server, by packet name: a command of its own would be among them.
     const sent = new Map();
+    const chats = new Map(); // and its chat lines
     let area = false;
     const letGo = async () => { if (area) { area = false; await cmd(`tickingarea remove ${AREA}`); } };
     return {
@@ -214,13 +225,19 @@ async function bedrockStage() {
         block: bedrockBlock,
         dropIn: (bot, x, y, z) => dropIn(cmd, bot, x, y, z),
         async join(bot) {
-            const names = new Set();
+            const names = new Set(), lines = [];
             sent.set(bot, names);
+            chats.set(bot, lines);
             // Both ways the connection sends: at once (`write`), and with the next batch (`queue`), which is how a
             // line of chat that starts with a slash goes out.
             for (const method of ['write', 'queue']) {
                 const send = bot._client?.[method]?.bind(bot._client);
-                if (send) bot._client[method] = (name, ...rest) => { names.add(name); return send(name, ...rest); };
+                if (!send) continue;
+                bot._client[method] = (name, params, ...rest) => {
+                    names.add(name);
+                    if (name === 'text') lines.push(String(params?.message));
+                    return send(name, params, ...rest);
+                };
             }
             await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('No spawn within 30 s'); })]);
             // A player's own render distance, as short as a Bedrock server gives: a Java test server sends a
@@ -300,6 +317,7 @@ async function bedrockStage() {
         sentNoCommand(bot) {
             assert.ok(!sent.get(bot)?.has('command_request'), 'the bot sent the server no command');
         },
+        said: bot => chats.get(bot),
         async stop() {
             try { await letGo(); } catch { /* the server may be gone already */ }
             await server.stop();

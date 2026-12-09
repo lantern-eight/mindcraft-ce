@@ -162,7 +162,7 @@ node tests/live/fairplay_scenarios.js
 |---|---|
 | `smoke_scenarios.js` | The layer under the skills, on either edition, first in each suite and done in half a minute: joining through the repo's own start-up, game data, seeing blocks, chat out and back, walking ten blocks, digging by hand, picking up, placing, a block put back where one was dug, a chest, and crafting twice. It stops at the first step that fails |
 | `fairplay_perception_smoke.js` | Fair play's sight and hearing on real chunks, packets and sounds, on either edition: an ore inside rock, a chest in a sealed room, a cow in a sealed pen and the dirt under the floor all unknown, a cow behind glass seen, and a door opening, a blast and a cow's cry heard through stone |
-| `fairplay_scenarios.js` | Fair play as a whole, as the agent runs it (`--no-world-memory` for the path without memory) |
+| `fairplay_scenarios.js` | Fair play as a whole, as the agent runs it, on either edition: no slash command leaves the client, the wiring check at spawn, buried diamonds left out of what the model reads and never dug for, a chest behind a wall not opened, a block dug just inside a survival player's reach and refused just past it, a zombie fled only once it is seen and never hit through a wall, a pig walked up to before it is hit, model-written code that sees no more than the bot, and no acting as an operator or in creative mode (`--no-world-memory` for the path without memory) |
 | `memory_scenarios.js` | World memory: what the bot is told it saw, and what changed while it was away (one step waits a minute) |
 | `navigator_scenarios.js` | Travel back along the trail the bot walked |
 | `legs_scenarios.js` | Route planning over only what the bot has seen. |
