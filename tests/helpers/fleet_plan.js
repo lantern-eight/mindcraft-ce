@@ -42,6 +42,16 @@ export function sceneFor(edition, script) {
 }
 
 /**
+ * The model a scene's run plays with, when its own arguments ask for a real one: the name after --model=, beside
+ * --live-model. Null for a run that asks no model, which is every run unless its arguments say so.
+ * @param {string[]} args - the scene job's own arguments
+ */
+export function sceneModel(args) {
+    if (!args.includes('--live-model')) return null;
+    return args.find(arg => arg.startsWith('--model='))?.slice('--model='.length) || null;
+}
+
+/**
  * One route job for each run of each route on each edition: every route there is, spread over the fleet.
  * @param {string[]} editions - 'java', 'bedrock'
  * @param {{name: string, editions?: string[]}[]} routes - the routes there are; one that names its editions

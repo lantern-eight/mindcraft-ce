@@ -37,10 +37,11 @@
 // (--port=), a Bedrock one starts its own server, or is pointed at the slot's test server when it names one,
 // whose world it builds on and tears down (the slot's reset command, when it has one, puts that world back and
 // starts the server first; the routes reset it before each trip too, so a scene leaves nothing they see). The arguments after the third
-// colon are passed on, split at spaces. What comes back is the script's own JSON lines: each step's and its
+// colon are passed on, split at spaces; a scene they ask to play with a real model (`--live-model --model=<name>`,
+// paid: ask first) is handed that model's key in its environment, as a model's route is. What comes back is the script's own JSON lines: each step's and its
 // summary. A scene passed when it exited 0 and its summary doesn't say failed (the scripts end in different
-// ways). Each runs with the view --view= names (narrow if left out), and a Java one is given the port after
-// the slot's for a MindServer too. Scenes are handed out before the routes, since they are short and usually
+// ways). Each runs with the view --view= names (narrow if left out), and is given a port of the slot's own for a
+// MindServer too (--mind-port=), for the scripts that start the whole agent. Scenes are handed out before the routes, since they are short and usually
 // what is being waited on, the longest first: the middle of a scene's runs in the rounds kept in server_data/,
 // or its typical length (live_suites.js) before it has any.
 //
@@ -100,7 +101,7 @@ import os, { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
-import { suiteJobs, sceneFor, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -143,14 +144,17 @@ if (!['skill', 'model'].includes(driver)) throw new Error('--driver= skill or mo
 // The model's key goes to each run in its environment, over ssh, and is never written on the machines: from this
 // machine's environment, or else its keys.json.
 const MODEL_KEYS = { claude: 'ANTHROPIC_API_KEY' };
-const modelKey = (() => {
-    if (driver !== 'model') return null;
-    const key = Object.entries(MODEL_KEYS).find(([prefix]) => option('model', '').startsWith(prefix))?.[1];
+const keyFor = model => {
+    const key = Object.entries(MODEL_KEYS).find(([prefix]) => (model ?? '').startsWith(prefix))?.[1];
     if (!key) return null;
     let value = process.env[key];
     if (!value && existsSync('keys.json')) value = JSON.parse(readFileSync('keys.json', 'utf8'))[key];
     return value ? { key, value } : null;
-})();
+};
+const modelKey = driver === 'model' ? keyFor(option('model', '')) : null;
+// A scene asked to play with a real model (--live-model --model=<name> among its own arguments) is handed that
+// model's key the same way.
+const sceneKey = job => keyFor(sceneModel(job.args));
 const SCRIPTS = { java: driver === 'model' ? 'tests/live/routing_model.js' : 'tests/live/routing_head_to_head.js', bedrock: 'tests/live/bedrock_routing_head_to_head.js' };
 // --maps, or --maps=kinds: the round's pictures, drawn here once the round's results are in.
 const mapKinds = flag('maps') ? '' : option('maps', null);
@@ -552,8 +556,10 @@ async function runScene(job, slot) {
     const { machine, edition, n, side } = slot;
     const tag = `${name}-${edition}-${job.scene}-${job.view}-${job.id}`;
     // Java: the slot's server port, and the next one for the MindServer of a script that starts one (two such
-    // scripts on one machine would otherwise both take its default port).
-    const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--mind-port=${30000 + 10 * n + 1}`] : [];
+    // scripts on one machine would otherwise both take its default port). Bedrock: a MindServer port of the
+    // slot's own too, in a range no Java slot uses; its server picks its own ports.
+    const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--mind-port=${30000 + 10 * n + 1}`] : [`--mind-port=${31000 + 10 * n + 1}`];
+    const key = sceneKey(job);
     const args = [...job.args, ...portArgs, `--fleet-slot=${mapPort(slot)}`, `--fleet-weight=${job.weight}`];
     const file = `tests/live/${job.scene}.js`;
     const script = [
@@ -565,6 +571,7 @@ async function runScene(job, slot) {
         `export MC_TEST_VIEW=${quote(job.view)}`,
         // The edition, for a script that runs on either (tests/live/stage.js).
         `export MC_TEST_EDITION=${quote(edition)}`,
+        ...(key ? [`export ${key.key}=${quote(key.value)}`] : []),
         'mkdir -p server_data/fleet-logs',
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
         // rounds it may be stopped, and a fresh world leaves nothing from the last run for the scene to meet.

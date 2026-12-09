@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, sceneFor, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
 
 test('a suite becomes one scene job for each script and view', () => {
@@ -25,6 +25,13 @@ test("a script only the other edition's suite runs is refused for this edition, 
     assert.doesNotThrow(() => sceneFor('bedrock', 'turning_scenarios'), 'a script in both suites');
     assert.doesNotThrow(() => sceneFor('java', 'fairplay_perception_bench'), 'a script in neither suite');
     assert.throws(() => sceneFor('pocket', 'turning_scenarios'), /java or bedrock/);
+});
+
+test('a scene is handed a model only when its own arguments ask for a real one and name it', () => {
+    assert.equal(sceneModel(['--live-model', '--model=claude-haiku-5-5', '--runs=5']), 'claude-haiku-5-5');
+    assert.equal(sceneModel(['--only=3']), null, 'recorded replies ask no model');
+    assert.equal(sceneModel(['--model=claude-haiku-5-5']), null, 'a model named without --live-model is not played with');
+    assert.equal(sceneModel(['--live-model']), null, 'the profile names the model, and its key is the machine\'s own');
 });
 
 test('every route becomes a job for each run on each edition that has it', () => {
