@@ -17,7 +17,7 @@ export const JAVA_SCRIPTS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fa
 export const BEDROCK_SCRIPTS = ['smoke_scenarios', 'fairplay_perception_smoke', 'narrow_view_scenarios', 'look_first_scenarios',
     'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios',
     'explore_scenarios', 'turning_scenarios', 'mining_scenarios', 'fairplay_scenarios', 'storage_scenarios', 'stow_scenarios', 'smelting_scenarios',
-    'farming_scenarios', 'neighbor_scenarios', 'danger_scenarios', 'bedrock_threats', 'threat_scenarios', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
+    'farming_scenarios', 'neighbor_scenarios', 'danger_scenarios', 'mob_scenarios', 'threat_scenarios', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
     'storage_agent_scenarios', 'agent_scenarios', 'narration_scenarios'];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
@@ -37,7 +37,7 @@ export const TYPICAL_MINUTES = {
     mob_scenarios: 6.3, threat_scenarios: 6, survival_scenarios: 5, villager_scenarios: 0.4, agent_scenarios: 1.9, narration_scenarios: 0.8,
     crafting_scenarios: 2.5,
     smoke_scenarios: 0.6,
-    bedrock_threats: 7, skills_scenarios: 5,
+    skills_scenarios: 5,
 };
 
 // How much of a machine a script needs to itself, for the scripts that fail when other runs crowd the CPU:
@@ -47,8 +47,8 @@ export const TYPICAL_MINUTES = {
 //   danger_scenarios: the walk round a danger zone must keep 16 blocks off; a starved route search settles for
 //     a nearer way. navigator_scenarios, neighbor_scenarios: the walk back must find the planks just built across
 //     its way. legs_scenarios: the bot under ice must break through before its air runs out.
-//     bedrock_threats: the shield must be up between the sound of a skeleton's shot and its arrow landing.
+//     mob_scenarios: on Bedrock the shield must be up between the sound of a skeleton's shot and its arrow landing.
 export const SIZES = {
     danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', neighbor_scenarios: 'half',
-    bedrock_threats: 'half',
+    mob_scenarios: 'half',
 };

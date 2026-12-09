@@ -123,7 +123,7 @@ stay.
 |---|---|
 | **Fair play** | Works, with the two limits in the next rows. Checked on a server by `fairplay_perception_smoke.js`: sight (the bot knows the blocks and mobs in view, and not ore inside rock, a chest in a sealed room, a mob behind a wall or the ground under its feet), and hearing a mob's cry, a door and a blast from behind a wall. And by `fairplay_scenarios.js`, as the agent runs it: what the model is told, skills that find and walk to only what the bot has seen, the reach guard, the reflex to flee a monster in view, the combat plugin's swings at a monster out of view, model-written code, refusing to act as an operator or in creative mode, and no slash command sent. The reach guard holds the bot to a Bedrock player's reach, 5 blocks to a block and 3 to a mob: a block 4.8 blocks away, past Java's reach, is dug, and one 5.3 away is refused |
 | **Mobs' everyday noises** | Not heard. A Bedrock client makes a mob's moos and groans up by itself, and the server never sends them, so the bot hears a mob only when it is hurt or dies, or does something the server plays a sound for |
-| **Creepers' own rules** | The creeper reflex backs off the same way as on Java, and a lit creeper is read from its `ignited` flag and heard by its hiss (`fuse`), both checked by `bedrock_threats.js`. What a Bedrock creeper does is not measured yet: at what distances its fuse lights and runs down, and whether it needs to see its target. So the reflex finishes with a creeper that keeps following only by leaving it behind, never by going back in to hit it |
+| **Creepers' own rules** | The creeper reflex backs off the same way as on Java, and a lit creeper is read from its `ignited` flag and heard by its hiss (`fuse`), both checked by `threat_scenarios.js`. What a Bedrock creeper does is not measured yet: at what distances its fuse lights and runs down, and whether it needs to see its target. So the reflex finishes with a creeper that keeps following only by leaving it behind, never by going back in to hit it |
 | **A chunk still arriving** | Bedrock sends a chunk in sections, and never sends one that is all air. Until a section arrives the bot takes it for air, as mineflayer does, so for a moment after a chunk loads the bot can see through a part of it that isn't there yet |
 | **A place left and come back to** | A Bedrock client is meant to drop the chunks its server stops keeping up to date for it. The library keeps them, so the bot's world goes on holding a place the bot has left as it stood then. Back in sight of it, the bot sees it that way until the chunk arrives again, about a tenth of a second, and world memory, looking in that moment, takes what changed meanwhile for something it watched change: a chest taken while the bot was away may not be told as news |
 | **World memory** | Works, with the limit in the row before. Checked on a server by `memory_scenarios.js`, as the agent runs it: what is in view is remembered and what is buried is not; doors, beds, chests and fields are remembered as the things they are, under Bedrock's names, a double chest as one; a door out of sight is known as it was last seen; a chest opened and walked away from is recalled with what was in it and the way back; the trail, saved places, what a sign says, and the changes found after a minute out of sight, told once; memory saved to disk. Each world has its own memory, named by a hash of the seed the server sends |
@@ -171,7 +171,6 @@ node tests/live/fairplay_scenarios.js --edition=bedrock   # fair play as a whole
 node tests/live/storage_scenarios.js --edition=bedrock # chest sorting
 node tests/live/stow_scenarios.js --edition=bedrock    # putting away and fetching
 node tests/live/smelting_scenarios.js --edition=bedrock # smelting
-node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/legs_scenarios.js --edition=bedrock    # one of the scripts that run on either edition
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in the suite)
 node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in the suite)
@@ -207,16 +206,14 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   model-written code that sees no more than it does, refuses to act while an operator or in creative mode, and
   never sends a command. A Bedrock console can't summon a mob without its wits, so each mob is held still by
   slowness at its strongest.
-- **`bedrock_threats.js`** installs fair play and the creeper reflex, lights creepers with Bedrock's own
-  start-exploding event, penned in glass where the bot can see them, and checks that the bot reads the fuse
-  from the `ignited` flag, steps away the moment the hiss arrives, is 7 or more blocks off at each blast and
-  takes no damage; that it backs off on the hiss alone from a creeper around a corner; and that a creeper
-  following it is left behind, never gone back in to hit, even with a sword. Then the mob reflex and the
-  fight: what the server shows of a zombie's target and a skeleton's aim (nothing, so the edition seam goes
-  by the mob's kind and where it faces), the side a hit came from (the push the server gives the bot), two
-  zombies backed away from, and a lone one fought. Mob griefing is turned off for the run, and hostile mobs
-  are cleared by switching to peaceful, since a console line can't name them. The Bedrock twin of
-  `threat_scenarios.js` and, in brief, `mob_scenarios.js`.
+- **`threat_scenarios.js`** and **`mob_scenarios.js`**, the threat reflexes' scenes, run on either edition
+  (`--edition=bedrock`). On a Bedrock server a creeper is lit with the game's own start-exploding event, so its
+  fuse is the game's second and a half, it hisses, and its blast is a real one; mob griefing is turned off so
+  that it breaks nothing. Two mobs are set on the bot in the same moment by summoning them while it is in
+  creative mode, and hostile mobs are cleared by switching to peaceful, since a console line can't name them.
+  What the scenes read off the server there: a lit creeper's `ignited` flag, nothing of a zombie's target or a
+  skeleton's aim (so the edition seam goes by the mob's kind and where it faces), and the side a hit came from
+  as the push the server gives the bot.
 - **`bedrock_fight_arena.js`** measures the fight rather than checking it: the same rounds and kits as
   `fight_arena.js` on Java (zombies, skeletons and spiders against bare hands up to an iron kit), each run
   several times, with wins, time, damage and swings per kill (`--runs`, `--only`, `--kit`, `--out`). A
@@ -374,8 +371,8 @@ Such a world is shared between runs, so each script starts by putting back what 
 (`freshStart` in `bedrock_fixture.js`): the game's default rules (a script then changes what it needs for its
 run), peaceful, noon, its bots in survival with empty hands and no effects, and each bot back down on the
 world's own ground if a run left it standing on something built. That keeps a rule, an inventory or a position
-one run left behind from failing the next. The scripts that build a floor of their own (`bedrock_threats.js`
-and the arena) take it away when they end, the bot first brought back down. What a run stopped part way through
+one run left behind from failing the next. The script that builds a floor of its own (the arena)
+takes it away when it ends, the bot first brought back down. What a run stopped part way through
 built stays; for that, `bedrock_spawn_check.js --clear`, or a fresh world (stop the server, delete or move its
 world folder, start it again).
 

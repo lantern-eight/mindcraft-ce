@@ -55,7 +55,7 @@ test('every script in the suites has a typical length to order the first round b
 
 test('a script needs one run, half or all of a machine; half is rounded up, and never more than the machine', () => {
     for (const [script, size] of Object.entries(SIZES)) assert.ok(['half', 'all'].includes(size), `${script}: ${size}`);
-    assert.equal(sizeOf('mob_scenarios'), 1);
+    assert.equal(sizeOf('threat_scenarios'), 1);
     assert.equal(weightOf(1, 12), 1);
     assert.equal(weightOf('half', 12), 6);
     assert.equal(weightOf('half', 3), 2);

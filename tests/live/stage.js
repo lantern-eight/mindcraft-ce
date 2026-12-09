@@ -36,7 +36,8 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
- *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `litCreeper`, `onBlast`;
+ *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
+ *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
  *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
@@ -269,6 +270,15 @@ async function javaStage(port) {
          */
         async summon(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {PersistenceRequired:1b${JAVA_SUMMONED[kind] ?? ''}}`); },
         /**
+         * Summons mobs of a kind at `spots` ([x, y, z] each) that all turn on a player in the same moment. Left
+         * to themselves each picks its target on a clock of its own; a mob a player hurt turns on that player at
+         * once, so each takes a hit from the player's hand, which also knocks it back a little.
+         */
+        async summonTogether(kind, spots, name) {
+            for (const [x, y, z] of spots) await cmd(`summon ${kind} ${x} ${y} ${z} {PersistenceRequired:1b${JAVA_SUMMONED[kind] ?? ''}}`);
+            await cmd(`damage @e[type=${kind}] 1 minecraft:player_attack by ${name}`);
+        },
+        /**
          * Summons a creeper already lit, standing where it is put, which goes off when its fuse has burned.
          * `long` gives it a fuse of 10 s where the game's is 1.5 s, `silent` takes its hiss away, and `harmless`
          * (unless turned off) takes its blast's reach away: it still goes off, and hurts nothing. Returns which
@@ -278,8 +288,25 @@ async function javaStage(port) {
             await cmd(`summon creeper ${x} ${y} ${z} {Fuse:${long ? 200 : 30}s,ignited:1b,NoAI:1b${harmless ? ',ExplosionRadius:0b' : ''}${silent ? ',Silent:1b' : ''}}`);
             return { long, silent, harmless };
         },
+        /** Has the one mob of a kind hit a player, from where it stands, however far off that is. */
+        async hitBy(name, kind) { await cmd(`damage ${name} 1 minecraft:mob_attack by @e[type=${kind},limit=1]`); },
+        /** Takes health from a player, with nothing to feel it from. */
+        async hurt(name, amount) { await cmd(`damage ${name} ${amount} minecraft:generic`); },
+        /** Turns the healing of a fed player off, or back on. */
+        async healing(on) { await cmd(`gamerule natural_health_regeneration ${on}`); },
         /** Calls `seen(at)` for every blast the server tells the bot of, with its middle. */
         onBlast(bot, seen) { bot._client.on('explosion', packet => seen(packet.center ?? { x: packet.x, y: packet.y, z: packet.z })); },
+        /**
+         * Calls `heard()` each time the bot's shield stops a hit: the shield's block sound where the bot stands
+         * (an entity status, 29, before 1.21.5).
+         */
+        async onShieldBlock(bot, heard) {
+            const { editionOf } = await import('../../src/agent/edition/index.js');
+            editionOf(bot.registry).onSound(bot, (sound, at) => {
+                if (/shield\.block/.test(sound ?? '') && at && bot.entity && bot.entity.position.distanceTo(at) < 2) heard();
+            });
+            bot._client.on('entity_status', packet => { if (packet.entityId === bot.entity?.id && packet.entityStatus === 29) heard(); });
+        },
         /** Throws if the server refused a `fill` for being too big. */
         fillsFit() { assert.doesNotMatch(server.log, /Too many blocks/, 'no fill was too big for the server'); },
         /** Drops one diamond in a cell, lying still where it lands, the way a mined block's drop appears. */
@@ -481,6 +508,15 @@ async function bedrockStage() {
             await noGriefing();
             await cmd(`summon ${kind} ${x} ${y} ${z}${BEDROCK_SUMMONED[kind] ?? ''}`);
         },
+        // A Bedrock console can't have a mob hurt by a player's hand. Mobs leave a player in creative mode
+        // alone: summoned while the player is in creative, they all turn on it together once it is back in
+        // survival.
+        async summonTogether(kind, spots, name) {
+            await cmd(`gamemode creative ${name}`);
+            for (const [x, y, z] of spots) await cmd(`summon ${kind} ${x} ${y} ${z}${BEDROCK_SUMMONED[kind] ?? ''}`);
+            await delay(1000);
+            await cmd(`gamemode survival ${name}`, 0);
+        },
         // A Bedrock console can give a creeper no fuse of its own length, no silence and no weaker blast, nor
         // take its wits. Lit by the event the game's own creepers start exploding with, it burns for the
         // game's 1.5 s, hisses, and blasts at full strength, whatever is asked; slowed until it can't take a
@@ -491,11 +527,19 @@ async function bedrockStage() {
             await cmd('effect @e[type=creeper] slowness 30000 255 true', 0);
             return { long: false, silent: false, harmless: false };
         },
+        async hitBy(name, kind) { await cmd(`damage ${name} 1 entity_attack entity @e[type=${kind},c=1]`); },
+        async hurt(name, amount) { await cmd(`damage ${name} ${amount}`); },
+        async healing(on) { await cmd(`gamerule naturalregeneration ${on}`); },
         // A Bedrock server sends a blast as its sound, played where it went off. A lightning bolt strikes with
         // the same sound, sent as the bolt's own, and is no blast.
         onBlast(bot, seen) {
             bot._client.on('level_sound_event', packet => {
                 if (packet?.sound_id === 'explode' && packet.entity_type !== 'minecraft:lightning_bolt') seen(packet.position);
+            });
+        },
+        async onShieldBlock(bot, heard) {
+            bot._client.on('level_sound_event', packet => {
+                if (packet?.sound_id === 'item.shield.block' && bot.entity && bot.entity.position.distanceTo(packet.position) < 2) heard();
             });
         },
         // A Bedrock console doesn't say what it refused; the scenes' fills are sized for both editions' limit.
