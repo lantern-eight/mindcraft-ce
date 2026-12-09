@@ -123,7 +123,7 @@ try {
             assert.equal(raw(x, Y + 1, -1)?.name, 'wheat', `the young wheat at ${x} is still there`);
             assert.equal(ageAt(x, Y + 1, -1), 2, `and still at age 2`);
             assert.equal(raw(x, Y + 1, -2)?.name, 'wheat', `the cut wheat at ${x} was replanted`);
-            assert.ok(ageAt(x, Y + 1, -2) < 7, `with a new plant at ${x}`);
+            assert.ok(ageAt(x, Y + 1, -2) < 7, `with a new plant at ${x}, not one of age ${ageAt(x, Y + 1, -2)}: ${result.text}`);
             if (!isWater(x, 0)) assert.ok(raw(x, Y + 1, 0)?.name === 'carrots' && ageAt(x, Y + 1, 0) < 7, `carrots replanted at ${x}`);
         }
         for (let x = X0; x <= 5; x++) assert.ok(raw(x, Y + 1, 1)?.name === 'beetroots' && ageAt(x, Y + 1, 1) < 3, `beetroot replanted at ${x}`);
@@ -558,6 +558,35 @@ try {
         assert.ok(stored > 0, `the food the bot doesn't keep went to the chest for food: ${JSON.stringify(food)}`);
         assert.deepEqual(anything, {}, 'the chest for anything is left alone');
         return { text: result.text };
+    });
+
+    await step('a ripe crop whose first dig fails is cut on a later pass of the round, and replanted', async () => {
+        await reset({ kit: ['wheat_seeds 2'] });
+        // The dig of one ripe wheat fails once, as a dig the server cuts short does.
+        const FAILS = { x: 5, y: Y + 1, z: -2 };
+        const dig = bot.dig;
+        let failed = 0;
+        bot.dig = function (block, ...rest) {
+            const { x, y, z } = block?.position ?? {};
+            if (!failed && x === FAILS.x && y === FAILS.y && z === FAILS.z) {
+                failed++;
+                return Promise.reject(new Error('Digging aborted'));
+            }
+            return dig.call(this, block, ...rest);
+        };
+        try {
+            const book = createFieldBook({ scope: 'live' });
+            const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+            assert.equal(failed, 1, 'the dig of that wheat failed once');
+            assert.ok(['ok', 'partial'].includes(result.status), result.text);
+            for (let x = X0; x <= X1; x++) {
+                assert.equal(raw(x, Y + 1, -2)?.name, 'wheat', `the cut wheat at ${x} was replanted: ${result.text}`);
+                assert.ok(ageAt(x, Y + 1, -2) < 7, `with a new plant at ${x}, not one of age ${ageAt(x, Y + 1, -2)}: ${result.text}`);
+            }
+            return { text: result.text };
+        } finally {
+            bot.dig = dig;
+        }
     });
 
     await step('after all of that, the bot sent no command', () => {

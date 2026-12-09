@@ -331,7 +331,7 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
     try {
         const deadline = Date.now() + Math.min(MAX_MS, BASE_MS + PER_CELL_MS * field.cells.length);
         const before = counts(bot);
-        const tally = { cut: {}, replanted: 0, sown: 0, unreached: new Set(), unseen: new Set(), noSeed: new Set(),
+        const tally = { cut: {}, replanted: 0, sown: 0, unreached: new Set(), unseen: new Set(), noSeed: new Set(), uncut: new Set(),
             young: new Set(field.cells.filter(c => c.ripe === false).map(posKey)), planted: new Set(), didNotTake: new Set() };
         // A cell cut this round, and the seed it is to be replanted with: if planting there fails, a later pass
         // tries again with the same seed, and counts it as replanted, not sown.
@@ -361,7 +361,14 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
                 let seedHere = null;
                 if (plan[0] === 'harvest') {
                     const row = cropOfBlock(now.above);
-                    if (!(await harvest(bot, read, now, above.block))) continue;
+                    if (!(await harvest(bot, read, now, above.block))) {
+                        // The crop is still standing (the server cut the dig short, say): a later pass tries it
+                        // again, as it does a planting that didn't take.
+                        tally.uncut.add(posKey(cell));
+                        done.delete(posKey(cell));
+                        continue;
+                    }
+                    tally.uncut.delete(posKey(cell));
                     tally.cut[row.block] = (tally.cut[row.block] ?? 0) + 1;
                     cutHere.set(posKey(cell), row.seed);
                     // The drops show a moment after the crop goes; the seed to replant with comes from them.
@@ -493,6 +500,7 @@ function report(bot, { field, where, whose, tally, before, stopReason, name }) {
     if (unripe) parts.push(`${unripe} not ripe yet, left to grow.`);
     if (tally.noSeed.size) parts.push(`${tally.noSeed.size} farmland left empty: no seed for it.`);
     if (tally.didNotTake.size) parts.push(`${tally.didNotTake.size} farmland left empty: planting there did not take, try again.`);
+    if (tally.uncut.size) parts.push(`Could not harvest ${tally.uncut.size} ripe crops: they are still standing.`);
     if (tally.unreached.size) parts.push(`Could not reach ${tally.unreached.size} cells without jumping or dropping onto the farmland.`);
     if (tally.unseen.size) parts.push(`Could not see ${tally.unseen.size} cells to tell what grows there.`);
     if (field.unknownEdge) parts.push('More farmland may lie beyond what you have seen of it.');
@@ -501,6 +509,6 @@ function report(bot, { field, where, whose, tally, before, stopReason, name }) {
     const text = parts.join(' ');
     if (stopReason === 'stopped') return toolResult('cancelled', text);
     if (cut && !gained) return toolResult('failed', text, 'no_gain');
-    const left = tally.noSeed.size + tally.unreached.size + tally.unseen.size;
+    const left = tally.noSeed.size + tally.unreached.size + tally.unseen.size + tally.uncut.size;
     return toolResult(stopReason || left ? 'partial' : 'ok', text);
 }

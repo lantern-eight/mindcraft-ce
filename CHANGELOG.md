@@ -25,6 +25,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A farming round whose dig of a ripe crop fails (the server cuts it short) tries that crop again on its
+  next pass, as it does a planting that didn't take, instead of leaving it standing ripe; one still standing
+  at the end is in the round's report.
 - A bot building a pillar up out of a shaft no longer ends its walk a block up with no path when the block it
   placed under itself didn't take. The route was planned again at the top of the jump, over air, where
   there is no move; it now waits a moment for the bot to land (the pathfinder pin has a fix of this fork's,

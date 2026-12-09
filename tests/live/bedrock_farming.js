@@ -192,6 +192,34 @@ try {
         return { text: result.text, dropped, ...(motion.length ? { motion } : {}) };
     });
 
+    await step('a ripe crop whose first dig fails is cut on a later pass of the round, and replanted', async () => {
+        await reset(['wheat_seeds 2']);
+        // The dig of one ripe wheat fails once, as a dig the server cuts short does.
+        const fails = at(5, 1, -2);
+        const dig = bot.dig;
+        let failed = 0;
+        bot.dig = function (block, ...rest) {
+            if (!failed && block?.position?.equals(fails)) {
+                failed++;
+                return Promise.reject(new Error('Digging aborted'));
+            }
+            return dig.call(this, block, ...rest);
+        };
+        try {
+            const book = createFieldBook({ scope: 'live' });
+            const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+            assert.equal(failed, 1, 'the dig of that wheat failed once');
+            assert.ok(['ok', 'partial'].includes(result.status), result.text);
+            for (let x = X0; x <= X1; x++) {
+                assert.ok(raw([x, 1, -2])?.name === 'wheat' && growthAt([x, 1, -2]) < 7,
+                    `the cut wheat at ${x} was replanted (there: ${raw([x, 1, -2])?.name} at stage ${growthAt([x, 1, -2])}): ${result.text}`);
+            }
+            return { text: result.text };
+        } finally {
+            bot.dig = dig;
+        }
+    });
+
     await step('a bot that slipped into the field\'s water climbs out and tends the field', async () => {
         await reset();
         await tpTo(WATER, -90, 500);
