@@ -50,11 +50,12 @@ const BED = [-3, 70, 3];                  // south-west: a bed
 const WHEAT = [-5, 70, -4];               // north-west: one young wheat plant on farmland
 const SIGN = [-6, 70, 6];                 // south-west: a sign
 
-// A box of stone round the bot's body where it stands in the middle, diagonals and lid included, which
-// hides everything else from it: the lid, the west and east sides, then the north and south walls. It comes
-// down in the opposite order. The corners of the two walls can't be seen from inside, and with the sides gone
-// first they would stand in view for a moment, stone the bot never saw put there.
-const BOX = [[[0, 72, 0], [0, 72, 0]], [[-1, 70, 0], [-1, 72, 0]], [[1, 70, 0], [1, 72, 0]], [[-1, 70, -1], [1, 72, -1]], [[-1, 70, 1], [1, 72, 1]]];
+// A box of stone round the bot's body where it stands in the middle, which hides everything else from it: the
+// lid and the four sides, then a column at each corner. It comes down in the opposite order. The sides hide the
+// corner columns from inside, so a corner stands only while the sides do, and the bot never sees one: stone it
+// had not seen put there would be news to it.
+const column = ([x, z]) => [[x, 70, z], [x, 72, z]];
+const BOX = [[[0, 72, 0], [0, 72, 0]], ...[[-1, 0], [1, 0], [0, -1], [0, 1]].map(column), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(column)];
 
 const stage = await openStage({ port });
 let bot;
