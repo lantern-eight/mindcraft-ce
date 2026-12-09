@@ -171,7 +171,6 @@ node tests/live/bedrock_fair_play.js                   # fair play as a whole, a
 node tests/live/bedrock_storage.js                     # chest sorting
 node tests/live/bedrock_stow.js                        # putting away and fetching
 node tests/live/bedrock_smelting.js                    # smelting
-node tests/live/bedrock_farming.js                     # tending and making a field, storing the harvest
 node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/legs_scenarios.js --edition=bedrock    # one of the scripts that run on either edition
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in the suite)
@@ -250,23 +249,11 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   chest, or on its shelf; sand shared between a row of three furnaces; raw iron taken to a blast furnace over
   a nearer furnace, and raw beef to a smoker, each in half a furnace's time. The Bedrock twin of
   `smelting_scenarios.js`.
-- **`bedrock_farming.js`** builds a field from the console with random ticks off (they are turned back on at
-  the end), and has the bot tend it: ripe wheat, carrots and beetroot cut and replanted, young wheat left at
-  its stage, the empty farmland sown and none of it trampled; then `!collectBlocks`' search for wheat, which
-  must pass over the young plants; collecting cane (Bedrock's `reeds`), which must leave the bottom block of
-  each plant; with good-neighbor rules on, a stranger's wheat left standing; and a field
-  made by water and the bot's own field made bigger with a hoe; and the harvest taken to the chests by the field
-  that are for it, seed and food kept, read back by opening each chest; and the melons and pumpkins beside a
-  field's stems picked, the stems left, and the gap among melon stems sown with melon seed; and, asked, bone
-  meal made at a composter behind the bot and young wheat ripened with it, nothing cut; and, idle, its own field
-  tended on its own idea when it remembers it as mostly ripe, and only once. Bedrock calls a crop's stage `growth`,
-  which is what it checks. The Bedrock twin of `farming_scenarios.js`; whose field it is is the same code on both
-  editions and is left to that one.
 
 - **Scripts for both editions.** The three above, `narrow_view_scenarios.js`, `look_first_scenarios.js`,
   `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
-  `turning_scenarios.js`, `danger_scenarios.js`, `hazard_scenarios.js` and `neighbor_scenarios.js` are one set
-  of scenes each, run on a Java server by
+  `turning_scenarios.js`, `danger_scenarios.js`, `hazard_scenarios.js`, `neighbor_scenarios.js` and
+  `farming_scenarios.js` are one set of scenes each, run on a Java server by
   default and on a Bedrock one with `--edition=bedrock` (or `MC_TEST_EDITION=bedrock`, which `fleet.js` sets).
   The `README.md` table says what each checks. `tests/live/stage.js` gives a script its server, its bot's
   settings and the console lines that differ between the editions (a block with its states, a door, a bed, a
@@ -413,7 +400,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |

@@ -327,4 +327,4 @@ same in both editions.
 
 **Tests.** `tests/farming_*.test.js` cover the decisions, the field search over a hand-built world with fair
 play on, the field book and the commands. `tests/live/farming_scenarios.js` runs whole rounds on a real
-server with no model calls, and `tests/live/bedrock_farming.js` does the same on Bedrock.
+server with no model calls, on either edition (`--edition=bedrock`).

@@ -20,11 +20,14 @@ test('a suite becomes one scene job for each script and view', () => {
 });
 
 test("a script only the other edition's suite runs is refused for this edition, any other is taken", () => {
-    assert.throws(() => sceneFor('bedrock', 'farming_scenarios'), /Java Edition's.*bedrock_farming/s);
-    assert.throws(() => sceneFor('java', 'bedrock_farming'), /Bedrock Edition's/);
-    assert.doesNotThrow(() => sceneFor('bedrock', 'turning_scenarios'), 'a script in both suites');
-    assert.doesNotThrow(() => sceneFor('java', 'fairplay_perception_bench'), 'a script in neither suite');
-    assert.throws(() => sceneFor('pocket', 'turning_scenarios'), /java or bedrock/);
+    // Suites of the test's own, with a pair of twins: the real ones may have a script for one edition only or not.
+    const suites = { java: ['turning_scenarios', 'pond_scenarios'], bedrock: ['turning_scenarios', 'bedrock_pond'] };
+    assert.throws(() => sceneFor('bedrock', 'pond_scenarios', suites), /Java Edition's.*bedrock_pond/s);
+    assert.throws(() => sceneFor('java', 'bedrock_pond', suites), /Bedrock Edition's.*pond_scenarios/s);
+    assert.doesNotThrow(() => sceneFor('bedrock', 'turning_scenarios', suites), 'a script in both suites');
+    assert.doesNotThrow(() => sceneFor('java', 'fairplay_perception_bench', suites), 'a script in neither suite');
+    assert.throws(() => sceneFor('pocket', 'turning_scenarios', suites), /java or bedrock/);
+    assert.doesNotThrow(() => sceneFor('bedrock', 'turning_scenarios'), 'the real suites, when none are given');
 });
 
 test('a scene is handed a model only when its own arguments ask for a real one and name it', () => {

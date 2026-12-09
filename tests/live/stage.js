@@ -33,7 +33,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `cmd(line)`, which types a line into the server's console and gives the server a moment; `join(bot)`;
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
- *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`,
+ *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `stop`,
  *   `summonVillager`, `summonGrown`, `door`, `bed`
  */
@@ -78,12 +78,22 @@ const BEDROCK_BLOCKS = {
     sweet_berry_bush: ({ age }) => `sweet_berry_bush ["growth"=${age}]`,
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
+    farmland: ({ moisture }) => `farmland ["moisturized_amount"=${moisture}]`,
+    // A crop's age is its growth there, counted 0 to 7 for every crop: beetroot's four ages are spread over it.
+    wheat: ({ age }) => `wheat ["growth"=${age}]`,
+    carrots: ({ age }) => `carrots ["growth"=${age}]`,
+    beetroots: ({ age }) => `beetroot ["growth"=${[0, 2, 4, 7][age]}]`,
+    // One stem block there, grown or bearing: a stem that bears a fruit is a full-grown one turned to it.
+    melon_stem: ({ age }) => `melon_stem ["growth"=${age}]`,
+    attached_melon_stem: ({ facing }) => `melon_stem ["growth"=7,"facing_direction"=${BEDROCK_FACING[facing]}]`,
+    attached_pumpkin_stem: ({ facing }) => `pumpkin_stem ["growth"=7,"facing_direction"=${BEDROCK_FACING[facing]}]`,
+    chest: ({ facing }) => `chest ["minecraft:cardinal_direction"="${facing}"]`,
     // An oak door is the plain wooden door there, and which half it is a bit.
     oak_door: ({ half, facing }) => `wooden_door ["minecraft:cardinal_direction"="${facing}","upper_block_bit"=${half === 'upper'}]`,
 };
 // The blocks a Bedrock console knows by another name, for the ones the scenes set without states: Java's block of
 // snow is Bedrock's `snow`.
-const BEDROCK_NAMES = { snow_block: 'snow', cobweb: 'web', magma_block: 'magma' };
+const BEDROCK_NAMES = { snow_block: 'snow', cobweb: 'web', magma_block: 'magma', beetroots: 'beetroot', melon: 'melon_block', dirt_path: 'grass_path', sugar_cane: 'reeds' };
 const bedrockBlock = (name, states) => {
     if (!states || !Object.keys(states).length) return BEDROCK_NAMES[name] ?? name;
     if (!BEDROCK_BLOCKS[name]) throw new Error(`stage.js has no Bedrock way to write ${name} with states yet`);

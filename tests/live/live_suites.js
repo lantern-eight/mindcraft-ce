@@ -17,7 +17,7 @@ export const JAVA_SCRIPTS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fa
 export const BEDROCK_SCRIPTS = ['smoke_scenarios', 'bedrock_perception', 'narrow_view_scenarios', 'look_first_scenarios',
     'bedrock_memory', 'bedrock_memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios',
     'explore_scenarios', 'turning_scenarios', 'mining_scenarios', 'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting',
-    'bedrock_farming', 'neighbor_scenarios', 'danger_scenarios', 'bedrock_threats', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
+    'farming_scenarios', 'neighbor_scenarios', 'danger_scenarios', 'bedrock_threats', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
     'storage_agent_scenarios', 'agent_scenarios', 'narration_scenarios'];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
@@ -33,11 +33,11 @@ export const TYPICAL_MINUTES = {
     fairplay_perception_smoke: 0.5, fairplay_scenarios: 1, narrow_view_scenarios: 1.2, look_first_scenarios: 2,
     memory_scenarios: 2, navigator_scenarios: 3.2, legs_scenarios: 5.5, hazard_scenarios: 2, travel_scenarios: 1,
     explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 2.2, storage_scenarios: 1.5,
-    stow_scenarios: 1.5, storage_agent_scenarios: 0.8, smelting_scenarios: 13, farming_scenarios: 7, danger_scenarios: 1.5,
+    stow_scenarios: 1.5, storage_agent_scenarios: 0.8, smelting_scenarios: 13, farming_scenarios: 10, danger_scenarios: 1.5,
     mob_scenarios: 6.3, threat_scenarios: 6, survival_scenarios: 5, villager_scenarios: 0.4, agent_scenarios: 1.9, narration_scenarios: 0.8,
     crafting_scenarios: 2.5,
     smoke_scenarios: 0.6, bedrock_perception: 0.7, bedrock_memory: 0.5, bedrock_memory_scenarios: 2.2, bedrock_fair_play: 1.4,
-    bedrock_storage: 1.5, bedrock_stow: 3.1, bedrock_smelting: 9, bedrock_farming: 7.5,
+    bedrock_storage: 1.5, bedrock_stow: 3.1, bedrock_smelting: 9,
     bedrock_threats: 7, skills_scenarios: 5,
 };
 
