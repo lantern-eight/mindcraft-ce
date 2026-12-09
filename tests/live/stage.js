@@ -14,6 +14,7 @@
 // `freezeDay`, `dropDiamond` and the rest).
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import Vec3 from 'vec3';
 import { delay, waitFor } from './vanilla_fixture.js';
 import { watchCommands } from '../helpers/command_watch.js';
 
@@ -35,7 +36,8 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
- *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`, `putInSlot`
+ *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`;
+ *   `putInSlot` and `contents`, for what a container holds
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
 export const GROUND_Y = -60;
@@ -87,9 +89,12 @@ const BEDROCK_BLOCKS = {
     melon_stem: ({ age }) => `melon_stem ["growth"=${age}]`,
     attached_melon_stem: ({ facing }) => `melon_stem ["growth"=7,"facing_direction"=${BEDROCK_FACING[facing]}]`,
     attached_pumpkin_stem: ({ facing }) => `pumpkin_stem ["growth"=7,"facing_direction"=${BEDROCK_FACING[facing]}]`,
+    // A chest there has no state for single or double: two side by side, facing the same way, pair by themselves.
     chest: ({ facing }) => `chest ["minecraft:cardinal_direction"="${facing}"]`,
     // An oak door is the plain wooden door there, and which half it is a bit.
     oak_door: ({ half, facing }) => `wooden_door ["minecraft:cardinal_direction"="${facing}","upper_block_bit"=${half === 'upper'}]`,
+    trapped_chest: ({ facing }) => `trapped_chest ["minecraft:cardinal_direction"="${facing}"]`,
+    barrel: ({ facing }) => `barrel ["facing_direction"=${{ down: 0, up: 1, ...BEDROCK_FACING }[facing]}]`,
 };
 // The blocks a Bedrock console knows by another name, for the ones the scenes set without states: Java's block of
 // snow is Bedrock's `snow`.
@@ -99,6 +104,34 @@ const bedrockBlock = (name, states) => {
     if (!BEDROCK_BLOCKS[name]) throw new Error(`stage.js has no Bedrock way to write ${name} with states yet`);
     return BEDROCK_BLOCKS[name](states);
 };
+
+// What a Java console prints for a list of items (`data get block ... Items`), one piece of text per item.
+const printedItems = text => {
+    const out = [];
+    let depth = 0, start = -1;
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] === '{' && depth++ === 0) start = i;
+        else if (text[i] === '}' && --depth === 0) out.push(text.slice(start, i + 1));
+    }
+    return out;
+};
+// The `components: {...}` part of one printed item, up to its own closing brace. Where it stands among the
+// item's other fields depends on the game version, so it is cut out by counting braces.
+const printedComponents = entry => {
+    const at = entry.indexOf('components: {');
+    if (at < 0) return null;
+    const start = entry.indexOf('{', at);
+    for (let i = start, depth = 0; i < entry.length; i++) {
+        if (entry[i] === '{') depth++;
+        else if (entry[i] === '}' && --depth === 0) return entry.slice(start, i + 1);
+    }
+    return null;
+};
+
+// A bot's facing as a console's `tp` takes it, in degrees.
+const facingOf = bot => `${(180 - bot.entity.yaw * 180 / Math.PI).toFixed(1)} ${(-bot.entity.pitch * 180 / Math.PI).toFixed(1)}`;
+// How far a Bedrock player's hand reaches, from the eyes to the middle of a block, with a little to spare.
+const HAND_REACH = 4;
 
 async function javaStage(port) {
     const { vanillaFixture } = await import('./vanilla_fixture.js');
@@ -187,8 +220,30 @@ async function javaStage(port) {
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect give ${name} ${effect} ${seconds} ${level} true`); },
         /** Gives a player one tool already worn by `damage` uses. */
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item}[damage=${damage}] 1`); },
-        /** Puts a stack in one slot of a container block, in place of whatever the slot held. */
-        async putInSlot(x, y, z, slot, item, count = 1) { await cmd(`item replace block ${x} ${y} ${z} container.${slot} with ${item} ${count}`); },
+        /** Puts a stack in one slot of a container block (a chest, a barrel); `damage` is a tool's wear. */
+        async putInSlot(x, y, z, slot, item, count = 1, { damage = 0 } = {}) {
+            await cmd(`item replace block ${x} ${y} ${z} container.${slot} with ${item}${damage ? `[damage=${damage}]` : ''} ${count}`);
+        },
+        /**
+         * What a container block really holds, slot by slot, as the server says and not as the bot believes:
+         * `{ name, count, key }` or null for each of its slots. Two stacks with one `key` are the same thing; a
+         * worn tool has another than a new one. A Java console reads any block the server has loaded and tells
+         * no number of slots, so `slots` says how many the block has; each half of a double chest is a block
+         * of its own.
+         */
+        async contents(bot, x, y, z, { slots = 27 } = {}) {
+            const mark = server.log.length;
+            await cmd(`data get block ${x} ${y} ${z} Items`);
+            const answer = /has the following block data: (.*)/;
+            await waitFor(() => answer.test(server.log.slice(mark)), 5000, () => `no answer about the block at ${x}, ${y}, ${z}: ${server.log.slice(mark)}`);
+            const held = new Array(slots).fill(null);
+            for (const entry of printedItems(server.log.slice(mark).match(answer)[1])) {
+                const name = entry.match(/id: "minecraft:([a-z0-9_]+)"/)[1];
+                const extra = printedComponents(entry);
+                held[Number(entry.match(/Slot: (\d+)b/)[1])] = { name, count: Number(entry.match(/count: (\d+)/)?.[1] ?? 1), key: extra ? `${name}#${extra}` : name };
+            }
+            return held;
+        },
         /** Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. */
         async summonArcher(x, y, z) {
             await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
@@ -216,13 +271,29 @@ async function javaStage(port) {
 }
 
 async function bedrockStage() {
-    const { bedrockTestServer, bedrockTestSettings, freshStart } = await import('./bedrock_fixture.js');
+    const { bedrockTestServer, bedrockTestSettings, freshStart, freshBot } = await import('./bedrock_fixture.js');
     const server = await bedrockTestServer();
     if (!server.hasConsole) throw new Error('The scenes are built from the server console: set BEDROCK_TEST_CONSOLE');
     const cmd = (line, settleMs) => server.command(line, settleMs);
     // What each bot sent the server, by packet name: a command of its own would be among them.
     const sent = new Map();
     const chats = new Map(); // and its chat lines
+    // The hands each bot joined with, from before a script wraps them (fair play, world memory): the stage's
+    // own, for what a Bedrock console can't do. What they do is the stage's doing, not the bot's.
+    const hands = new Map();
+    /**
+     * Has a bot do something to a block by hand. Out of reach, the bot is put on top of the block for it, or at
+     * `from`, and back where it stood, facing as it did.
+     */
+    const byHand = async (bot, x, y, z, from, work) => {
+        const eyes = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
+        const far = eyes.distanceTo(new Vec3(x + 0.5, y + 0.5, z + 0.5)) > HAND_REACH;
+        const back = `${bot.entity.position.x.toFixed(2)} ${bot.entity.position.y.toFixed(2)} ${bot.entity.position.z.toFixed(2)} ${facingOf(bot)}`;
+        const [sx, sy, sz] = from ?? [x, y + 1, z];
+        if (far) await cmd(`tp ${bot.username} ${sx + 0.5} ${sy} ${sz + 0.5}`, 700);
+        try { return await work(hands.get(bot)); }
+        finally { if (far) await cmd(`tp ${bot.username} ${back}`, 700); }
+    };
     let area = false;
     const letGo = async () => { if (area) { area = false; await cmd(`tickingarea remove ${AREA}`); } };
     return {
@@ -252,7 +323,11 @@ async function bedrockStage() {
             // both editions.
             bot.setSettings({ viewDistance: VIEW_CHUNKS });
             await delay(2500);
-            await freshStart(server, [bot]);
+            // The first bot in puts the world back as every script expects it. One that joins later, into a
+            // scene already built, is only made fresh itself.
+            if (hands.size === 0) await freshStart(server, [bot]);
+            else await freshBot(server, bot);
+            hands.set(bot, { openContainer: bot.openContainer, openBlock: bot.openBlock });
             await cmd('gamerule domobspawning false');
         },
         async keepLoaded(x0, z0, x1, z1) {
@@ -300,7 +375,38 @@ async function bedrockStage() {
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },
-        async putInSlot(x, y, z, slot, item, count = 1) { await cmd(`replaceitem block ${x} ${y} ${z} slot.container ${slot} ${item} ${count}`); },
+        async putInSlot(x, y, z, slot, item, count = 1, { damage = 0 } = {}) {
+            await cmd(`replaceitem block ${x} ${y} ${z} slot.container ${slot} ${item} ${count} ${damage}`, 150);
+        },
+        // A Bedrock console can't read a container. It is opened by hand instead, with the hands the bot joined
+        // with: what a container shows as it opens is what the server says is in it. The opening goes round
+        // whatever a script has wrapped the bot's own with, so the bot learns nothing from it. A double chest
+        // opens whole from either half.
+        async contents(bot, x, y, z, { slots = 27, from } = {}) {
+            const block = () => bot.blockAt(new Vec3(x, y, z));
+            return byHand(bot, x, y, z, from, async own => {
+                if (bot.currentWindow) bot.closeWindow(bot.currentWindow);
+                const wrapped = bot.openBlock;
+                bot.openBlock = own.openBlock;
+                let window;
+                try {
+                    // Once more, a moment later, if it doesn't open: a slow server now and then misses a click
+                    // made just after a teleport.
+                    window = await own.openContainer.call(bot, block()).catch(async () => { await delay(1000); return own.openContainer.call(bot, block()); });
+                } finally { bot.openBlock = wrapped; }
+                await delay(300);
+                const size = Number.isInteger(window.inventoryStart) ? window.inventoryStart : slots;
+                const held = Array.from({ length: size }, (_, i) => {
+                    const item = window.slots[i];
+                    if (!item?.name || !(item.count > 0)) return null;
+                    const extra = JSON.stringify([item.metadata || 0, item.nbt ?? null], (key, value) => (typeof value === 'bigint' ? String(value) : value));
+                    return { name: item.name, count: item.count, key: extra === '[0,null]' ? item.name : `${item.name}#${extra}` };
+                });
+                bot.closeWindow(window);
+                await delay(400);
+                return held;
+            });
+        },
         async summonArcher(x, y, z) {
             await cmd(`summon skeleton ${x} ${y} ${z}`);
             await cmd('effect @e[type=skeleton] fire_resistance 30000 0 true');
