@@ -1,5 +1,5 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index d8c9073..00bfa74 100644
+index ffbc9a6..7bc52d3 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
 @@ -96,6 +96,7 @@ function inject (bot) {
@@ -10,7 +10,7 @@ index d8c9073..00bfa74 100644
      const generator = bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout })
      const { value: { result, astarContext: context } } = generator.next()
      astarContext = context
-@@ -291,6 +292,9 @@ function inject (bot) {
+@@ -309,6 +310,9 @@ function inject (bot) {
    }
  
    bot.pathfinder.stop = () => {
@@ -20,7 +20,7 @@ index d8c9073..00bfa74 100644
      stopPathing = true
    }
  
-@@ -307,10 +311,17 @@ function inject (bot) {
+@@ -325,10 +329,17 @@ function inject (bot) {
    function postProcessPath (path) {
      for (let i = 0; i < path.length; i++) {
        const curPoint = path[i]
@@ -40,7 +40,7 @@ index d8c9073..00bfa74 100644
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -839,6 +850,7 @@ function inject (bot) {
+@@ -857,6 +868,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -48,7 +48,7 @@ index d8c9073..00bfa74 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -883,6 +895,7 @@ function inject (bot) {
+@@ -901,6 +913,7 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -56,7 +56,7 @@ index d8c9073..00bfa74 100644
                  if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -969,6 +982,9 @@ function inject (bot) {
+@@ -987,6 +1000,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)

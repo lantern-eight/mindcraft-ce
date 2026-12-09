@@ -12,6 +12,13 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- The pinned pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `15ff25e`) has `main`'s
+  fix that waits for the bot to land before planning a path again (PrismarineJS/mineflayer-pathfinder#444). A
+  bot building a pillar up out of a shaft, whose block the server took too late, ended its walk a block up
+  with no path about one run in ten.
+
 ## [1.43.4-bedrock.1.45.4] - 2026-12-08
 
 Released with `main`'s 1.43.4-bedrock.1.45.4, which it brings to `bedrock`: these are the pins that came with it.
