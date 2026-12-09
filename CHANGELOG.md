@@ -19,6 +19,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   Without them a bot dropped in a deep lava pool burned where it stood, and one under a ceiling or a lid of ice
   drowned waiting for the model. Both come with `threat_reflexes`.
 
+- Live scenes for a stone pickaxe that breaks part way through collecting iron ore, where the bot stops with what
+  it got and says why, and for a wall of snow blocks across a dead-end corridor, which the bot digs through by
+  hand.
+
 ### Fixed
 
 - On Bedrock, crafting reads ingredients such as bamboo, whose item numbers are below 0, instead of taking

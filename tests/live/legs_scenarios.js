@@ -24,6 +24,7 @@
 //      It digs its way out.
 //   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
 //   9. Deep snow across the way and on the steps of a hill. The bot digs the snow it can't step up onto.
+//   9b. A wall of snow blocks across a corridor, with empty hands. The bot digs through it.
 //  10. A stone pit with the bot at its bottom and nothing in its hands. It digs its way out by hand.
 //  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
 //      up to the bend and on round it.
@@ -707,6 +708,33 @@ try {
             assert.ok(trip.seconds < 40, `it took ${trip.seconds} s`);
             const { story, ...rest } = trip;
             return rest;
+        });
+    }
+
+    // ---- 9b. Snow blocks across a corridor ----
+    {
+        // A dead-end corridor one wide into a block of stone, with a wall of snow blocks two high across it, the goal
+        // past the snow at the corridor's end, and the bot with empty hands. Snow drops nothing without a shovel, but
+        // it breaks by hand in a moment, so a player digs through: "can't harvest" is not "can't break".
+        const Z = 950;
+        await build(4, Z - 16, 30, Z + 16, [
+            `fill 8 ${G} ${Z - 15} 20 ${G + 2} ${Z + 15} stone`,
+            `fill 8 ${G} ${Z} 18 ${G + 1} ${Z} air`,
+            `fill 14 ${G} ${Z} 14 ${G + 1} ${Z} snow_block`,
+        ]);
+
+        await step('9b: a wall of snow blocks across a corridor, with empty hands: the bot digs through it', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await settled();
+            const trip = await walkAlive({ x: 17, y: G, z: Z }, { deadlineMs: 60000 });
+            const dug = [G, G + 1].filter(y => !/snow/.test(rawName(14, y, Z) ?? '')).length;
+            if (STORY || trip.left > 2 || dug < 2) console.log(`scene 9b story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.equal(dug, 2, 'it dug through both snow blocks');
+            assert.doesNotMatch(trip.text, /Cannot break/, trip.text);
+            const { story, ...rest } = trip;
+            return { ...rest, dug };
         });
     }
 

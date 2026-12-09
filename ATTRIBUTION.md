@@ -317,6 +317,8 @@ No code was copied for these. They are credited because the work builds on them.
   a block from a spot it can be seen from, and digging through what stands in the way only when the bot can
   break it,** come from the same reports, of a bot that failed again and again to fill a bucket at lava with a
   wall between them. Ideas only, no code: `src/agent/library/use_on_spot.js` is this fork's own.
+  Their reports of a pickaxe that broke part way through a collect and of snow blocks that stopped a walk are
+  checked by live scenes in `tests/live/survival_scenarios.js` and `tests/live/legs_scenarios.js`.
 
 ## What This Fork Added
 

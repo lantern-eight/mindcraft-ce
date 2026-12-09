@@ -14,7 +14,8 @@
 //   - the same under a lid of ice: it must break through;
 //   - at the bottom of an open pond: it must come up and stay there, not wander off;
 //   - sent to fill a bucket at a pool it can only reach through a doorway: it must find the doorway, fill the
-//     bucket from there, and never set foot in the pool.
+//     bucket from there, and never set foot in the pool;
+//   - collecting iron ore with a pickaxe that breaks part way: it must stop with what it got and say why.
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -441,6 +442,42 @@ try {
         bucketScene({ z0: 260, liquid: 'lava' }));
     await step('bucket 2: water the same way', () =>
         bucketScene({ z0: 300, liquid: 'water' }));
+
+    // ---- A pickaxe that breaks part way ----
+    // Four iron ore in a wall of stone, and a stone pickaxe with two uses left. Collecting all four must end soon,
+    // with what it got and the reason it stopped, not run on once the pickaxe is gone.
+    await step('pickaxe: collecting four iron ore with a stone pickaxe two uses from breaking stops at what it got, and says why', async () => {
+        const Z = 340;
+        await build(4, Z - 8, 22, Z + 8, [
+            `fill 6 ${G - 3} ${Z - 4} 18 ${G - 1} ${Z + 4} stone`,
+            `fill 14 ${G} ${Z - 3} 15 ${G + 2} ${Z + 3} stone`,
+            `setblock 14 ${G} ${Z - 1} iron_ore`, `setblock 14 ${G + 1} ${Z - 1} iron_ore`,
+            `setblock 14 ${G} ${Z + 1} iron_ore`, `setblock 14 ${G + 1} ${Z + 1} iron_ore`,
+        ]);
+        await ready(10, Z);
+        // Two uses left: a stone pickaxe lasts 131 uses on Java and 132 on Bedrock.
+        await stage.giveWorn(NAME, 'stone_pickaxe', stage.edition === 'bedrock' ? 130 : 129);
+        await delay(1500);
+        await faceToward(bot, { x: 14, y: G + 1, z: Z + 0.5 });
+        await delay(1000);
+        const heapBefore = process.memoryUsage().heapUsed;
+        const started = Date.now();
+        let result = null, timer;
+        const deadline = new Promise(resolve => { timer = setTimeout(() => { agent.requestInterrupt(); resolve(); }, 90000); });
+        await Promise.race([agent.actions.runAction('test:collect', async () => { result = await skills.collectBlockResult(bot, 'iron_ore', 4); }, { timeout: 3 }), deadline]);
+        clearTimeout(timer);
+        const count = name => bot.inventory.items().filter(item => item.name === name).reduce((n, item) => n + item.count, 0);
+        const outcome = { seconds: round1((Date.now() - started) / 1000), status: result?.status ?? null, text: result?.text ?? null,
+            rawIron: count('raw_iron'), pickaxe: count('stone_pickaxe'), heapGrewMb: round1((process.memoryUsage().heapUsed - heapBefore) / 1e6) };
+        await after();
+        assert.ok(result, `it never returned: ${JSON.stringify(outcome)}`);
+        assert.ok(outcome.seconds <= 60, `it took ${outcome.seconds} s: ${JSON.stringify(outcome)}`);
+        assert.equal(outcome.status, 'partial', JSON.stringify(outcome));
+        assert.match(outcome.text, /Missing the required tool|tool/i, JSON.stringify(outcome));
+        assert.ok(outcome.rawIron >= 1 && outcome.rawIron <= 2, JSON.stringify(outcome));
+        assert.ok(outcome.heapGrewMb < 200, `memory ran away: ${JSON.stringify(outcome)}`);
+        return outcome;
+    });
 
     await step('after all of that, the bot issued no command of its own', () => {
         stage.sentNoCommand(bot);
