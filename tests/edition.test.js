@@ -351,9 +351,14 @@ test('Java keeps a villager\'s job and level together in one metadata entry, and
     mason26[19] = { villagerType: 0, villagerProfession: 10, level: 1 };
     mason26[20] = true;
     assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: mason26 }), { baby: false, profession: 'mason', level: 1 });
-    // Versions before 1.14 sent only the job's number.
-    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: { 18: 10 } }), { baby: false, profession: 'mason', level: null });
-    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: {} }), { baby: false, profession: null, level: null }, 'not said yet');
+    // A server sends only the entries that differ from what a new mob starts with, and a villager starts with
+    // no job, as a novice: one with nothing sent is that.
+    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: {} }), { baby: false, profession: 'unemployed', level: 1 });
+    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: { 16: true } }), { baby: true, profession: 'unemployed', level: 1 });
+    // From 26.1 entry 18 counts down while a villager shakes its head. That is no job.
+    const shakingHead = [];
+    shakingHead[18] = 10;
+    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: shakingHead }), { baby: false, profession: 'unemployed', level: 1 });
     assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: { 18: { villagerProfession: 99, level: 1 } } }), { baby: false, profession: null, level: 1 }, 'a job this list lacks');
     assert.equal(javaEdition.villagerOf({ name: 'wandering_trader', metadata: {} }), null, 'trades, but is not a villager');
     assert.equal(javaEdition.villagerOf({ name: 'cow', metadata: { 16: true } }), null);

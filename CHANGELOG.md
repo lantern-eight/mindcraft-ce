@@ -25,6 +25,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- `!entities` lists a grown villager with no job as `Unemployed L1` on Java too, where it said only `Adult`.
+  A Java server sends a villager's job and level only when they differ from a new villager's, and one with
+  nothing sent was taken for a villager whose job isn't known. A villager shaking its head is also no
+  longer taken for one with a job for a moment: from 26.1 the count of that shake sits where a job's number
+  was once looked for. Java Edition.
 - A bot taking a field's harvest to its chests walks off the field round its water, and crosses the
   farmland only for a chest it can reach no other way. Its walk to a chest went across the field's water
   cell and jumped out onto the farmland, trampling a cell back to dirt.

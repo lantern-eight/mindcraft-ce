@@ -571,19 +571,22 @@ export const javaEdition = Object.freeze({
      * clothes it wears) and how far it has come in that job (the badge on its belt, 1 for a novice to 5
      * for a master). Java keeps the job and level together in one entry of the villager's metadata, the
      * job as its place in the game's list. That entry was 18 up to 1.21 and is 19 from 26.1, which added
-     * one before it, so it is found by its shape. Versions before 1.14 sent only the job's number, at 18.
+     * one before it, so it is found by its shape, never by its place: from 26.1 entry 18 is a number that
+     * counts down while a villager shakes its head.
+     *
+     * A server sends only the entries that differ from what a new mob starts with, and a villager starts
+     * with no job, as a novice. So a villager the server sent no such entry for is that: unemployed, level 1.
      *
      * @param {object} entity - a mob the bot can see
      * @returns {{baby: boolean, profession: string|null, level: number|null}|null} null when it is not a
-     *     villager; a job or level that isn't known is null
+     *     villager; a job this list lacks, or a level that isn't a whole number, is null
      */
     villagerOf(entity) {
         if (entity?.name !== 'villager') return null;
         const data = Object.values(entity.metadata ?? {})
             .find(value => value && typeof value === 'object' && value.villagerProfession !== undefined);
-        const job = data ? data.villagerProfession : typeof entity.metadata?.[18] === 'number' ? entity.metadata[18] : null;
-        const level = Number.isInteger(data?.level) ? data.level : null;
-        return { baby: isBaby(entity), profession: PROFESSIONS[job] ?? null, level };
+        if (!data) return { baby: isBaby(entity), profession: PROFESSIONS[0], level: 1 };
+        return { baby: isBaby(entity), profession: PROFESSIONS[data.villagerProfession] ?? null, level: Number.isInteger(data.level) ? data.level : null };
     },
 
     /**
