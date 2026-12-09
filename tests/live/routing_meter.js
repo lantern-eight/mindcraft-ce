@@ -803,9 +803,15 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const takeoffs = [];
     const falls = [];
     let wasOnGround = true;
+    // The last two seconds, tick by tick: where the bot was, its speed across the ground, which way it faced, whether
+    // it stood on ground, and the keys held. A fall is kept with them, to show the steps that carried the bot off.
+    const lastTicks = [];
     const onTick = () => {
         const e = bot.entity;
         if (!e?.position) return;
+        lastTicks.push([...[e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.z].map(v => Math.round(v * 100) / 100),
+            Math.round((e.yaw ?? 0) * 180 / Math.PI), e.onGround ? 1 : 0, Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+')]);
+        if (lastTicks.length > 40) lastTicks.shift();
         if (wasOnGround && !e.onGround && !e.isInWater) {
             const p = e.position, cell = p.floored();
             const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, ...(believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0] ?? [])]);
@@ -832,7 +838,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (!wasOnGround && (e.onGround || e.isInWater) && takeoffs.length) {
             const from = takeoffs.at(-1);
             if (from.at[1] - e.position.y >= 5 && falls.length < 10) {
-                falls.push({ ...from, landed: [e.position.x, e.position.y, e.position.z].map(v => Math.round(v * 10) / 10), inWater: e.isInWater });
+                falls.push({ ...from, landed: [e.position.x, e.position.y, e.position.z].map(v => Math.round(v * 10) / 10), inWater: e.isInWater, ticks: lastTicks.slice() });
             }
         }
         wasOnGround = e.onGround || e.isInWater;
