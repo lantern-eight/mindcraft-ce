@@ -18,7 +18,7 @@ export const BEDROCK_SCRIPTS = ['smoke_scenarios', 'bedrock_perception', 'narrow
     'bedrock_memory', 'bedrock_memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'bedrock_hazards', 'travel_scenarios',
     'explore_scenarios', 'turning_scenarios', 'mining_scenarios', 'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting',
     'bedrock_farming', 'bedrock_neighbor', 'danger_scenarios', 'bedrock_threats', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
-    'storage_agent_scenarios'];
+    'storage_agent_scenarios', 'agent_scenarios'];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
 
