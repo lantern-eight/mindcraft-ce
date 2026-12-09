@@ -469,7 +469,10 @@ its middle, falling evenly to nothing at its edge. Steps that keep level or lead
 - a bot inside a zone always walks straight out, at the price of plain ground;
 - a goal inside a zone is still reached, from its cheapest side. Zones bend routes, they never forbid one;
 - a way the bot walked before that leads into a zone is left for a route that goes round (world memory's
-  trail would otherwise walk it straight back in).
+  trail would otherwise walk it straight back in);
+- the check whether the bot can walk to a mob at all, which the fight and Mindcraft's reflexes make before
+  they go for one, pays for no zone. A price doesn't change that answer, and the mob often stands in the
+  middle of its own zone, where a priced search takes many times as long.
 
 On a real server, a walk of 72 blocks across a flat arena went straight through where two illagers had
 stood when there was no zone; with their zone it went round, never nearer than 31.8 blocks, and took 1.6

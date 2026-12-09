@@ -4,6 +4,7 @@ import * as mc from '../../utils/mcdata.js';
 import { worldQueries } from './world_queries.js';
 // Path verdicts found a moment ago, when a module keeps them (fork hook, docs/core-hooks.md 26).
 import { keptVerdict, keepVerdict } from './path_verdicts.js';
+import { searchUnpriced } from './place_costs.js';
 
 
 export function getNearestFreeSpace(bot, size=1, distance=8) {
@@ -418,6 +419,7 @@ export async function isClearPath(bot, target) {
     movements.canDig = false;
     movements.canPlaceOn = false;
     movements.canOpenDoors = false;
+    searchUnpriced(movements); // fork hook: whether there is a way is no question of what it costs (place_costs.js)
     let goal = new pf.goals.GoalNear(target.position.x, target.position.y, target.position.z, 1);
     // getPathTo(movements, goal, timeout) runs only the first slice of the search: the pathfinder stops after
     // bot.pathfinder.tickTimeout (40 ms) and says "partial", expecting to be called again. A way that took

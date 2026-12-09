@@ -28,6 +28,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - Two Java live scripts started on one machine in the same millisecond each get a world folder of their own.
   Both named it by the clock and ran their servers in one folder: one failed on the world's lock, and the
   other found no server on its port. It happened now and then with several fleet rounds running at once.
+- A bot told to fight skeletons, or armored well enough to rush one, no longer hides from it instead now
+  and then. A skeleton that aims leaves a danger zone where it stands, and the check whether the bot can
+  walk to it paid that zone's price: the search took 40 times as many steps for a skeleton 10 blocks off,
+  could run out of its time on a busy machine, and the skeleton then counted as out of reach. That check
+  pays for no zone now, with any mob.
 - On Bedrock Edition the bot no longer takes lightning for an explosion. A Bedrock server plays a bolt's
   strike with the sound of a blast, so in a thunderstorm the bot heard explosions, told the model of them,
   backed off from one that struck close and remembered a danger where it fell.

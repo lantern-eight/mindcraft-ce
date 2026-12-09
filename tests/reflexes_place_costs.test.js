@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import pf from 'mineflayer-pathfinder';
 import { fixtureWorld, NO_BUDGETS } from './helpers/fixture_world.js';
 import { planRoute, walkerBot } from './helpers/walker_bot.js';
-import { addPlaceCosts, placeCostAt } from '../src/agent/library/place_costs.js';
+import { addPlaceCosts, placeCostAt, searchUnpriced } from '../src/agent/library/place_costs.js';
+import { isClearPath } from '../src/agent/library/world.js';
 import { createDangerZones } from '../src/agent/reflexes/danger_zones.js';
 import { createPerception } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
@@ -86,6 +87,32 @@ test("one bot's zones never price another bot's routes", () => {
     const route = planRoute(other, otherMoves, near(40, 1, 0));
     assert.ok(closestTo(route.cells, 20.5, 0.5) < 1.5);
     assert.equal(placeCostAt(other, 20, 1, 0), 0);
+});
+
+test('a search marked unpriced pays for no place: it reaches the middle of a zone as it would with no zone', () => {
+    const plain = setup({ priced: false });
+    const straight = planRoute(plain.bot, plain.movements, near(10, 1, 0));
+    const { bot, zones, movements } = setup();
+    zones.note('archer', { x: 10.5, y: 1, z: 0.5 });
+    const priced = planRoute(bot, movements, near(10, 1, 0));
+    assert.ok(priced.visited > 10 * straight.visited, `priced, the search tries the ground all round first (${priced.visited} cells against ${straight.visited})`);
+    const free = planRoute(bot, searchUnpriced(new pf.Movements(bot)), near(10, 1, 0));
+    assert.deepEqual([free.status, free.cost, free.visited], [straight.status, straight.cost, straight.visited]);
+    // Other movements of the same bot pay as before.
+    assert.equal(planRoute(bot, new pf.Movements(bot), near(10, 1, 0)).cost, priced.cost);
+});
+
+test("whether the bot can walk to a mob is asked without the places' prices: an archer's own zone doesn't make the answer slow", async () => {
+    const { bot, zones } = setup();
+    const skeleton = { id: 7, name: 'skeleton', position: bot.entity.position.offset(10, 0, 0) };
+    zones.note('archer', skeleton.position);
+    let visited = null;
+    const search = bot.pathfinder.getPathFromTo;
+    bot.pathfinder.getPathFromTo = function* (...args) {
+        for (const out of search.apply(this, args)) { visited = out.result.visitedNodes; yield out; }
+    };
+    assert.equal(await isClearPath(bot, skeleton), true);
+    assert.ok(visited <= 12, `a straight walk of 10 blocks is found in about as many cells (${visited})`);
 });
 
 test("fair legs' own steps are priced too, and each step only once, whichever is put on first", () => {
