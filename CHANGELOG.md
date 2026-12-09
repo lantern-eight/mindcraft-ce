@@ -120,6 +120,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - Filling a bucket, or using any tool on a block, walks to a spot the block can be reached and seen from, with
   the bot's feet and head out of any liquid. The bot walked to within two blocks of the block instead, straight
   into the pool it was filling from, or against a wall between them, and gave up or fell in.
+- A bot stopped while it backs off from a creeper, or while it turns to hit one, no longer crashes. The turn it
+  was in the middle of failed when the action stopped, and nothing was waiting on it, which ended the bot's
+  process.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
