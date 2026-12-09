@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
 
 test('a suite becomes one scene job for each script and view', () => {
@@ -17,6 +17,14 @@ test('a suite becomes one scene job for each script and view', () => {
     assert.equal(both.length, (SUITES.java.length + SUITES.bedrock.length) * 2);
     assert.throws(() => suiteJobs(['pocket'], VIEWS), /java or bedrock/);
     assert.throws(() => suiteJobs(['java'], ['wide']), /narrow or all/);
+});
+
+test("a script only the other edition's suite runs is refused for this edition, any other is taken", () => {
+    assert.throws(() => sceneFor('bedrock', 'farming_scenarios'), /Java Edition's.*bedrock_farming/s);
+    assert.throws(() => sceneFor('java', 'bedrock_farming'), /Bedrock Edition's/);
+    assert.doesNotThrow(() => sceneFor('bedrock', 'turning_scenarios'), 'a script in both suites');
+    assert.doesNotThrow(() => sceneFor('java', 'fairplay_perception_bench'), 'a script in neither suite');
+    assert.throws(() => sceneFor('pocket', 'turning_scenarios'), /java or bedrock/);
 });
 
 test('every route becomes a job for each run on each edition that has it', () => {

@@ -22,6 +22,25 @@ export function suiteJobs(suites, views) {
     return jobs;
 }
 
+const EDITION_NAMES = { java: 'Java Edition', bedrock: 'Bedrock Edition' };
+
+/**
+ * Checks that a --scene= script can run on the edition asked for. A script in only the other edition's suite is
+ * made for that edition's server, and is refused, naming the ones of this edition's suite it may have been
+ * meant as. A script in neither suite (a bench, a probe) is taken as it is.
+ * @param {string} edition - 'java', 'bedrock'
+ * @param {string} script - the script's name, without .js
+ */
+export function sceneFor(edition, script) {
+    if (!SUITES[edition]) throw new Error(`the edition is java or bedrock, not "${edition}"`);
+    const other = edition === 'java' ? 'bedrock' : 'java';
+    if (SUITES[edition].includes(script) || !SUITES[other].includes(script)) return;
+    const stem = script.replace(/^bedrock_/, '').replace(/_scenarios$/, '');
+    const like = SUITES[edition].filter(name => name.includes(stem) || stem.includes(name.replace(/^bedrock_/, '').replace(/_scenarios$/, '').replace(/s$/, '')));
+    throw new Error(`${script} is one of ${EDITION_NAMES[other]}'s scripts, not ${EDITION_NAMES[edition]}'s`
+        + (like.length ? `: for ${edition}, ${like.join(' or ')}` : ''));
+}
+
 /**
  * One route job for each run of each route on each edition: every route there is, spread over the fleet.
  * @param {string[]} editions - 'java', 'bedrock'

@@ -100,7 +100,7 @@ import os, { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
-import { suiteJobs, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -203,6 +203,7 @@ for (const spec of process.argv.filter(a => a.startsWith('--scene=')).map(a => a
     const [edition, script, runs = '1', ...rest] = spec.split(':');
     if (!SCRIPTS[edition]) throw new Error(`${spec}: the edition is java or bedrock`);
     if (!existsSync(`tests/live/${script}.js`)) throw new Error(`${spec}: no tests/live/${script}.js`);
+    try { sceneFor(edition, script); } catch (error) { throw new Error(`${spec}: ${error.message}`); }
     const args = rest.join(':').split(' ').filter(Boolean);
     const label = [script, ...args].join(' ');
     for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, scene: script, args, label, view: sceneView, size: sizeOf(script), run });
