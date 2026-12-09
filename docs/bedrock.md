@@ -174,7 +174,6 @@ node tests/live/bedrock_smelting.js                    # smelting
 node tests/live/bedrock_farming.js                     # tending and making a field, storing the harvest
 node tests/live/bedrock_neighbor.js                    # good-neighbor rules
 node tests/live/bedrock_threats.js                     # the threat reflexes
-node tests/live/bedrock_hazards.js                     # walking past blocks that hurt, slow or trap
 node tests/live/legs_scenarios.js --edition=bedrock    # one of the scripts that run on either edition
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in the suite)
 node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in the suite)
@@ -270,7 +269,7 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
 
 - **Scripts for both editions.** The three above, `narrow_view_scenarios.js`, `look_first_scenarios.js`,
   `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
-  `turning_scenarios.js` and `danger_scenarios.js` are one set of scenes each, run on a Java server by
+  `turning_scenarios.js`, `danger_scenarios.js` and `hazard_scenarios.js` are one set of scenes each, run on a Java server by
   default and on a Bedrock one with `--edition=bedrock` (or `MC_TEST_EDITION=bedrock`, which `fleet.js` sets).
   The `README.md` table says what each checks. `tests/live/stage.js` gives a script its server, its bot's
   settings and the console lines that differ between the editions (a block with its states, a door, a bed, a

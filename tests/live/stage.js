@@ -79,8 +79,9 @@ const BEDROCK_BLOCKS = {
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
 };
-// The blocks the scenes set that Bedrock calls by another name: Java's block of snow is Bedrock's `snow`.
-const BEDROCK_NAMES = { snow_block: 'snow' };
+// The blocks a Bedrock console knows by another name, for the ones the scenes set without states: Java's block of
+// snow is Bedrock's `snow`.
+const BEDROCK_NAMES = { snow_block: 'snow', cobweb: 'web', magma_block: 'magma' };
 const bedrockBlock = (name, states) => {
     if (!states || !Object.keys(states).length) return BEDROCK_NAMES[name] ?? name;
     if (!BEDROCK_BLOCKS[name]) throw new Error(`stage.js has no Bedrock way to write ${name} with states yet`);
