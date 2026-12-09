@@ -206,8 +206,12 @@ async function bedrockStage() {
         async join(bot) {
             const names = new Set();
             sent.set(bot, names);
-            const write = bot._client?.write?.bind(bot._client);
-            if (write) bot._client.write = (name, ...rest) => { names.add(name); return write(name, ...rest); };
+            // Both ways the connection sends: at once (`write`), and with the next batch (`queue`), which is how a
+            // line of chat that starts with a slash goes out.
+            for (const method of ['write', 'queue']) {
+                const send = bot._client?.[method]?.bind(bot._client);
+                if (send) bot._client[method] = (name, ...rest) => { names.add(name); return send(name, ...rest); };
+            }
             await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('No spawn within 30 s'); })]);
             // A player's own render distance, as short as a Bedrock server gives: a Java test server sends a
             // chunk less each way, so a scene finds the edge of what the bot has been sent about as far off on
