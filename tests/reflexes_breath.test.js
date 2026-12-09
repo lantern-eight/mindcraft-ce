@@ -44,6 +44,20 @@ test('under a lid of ice, the nearest air is on top of it', () => {
     assert.deepEqual(cells[0], { x: 2, y: 64, z: 2 }, 'straight up, standing on the ice');
 });
 
+test('dry ground all round the pool, nearer than the hole, doesn\'t crowd the hole out', () => {
+    // The ground beside the pool at the bot's own level known for a few blocks out, as in a full view.
+    const more = { '0,63,0': 'air' };
+    for (let x = -4; x <= 6; x++) for (let z = -4; z <= 6; z++) {
+        if (x >= -1 && x <= 3 && z >= -1 && z <= 3) continue;
+        more[`${x},60,${z}`] = 'air'; more[`${x},61,${z}`] = 'air'; more[`${x},59,${z}`] = 'stone';
+    }
+    const blockAt = pond(more);
+    const nearer = airCells(blockAt, bottom, { count: Infinity }).filter(cell => cell.y === 60 && Math.hypot(cell.x - 2, cell.z - 2) < Math.hypot(2, 2, 2));
+    assert.ok(nearer.length > 12, 'plenty of dry ground nearer than the hole');
+    const cells = airCells(blockAt, bottom);
+    assert.ok(cells.some(cell => cell.x === 0 && cell.y === 62 && cell.z === 0), 'the hole is among them');
+});
+
 test('in each column, only the first air over the water counts', () => {
     const cells = airCells(pond({ '0,63,0': 'air' }), bottom, { reach: 3 });
     assert.equal(cells.filter(c => c.x === 0 && c.z === 0).length, 1);

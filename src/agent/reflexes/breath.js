@@ -80,12 +80,13 @@ export function breathable(blockAt, cell) {
 }
 
 /**
- * The cells the bot knows of, round it, where its head would be in the air, nearest first.
+ * The cells the bot knows of, round it, where its head would be in the air, nearest first: all of them unless
+ * `count` says, so that dry ground beside the pool can't crowd a surface a little farther off out of the list.
  * @param {(pos: object) => object|null} blockAt
  * @param {{x:number, y:number, z:number}} feet - the bot's position
  * @returns {{x:number, y:number, z:number}[]}
  */
-export function airCells(blockAt, feet, { reach = REACH, rise = RISE, below = BELOW, count = CHOICES } = {}) {
+export function airCells(blockAt, feet, { reach = REACH, rise = RISE, below = BELOW, count = Infinity } = {}) {
     const here = { x: Math.floor(feet.x), y: Math.floor(feet.y), z: Math.floor(feet.z) };
     const found = [];
     for (let dx = -reach; dx <= reach; dx++) for (let dz = -reach; dz <= reach; dz++) {
@@ -253,7 +254,7 @@ async function swimForAir(bot, walk, swim) {
     const straight = cells.find(cell => surface(cell) && swimLineClear(blockAt, bot.entity.position, cell, { unseen: true }));
     if (straight && await swim(bot, straight)) return true;
     if (bot.interrupt_code) return false;
-    const goal = new pf.goals.GoalCompositeAny(cells.map(cell => new pf.goals.GoalBlock(cell.x, cell.y, cell.z)));
+    const goal = new pf.goals.GoalCompositeAny(cells.slice(0, CHOICES).map(cell => new pf.goals.GoalBlock(cell.x, cell.y, cell.z)));
     let arrived = false;
     try {
         arrived = await walk(bot, goal);
