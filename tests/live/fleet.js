@@ -106,7 +106,9 @@ const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name
 const flag = name => process.argv.includes(`--${name}`);
 const contender = option('contender', 'ours');
 if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONTENDERS.join(', ')}`);
-const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`);
+// A round left unnamed is named for the minute it starts and for this process, so two rounds started in the same
+// minute, from one checkout or two, each get their own.
+const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${process.pid}`);
 const passOn = ['kit', 'view', 'planner', 'model'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
 if (flag('night')) passOn.push('--night');
 const only = option('only', null)?.split(',');
