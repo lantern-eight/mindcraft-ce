@@ -517,13 +517,15 @@ export const bedrockEdition = Object.freeze({
      * Sounds by their Java names ("entity.cow.hurt"), from the two things a Bedrock server sends about mob
      * noises: a sound it plays for a mob, and the event the client plays a hurt or death cry for. The
      * bot's own cries are left out. Doors, chests and the like, and explosions, come as sounds played at
-     * a spot, and are named too. Only listens.
+     * a spot, and are named too. A lightning bolt strikes with the sound of a blast, and the server says a
+     * bolt made it: that one is named as Java names a bolt's strike, which is no explosion. Only listens.
      */
     onSound(bot, hear) {
         const played = packet => {
-            const block = BLOCK_SOUNDS[packet?.sound_id];
-            if (block) return hear(block, packet.position); // whatever made it: a creeper's blast is an explosion
             const kind = String(packet?.entity_type ?? '').replace(/^minecraft:/, '');
+            if (kind === 'lightning_bolt' && packet.sound_id === 'explode') return hear('entity.lightning_bolt.impact', packet.position);
+            const block = BLOCK_SOUNDS[packet?.sound_id];
+            if (block) return hear(block, packet.position); // whatever else made it: a creeper's blast is an explosion
             if (!kind || typeof packet.sound_id !== 'string' || SILENT.has(packet.sound_id)) return;
             hear(`entity.${kind}.${SOUND_WORDS[packet.sound_id] ?? packet.sound_id}`, packet.position);
         };

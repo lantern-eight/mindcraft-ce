@@ -25,6 +25,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Two Java live scripts started on one machine in the same millisecond each get a world folder of their own.
+  Both named it by the clock and ran their servers in one folder: one failed on the world's lock, and the
+  other found no server on its port. It happened now and then with several fleet rounds running at once.
+- On Bedrock Edition the bot no longer takes lightning for an explosion. A Bedrock server plays a bolt's
+  strike with the sound of a blast, so in a thunderstorm the bot heard explosions, told the model of them,
+  backed off from one that struck close and remembered a danger where it fell.
 - A bot that knows of a lava cauldron uses it for fuel when the cauldron is not in front of its eyes, on
   Bedrock as on Java. A search that asks about a block's state (a furnace lit, a cauldron full of lava) now
   finds the furnaces, cauldrons and other things the bot remembers in that state when they are out of view.

@@ -16,7 +16,7 @@ import { bedrockEdition } from '../src/agent/bedrock/edition.js';
 import { javaEdition } from '../src/agent/edition/java.js';
 import { buildStopsSightTable } from '../src/agent/perception/sight.js';
 import { scanSection } from '../src/agent/perception/block_scan.js';
-import { createPerception } from '../src/agent/perception/perception.js';
+import { createPerception, soundSubject } from '../src/agent/perception/perception.js';
 import { resolvePolicy } from '../src/agent/fairplay/policy.js';
 import { needsBedrockLibraries } from './helpers/bedrock_libraries.js';
 
@@ -547,6 +547,21 @@ test('a mob is heard from what a Bedrock server sends: its sounds, and its hurt 
         'block.barrel.open', 'block.barrel.close', 'block.shulker_box.open', 'block.shulker_box.close', 'entity.generic.explode']);
     stop();
     assert.deepEqual(['level_sound_event', 'entity_event'].map(p => bot._client.listenerCount(p)), [0, 0]);
+});
+
+test('a lightning strike on Bedrock is heard as lightning, not as an explosion', () => {
+    const bot = listeningBot();
+    const heard = [];
+    const stop = bedrockEdition.onSound(bot, name => heard.push(name));
+    const at = { x: 12.5, y: -60, z: 0.5 };
+    // A bolt sends its thunder and the sound of a blast, both as the bolt's own.
+    bot._client.emit('level_sound_event', { sound_id: 'thunder', position: at, entity_type: 'minecraft:lightning_bolt' });
+    bot._client.emit('level_sound_event', { sound_id: 'explode', position: at, entity_type: 'minecraft:lightning_bolt' });
+    bot._client.emit('level_sound_event', { sound_id: 'explode', position: at, entity_type: 'minecraft:creeper' });
+    stop();
+    assert.deepEqual(heard, ['entity.lightning_bolt.thunder', 'entity.lightning_bolt.impact', 'entity.generic.explode']);
+    // What hearing makes of them: nothing of the storm, an explosion of the creeper's blast.
+    assert.deepEqual(heard.map(soundSubject), [null, null, 'explosion']);
 });
 
 test('perception turns a Bedrock cry into what a player would make of it', { skip: needsBedrockLibraries }, () => {
