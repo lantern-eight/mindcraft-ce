@@ -479,6 +479,11 @@ const holdSlot = slot => {
         `trap 'rm -rf "$lock"' EXIT`,
     ];
 };
+// A machine whose Docker doesn't answer can't start a Bedrock server: every Bedrock run there would fail at once
+// with Docker's error. The first one to find that out takes the machine out of the round's Bedrock runs, and its
+// run goes back in the queue for another machine. Its Java runs go on.
+const DOCKER_DOWN = /Internal Server Error for API route|Cannot connect to the Docker daemon|error during connect/;
+const dockerDown = new Set();
 /** Whether a run's script found its slot taken on its machine, and started nothing. */
 const foundBusy = (code, out) => code === SLOT_BUSY && out.includes('slot busy');
 
@@ -569,6 +574,11 @@ async function runScene(job, slot) {
     const started = Date.now();
     const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', 40)) * 60000);
     if (foundBusy(code, out)) return 'busy';
+    if (edition === 'bedrock' && code !== 0 && Date.now() - started < 2 * 60000 && DOCKER_DOWN.test(out)) {
+        if (!dockerDown.has(machine.name)) say(`${machine.name}'s Docker isn't answering; no more Bedrock runs go there this round, and ${job.label} goes back in the queue`);
+        dockerDown.add(machine.name);
+        return null;
+    }
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (code === 255 && Date.now() - started < 60000 && !out.includes('exit ')) {
         say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
@@ -692,6 +702,7 @@ const waiting = new Set();
 async function work(slot) {
     for (;;) {
         if (!queue.some(job => job.edition === slot.edition)) return;
+        if (slot.edition === 'bedrock' && dockerDown.has(slot.machine.name)) return;
         // Free: no other round from here holds it, nothing runs on its ports on its machine, and the machine is
         // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
         if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
@@ -749,10 +760,13 @@ process.on('SIGTERM', () => { releaseAll(); process.exit(143); });
 await Promise.all(slots.map(work));
 
 printTable(results);
+// Runs no slot could take, when every machine for their edition was taken out of the round: a round that
+// didn't run them hasn't passed them.
+if (queue.length) say(`${queue.length} runs were never run, with no machine left for them: ${queue.map(job => `${job.edition}:${jobName(job)}`).join(', ')}`);
 console.log(`\nAll trips: ${out}`);
 if (mapKinds !== null && results.some(trip => trip.kind !== 'scene')) drawMaps([out]);
 // A round with a failed scene exits 1; routes are measured, not passed.
-process.exit(results.some(trip => trip.kind === 'scene' && !trip.passed) ? 1 : 0);
+process.exit(queue.length || results.some(trip => trip.kind === 'scene' && !trip.passed) ? 1 : 0);
 
 // The table: each edition's routes, there and back, then what went wrong.
 function printTable(results) {
