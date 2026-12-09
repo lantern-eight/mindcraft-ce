@@ -18,10 +18,10 @@
 //     get on with it.
 // Then it makes for the nearest cell it knows where its head would be in the air: the surface of the water under
 // open air, or dry ground. To a surface with nothing it knows of between, it swims straight there on the keys,
-// giving up when it stops getting closer; to dry ground, or with something in the way, it walks (`goToGoal`, as
-// every walk does, with the pathfinder breaking ice over its head where that is the way). When it knows of no air,
-// or of no surface (dry ground beyond the pool may lie past a wall it hasn't seen), it looks round first, up as
-// well, a quarter turn at a time.
+// giving up when it stops getting closer and stops rising; to dry ground, or with something in the way, it walks
+// (`goToGoal`, as every walk does, with the pathfinder breaking ice over its head where that is the way). When it
+// knows of no air, or of no surface (dry ground beyond the pool may lie past a wall it hasn't seen), it looks round
+// first, up as well, a quarter turn at a time.
 //
 // When every bit of air it knows is above a roof right over its head (a frozen pool), and the roof is in reach and
 // quick to break, it breaks it first, as a player would: standing on the bottom, since a block dug while floating
@@ -55,6 +55,7 @@ const ROOF_MS = 5000;       // the longest dig, standing on the bottom, worth ma
 const SINK_MS = 2500;       // how long to let the bot sink to the bottom before breaking the roof anyway
 const SWIM_MS = 4000;       // the longest swim straight to air
 const STUCK_MS = 1000;      // a straight swim that has come no closer to its column in this long gives up
+const FITS = 0.15;          // off a column's middle, each way, a body 0.6 wide still rises clear of its sides
 const KEYS = ['forward', 'back', 'left', 'right'];
 
 const solid = block => Boolean(block) && block.boundingBox !== 'empty';
@@ -308,14 +309,17 @@ export function swimLineClear(blockAt, feet, cell, { unseen = false } = {}) {
 
 /**
  * Swims to the column of `cell` and up it, on the keys: jump held, and the walking keys that push toward the
- * column whichever way the bot faces, so it needn't turn first. Ends when the head is out of the water, after
- * `maxMs`, or when the action is stopped.
+ * middle of the column whichever way the bot faces, so it needn't turn first, until its body is clear of the
+ * column's sides: up a hole one block wide, a body that overhangs its edge rises into the roof beside it. Ends when
+ * the head is out of the water, after `maxMs`, or when the action is stopped.
  * @returns {Promise<boolean>} whether the head came out
  */
-async function swimTo(bot, cell, { maxMs = SWIM_MS } = {}) {
+export async function swimTo(bot, cell, { maxMs = SWIM_MS } = {}) {
     const started = Date.now();
-    // The nearest it has come to the column, and when: a swim that stops getting closer has met something.
-    let nearest = Infinity, closerAt = started;
+    // The nearest it has come to the column, the highest it has risen, and when it last did either: a swim that
+    // stops getting closer and stops rising has met something. A current can hold a swimmer against the side of
+    // the column it is rising in.
+    let nearest = Infinity, highest = -Infinity, closerAt = started;
     try {
         bot.setControlState('jump', true);
         while (Date.now() - started < maxMs && !bot.interrupt_code) {
@@ -323,9 +327,13 @@ async function swimTo(bot, cell, { maxMs = SWIM_MS } = {}) {
             const p = bot.entity.position;
             const dx = cell.x + 0.5 - p.x, dz = cell.z + 0.5 - p.z;
             const off = Math.hypot(dx, dz);
-            if (off < nearest - 0.1) { nearest = off; closerAt = Date.now(); }
-            else if (off > 0.25 && Date.now() - closerAt > STUCK_MS) return false;
-            const keys = off > 0.25 ? keysToward(bot.entity.yaw, dx, dz) : {};
+            const fits = Math.abs(dx) <= FITS && Math.abs(dz) <= FITS;
+            const closer = off < nearest - 0.1, higher = p.y > highest + 0.1;
+            if (closer) nearest = off;
+            if (higher) highest = p.y;
+            if (closer || higher) closerAt = Date.now();
+            else if (!fits && Date.now() - closerAt > STUCK_MS) return false;
+            const keys = fits ? {} : keysToward(bot.entity.yaw, dx, dz);
             for (const key of KEYS) bot.setControlState(key, Boolean(keys[key]));
             await wait(50);
         }

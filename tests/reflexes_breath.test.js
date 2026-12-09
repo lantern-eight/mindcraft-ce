@@ -3,7 +3,7 @@
 // Blocks come from a map, as they would from world.js's provider.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { breathable, airCells, needsAir, roofOver, roofToBreak, swimLineClear, createBreath } from '../src/agent/reflexes/breath.js';
+import { breathable, airCells, needsAir, roofOver, roofToBreak, swimLineClear, swimTo, createBreath } from '../src/agent/reflexes/breath.js';
 
 // Stone everywhere, and whatever `cells` changes. "x,y,z" -> name; null means the bot doesn't know that cell.
 function world(cells = {}) {
@@ -201,4 +201,41 @@ test('roofOver: water over the head that ends in a solid block, and nothing else
     assert.equal(roofOver(column(() => null), feet), false, 'never seen: no roof');
     assert.equal(roofOver(column(() => ({ name: 'stone', boundingBox: 'block' })), { x: 0.5, y: 62, z: 0.5 }), false,
         'the head out of the water');
+});
+
+test('a straight swim keeps on while it rises, though a current holds it against the side of the column', async () => {
+    // In the column of the hole, but off its middle, and held there: it comes no closer, only higher.
+    const position = { x: 0.8, y: 60, z: 0.2, offset(dx, dy, dz) { return { x: this.x + dx, y: this.y + dy, z: this.z + dz }; } };
+    const keys = {};
+    const bot = {
+        entity: { position, yaw: 0 },
+        setControlState(key, on) { keys[key] = on; },
+        // Water up to the surface at 63, air over it.
+        blockAt: pos => (pos.y < 63 ? { name: 'water', boundingBox: 'empty' } : { name: 'air', boundingBox: 'empty' }),
+    };
+    const rising = setInterval(() => { position.y += 0.05; }, 50);
+    try {
+        assert.equal(await swimTo(bot, { x: 0, y: 62, z: 0 }), true, 'its head came out');
+    } finally {
+        clearInterval(rising);
+    }
+    assert.ok(position.y + 1.62 >= 63);
+    assert.equal(keys.jump, true, 'jump held up the column');
+});
+
+test('up a hole, a straight swim pushes toward the middle until its body is clear of the sides', async () => {
+    // A quarter block off the middle: a body 0.6 wide overhangs the hole's edge, under the roof beside it.
+    const position = { x: 0.27, y: 60, z: 0.56, offset(dx, dy, dz) { return { x: this.x + dx, y: this.y + dy, z: this.z + dz }; } };
+    const pressed = new Set();
+    const bot = {
+        entity: { position, yaw: 0 },
+        setControlState(key, on) { if (on && key !== 'jump') pressed.add(key); },
+        blockAt: pos => (pos.y < 63 ? { name: 'water', boundingBox: 'empty' } : { name: 'air', boundingBox: 'empty' }),
+    };
+    await swimTo(bot, { x: 0, y: 62, z: 0 }, { maxMs: 200 });
+    assert.ok(pressed.size > 0, 'it pushes in');
+    position.x = 0.4; position.z = 0.6;
+    pressed.clear();
+    await swimTo(bot, { x: 0, y: 62, z: 0 }, { maxMs: 200 });
+    assert.equal(pressed.size, 0, 'clear of the sides, it only rises');
 });
