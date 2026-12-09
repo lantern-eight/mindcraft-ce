@@ -37,7 +37,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`;
- *   `putInSlot` and `contents`, for what a container holds
+ *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
 export const GROUND_Y = -60;
@@ -95,6 +95,7 @@ const BEDROCK_BLOCKS = {
     oak_door: ({ half, facing }) => `wooden_door ["minecraft:cardinal_direction"="${facing}","upper_block_bit"=${half === 'upper'}]`,
     trapped_chest: ({ facing }) => `trapped_chest ["minecraft:cardinal_direction"="${facing}"]`,
     barrel: ({ facing }) => `barrel ["facing_direction"=${{ down: 0, up: 1, ...BEDROCK_FACING }[facing]}]`,
+    oak_shelf: ({ facing, powered = false }) => `oak_shelf ["minecraft:cardinal_direction"="${facing}","powered_bit"=${powered}]`,
 };
 // The blocks a Bedrock console knows by another name, for the ones the scenes set without states: Java's block of
 // snow is Bedrock's `snow`.
@@ -132,6 +133,8 @@ const printedComponents = entry => {
 const facingOf = bot => `${(180 - bot.entity.yaw * 180 / Math.PI).toFixed(1)} ${(-bot.entity.pitch * 180 / Math.PI).toFixed(1)}`;
 // How far a Bedrock player's hand reaches, from the eyes to the middle of a block, with a little to spare.
 const HAND_REACH = 4;
+// A value of a Bedrock block entity: it comes tagged ({type, value}), and a plain copy of it has bare ones.
+const untagged = field => (field && typeof field === 'object' && 'type' in field && 'value' in field ? field.value : field);
 
 async function javaStage(port) {
     const { vanillaFixture } = await import('./vanilla_fixture.js');
@@ -220,7 +223,7 @@ async function javaStage(port) {
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect give ${name} ${effect} ${seconds} ${level} true`); },
         /** Gives a player one tool already worn by `damage` uses. */
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item}[damage=${damage}] 1`); },
-        /** Puts a stack in one slot of a container block (a chest, a barrel); `damage` is a tool's wear. */
+        /** Puts a stack in one slot of a container block (a chest, a barrel, a furnace, a shelf); `damage` is a tool's wear. */
         async putInSlot(x, y, z, slot, item, count = 1, { damage = 0 } = {}) {
             await cmd(`item replace block ${x} ${y} ${z} container.${slot} with ${item}${damage ? `[damage=${damage}]` : ''} ${count}`);
         },
@@ -243,6 +246,10 @@ async function javaStage(port) {
                 held[Number(entry.match(/Slot: (\d+)b/)[1])] = { name, count: Number(entry.match(/count: (\d+)/)?.[1] ?? 1), key: extra ? `${name}#${extra}` : name };
             }
             return held;
+        },
+        /** Stands a sign in a cell, facing south, with one line written on its front. */
+        async writeSign(bot, x, y, z, text) {
+            await cmd(`setblock ${x} ${y} ${z} oak_sign[rotation=0]{front_text:{messages:["${text}","","",""]}}`);
         },
         /** Summons a skeleton with a bow, which shoots as any skeleton does and doesn't burn in the sun. */
         async summonArcher(x, y, z) {
@@ -327,7 +334,7 @@ async function bedrockStage() {
             // scene already built, is only made fresh itself.
             if (hands.size === 0) await freshStart(server, [bot]);
             else await freshBot(server, bot);
-            hands.set(bot, { openContainer: bot.openContainer, openBlock: bot.openBlock });
+            hands.set(bot, { openContainer: bot.openContainer, openBlock: bot.openBlock, activateBlock: bot.activateBlock, updateSign: bot.updateSign });
             await cmd('gamerule domobspawning false');
         },
         async keepLoaded(x0, z0, x1, z1) {
@@ -381,9 +388,21 @@ async function bedrockStage() {
         // A Bedrock console can't read a container. It is opened by hand instead, with the hands the bot joined
         // with: what a container shows as it opens is what the server says is in it. The opening goes round
         // whatever a script has wrapped the bot's own with, so the bot learns nothing from it. A double chest
-        // opens whole from either half.
+        // opens whole from either half. A shelf opens no window: what stands on it is in the block entity
+        // every player is sent.
         async contents(bot, x, y, z, { slots = 27, from } = {}) {
             const block = () => bot.blockAt(new Vec3(x, y, z));
+            if (block()?.name?.endsWith('_shelf')) {
+                let items = untagged(untagged(block().entity)?.Items) ?? [];
+                if (!Array.isArray(items)) items = untagged(items) ?? [];
+                const held = new Array(slots).fill(null);
+                items.forEach((entry, index) => {
+                    const item = untagged(entry) ?? {};
+                    const name = String(untagged(item.Name) ?? '').replace(/^minecraft:/, ''), count = Number(untagged(item.Count) ?? 0);
+                    if (name && count > 0) held[Number(untagged(item.Slot) ?? index)] = { name, count, key: name };
+                });
+                return held;
+            }
             return byHand(bot, x, y, z, from, async own => {
                 if (bot.currentWindow) bot.closeWindow(bot.currentWindow);
                 const wrapped = bot.openBlock;
@@ -405,6 +424,19 @@ async function bedrockStage() {
                 bot.closeWindow(window);
                 await delay(400);
                 return held;
+            });
+        },
+        // A sign's text is a player's to write, and a Bedrock console can't: the bot writes it by hand. The
+        // server takes a sign's text only from a player it opened the sign for, so the sign is clicked first.
+        async writeSign(bot, x, y, z, text, { from = [x, y - 1, z + 2] } = {}) {
+            await cmd(`setblock ${x} ${y} ${z} standing_sign ["ground_sign_direction"=0]`, 800);
+            await byHand(bot, x, y, z, from, async own => {
+                const sign = bot.blockAt(new Vec3(x, y, z));
+                const opened = once(bot, 'signOpen');
+                await own.activateBlock.call(bot, sign);
+                await Promise.race([opened, delay(5000).then(() => { throw new Error('The server never opened the sign'); })]);
+                own.updateSign.call(bot, sign, text);
+                await delay(800);
             });
         },
         async summonArcher(x, y, z) {

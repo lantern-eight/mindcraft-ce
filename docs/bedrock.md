@@ -169,7 +169,7 @@ node tests/live/fairplay_perception_smoke.js --edition=bedrock   # fair play's s
 node tests/live/memory_scenarios.js --edition=bedrock   # world memory as the agent runs it (about 3 minutes)
 node tests/live/fairplay_scenarios.js --edition=bedrock   # fair play as a whole, as the agent runs it
 node tests/live/storage_scenarios.js --edition=bedrock # chest sorting
-node tests/live/bedrock_stow.js                        # putting away and fetching
+node tests/live/stow_scenarios.js --edition=bedrock    # putting away and fetching
 node tests/live/bedrock_smelting.js                    # smelting
 node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/legs_scenarios.js --edition=bedrock    # one of the scripts that run on either edition
@@ -232,10 +232,11 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   it back as it was made and starts the server again, run before each trip. Mindcraft-CE's
   chunk feed reads Java's chunks only, so on Bedrock the map is fed by a stand-in that reads every loaded chunk
   through the edition seam (`tests/helpers/loaded_feed.js`). A yardstick, so the suite leaves it out.
-- **`bedrock_stow.js`** puts things away and fetches them in a storage room of the bot's own chests, a
-  shared one, a player's and one nobody has claimed, and reads the chests back with the test's own hands.
-  The Bedrock twin of `stow_scenarios.js`. On Bedrock a move between a chest and the bot is an item stack
-  request, and part of a stack moved slot to slot goes whole, so a part goes by count.
+- **`stow_scenarios.js`**, one set of scenes for both editions, puts things away and fetches them in a
+  storage room of the bot's own chests, a shared one, a player's and one nobody has claimed. On Bedrock a
+  move between a chest and the bot is an item stack request, and part of a stack moved slot to slot goes
+  whole, so a part goes by count. A sign's text is a player's to write there, and the console can't, so the
+  stage has the bot write it by hand.
 - **`storage_scenarios.js`**, one set of scenes for both editions, installs chest sorting with fair play and
   world memory, fills containers from the console and has the bot sort them: a chest of part stacks, a full
   chest of twenty kinds, and a chest, a double chest, a barrel and a trapped chest sorted together; then a
@@ -404,7 +405,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |
