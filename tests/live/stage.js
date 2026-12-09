@@ -122,6 +122,8 @@ async function javaStage(port) {
         async freezeDay() { await cmd('gamerule advance_time false'); await cmd('time set noon'); },
         /** Stops the world making mobs of its own. */
         async noSpawning() { await cmd('gamerule spawn_mobs false'); },
+        /** Stops plants growing and everything else the world does to a block now and then. */
+        async noRandomTicks() { await cmd('gamerule random_tick_speed 0'); },
         /**
          * Summons a mob that stays where it is put. With `wits` it still looks about and can turn on a player;
          * without, it does nothing at all.
@@ -219,6 +221,7 @@ async function bedrockStage() {
         async clearEffects(name) { await cmd(`effect ${name} clear`); },
         async freezeDay() { await cmd('gamerule dodaylightcycle false'); await cmd('time set noon'); },
         async noSpawning() { await cmd('gamerule domobspawning false'); },
+        async noRandomTicks() { await cmd('gamerule randomtickspeed 0'); },
         // A Bedrock console can't take a mob's wits or its speed. It can slow every mob of the kind until none
         // can take a step, which leaves them looking about, with or without `wits`.
         async summonStill(kind, x, y, z) {

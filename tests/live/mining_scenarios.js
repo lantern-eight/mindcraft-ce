@@ -1,150 +1,212 @@
-// Opt-in integration check: a separate vanilla world and port, with no model API calls.
-// node tests/live/mining_scenarios.js [--port=55918]
-import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
-import path from 'node:path';
-import { once } from 'node:events';
+// Live checks of mining and digging against a real server (no model calls, free to run).
+//   node tests/live/mining_scenarios.js [--edition=java|bedrock] [--port=55918] [--only=<part of a scene's name>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
+//
+// The bot stands in a cleared yard with a stone floor, holding a diamond pickaxe, an iron axe and some dirt, and
+// collects blocks through `collectBlocks`' own skill, run as an action the way the agent runs one. Each scene
+// sets its blocks from the console and checks what the skill reports and what the world holds afterwards:
+//
+//   1. A trunk four logs high: every break confirmed, every drop picked up.
+//   2. A log floating straight above the bot, reached without building up.
+//   3. Iron ore in view, and deepslate iron ore buried in stone.
+//   4. Obsidian with a plain diamond pickaxe.
+//   5. Stopped part way through obsidian: the action is cancelled, the bot stays connected and takes a new one.
+//   6. A pickaxe with Efficiency V digs at its own speed.
+//   7. Sugar cane: a stalk is cut above its bottom block, and a lone bottom block is left.
+//   8. Smelting the iron: the ingots are in the bag without the bot starting again.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
-// Fork hooks: the shared jar cache, and a server that goes with this script however it ends (see the helpers).
-import { jarCacheArgs } from '../helpers/server_jar_cache.js';
-import { assertPortFree, pruneLeftoverServers, releaseOnExit } from '../helpers/test_servers.js';
+import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
 
-const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55918);
-await pruneLeftoverServers(); await assertPortFree(port);
-const dir = path.resolve(`server_data/verification-${Date.now()}`);
-const jar = path.resolve(process.env.MC_TEST_SERVER_JAR || 'server_data/local-test/server.jar');
-if (!existsSync(jar)) throw new Error(`Set MC_TEST_SERVER_JAR to a Minecraft Java ${GAME_VERSION} server jar.`);
-mkdirSync(dir, {recursive:true});
-writeFileSync(path.join(dir,'eula.txt'),'eula=true\n');
-writeFileSync(path.join(dir,'server.properties'), `server-ip=127.0.0.1\nserver-port=${port}\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nlevel-type=minecraft:flat\ngamemode=survival\ndifficulty=peaceful\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\nmax-tick-time=120000\npause-when-empty-seconds=0\n`);
-const java=process.env.MC_TEST_JAVA || '/usr/lib/jvm/java-25-openjdk-amd64/bin/java';
-const server=spawn(java,['-Djava.net.preferIPv4Stack=true',...jarCacheArgs(),'-Xms256M','-Xmx1G','-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});
-releaseOnExit(server, dir);
-let log='',bot;
-const results=[];
-server.stdout.on('data',data=>{log+=data;});
-server.stderr.on('data',data=>{log+=data;});
-const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function waitFor(check, timeout=30000) {
-    const start=Date.now();
-    while(!check()) {
-        if(Date.now()-start>timeout) throw new Error(`Timed out. Server log: ${log.slice(-1800)}`);
-        await delay(50);
+const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+const port = Number(arg('port') || 55918);
+const only = arg('only');
+const NAME = 'CEVerification';
+const G = GROUND_Y;
+
+// The block sugar cane is, by each edition's name for it: collecting takes the edition's own block names, and so
+// does the console. The item it drops is `sugar_cane` on both.
+const CANE = { java: 'sugar_cane', bedrock: 'reeds' }[EDITION];
+
+const results = [];
+let failed = false;
+// Every scene runs, and the failures are listed at the end: each one is its own question.
+const scenario = async (name, fn) => {
+    if (only && !name.includes(only)) return;
+    const started = Date.now();
+    try {
+        await fn();
+        const result = { name, status: 'passed', durationMs: Date.now() - started };
+        results.push(result);
+        console.log(JSON.stringify(result));
+    } catch (error) {
+        failed = true;
+        const result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        results.push(result);
+        console.log(JSON.stringify(result));
     }
-}
-async function command(text) {server.stdin.write(`${text}\n`);await delay(180);}
-async function scenario(name, fn) {
-    const started=Date.now();
-    await fn();
-    const result={name,status:'passed',durationMs:Date.now()-started};results.push(result);console.log(JSON.stringify(result));
-}
+};
+
+const stage = await openStage({ port });
+let bot;
 try {
-    await waitFor(()=>log.includes('Done ('),90000);
-    setSettings({...rootSettings,host:'127.0.0.1',port,minecraft_version:GAME_VERSION,minecraft_edition:'java',auth:'offline'});
-    const {initBot}=await import('../../src/utils/mcdata.js');
-    const {ActionManager}=await import('../../src/agent/action_manager.js');
-    const {collectBlockResult,smeltItem}=await import('../../src/agent/library/skills.js');
-    bot=initBot('CEVerification');
-    bot.on('error',error=>console.error('Bot error:',error.message));
-    await once(bot,'spawn');
-    bot.modes={pause:()=>{},unpause:()=>{},isOn:()=>false};
-    const agent={bot,clearBotLogs:()=>{bot.output='';bot.interrupt_code=false;},requestInterrupt:()=>{
-        bot.interrupt_code=true;bot.stopDigging();bot.pathfinder.setGoal(null);bot.clearControlStates();
-    }};
-    agent.actions=new ActionManager(agent);
-    bot.on('mining_progress',({message})=>agent.actions.reportProgress(message));
-    await command('fill -12 69 -12 12 69 12 stone');
-    await command('fill -12 70 -12 12 77 12 air');
-    await command('tp CEVerification 0.5 70 0.5');
-    await command('give CEVerification diamond_pickaxe');
-    await command('give CEVerification iron_axe');
-    await command('give CEVerification dirt 32');
+    setSettings({ ...rootSettings, ...stage.settings });
+    const { initBot } = await import('../../src/utils/mcdata.js');
+    const { ActionManager } = await import('../../src/agent/action_manager.js');
+    const { collectBlockResult, smeltItem, equip } = await import('../../src/agent/library/skills.js');
+
+    bot = initBot(NAME);
+    bot.on('error', error => console.error('Bot error:', error.message));
+    let connected = true;
+    bot.once('end', () => { connected = false; });
+    await stage.join(bot);
+    const cmd = stage.cmd;
+
+    // The parts of a CE agent that an action needs, without a model behind them.
+    bot.modes = { pause: () => {}, unpause: () => {}, isOn: () => false };
+    const agent = {
+        bot,
+        clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
+        requestInterrupt: () => {
+            bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates();
+        },
+    };
+    agent.actions = new ActionManager(agent);
+    bot.on('mining_progress', ({ message }) => agent.actions.reportProgress(message));
+
+    const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
+    const blockAt = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
+    const mine = (type, n) => agent.actions.runAction(`verify:${type}`, () => collectBlockResult(bot, type, n), { timeout: 1 });
+    /** Stands the bot where every scene starts, facing east, and waits for it to be there. */
+    const home = async () => {
+        await cmd(`tp ${NAME} 0.5 ${G} 0.5 -90 0`);
+        await delay(700);
+    };
+
+    // The yard: the bot's own corner of the flat world, emptied of whatever the world grew there, on a floor
+    // of stone.
+    await home();
+    await delay(2000);
+    await cmd(`fill -12 ${G} -12 12 ${G + 7} 12 air`);
+    await cmd(`fill -12 ${G - 1} -12 12 ${G - 1} 12 stone`);
+    stage.fillsFit();
+    await stage.noSpawning();
+    await stage.clearEntities();
+    await cmd(`give ${NAME} diamond_pickaxe`);
+    await cmd(`give ${NAME} iron_axe`);
+    await cmd(`give ${NAME} dirt 32`);
     await delay(700);
-    const mine=(type,n)=>agent.actions.runAction(`verify:${type}`,()=>collectBlockResult(bot,type,n),{timeout:1});
-    await scenario('vertical logs: confirmed breaks and collected drops',async()=>{
-        await command('fill 2 70 0 2 73 0 oak_log');
-        const result=await mine('oak_log',4);
-        assert.equal(result.status,'ok',result.text);assert.equal(result.broken,4);assert.ok(result.gains.oak_log>=4,result.text);
+
+    await scenario('1: a trunk four logs high, every break confirmed and every drop picked up', async () => {
+        await home();
+        await cmd(`fill 2 ${G} 0 2 ${G + 3} 0 oak_log`);
+        const result = await mine('oak_log', 4);
+        assert.equal(result.status, 'ok', result.text);
+        assert.equal(result.broken, 4, result.text);
+        assert.ok(result.gains.oak_log >= 4, result.text);
     });
-    await scenario('a floating log directly above the player is reachable without scaffolding',async()=>{
-        await command('tp CEVerification 2.5 70 0.5');await command('setblock 2 73 0 oak_log');
-        const result=await mine('oak_log',1);
-        assert.equal(result.status,'ok',result.text);assert.equal(result.broken,1);assert.equal(result.gains.oak_log,1);
+
+    await scenario('2: a log floating straight above the bot, reached without building up', async () => {
+        await cmd(`tp ${NAME} 2.5 ${G} 0.5`);
+        await cmd(`setblock 2 ${G + 3} 0 oak_log`);
+        const result = await mine('oak_log', 1);
+        assert.equal(result.status, 'ok', result.text);
+        assert.equal(result.broken, 1, result.text);
+        assert.equal(result.gains.oak_log, 1, result.text);
     });
-    await scenario('iron and deepslate iron: visible and buried targets',async()=>{
-        await command('tp CEVerification 0.5 70 0.5');
-        await command('setblock 3 70 0 iron_ore');
-        await command('fill 5 70 -1 7 72 1 stone');
-        await command('setblock 6 71 0 deepslate_iron_ore');
-        const result=await mine('iron_ore',2);
-        assert.equal(result.status,'ok',result.text);assert.equal(result.broken,2);assert.ok(result.gains.raw_iron>=2,result.text);
+
+    await scenario('3: iron ore in view, and deepslate iron ore buried in stone', async () => {
+        await home();
+        await cmd(`setblock 3 ${G} 0 iron_ore`);
+        await cmd(`fill 5 ${G} -1 7 ${G + 2} 1 stone`);
+        await cmd(`setblock 6 ${G + 1} 0 deepslate_iron_ore`);
+        const result = await mine('iron_ore', 2);
+        assert.equal(result.status, 'ok', result.text);
+        assert.equal(result.broken, 2, result.text);
+        assert.ok(result.gains.raw_iron >= 2, result.text);
     });
-    await scenario('obsidian with unenchanted diamond pick',async()=>{
-        await command('tp CEVerification 0.5 70 0.5');
-        await command('setblock 2 70 1 obsidian');
-        const result=await mine('obsidian',1);
-        assert.equal(result.status,'ok',result.text);assert.equal(result.gains.obsidian,1);
+
+    await scenario('4: obsidian with a plain diamond pickaxe', async () => {
+        await home();
+        await cmd(`setblock 2 ${G} 1 obsidian`);
+        const result = await mine('obsidian', 1);
+        assert.equal(result.status, 'ok', result.text);
+        assert.equal(result.gains.obsidian, 1, result.text);
     });
-    await scenario('interruption mid-obsidian stays connected and permits a new action',async()=>{
-        await command('setblock 2 70 1 obsidian');
-        const pending=mine('obsidian',1);
-        await waitFor(()=>bot.targetDigBlock?.name==='obsidian');
+
+    await scenario('5: stopped part way through obsidian, the bot stays connected and takes a new action', async () => {
+        await home();
+        await cmd(`setblock 2 ${G} 1 obsidian`);
+        const pending = mine('obsidian', 1);
+        await waitFor(() => bot.targetDigBlock?.name === 'obsidian', 30000, () => 'the bot never started on the obsidian');
         await agent.actions.stop();
-        assert.equal((await pending).status,'cancelled');
+        assert.equal((await pending).status, 'cancelled');
         await delay(500);
-        assert.equal(bot._client.state,'play');
-        const result=await mine('obsidian',1);assert.equal(result.status,'ok',result.text);
+        assert.ok(connected, 'the bot is still connected');
+        assert.equal(blockAt(2, G, 1), 'obsidian', 'the obsidian still stands');
+        const result = await mine('obsidian', 1);
+        assert.equal(result.status, 'ok', result.text);
     });
-    await scenario('enchanted pick applies its actual mining speed',async()=>{
-        await command('setblock 2 70 1 obsidian');
-        const target=bot.findBlock({matching:bot.registry.blocksByName.obsidian.id,maxDistance:8});
-        await bot.tool.equipForBlock(target);
-        await command('enchant CEVerification efficiency 5');
+
+    await scenario('6: a pickaxe with Efficiency V digs at its own speed', async () => {
+        await home();
+        await cmd(`setblock 2 ${G} 1 obsidian`);
         await delay(300);
-        assert.ok(bot.digTime(target)<3000,`Unexpected enchanted dig time: ${bot.digTime(target)}`);
-        const result=await mine('obsidian',1);assert.equal(result.status,'ok',result.text);
-    });
-    await scenario('sugar cane: the stalk is cut above its bottom block, and a lone bottom block is left',async()=>{
-        // Cane on dirt beside water, as it grows: a stalk three high at z 4 and a single block at z 2. The floor
-        // is one layer in the air, so the water and the dirt get stone beneath them: water would pour out of a
-        // hole in it, taking the cut cane down with it, and sand would fall. Random ticks are off so nothing grows.
-        await command('gamerule random_tick_speed 0');
-        await command('tp CEVerification 0.5 70 0.5');
-        await command('fill 4 68 1 5 68 5 stone');
-        await command('fill 5 69 1 5 69 5 water');await command('fill 4 69 1 4 69 5 dirt');
-        await command('fill 4 70 4 4 72 4 sugar_cane');await command('setblock 4 70 2 sugar_cane');
+        // The console enchants what the bot holds.
+        const held = await agent.actions.runAction('verify:equip', () => equip(bot, 'diamond_pickaxe'), { timeout: 1 });
+        assert.equal(held.status, 'ok', held.text);
         await delay(500);
-        const at=(x,y,z)=>bot.blockAt(new Vec3(x,y,z))?.name;
-        const result=await mine('sugar_cane',2);
-        assert.equal(at(4,70,4),'sugar_cane','the stalk\'s bottom block stays: '+result.text);
-        assert.equal(at(4,71,4),'air','the stalk above it is cut: '+result.text);
-        assert.equal(at(4,70,2),'sugar_cane','the lone bottom block stays: '+result.text);
-        assert.ok(result.gains.sugar_cane>=2,result.text);
-        assert.match(result.text,/only the bottom block of each plant/);
-        await command('fill 4 68 1 5 72 5 air');await command('fill 4 69 1 5 69 5 stone');
+        const plain = bot.digTime(bot.blockAt(new Vec3(2, G, 1)));
+        await cmd(`enchant ${NAME} efficiency 5`);
+        await delay(1200);
+        const fast = bot.digTime(bot.blockAt(new Vec3(2, G, 1)));
+        assert.ok(fast < plain / 2, `obsidian takes ${plain} ms with a plain diamond pickaxe and ${fast} ms with Efficiency V`);
+        const result = await mine('obsidian', 1);
+        assert.equal(result.status, 'ok', result.text);
     });
-    await scenario('smelting updates inventory without restarting the bot',async()=>{
-        await command('tp CEVerification 0.5 70 0.5');
-        await command('setblock 1 70 2 furnace');await command('give CEVerification coal 2');
-        const before=bot.inventory.items().filter(i=>i.name==='iron_ingot').reduce((n,i)=>n+i.count,0);
-        const result=await agent.actions.runAction('verify:smelt',()=>smeltItem(bot,'raw_iron',2),{timeout:1});
-        assert.equal(result.status,'ok',result.text);
-        const after=bot.inventory.items().filter(i=>i.name==='iron_ingot').reduce((n,i)=>n+i.count,0);
-        assert.equal(after-before,2);assert.equal(bot._client.state,'play');
+
+    await scenario('7: sugar cane, the stalk cut above its bottom block and a lone bottom block left', async () => {
+        // Cane on dirt beside water, as it grows: a stalk three high at z 4 and a single block at z 2. The
+        // water lies in a trench in the floor, so it stays where it is put, and random ticks are off so
+        // nothing grows.
+        await stage.noRandomTicks();
+        await home();
+        await cmd(`fill 5 ${G - 1} 1 5 ${G - 1} 5 water`);
+        await cmd(`fill 4 ${G - 1} 1 4 ${G - 1} 5 dirt`);
+        await cmd(`fill 4 ${G} 4 4 ${G + 2} 4 ${CANE}`);
+        await cmd(`setblock 4 ${G} 2 ${CANE}`);
+        await delay(500);
+        const result = await mine(CANE, 2);
+        assert.equal(blockAt(4, G, 4), CANE, 'the stalk\'s bottom block stays: ' + result.text);
+        assert.equal(blockAt(4, G + 1, 4), 'air', 'the stalk above it is cut: ' + result.text);
+        assert.equal(blockAt(4, G, 2), CANE, 'the lone bottom block stays: ' + result.text);
+        assert.ok(result.gains.sugar_cane >= 2, result.text);
+        assert.match(result.text, /only the bottom block of each plant/);
+        await cmd(`fill 4 ${G} 1 5 ${G + 2} 5 air`);
+        await cmd(`fill 4 ${G - 1} 1 5 ${G - 1} 5 stone`);
     });
-    console.log(JSON.stringify({status:'passed',scenarios:results.length,resultsDirectory:dir}));
-} catch(error) {
-    results.push({status:'failed',error:error.stack});console.error(error);process.exitCode=1;
+
+    await scenario('8: smelting the iron, the ingots in the bag without the bot starting again', async () => {
+        await home();
+        await cmd(`setblock 1 ${G} 2 furnace`);
+        await cmd(`give ${NAME} raw_iron 2`);
+        await cmd(`give ${NAME} coal 2`);
+        await delay(700);
+        const before = count('iron_ingot');
+        const result = await agent.actions.runAction('verify:smelt', () => smeltItem(bot, 'raw_iron', 2), { timeout: 1 });
+        assert.equal(result.status, 'ok', result.text);
+        assert.equal(count('iron_ingot') - before, 2, 'two ingots came out');
+        assert.ok(connected, 'the bot is still connected');
+    });
+} catch (error) {
+    failed = true;
+    console.log(JSON.stringify({ name: 'setup', status: 'failed', error: error.stack ?? error.message }));
 } finally {
-    bot?.quit();
-    if(server.exitCode===null) {
-        server.stdin.write('stop\n');
-        const forced=setTimeout(()=>server.kill('SIGTERM'),15000);
-        await once(server,'exit');clearTimeout(forced);
-    }
-    writeFileSync(path.join(dir,'results.json'),JSON.stringify(results,null,2));
+    console.log(JSON.stringify({ summary: true, status: failed ? 'failed' : 'passed', passed: results.filter(r => r.status === 'passed').length, failed: results.filter(r => r.status === 'failed').length }));
+    try { bot?.quit(); } catch { /* gone already */ }
+    await stage.stop?.();
+    process.exit(failed ? 1 : 0);
 }

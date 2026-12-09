@@ -278,6 +278,12 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   the world kept loaded while a scene is built beyond the server's reach), and both flat worlds have the
   ground at the same height, so a scene is written once.
 
+- **`mining_scenarios.js`** is one of those too: `collectBlocks`' own skill, run as an action, on a trunk four
+  logs high, a log overhead, iron ore in view and buried in stone, obsidian, a dig stopped part way and asked
+  again, a pickaxe enchanted from the console, and sugar cane, then the iron smelted. Bedrock's sugar cane
+  block is `reeds`, and collecting takes the edition's own block names, so that is what the scene asks for
+  there.
+
 A step marked as a known gap reports what happens and never fails the run, and when it starts passing
 the output says so. `tests/live/bedrock_fixture.js` explains each variable.
 
