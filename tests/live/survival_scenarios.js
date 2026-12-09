@@ -12,17 +12,21 @@
 //   - at the bottom of a pool of water under a stone lid with one hole in a corner, idle: it must swim to the
 //     hole before its air runs out, and keep its head in the air;
 //   - the same under a lid of ice: it must break through;
-//   - at the bottom of an open pond: it must come up and stay there, not wander off.
+//   - at the bottom of an open pond: it must come up and stay there, not wander off;
+//   - sent to fill a bucket at a pool it can only reach through a doorway: it must find the doorway, fill the
+//     bucket from there, and never set foot in the pool.
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
+import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
+import { worldQueries } from '../../src/agent/library/world_queries.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55945);
@@ -57,6 +61,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
+    const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -292,6 +297,150 @@ try {
         waterScene({ z0: 180, lid: 'ice' }));
     await step('water 3: idle at the bottom of an open pond, the bot comes up and stays there', () =>
         waterScene({ z0: 220, lid: 'open' }));
+
+    // ---- A bucket through a doorway ----
+    // A pool three by three, sunk one into the floor, under a roof and walled two high on every side with
+    // cobblestone (which a walk with no pickaxe doesn't dig). The way in is a doorway one wide in its west wall, at
+    // the end of a roofed corridor that runs along its south wall from the east. The bot starts at the corridor's
+    // far end with an empty bucket: the nearest part of the pool is just through the wall beside the corridor. It
+    // has seen the pool from the doorway before, as a player who passed by would have.
+    // For a bucket scene that failed: the cells round the pool as the bot believes them, a layer at a time (# solid,
+    // ~ the liquid, . open, ? unknown), and which cells of the pool the doorway and the corridor beside it count
+    // as a place to use the bucket from.
+    async function believedRound(Z) {
+        const believed = pos => worldQueries().believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
+        const lines = [];
+        for (let y = G - 1; y <= G + 2; y++) {
+            lines.push(`y ${y}:`);
+            for (let z = Z - 3; z <= Z + 3; z++) {
+                let row = '';
+                for (let x = 6; x <= 17; x++) {
+                    const block = believed({ x, y, z });
+                    row += !block ? '?' : /lava|water/.test(block.name) ? '~' : block.boundingBox === 'empty' ? '.' : '#';
+                }
+                lines.push(`  z ${z} ${row}`);
+            }
+        }
+        const reach = (stage.edition === 'bedrock' ? 5 : 4.5) - 0.3;
+        // Run against code without the spot module (a stock baseline), this part is left out.
+        const { standToUseGoal } = await import('../../src/agent/library/use_on_spot.js').catch(() => ({}));
+        for (const spot of standToUseGoal ? [{ x: 9, y: G, z: Z + 1 }, { x: 8, y: G, z: Z + 1 }] : []) {
+            const from = [];
+            for (let x = 10; x <= 12; x++) for (let z = Z; z <= Z + 2; z++) {
+                if (standToUseGoal(believed, { x, y: G - 1, z }, { reach, liquid: true }).isEnd(spot)) from.push(`${x},${z}`);
+            }
+            lines.push(`from ${spot.x},${spot.z}: ${from.join(' ') || 'none'}`);
+        }
+        // Whether the walk's search reaches the doorway and the corridor's bend from where the bot stands.
+        const movements = bot.pathfinder.movements;
+        for (const [x, z] of [[9, Z + 1], [8, Z + 1], [8, Z - 1], [8, Z - 2]]) {
+            const plan = bot.pathfinder.getPathTo(movements, new pf.goals.GoalBlock(x, G, z), 5000);
+            lines.push(`search to ${x},${z}: ${plan.status}, ${plan.path.length} steps, ${plan.visitedNodes} looked at`
+                + `, ends ${plan.path.at(-1) ? `${plan.path.at(-1).x},${plan.path.at(-1).y},${plan.path.at(-1).z}` : '-'}`);
+        }
+        // What the walk's search is told about the corridor's floor and body cells by the doorway.
+        for (const z of [Z - 1, Z, Z + 1]) for (const y of [G - 1, G, G + 1]) {
+            const cell = movements.getBlock(new Vec3(8, y, z), 0, 0, 0);
+            lines.push(`legs 8,${y},${z}: ${cell?.name} box ${cell?.boundingBox} physical ${cell?.physical} safe ${cell?.safe}`
+                + ` unseen ${cell?.unseen ?? '-'} inferred ${cell?.inferred ?? '-'} liquid ${cell?.liquid}`);
+        }
+        const p = bot.entity.position;
+        lines.push(`standing at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}; movements ${movements?.constructor?.name}, canDig ${movements?.canDig}`);
+        return lines.join('\n');
+    }
+
+    // With `open`, the same pool with no walls or roof round it: the plain case, the bot a few steps off.
+    async function bucketScene({ z0, liquid, open = false }) {
+        const Z = z0;
+        await build(2, Z - 8, 22, Z + 8, open
+            ? [`fill 5 ${G - 3} ${Z - 4} 18 ${G - 1} ${Z + 4} stone`, `fill 10 ${G - 1} ${Z} 12 ${G - 1} ${Z + 2} ${liquid}`]
+            : [
+                `fill 5 ${G - 3} ${Z - 4} 18 ${G - 1} ${Z + 4} stone`,
+                `fill 6 ${G} ${Z - 3} 17 ${G + 2} ${Z + 4} cobblestone`,
+                `fill 10 ${G - 1} ${Z} 12 ${G - 1} ${Z + 2} ${liquid}`,
+                `fill 10 ${G} ${Z} 12 ${G + 1} ${Z + 2} air`,
+                `fill 8 ${G} ${Z - 2} 16 ${G + 1} ${Z - 2} air`,
+                `fill 8 ${G} ${Z - 1} 8 ${G + 1} ${Z + 1} air`,
+                `fill 9 ${G} ${Z + 1} 9 ${G + 1} ${Z + 1} air`,
+            ]);
+        // The bot has come this way before: along the corridor's north arm to the doorway, looking along it, and
+        // from the doorway at the pool. So the scene is about where it stands to reach the pool, not about a
+        // corner it has never looked round.
+        await ready(8, Z - 1);
+        await faceToward(bot, { x: 8.5, y: G - 1, z: Z + 1.5 });
+        await delay(1500);
+        await offTheTrail(9, Z + 1);
+        await cmd(`tp ${NAME} 9.5 ${G} ${Z + 1.5}`);
+        await faceToward(bot, { x: 11.5, y: G - 1, z: Z + 1.5 });
+        await delay(2000);
+        // The scene needs the bot to know of the pool: wait until it has really seen it from the doorway.
+        const knowsPool = () => new RegExp(liquid).test(worldQueries().believedAt(bot, new Vec3(11, G - 1, Z + 1))?.name ?? '');
+        await waitFor(knowsPool, 8000, () => 'the bot never saw the pool from the doorway').catch(async error => {
+            await faceToward(bot, { x: 11.5, y: G - 1, z: Z + 1.5 });
+            await waitFor(knowsPool, 4000, () => error.message);
+        });
+        await offTheTrail(16, Z - 2);
+        await cmd(`tp ${NAME} 16.5 ${G} ${Z - 1.5} 90 0`);
+        await delay(2000);
+        await cmd(`give ${NAME} bucket 1`);
+        await delay(1000);
+        lost = 0; deaths = 0; lastHealth = bot.health;
+        let touched = 0, wasIn = false, ok = null;
+        const watch = setInterval(() => {
+            const touching = isLava(cellOf(0.01)) || isLava(cellOf(1.6)) || (liquid === 'water' && (isWater(cellOf(0.01)) || isWater(cellOf(1.6))));
+            if (touching && !wasIn) touched++;
+            wasIn = touching;
+        }, 50);
+        bot.output = '';
+        // Where the bot stood and looked, and what its cursor met, when it used the bucket.
+        let used = null;
+        const activateItem = bot.activateItem;
+        bot.activateItem = (...args) => {
+            const hit = bot.blockAtCursor(5);
+            used = { at: bot.entity.position.toString(), looking: `${bot.entity.yaw.toFixed(2)},${bot.entity.pitch.toFixed(2)}`,
+                cursor: hit && `${hit.name}@${hit.position}`, held: bot.heldItem?.name ?? null };
+            return activateItem.apply(bot, args);
+        };
+        // Every check of the cursor while the skill runs: where the bot stood and looked, and what the ray met.
+        const looks = [];
+        const blockAtCursor = bot.blockAtCursor;
+        bot.blockAtCursor = (...args) => {
+            const hit = blockAtCursor.apply(bot, args);
+            const p = bot.entity.position;
+            if (looks.length < 12) looks.push(`${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} looking ${bot.entity.yaw.toFixed(3)},${bot.entity.pitch.toFixed(3)}: `
+                + (hit ? `${hit.name}@${hit.position} at ${hit.intersect ? `${hit.intersect.x.toFixed(2)},${hit.intersect.y.toFixed(2)},${hit.intersect.z.toFixed(2)}` : '-'}` : 'nothing'));
+            return hit;
+        };
+        const started = Date.now();
+        let timer, ran = null;
+        const deadline = new Promise(resolve => { timer = setTimeout(() => { agent.requestInterrupt(); resolve(); }, 120000); });
+        await Promise.race([agent.actions.runAction('test:useOn', async () => { ok = await skills.useToolOn(bot, 'bucket', liquid); }, { timeout: 3 })
+            .then(result => { ran = result; }), deadline]);
+        clearTimeout(timer);
+        clearInterval(watch);
+        bot.activateItem = activateItem;
+        bot.blockAtCursor = blockAtCursor;
+        // The server answers the bucket's use a tick or more after it is sent.
+        const hasFilled = () => bot.inventory.items().some(item => item.name === `${liquid}_bucket`);
+        for (let waited = 0; waited < 3000 && !hasFilled(); waited += 100) await delay(100);
+        const filled = hasFilled();
+        const outcome = { ok, filled, seconds: round1((Date.now() - started) / 1000), steppedIn: touched, lost: round1(lost), died: deaths > 0,
+            at: bot.entity.position.floored().toString(), used, looks, said: String(ran?.message ?? bot.output ?? '').trim().split('\n').slice(-6) };
+        await after();
+        if (!outcome.ok || !outcome.filled) console.log(`what the bot believed round the pool:\n${await believedRound(Z)}`);
+        assert.equal(outcome.ok, true, `useToolOn said it failed: ${JSON.stringify(outcome)}`);
+        assert.ok(outcome.filled, `no ${liquid} bucket: ${JSON.stringify(outcome)}`);
+        assert.equal(outcome.steppedIn, 0, `it stepped into the ${liquid}: ${JSON.stringify(outcome)}`);
+        assert.equal(outcome.lost, 0, `it was hurt: ${JSON.stringify(outcome)}`);
+        return outcome;
+    }
+
+    await step('bucket 0: lava in the open, a few steps off, is scooped up from its edge', () =>
+        bucketScene({ z0: 380, liquid: 'lava', open: true }));
+    await step('bucket 1: lava seen through a doorway at the end of a corridor beside the pool is scooped up from the doorway', () =>
+        bucketScene({ z0: 260, liquid: 'lava' }));
+    await step('bucket 2: water the same way', () =>
+        bucketScene({ z0: 300, liquid: 'water' }));
 
     await step('after all of that, the bot issued no command of its own', () => {
         stage.sentNoCommand(bot);

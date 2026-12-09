@@ -10,6 +10,7 @@ import { lookBeforeSearch } from './search_look.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, climbToSurface } from './look_first.js';
 import { digDownWayOf } from './dig_down_way.js';
 import { smeltWayOf } from './smelt_way.js';
+import { standInViewOf } from './use_on_spot.js';
 import { assertActionOwner, actionContext, onActionCleanup, cancellable } from '../action_context.js';
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
@@ -2480,31 +2481,8 @@ export async function useToolOn(bot, toolName, targetName) {
      * @returns {Promise<boolean>} true if action succeeded
      */
 
-    const distance = toolName === 'water_bucket' && mc.javaNameOf(block.name) !== 'lava' ? 1.5 : 2;
-    await goToPosition(bot, block.position.x, block.position.y, block.position.z, distance);
-    await bot.lookAt(block.position.offset(0.5, 0.5, 0.5));
-
-    // if block in view is closer than the target block, it is in our way. try to move closer
-    const viewBlocked = () => {
-        const blockInView = bot.blockAtCursor(5);
-        const headPos = bot.entity.position.offset(0, bot.entity.height, 0);
-        return blockInView && 
-            !blockInView.position.equals(block.position) && 
-            blockInView.position.distanceTo(headPos) < block.position.distanceTo(headPos);
-    }
-    const blockInView = bot.blockAtCursor(5);
-    if (viewBlocked()) {
-        log(bot, `Block ${blockInView.name} is in the way, moving closer...`);
-        // choose random block next to target block, go to it
-        const nearbyPos = block.position.offset(Math.random() * 2 - 1, 0, Math.random() * 2 - 1);
-        await goToPosition(bot, nearbyPos.x, nearbyPos.y, nearbyPos.z, 1);
-        await bot.lookAt(block.position.offset(0.5, 0.5, 0.5));
-        if (viewBlocked()) {
-            const blockInView = bot.blockAtCursor(5);
-            log(bot, `Block ${blockInView.name} is in the way, not using ${toolName}.`);
-            return false;
-        }
-    }
+    // Fork hook (docs/core-hooks.md, 48): walk to a spot the block can be reached and seen from (use_on_spot.js).
+    if (!await standInViewOf(bot, block, { toolName, goToGoal, log })) return false;
 
     const equipped = await equip(bot, toolName);
 

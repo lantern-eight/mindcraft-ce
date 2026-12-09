@@ -113,6 +113,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   short of it with no path. A step beside the bot onto ground it can't see from where it stands, behind the
   corner of a wall, is taken on trust until the ground comes into sight; ground it could see and hasn't looked at
   it looks at when there is no other way, and it never steps onto such ground without looking first.
+- Filling a bucket, or using any tool on a block, walks to a spot the block can be reached and seen from, with
+  the bot's feet and head out of any liquid. The bot walked to within two blocks of the block instead, straight
+  into the pool it was filling from, or against a wall between them, and gave up or fell in.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
