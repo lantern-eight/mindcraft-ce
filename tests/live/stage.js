@@ -34,7 +34,8 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`,
- *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `fillsFit`, `sentNoCommand`, `stop`
+ *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `fillsFit`, `sentNoCommand`, `stop`,
+ *   `summonVillager`
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
 export const GROUND_Y = -60;
@@ -127,6 +128,17 @@ async function javaStage(port) {
             const how = wits ? '{PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0.0}]}' : '{NoAI:1b,PersistenceRequired:1b}';
             await cmd(`summon ${kind} ${x} ${y} ${z} ${how}`);
         },
+        /**
+         * Summons a villager that stays where it is put: a child, or a grown one with a job (`unemployed` for
+         * none) and a level (1 for a novice to 5 for a master). Answers with what the server will have made of
+         * it: `{ child: true }`, or `{ jobs, level }`, the jobs it may have and its level.
+         */
+        async summonVillager(x, y, z, { job, level = 1, child = false } = {}) {
+            const profession = job === 'unemployed' ? 'none' : job;
+            const what = child ? 'Age:-24000' : `VillagerData:{profession:"minecraft:${profession}",level:${level},type:"minecraft:plains"}`;
+            await cmd(`summon villager ${x} ${y} ${z} {NoAI:1b,${what}}`);
+            return child ? { child: true } : { jobs: [job], level };
+        },
         /** Gives a player an effect, without its particles. */
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect give ${name} ${effect} ${seconds} ${level} true`); },
         /** Gives a player one tool already worn by `damage` uses. */
@@ -199,6 +211,16 @@ async function bedrockStage() {
             await cmd(`summon ${kind} ${x} ${y} ${z}`);
             await cmd(`effect @e[type=${kind}] slowness 30000 255 true`);
         },
+        // A Bedrock console can't name a villager's job or its level, nor take its wits. It has an event that
+        // makes a child, one that makes a grown villager with no job, and five that make one with a job, each
+        // picking among a few jobs (BEDROCK_VILLAGERS); every one starts as a novice, and walks about unless
+        // the scene pens it in.
+        async summonVillager(x, y, z, { job, child = false } = {}) {
+            const [event, jobs] = child ? ['minecraft:entity_born'] : Object.entries(BEDROCK_VILLAGERS).find(([, family]) => family.includes(job)) ?? [];
+            if (!event) throw new Error(`stage.js has no Bedrock event that makes a villager a ${job}`);
+            await cmd(`summon villager ${x} ${y} ${z} 0 0 ${event}`);
+            return child ? { child: true } : { jobs, level: 1 };
+        },
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },
@@ -237,6 +259,16 @@ async function bedrockStage() {
     };
 }
 
+// The events of Bedrock's villager that make a grown one, each with the jobs it picks among, one as likely
+// as another (the game's own entities/villager_v2.json).
+const BEDROCK_VILLAGERS = {
+    'minecraft:become_unskilled': ['unemployed'],
+    'minecraft:spawn_cleric': ['cleric'],
+    'minecraft:spawn_librarian': ['librarian', 'cartographer'],
+    'minecraft:spawn_butcher': ['butcher', 'leatherworker'],
+    'minecraft:spawn_armorer': ['armorer', 'weaponsmith', 'toolsmith'],
+    'minecraft:spawn_farmer': ['farmer', 'fisherman', 'shepherd', 'fletcher', 'mason'],
+};
 // The name of the one box a Bedrock server is asked to keep loaded.
 const AREA = 'stage';
 // The render distance a Bedrock bot asks for, in chunks.

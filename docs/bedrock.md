@@ -160,6 +160,7 @@ node tests/live/fleet.js --suite=bedrock               # every script below in t
 node tests/live/smoke_scenarios.js --edition=bedrock   # the layer under the skills
 node tests/live/bedrock_skills.js                      # every skill, a scene each
 node tests/live/bedrock_skills.js --only=craftRecipe,goToBed   # only the scenes whose names start so
+node tests/live/villager_scenarios.js --edition=bedrock   # villagers and trading
 node tests/live/bedrock_perception.js                  # fair play's sight and hearing
 node tests/live/bedrock_memory.js                      # world memory's look-around
 node tests/live/bedrock_memory_scenarios.js            # world memory as the agent runs it (about 3 minutes)
@@ -183,6 +184,9 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   the world afterwards. It builds each scene from the console, so it needs one. A second bot joins for
   the skills that need another player. Two scenes, the one with a monster and the one where the bot gets
   hungry, set the difficulty to normal and back to peaceful.
+- **`villager_scenarios.js`** summons a cleric, a second grown villager, one with no job and a child, each
+  in a pen, and checks the job, level and age the bot reads for each, `!entities`, that the child is
+  refused, and a trade with the cleric from showing its trades to the goods arriving.
 - **`bedrock_perception.js`** builds a scene on a platform high above the ground (a buried diamond, a
   sealed chest, a cow walled in and one behind glass, dirt under the floor) and checks that fair play's
   perception knows only what is in view, though the server sends the bot all of it. It walls in the hidden
@@ -341,9 +345,13 @@ spaces and `_ . : -` (and what a block state or a selector needs), and write coo
 **If the computer sleeps during a run,** Docker Desktop's clock falls behind, and every join after that fails
 with "jwt expired". Wait for its clock to catch up, then run again.
 
-**Summoning on the server isn't exact.** `summon villager ~ ~ ~ minecraft:spawn_<job>` often gives another
-job or none, so the scenes summon several and use whichever has the job; a plain `summon sheep` makes a lamb
-one time in twenty, so they use the `minecraft:spawn_adult` event.
+**Summoning on the server isn't exact.** A villager's job can't be named: the server has five events that
+make a grown villager with a job (`summon villager ~ ~ ~ 0 0 minecraft:spawn_cleric`, and the same for
+`librarian`, `butcher`, `armorer` and `farmer`), and only the cleric's always gives that job; each of the
+others picks among a few (a farmer's gives a farmer, fisherman, shepherd, fletcher or mason);
+`minecraft:become_unskilled` gives a grown villager with no job. So the scenes trade with a cleric, and
+`stage.js` lists the jobs each event can give. A plain `summon sheep` makes a lamb one time in twenty, so the
+scenes use the `spawn_adult` event.
 
 ### When Several Scripts Fail at Once
 
