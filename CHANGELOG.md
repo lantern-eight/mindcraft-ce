@@ -25,6 +25,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot taking a field's harvest to its chests walks off the field round its water, and crosses the
+  farmland only for a chest it can reach no other way. Its walk to a chest went across the field's water
+  cell and jumped out onto the farmland, trampling a cell back to dirt.
 - A farming round whose dig of a ripe crop fails (the server cuts it short) tries that crop again on its
   next pass, as it does a planting that didn't take, instead of leaving it standing ripe; one still standing
   at the end is in the round's report.
