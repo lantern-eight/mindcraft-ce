@@ -468,6 +468,8 @@ const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 // ends. Rounds from other checkouts, other worktrees or other computers all take the same lock, at the moment
 // the run starts, so two of them that both found the slot free never run in it together: the second is told the
 // slot is busy and its run goes back in the queue. A lock whose script has ended without letting go is taken over.
+// The run gets a temp folder of its own with the lock (TMPDIR), where the script's bots keep what they write, and
+// it goes with the lock when the script ends.
 const SLOT_BUSY = 75;
 const holdSlot = slot => {
     const dir = `/tmp/mindcraft-fleet-slot-${mapPort(slot)}`;
@@ -479,7 +481,9 @@ const holdSlot = slot => {
         `  rm -rf "$lock"; mkdir "$lock" 2>/dev/null || { echo "slot busy"; exit ${SLOT_BUSY}; }`,
         'fi',
         'echo $$ > "$lock/pid"',
-        `trap 'rm -rf "$lock"' EXIT`,
+        'tmp=$(mktemp -d /tmp/mindcraft-fleet-tmp-XXXXXX)',
+        `trap 'rm -rf "$lock" "$tmp"' EXIT`,
+        'export TMPDIR="$tmp"',
     ];
 };
 // A machine whose Docker doesn't answer can't start a Bedrock server: every Bedrock run there would fail at once
