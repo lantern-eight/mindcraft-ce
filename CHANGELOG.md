@@ -25,6 +25,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot building a pillar up out of a shaft no longer ends its walk a block up with no path when the block it
+  placed under itself didn't take. The route was planned again at the top of the jump, over air, where
+  there is no move; it now waits a moment for the bot to land (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#444).
 - On Bedrock, crafting reads ingredients such as bamboo, whose item numbers are below 0, instead of taking
   them for empty cells: a bot asked for sticks twice over with bamboo and planks used the bamboo recipe and
   ran out. Recipes that make such an item are found too. Bedrock Edition.
