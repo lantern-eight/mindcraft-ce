@@ -18,7 +18,7 @@ export const BEDROCK_SCRIPTS = ['smoke_scenarios', 'bedrock_perception', 'narrow
     'bedrock_memory', 'bedrock_memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'bedrock_hazards', 'travel_scenarios',
     'explore_scenarios', 'turning_scenarios', 'mining_scenarios', 'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting',
     'bedrock_farming', 'bedrock_neighbor', 'danger_scenarios', 'bedrock_threats', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
-    'storage_agent_scenarios', 'agent_scenarios'];
+    'storage_agent_scenarios', 'agent_scenarios', 'narration_scenarios'];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
 
@@ -49,10 +49,7 @@ export const TYPICAL_MINUTES = {
 //     a nearer way. navigator_scenarios, bedrock_neighbor: the walk back must find the planks just built across
 //     its way. legs_scenarios: the bot under ice must break through before its air runs out.
 //     bedrock_threats: the shield must be up between the sound of a skeleton's shot and its arrow landing.
-//     narration_scenarios (all of a machine, since it still failed with half): the server must answer a
-//     torch's placement within 5 s.
 export const SIZES = {
     danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', bedrock_neighbor: 'half',
     bedrock_threats: 'half',
-    narration_scenarios: 'all',
 };
