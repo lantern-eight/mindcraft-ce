@@ -107,10 +107,14 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.equal(result.broken, 4, result.text);
         assert.ok(result.gains.oak_log >= 4, result.text);
+        // The four are the trunk's own. A flat world has a village's logs here and there, and one of those
+        // is not the log left standing here.
+        for (let y = G; y <= G + 3; y++) assert.notEqual(blockAt(2, y, 0), 'oak_log', `the trunk's log at height ${y} still stands. ${result.text}`);
     });
 
     await scenario('2: a log floating straight above the bot, reached without building up', async () => {
         await cmd(`tp ${NAME} 2.5 ${G} 0.5`);
+        await cmd(`fill 2 ${G} 0 2 ${G + 3} 0 air`);
         await cmd(`setblock 2 ${G + 3} 0 oak_log`);
         const result = await mine('oak_log', 1);
         assert.equal(result.status, 'ok', result.text);
