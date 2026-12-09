@@ -206,10 +206,9 @@ at strict's speed, to measure what a player's turning costs a scene; the fight a
 `MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the world
 memory script (`memory_scenarios.js`) then checks that memory still records only what was in view.
 
-Eight of them are one set of scenes for both editions: `narrow_view_scenarios.js`, `look_first_scenarios.js`,
-`navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
-`turning_scenarios.js` and `danger_scenarios.js`. `--edition=bedrock` (or `MC_TEST_EDITION=bedrock`) runs one
-on a throwaway Bedrock server instead, on `bedrock`'s libraries (see [docs/bedrock.md](docs/bedrock.md)).
+Every script in the suite is one set of scenes for both editions. `--edition=bedrock` (or
+`MC_TEST_EDITION=bedrock`) runs one on a throwaway Bedrock server instead, on `bedrock`'s libraries (see
+[docs/bedrock.md](docs/bedrock.md)), and `fleet.js --suite=java,bedrock` runs them all on both.
 `tests/live/stage.js` holds what differs between the two consoles, so a scene is written once.
 
 The last three replay recorded model replies, so they cost nothing; `--live-model` makes them call the

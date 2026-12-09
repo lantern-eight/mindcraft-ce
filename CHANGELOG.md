@@ -28,6 +28,19 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   it got and says why, and for a wall of snow blocks across a dead-end corridor, which the bot digs through by
   hand.
 
+### Changed
+
+- The live scenes are one set for both editions. Every script in the suite runs on a Java server by default and
+  on a Bedrock one with `--edition=bedrock`, and both suites list the same 28 scripts
+  (`tests/live/live_suites.js`). The scripts Bedrock had to itself are gone
+  (`bedrock_smoke.js`, `bedrock_skills.js`, `bedrock_perception.js`, `bedrock_memory.js`,
+  `bedrock_memory_scenarios.js`, `bedrock_fair_play.js`, `bedrock_storage.js`, `bedrock_stow.js`,
+  `bedrock_smelting.js`, `bedrock_farming.js`, `bedrock_neighbor.js`, `bedrock_hazards.js`,
+  `bedrock_threats.js`): each one's scenes moved into the script of the same subject, and the scenes only one
+  edition ran now run on both. Mining, villagers, the stock skills and the three whole-agent scripts run on
+  Bedrock for the first time. The two that measure rather than check (`bedrock_fight_arena.js`,
+  `bedrock_routing_head_to_head.js`) stay as they are.
+
 ### Fixed
 
 - Two Java live scripts started on one machine in the same millisecond each get a world folder of their own.
