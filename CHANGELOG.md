@@ -123,6 +123,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot stopped while it backs off from a creeper, or while it turns to hit one, no longer crashes. The turn it
   was in the middle of failed when the action stopped, and nothing was waiting on it, which ended the bot's
   process.
+- A bot on top of a pillar it built no longer builds on up into the sky. Near the bot, a cell it has never seen
+  over open air it has seen below is taken for more air, not for ground to stand on: each look beside the
+  pillar's top found air, and the route moved to the unseen cells a level higher, so the bot built higher and
+  higher until its blocks ran out and it fell.
 
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 

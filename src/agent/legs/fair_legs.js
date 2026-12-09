@@ -12,6 +12,8 @@
 //   - seen before: the block as it was last seen (from world memory, when that is on);
 //   - seen to be empty, now or earlier: air;
 //   - never seen: OPEN GROUND, a cell the bot may walk through and may stand on;
+//   - never seen, near the bot, straight over open air it has seen: OPEN AIR, walked through, never stood on.
+//     Ground doesn't hang in the air (hangsOverOpenAir);
 //   - never seen, but under water the bot has seen: WATER. A lake's surface hides its depth, and a person
 //     looking at one takes it for deep water, not for a floor just under the surface. Taken for open
 //     ground, it had routes walk across a bay on a floor that wasn't there, and the bot sank and drowned.
@@ -894,13 +896,30 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // into each cell dug under it: a bot dug, the snow dropped, it dug again, for minutes. Red sand and
         // concrete powder fall on both editions. The edition seam says which blocks fall.
         if (!block.canFall && fallsUnheld(block)) block.canFall = true;
-        if (block.unseen) {
+        if (block.unseen && !hangsOverOpenAir(pos.x + dx, pos.y + dy, pos.z + dz)) {
             // Open ground: the library has just judged it as air (walk through it), and this adds
             // that it will bear the bot's weight, with its top where a full block's would be.
             block.physical = true;
             block.height = Math.floor(pos.y + dy) + 1;
         }
         return block;
+    }
+
+    // Ground doesn't hang in the air. Near the bot, a cell never seen whose first cell seen below it, straight down
+    // and not far, is open air (seen empty, now or before) is taken for more of that air: it bears no weight. A
+    // player on top of a pillar they built sees the drop round it and doesn't take the sky beside them for a floor,
+    // a level above the air they have just looked at. Farther off, and over ground never seen at all, open ground
+    // stays the rule: the way over a ridge is taken to go on until it is seen.
+    const HANG_REACH = 16, HANG_DEPTH = 8;
+    function hangsOverOpenAir(x, y, z) {
+        const p = bot.entity?.position;
+        if (!p || Math.max(Math.abs(x + 0.5 - p.x), Math.abs(z + 0.5 - p.z)) > HANG_REACH) return false;
+        for (let below = y - 1; below >= y - HANG_DEPTH; below--) {
+            if (wasOpen(x, below, z)) return true;
+            const cell = seen(x, below, z);
+            if (cell) return cell.boundingBox === 'empty' && !cell.liquid && !isWater(cell);
+        }
+        return false;
     }
 
     // The library plans a slantwise step onto a cell it can stand on as a step UP onto that cell, and

@@ -28,6 +28,8 @@
 //  10. A stone pit with the bot at its bottom and nothing in its hands. It digs its way out by hand.
 //  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
 //      up to the bend and on round it.
+//  12. The bot on a pillar it stands on beside a mass of stone, with the goal on top of the mass. It bridges or
+//      builds a little higher, never on up into the sky.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -817,6 +819,40 @@ try {
             assert.deepEqual(changed(4, Z - 10, 30, Z + 10, expected), [], 'nothing was dug or placed');
             const { story, ...rest } = trip;
             return rest;
+        });
+    }
+
+    // ---- 12. On top of a pillar beside a mass of stone ----
+    {
+        // The stone mass of scene 6 again, a pond frozen over on its top, and four blocks off its side a pillar of
+        // cobblestone six high with the bot on top, cobblestone and a pickaxe in its bag. The goal is on the ice. The
+        // bot sees the drop round the pillar and the side of the mass, and none of the sky over them: it bridges
+        // across or builds a little higher, never on up into the sky.
+        const Z = 1300;
+        await build(4, Z - 10, 26, Z + 14, [
+            `fill 10 ${G} ${Z - 5} 20 ${G + 8} ${Z + 5} stone`,
+            `fill 12 ${G + 6} ${Z - 3} 18 ${G + 7} ${Z + 3} water`,
+            `fill 12 ${G + 8} ${Z - 3} 18 ${G + 8} ${Z + 3} ice`,
+            `fill 13 ${G} ${Z + 9} 13 ${G + 5} ${Z + 9} cobblestone`,
+        ]);
+        await step('12: from the top of a pillar beside a mass of stone onto the ice on its top: never higher than a block over the goal', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 64`);
+            await placeAt(0, Z + 10);
+            await stage.dropIn(bot, 13.5, G + 6, Z + 9.5);
+            await settled();
+            let highest = -Infinity;
+            const onMove = () => { if (bot.entity.onGround) highest = Math.max(highest, Math.floor(bot.entity.position.y)); };
+            bot.on('move', onMove);
+            const trip = await walkAlive({ x: 15, y: G + 9, z: Z }, { deadlineMs: 90000 });
+            bot.off('move', onMove);
+            if (STORY || trip.left > 2) console.log(`scene 12 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.equal(trip.died, false, 'it did not fall');
+            assert.ok(highest <= G + 10, `it stood ${highest - G - 9} blocks over the goal at the most`);
+            const { story, ...rest } = trip;
+            return { ...rest, highest: highest - G };
         });
     }
 

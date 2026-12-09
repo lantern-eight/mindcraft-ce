@@ -3315,3 +3315,37 @@ test('a place the bot was told to go round is no place to follow a remembered wa
     assert.equal(wayPriceAt(bot, { x: 22, y: 1, z: 3 }), 0);
 });
 
+
+// A pillar of cobblestone six high on open ground, the bot on its top, four blocks off a mass of stone four high
+// with the goal on its top. The bot looks steeply down from the pillar, through a player's screen, as it does
+// while it builds: the air round the pillar below its feet is seen, the air level with them and over it is not.
+const PILLAR_BESIDE_A_MASS = w => {
+    w.fill('cobblestone', [0, 1, 0], [0, 6, 0]);
+    w.fill('stone', [5, 1, -4], [12, 4, 4]);
+};
+test('near the bot, a cell never seen over open air it has seen bears no weight: a route doesn\'t walk the sky', () => {
+    const { bot, legs, lookAround } = setup(PILLAR_BESIDE_A_MASS, { position: [0.5, 7, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = -1.2;
+    bot.inventory.items = () => [{ type: bot.registry.itemsByName.cobblestone.id, name: 'cobblestone', count: 32 }];
+    lookAround();
+    assert.equal(legs.cellNote(2, 6, 0), 'air', 'the air beside the pillar, a level below the bot\'s feet, is seen');
+    assert.equal(legs.cellNote(2, 9, 0), 'air? open', 'the air over it, at the height a route would build to, is not');
+    const movements = new pf.Movements(bot);
+    assert.equal(movements.getBlock(new Vec3(2, 7, 0), 0, 0, 0).physical, false, 'a cell never seen over that air bears no weight');
+    // Each step of the route stands on something: a block the bot has seen, or one it places. None stands on a cell
+    // never seen with open air seen under it.
+    const route = planRoute(bot, movements, near(8, 5, 0, 0));
+    assert.equal(route.status, 'success');
+    const hanging = route.path.filter(step => {
+        if (step.toPlace?.length) return false;
+        const x = Math.floor(step.x), y = Math.floor(step.y) - 1, z = Math.floor(step.z);
+        if (!legs.believed(x, y, z).unseen) return false;
+        for (let below = y - 1; below > 0; below--) {
+            const block = legs.believed(x, below, z);
+            if (!block.unseen) return block.boundingBox === 'empty';
+        }
+        return false;
+    }).map(step => step.hash);
+    assert.deepEqual(hanging, [], `the route: ${route.cells.join(' ')}`);
+    legs.stop();
+});
