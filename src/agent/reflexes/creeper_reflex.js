@@ -107,7 +107,6 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
             position: { x: position.x, y: position.y, z: position.z },
             health: bot.health ?? 20,
             gameMode: bot.game?.gameMode,
-            edition: editionOf(bot.registry).name,
             underground,
             hitsNeeded: hitsNeeded(carried, meleeOf),
             armed: bestWeapon(carried, meleeOf) !== null,
@@ -267,8 +266,8 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
     // Backed off far enough from a creeper still about, a bot that means to hit it when it comes on again
     // turns to face it, as a player squaring up does. It ran facing away; at a player's turning speed the
     // hit would otherwise start with a half turn, the creeper lighting meanwhile. Seeing through a player's
-    // screen, it also sees whether the creeper is still lit. A bot that will leave it (on Bedrock, or with
-    // no weapon) doesn't stand and turn: that is only time for the creeper to close in.
+    // screen, it also sees whether the creeper is still lit. A bot that will leave it (with no weapon)
+    // doesn't stand and turn: that is only time for the creeper to close in.
     async function faceIt(bot, key, ended) {
         if (ended !== 'far enough' || bot.interrupt_code || !fitToHit(selfOf(bot), orders?.orderFor('creeper', selfOf(bot)) ?? null)) return;
         const track = picture.creepers(selfOf(bot)).find(c => c.key === picture.resolve(key));

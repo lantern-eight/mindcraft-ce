@@ -100,7 +100,7 @@ the creeper (a dead end), it doesn't turn its back for a way out that isn't ther
 and has its shield up at once. To hit a creeper it turns to it from 4 blocks off, outside the 3 that light it,
 and goes in once it faces it; and once it has backed off far enough from one it means to hit, it turns to face
 it again, as a player squaring up does. Seeing through a player's screen, it then sees whether the creeper is
-still lit. A bot that will leave the creeper (on Bedrock, or with no weapon) doesn't stand and turn.
+still lit. A bot that will leave the creeper (with no weapon) doesn't stand and turn.
 
 **It reacts to a hiss the moment it is heard.** The reflexes run every 300 ms or so, and a fuse is 1.5 s, so
 the reflex doesn't wait for its next round when a hiss arrives.
@@ -368,8 +368,8 @@ once more. **Under 6 health the bot runs from every mob whatever the orders say*
 **Creepers** take two orders, and the creeper reflex keeps backing off from a lit one either way:
 
 - `fight`: a creeper seen within 6 blocks is met at once with a sprint-hit and a step back, as a following
-  one is otherwise met only the second time. Only on Java Edition, with a weapon that kills it in 4 hits,
-  and only once its fuse has run down. Unarmed, or on Bedrock, the order changes nothing.
+  one is otherwise met only the second time. Only with a weapon that kills it in 4 hits, and only once its
+  fuse has run down. Unarmed, the order changes nothing.
 - `flee`: a creeper seen within 8 blocks, or about to explode, or heard hissing, is left behind for good at
   once, to 22 blocks unless told, instead of backed off from and met again.
 
@@ -558,9 +558,6 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
 
 ## Known Limits
 
-- **Bedrock Edition creepers** run on rules of their own, not measured yet (whether the fuse needs line of
-  sight, at what distances). On Bedrock the creeper reflex backs off the same way, but finishes a following
-  creeper only by leaving it, never by going back in to hit it.
 - **A Bedrock server shows no mob's target or aim.** So on Bedrock a mob that always attacks players (a
   zombie, a skeleton) counts as having come for the bot as soon as it is in view, and an archer counts as
   aiming when it faces the bot. The crowd rule and the fight start a little sooner there than on Java, where

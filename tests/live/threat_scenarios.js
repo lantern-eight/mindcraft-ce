@@ -53,16 +53,11 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // What the two editions do differently here, each with its reason.
 const BY_EDITION = {
     java: {
-        // A creeper that keeps following is gone back in on and hit, with a weapon that kills it in 4 hits.
-        hitsCreepers: true,
         // How far ahead of a walking bot a creeper is summoned to stand 2 blocks before it: the console's
         // line is in the world within a tick.
         ahead: 2,
     },
     bedrock: {
-        // A following creeper is only ever left behind: what a Bedrock creeper's fuse does is not measured
-        // (docs/threat-reflexes.md, "Known Limits").
-        hitsCreepers: false,
         // A console line takes a few tenths of a second to reach the world, and the bot walks on meanwhile.
         ahead: 4,
     },
@@ -505,20 +500,12 @@ try {
         health: healthLog,
         blasts: explosions.map(x => ({ at: Math.round(x.at), blocksOff: x.creeper ? Number(flat(x.bot, x.creeper).toFixed(1)) : null })),
     });
-    // What a creeper that keeps following comes to, where the bot is armed for it: hit until it is dead where
-    // the bot goes back in (BY_EDITION), left behind where it doesn't.
+    // What a creeper that keeps following comes to, with the bot armed for it: hit until it is dead.
     const metArmed = outcome => {
-        if (BY_EDITION.hitsCreepers) {
-            assert.equal(outcome.killed, true, JSON.stringify(outcome));
-            assert.ok(outcome.rounds <= SWORD_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
-        } else {
-            assert.ok(!outcome.stances.includes('hit_and_step_back'), `never goes back in: ${JSON.stringify(outcome.stances)}`);
-            assert.ok(outcome.stances.includes('leave'), JSON.stringify(outcome.stances));
-            assert.ok(outcome.rounds <= LEAVE_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
-        }
+        assert.equal(outcome.killed, true, JSON.stringify(outcome));
+        assert.ok(outcome.rounds <= SWORD_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
     };
-    const armedEnd = BY_EDITION.hitsCreepers ? `finished within ${SWORD_ROUNDS} rounds` : `left behind within ${LEAVE_ROUNDS} rounds (this edition's bot never goes back in)`;
-    await step(`a following creeper, with a stone sword (4 hits): ${armedEnd}, the model told once, no blast, no damage`, async () => {
+    await step(`a following creeper, with a stone sword (4 hits): finished within ${SWORD_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
         const outcome = await chase({ sword: true });
         assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
         metArmed(outcome);
@@ -539,16 +526,14 @@ try {
 
     // ---- Standing orders about creepers ----
 
-    const orderedEnd = BY_EDITION.hitsCreepers ? `one coming is met with a hit at the first meeting, killed within ${SWORD_ROUNDS} rounds`
-        : `the order changes nothing (this edition's bot never goes back in), and one coming is left behind within ${LEAVE_ROUNDS} rounds`;
-    await step(`told to fight creepers, with a stone sword: ${orderedEnd}, no blast, no damage`, async () => {
+    await step(`told to fight creepers, with a stone sword: one coming is met with a hit at the first meeting, killed within ${SWORD_ROUNDS} rounds, no blast, no damage`, async () => {
         assert.equal(reflexes.orders.give('creepers', 'fight').ok, true);
         try {
             const outcome = await chase({ sword: true });
             assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
             // As in the chase: at a player's turning speed, about a back-off a hit.
             metArmed(outcome);
-            if (BY_EDITION.hitsCreepers) assert.equal(outcome.stances[0], 'hit_and_step_back', `met at once: ${JSON.stringify(outcome.stances)}, ${told()}`);
+            assert.equal(outcome.stances[0], 'hit_and_step_back', `met at once: ${JSON.stringify(outcome.stances)}, ${told()}`);
             assert.equal(lowestHealth, 20, `no damage: ${told()}`);
             return outcome;
         } finally {
