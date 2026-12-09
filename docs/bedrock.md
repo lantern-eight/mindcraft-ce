@@ -170,7 +170,7 @@ node tests/live/memory_scenarios.js --edition=bedrock   # world memory as the ag
 node tests/live/fairplay_scenarios.js --edition=bedrock   # fair play as a whole, as the agent runs it
 node tests/live/storage_scenarios.js --edition=bedrock # chest sorting
 node tests/live/stow_scenarios.js --edition=bedrock    # putting away and fetching
-node tests/live/bedrock_smelting.js                    # smelting
+node tests/live/smelting_scenarios.js --edition=bedrock # smelting
 node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/legs_scenarios.js --edition=bedrock    # one of the scripts that run on either edition
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in the suite)
@@ -246,14 +246,14 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   by a name of their own. A Bedrock console can't read a container back, so the stage opens each with the
   hands the bot joined with, round whatever fair play and world memory wrapped them with: what a container
   shows as it opens is what the server says, and the bot learns nothing from the look.
-- **`bedrock_smelting.js`** installs smelting with fair play and world memory: glass from sand and coal, with
-  the bot finding its furnace again while it burns (a burning furnace is another block on Bedrock,
-  `lit_furnace`); a furnace in use left alone for a free one; the bot's own furnace placed and picked back
-  up; a furnace cleared; a furnace loaded and left, and collected; and lava from a lava cauldron (Bedrock's
-  one cauldron block, read through its states), with the empty bucket for it in the bag, in the bot's own
-  chest, or on its shelf; sand shared between a row of three furnaces; raw iron taken to a blast furnace over
-  a nearer furnace, and raw beef to a smoker, each in half a furnace's time. The Bedrock twin of
-  `smelting_scenarios.js`.
+- **`smelting_scenarios.js`**, one set of scenes for both editions, installs smelting with fair play and
+  world memory: glass from sand and coal, with the bot finding its furnace again while it burns (a burning
+  furnace is another block on Bedrock, `lit_furnace`); fuel made of logs; a furnace in use left alone for a
+  free one; one sealed in stone not known; the bot's own furnace placed and picked back up; a furnace
+  cleared; a smelt stopped half way and gone on with; a furnace loaded and left, and collected; and lava from
+  a lava cauldron (Bedrock's one cauldron block, read through its states), with the empty bucket for it in the
+  bag, in the bot's own chest, or on its shelf; sand shared between a row of three furnaces; raw iron taken
+  to a blast furnace over a nearer furnace, and raw beef to a smoker, each in half a furnace's time.
 
 - **Scripts for both editions.** The three above, `narrow_view_scenarios.js`, `look_first_scenarios.js`,
   `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
@@ -405,7 +405,6 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |

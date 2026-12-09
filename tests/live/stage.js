@@ -95,11 +95,17 @@ const BEDROCK_BLOCKS = {
     oak_door: ({ half, facing }) => `wooden_door ["minecraft:cardinal_direction"="${facing}","upper_block_bit"=${half === 'upper'}]`,
     trapped_chest: ({ facing }) => `trapped_chest ["minecraft:cardinal_direction"="${facing}"]`,
     barrel: ({ facing }) => `barrel ["facing_direction"=${{ down: 0, up: 1, ...BEDROCK_FACING }[facing]}]`,
+    furnace: ({ facing }) => `furnace ["minecraft:cardinal_direction"="${facing}"]`,
+    blast_furnace: ({ facing }) => `blast_furnace ["minecraft:cardinal_direction"="${facing}"]`,
+    smoker: ({ facing }) => `smoker ["minecraft:cardinal_direction"="${facing}"]`,
     oak_shelf: ({ facing, powered = false }) => `oak_shelf ["minecraft:cardinal_direction"="${facing}","powered_bit"=${powered}]`,
 };
 // The blocks a Bedrock console knows by another name, for the ones the scenes set without states: Java's block of
-// snow is Bedrock's `snow`.
-const BEDROCK_NAMES = { snow_block: 'snow', cobweb: 'web', magma_block: 'magma', beetroots: 'beetroot', melon: 'melon_block', dirt_path: 'grass_path', sugar_cane: 'reeds' };
+// snow is Bedrock's `snow`, and its lava cauldron is Bedrock's one cauldron with lava in it.
+const BEDROCK_NAMES = {
+    snow_block: 'snow', cobweb: 'web', magma_block: 'magma', beetroots: 'beetroot', melon: 'melon_block', dirt_path: 'grass_path', sugar_cane: 'reeds',
+    lava_cauldron: 'cauldron ["cauldron_liquid"="lava","fill_level"=6]',
+};
 const bedrockBlock = (name, states) => {
     if (!states || !Object.keys(states).length) return BEDROCK_NAMES[name] ?? name;
     if (!BEDROCK_BLOCKS[name]) throw new Error(`stage.js has no Bedrock way to write ${name} with states yet`);
