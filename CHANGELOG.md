@@ -9,6 +9,16 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- Two threat reflexes get the bot out of lava and water on its own, as a player would. `lava_safety` climbs out
+  of a lava pool on the walking keys, toward the nearest cell beside it the bot can stand in, when there is no
+  water bucket to put the lava out. `drowning_safety` swims for the nearest air the bot knows of when its air
+  runs low while it is idle (at the first bubble under a roof), or while an action has stood still: straight to
+  the surface through open water, round anything in the way, or through a lid of ice it breaks from the bottom.
+  Without them a bot dropped in a deep lava pool burned where it stood, and one under a ceiling or a lid of ice
+  drowned waiting for the model. Both come with `threat_reflexes`.
+
 ### Fixed
 
 - On Bedrock, crafting reads ingredients such as bamboo, whose item numbers are below 0, instead of taking

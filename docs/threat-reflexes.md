@@ -1,7 +1,7 @@
 # Threat Reflexes
 
 The threat reflexes keep the bot alive when something dangerous turns up in the middle of whatever it is
-doing, without waiting for the model. There are two reflexes and a fight:
+doing, without waiting for the model. There are two reflexes for mobs, a fight, and two for the world itself:
 
 - **The creeper reflex**, `creeper_safety`, backs the bot off from a creeper about to explode, and deals with
   one that keeps following it.
@@ -10,6 +10,8 @@ doing, without waiting for the model. There are two reflexes and a fight:
   away from hits it can't see the cause of.
 - **The fight**, Mindcraft's own `self_defense` under the same name, fights a lone mob that comes at the bot
   when the bot is fit for it.
+- **The lava reflex**, `lava_safety`, climbs straight out of lava, and **the drowning reflex**,
+  `drowning_safety`, swims for air before it runs out ([Lava and Water](#lava-and-water)).
 
 A shield the bot carries goes in its off-hand, and goes up where a player would raise it: at an archer drawing
 its bow, at a creeper about to blow that the bot can't get clear of. And the bot never looks an enderman in
@@ -22,6 +24,7 @@ spiders, ignore skeletons), which the reflexes follow at once from then on.
 - [What the Mob Reflex Does](#what-the-mob-reflex-does)
 - [The Fight](#the-fight)
 - [The Shield](#the-shield)
+- [Lava and Water](#lava-and-water)
 - [Standing Orders](#standing-orders)
 - [Never Looking an Enderman in the Eye](#never-looking-an-enderman-in-the-eye)
 - [The Glance](#the-glance)
@@ -43,8 +46,8 @@ In `settings.js`:
 ```
 
 Each reflex is a mode like Mindcraft's own, so it can also be switched for one bot: `!setMode("creeper_safety",
-false)`, `!setMode("mob_safety", false)`, `!setMode("self_defense", false)`, or the same names in a profile's
-`modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
+false)`, `!setMode("mob_safety", false)`, `!setMode("self_defense", false)`, `!setMode("lava_safety", false)`,
+`!setMode("drowning_safety", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
 
 ## Why Reflexes of Their Own
 
@@ -280,6 +283,44 @@ next shot, it would leave the shield down while the reflex decides again, and th
 The fight doesn't keep the beat: it mostly kills a skeleton
 before its beat counts, and in the Bedrock arena keeping it blocked about an arrow a round and cost more than
 that in time stood still (the mixed round, six runs each: 8.5 damage with it, 6.5 without, every round won).
+
+## Lava and Water
+
+Mindcraft's `self_preservation` puts the bot out with a water bucket when it has one, and otherwise walks to
+water or away. Neither walk can start in lava: the pathfinder never plans a step through it, so a bot that falls
+into a pool finds no route and burns where it stands. And under water it only holds jump, which brings the bot
+up in open water but not from under a ceiling, a lid of ice or along a flooded tunnel, where it drowns waiting
+for the model. Two modes sit just before `self_preservation` and do what a player does:
+
+| Mode | When | What the bot does |
+|---|---|---|
+| `lava_safety` | Its feet or head in lava, and no water bucket in its bag | **Climbs out on the keys.** It picks the nearest cell beside the pool, up to three cells off, that it can stand in, with ground under it and no lava or fire, and climbs to it: jump held, and the walking keys that push toward that cell whichever way it faces, while it turns to look there, until its body is out of the lava and it stands in the middle of the cell, clear of the rim. At most 3 s; if it isn't out, `self_preservation` takes its own steps for a moment and the climb is tried again |
+| `drowning_safety` | Its air going down, and either it is idle and 4 of its 20 bubbles are gone (the first one, when the water over its head ends in a roof it knows of), or an action is running that has stood still for 5 s without digging and half the air is gone | **Swims for air** to the nearest cell it knows of where its head would be in the air: the surface of the water under open air, or dry ground. To a surface with nothing it knows of in the way it swims straight there on the keys, and gives up when it stops getting closer; to dry ground, or with something in the way, it walks, and the pathfinder finds the way round. When all the air it knows of is over a roof right above it, in reach and quick to break (a lid of ice), it sinks to the bottom and breaks the roof from there, as a block dug while floating takes five times as long, then swims up the hole. Knowing of no air it looks round, well up, a quarter turn at a time; knowing only of dry ground, which may lie past a wall of the pool it hasn't seen, it looks round near the level of its eyes for a surface first |
+
+A water bucket still comes first: with one in the bag `lava_safety` leaves the lava to `self_preservation`, which
+puts it out where the bot stands. An action that is moving or digging under water is left alone: a walk through a
+flooded tunnel, or one breaking out through ice, is getting the bot to air itself.
+
+What decides reads the world the fair way, as every reflex does: the way out of lava and the cell with air are
+picked from what the bot touches, sees and remembers. Water and ice are see-through, so a bot under ice sees the
+air above it. A cell beside the pool it hasn't seen may still be its way out, at a price: a player in lava tries
+the edge they think is there. The air is the bubbles a player sees (`bot.oxygenLevel`, which mineflayer reads the
+same way on both editions).
+
+Measured on both editions (`tests/live/survival_scenarios.js`), with no water near and no bucket:
+
+| Scene | Java | Bedrock |
+|---|---|---|
+| Dropped in at the edge of a lava pool | out in 0.8 to 1.2 s, lives | out in 1.2 to 1.5 s, lives |
+| Dropped in the middle of a lava pool | out in 2.2 to 2.4 s, lives | out in 2.1 to 2.5 s, burns to death after |
+| Dropped to the bottom of a lava pool two deep | out in 1.1 to 1.4 s, lives | out in 2.0 to 2.2 s, mostly burns to death after |
+| At the bottom of a pool under a stone lid with one hole | head out after 2.3 to 3.2 s, air never below 16 of 20 | head out after 2.5 to 4.0 s, air never below 14 of 20 |
+| At the bottom of a pool under a lid of ice | breaks through, head out after 6.3 to 7.1 s, air never below 11 | breaks through, head out after 7.4 to 9.7 s, air never below 7 |
+| At the bottom of an open pond | comes straight up and stays, air never below 19 | the same |
+
+On Bedrock lava takes 4 health every half second, so a player starting in the middle of a pool, or at the bottom
+of a deep one, burns to death after climbing out however quick they are. Without these modes the bot burned to
+death in the deep pool on Java, and drowned under both lids on both editions.
 
 ## Standing Orders
 
@@ -554,7 +595,9 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 | File | What it does |
 |---|---|
-| `install.js` | Registers the creeper reflex right after `self_preservation`, the mob reflex right after it, and the fight in `self_defense`'s place (core hook 22, `registerMode`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
+| `install.js` | Registers the lava and drowning reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (core hook 22, `registerMode`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
+| `lava_escape.js` | The lava mode: whether the bot is in lava, the way out (`lavaExit`, pure), and the climb on the keys |
+| `breath.js` | The drowning mode: when to swim for air (`needsAir`, pure), the cells with air the bot knows of (`airCells`), and the swim |
 | `creeper_reflex.js` | The creeper mode: each round it updates the picture, asks for a decision, and acts: hold, move, tell the model; and holds errands near a creeper |
 | `picture.js` | The threat picture: creepers seen and heard, their fuse estimates, hisses remembered and settled. Pure |
 | `decide.js` | `decideThreat`: what to do about the creepers in the picture. Pure, tested with plain objects |

@@ -97,10 +97,10 @@ const zombie = (x, z = 0.5, aggressive = true) => ({
 });
 const put = (bot, ...mobs) => { for (const mob of mobs) bot.entities[mob.id] = mob; return mobs; };
 
-test('the mob reflex sits right after the creeper reflex; the fight keeps self_defense\'s place and switch', () => {
+test('lava and water come first, the mob reflex sits right after the creeper reflex; the fight keeps self_defense\'s place and switch', () => {
     const { agent, bot } = makeAgent();
     const names = Object.keys(agent.bot.modes.getJson());
-    assert.deepEqual(names.slice(0, 3), ['self_preservation', 'creeper_safety', 'mob_safety']);
+    assert.deepEqual(names.slice(0, 5), ['lava_safety', 'drowning_safety', 'self_preservation', 'creeper_safety', 'mob_safety']);
     assert.equal(names[names.indexOf('cowardice') + 1], 'self_defense');
     assert.equal(agent.bot.modes.isOn('mob_safety'), true);
     assert.equal(agent.bot.modes.isOn('self_defense'), true);
