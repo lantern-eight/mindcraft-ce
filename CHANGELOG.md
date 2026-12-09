@@ -25,6 +25,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot that knows of a lava cauldron uses it for fuel when the cauldron is not in front of its eyes, on
+  Bedrock as on Java. A search that asks about a block's state (a furnace lit, a cauldron full of lava) now
+  finds the furnaces, cauldrons and other things the bot remembers in that state when they are out of view.
+  It passed over them whenever the block as it comes when placed failed the test, and on Bedrock a lava
+  cauldron is the one `cauldron` block with lava in it, so a bot there with a lava farm at its shoulder
+  burned its coal.
 - A cow, pig, chicken, cat or wolf with a voice of its own, and a young animal, is heard as the mob it is. Minecraft
   26 files those voices as sounds of their own (`entity.cow_moody.ambient`), and fair play's hearing told the
   model of a "cow_moody" or a "baby_pig", and listed it as heard but not seen with the animal in plain view.

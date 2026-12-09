@@ -650,6 +650,11 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
          * name alone? A crop's default is a seedling, so a crop remembered by name says nothing of its growth.
          */
         hidesState: name => isCrop(name),
+        /**
+         * Does memory keep the state each block of this name was seen in? It does for the things it keeps (a
+         * chest, a door, a furnace, a cauldron); a plain block is remembered by name alone.
+         */
+        keepsState: name => Boolean(kindFor(name)),
     };
 
     return {

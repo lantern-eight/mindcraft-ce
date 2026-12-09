@@ -119,8 +119,8 @@ export function soundSubject(soundName) {
  * @param {object} options.bot - the mineflayer bot
  * @param {object} options.rules - the rules of sight (rules.js `sightRules`); fair play's policy holds them too
  * @param {object} [options.memory] - what the bot remembers: world memory's view of its store
- *   (memory/recorder.js `view`), with `get`, `recall`, `sawOpen`, `observeBlock`, `observeCell` and
- *   `hidesState`. Without one the bot only knows what it touches and sees now
+ *   (memory/recorder.js `view`), with `get`, `recall`, `sawOpen`, `observeBlock`, `observeCell`,
+ *   `hidesState` and `keepsState`. Without one the bot only knows what it touches and sees now
  * @param {function} [options.getStateId] - (x, y, z) => state id or null; defaults to a fast live reader
  * @param {function} [options.getColumn] - (chunkX, chunkZ) => chunk column or null; defaults to the bot's world
  * @param {function} [options.now] - wall clock in ms, for memory and "how long ago"
@@ -404,11 +404,16 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
             // cell away answer for every block of that name: gathering excludes the logs it has broken, and
             // the bot often stands on one, so a stand-in at the bot's feet turned away every tree it
             // remembered. Each remembered block is then shown to the predicate where it really is.
+            //
+            // The stand-in is the block at rest: a furnace unlit, a cauldron empty. Where memory keeps the
+            // state each one was seen in, a predicate that turns the resting block away may still take one
+            // of those, so such a name could match when any of its states could.
             const couldMatch = name => {
                 const block = standIn({ name, x: ox, y: oy, z: oz, lastSeen: 0 });
                 if (!block) return false;
                 block.position = null;
-                try { return accepts(block); } catch { return true; }
+                try { if (accepts(block)) return true; } catch { return true; }
+                return Boolean(memory.keepsState?.(name)) && edition.stateIdsOf(bot.registry.blocksByName[name]).some(mayMatch);
             };
             const entries = memory.recall({ names, point: { x: ox, y: oy, z: oz }, maxDistance, count: count + found.length,
                 accepts: couldMatch });
