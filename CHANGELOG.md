@@ -25,6 +25,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- `!givePlayer` tosses a stack from 2.6 to 3.6 blocks away, where it lands within reach of a player who
+  stays still. It tossed from as near as 1.5 blocks, and a walk up to the player ended about 1.7 blocks off:
+  from there a throw on a Java server, which lands 2.6 to 4 blocks off, went past the player two times in
+  five, and the bot said the stack was still on the ground. The bot now stops farther off, and steps back
+  when it is too near.
 - `!entities` lists a grown villager with no job as `Unemployed L1` on Java too, where it said only `Adult`.
   A Java server sends a villager's job and level only when they differ from a new villager's, and one with
   nothing sent was taken for a villager whose job isn't known. A villager shaking its head is also no
