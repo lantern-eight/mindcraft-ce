@@ -551,7 +551,13 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     let dither = null;
     let best = left(), bestAt = Date.now();
     const goals = [];   // [time, x, y, z, kind] of the last goals the pathfinder was given
+    // The last two seconds, tick by tick: where the bot was, its speed across the ground, which way it faced, whether
+    // it stood on ground, and the keys held. Between the ticks, what the pathfinder did: a goal it was given, a route
+    // it dropped, a route it took up. A fall is kept with them, to show the steps that carried the bot off.
+    const lastTicks = [];
+    const tickNote = text => { lastTicks.push(text); if (lastTicks.length > 60) lastTicks.shift(); };
     const onGoal = goal => {
+        tickNote(goal ? `goal ${goal.constructor?.name ?? ''} ${['x', 'y', 'z'].map(k => (Number.isFinite(goal[k]) ? Math.round(goal[k]) : '-')).join(',')}` : 'goal none');
         if (!goal) return;
         const where = ['x', 'y', 'z'].map(k => (Number.isFinite(goal[k]) ? Math.round(goal[k]) : null));
         const entry = [Math.round((Date.now() - started) / 1000), ...where, goal.constructor?.name ?? 'goal'];
@@ -639,6 +645,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             if (caller) drivers.add(`${key} ${caller}`);
         }
         if (on && !bot.controlState[key]) pressedBy[key] = callerOf();
+        if (key === 'sneak' && Boolean(on) !== Boolean(bot.controlState[key])) tickNote(`sneak ${on ? 'held' : 'let go'} by ${callerOf()}`);
         return setControlState.call(this, key, on, ...rest);
     };
     // What happened lately, each with its time in milliseconds from the trip's start: routes handed out and
@@ -708,6 +715,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         note(`dig aborted ${block?.name} ${block?.position ? cellText(block.position) : ''}`);
     };
     const onReset = reason => {
+        tickNote(`reset ${reason}`);
         note(`reset ${reason}`);
         stats.resets[reason] = (stats.resets[reason] ?? 0) + 1;
         if (dither) dither.resets[reason] = (dither.resets[reason] ?? 0) + 1;
@@ -727,7 +735,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         const way = lately.filter((_, i) => i % 4 === 0).map(([at, x, y, z]) => [Math.round((at - started) / 1000), Math.round(x), Math.round(y), Math.round(z)]);
         const before = heard.filter(([at, text]) => Date.now() - at < 3000 && said(text)).at(-1)?.[1] ?? null;
         deathsSaid.push({ at: p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null, said: before,
-            fell: p && Number.isFinite(highest) ? Math.round(highest - p.y) : null, health: lastHealth, way, planned, believed: believedOf(planned), takeoffs: takeoffs.slice(),
+            fell: p && Number.isFinite(highest) ? Math.round(highest - p.y) : null, health: lastHealth, way, planned, believed: believedOf(planned), takeoffs: takeoffs.map(({ ticks, ...takeoff }, i) => (i >= takeoffs.length - 2 ? { ...takeoff, ticks } : takeoff)),
             doing: agent.actions.currentActionLabel || null });
     };
     const onMessage = message => {
@@ -788,6 +796,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     let planned = null, plannedSteps = null, plannedAt = 0, lastRouteText = '';
     const onPath = result => {
         planned = (result?.path ?? []).slice(0, 12).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z)]);
+        tickNote(`route ${result?.status} ${result?.path?.length ?? 0} steps: ${planned.slice(0, 3).map(n => n.join(',')).join(' ')}`);
         plannedSteps = (result?.path ?? []).slice(0, 8).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z),
             ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : [])]);
         if (result?.status && result.status !== 'success' && result.status !== 'partial') plannedSteps.unshift(result.status);
@@ -803,15 +812,13 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const takeoffs = [];
     const falls = [];
     let wasOnGround = true;
-    // The last two seconds, tick by tick: where the bot was, its speed across the ground, which way it faced, whether
-    // it stood on ground, and the keys held. A fall is kept with them, to show the steps that carried the bot off.
-    const lastTicks = [];
     const onTick = () => {
         const e = bot.entity;
         if (!e?.position) return;
         lastTicks.push([...[e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.z].map(v => Math.round(v * 100) / 100),
-            Math.round((e.yaw ?? 0) * 180 / Math.PI), e.onGround ? 1 : 0, Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+')]);
-        if (lastTicks.length > 40) lastTicks.shift();
+            Math.round((e.yaw ?? 0) * 180 / Math.PI), e.onGround ? 1 : 0, Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+'),
+            `${bot.pathfinder?.goal ? 'goal' : 'no goal'}${bot.pathfinder?.isMoving?.() ? ' moving' : ''}${bot.pathfinder?.isMining?.() ? ' mining' : ''}${bot.pathfinder?.isBuilding?.() ? ' building' : ''}`]);
+        if (lastTicks.length > 60) lastTicks.shift();
         if (wasOnGround && !e.onGround && !e.isInWater) {
             const p = e.position, cell = p.floored();
             const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, ...(believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0] ?? [])]);
@@ -830,7 +837,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 route: planned?.slice(0, 4) ?? null, steps: plannedSteps?.slice(0, 4) ?? null, digs: recentDigs.slice(),
                 routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
                 doing: agent.actions.currentActionLabel || null,
-                keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]).map(k => pressedBy[k] ? `${k} ${pressedBy[k]}` : k) });
+                keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]).map(k => pressedBy[k] ? `${k} ${pressedBy[k]}` : k),
+                ticks: lastTicks.slice() });
             if (takeoffs.length > 6) takeoffs.shift();
         }
         // A landing five blocks or more below where the bot left the ground: no route plans such a drop on
@@ -838,7 +846,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         if (!wasOnGround && (e.onGround || e.isInWater) && takeoffs.length) {
             const from = takeoffs.at(-1);
             if (from.at[1] - e.position.y >= 5 && falls.length < 10) {
-                falls.push({ ...from, landed: [e.position.x, e.position.y, e.position.z].map(v => Math.round(v * 10) / 10), inWater: e.isInWater, ticks: lastTicks.slice() });
+                falls.push({ ...from, landed: [e.position.x, e.position.y, e.position.z].map(v => Math.round(v * 10) / 10), inWater: e.isInWater });
             }
         }
         wasOnGround = e.onGround || e.isInWater;
