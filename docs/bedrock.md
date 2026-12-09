@@ -157,7 +157,7 @@ So they need Docker, and nothing to set. They make no model calls, and print one
 
 ```bash
 node tests/live/fleet.js --suite=bedrock               # every script below in the suite, both views, side by side
-node tests/live/bedrock_smoke.js                       # the layer under the skills
+node tests/live/smoke_scenarios.js --edition=bedrock   # the layer under the skills
 node tests/live/bedrock_skills.js                      # every skill, a scene each
 node tests/live/bedrock_skills.js --only=craftRecipe,goToBed   # only the scenes whose names start so
 node tests/live/bedrock_perception.js                  # fair play's sight and hearing
@@ -176,9 +176,9 @@ node tests/live/bedrock_fight_arena.js                 # how well the bot fights
 node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, measured (not in the suite)
 ```
 
-- **`bedrock_smoke.js`** joins through the repo's own start-up code and checks what every skill leans on:
-  seeing blocks, chat, walking, digging, picking up, placing, a chest, crafting. Steps that hand out items
-  use the server console and are skipped without `BEDROCK_TEST_CONSOLE`.
+- **`smoke_scenarios.js`** joins through the repo's own start-up code and checks what every skill leans on:
+  game data, seeing blocks, chat, walking, digging, picking up, placing, a chest, crafting. It is the first
+  script of each edition's suite, and stops at the first step that fails.
 - **`bedrock_skills.js`** calls each stock skill the way the agent does, with fair play off, and checks
   the world afterwards. It builds each scene from the console, so it needs one. A second bot joins for
   the skills that need another player. Two scenes, the one with a monster and the one where the bot gets
@@ -394,7 +394,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_smoke.js`, `tests/live/bedrock_skills.js`, `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js`, `tests/live/bedrock_neighbor.js` | The live tests of Bedrock's own: the layer under the skills, the skills, fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_skills.js`, `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js`, `tests/live/bedrock_neighbor.js` | The live tests of Bedrock's own: the skills, fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |

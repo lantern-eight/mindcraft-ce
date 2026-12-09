@@ -118,7 +118,7 @@ const running = (...runs) => new Map(runs.map(([port, kind, weight = 1]) => [por
 
 test('a slot takes the next job of its edition while its machine is under its limits', () => {
     const queue = [
-        { id: 1, edition: 'bedrock', scene: 'bedrock_smoke', size: 1 },
+        { id: 1, edition: 'bedrock', scene: 'smoke_scenarios', size: 1 },
         { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
         { id: 3, edition: 'java', route: 'lake' },
     ];
@@ -159,7 +159,7 @@ test('a job that needs half the machine waits for half of it to be free, and the
     const queue = [
         { id: 1, edition: 'java', scene: 'danger_scenarios', size: 'half' },
         { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
-        { id: 3, edition: 'bedrock', scene: 'bedrock_smoke', size: 1 },
+        { id: 3, edition: 'bedrock', scene: 'smoke_scenarios', size: 1 },
     ];
     const reservations = new Map();
     const choose = (edition, inUse, machine = 'pc') => chooseJob(queue, { edition, machine, capacity: 12, inUse, reservations });

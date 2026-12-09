@@ -160,6 +160,7 @@ node tests/live/fairplay_scenarios.js
 
 | Script | What it checks |
 |---|---|
+| `smoke_scenarios.js` | The layer under the skills, on either edition, first in each suite and done in half a minute: joining through the repo's own start-up, game data, seeing blocks, chat out and back, walking ten blocks, digging by hand, picking up, placing, a block put back where one was dug, a chest, and crafting twice. It stops at the first step that fails |
 | `fairplay_perception_smoke.js` | Fair play's sight and hearing on real chunks, packets and sounds |
 | `fairplay_scenarios.js` | Fair play as a whole, as the agent runs it (`--no-world-memory` for the path without memory) |
 | `memory_scenarios.js` | World memory: what the bot is told it saw, and what changed while it was away (one step waits a minute) |
