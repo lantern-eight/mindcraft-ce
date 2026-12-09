@@ -533,12 +533,18 @@ test('a mob is heard from what a Bedrock server sends: its sounds, and its hurt 
     assert.deepEqual(heard.map(([name]) => name), ['entity.creeper.primed', 'entity.skeleton.shoot', 'entity.cow.hurt', 'entity.cow.death']);
     assert.deepEqual(heard[0][1], at);
     assert.deepEqual(heard[2][1], bot.entities[40].position);
-    // Doors, chests and blasts are played at a spot, and named as Java names them.
+    // Doors, chests and blasts are played at a spot, and named as Java names them. The names are a 1.26.60
+    // server's, read off its packets as each thing was opened and shut.
     heard.length = 0;
-    bot._client.emit('level_sound_event', { sound_id: 'door_open', position: at, entity_type: '' });
-    bot._client.emit('level_sound_event', { sound_id: 'chest_closed', position: at, entity_type: '' });
+    for (const sound_id of ['door.open', 'door.close', 'trapdoor.open', 'trapdoor.close', 'fence_gate.open', 'fence_gate.close',
+        'chest.open', 'chest.closed', 'enderchest.open', 'enderchest.closed', 'block.barrel.open', 'block.barrel.close',
+        'shulkerbox.open', 'shulkerbox.closed'])
+        bot._client.emit('level_sound_event', { sound_id, position: at, entity_type: '' });
     bot._client.emit('level_sound_event', { sound_id: 'explode', position: at, entity_type: 'minecraft:creeper' });
-    assert.deepEqual(heard.map(([name]) => name), ['block.wooden_door.open', 'block.chest.close', 'entity.generic.explode']);
+    assert.deepEqual(heard.map(([name]) => name), ['block.wooden_door.open', 'block.wooden_door.close',
+        'block.wooden_trapdoor.open', 'block.wooden_trapdoor.close', 'block.fence_gate.open', 'block.fence_gate.close',
+        'block.chest.open', 'block.chest.close', 'block.ender_chest.open', 'block.ender_chest.close',
+        'block.barrel.open', 'block.barrel.close', 'block.shulker_box.open', 'block.shulker_box.close', 'entity.generic.explode']);
     stop();
     assert.deepEqual(['level_sound_event', 'entity_event'].map(p => bot._client.listenerCount(p)), [0, 0]);
 });

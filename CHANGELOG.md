@@ -28,6 +28,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A cow, pig, chicken, cat or wolf with a voice of its own, and a young animal, is heard as the mob it is. Minecraft
   26 files those voices as sounds of their own (`entity.cow_moody.ambient`), and fair play's hearing told the
   model of a "cow_moody" or a "baby_pig", and listed it as heard but not seen with the animal in plain view.
+- On Bedrock, the bot hears a door, a trapdoor, a fence gate, a chest, a barrel, an ender chest and a shulker box
+  open and shut. A Bedrock server names those sounds `door.open`, `chest.closed`, `shulkerbox.open` and the like,
+  and fair play's hearing listened for other spellings, so none of them was ever heard there.
 - A bot climbing a dark notch or hollow on a mountainside no longer goes in and out of it for the rest of a
   trip. Whether the bot is underground, where ground it hasn't seen is rock, was judged from a few cells
   sampled round its head at each step, so daylight a few blocks back and below was near at one step and gone
