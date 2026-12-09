@@ -25,6 +25,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot making a field turns to look at water it only remembers before it tills beside it, and plans again
+  from what is there. With the water behind it gone since it last looked, it tilled and sowed by where the
+  water had been, and said that water kept the field wet.
 - A bot collecting a block it stands square in front of digs it, instead of giving it up as out of reach.
   mineflayer's dig could answer "Block not in view" for a block right before the bot's eyes, by a rounding
   error, and after two tries the bot left that block: it came back with fewer than it was asked for, or went
