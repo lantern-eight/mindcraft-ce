@@ -253,3 +253,39 @@ test('up a hole, a straight swim pushes toward the middle until its body is clea
     await swimTo(bot, { x: 0, y: 62, z: 0 }, { maxMs: 200 });
     assert.equal(pressed.size, 0, 'clear of the sides, it only rises');
 });
+
+test('with its eyes pushed up into the roof, it sinks them out of it before looking round for the hole', async () => {
+    const { setWorldQueries } = await import('../src/agent/library/world_queries.js');
+    // A stone lid with a hole in the far corner, and the bot floating with its eyes in the lid at 63: from there the
+    // hole can't be seen. From under the lid it can.
+    const position = { x: 2.5, y: 61.6, z: 2.5, offset(dx, dy, dz) { return { x: this.x + dx, y: this.y + dy, z: this.z + dz }; } };
+    const eyesUnder = () => position.y + 1.62 < 63;
+    const cells = pond({ '0,63,0': 'air' });
+    const believed = pos => (pos.x === 0 && pos.y === 63 && pos.z === 0 && !eyesUnder() ? null : cells(pos));
+    setWorldQueries({ believedAt: (_bot, pos) => believed(pos) });
+    try {
+        const swims = [], walks = [], keys = {};
+        const breath = createBreath({ now: () => 0, walk: async goal => { walks.push(goal); return false; },
+            swim: async (_bot, cell) => { swims.push(cell); return true; } });
+        const bot = {
+            oxygenLevel: 15, entity: { position, yaw: 0, onGround: false }, game: { gameMode: 'survival' },
+            blockAt: pos => cells({ x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) }),
+            // Sneaking sinks it.
+            setControlState(key, on) { keys[key] = on; if (key === 'sneak' && on) position.y = 61; },
+            look: async () => {},
+            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+        };
+        const agent = {
+            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+            actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
+        };
+        breath.round(agent);
+        bot.oxygenLevel = 14; breath.round(agent);
+        await new Promise(resolve => setTimeout(resolve, 600));
+        assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'to the hole');
+        assert.equal(walks.length, 0);
+        assert.equal(keys.sneak, false, 'it lets go of sneak again');
+    } finally {
+        setWorldQueries(null);
+    }
+});

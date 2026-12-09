@@ -21,7 +21,7 @@
 // giving up when it stops getting closer and stops rising; to dry ground, or with something in the way, it walks
 // (`goToGoal`, as every walk does, with the pathfinder breaking ice over its head where that is the way). When it
 // knows of no air, or of no surface (dry ground beyond the pool may lie past a wall it hasn't seen), it looks round
-// first, up as well, a quarter turn at a time.
+// first, up as well, a quarter turn at a time, with its eyes sunk out of any roof it was pressed up against.
 //
 // When every bit of air it knows is above a roof right over its head (a frozen pool), and the roof is in reach and
 // quick to break, it breaks it first, as a player would: standing on the bottom, since a block dug while floating
@@ -56,6 +56,8 @@ const SINK_MS = 2500;       // how long to let the bot sink to the bottom before
 const SWIM_MS = 4000;       // the longest swim straight to air
 const STUCK_MS = 1000;      // a straight swim that has come no closer to its column in this long gives up
 const FITS = 0.15;          // off a column's middle, each way, a body 0.6 wide still rises clear of its sides
+const DUCK_MS = 1000;       // the longest it sinks to bring its eyes down out of a roof before looking round
+const EYE_HEIGHT = 1.62;    // a standing player's eyes over their feet, when mineflayer doesn't say
 const KEYS = ['forward', 'back', 'left', 'right'];
 
 const solid = block => Boolean(block) && block.boundingBox !== 'empty';
@@ -267,18 +269,40 @@ async function swimForAir(bot, walk, swim) {
 /**
  * Looks round a quarter turn at a time, `pitch` up, until the cells with air it knows of are `enough`. Looking well
  * up finds air over a lid of ice, as water and ice are see-through; looking a little up finds a hole through a roof,
- * at the level of the eyes of a bot pressed against it.
+ * at the level of the eyes of a bot pressed against it. It lets go of jump while it looks: a swimmer jumping against a
+ * roof pushes their eyes up into it, and eyes inside a block see nothing past it. Eyes already in the roof it sinks
+ * out of it before each look.
  * @returns {Promise<object[]>} the cells with air it knows of then
  */
 async function lookRound(bot, blockAt, enough, { pitch }) {
+    bot.setControlState('jump', false);
+    await eyesOutOfRoof(bot);
     let cells = airCells(blockAt, bot.entity.position);
     const yaw = bot.entity.yaw;
     for (let quarter = 1; quarter <= 4 && !enough(cells) && !bot.interrupt_code; quarter++) {
         await bot.look(yaw + quarter * Math.PI / 2, pitch, false);
         await wait(100);
+        await eyesOutOfRoof(bot);
         cells = airCells(blockAt, bot.entity.position);
     }
     return cells;
+}
+
+/**
+ * When the bot's eyes are inside a block, lets go of jump and sinks until they are out, for at most `DUCK_MS`.
+ * Where its own eyes are is read as it is, like `headOut`.
+ */
+async function eyesOutOfRoof(bot) {
+    const eyesIn = () => solid(bot.blockAt(bot.entity.position.offset(0, bot.entity.eyeHeight ?? EYE_HEIGHT, 0)));
+    if (!eyesIn()) return;
+    bot.setControlState('jump', false);
+    bot.setControlState('sneak', true);
+    const started = Date.now();
+    try {
+        while (eyesIn() && Date.now() - started < DUCK_MS && !bot.interrupt_code) await wait(50);
+    } finally {
+        bot.setControlState('sneak', false);
+    }
 }
 
 /** Whether the bot's head is in the open air, read as it is: the swim itself, not a choice of where to go. */
