@@ -121,7 +121,7 @@ stay.
 
 | Gap | What happens today |
 |---|---|
-| **Fair play** | Works, with the two limits in the next rows. Checked on a server by `bedrock_perception.js`: sight (the bot knows the blocks and mobs in view, and not ore inside rock, a chest in a sealed room, a mob behind a wall or the ground under its feet), hearing a mob's cry from behind a wall, and noticing that the server made the bot an operator. And by `bedrock_fair_play.js`, as the agent runs it: what the model is told, skills that find and walk to only what the bot has seen, the reach guard, the reflex to flee a monster in view, model-written code, refusing to act as an operator or in creative mode, and no slash command sent. The reach guard holds the bot to a Bedrock player's reach, 5 blocks to a block and 3 to a mob, and a block 4.8 blocks away, past Java's reach, is dug |
+| **Fair play** | Works, with the two limits in the next rows. Checked on a server by `fairplay_perception_smoke.js`: sight (the bot knows the blocks and mobs in view, and not ore inside rock, a chest in a sealed room, a mob behind a wall or the ground under its feet), and hearing a mob's cry, a door and a blast from behind a wall. And by `bedrock_fair_play.js`, as the agent runs it: what the model is told, skills that find and walk to only what the bot has seen, the reach guard, the reflex to flee a monster in view, model-written code, refusing to act as an operator or in creative mode, and no slash command sent. The reach guard holds the bot to a Bedrock player's reach, 5 blocks to a block and 3 to a mob, and a block 4.8 blocks away, past Java's reach, is dug |
 | **Mobs' everyday noises** | Not heard. A Bedrock client makes a mob's moos and groans up by itself, and the server never sends them, so the bot hears a mob only when it is hurt or dies, or does something the server plays a sound for |
 | **Creepers' own rules** | The creeper reflex backs off the same way as on Java, and a lit creeper is read from its `ignited` flag and heard by its hiss (`fuse`), both checked by `bedrock_threats.js`. What a Bedrock creeper does is not measured yet: at what distances its fuse lights and runs down, and whether it needs to see its target. So the reflex finishes with a creeper that keeps following only by leaving it behind, never by going back in to hit it |
 | **A chunk still arriving** | Bedrock sends a chunk in sections, and never sends one that is all air. Until a section arrives the bot takes it for air, as mineflayer does, so for a moment after a chunk loads the bot can see through a part of it that isn't there yet |
@@ -164,7 +164,7 @@ node tests/live/smoke_scenarios.js --edition=bedrock   # the layer under the ski
 node tests/live/skills_scenarios.js --edition=bedrock  # the stock skills, a scene each
 node tests/live/skills_scenarios.js --edition=bedrock --only=useDoor,goToBed   # only the scenes whose names start so
 node tests/live/villager_scenarios.js --edition=bedrock   # villagers and trading
-node tests/live/bedrock_perception.js                  # fair play's sight and hearing
+node tests/live/fairplay_perception_smoke.js --edition=bedrock   # fair play's sight and hearing
 node tests/live/bedrock_memory.js                      # world memory's look-around
 node tests/live/bedrock_memory_scenarios.js            # world memory as the agent runs it (about 3 minutes)
 node tests/live/bedrock_fair_play.js                   # fair play as a whole, as the agent runs it
@@ -186,11 +186,11 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
 - **`villager_scenarios.js`** summons a cleric, a second grown villager, one with no job and a child, each
   in a pen, and checks the job, level and age the bot reads for each, `!entities`, that the child is
   refused, and a trade with the cleric from showing its trades to the goods arriving.
-- **`bedrock_perception.js`** builds a scene on a platform high above the ground (a buried diamond, a
-  sealed chest, a cow walled in and one behind glass, dirt under the floor) and checks that fair play's
-  perception knows only what is in view, though the server sends the bot all of it. It walls in the hidden
-  cow to hear it cry out, and has the server make the bot an operator and take it back. The Bedrock twin
-  of `fairplay_perception_smoke.js`.
+- **`fairplay_perception_smoke.js`**, the same script as on Java, builds a scene on a platform in the air (a
+  buried diamond, a sealed chest, a cow walled in and one behind glass, dirt under the floor) and checks that
+  fair play's perception knows only what is in view, though the server sends the bot all of it. A door sealed
+  in stone is opened and a creeper set off in a sealed cell, to hear both, and the hidden cow is walled in to
+  hear it cry out: a Bedrock server sends no sound for a cow that is only standing there.
 - **`bedrock_memory.js`** puts a door, a bed, a double chest and a crop on such a platform, runs world
   memory's look-around, and checks what it kept: each thing as one thing, nothing buried, and the door
   as it was once the bot is walled in.
@@ -400,7 +400,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |

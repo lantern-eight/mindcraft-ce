@@ -14,7 +14,7 @@ export const JAVA_SCRIPTS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fa
 // minute, before the skills walk spends minutes on it. The fight arena and the routing head-to-head are
 // left out: they measure rather than check. A script in both lists is one set of scenes that runs on either
 // edition (stage.js).
-export const BEDROCK_SCRIPTS = ['smoke_scenarios', 'bedrock_perception', 'narrow_view_scenarios', 'look_first_scenarios',
+export const BEDROCK_SCRIPTS = ['smoke_scenarios', 'fairplay_perception_smoke', 'narrow_view_scenarios', 'look_first_scenarios',
     'bedrock_memory', 'bedrock_memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios',
     'explore_scenarios', 'turning_scenarios', 'mining_scenarios', 'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting',
     'farming_scenarios', 'neighbor_scenarios', 'danger_scenarios', 'bedrock_threats', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'crafting_scenarios',
@@ -36,7 +36,7 @@ export const TYPICAL_MINUTES = {
     stow_scenarios: 1.5, storage_agent_scenarios: 0.8, smelting_scenarios: 13, farming_scenarios: 10, danger_scenarios: 1.5,
     mob_scenarios: 6.3, threat_scenarios: 6, survival_scenarios: 5, villager_scenarios: 0.4, agent_scenarios: 1.9, narration_scenarios: 0.8,
     crafting_scenarios: 2.5,
-    smoke_scenarios: 0.6, bedrock_perception: 0.7, bedrock_memory: 0.5, bedrock_memory_scenarios: 2.2, bedrock_fair_play: 1.4,
+    smoke_scenarios: 0.6, bedrock_memory: 0.5, bedrock_memory_scenarios: 2.2, bedrock_fair_play: 1.4,
     bedrock_storage: 1.5, bedrock_stow: 3.1, bedrock_smelting: 9,
     bedrock_threats: 7, skills_scenarios: 5,
 };
