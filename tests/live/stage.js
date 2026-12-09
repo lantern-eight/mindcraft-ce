@@ -34,7 +34,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`,
- *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `fillsFit`, `sentNoCommand`, `stop`,
+ *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `stop`,
  *   `summonVillager`, `summonGrown`, `door`, `bed`
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
@@ -78,6 +78,8 @@ const BEDROCK_BLOCKS = {
     sweet_berry_bush: ({ age }) => `sweet_berry_bush ["growth"=${age}]`,
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
+    // An oak door is the plain wooden door there, and which half it is a bit.
+    oak_door: ({ half, facing }) => `wooden_door ["minecraft:cardinal_direction"="${facing}","upper_block_bit"=${half === 'upper'}]`,
 };
 // The blocks a Bedrock console knows by another name, for the ones the scenes set without states: Java's block of
 // snow is Bedrock's `snow`.
@@ -175,6 +177,8 @@ async function javaStage(port) {
             await cmd(`summon item ${x + 0.5} ${y} ${z + 0.5} {Item:{id:"minecraft:diamond",count:1}}`);
             await delay(1200);
         },
+        /** Grows a small oak with its trunk's foot in a cell, as the world grows them: the ground under it must be grass or dirt. */
+        async growOak(x, y, z) { await cmd(`place feature minecraft:oak ${x} ${y} ${z}`); },
         /** Throws if the bot ran a command of its own: a fair player has none. */
         sentNoCommand(bot) {
             assert.ok(commands.has(bot), 'the bot joined through the stage, so its commands were watched');
@@ -278,6 +282,7 @@ async function bedrockStage() {
             await cmd(`fill ${x - 1} ${y} ${z - 1} ${x + 1} ${y + 1} ${z + 1} air replace barrier`);
             await delay(500);
         },
+        async growOak(x, y, z) { await cmd(`place feature minecraft:oak_tree_feature ${x} ${y} ${z}`); },
         sentNoCommand(bot) {
             assert.ok(!sent.get(bot)?.has('command_request'), 'the bot sent the server no command');
         },

@@ -172,7 +172,6 @@ node tests/live/bedrock_storage.js                     # chest sorting
 node tests/live/bedrock_stow.js                        # putting away and fetching
 node tests/live/bedrock_smelting.js                    # smelting
 node tests/live/bedrock_farming.js                     # tending and making a field, storing the harvest
-node tests/live/bedrock_neighbor.js                    # good-neighbor rules
 node tests/live/bedrock_threats.js                     # the threat reflexes
 node tests/live/legs_scenarios.js --edition=bedrock    # one of the scripts that run on either edition
 node tests/live/bedrock_fight_arena.js                 # how well the bot fights, measured (not in the suite)
@@ -236,9 +235,6 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
   shared one, a player's and one nobody has claimed, and reads the chests back with the test's own hands.
   The Bedrock twin of `stow_scenarios.js`. On Bedrock a move between a chest and the bot is an item stack
   request, and part of a stack moved slot to slot goes whole, so a part goes by count.
-- **`bedrock_neighbor.js`** installs good-neighbor rules with fair play and world memory: a player's plank wall
-  that is the only way on stays whole, a plank the bot is told to break is refused with the reason, and
-  collecting logs fells a tree and leaves a log cabin standing. The Bedrock twin of `neighbor_scenarios.js`.
 - **`bedrock_storage.js`** installs chest sorting with fair play and world memory, fills containers from
   the console, has the bot sort them, and reads them back by opening them with the test's own hands: a
   chest of part stacks, a full chest of twenty kinds, and a chest, a double chest, a barrel and a trapped
@@ -269,7 +265,8 @@ node tests/live/bedrock_routing_head_to_head.js        # long trips, four ways, 
 
 - **Scripts for both editions.** The three above, `narrow_view_scenarios.js`, `look_first_scenarios.js`,
   `navigator_scenarios.js`, `legs_scenarios.js`, `travel_scenarios.js`, `explore_scenarios.js`,
-  `turning_scenarios.js`, `danger_scenarios.js` and `hazard_scenarios.js` are one set of scenes each, run on a Java server by
+  `turning_scenarios.js`, `danger_scenarios.js`, `hazard_scenarios.js` and `neighbor_scenarios.js` are one set
+  of scenes each, run on a Java server by
   default and on a Bedrock one with `--edition=bedrock` (or `MC_TEST_EDITION=bedrock`, which `fleet.js` sets).
   The `README.md` table says what each checks. `tests/live/stage.js` gives a script its server, its bot's
   settings and the console lines that differ between the editions (a block with its states, a door, a bed, a
@@ -416,7 +413,7 @@ tests: run the script again.
 | `tests/bedrock_*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
-| `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js`, `tests/live/bedrock_neighbor.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
+| `tests/live/bedrock_perception.js`, `tests/live/bedrock_memory.js`, `tests/live/bedrock_memory_scenarios.js`, `tests/live/bedrock_fair_play.js`, `tests/live/bedrock_storage.js`, `tests/live/bedrock_stow.js`, `tests/live/bedrock_smelting.js`, `tests/live/bedrock_farming.js` | The live tests of Bedrock's own: fair play's senses, world memory, fair play as a whole, chest sorting, putting away and fetching, smelting, farming and good-neighbor rules |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |

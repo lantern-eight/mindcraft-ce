@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for good-neighbor rules: the bot doesn't break what other players built (no model calls, free to run).
-//   node tests/live/neighbor_scenarios.js [--port=55939] [--only=<regex>]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The scenes put a player's build in the bot's way (a plank wall, a dirt wall it watched go up, a log cabin
-// beside a real tree) and check that the bot gets on with its job without breaking any of it. The test peeks
-// at the real blocks to check; the bot never may.
+// beside a tree, planks put across a corridor it walked) and check that the bot gets on with its job without
+// breaking any of it. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { watchCommands } from '../helpers/command_watch.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55939);
 const NAME = 'Neighbor';
@@ -32,10 +30,10 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    const config = { ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline',
+    const config = { ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
     setSettings(config);
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -47,9 +45,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const commandsSent = watchCommands(bot);
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {
@@ -94,15 +91,16 @@ try {
         await cmd('kill @e[type=item]');
         await cmd(`clear ${NAME}`);
         await cmd(`tp ${NAME} 0.5 70 0.5 ${facing} 0`);
-        await cmd(`give ${NAME} iron_pickaxe`);
-        await cmd(`give ${NAME} iron_axe`);
-        await cmd(`give ${NAME} iron_shovel`);
+        await cmd(`give ${NAME} iron_pickaxe 1`);
+        await cmd(`give ${NAME} iron_axe 1`);
+        await cmd(`give ${NAME} iron_shovel 1`);
         await waitFor(() => bot.entity.position.distanceTo(new Vec3(0.5, 70, 0.5)) < 0.6, 10000, () => `the bot is at ${bot.entity.position}`);
         await delay(2000);
     }
-    await cmd('gamerule doDaylightCycle false');
-    await cmd('gamerule doTileDrops true');
-    await cmd('time set noon');
+    await stage.freezeDay();
+    // Down on the flat world's ground under the floor first, so the server has the floor's chunks to build in.
+    await cmd(`tp ${NAME} 0.5 ${GROUND_Y} 0.5 0 0`);
+    await delay(2500);
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
 
     await step('a plank wall across the way is never dug through', async () => {
@@ -144,7 +142,7 @@ try {
         const openChat = agent.openChat;
         agent.openChat = text => said.push(text);
         try { await agent.handleMessage('Steve', '!allowBreak 0 70 2'); } finally { agent.openChat = openChat; }
-        assert.match(said[0] ?? '', /^Okay, Steve: I may break the block at 0, 70, 2/);
+        assert.match(said[0] ?? '', /^Okay, Steve: I may break the block at 0, 70, 2, once each/);
         const result = await act('test:break', () => skills.breakBlockAt(bot, 0, 70, 2));
         assert.equal(rawName(0, 70, 2), 'air', `the granted plank is broken: ${result.text}`);
         const other = await act('test:break', () => skills.breakBlockAt(bot, 1, 70, 2));
@@ -177,18 +175,19 @@ try {
 
     await step('collecting logs fells the tree, and leaves the log cabin beside it standing', async () => {
         await reset({ facing: -90 }); // east
-        // A real oak to the east, grown as the world grows them, on a patch of grass.
+        // An oak to the east, grown as the world grows them, on a patch of grass.
         await cmd('fill 5 69 -2 9 69 2 grass_block');
-        await cmd('place feature minecraft:oak 7 70 0');
+        await stage.growOak(7, 70, 0);
         // A log cabin to the west: log walls, a plank frame round a door.
         await cmd('fill -9 70 -3 -5 73 3 oak_log hollow');
         await cmd('fill -5 70 -1 -5 72 1 oak_planks');
-        await cmd('setblock -5 70 0 oak_door[half=lower,facing=east]');
-        await cmd('setblock -5 71 0 oak_door[half=upper,facing=east]');
+        await cmd(`setblock -5 70 0 ${stage.block('oak_door', { half: 'lower', facing: 'east' })}`);
+        await cmd(`setblock -5 71 0 ${stage.block('oak_door', { half: 'upper', facing: 'east' })}`);
         await delay(2000);
         const treeLogs = count('oak_log', [5, 70, -2], [9, 80, 2]);
         assert.ok(treeLogs >= 4, `the tree grew (${treeLogs} logs)`);
         const cabinLogs = count('oak_log', [-9, 70, -3], [-5, 73, 3]);
+        assert.ok(cabinLogs > 90, `the cabin was built (${cabinLogs} logs)`);
         const result = await act('test:collect', () => skills.collectBlock(bot, 'oak_log', 3), 5);
         assert.equal(count('oak_log', [-9, 70, -3], [-5, 73, 3]), cabinLogs, `the cabin is whole: ${result.text}`);
         const felled = treeLogs - count('oak_log', [5, 70, -2], [9, 80, 2]);
@@ -196,8 +195,46 @@ try {
         return { felled, text: result.text.trim().slice(-300) };
     });
 
+    await step('a way walked before, walled up with planks as the bot watches, is neither dug through nor round', async () => {
+        await reset({ facing: -90 });
+        // A U-shaped corridor in stone, roofed: arm A east along z -2, arm B back west along z 2, joined at
+        // x 10, with dirt between the arms. The far end of arm B is four blocks from the near end of arm A
+        // through the dirt.
+        await cmd('fill -12 70 -5 12 73 5 stone');
+        await cmd('fill -10 70 -2 10 71 -2 air');
+        await cmd('fill -10 70 2 10 71 2 air');
+        await cmd('fill 10 70 -2 10 71 2 air');
+        await cmd('fill -10 70 -1 9 71 1 dirt');
+        await cmd(`tp ${NAME} -9.5 70 -1.5 -90 0`);
+        await delay(1500);
+        const go = ([x, z]) => act('test:go', () => skills.goToPosition(bot, x, 70, z, 0));
+        const walks = [];
+        for (const cell of [[10, -2], [10, 2], [-10, 2], [10, 2], [10, -2], [-10, -2]]) {
+            const walked = await go(cell);
+            const p = bot.entity.position;
+            walks.push(`${cell} -> ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}: ${walked.text?.trim().split('\n').at(-1)}`);
+        }
+        assert.ok(bot.entity.position.distanceTo(new Vec3(-9.5, 70, -1.5)) <= 1.5, `the bot walked the corridor and back: ${walks.join(' | ')}`);
+        // Then to the far end, where it has stood, facing down arm B as a player watching it would. (Put there,
+        // not walked: the scene is about the way back. By way of a spot far off, so that the trail takes it for
+        // the jump it is, not a walk of four blocks through the dirt.)
+        await cmd(`tp ${NAME} 12.5 75 12.5 -90 0`);
+        await delay(1500);
+        await cmd(`tp ${NAME} -9.5 70 2.5 -90 0`);
+        await delay(2500);
+        await cmd('fill 0 70 2 0 71 2 oak_planks');
+        await delay(3000);
+        const dirt = count('dirt', [-10, 70, -1], [9, 71, 1]);
+        const result = await go([-10, -2]);
+        assert.match(result.text, /The way you walked before is blocked near .*: oak_planks someone built\./, result.text.trim().split('\n').join(' / '));
+        assert.match(result.text, /won't dig past or round it/);
+        assert.equal(count('oak_planks', [0, 70, 2], [0, 71, 2]), 2, 'the planks are where they were put');
+        assert.equal(count('dirt', [-10, 70, -1], [9, 71, 1]), dirt, 'and none of the dirt beside them was dug');
+        return { said: result.text.split('\n').filter(line => /blocked|dig/.test(line)) };
+    });
+
     await step('after all of that, the bot sent no command', () => {
-        assert.deepEqual(commandsSent, []);
+        stage.sentNoCommand(bot);
     });
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {
@@ -206,5 +243,6 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
+    process.exit(process.exitCode ?? 0);
 }
