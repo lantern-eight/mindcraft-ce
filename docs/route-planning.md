@@ -86,7 +86,7 @@ assume I can walk there, and look when I get to it."
   once more as it begins, before the bot moves, and planned again with the bot standing where it can see it. A
   walk that then finds no way at all, with steps beside the bot refused for ground it could see from where it
   stands and hasn't looked at, looks at that ground, the nearest first and each once from where it stands, and
-  plans again. A step off a rim refused this way has the bot look over it, and
+  plans again, whether a skill sent the walk or a reflex did. A step off a rim refused this way has the bot look over it, and
   when the foot of the drop stays out of sight past the rim, that stretch of rim is a drop with an unseen foot
   for a minute: no step into it under the rim, down off the rim or along under it, lands on ground the bot
   hasn't seen, near or far, and the route goes down some other way. A way down a few steps ahead onto ground

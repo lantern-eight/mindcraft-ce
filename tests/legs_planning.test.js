@@ -2584,6 +2584,42 @@ test('a walk left with no way but onto ground it could see and hasn\'t looked at
 });
 
 
+test('a walk sent by its goal alone, left with no way but onto such ground, looks at it too and is planned again', async () => {
+    // A reflex that backs away from a mob hands the pathfinder its goal and waits: no goto ends when no way is found.
+    const { bot, legs, lookAround, standAt } = shortOfTheBend();
+    lookAround();
+    const look = bot.look;
+    bot.look = async (...args) => { await look(...args); lookAround(); };
+    const goal = near(12, 1, 0, 0);
+    standAt(6.5, 1, 0.5);
+    bot.entity.yaw = Math.PI;
+    bot.entity.pitch = 0;
+    lookAround();
+    const lookedAt = (x, y, z) => { const block = legs.believed(x, y, z); return !block.unseen && !block.inferred; };
+    assert.ok(!lookedAt(8, 0, 0), 'the floor two cells round the bend has not been looked at');
+    bot.pathfinder.setGoal(goal);
+    try {
+        assert.equal(movesFrom(bot.pathfinder.movements, 7, 1, 0)['8,1,0'], undefined, 'the step onto it is refused');
+        const looks = bot.looks, plans = legs.replans;
+        bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
+        await waitUntil(() => legs.replans > plans, 500);
+        assert.equal(bot.pathfinder.goal, goal, 'the walk goes on');
+        assert.equal(legs.replans, plans + 1, 'it is planned again');
+        assert.equal(bot.looks, looks + 1, 'after a look');
+        assert.ok(lookedAt(8, 0, 0), 'at the floor round the bend');
+        assert.ok(movesFrom(new pf.Movements(bot), 7, 1, 0)['8,1,0'], 'and the step onto it is planned');
+        // With nothing left it could look at, the bot stands as it is.
+        bot.emit('path_update', { status: 'noPath', path: [], cost: 0 });
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(bot.looks, looks + 1, 'no second look');
+        assert.equal(legs.replans, plans + 1, 'and no second plan');
+    } finally {
+        bot.pathfinder.setGoal(null);
+        legs.stop();
+    }
+});
+
+
 test('a walk the pathfinder is sent on directly begins with the same look at the ground ahead', async () => {
     // A skill that walks by the pathfinder's own goto, as picking up an item does, not through travel.
     const { bot, legs, lookAround } = setup(() => {}, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });

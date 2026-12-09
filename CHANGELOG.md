@@ -34,6 +34,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot walking up to a block to dig it looks at the ground in front of it first, as it does before any other
   walk. It set off without that look, and one that had not yet seen the ground round its feet (through a player's
   screen, with world memory off) set a block down to step up on rather than take a step on that ground.
+- A bot backing away from a mob that finds no way on, because the ground beside it is ground it could see and
+  hasn't looked at, looks at that ground and goes on, as it does on any other walk. A walk a reflex sends had no
+  such look: through a player's screen with world memory off, a bot that had stepped up onto a block it set down
+  stood on its edge in front of the zombie it was fleeing.
 - A bot climbing a dark notch or hollow on a mountainside no longer goes in and out of it for the rest of a
   trip. Whether the bot is underground, where ground it hasn't seen is rock, was judged from a few cells
   sampled round its head at each step, so daylight a few blocks back and below was near at one step and gone

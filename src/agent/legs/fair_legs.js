@@ -2588,6 +2588,28 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     if (gotoLooking) pathfinder.goto = gotoLooking;
 
+    // A walk sent by its goal alone (the pathfinder's setGoal, as a reflex that backs away from a mob sends it) has
+    // no goto to end when no way is found: its goal stays set, and the pathfinder waits. It looks at that ground as
+    // a goto does, and is planned again. Asked once the pathfinder's own listeners have run: a goto that found no
+    // way has taken its goal back by then, and looks for itself.
+    let lookingRound = false;
+    const onNoWay = result => {
+        if (result?.status !== 'noPath' || lookingRound) return;
+        setTimeout(async () => {
+            const goal = bot.pathfinder?.goal;
+            if (!goal || lookingRound || legsOf.get(bot) !== legs) return;
+            lookingRound = true;
+            try {
+                if (await lookAtRefused() && bot.pathfinder.goal === goal) replan(clock(), 'lookedRound');
+            } catch (error) {
+                console.warn('[fair legs] Could not look at the ground:', error.message);
+            } finally {
+                lookingRound = false;
+            }
+        }, 0);
+    };
+    bot.on('path_update', onNoWay);
+
     let timer = null;
     if (checkEveryMs > 0) {
         timer = setInterval(() => { try { check(); } catch (error) { console.warn('[fair legs] Could not check the way ahead:', error.message); } }, checkEveryMs);
@@ -2640,7 +2662,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         },
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
-        /** How many plans were asked for, by why: { ranOut, landingGone, stepGone, stepDearer, unlookedStep, deadEnd, dugOpen, breach, plugged }. */
+        /** How many plans were asked for, by why: { ranOut, landingGone, stepGone, stepDearer, unlookedStep, lookedRound, deadEnd, dugOpen, breach, plugged }. */
         get replanWhy() { return { ...replanWhy, last: lastReplan }; },
         /** Takes the bot's fair legs off again: it plans as stock Mindcraft does, and nothing is left listening. */
         stop() {
@@ -2651,6 +2673,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             bot.off('blockUpdate', onBlockChange);
             bot.off('physicsTick', onTick);
             for (const [event, listener] of pathEvents) bot.off(event, listener);
+            bot.off('path_update', onNoWay);
             if (legsOf.get(bot) === legs) legsOf.delete(bot);
         },
     };
