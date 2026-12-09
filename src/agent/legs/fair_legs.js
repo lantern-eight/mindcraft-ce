@@ -1436,7 +1436,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
     // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
     function safeToBreak(movements, library, block) {
-        if (nearBreach(block.position)) return false;
+        if (nearBreach(block.position) && !LAKE_ICE.test(javaName(block))) return false;
         if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
         const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
         for (const rule of lifted) movements[rule] = false;
@@ -2073,6 +2073,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Ice the bot breaks over water turns to water, and a server can report that as air and then water: that is
     // the water the bot is in, not water breaking in. Plugging it, a bot under a pond's ice shut the hole it had
     // just broken to climb out, and ran out of air.
+    const LAKE_ICE = /^(frosted_)?ice$/;   // the ice a lake freezes over with, which is water again once broken
     const BREACH_SPOT_MS = 4000;    // water in a cell dug this recently came in through the bot's own dig
     const BREACH_HOLD_MS = 60000;   // the cell water came in by, and the ground round it at that height, are not dug for this long
     const PLUG_WAIT_MS = 3000;      // how long routes keep beginning with the plug before it is given up
@@ -2097,7 +2098,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // in hand: while its search is still running, the pathfinder drops the route for every block dug.
             if (!bot.pathfinder?.goal || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
             if (recentDigs.size >= 32) recentDigs.delete(recentDigs.keys().next().value);
-            recentDigs.set(key, { at: clock(), ice: /^(frosted_)?ice$/.test(javaName(before)), wet: runningWaterKnownBeside(at) });
+            recentDigs.set(key, { at: clock(), ice: LAKE_ICE.test(javaName(before)), wet: runningWaterKnownBeside(at) });
             return;
         }
         if (!isWater(now)) {
@@ -2178,7 +2179,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // has just plugged a hole into a lake doesn't dig again a block over. A rule, where other water near a dig
     // is a price: underground a search for a far goal seldom ends, and the bot walks the part of a route found
     // so far, which leads to wherever the search has got nearest the goal, whatever it costs. The ground under
-    // that height stays open to digging, so there is a way round.
+    // that height stays open to digging, so there is a way round. A lake's ice is not that ground (safeToBreak
+    // lets it be broken): it is the lid on the water, and for a bot the water has reached, the one block
+    // between it and the air.
     function nearBreach(at) {
         if (!breaches.size) return false; // asked of every block a search thinks of digging
         const t = clock();

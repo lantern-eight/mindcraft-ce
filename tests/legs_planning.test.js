@@ -3298,6 +3298,45 @@ test('from the floor of a frozen pond the route goes up through the ice, not out
         `only the ice is broken on the way out, not the basin: ${dug.join(' ')}`);
 });
 
+test('a bot whose shaft a frozen pond ran into breaks the ice over its head, though it is by the hole', () => {
+    // Rock with a pond one block deep on it, frozen over. The bot has dug a shaft up under the pond, and the last
+    // block it dug was the pond's bed: the water came in by that cell and ran down the shaft. It floats there with
+    // its head in the pond and the ice right over it. The ground round the hole at that height is not dug for a
+    // while; the ice is no ground, and breaking it is the one block between the bot and the air.
+    const { world, bot, lookAround, legs } = setup(w => {
+        w.fill('stone', [-8, 1, -8], [8, 8, 8]);
+        w.fill('water', [-4, 9, -4], [4, 9, 4]);
+        w.fill('stone', [0, 9, 0], [0, 9, 0]);
+        w.fill('ice', [-4, 10, -4], [4, 10, 4]);
+        w.fill('air', [0, 6, 0], [0, 8, 0]);
+    }, { position: [0.5, 8, 0.5] });
+    const kit = [['iron_pickaxe', 1]].map(([name, count]) => ({ type: bot.registry.itemsByName[name].id, name, count }));
+    bot.inventory.items = () => kit;
+    lookAround();
+    bot.pathfinder.setGoal(near(7, 11, 0, 1));
+    const step = { hash: '0,9,0', x: 0.5, y: 9, z: 0.5, cost: 4, toBreak: [{ x: 0, y: 9, z: 0 }], toPlace: [] };
+    bot.emit('path_update', { status: 'success', path: [step, { hash: '0,10,0', x: 0.5, y: 10, z: 0.5, cost: 8, toBreak: [], toPlace: [] }] });
+    const id = name => world.registry.blocksByName[name].id;
+    const change = (from, to, x, y, z) => {
+        world.set(to, x, y, z);
+        bot.emit('blockUpdate', { type: id(from), name: from, position: new Vec3(x, y, z) }, { type: id(to), name: to, position: new Vec3(x, y, z) });
+    };
+    change('stone', 'air', 0, 9, 0);
+    change('air', 'water', 0, 9, 0);
+    assert.equal(legs.replanWhy.breach, 1, 'the water was seen coming in by the cell the bot dug');
+    for (const y of [8, 7, 6]) change('air', 'water', 0, y, 0);
+    bot.entity.onGround = false;
+    lookAround();
+    legs.planning = true;
+    let route;
+    try { route = planRoute(bot, new pf.Movements(bot), near(7, 11, 0, 1), { timeoutMs: 2000 }); } finally { legs.planning = false; }
+    const out = route.path.findIndex(step => step.y > 10);
+    assert.ok(out >= 0 && out <= 3, `up and out over the ice: ${route.status} ${route.cells.join(' ')}`);
+    const dug = route.path.slice(0, out + 1).flatMap(step => step.toBreak.map(b => `${b.x},${b.y},${b.z}`));
+    assert.ok(dug.length > 0 && dug.every(cell => Number(cell.split(',')[1]) === 10), `only ice is broken on the way out: ${dug.join(' ')}`);
+    legs.stop();
+});
+
 test('a swimmer under water is offered no step up onto a block placed beside it; one wading is', () => {
     // A pond under ice. From its floor the pathfinder offers a jump up onto a block placed in the next column,
     // at the price of a stroke upward.

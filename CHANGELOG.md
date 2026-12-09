@@ -43,6 +43,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A bot that digs up into the bed of a frozen pond, and has the pond run down into its shaft, breaks the ice over
+  its head and climbs out. After water breaks in by a block the bot dug, it digs nothing near that block at that
+  height for a minute, so as not to let more of the lake in, and that rule covered the ice too: afloat in its
+  flooded shaft under a pond one block deep, the bot found no way on, and drowned there with the air one block
+  of ice away.
 - Two Java live scripts started on one machine in the same millisecond each get a world folder of their own.
   Both named it by the clock and ran their servers in one folder: one failed on the world's lock, and the
   other found no server on its port. It happened now and then with several fleet rounds running at once.
