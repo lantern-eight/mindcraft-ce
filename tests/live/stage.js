@@ -406,8 +406,9 @@ async function bedrockStage() {
         // A Bedrock console can't take a mob's wits or its speed. It can slow every mob of the kind until none
         // can take a step, which leaves them looking about, with or without `wits`.
         async summonStill(kind, x, y, z) {
-            await cmd(`summon ${kind} ${x} ${y} ${z}`);
-            await cmd(`effect @e[type=${kind}] slowness 30000 255 true`);
+            const mob = BEDROCK_MOBS[kind] ?? kind;
+            await cmd(`summon ${mob} ${x} ${y} ${z}`);
+            await cmd(`effect @e[type=${mob}] slowness 30000 255 true`);
         },
         // A Bedrock console can't name a villager's job or its level, nor take its wits. It has an event that
         // makes a child, one that makes a grown villager with no job, and five that make one with a job, each
@@ -586,6 +587,8 @@ const BEDROCK_GROWN = { sheep: 'spawn_adult', zombie: 'minecraft:as_adult' };
 // creeper whose blast reaches nothing.
 const JAVA_SUMMONED = { zombie: ',IsBaby:0b', creeper: ',ExplosionRadius:0b' };
 const BEDROCK_SUMMONED = { zombie: ' 0 0 minecraft:as_adult' };
+// The mobs Bedrock calls by another name than Java, which is the name the scenes use.
+const BEDROCK_MOBS = { evoker: 'evocation_illager' };
 // The name of the one box a Bedrock server is asked to keep loaded.
 const AREA = 'stage';
 // The render distance a Bedrock bot asks for, in chunks.
