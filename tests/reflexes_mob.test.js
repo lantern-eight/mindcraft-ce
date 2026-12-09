@@ -66,6 +66,9 @@ function makeBot({ stride = 0.3 } = {}) {
             bot.entity.position = bot.entity.position.plus(new Vec3(away.x, 0, away.z).normalize().scaled(stride));
         }
     }, 50);
+    // The walking stands for the game's ticks and keeps nothing running on its own: a test that fails before it
+    // calls stopWalking still lets the file end.
+    timer.unref();
     bot.stopWalking = () => clearInterval(timer);
     return bot;
 }
