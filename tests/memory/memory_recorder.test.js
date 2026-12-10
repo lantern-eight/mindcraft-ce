@@ -150,9 +150,12 @@ function shelfScene(facing, items) {
             bot.blockAt = pos => {
                 pos.floored(); // as the real bot's does: a plain {x, y, z} throws
                 const block = blockAt(pos);
-                // As a real block: its properties read from its state, and the block entity mineflayer keeps.
-                return block?.name === 'oak_shelf'
-                    ? Object.assign(block, { getProperties: () => propsOfState(bot.registry, block.stateId), blockEntity: { Items: items() } }) : block;
+                // As a real block: its properties read from its state, and the block entity mineflayer keeps. A
+                // prismarine block reads its block entity from the world, so the shelf's is put in its place.
+                if (block?.name !== 'oak_shelf') return block;
+                block.getProperties = () => propsOfState(bot.registry, block.stateId);
+                Object.defineProperty(block, 'blockEntity', { value: { Items: items() }, configurable: true });
+                return block;
             };
         },
     });

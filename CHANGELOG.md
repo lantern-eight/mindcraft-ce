@@ -9,6 +9,34 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- Code that starts an agent can give the map its chunks from a source of its own: set `feedSource` on the agent
+  before it starts (Mindcraft-CE). With fair play off on Java Edition, the map's feed takes it.
+
+### Changed
+
+- A chat reply the bot sends that starts with `/` goes as chat, with the slash swapped for one that looks the
+  same, instead of running as a command (Mindcraft-CE).
+- What the modes say in chat: a line said in the last 30 s isn't said again, even with other lines between
+  (Mindcraft-CE).
+- `placeBlock` builds off one of the sides it was asked for, even one that acts when clicked (with a sneak),
+  before it turns to any other side (Mindcraft-CE).
+
+### Fixed
+
+- A block search whose condition asks where the block is (`b => b.position.y > 60`) finds the blocks in view and
+  in memory that pass it. Every block of a kind the condition turned down without a place was skipped.
+- `giveToPlayer` throws only once the bot stands where the stack reaches the player, and says so when it can't
+  get there or the player moves off while it aims (Mindcraft-CE).
+- `goToBed` says when it couldn't reach the bed, and leaves a bed that someone got into while it walked over.
+  The feet of taken beds no longer crowd a free bed out of the search (Mindcraft-CE).
+- Asking whether the bot can walk to a mob never plans a way that bridges or towers with the blocks it carries
+  (Mindcraft-CE).
+- A `minecraft_version` set in the settings is kept when the server, behind a proxy, reports another version
+  (Mindcraft-CE).
+- Commands and tool calls take block and item names written with the `minecraft:` namespace (Mindcraft-CE).
+
 ## [1.45.0-bedrock.1.47.0] - 2026-12-10
 
 Mindcraft-CE's `develop` again, which has taken in most of the fixes this fork offered it. The map's recall

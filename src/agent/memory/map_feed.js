@@ -27,8 +27,8 @@ const AIR = 'minecraft:air';
 const RESEND_AFTER_MS = 5000; // the stock feed's wait before it sends a chunk again
 
 /**
- * The map's feed for an agent: Mindcraft-CE's on Java Edition with fair play off, and one fed from world memory
- * otherwise. Chosen when the bot is made, before anything loads, so that the stock feed never sends a chunk under
+ * The map's feed for an agent: Mindcraft-CE's on Java Edition with fair play off (from the agent's `feedSource`
+ * when one is set), and one fed from world memory otherwise. Chosen when the bot is made, before anything loads, so that the stock feed never sends a chunk under
  * fair play.
  * @param {object} agent
  * @param {object} [options] - passed to the feed (tests)
@@ -36,7 +36,7 @@ const RESEND_AFTER_MS = 5000; // the stock feed's wait before it sends a chunk a
 export function feedFor(agent, options = {}) {
     const config = { ...settings, ...(agent?.prompter?.profile ?? {}) };
     const stock = (config.fair_play ?? 'off') === 'off' && config.minecraft_edition !== 'bedrock';
-    return stock ? new Feed(agent, options) : new MemoryFeed(agent, options);
+    return stock ? new Feed(agent, { source: agent?.feedSource ?? null, ...options }) : new MemoryFeed(agent, options);
 }
 
 /** A chunk name in the map's spelling: Java Edition's, with its namespace. */

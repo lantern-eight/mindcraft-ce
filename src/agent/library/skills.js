@@ -500,7 +500,7 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null) {
     assertActionOwner(bot);
     const movements = new pf.Movements(bot);
     movements.dontCreateFlow = true;
-    const result = await collectBlocks(bot, blockType, num, {
+    const result = await collectBlocks(bot, mc.normalizeMinecraftName(blockType), num, {
         find: predicate => world.getNearestBlocksWhere(bot, block => predicate(block) &&
             (!block.position || movements.safeToBreak(block) || block.name === 'obsidian'), 64, 128)
             .filter(block => predicate(block) && (movements.safeToBreak(block) || block.name === 'obsidian')),
@@ -736,6 +736,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
      * await skills.placeBlock(bot, "oak_log", p.x + 2, p.y, p.x);
      * await skills.placeBlock(bot, "torch", p.x + 1, p.y, p.x, 'side');
      **/
+    blockType = mc.normalizeMinecraftName(blockType);
     const target_dest = new Vec3(Math.floor(x), Math.floor(y), Math.floor(z));
 
     if (blockType === 'air') {
@@ -859,6 +860,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         dirs.push(dir_map['bottom']);
         log(bot, `Unknown placeOn value "${placeOn}". Defaulting to bottom.`);
     }
+    const preferredDirs = new Set(dirs);
     dirs.push(...Object.values(dir_map).filter(d => !dirs.includes(d)));
     // A torch stands on a floor or hangs on a wall, never under a ceiling.
     if (mc.javaNameOf(item_name).endsWith('torch')) dirs = dirs.filter(d => d.y !== 1);
@@ -867,7 +869,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     const isEmpty = block => empty_blocks.includes(mc.javaNameOf(block.name));
     // A side of a block that does something when clicked comes after the rest (look_first.js).
     const actsWhenClicked = block => mc.actsWhenClicked(mc.javaNameOf(block.name));
-    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty, actsWhenClicked) ?? {});
+    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty, actsWhenClicked, preferredDirs) ?? {});
     if (!buildOffBlock) {
         log(bot, `Cannot place ${blockType} at ${targetBlock.position}: nothing to place on.`);
         return false;
@@ -900,7 +902,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, 4));
     }
     // From where the bot now stands another side may be the one in view.
-    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty, actsWhenClicked) ?? { buildOffBlock, faceVec });
+    ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
 
     // will throw error if an entity is in the way, and sometimes even if the block was placed
     try {
@@ -1214,13 +1216,18 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
      **/
     const timeoutMs = options.collectTimeoutMs ?? GIVE_COLLECT_TIMEOUT_MS;
     const pollMs = options.pollMs ?? GIVE_POLL_MS;
-    if (bot.username === username) {
+    // Fork hook (docs/core-hooks.md, 50): names in any case, as a player is found by them.
+    if (String(bot.username).toLowerCase() === String(username).toLowerCase()) {
         log(bot, `You cannot give items to yourself.`);
         return false;
     }
     let player = world.getPlayerEntity(bot, username);
     if (!player) {
         log(bot, `Could not find ${username}.`);
+        return false;
+    }
+    if (player.id === bot.entity.id || player.username === bot.username) {
+        log(bot, `You cannot give items to yourself.`);
         return false;
     }
     const available = inventoryCount(bot, itemType);
@@ -1237,23 +1244,35 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     // the bot is at their feet, and a 1-block throw carries the stack right over the pillar.
     // Recheck once after moving: a 3D GoalFollow can stop short of the horizontal toss distance
     // when the player is above the bot.
+    const planFor = target => {
+        const { x, y, z } = bot.entity.position;
+        const horizontal = Math.hypot(x - target.position.x, z - target.position.z);
+        return giveStandingPlan(horizontal, { elevated: target.position.y > y + 1.2 });
+    };
     for (let attempt = 0; attempt < 2; attempt++) {
-        const current = world.getPlayerEntity(bot, username) ?? player;
-        const horizontal = Math.hypot(bot.entity.position.x - current.position.x,
-            bot.entity.position.z - current.position.z);
-        const elevated = current.position.y > bot.entity.position.y + 1.2;
-        const plan = giveStandingPlan(horizontal, { elevated });
+        const current = world.getPlayerEntity(bot, username);
+        if (!current) break;
+        const plan = planFor(current);
         if (plan.action === 'toss') break;
-        if (elevated) await backOffHorizontally(bot, current, plan.distance);
+        if (current.position.y > bot.entity.position.y + 1.2) await backOffHorizontally(bot, current, plan.distance);
         else if (plan.action === 'approach') await goToPlayer(bot, username, plan.distance);
         else await moveAwayFromEntity(bot, current, plan.distance);
     }
-    player = world.getPlayerEntity(bot, username) ?? player;
+    player = world.getPlayerEntity(bot, username);
+    if (!player || planFor(player).action !== 'toss') {
+        log(bot, `Could not get into tossing range of ${username}.`);
+        return false;
+    }
 
     // Aim at the player's eyes rather than their feet, so the arc still reaches them when they
     // stand on a block or a pillar.
     const eyeHeight = player.eyeHeight ?? Math.min(player.height ?? 1.62, 1.62);
     await bot.lookAt(player.position.offset(0, eyeHeight, 0));
+    assertActionOwner(bot);
+    if (world.getPlayerEntity(bot, username) !== player || planFor(player).action !== 'toss') {
+        log(bot, `${username} moved out of tossing range.`);
+        return false;
+    }
 
     // Watch for our own stacks landing, and for the target player picking them up. Both listeners
     // go on before the toss: the drop can land and be collected before discard() has even returned.
@@ -1290,7 +1309,7 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
     };
     let received = 0;
     const onCollect = (collector, collected) => {
-        if (collector?.username !== username) return; // the bot picking up its own stack is not a gift
+        if (collector?.username !== player.username) return; // count only the resolved recipient
         const id = collected?.id;
         if (id == null) return;
         let count = dropped.get(id);
@@ -1695,17 +1714,15 @@ export async function followPlayer(bot, username, distance=4) {
      * @example
      * await skills.followPlayer(bot, "player");
      **/
-    // The player's entity is known only while they are in view. A player who is online but out of view may
-    // be on their way, so the bot waits a while for them; one who isn't online can't be followed at all.
-    // Online is judged by the name in any case, as the player is found.
-    const online = Object.keys(bot.players ?? {}).some(name => name.toLowerCase() === String(username).toLowerCase());
+    // Give an online player time to come into the bot's view.
     let player = world.getPlayerEntity(bot, username);
-    for (let waited = 0; !player && online && waited < FOLLOW_WAIT_MS && !bot.interrupt_code; waited += 500) {
+    for (let waited = 0; !player && world.getPlayerEntry(bot, username) && waited < FOLLOW_WAIT_MS && !bot.interrupt_code; waited += 500) {
         await new Promise(resolve => setTimeout(resolve, 500));
         player = world.getPlayerEntity(bot, username);
     }
+    assertActionOwner(bot);
     if (!player) {
-        if (online)
+        if (world.getPlayerEntry(bot, username))
             log(bot, `${username} is too far away to see. Ask them to come closer, or go to their coordinates.`);
         else
             log(bot, `${username} is not online.`);
@@ -1948,8 +1965,7 @@ export async function goToBed(bot) {
      * await skills.goToBed(bot);
      **/
     // The game marks a bed taken on its head half only, so the foot of a taken bed looks free. The search
-    // finds the bed halves not marked taken, and the bot sleeps in the nearest head among them: a foot
-    // found without its head belongs to a bed someone is in.
+    // takes only head halves not marked taken, so the feet of taken beds can't fill its count.
     const bedHalfNotTaken = block => {
         // not includes('bed'), which also matches bedrock. Bedrock Edition has one block for every color of
         // bed, named just "bed" (docs/core-hooks.md).
@@ -1962,14 +1978,22 @@ export async function goToBed(bot) {
         const state = block.getProperties?.() ?? {};
         return state.part === 'foot' || ('head_piece_bit' in state && !state.head_piece_bit);
     };
-    const beds = world.getNearestBlocksWhere(bot, bedHalfNotTaken, 32, 32).filter(block => !isFoot(block));
+    const beds = world.getNearestBlocksWhere(bot, block => bedHalfNotTaken(block) && !isFoot(block), 32, 32);
     if (beds.length === 0) {
         log(bot, `Could not find a bed to sleep in.`);
         return false;
     }
     let loc = beds[0].position;
-    await goToPosition(bot, loc.x, loc.y, loc.z);
+    if (!await goToPosition(bot, loc.x, loc.y, loc.z)) {
+        log(bot, `Could not reach the bed.`);
+        return false;
+    }
+    assertActionOwner(bot);
     const bed = bot.blockAt(loc);
+    if (!bed || !bedHalfNotTaken(bed)) {
+        log(bot, `The bed is no longer available.`);
+        return false;
+    }
     await bot.sleep(bed);
     log(bot, `You are in bed.`);
     bot.modes.pause('unstuck');

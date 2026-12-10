@@ -83,11 +83,15 @@ export async function createAgent(settings) {
         // "already exists" check sees the agent while a slow lookup is still scanning.
         if (isBedrock(settings)) Object.assign(settings, bedrockServer(settings));
         registerAgent(settings, viewer_port, process_token);
+        const requested_version = settings.minecraft_version;
         if (!isBedrock(settings)) try {
-            const server = await getServer(settings.host, settings.port, settings.minecraft_version);
+            const server = await getServer(settings.host, settings.port, requested_version);
             settings.host = server.host;
             settings.port = server.port;
-            settings.minecraft_version = server.version;
+            // Keep an explicitly configured client version: behind a protocol-translating
+            // proxy the detected version is the backend server version, which the client
+            // cannot speak directly.
+            settings.minecraft_version = requested_version === 'auto' ? server.version : requested_version;
         } catch (error) {
             console.warn(`Error getting server:`, error);
             if (settings.minecraft_version === "auto") {

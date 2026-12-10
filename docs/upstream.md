@@ -22,25 +22,10 @@ holds the fix and nothing else.
 
 | Pull request | Fix |
 |---|---|
-| [#163](https://github.com/mindcraft-ce/mindcraft-ce/pull/163) | A walk stops for a block the held tool can't harvest only when it would also take more than two seconds to break, so snow without a shovel no longer ends a walk |
-| [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
-| [#175](https://github.com/mindcraft-ce/mindcraft-ce/pull/175) | Asking whether the bot can walk to a mob or an item reads the whole path search, not only its first 40 ms, so a monster seen near by is fled or fought |
-| [#177](https://github.com/mindcraft-ce/mindcraft-ce/pull/177) | A drop lying on a block lower than a full one (farmland, a slab, a path) is picked up from beside it, and a pick-up walk ends in water only for a drop that is in water, so a drop beside a field's water is no longer fetched by wading in. And a drop on top of something two blocks high is picked up from its foot |
-| [#189](https://github.com/mindcraft-ce/mindcraft-ce/pull/189) | A chat reply long enough to be sent in pieces no longer runs a slash command where a piece would start with `/`, after any spaces: `openChat` swaps that slash for one that looks the same and runs nothing |
 | [#191](https://github.com/mindcraft-ce/mindcraft-ce/pull/191) | A bot kicked or disconnected while playing exits through `cleanKill`, which saves its history, instead of exiting at once from the handlers bound before login |
-| [#192](https://github.com/mindcraft-ce/mindcraft-ce/pull/192) | What the modes say reaches chat at most once every 2 s, and the same line at most once every 30 s, so a reflex firing every update no longer gets the bot kicked for spam (from hashtagakiaki's fork) |
 | [#195](https://github.com/mindcraft-ce/mindcraft-ce/pull/195) | An Ollama thinking model whose answer is empty is asked again once, and then its reasoning stands in (from Kizuno18's fork) |
-| [#197](https://github.com/mindcraft-ce/mindcraft-ce/pull/197) | A reply to a player is kept when a newer prompt starts (from Kizuno18's fork) |
 | [#198](https://github.com/mindcraft-ce/mindcraft-ce/pull/198) | The MindServer kills and restarts an agent whose socket dropped and whose process is still running a minute later (from Kizuno18's fork) |
-| [#199](https://github.com/mindcraft-ce/mindcraft-ce/pull/199) | Block and item names with the `minecraft:` namespace are found, and a block search refuses names the game doesn't know only when none is known (idea from hashtagakiaki's fork) |
 | [#203](https://github.com/mindcraft-ce/mindcraft-ce/pull/203) | `goToBed` gets out of bed when it is stopped (from fdsf53451001's fork) |
-| [#206](https://github.com/mindcraft-ce/mindcraft-ce/pull/206) | `goToBed` passes over a bed someone is in (from russellpwirtz's fork) |
-| [#207](https://github.com/mindcraft-ce/mindcraft-ce/pull/207) | `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` return whether the walk got there (from marlucool's fork) |
-| [#208](https://github.com/mindcraft-ce/mindcraft-ce/pull/208) | `followPlayer` waits for a player out of view and says why it can't follow, and a failed follow isn't resumed (from fdsf53451001's fork) |
-| [#209](https://github.com/mindcraft-ce/mindcraft-ce/pull/209) | A player is found by name in any case (from Kizuno18's fork) |
-| [#210](https://github.com/mindcraft-ce/mindcraft-ce/pull/210) | `placeBlock` builds off a block that doesn't act when clicked, and sneaks when it has to build off one that does (from aeromechanic000's and Kizuno18's forks) |
-| [#211](https://github.com/mindcraft-ce/mindcraft-ce/pull/211) | `giveToPlayer` tosses from 2.6 to 3.6 blocks off, stepping back when the walk up ends nearer, so the stack lands within reach of a player who stays still (follows #162) |
-| [#212](https://github.com/mindcraft-ce/mindcraft-ce/pull/212) | Collecting digs a block in front of the bot that mineflayer's raycast dig calls "not in view" over a rounding error, at the side a ray from the eyes comes in by |
 
 ### Merged, With a Difference Kept
 

@@ -42,6 +42,9 @@ export function skinCommand(profile) {
 
 export class Agent {
     legacyStopGeneration = 0;
+    // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
+    // Set before start(); null keeps the default, the columns the server has sent the bot.
+    feedSource = null;
 
     async start(load_mem=false, init_message=null, count_id=0) {
         this.last_sender = null;
