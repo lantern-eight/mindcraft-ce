@@ -228,10 +228,10 @@ for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
 if (option('routes', null)) jobs.push(...allRouteJobs(option('routes').split(',').filter(Boolean), ROUTES, Number(option('route-runs', 2))));
 if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --routes=, --scene= or --suite=');
 // Scenes first, then routes, the longest of each first (fleet_plan.js says why). A scene's length is the middle
-// of its runs in the rounds kept in server_data/ (its typical length before it has any); a route's is its time
-// limit, how long its runs can take.
+// of its runs in the rounds kept in server_data/ (its typical length before it has any, as in a new checkout); a
+// route's is its time limit, how long its runs can take.
 const roundFiles = [
-    ...readdirSync('server_data', { withFileTypes: true }).filter(entry => entry.isFile() && entry.name.endsWith('.json')).map(entry => path.join('server_data', entry.name)),
+    ...(existsSync('server_data') ? readdirSync('server_data', { withFileTypes: true }) : []).filter(entry => entry.isFile() && entry.name.endsWith('.json')).map(entry => path.join('server_data', entry.name)),
     ...(existsSync(ROUNDS) ? readdirSync(ROUNDS).map(round => path.join(ROUNDS, round, `${round}.json`)).filter(file => existsSync(file)) : []),
 ];
 const history = sceneHistory(roundFiles.map(file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; } }));

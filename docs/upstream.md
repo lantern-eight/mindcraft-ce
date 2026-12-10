@@ -5,11 +5,11 @@ already on `main` (or, for a library, in the copy `package.json` pins), so this 
 one is merged upstream, the next update brings a change this fork already has, and goes in cleanly. Each pull
 request says why the fix is needed and how it was tested.
 
-How a fix is made and offered is in [CLAUDE.md](../CLAUDE.md), "Fixes to Inherited Code". Libraries pinned to
+How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code". Libraries pinned to
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.44.0-bedrock.1.46.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.44.1-bedrock.1.46.1`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -26,7 +26,6 @@ holds the fix and nothing else.
 | [#169](https://github.com/mindcraft-ce/mindcraft-ce/pull/169) | Route planning leaves out the blocks a walk would stop digging, and goes round them (builds on #163) |
 | [#175](https://github.com/mindcraft-ce/mindcraft-ce/pull/175) | Asking whether the bot can walk to a mob or an item reads the whole path search, not only its first 40 ms, so a monster seen near by is fled or fought |
 | [#177](https://github.com/mindcraft-ce/mindcraft-ce/pull/177) | A drop lying on a block lower than a full one (farmland, a slab, a path) is picked up from beside it, and a pick-up walk ends in water only for a drop that is in water, so a drop beside a field's water is no longer fetched by wading in. And a drop on top of something two blocks high is picked up from its foot |
-| [#180](https://github.com/mindcraft-ce/mindcraft-ce/pull/180) | An Andy key set in the environment is used when `keys.json` still holds the `"optional"` placeholder copied from `keys.example.json`, so the bot isn't held to the anonymous limits |
 | [#189](https://github.com/mindcraft-ce/mindcraft-ce/pull/189) | A chat reply long enough to be sent in pieces no longer runs a slash command where a piece would start with `/`, after any spaces: `openChat` swaps that slash for one that looks the same and runs nothing |
 | [#191](https://github.com/mindcraft-ce/mindcraft-ce/pull/191) | A bot kicked or disconnected while playing exits through `cleanKill`, which saves its history, instead of exiting at once from the handlers bound before login |
 | [#192](https://github.com/mindcraft-ce/mindcraft-ce/pull/192) | What the modes say reaches chat at most once every 2 s, and the same line at most once every 30 s, so a reflex firing every update no longer gets the bot kicked for spam (from hashtagakiaki's fork) |

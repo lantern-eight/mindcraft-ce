@@ -61,9 +61,9 @@ The hooks in `src/agent/library/skills.js` and `src/agent/agent.js` are listed i
 
 ## Tests
 
-- `tests/trips_commands.test.js`: each way's movements, the way held for the trip and let go after, the walk to
+- `tests/trips/trips_commands.test.js`: each way's movements, the way held for the trip and let go after, the walk to
   a column and what it says, and the commands as the model calls them.
-- `tests/recovery_ladder.test.js`: a trip told not to dig is not dug out by hand.
+- `tests/recovery/recovery_ladder.test.js`: a trip told not to dig is not dug out by hand.
 - Live, on both editions: `tests/live/travel_scenarios.js`, a trip on foot only shut in by stone with a pickaxe
   in the bag (it digs nothing and says it was told not to dig), and a trip to a column on top of a hill (it ends
   on the top, placing nothing).

@@ -53,7 +53,7 @@ from mineflayer's items, which read them the same way on both editions.
 
 ## Tests
 
-- `tests/toolcare_choose.test.js`: worn tools, plain before enchanted, and the pathfinder answered in its place,
+- `tests/toolcare/toolcare_choose.test.js`: worn tools, plain before enchanted, and the pathfinder answered in its place,
   with real items and blocks from the game's data.
 - Live, on both editions: `tests/live/travel_scenarios.js`, the shut-in scene with tools in the bag (the plain
   pickaxe digs and the enchanted one is kept; a worn pickaxe is left be and the bot digs out by hand).
