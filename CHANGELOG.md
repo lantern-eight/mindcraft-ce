@@ -25,6 +25,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- `tillAndSow` sows only once the ground has turned to farmland, and says it planted only once the crop shows. On a
+  busy server the seed went onto the grass before the hoe's work showed, nothing grew, and it still said it planted.
 - With threat reflexes on, the bot no longer looks an enderman in the eye just after it appears or teleports: its
   looks are kept off where each enderman stands at that moment.
 - Tending a field no longer stops part way, saying the crops gave nothing, when the drops were only slow to be picked
