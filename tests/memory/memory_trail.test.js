@@ -56,7 +56,7 @@ function walker(trail, now, start) {
 
 const linksOf = (trail, id) => trail.get(id).links.map(link => link.to).sort((a, b) => a - b);
 
-test('T1: walking a line drops a crumb every 4 blocks and links each to the next, both ways', () => {
+test('walking a line drops a crumb every 4 blocks and links each to the next, both ways', () => {
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0.5, y: 64, z: 0.5 });
@@ -95,7 +95,7 @@ test('standing still does not make a link look slow', () => {
     assert.equal(trail.get(1).links[0].seconds < 2, true);
 });
 
-test('T2: crossing an earlier path joins it, and the crossing crumb has four links', () => {
+test('crossing an earlier path joins it, and the crossing crumb has four links', () => {
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0, y: 64, z: 0 });
@@ -113,7 +113,7 @@ test('T2: crossing an earlier path joins it, and the crossing crumb has four lin
     assert.equal(route.ids.includes(crossing.id), true);
 });
 
-test('T2b: a path crossing midway between two old crumbs still joins', () => {
+test('a path crossing midway between two old crumbs still joins', () => {
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0, y: 64, z: 0 });
@@ -125,7 +125,7 @@ test('T2b: a path crossing midway between two old crumbs still joins', () => {
     assert.ok(trail.route(1, bot.at), 'and from the old walk onto the new one');
 });
 
-test('T3: two corridors two blocks apart with a wall between them do not merge', () => {
+test('two corridors two blocks apart with a wall between them do not merge', () => {
     const walkBoth = canWalkStraight => {
         const now = clock();
         const trail = createTrail({ scope: SCOPE, now, canWalkStraight });
@@ -149,7 +149,7 @@ test('T3: two corridors two blocks apart with a wall between them do not merge',
     assert.equal(open.trail.size, 5);
 });
 
-test('T4: a three-block drop is a ledge: up it is dear, and a slope walked later is the better way up', () => {
+test('a three-block drop is a ledge: up it is dear, and a slope walked later is the better way up', () => {
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0, y: 70, z: 0 });
@@ -234,7 +234,7 @@ test('a one-block step down is two-way: a player can jump back up it', () => {
     assert.ok(trail.route(bot.at, 1));
 });
 
-test('T5: a teleport starts a new stretch with no link across', () => {
+test('a teleport starts a new stretch with no link across', () => {
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0, y: 64, z: 0 });
@@ -248,7 +248,7 @@ test('T5: a teleport starts a new stretch with no link across', () => {
     assert.equal(trail.get(after).links.every(l => trail.get(l.to).x > 400), true);
 });
 
-test('T6: the way to something seen from a side tunnel goes down that tunnel', () => {
+test('the way to something seen from a side tunnel goes down that tunnel', () => {
     const now = clock();
     // Rock everywhere except the tunnels, so nothing merges through it.
     const inMain = p => Math.abs(p.z) < 1;
@@ -275,7 +275,7 @@ test('T6: the way to something seen from a side tunnel goes down that tunnel', (
     assert.equal(route.seconds > trail.route(1, nearest.id).seconds, true);
 });
 
-test('T7: a blocked link is avoided, tried again after a day, and cleared by walking it', () => {
+test('a blocked link is avoided, tried again after a day, and cleared by walking it', () => {
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0, y: 64, z: 0 });
@@ -301,7 +301,7 @@ test('T7: a blocked link is avoided, tried again after a day, and cleared by wal
     assert.deepEqual(trail.route(1, 3).ids, [1, 2, 3]);
 });
 
-test('T8: the trail is saved and loaded, and another world starts empty', () => {
+test('the trail is saved and loaded, and another world starts empty', () => {
     const base = mkdtempSync(path.join(tmpdir(), 'trail-'));
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });

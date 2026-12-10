@@ -9,6 +9,60 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.46.0-bedrock.1.48.0] - 2026-12-10
+
+Mindcraft-CE's `develop` again, now with its Perception service (the fork's perception, offered to it), and the
+map's chunks fed from a source an agent can name. Fixes for a chest that gives no answer to the first click, drops
+left on a field, an enderman's gaze, sowing before the ground is farmland, a follow that lost its player, and a
+block search cut short on a busy machine. Built on Mindcraft-CE commit `dcb40660`.
+
+### Added
+
+- Code that starts an agent can give the map its chunks from a source of its own: set `feedSource` on the agent
+  before it starts (Mindcraft-CE). With fair play off on Java Edition, the map's feed takes it.
+
+### Changed
+
+- A chat reply the bot sends that starts with `/` goes as chat, with the slash swapped for one that looks the
+  same, instead of running as a command (Mindcraft-CE).
+- What the modes say in chat: a line said in the last 30 s isn't said again, even with other lines between
+  (Mindcraft-CE).
+- `placeBlock` builds off one of the sides it was asked for, even one that acts when clicked (with a sneak),
+  before it turns to any other side (Mindcraft-CE).
+
+### Fixed
+
+- A block search on a busy machine always looks over the few blocks round the bot in full before its time limit can
+  cut it short. On Bedrock Edition one came back empty with the block it was after in plain view, three blocks off.
+- `tillAndSow` sows only once the ground has turned to farmland, and says it planted only once the crop shows. On a
+  busy server the seed went onto the grass before the hoe's work showed, nothing grew, and it still said it planted.
+- With threat reflexes on, the bot no longer looks an enderman in the eye just after it appears or teleports: its
+  looks are kept off where each enderman stands at that moment.
+- Tending a field no longer stops part way, saying the crops gave nothing, when the drops were only slow to be picked
+  up: the bot fetches what lies on the cells it just cut first.
+- Chest sorting clicks a chest once more when a busy server doesn't answer the first click, instead of leaving the
+  chest out of the sort.
+- Under fair play, the note that a search finds only what the bot has seen, and to explore, is no longer added where
+  nothing was searched for: an item missing from a chest the bot opened, no free space for a table or furnace.
+- Under fair play, `followPlayer` begun while the player was out of view follows the player once they are back in view,
+  not the spot where they were last seen.
+- A mob's sound named for what it does, like a zombie breaking a door or a villager at work, is heard as that mob's,
+  and counted as seen when the mob is in view. It was heard as a made-up mob (`zombie_break`, `villager_work`).
+- Using a bucket or another tool on a block seen through a doorway or a gap: on Bedrock Edition the bot could stop
+  off the middle of the spot it chose, where the edge of the gap hid the block, and say a block was in the way. It now
+  stands where the block is in view from anywhere it may stop.
+- A block search whose condition asks where the block is (`b => b.position.y > 60`) finds the blocks in view and
+  in memory that pass it. Every block of a kind the condition turned down without a place was skipped.
+- `giveToPlayer` throws only once the bot stands where the stack reaches the player, and says so when it can't
+  get there or the player moves off while it aims (Mindcraft-CE).
+- `goToBed` says when it couldn't reach the bed, and leaves a bed that someone got into while it walked over.
+  The feet of taken beds no longer crowd a free bed out of the search (Mindcraft-CE).
+- Asking whether the bot can walk to a mob never plans a way that bridges or towers with the blocks it carries
+  (Mindcraft-CE).
+- A `minecraft_version` set in the settings is kept when the server, behind a proxy, reports another version
+  (Mindcraft-CE).
+- Commands and tool calls take block and item names written with the `minecraft:` namespace (Mindcraft-CE).
+
 ## [1.45.0-bedrock.1.47.0] - 2026-12-10
 
 Mindcraft-CE's `develop` again, which has taken in most of the fixes this fork offered it. The map's recall
@@ -2898,7 +2952,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...HEAD
+[1.46.0-bedrock.1.48.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...v1.46.0-bedrock.1.48.0
 [1.45.0-bedrock.1.47.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...v1.45.0-bedrock.1.47.0
 [1.44.1-bedrock.1.46.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...v1.44.1-bedrock.1.46.1
 [1.44.0-bedrock.1.46.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...v1.44.0-bedrock.1.46.0

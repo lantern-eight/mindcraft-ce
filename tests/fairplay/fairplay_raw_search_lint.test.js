@@ -76,19 +76,14 @@ const ALLOWED = [
         why: 'The sight test itself: a ray from the eyes reads the blocks it passes, the same check fair play sees with.',
     },
     {
-        file: 'src/agent/topography/feed.js',
-        line: 'const columns = dimension ? this.bot?.world?.getColumns?.() ?? [] : [];',
-        why: "Mindcraft-CE's map feed. It runs only with fair play off: under fair play the map is fed from world memory (memory/map_feed.js).",
+        file: 'src/agent/topography/loaded_columns.js',
+        line: 'const columns = bot?.world?.getColumns?.();',
+        why: "Mindcraft-CE's map feed's default source, the columns the server sent. It runs only with fair play off: under fair play the map is fed from world memory (memory/map_feed.js).",
     },
     {
-        file: 'src/agent/topography/feed.js',
-        line: 'const column = this.bot?.world?.getColumn?.(cx, cz);',
-        why: "The same feed's chunk read, with fair play off only.",
-    },
-    {
-        file: 'src/agent/topography/seen.js',
-        line: 'const columns = await Promise.resolve(bot.world?.getColumns?.());',
-        why: "The map's seen list asks which columns are loaded. Under fair play it is given the columns sent from memory instead (memory/map_feed.js).",
+        file: 'src/agent/topography/loaded_columns.js',
+        line: 'const column = bot?.world?.getColumn?.(cx, cz);',
+        why: "The same source's chunk read, with fair play off only.",
     },
     {
         file: 'src/agent/legs/fair_legs.js',
@@ -115,7 +110,7 @@ function* sourceFiles(dir) {
     }
 }
 
-test('P3: nothing outside the fair-play boundary searches the raw world', () => {
+test('nothing outside the fair-play boundary searches the raw world', () => {
     const found = [];
     const used = new Set();
     for (const file of sourceFiles(ROOT)) {

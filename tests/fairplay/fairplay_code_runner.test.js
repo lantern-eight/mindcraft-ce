@@ -89,7 +89,7 @@ function setup({ guard, cheatOn = false } = {}) {
     return { bot, runner, run, skillCalls, perceived, addBlock, zombie, hidden };
 }
 
-test('C1: a slash command from generated code is refused and never reaches the real bot', async () => {
+test('a slash command from generated code is refused and never reaches the real bot', async () => {
     const { bot, run } = setup();
     await assert.rejects(run(`bot.chat('/give @s diamond 64');`), /Slash commands are off/);
     await assert.rejects(run(`bot.chat('done\\n/op Fairy');`), /would have run \/op/);
@@ -100,27 +100,27 @@ test('C1: a slash command from generated code is refused and never reaches the r
         [['chat', 'hello'], ['whisper', 'Alex', 'hi'], ['chat', 'a'.repeat(256) + '∕give @s tnt']]);
 });
 
-test('C2: the raw protocol client, world, creative inventory and modes are not on the facade', async () => {
+test('the raw protocol client, world, creative inventory and modes are not on the facade', async () => {
     const { run } = setup();
     const kinds = await run(`return [typeof bot._client, typeof bot.world, typeof bot.creative, typeof bot.modes,
         typeof bot.physics, typeof bot.on, typeof bot.findBlocks];`);
     assert.deepEqual(kinds, ['undefined', 'undefined', 'undefined', 'undefined', 'undefined', 'undefined', 'function']);
 });
 
-test('C3: writing the bot position does nothing to the real bot (snapshots are frozen)', async () => {
+test('writing the bot position does nothing to the real bot (snapshots are frozen)', async () => {
     const { bot, run } = setup();
     await assert.rejects(run(`bot.entity.position.x = 100;`), TypeError);
     await assert.rejects(run(`bot.entity.position = new Vec3(100, 64, 0);`), TypeError);
     assert.equal(bot.entity.position.x, 0.5);
 });
 
-test('C3b: generated code cannot rewrite vector math that the guards rely on', async () => {
+test('generated code cannot rewrite vector math that the guards rely on', async () => {
     const { run } = setup();
     await assert.rejects(run(`Object.getPrototypeOf(bot.entity.position).distanceTo = () => 0;`), TypeError);
     assert.notEqual(new Vec3(0, 0, 0).distanceTo(new Vec3(3, 4, 0)), 0);
 });
 
-test('C4: searches answer only from perception; raw searches are never called', async () => {
+test('searches answer only from perception; raw searches are never called', async () => {
     const { run } = setup();
     const found = await run(`return bot.findBlocks({ matching: b => b.name === 'oak_log', maxDistance: 64, count: 5 })
         .map(p => [p.x, p.y, p.z]);`);
@@ -131,14 +131,14 @@ test('C4: searches answer only from perception; raw searches are never called', 
     assert.equal(await run(`return bot.nearestEntity(e => e.name === 'creeper');`), null);
 });
 
-test('C4b: entity snapshots carry what a player can see, not hidden metadata like mob health', async () => {
+test('entity snapshots carry what a player can see, not hidden metadata like mob health', async () => {
     const { run } = setup();
     const keys = await run(`return Object.keys(bot.nearestEntity(e => e.name === 'zombie')).sort();`);
     assert.ok(!keys.includes('metadata'));
     assert.ok(keys.includes('position') && keys.includes('name'));
 });
 
-test('C5: host globals, dynamic import and the agent are unreachable', async () => {
+test('host globals, dynamic import and the agent are unreachable', async () => {
     const { run, runner } = setup();
     const kinds = await run(`return [typeof process, typeof require, typeof agent, typeof globalThis.process,
         typeof setTimeout];`);
@@ -146,7 +146,7 @@ test('C5: host globals, dynamic import and the agent are unreachable', async () 
     assert.throws(() => runner.compileBody([], `await import('fs');`), /import/i);
 });
 
-test('C8: skills still work: they receive the real bot, and snapshots turn back into live objects', async () => {
+test('skills still work: they receive the real bot, and snapshots turn back into live objects', async () => {
     const { bot, run, skillCalls, zombie } = setup();
     assert.equal(await run(`return await skills.collectBlock(bot, 'oak_log', 1);`), true);
     assert.equal(skillCalls[0][1], bot, 'the skill got the real bot, not the facade');

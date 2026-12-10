@@ -9,7 +9,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { Feed } from '../../src/agent/topography/feed.js';
 import { SeenReporter } from '../../src/agent/topography/seen.js';
-import { MemoryFeed, feedFor } from '../../src/agent/memory/map_feed.js';
+import { LoadedColumns } from '../../src/agent/topography/loaded_columns.js';
+import { MemoryColumns, feedFor } from '../../src/agent/memory/map_feed.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 
 const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
@@ -46,11 +47,11 @@ function setUp({ memory = true } = {}) {
         return { ok: true };
     };
     const clock = { now: 100_000 };
-    const agent = { name: 'Mapper', prompter: { profile: { cartography_enabled: true } } };
+    const agent = { name: 'Mapper', prompter: { profile: { cartography_enabled: true, fair_play: 'strict' } } };
     const opened = memory ? openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'map-feed-')), scope: 'world:m/overworld' }) : null;
     agent.worldMemory = { memory: opened };
     const seen = new SeenReporter(agent, { intervalMs: 600000, resyncMs: 0, fetchImpl });
-    const feed = new MemoryFeed(agent, { fetchImpl, now: () => clock.now, seen });
+    const feed = feedFor(agent, { fetchImpl, now: () => clock.now, seen });
     const bot = makeBot();
     agent.bot = bot;
     return { agent, bot, feed, seen, memory: opened, calls, clock };
@@ -61,13 +62,23 @@ const chunkPosts = calls => calls.filter(call => call.url.endsWith('/chunk_raw')
 test('fair play off on Java keeps Mindcraft-CE\'s feed; on, the map is fed from memory', () => {
     const off = feedFor({ name: 'a', prompter: { profile: { fair_play: 'off' } } });
     assert.equal(off.constructor, Feed);
+    assert.ok(off.source instanceof LoadedColumns, 'the columns the server sent');
     const on = feedFor({ name: 'b', prompter: { profile: { fair_play: 'strict' } } });
-    assert.ok(on instanceof MemoryFeed);
+    assert.equal(on.constructor, Feed);
+    assert.ok(on.source instanceof MemoryColumns);
+});
+
+test('with fair play off, the agent\'s own source feeds the map; under fair play memory does all the same', () => {
+    const own = { watch: () => () => {}, columns: () => [], serialize: () => null };
+    const off = feedFor({ name: 'a', feedSource: own, prompter: { profile: { fair_play: 'off' } } });
+    assert.equal(off.source, own);
+    const on = feedFor({ name: 'b', feedSource: own, prompter: { profile: { fair_play: 'strict' } } });
+    assert.ok(on.source instanceof MemoryColumns);
 });
 
 test('on Bedrock the map is fed from memory with fair play off too, as the stock feed reads only Java\'s chunks', () => {
     const bedrock = feedFor({ name: 'c', prompter: { profile: { fair_play: 'off', minecraft_edition: 'bedrock' } } });
-    assert.ok(bedrock instanceof MemoryFeed);
+    assert.ok(bedrock.source instanceof MemoryColumns);
 });
 
 test('the map gets what memory holds round the bot, unseen cells as air, and never a raw chunk', async () => {
@@ -76,7 +87,7 @@ test('the map gets what memory holds round the bot, unseen cells as air, and nev
     memory.cells.write(3, 64, 3, 'grass_block');
     memory.cells.write(20, 64, 3, 'oak_log');            // the next chunk east
     feed.attach(bot);
-    feed._watch();
+    feed.source.follow();
     await drain(feed);
     const chunks = chunkPosts(calls).flatMap(call => call.body.chunks);
     assert.deepEqual(chunks.map(chunk => [chunk.cx, chunk.cz]).sort(), [[0, 0], [1, 0]]);
@@ -97,7 +108,7 @@ test('a change to what memory holds is sent again, after the wait the stock feed
     const { bot, feed, memory, calls, clock } = setUp();
     memory.cells.write(3, 64, 3, 'grass_block');
     feed.attach(bot);
-    feed._watch();
+    feed.source.follow();
     await drain(feed);
     assert.equal(chunkPosts(calls).length, 1);
     memory.cells.write(3, 65, 3, 'oak_planks');           // someone built there, and the bot saw it
@@ -123,7 +134,7 @@ test('a change to what memory holds is sent again, after the wait the stock feed
 test('with world memory off, nothing at all is sent under fair play', async () => {
     const { bot, feed, calls } = setUp({ memory: false });
     feed.attach(bot);
-    feed._watch();
+    feed.source.follow();
     feed._resync();
     await drain(feed);
     assert.equal(chunkPosts(calls).length, 0);
@@ -135,10 +146,55 @@ test('a column that leaves the bot\'s loaded area leaves the map\'s seen list', 
     const { bot, feed, seen, memory } = setUp();
     memory.cells.write(3, 64, 3, 'grass_block');
     feed.attach(bot);
-    feed._watch();
+    feed.source.follow();
     await drain(feed);
     assert.deepEqual(seen.loadedKeys('minecraft:overworld'), ['0,0']);
     bot.emit('chunkColumnUnload', { x: 0, z: 0 });
     assert.deepEqual(seen.loadedKeys('minecraft:overworld'), []);
+    bot.emit('end');
+});
+
+test('a column memory first learns of goes to the map on the next tick, whole', async () => {
+    const { bot, feed, seen, memory, calls } = setUp();
+    memory.cells.write(3, 64, 3, 'grass_block');
+    feed.attach(bot);
+    feed.source.follow();
+    await drain(feed);
+    assert.equal(chunkPosts(calls).length, 1);
+    // The bot looks east into a chunk it knew nothing of; the cells come in over a moment.
+    memory.cells.write(20, 64, 3, 'stone');
+    memory.cells.write(21, 64, 3, 'oak_log');
+    await drain(feed);
+    assert.equal(chunkPosts(calls).length, 1, 'not cell by cell');
+    feed.source.follow();
+    await drain(feed);
+    const sent = chunkPosts(calls).slice(1).flatMap(call => call.body.chunks);
+    assert.deepEqual(sent.map(chunk => [chunk.cx, chunk.cz]), [[1, 0]]);
+    const at = cellsOf(sent[0].sections[0]);
+    assert.equal(at(20, 64, 3), 'minecraft:stone');
+    assert.equal(at(21, 64, 3), 'minecraft:oak_log');
+    assert.deepEqual(seen.loadedKeys('minecraft:overworld').sort(), ['0,0', '1,0']);
+    assert.equal(bot.rawReads, 0);
+    bot.emit('end');
+});
+
+test('a new memory, as in another dimension, is sent round the bot afresh', async () => {
+    const { agent, bot, feed, memory, calls, clock } = setUp();
+    memory.cells.write(3, 64, 3, 'grass_block');
+    feed.attach(bot);
+    feed.source.follow();
+    await drain(feed);
+    assert.equal(chunkPosts(calls).length, 1);
+    const nether = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'map-feed-')), scope: 'world:m/the_nether' });
+    nether.cells.write(5, 64, 5, 'netherrack');
+    agent.worldMemory.memory = nether;
+    bot.game.dimension = 'the_nether';
+    bot.emit('respawn');
+    clock.now += 6000;
+    feed.source.follow();
+    await drain(feed);
+    const sent = chunkPosts(calls).at(-1).body;
+    assert.equal(sent.dimension, 'minecraft:the_nether');
+    assert.equal(cellsOf(sent.chunks[0].sections[0])(5, 64, 5), 'minecraft:netherrack');
     bot.emit('end');
 });

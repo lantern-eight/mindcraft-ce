@@ -12,7 +12,7 @@
 // through the wall, and 84 on foot. Dirt is quick to dig by hand, so without a known way travel finds
 // it cheaper to go straight through. The last step shows that, for comparison.
 //
-// L3 and L4 use corridors of their own, the same shape, farther along: one walled up with planks someone
+// The planks and the gravel scenes use corridors of their own, the same shape, farther along: one walled up with planks someone
 // puts up while the bot watches (good-neighbor rules on), one with gravel fallen across it.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -228,7 +228,7 @@ try {
         return { crumbs: trail().size, routeStops: route.ids.length, routeSeconds: Number(route.seconds.toFixed(1)), lastWalkBack: back };
     });
 
-    await step('L1: sent to the far end, two blocks away through the wall, it walks round and breaks nothing', async () => {
+    await step('sent to the far end, two blocks away through the wall, it walks round and breaks nothing', async () => {
         let farthestEast = -Infinity;
         const watch = () => { farthestEast = Math.max(farthestEast, bot.entity.position.x); };
         bot.on('move', watch);
@@ -253,7 +253,7 @@ try {
         return { seconds: Number(((Date.now() - started) / 1000).toFixed(1)), text: text.trim().split('\n')[0], trip: trips.at(-1) };
     });
 
-    await step('L2: with the corridor walled up halfway, it says so and still gets back', async () => {
+    await step('with the corridor walled up halfway, it says so and still gets back', async () => {
         await cmd('fill 20 70 2 20 71 2 stone'); // across arm B, between the bot and the corner
         await arrived('stone', 20, 2);
         await delay(800);
@@ -305,7 +305,7 @@ try {
     /** Turns the bot to face down arm B from its west end, towards x = 20, as a player watching it would. */
     const faceEast = async () => { await bot.look(-Math.PI / 2, 0, true); await delay(300); await settled(); };
 
-    await step('L3: someone walls up the way back with planks as the bot watches: it digs neither through nor round, and says so', async () => {
+    await step('someone walls up the way back with planks as the bot watches: it digs neither through nor round, and says so', async () => {
         const Z0 = 20, START3 = { x: 0, y: 70, z: Z0 };
         const config = { good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
         assert.ok(installGoodNeighbor(agent, { config }), 'good-neighbor rules installed');
@@ -325,7 +325,7 @@ try {
         return { said: text.split('\n').filter(line => /blocked|dig|Going around/.test(line)), trip: trips.at(-1) };
     });
 
-    await step('L4: gravel fallen across the way is named, and the bot gets past it as before', async () => {
+    await step('gravel fallen across the way is named, and the bot gets past it as before', async () => {
         guardBot(bot, null); // good-neighbor rules off again for the rest
         const Z0 = 40, START4 = { x: 0, y: 70, z: Z0 };
         await layCorridor(Z0);
@@ -344,7 +344,7 @@ try {
 
     await step('for comparison: the same trip with no known way goes straight through the wall', async () => {
         // The scene is rebuilt and the guide taken away, so this is travel as it is without the trail.
-        // What it does is reported, not asserted: it is here to show what L1 changes.
+        // What it does is reported, not asserted: it is here to show what the known way changes.
         setTravelGuide(null);
         await build();
         await cmd(`tp ${NAME} ${START.x + 0.5} ${START.y} ${START.z + 0.5} -90 0`);
