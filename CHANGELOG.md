@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- The unit tests of each of this fork's modules sit in a folder named for it (`tests/fairplay/` for
+  `src/agent/fairplay/`), and `npm test` runs every `tests/**/*.test.js`. Tests that Mindcraft-CE also has, and
+  the fork's tests of code it inherited, stay in `tests/` itself.
+
 ### Fixed
 
 - A fleet round (`tests/live/fleet.js`) starts from a new checkout or worktree that has no `server_data/` folder

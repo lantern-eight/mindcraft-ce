@@ -243,14 +243,14 @@ of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed bac
 
 ## Tests
 
-- `tests/corridor_tiles.test.js`: what crossings cost, what the map makes of a tile seen two ways, and which
+- `tests/corridor/corridor_tiles.test.js`: what crossings cost, what the map makes of a tile seen two ways, and which
   way the corridor goes.
-- `tests/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
+- `tests/corridor/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
   kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into, a
   look round before the first plan and after a failed leg, a trip handed back once when the bot is hurt.
-- `tests/corridor_hand_back.test.js`: the reasons to hand a trip back, and that only a change counts, once.
-- `tests/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
-- `tests/perception_skyline.test.js`: what is in view from far off.
+- `tests/corridor/corridor_hand_back.test.js`: the reasons to hand a trip back, and that only a change counts, once.
+- `tests/corridor/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
+- `tests/perception/perception_skyline.test.js`: what is in view from far off.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
   `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a

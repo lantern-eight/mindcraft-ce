@@ -126,7 +126,7 @@ All of it lives in `src/agent/explore/`:
 
 `agent.js` calls `installExplore(this)` once (core hook 35 in [`core-hooks.md`](core-hooks.md)).
 
-**Tests.** `tests/explore_*.test.js` cover the heading, the loop on a pretend world and the commands.
+**Tests.** `tests/explore/*.test.js` cover the heading, the loop on a pretend world and the commands.
 `tests/live/explore_scenarios.js` runs the commands on a real server of either edition, with no model calls:
 
 ```bash

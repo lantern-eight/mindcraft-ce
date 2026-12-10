@@ -205,7 +205,7 @@ out of a furnace needs nothing from it: the Bedrock library gives the furnace wi
 **Tests.**
 
 ```bash
-node --test tests/smelting_plan.test.js tests/smelting_furnace.test.js   # the plan, and whole smelts against a pretend furnace
+node --test tests/smelting/smelting_plan.test.js tests/smelting/smelting_furnace.test.js   # the plan, and whole smelts against a pretend furnace
 node tests/live/smelting_scenarios.js                                    # on a real server
 ```
 

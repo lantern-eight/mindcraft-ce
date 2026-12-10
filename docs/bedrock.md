@@ -148,12 +148,12 @@ they are written down so nobody looks into them again.
 
 ## Testing
 
-`npm test` covers how the bot is started (`tests/bedrock_connect.test.js`), that the installed
-libraries work together (`tests/bedrock_stack.test.js`), fair play's sight and hearing on Bedrock game
-data and chunks (`tests/bedrock_edition.test.js`), world memory there (`tests/bedrock_memory.test.js`),
-chest sorting's moves and double chests (`tests/bedrock_storage.test.js`), and that the sandbox for
+`npm test` covers how the bot is started (`tests/bedrock/bedrock_connect.test.js`), that the installed
+libraries work together (`tests/bedrock/bedrock_stack.test.js`), fair play's sight and hearing on Bedrock game
+data and chunks (`tests/bedrock/bedrock_edition.test.js`), world memory there (`tests/bedrock/bedrock_memory.test.js`),
+chest sorting's moves and double chests (`tests/bedrock/bedrock_storage.test.js`), and that the sandbox for
 model-written code can be set up once the connection's libraries are loaded
-(`tests/bedrock_lockdown.test.js`). None needs a server.
+(`tests/bedrock/bedrock_lockdown.test.js`). None needs a server.
 
 The live tests need a real one. Each script starts its own, as the Java scripts do: a throwaway server in
 Docker with a fresh flat world, removed when the script ends ([A Throwaway Server](#a-throwaway-server)).
@@ -388,7 +388,7 @@ tests: run the script again.
 | `src/agent/library/place_clear.js` | Loaded by `initBedrockBot` too, with Bedrock's click lag: a block the bot places under itself in mid-jump (building a pillar) waits until the jump will have carried its feet clear of that cell by the time the click goes out, which on Bedrock is about three ticks after the placing is asked for (it looks at the point it clicks and pauses first). A server won't put a block inside a player, and the pathfinder places while the bot's body still fills the cell. A bot standing beside the cell with its side in it steps back out of it first |
 | `src/agent/bedrock/lockdown_ready.js` | Loads a library the connection uses before the connection does, so that the sandbox for model-written code can still be set up afterwards |
 | `src/agent/bedrock/java_shapes.js` | Where the adapter hands back something of another shape than mineflayer does on Java, the Java shape is put back, once, on the bot. Today: an opened chest, recipes, a click on a block, a villager's trade window, and letting go of every key (through `setControlState`, as on Java, so that an action the agent stopped can't let go of the keys of the one after it). A plain mistake in the adapter is fixed in the adapter and offered upstream; it is put right here only until the pinned adapter has the fix |
-| `tests/bedrock_*.test.js` | Unit tests, no server |
+| `tests/bedrock/*.test.js` | Unit tests, no server |
 | `tests/live/bedrock_fixture.js` | Where the live tests find their server, and how they report |
 | `tests/helpers/bedrock_server.js` | The throwaway server each script starts, in Docker |
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |

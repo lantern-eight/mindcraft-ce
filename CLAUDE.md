@@ -273,9 +273,12 @@ declined.
 ## Testing
 
 - **Tests first.** Use Node (see `.nvmrc`), then `npm test`.
-- Fair-play tests are `tests/fairplay_*.test.js`, perception tests are `tests/perception_*.test.js`, route-planning tests are `tests/legs_*.test.js`, world-memory tests are `tests/memory_*.test.js`,
-  chest-sorting tests are `tests/storage_*.test.js`, smelting tests are `tests/smelting_*.test.js`, threat-reflex tests are `tests/reflexes_*.test.js`,
-  good-neighbor tests are `tests/neighbor_*.test.js`, farming tests are `tests/farming_*.test.js`, stuck-recovery tests are `tests/recovery_*.test.js`, tool-care tests are `tests/toolcare_*.test.js`, trip tests are `tests/trips_*.test.js` and corridor tests are `tests/corridor_*.test.js` (the runner globs `tests/*.test.js`); helpers go in `tests/helpers/`.
+- Fair-play tests are `tests/fairplay/*.test.js`, perception tests are `tests/perception/*.test.js`, route-planning tests are `tests/legs/*.test.js`, world-memory tests are `tests/memory/*.test.js`,
+  chest-sorting tests are `tests/storage/*.test.js`, smelting tests are `tests/smelting/*.test.js`, threat-reflex tests are `tests/reflexes/*.test.js`,
+  good-neighbor tests are `tests/neighbor/*.test.js`, farming tests are `tests/farming/*.test.js`, stuck-recovery tests are `tests/recovery/*.test.js`, tool-care tests are `tests/toolcare/*.test.js`, trip tests are `tests/trips/*.test.js` and corridor tests are `tests/corridor/*.test.js` (the runner globs `tests/**/*.test.js`); helpers go in `tests/helpers/`.
+- **A fork module's unit tests go in a folder named for it** (`tests/fairplay/` for `src/agent/fairplay/`). Tests of
+  code inherited from Mindcraft-CE, and of the live harness, stay flat in `tests/`, where Mindcraft-CE keeps its own:
+  a fix offered upstream brings its test at that path, so a later merge of it lands on the same file.
 - Live scenarios in `tests/live/` start their own throwaway server and make no model calls, so they are free
   to run. They need Java 25 and a 26.3 server jar: set `MC_TEST_JAVA` and `MC_TEST_SERVER_JAR`.
 - `tests/live/fairplay_perception_bench.js` times perception and is run only when making a release (see
