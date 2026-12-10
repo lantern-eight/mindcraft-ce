@@ -20,12 +20,6 @@ export function getCommands() {
 
 const TOPOGRAPHY_COMMANDS = new Set(topographyList.map(command => command.name));
 
-// Fork hook (docs/core-hooks.md, 44): a map command is one of topographyList itself, so a module's command
-// that takes over one of their names (world memory's !recall) is not hidden or held back with the map.
-function isMapCommand(commandName) {
-    return TOPOGRAPHY_COMMANDS.has(commandName) && topographyList.includes(commandMap[commandName]);
-}
-
 function topographyDisabled(agent) {
     const profile = agent?.prompter?.profile;
     const enabled = profile?.cartography_enabled ?? settings.cartography_enabled ?? false;
@@ -35,7 +29,7 @@ function topographyDisabled(agent) {
 /** True when a command is hidden for this agent (the map commands while `cartography_enabled` is off). */
 export function isCommandHidden(agent, name) {
     const commandName = name.startsWith('!') ? name : `!${name}`;
-    return isMapCommand(commandName) && topographyDisabled(agent);
+    return TOPOGRAPHY_COMMANDS.has(commandName) && topographyDisabled(agent);
 }
 
 /** Message to return instead of running a command right now (map commands outside the overworld), else null. */
@@ -43,7 +37,7 @@ export function commandUnavailableMessage(agent, name) {
     const commandName = name.startsWith('!') ? name : `!${name}`;
     if (isCommandHidden(agent, commandName))
         return `Command ${commandName} is disabled for this agent.`;
-    if (isMapCommand(commandName))
+    if (TOPOGRAPHY_COMMANDS.has(commandName))
         return terrainUnavailableMessage(agent);
     return null;
 }
