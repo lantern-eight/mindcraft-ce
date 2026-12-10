@@ -140,4 +140,4 @@ The code is in `src/agent/neighbor/`:
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot |
 
 It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). Its tests are
-`tests/neighbor_*.test.js`, and `tests/live/neighbor_scenarios.js` checks it on a real server.
+`tests/neighbor/*.test.js`, and `tests/live/neighbor_scenarios.js` checks it on a real server.

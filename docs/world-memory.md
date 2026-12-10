@@ -382,7 +382,7 @@ over and under the tunnel is no more open for that. Saved places are swapped in 
 calls as the place bank. Travel has one line added: before it plans a walk, it asks a guide whether the
 bot knows a way, and the navigator is that guide. See [`core-hooks.md`](core-hooks.md).
 
-**Tests.** `tests/memory_*.test.js` cover each layer and the recorder on hand-built worlds.
+**Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.
 `tests/live/memory_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole thing on a real
 server with no model calls:
 

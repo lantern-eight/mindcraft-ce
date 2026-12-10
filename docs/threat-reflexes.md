@@ -626,7 +626,7 @@ perception's `onHeard` listener (`src/agent/perception/perception.js`), which pa
 
 ## Testing
 
-`tests/reflexes_*.test.js` are the unit tests; `reflexes_place_costs.test.js` runs the real pathfinder's
+`tests/reflexes/*.test.js` are the unit tests; `reflexes_place_costs.test.js` runs the real pathfinder's
 search with zones, and `reflexes_orders.test.js` checks the standing orders and each decision under them. `tests/live/threat_scenarios.js` runs the creeper reflex
 against a real server with no model behind it, and measures the time to the first step away, the distance at
 the blast, damage, the rounds a following creeper takes, the messages to the model, and false alarms among

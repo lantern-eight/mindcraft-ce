@@ -71,13 +71,13 @@ any other module of this fork; what the bot remembers is handed to it.
 
 ## For Developers
 
-- **Nothing outside this folder reads the raw world to find something.** `tests/fairplay_raw_search_lint.test.js`
+- **Nothing outside this folder reads the raw world to find something.** `tests/fairplay/fairplay_raw_search_lint.test.js`
   fails the build when a search of the raw world appears elsewhere.
 - **`block_scan.js` hands out raw cells,** ones the bot may have no way of seeing. `perception.js` calls it,
   and puts every cell through the rules before returning anything. World memory's recorder calls it too, to
   look around, and keeps only the cells perception says are in view.
 - **What depends on the edition is asked of the edition seam,** never read from game data, chunks or packets.
 
-Tests are `tests/perception_*.test.js`; `perception_imports.test.js` fails the build when a file here imports
+Tests are `tests/perception/*.test.js`; `perception_imports.test.js` fails the build when a file here imports
 anything but the edition seam. `node tests/live/fairplay_perception_smoke.js` runs perception alone on
 a real server, and `tests/live/fairplay_perception_bench.js` times it for each release.
