@@ -10,8 +10,16 @@ import { getVillagerProfession } from '../src/agent/library/world.js';
 const villager = (id, metadata) => ({ id, name: 'villager', type: 'mob', position: new Vec3(id, 64, 0), metadata });
 
 test('a baby villager is not described as an adult', () => {
-    assert.equal(getVillagerProfession(villager(1, { 16: true })), 'Unknown');
-    assert.equal(getVillagerProfession(villager(2, { 16: false })), 'Adult');
+    assert.notEqual(getVillagerProfession(villager(1, { 16: true })), 'Adult');
+});
+
+// With no entry for a job, a villager has none: the server sends only what differs from a new villager.
+test('!entities lists a grown villager with no job as unemployed', () => {
+    assert.equal(getVillagerProfession(villager(2, { 16: false })), 'Unemployed L1');
+    const entities = { 1: villager(1, { 16: false }), 2: villager(2, {}) };
+    const bot = { username: 'Bot', entity: { position: new Vec3(0, 64, 0) }, entities, players: {} };
+    const text = getCommand('!entities').perform({ name: 'Bot', bot });
+    assert.match(text, /Adults: \(1:Unemployed L1\), \(2:Unemployed L1\)/);
 });
 
 test('!entities lists a baby villager as a baby, which cannot trade', () => {

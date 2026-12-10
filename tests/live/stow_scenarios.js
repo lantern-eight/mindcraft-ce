@@ -1,42 +1,46 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for putting away and fetching, against a real server (no model calls, free to run).
-//   node tests/live/stow_scenarios.js [--port=55948]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/stow_scenarios.js [--edition=java|bedrock] [--port=55948]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // A storage room several people share: the bot's own chests, a shared one, Alice's, and one nobody has
 // said is anyone's. The bot is told whose they are with the commands a model would use, then asked to put
-// its things away and to fetch iron. The server console is the "director": it fills the chests and reads
-// them back itself, so nothing the bot believes is taken on trust. The checks: things land where they
-// belong, what the bot keeps stays in its bag, the chests it may not use are slot for slot as they were,
-// and a fetch takes from the chests in the order the take/put rule gives.
+// its things away and to fetch iron. The server console is the "director": it fills the chests, and the
+// stage reads them back for it (stage.js, `contents`), so nothing the bot believes is taken on trust. The
+// checks: things land where they belong, what the bot keeps stays in its bag, the chests it may not use are
+// slot for slot as they were, and a fetch takes from the chests in the order the take/put rule gives.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import Vec3 from 'vec3';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { watchCommands } from '../helpers/command_watch.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55948);
 const NAME = 'Stower';
 const results = [];
+// Each step builds on the ones before it, so the first that fails ends the run.
 const step = async (name, fn) => {
     const started = Date.now();
-    const details = await fn();
-    const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
-    results.push(result);
-    console.log(JSON.stringify(result));
+    try {
+        const details = await fn();
+        const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+        results.push(result);
+        console.log(JSON.stringify(result));
+    } catch (error) {
+        console.log(JSON.stringify({ name, status: 'failed', durationMs: Date.now() - started, error: error.message }));
+        throw error;
+    }
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot, alice;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(),
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(),
         world_memory: true, chest_sorting: true, store_and_fetch: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
@@ -45,12 +49,12 @@ try {
     const { installStorage } = await import('../../src/agent/storage/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
+    const { editionOf } = await import('../../src/agent/edition/index.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const commandsSent = watchCommands(bot);
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
@@ -88,46 +92,30 @@ try {
     const fill = async ([x, y, z], stacks) => {
         for (const [slot, text] of Object.entries(stacks)) {
             const [item, count = '1'] = text.split(' x');
-            await cmd(`item replace block ${x} ${y} ${z} container.${slot} with ${item} ${count}`);
+            await stage.putInSlot(x, y, z, slot, item, Number(count));
         }
+        await delay(300);
     };
-    const entries = text => {
-        const out = [];
-        let depth = 0, start = -1;
-        for (let i = 0; i < text.length; i++) {
-            if (text[i] === '{' && depth++ === 0) start = i;
-            else if (text[i] === '}' && --depth === 0) out.push(text.slice(start, i + 1));
-        }
-        return out;
-    };
-    /** What is really in a chest, slot by slot, as "name xN", from the server's console. */
-    const read = async ([x, y, z]) => {
-        const mark = server.log.length;
-        await cmd(`data get block ${x} ${y} ${z} Items`);
-        const answer = /has the following block data: (.*)/;
-        await waitFor(() => answer.test(server.log.slice(mark)), 5000, () => `no answer about the block at ${x}, ${y}, ${z}`);
-        const slots = new Array(27).fill(null);
-        for (const entry of entries(server.log.slice(mark).match(answer)[1])) {
-            slots[Number(entry.match(/Slot: (\d+)b/)[1])] = `${entry.match(/id: "minecraft:([a-z0-9_]+)"/)[1]} x${Number(entry.match(/count: (\d+)/)?.[1] ?? 1)}`;
-        }
-        return slots;
-    };
+    /** What is really in a chest, slot by slot, as "name xN", as the server says (stage.js). */
+    const read = async ([x, y, z], slots = 27) => (await stage.contents(bot, x, y, z, { slots })).map(s => (s ? `${s.name} x${s.count}` : null));
     const countIn = (slots, name) => slots.reduce((n, s) => n + (s?.startsWith(`${name} x`) ? Number(s.split(' x')[1]) : 0), 0);
     const carried = name => bot.inventory.items().filter(item => item.name === name).reduce((n, item) => n + item.count, 0);
 
     // A storage room on a stone floor: a row of chests along one wall, the bot standing in front of them.
     const OWN = [-4, 70, -10], SHARED = [-2, 70, -10], ALICE = [0, 70, -10], UNKNOWN = [2, 70, -10], SPARE = [4, 70, -10];
+    await cmd(`tp ${NAME} 0.5 ${GROUND_Y} -6.5`);
+    await delay(1500);
     await cmd('fill -12 69 -16 12 69 4 stone');
     await cmd('fill -12 70 -16 12 78 4 air');
-    for (const [x, y, z] of [OWN, SHARED, ALICE, UNKNOWN, SPARE]) await cmd(`setblock ${x} ${y} ${z} chest[facing=south]`);
+    for (const [x, y, z] of [OWN, SHARED, ALICE, UNKNOWN, SPARE]) await cmd(`setblock ${x} ${y} ${z} ${stage.block('chest', { facing: 'south' })}`);
     await fill(OWN, { 0: 'cobblestone x10' });
     await fill(SHARED, { 0: 'oak_log x5', 1: 'iron_ingot x5' });
     await fill(ALICE, { 0: 'iron_ingot x20', 1: 'gold_ingot x3' });
     await fill(UNKNOWN, { 0: 'iron_ingot x30', 1: 'oak_log x7' });
     await cmd(`clear ${NAME}`);
-    for (const give of ['cobblestone 64', 'cobblestone 40', 'oak_log 12', 'wheat 12', 'iron_pickaxe', 'stone_pickaxe', 'stone_pickaxe[damage=100]', 'bread 6', 'dirt 5']) {
-        await cmd(`give ${NAME} ${give}`);
-    }
+    for (const give of ['cobblestone 64', 'cobblestone 40', 'oak_log 12', 'wheat 12', 'iron_pickaxe 1', 'stone_pickaxe 1']) await cmd(`give ${NAME} ${give}`);
+    await stage.giveWorn(NAME, 'stone_pickaxe', 100);
+    for (const give of ['bread 6', 'dirt 5']) await cmd(`give ${NAME} ${give}`);
     await cmd(`tp ${NAME} 0.5 70 -6.5 180 10`);
     await delay(1500);
     await bot.lookAt(new Vec3(0.5, 70.5, -9.5), true);
@@ -193,7 +181,7 @@ try {
 
     await step('a sign over a chest says what it is for, and the list reads it as a sign, not a word', async () => {
         const [x, y, z] = SHARED;
-        await cmd(`setblock ${x} ${y + 1} ${z} oak_wall_sign[facing=south]{front_text:{messages:["Wood","","",""]}}`);
+        await stage.writeSign(bot, x, y + 1, z, 'Wood');
         await bot.lookAt(new Vec3(x + 0.5, y + 1.5, z + 0.5), true);
         await settled();
         const text = await chestsList();
@@ -204,7 +192,7 @@ try {
     await step('a player says a chest is for tools: put-away follows that and the sign, over what each chest holds', async () => {
         assert.match(await agent.handleMessage('Alice', () => getCommand('!chestFor').perform(agent, ...SPARE, 'tools')), /For tools/);
         const was = { own: await read(OWN), shared: await read(SHARED), spare: await read(SPARE) };
-        for (const give of ['dirt 20', 'oak_log 8', 'stone_pickaxe']) await cmd(`give ${NAME} ${give}`);
+        for (const give of ['dirt 20', 'oak_log 8', 'stone_pickaxe 1']) await cmd(`give ${NAME} ${give}`);
         await delay(500);
         const result = await run('Alice', '!putAway', ['all', 'any', 16], 180);
         assert.equal(result.status, 'ok', result.text);
@@ -224,7 +212,7 @@ try {
     const INBOX = [6, 70, -10];
     await step('a chest named as the inbox becomes shared, and filing it puts each thing where it belongs', async () => {
         const [x, y, z] = INBOX;
-        await cmd(`setblock ${x} ${y} ${z} chest[facing=south]`);
+        await cmd(`setblock ${x} ${y} ${z} ${stage.block('chest', { facing: 'south' })}`);
         await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5), true);
         await settled();
         const named = await agent.handleMessage('Alice', () => getCommand('!chestFor').perform(agent, ...INBOX, 'inbox'));
@@ -246,7 +234,7 @@ try {
     await step('"bring me 5 iron": the bot fetches what it lacks and hands it to Alice, a real player beside it', async () => {
         alice = initBot('Alice');
         alice.on('error', error => console.error('Alice error:', error.message));
-        await once(alice, 'spawn');
+        await stage.join(alice);
         await cmd('clear Alice');
         await cmd(`tp ${NAME} 0.5 70 -6.5 0 0`); // facing south, toward where Alice will stand
         await cmd('tp Alice 0.5 70 -1.5 180 0');
@@ -308,7 +296,7 @@ try {
     const BARREL = [8, 70, -10];
     await step('a barrel is used as a chest: string joins the string in the bot\'s barrel, and is fetched back out', async () => {
         const [x, y, z] = BARREL;
-        await cmd(`setblock ${x} ${y} ${z} barrel[facing=up]`);
+        await cmd(`setblock ${x} ${y} ${z} ${stage.block('barrel', { facing: 'up' })}`);
         await fill(BARREL, { 0: 'string x4' });
         await cmd(`tp ${NAME} 0.5 70 -6.5 180 10`);
         await delay(800);
@@ -334,13 +322,14 @@ try {
     const SHELF = [-8, 70, -10], POWERED = [-10, 70, -10];
     await step('a shelf is seen from in front and listed; a fetch takes part of a stack off it, and a named shelf takes things back', async () => {
         const [x, y, z] = SHELF;
-        await cmd(`setblock ${x} ${y} ${z} oak_shelf[facing=south]`);
+        await cmd(`setblock ${x} ${y} ${z} ${stage.block('oak_shelf', { facing: 'south' })}`);
         await fill(SHELF, { 0: 'torch x40', 2: 'apple x3' });
         await cmd(`setblock ${POWERED[0]} ${POWERED[1]} ${POWERED[2] - 1} redstone_block`);
-        await cmd(`setblock ${POWERED[0]} ${POWERED[1]} ${POWERED[2]} oak_shelf[facing=south,powered=true]`);
+        await cmd(`setblock ${POWERED[0]} ${POWERED[1]} ${POWERED[2]} ${stage.block('oak_shelf', { facing: 'south', powered: true })}`);
         await fill(POWERED, { 1: 'feather x5' });
         await cmd(`clear ${NAME} torch`);
         await cmd(`clear ${NAME} feather`);
+        await waitFor(() => editionOf(bot.registry).shelfOf(bot.blockAt(new Vec3(...POWERED)))?.powered, 5000, () => 'the shelf by the redstone block never showed powered');
         // Out of reach, but in front: it has to walk up to take from it.
         await cmd(`tp ${NAME} ${x + 0.5} 70 -2.5 180 10`);
         await delay(800);
@@ -356,9 +345,7 @@ try {
         const fetched = await run('Alice', '!fetchItem', ['torch', 10], 120);
         assert.equal(fetched.status, 'ok', fetched.text);
         assert.equal(carried('torch'), 10, fetched.text);
-        const left = await read(SHELF);
-        assert.equal(left[0], 'torch x30', `the rest went back to its slot: ${JSON.stringify(left.slice(0, 3))}`);
-        assert.equal(left[2], 'apple x3');
+        assert.deepEqual(await read(SHELF, 3), ['torch x30', null, 'apple x3'], `the rest went back to its slot: ${fetched.text}`);
         assert.equal(bot.heldItem?.name ?? null, held, 'the bot holds what it held before');
 
         // Said to be for torches, the shelf takes them back: into its empty slot, not onto the 30.
@@ -366,19 +353,19 @@ try {
         const put = await run('Alice', '!putAway', ['torch', 'any', 16], 120);
         assert.equal(put.status, 'ok', put.text);
         assert.match(put.text, /oak_shelf at -8, 70, -10 \(your own\): torch 10/, put.text);
-        assert.deepEqual((await read(SHELF)).slice(0, 3), ['torch x30', 'torch x10', 'apple x3'], put.text);
+        assert.deepEqual(await read(SHELF, 3), ['torch x30', 'torch x10', 'apple x3'], put.text);
         assert.equal(carried('torch'), 0, put.text);
 
         const feather = await run('Alice', '!fetchItem', ['feather', 2], 120);
         assert.equal(feather.status, 'failed', feather.text);
         assert.match(feather.text, /oak_shelf at -10, 70, -10 was left out: it is powered/, feather.text);
-        assert.equal((await read(POWERED))[1], 'feather x5', 'the powered shelf is as it was');
+        assert.deepEqual(await read(POWERED, 3), [null, 'feather x5', null], 'the powered shelf is as it was');
         assert.equal(carried('feather'), 0);
         return { text: `${fetched.text}\n${put.text}\n${feather.text}` };
     });
 
     await step('after all of that, the bot sent no command', () => {
-        assert.deepEqual(commandsSent, []);
+        stage.sentNoCommand(bot);
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
@@ -387,8 +374,8 @@ try {
     console.log(JSON.stringify({ status: 'failed', error: error.message, passedSteps: results.length }));
     process.exitCode = 1;
 } finally {
-    alice?.quit();
-    bot?.quit();
-    await server.stop();
+    try { alice?.quit(); } catch { /* already gone */ }
+    try { bot?.quit(); } catch { /* already gone */ }
+    await stage.stop();
     process.exit(process.exitCode ?? 0);
 }

@@ -8,7 +8,7 @@ import { javaEdition } from '../src/agent/edition/java.js';
 import { bedrockEdition } from '../src/agent/bedrock/edition.js';
 
 const origin = { x: 0, y: 64, z: 0 };
-const self = (extra = {}) => ({ position: origin, health: 20, gameMode: 'survival', edition: 'java', underground: false, hitsNeeded: 4, ...extra });
+const self = (extra = {}) => ({ position: origin, health: 20, gameMode: 'survival', underground: false, hitsNeeded: 4, ...extra });
 const creeper = (distance, extra = {}) => ({
     key: `id:${distance}`, position: { x: distance, y: 64, z: 0 }, distance, lit: false, fuse: 0, seenNow: true,
     source: 'seen', encounters: 0, ...extra,
@@ -78,9 +78,11 @@ test('finishing it waits to go back in until its fuse estimate is near zero', ()
     assert.equal(decideThreat([creeper(4, { encounters: 1, lit: true })], self()).stance, 'back_off', 'lit again');
 });
 
-test('on Bedrock, finishing is always leaving', () => {
-    assert.equal(decideThreat([creeper(4, { encounters: 1 })], self({ edition: 'bedrock' })).stance, 'leave');
-    assert.equal(decideThreat([creeper(2, { lit: true })], self({ edition: 'bedrock' })).stance, 'back_off', 'the first time it backs off as on Java');
+test("a following creeper is finished with Bedrock's weapons as with Java's: hit when one kills it in 4 hits, left when none does", () => {
+    const needs = items => hitsNeeded(items, bedrockEdition.meleeOf);
+    assert.equal(decideThreat([creeper(4, { encounters: 1 })], self({ hitsNeeded: needs(['stone_sword']) })).stance, 'hit_and_step_back');
+    assert.equal(decideThreat([creeper(4, { encounters: 1 })], self({ hitsNeeded: needs(['wooden_axe']) })).stance, 'leave', 'an axe hits softer there: 5 hits');
+    assert.equal(decideThreat([creeper(4, { encounters: 1 })], self({ hitsNeeded: needs([]) })).stance, 'leave');
 });
 
 test('nothing in the decision answers to cowardice', () => {

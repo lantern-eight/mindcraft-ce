@@ -94,6 +94,29 @@ test('with no side in view the preferred known one is kept, for the placement to
     assert.deepEqual(side.buildOffBlock.position, new Vec3(5, 63, 0));
 });
 
+// A chest, a table or a door is used by a click rather than built off, so a block goes against it only with a
+// sneak. A side the bot sees on a block that doesn't act when clicked is taken first.
+const chestActs = block => block.name === 'chest';
+
+test('a seen side of plain stone wins over a seen side of a chest', () => {
+    // A chest below (preferred) and stone to the east, both in view.
+    const { bot } = namedCells({ cells: { '5,63,0': 'chest', '6,64,0': 'stone' } });
+    const side = sideToPlaceAgainst(bot, new Vec3(5, 64, 0), DIRS, isEmpty, chestActs);
+    assert.deepEqual(side.buildOffBlock.position, new Vec3(6, 64, 0));
+});
+
+test('a seen side of a chest wins over a side of stone the bot can\'t see', () => {
+    const { bot } = namedCells({ cells: { '5,63,0': 'chest', '6,64,0': 'stone' }, faces: new Set(['5,63,0|0,1,0']) });
+    const side = sideToPlaceAgainst(bot, new Vec3(5, 64, 0), DIRS, isEmpty, chestActs);
+    assert.deepEqual(side.buildOffBlock.position, new Vec3(5, 63, 0));
+});
+
+test('with only a chest to build off, the chest is used', () => {
+    const { bot } = namedCells({ cells: { '5,63,0': 'chest' } });
+    const side = sideToPlaceAgainst(bot, new Vec3(5, 64, 0), DIRS, isEmpty, chestActs);
+    assert.deepEqual(side.buildOffBlock.position, new Vec3(5, 63, 0));
+});
+
 test('nothing known to build off: no side', () => {
     const { bot } = namedCells({ cells: { '5,63,0': 'stone' }, known: new Set() });
     assert.equal(sideToPlaceAgainst(bot, new Vec3(5, 64, 0), DIRS, isEmpty), null);

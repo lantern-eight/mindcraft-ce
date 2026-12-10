@@ -82,6 +82,34 @@ test('a round asks for its harvest to go to the chests of whose field it is, and
     assert.equal(await storeHarvest(bot, field, { owner: 'me' }, {}, broken), 'Could not put the harvest away: the chest is gone');
 });
 
+test('while the harvest goes to the chests, every route prices the field: its water most, its farmland less', async () => {
+    const { storeHarvest } = await import('../src/agent/farming/tend.js');
+    const { placeCostAt } = await import('../src/agent/library/place_costs.js');
+    const stacks = [{ name: 'wheat', count: 12 }, { name: 'wheat_seeds', count: 20 }];
+    const bot = { inventory: { items: () => stacks, slots: [...Array(9).fill(null), ...stacks] }, registry: { foodsByName: {} } };
+    // Farmland at y 69 from x 3 to 5, with water at x 4 among it; the bot stands with its feet at y 70.
+    const field = {
+        cells: [{ x: 3, y: 69, z: 0, above: 'wheat' }, { x: 5, y: 69, z: 0, above: 'wheat' }],
+        between: [{ x: 4, y: 69, z: 0, name: 'water' }],
+    };
+    let during = null;
+    const store = async () => {
+        during = { farmland: placeCostAt(bot, 3, 70, 0), water: placeCostAt(bot, 4, 69, 0), overWater: placeCostAt(bot, 4, 70, 0),
+            beside: placeCostAt(bot, 3, 70, 1), under: placeCostAt(bot, 3, 69, 0) };
+        return { status: 'ok', text: 'Put away wheat 12 in 1 chest:', stored: 12 };
+    };
+    await storeHarvest(bot, field, { owner: 'me' }, { asked: false }, store);
+    assert.ok(during.farmland > 0, 'standing on the farmland is priced');
+    assert.ok(during.water > during.farmland && during.overWater > during.farmland, 'its water more: a walk off the field keeps out of it');
+    assert.equal(during.beside, 0, 'ground beside the field is not');
+    assert.equal(during.under, 0, 'nor the farmland block itself, which nobody stands in');
+    assert.equal(placeCostAt(bot, 3, 70, 0) + placeCostAt(bot, 4, 69, 0), 0, 'and after it, nothing is');
+
+    const broken = async () => { throw new Error('the chest is gone'); };
+    await storeHarvest(bot, field, { owner: 'me' }, {}, broken);
+    assert.equal(placeCostAt(bot, 4, 69, 0), 0, 'nor after a store that failed');
+});
+
 test('the fruit a round picks is a melon or pumpkin beside a stem of its own kind, at the stem\'s height', async () => {
     const { fruitsBeside } = await import('../src/agent/farming/tend.js');
     const world = { '1,1,0': 'melon', '0,1,1': 'pumpkin', '-1,1,0': 'pumpkin', '0,2,-1': 'melon', '5,1,5': 'melon' };

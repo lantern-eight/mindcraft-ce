@@ -31,6 +31,34 @@ export const GROUND_RANGE = 12, GROUND_DEPTH = 4;
 
 const key = (x, y, z) => `${x},${y},${z}`;
 
+/** How many times the bot turns to look at water it only remembers, before it tills by it. */
+export const WATER_LOOKS = 3;
+
+/**
+ * A plan checked against the water as it is now. The reader hands out what the bot remembers as readily as
+ * what it sees, and water it remembers may be gone: a field tilled by it would dry back to dirt. So for water
+ * the plan leans on from memory alone, the bot turns to look, as a player glances at the pond before tilling
+ * beside it, and the plan is made again from what is there. Water it still can't see after a few looks (it
+ * lies behind a rise) is taken as remembered.
+ * @param {{cells: object[], water: {x: number, y: number, z: number}[]}} choice - the first plan (chooseGround)
+ * @param {object} how
+ * @param {() => object|Promise<object>} how.plan - makes the plan again from what the bot knows now
+ * @param {(water: {x: number, y: number, z: number}) => boolean} how.remembered - true for water not in view now
+ * @param {(water: {x: number, y: number, z: number}) => Promise<void>} how.look - turns the bot to look at it
+ * @returns {Promise<object>} the plan to go by
+ */
+export async function planBySeenWater(choice, { plan, remembered, look }) {
+    const looked = new Set();
+    while (choice.cells.length && looked.size < WATER_LOOKS) {
+        const water = choice.water.find(w => !looked.has(key(w.x, w.y, w.z)) && remembered(w));
+        if (!water) break;
+        looked.add(key(water.x, water.y, water.z));
+        await look(water);
+        choice = await plan();
+    }
+    return choice;
+}
+
 /**
  * Chooses the cells to till.
  * @param {(x: number, y: number, z: number) => ({name: string}|null)} read - what the bot knows is at a cell,

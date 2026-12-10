@@ -7,6 +7,10 @@
 // hiss or an explosion reaches the reflex the moment the server sends it.
 //
 // In the order of the mode list, which is their priority:
+//   - the lava reflex, `lava_safety` (lava_escape.js), and the drowning reflex, `drowning_safety` (breath.js),
+//     just before `self_preservation`: climbing straight out of lava, and swimming for air before it runs out,
+//     where self_preservation's own steps (a walk the pathfinder can't plan out of lava, a jump under a roof)
+//     leave the bot where it is;
 //   - the creeper reflex, `creeper_safety` (creeper_reflex.js), right after `self_preservation`;
 //   - the mob reflex, `mob_safety` (mob_reflex.js), right after it: low health, mobs aiming, crowds, hits
 //     from something unseen;
@@ -36,6 +40,8 @@ import { keepPathVerdicts } from '../library/path_verdicts.js';
 import { createCreeperReflex } from './creeper_reflex.js';
 import { createMobReflex } from './mob_reflex.js';
 import { createFightReflex } from './fight_reflex.js';
+import { createLavaEscape } from './lava_escape.js';
+import { createBreath } from './breath.js';
 import { createClaims } from './claims.js';
 import { createItemUse, shareEating } from './item_use.js';
 import { createShield } from './shield.js';
@@ -52,7 +58,7 @@ import { addPlaceCosts } from '../library/place_costs.js';
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
  * @param {string} [options.ordersDir] - the folder the standing orders set by command are kept in
- * @returns {{creeper: object, mob: object, fight: object, zones: object, orders: object}|null} what was
+ * @returns {{lava: object, breath: object, creeper: object, mob: object, fight: object, zones: object, orders: object}|null} what was
  *     installed, or null when the setting is off
  */
 export function installThreatReflexes(agent, { config = settings, ordersDir = null } = {}) {
@@ -65,6 +71,12 @@ export function installThreatReflexes(agent, { config = settings, ordersDir = nu
     const use = createItemUse();
     if (!shareEating(agent.bot, use)) agent.bot.once?.('spawn', () => shareEating(agent.bot, use));
     const shield = createShield(agent.bot, { use });
+    // Lava and water first: they kill sooner than any mob, and self_preservation keeps its turn for a water
+    // bucket and for what these leave to it.
+    const lava = createLavaEscape();
+    registerMode(lava.mode, { before: 'self_preservation' });
+    const breath = createBreath();
+    registerMode(breath.mode, { before: 'self_preservation' });
     const creeper = createCreeperReflex({ orders, shield });
     registerMode(creeper.mode, { after: 'self_preservation' });
     // A new life, or a new world, starts with nothing known about creepers.
@@ -115,7 +127,7 @@ export function installThreatReflexes(agent, { config = settings, ordersDir = nu
     // are as dangerous as they were. The watch forgets them when the dimension changes.
     watch.watch(agent);
     addPlaceCosts(agent.bot, zones);
-    const handle = { creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
+    const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
     agent.threatReflexes = handle;
     return handle;
 }

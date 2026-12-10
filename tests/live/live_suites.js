@@ -2,22 +2,18 @@
 // The live scripts that make up each edition's suite, as fleet.js --suite= runs them: a script added here is in
 // every release's run.
 
-// The quickest and most basic first, so a server that won't start or a broken sense shows up in a minute,
-// before the long agent and reflex scenes. The perception bench and the fight arenas are left out: they
-// measure rather than check, and run on their own.
-export const JAVA_SCRIPTS = ['fairplay_perception_smoke', 'fairplay_scenarios', 'narrow_view_scenarios', 'look_first_scenarios',
+// Every script here is one set of scenes that runs on either edition (stage.js): on a Java server by default, and
+// on a Bedrock one with --edition=bedrock. The quickest and most basic come first, so a server that won't start
+// or a broken sense shows up in a minute, before the long agent and reflex scenes. The perception bench, the
+// fight arenas and the routing head-to-heads are left out: they measure rather than check, and run on their own.
+const BOTH_EDITIONS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fairplay_scenarios', 'narrow_view_scenarios', 'look_first_scenarios',
     'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios', 'explore_scenarios', 'turning_scenarios', 'mining_scenarios',
     'neighbor_scenarios', 'storage_scenarios', 'stow_scenarios', 'storage_agent_scenarios', 'smelting_scenarios', 'farming_scenarios', 'danger_scenarios', 'mob_scenarios', 'threat_scenarios',
-    'villager_scenarios', 'agent_scenarios', 'narration_scenarios'];
+    'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'agent_scenarios', 'narration_scenarios', 'crafting_scenarios'];
 
-// The quickest first: if the bot can't join or the console doesn't answer, the smoke test says so in half a
-// minute, before the skills walk spends seven minutes on it. The fight arena and the routing head-to-head are
-// left out: they measure rather than check. A script in both lists is one set of scenes that runs on either
-// edition (stage.js).
-export const BEDROCK_SCRIPTS = ['bedrock_smoke', 'bedrock_perception', 'narrow_view_scenarios', 'look_first_scenarios',
-    'bedrock_memory', 'bedrock_memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'bedrock_hazards', 'travel_scenarios',
-    'explore_scenarios', 'turning_scenarios', 'bedrock_fair_play', 'bedrock_storage', 'bedrock_stow', 'bedrock_smelting',
-    'bedrock_farming', 'bedrock_neighbor', 'danger_scenarios', 'bedrock_threats', 'bedrock_skills'];
+// Each edition's suite. A script about something only one edition has goes in that edition's list alone.
+export const JAVA_SCRIPTS = [...BOTH_EDITIONS];
+export const BEDROCK_SCRIPTS = [...BOTH_EDITIONS];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
 
@@ -29,14 +25,12 @@ export const VIEWS = ['narrow', 'all'];
 // first, so that a long script started last doesn't keep a round going alone; once a round has run a script,
 // its own times (kept in the round's file) take the place of these. Only an order, never a time limit.
 export const TYPICAL_MINUTES = {
-    fairplay_perception_smoke: 0.5, fairplay_scenarios: 1, narrow_view_scenarios: 1.2, look_first_scenarios: 2,
-    memory_scenarios: 2, navigator_scenarios: 3.2, legs_scenarios: 5.5, hazard_scenarios: 1.6, travel_scenarios: 1,
-    explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 1.3, storage_scenarios: 1.5,
-    stow_scenarios: 1.5, storage_agent_scenarios: 0.8, smelting_scenarios: 13, farming_scenarios: 7, danger_scenarios: 1.5,
-    mob_scenarios: 6.3, threat_scenarios: 6, villager_scenarios: 0.4, agent_scenarios: 1.9, narration_scenarios: 0.8,
-    bedrock_smoke: 0.6, bedrock_perception: 0.7, bedrock_memory: 0.5, bedrock_memory_scenarios: 2.2, bedrock_fair_play: 1.4,
-    bedrock_storage: 1.5, bedrock_stow: 3.1, bedrock_smelting: 9, bedrock_farming: 7.5, bedrock_neighbor: 1.7,
-    bedrock_threats: 7, bedrock_hazards: 2.2, bedrock_skills: 8.3,
+    smoke_scenarios: 0.6, fairplay_perception_smoke: 0.5, fairplay_scenarios: 1.4, narrow_view_scenarios: 1.2, look_first_scenarios: 2,
+    memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 5.5, hazard_scenarios: 2, travel_scenarios: 1,
+    explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 2.2, storage_scenarios: 2.8,
+    stow_scenarios: 2.4, storage_agent_scenarios: 0.8, smelting_scenarios: 14, farming_scenarios: 10, danger_scenarios: 1.5,
+    mob_scenarios: 6.3, threat_scenarios: 6, survival_scenarios: 5, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
+    narration_scenarios: 0.8, crafting_scenarios: 2.5,
 };
 
 // How much of a machine a script needs to itself, for the scripts that fail when other runs crowd the CPU:
@@ -44,13 +38,10 @@ export const TYPICAL_MINUTES = {
 // nothing else takes that share while it runs. Every script not named here takes one run's share. Named on
 // evidence: a script that failed in a crowded round and passed when rerun on quiet machines.
 //   danger_scenarios: the walk round a danger zone must keep 16 blocks off; a starved route search settles for
-//     a nearer way. navigator_scenarios, bedrock_neighbor: the walk back must find the planks just built across
+//     a nearer way. navigator_scenarios, neighbor_scenarios: the walk back must find the planks just built across
 //     its way. legs_scenarios: the bot under ice must break through before its air runs out.
-//     bedrock_threats: the shield must be up between the sound of a skeleton's shot and its arrow landing.
-//     narration_scenarios (all of a machine, since it still failed with half): the server must answer a
-//     torch's placement within 5 s.
+//     mob_scenarios: on Bedrock the shield must be up between the sound of a skeleton's shot and its arrow landing.
 export const SIZES = {
-    danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', bedrock_neighbor: 'half',
-    bedrock_threats: 'half',
-    narration_scenarios: 'all',
+    danger_scenarios: 'half', navigator_scenarios: 'half', legs_scenarios: 'half', neighbor_scenarios: 'half',
+    mob_scenarios: 'half',
 };

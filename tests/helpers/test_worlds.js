@@ -9,8 +9,9 @@
 import path from 'node:path';
 import { readdirSync, rmSync, statSync } from 'node:fs';
 
-// The folders the live scripts make: vanilla_fixture.js's and mining_scenarios.js's, each named by its start time.
-const WORLD = /^(agent-)?verification-(\d+)$/;
+// The folders a live script's Java server is made in, each named by its start time, and by its port when two
+// servers may start in the same moment: vanilla_fixture.js makes `agent-verification-<time>-<port>`.
+const WORLD = /^(agent-)?verification-(\d+)(-\d+)?$/;
 // What only a script writes there, after a run with a model: such a folder is kept.
 const RESULTS = /^(results|replies.*|agent-log\.txt)/;
 const HOUR_MS = 60 * 60 * 1000;

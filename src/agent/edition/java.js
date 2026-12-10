@@ -45,7 +45,7 @@ const FURNACE_KINDS = new Set(['furnace', 'blast_furnace', 'smoker']);
 const CAULDRONS = new Map([['cauldron', null], ['water_cauldron', 'water'], ['lava_cauldron', 'lava'], ['powder_snow_cauldron', 'powder_snow']]);
 
 /**
- * The name of the sound a packet carries, or null.
+ * The name of the sound a packet carries, with a mob's sound under the mob's own name (mobSoundName), or null.
  *
  * mineflayer's own `soundEffectHeard` event can't be used for this: on 1.21 it looks each sound up one
  * place off in the sound list, so a cow's moo arrives named as an unrelated sound and its hurt cry as its
@@ -53,11 +53,46 @@ const CAULDRONS = new Map([['cauldron', null], ['water_cauldron', 'water'], ['la
  * protocol always counts from 0, so the lookup goes by where the list starts.
  */
 function soundNameOf(registry, packet) {
+    return mobSoundName(registry, packetSoundName(registry, packet));
+}
+
+function packetSoundName(registry, packet) {
     if (typeof packet?.soundName === 'string') return packet.soundName;                 // older servers name it outright
     if (typeof packet?.sound?.data?.soundName === 'string') return packet.sound.data.soundName; // a sound given by name
     const id = packet?.sound ? packet.sound.soundId : packet?.soundId;                   // its place in the game's sound list
     const base = registry?.soundsArray?.[0]?.id ?? 0;
     return Number.isInteger(id) ? registry?.sounds?.[id + base]?.name ?? null : null;
+}
+
+// For each game data, the mob each family of entity sounds belongs to, worked out the first time it is heard.
+const SOUND_MOBS = new WeakMap();
+
+/**
+ * A mob's sound under the mob's own name. The game gives some animals a voice of their own (a moody cow, an
+ * angry wolf, a young pig) and files each voice as a family of sounds beside the mob's: `entity.cow_moody.ambient`
+ * beside `entity.cow.ambient`. A player hears a cow either way, so a family that is no mob's name is given
+ * the name of the mob it belongs to: the longest run of its words that is a mob, or its words run together
+ * (`puffer_fish`, the pufferfish). A family that belongs to no mob (`generic`) is left as it is.
+ */
+function mobSoundName(registry, name) {
+    const match = /^((?:minecraft:)?entity\.)([a-z_]+)(\..+)$/.exec(name ?? '');
+    const mobs = registry?.entitiesByName;
+    if (!match || !mobs || mobs[match[2]]) return name;
+    let families = SOUND_MOBS.get(registry);
+    if (!families) SOUND_MOBS.set(registry, families = new Map());
+    if (!families.has(match[2])) families.set(match[2], mobOfFamily(mobs, match[2]));
+    return `${match[1]}${families.get(match[2])}${match[3]}`;
+}
+
+function mobOfFamily(mobs, family) {
+    const words = family.split('_');
+    for (let length = words.length - 1; length > 0; length--) {
+        for (let first = 0; first + length <= words.length; first++) {
+            const run = words.slice(first, first + length).join('_');
+            if (mobs[run]) return run;
+        }
+    }
+    return mobs[words.join('')] ? words.join('') : family;
 }
 
 /**
@@ -571,19 +606,22 @@ export const javaEdition = Object.freeze({
      * clothes it wears) and how far it has come in that job (the badge on its belt, 1 for a novice to 5
      * for a master). Java keeps the job and level together in one entry of the villager's metadata, the
      * job as its place in the game's list. That entry was 18 up to 1.21 and is 19 from 26.1, which added
-     * one before it, so it is found by its shape. Versions before 1.14 sent only the job's number, at 18.
+     * one before it, so it is found by its shape, never by its place: from 26.1 entry 18 is a number that
+     * counts down while a villager shakes its head.
+     *
+     * A server sends only the entries that differ from what a new mob starts with, and a villager starts
+     * with no job, as a novice. So a villager the server sent no such entry for is that: unemployed, level 1.
      *
      * @param {object} entity - a mob the bot can see
      * @returns {{baby: boolean, profession: string|null, level: number|null}|null} null when it is not a
-     *     villager; a job or level that isn't known is null
+     *     villager; a job this list lacks, or a level that isn't a whole number, is null
      */
     villagerOf(entity) {
         if (entity?.name !== 'villager') return null;
         const data = Object.values(entity.metadata ?? {})
             .find(value => value && typeof value === 'object' && value.villagerProfession !== undefined);
-        const job = data ? data.villagerProfession : typeof entity.metadata?.[18] === 'number' ? entity.metadata[18] : null;
-        const level = Number.isInteger(data?.level) ? data.level : null;
-        return { baby: isBaby(entity), profession: PROFESSIONS[job] ?? null, level };
+        if (!data) return { baby: isBaby(entity), profession: PROFESSIONS[0], level: 1 };
+        return { baby: isBaby(entity), profession: PROFESSIONS[data.villagerProfession] ?? null, level: Number.isInteger(data.level) ? data.level : null };
     },
 
     /**

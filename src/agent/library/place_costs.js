@@ -29,6 +29,7 @@
 import pf from 'mineflayer-pathfinder';
 
 const sourcesOf = new WeakMap(); // bot -> Set of price sources
+const unpriced = new WeakSet();  // movements whose searches pay no place's price
 let outermost = null;            // the wrapper that is on the class now
 let pricing = 0;                 // > 0 while a priced call runs: a wrapper further in passes the call through
 
@@ -48,7 +49,7 @@ export function patchRoutePricing() {
     if (proto.getNeighbors === outermost) return;
     const inner = proto.getNeighbors;
     const wrapper = function (node) {
-        const sources = pricing === 0 ? sourcesOf.get(this.bot) : null;
+        const sources = pricing === 0 && !unpriced.has(this) ? sourcesOf.get(this.bot) : null;
         if (!sources?.size) return inner.call(this, node);
         let neighbors;
         pricing++;
@@ -79,6 +80,19 @@ export function addPlaceCosts(bot, source) {
     if (!sources) sourcesOf.set(bot, sources = new Set());
     sources.add(source);
     return () => sources.delete(source);
+}
+
+/**
+ * Marks movements whose route searches pay no place's price: for a search that only asks whether there is
+ * a way. No price changes that answer, and a goal in the middle of a place takes a priced search many
+ * times as many steps to reach: every step toward it costs more than the search expects, so it tries the
+ * ground all round first.
+ * @param {object} movements - the pathfinder's `Movements` a search is run with
+ * @returns {object} the same movements
+ */
+export function searchUnpriced(movements) {
+    unpriced.add(movements);
+    return movements;
 }
 
 /** What a cell costs one bot to be in, from all its sources: 0 where nothing is priced. */

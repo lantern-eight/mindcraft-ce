@@ -10,7 +10,7 @@
 //   - a walk across an arena, with no zone and then with one where illagers were seen: how close the
 //     walk comes to where they stood, and how much longer it takes;
 //   - a walk out of the middle of a zone: straight, and no slower;
-//   - the zones a skeleton aiming at the bot and an explosion heard leave, and where they are;
+//   - the zones an evoker in view, a skeleton aiming at the bot and an explosion heard leave, and where they are;
 //   - the lines the model gets: none from a zone. The behavior log says once that the bot saw illagers.
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
@@ -98,6 +98,9 @@ try {
     await cmd('difficulty normal');
     await stage.noSpawning();
     await stage.freezeDay();
+    // Clear skies for as long as the script runs: a storm dims the daylight routes are priced by, keeps
+    // skeletons from burning, and strikes where it likes.
+    await cmd('weather clear 1000000');
     await stage.keepLoaded(-40, -40, 40, 40);
 
     // A flat stone floor with its top at y 69, a wall round the edge, open air above, nothing alive but the bot.
@@ -201,6 +204,20 @@ try {
     });
 
     // ---- What else makes a zone ----
+
+    await step('an evoker in view makes a zone, under either edition\'s name for it, and the behavior log calls it an evoker', async () => {
+        await reset();
+        await stage.giveEffect(NAME, 'resistance', 30, 4); // nothing it conjures can hurt the bot here
+        await stage.summonStill('evoker', 0.5, 70, 0.5);
+        await waitFor(() => zones.list().some(z => z.kind === 'illagers'), 8000, () => JSON.stringify(zones.list()));
+        const zone = zones.list().find(z => z.kind === 'illagers');
+        const log = bot.modes.behavior_log.trim();
+        await stage.clearEntities();
+        assert.ok(flat(zone, MIDDLE) < 4, `where it stood: ${JSON.stringify(zone)}`);
+        assert.match(log, /Saw an evoker \(/);
+        assert.equal(messages.length, 0, 'no line to the model');
+        return { zone: { x: round1(zone.x), z: round1(zone.z), radius: zone.radius }, log };
+    });
 
     await step('a skeleton aiming at the bot leaves a zone where it stood', async () => {
         await reset({ x: -20.5 });

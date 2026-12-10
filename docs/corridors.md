@@ -165,8 +165,18 @@ A leg that brought the bot no nearer, by the plan's own reckoning, marks the map
 | The way led underground | The tile it turned back in, from every side |
 
 A leg is stopped when it has stopped getting on: for 40 seconds the bot has come no nearer the tile it is
-steered at and has climbed no higher, as when it paces the foot of a face or has gone down into a hollow
-beside its way. No leg goes on for more than 2 minutes.
+steered at and has climbed no higher, as when it paces the foot of a face. No leg goes on for more than 2
+minutes.
+
+**Down in a hollow** it is stopped sooner. A hollow is ground 5 blocks or more under both where the leg began
+and the ground the map holds for the tile the leg is steered at; low ground the way leads down to, a valley
+floor, is none. A bot that has been down in one for 15 seconds, and has not got on for as long, has gone down
+into a hollow beside its way. Down there every wall hides ground it has not
+seen, which a route takes for a way up, so it would walk to one after another. Instead it climbs back to where
+the leg began, by the way it came down, which is the one way out it knows, and looks round. The spots it went
+through down there are places its routes go round for three minutes, so the next leg keeps to the high ground.
+The climb back is given 30 seconds; a bot that can't get back up goes on from where it is. A leg going
+downhill on its way comes nearer its aim with every step, and is left alone.
 
 The next plan goes round the mark where another way is cheaper, and comes back to it where none is. Six failed
 legs in a row end the corridor, and the walk is planned to the goal itself, as a walk with no corridor is.

@@ -13,8 +13,7 @@
 //   1. A lit creeper (seen lit, or a hiss remembered) within 7 blocks: back off.
 //   1b. A creeper the bot already backed off from, coming again (it is following): finish the encounter.
 //       Armed well enough (at most 4 hits needed) and with health 10 or more: hit it and step back, going
-//       back in only once its fuse has run down. Otherwise leave it behind for good. On Bedrock always leave: its
-//       creepers follow rules of their own that are not measured yet.
+//       back in only once its fuse has run down. Otherwise leave it behind for good.
 //   2. A creeper within 3 blocks whose fuse isn't lit yet: back off before it lights. An explosion heard
 //      very close: back off from it (another may follow).
 // A creeper well above a bot that is underground can't reach it, and is only watched.
@@ -22,8 +21,8 @@
 // A standing order about creepers (orders.js) changes how an encounter goes, never whether a lit creeper is
 // moved away from:
 //   fight  a creeper seen within 6 blocks is met as rule 1b meets a following one, at the first meeting:
-//          hit it and step back when armed well enough (Java only), going in only once its fuse has run
-//          down. Not armed well enough, or on Bedrock, the order changes nothing.
+//          hit it and step back when armed well enough, going in only once its fuse has run down. Not
+//          armed well enough, the order changes nothing.
 //   flee   every reason to move (rules 1, 1b and 2, and a creeper seen coming within 8) leaves it for good
 //          at once, to the order's distance, instead of backing off and waiting for it to follow.
 //
@@ -76,7 +75,7 @@ export function blockTheBlast(creeper, { stuck = false } = {}) {
 /**
  * @param {object[]} creepers - from the threat picture, nearest first: {key, position, distance, lit,
  *     fuse, seenNow, source, encounters}
- * @param {object} self - {position, health, gameMode, edition: 'java'|'bedrock', underground, hitsNeeded}
+ * @param {object} self - {position, health, gameMode, underground, hitsNeeded}
  * @param {object} [extra]
  * @param {{position: object, distance: number}|null} [extra.explosion]
  * @param {{stance: string, distance?: number}|null} [extra.order] - the standing order about creepers that
@@ -116,11 +115,11 @@ function backOff(creeper, why) {
     return { stance: 'back_off', key: creeper.key, from: creeper.position, reason, sprint: true, distance: BACK_OFF_TO + (creeper.slack ?? 0) };
 }
 
-// Whether the bot can hit a creeper and step back: Java's rules, a weapon that kills it in 4 hits, and half
-// health, or the order's own minimum (orders.js gives no order under it).
+// Whether the bot can hit a creeper and step back: a weapon that kills it in 4 hits, and half health, or the
+// order's own minimum (orders.js gives no order under it).
 export function fitToHit(self, order) {
     const health = order?.stance === 'fight' ? 0 : MIN_HEALTH;
-    return self.edition !== 'bedrock' && self.hitsNeeded <= MAX_HITS && self.health >= health;
+    return self.hitsNeeded <= MAX_HITS && self.health >= health;
 }
 
 // Rule 1b: the same creeper again, or a creeper the bot was told to fight. Finish it, by hitting it or by

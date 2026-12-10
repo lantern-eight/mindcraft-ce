@@ -58,7 +58,9 @@ Details that matter:
   each game tick: looking round, turning to a block it is about to dig, the fight and the reflexes alike. So a
   look behind takes time, and what it passes over on the way is what it sees. While its head comes round it
   walks the way it means to go on the keys (a step back, aside, a diagonal), as a player does, rather than
-  the way it faces; and it looks down before it jumps to build a pillar under itself. A turn ends where the
+  the way it faces; and it looks down before it jumps to build a pillar under itself. A jump on a walk waits,
+  the bot standing, until it faces the way it jumps: a sprinting jump throws a player the way they face,
+  whatever keys they hold. A turn ends where the
   server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to. To
   dig a block it turns only as far as the nearest part of the block it can see, a little in from the edge,
   as a player moves the crosshair just onto it, not to the block's middle: digging a staircase, that was
