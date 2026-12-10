@@ -55,3 +55,29 @@ test('a line that grazes the corner of a wall counts as blocked; aiming at the s
     const aim = clearAim(blockAt, eye, lava, true);
     assert.ok(aim && aim.y > 63.5, 'it aims at the surface');
 });
+
+// The survival scene's pool behind a doorway: cobblestone round a pool of water at x 10 to 12, z 0 to 2, a
+// corridor along z -2 and down x 8, and a doorway at x 9, z 1 between the corridor and the pool.
+function doorway() {
+    const cells = {};
+    for (let x = 6; x <= 17; x++) for (let z = -3; z <= 4; z++) for (const y of [64, 65]) cells[`${x},${y},${z}`] = 'cobblestone';
+    for (let x = 10; x <= 12; x++) for (let z = 0; z <= 2; z++) {
+        cells[`${x},63,${z}`] = 'water';
+        for (const y of [64, 65]) cells[`${x},${y},${z}`] = 'air';
+    }
+    for (const y of [64, 65]) {
+        for (let x = 8; x <= 16; x++) cells[`${x},${y},-2`] = 'air';
+        for (let z = -1; z <= 1; z++) cells[`8,${y},${z}`] = 'air';
+        cells[`9,${y},1`] = 'air';
+    }
+    return world(cells);
+}
+
+test('a spot whose view of the block holds only from the middle of its cell is no spot when the walk may stop off it', () => {
+    const blockAt = doorway(), water = { x: 11, y: 63, z: 0 };
+    const middleOnly = standToUseGoal(blockAt, water, { reach: 4.2, liquid: true });
+    const anywhere = standToUseGoal(blockAt, water, { reach: 4.2, liquid: true, anywhereInCell: true });
+    assert.equal(middleOnly.isEnd({ x: 8, y: 64, z: 1 }), true, 'behind the doorway, from the middle of the cell');
+    assert.equal(anywhere.isEnd({ x: 8, y: 64, z: 1 }), false, 'a quarter of a block off the middle, the doorway\'s post is in the way');
+    assert.equal(anywhere.isEnd({ x: 9, y: 64, z: 1 }), true, 'in the doorway, from anywhere in it');
+});

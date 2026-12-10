@@ -25,6 +25,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Using a bucket or another tool on a block seen through a doorway or a gap: on Bedrock Edition the bot could stop
+  off the middle of the spot it chose, where the edge of the gap hid the block, and say a block was in the way. It now
+  stands where the block is in view from anywhere it may stop.
 - A block search whose condition asks where the block is (`b => b.position.y > 60`) finds the blocks in view and
   in memory that pass it. Every block of a kind the condition turned down without a place was skipped.
 - `giveToPlayer` throws only once the bot stands where the stack reaches the player, and says so when it can't
