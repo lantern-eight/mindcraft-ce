@@ -25,6 +25,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Tending a field no longer stops part way, saying the crops gave nothing, when the drops were only slow to be picked
+  up: the bot fetches what lies on the cells it just cut first.
 - Chest sorting clicks a chest once more when a busy server doesn't answer the first click, instead of leaving the
   chest out of the sort.
 - Under fair play, the note that a search finds only what the bot has seen, and to explore, is no longer added where
