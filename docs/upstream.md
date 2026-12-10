@@ -5,7 +5,7 @@ already on `main` (or, for a library, in the copy `package.json` pins), so this 
 one is merged upstream, the next update brings a change this fork already has, and goes in cleanly. Each pull
 request says why the fix is needed and how it was tested.
 
-How a fix is made and offered is in [CLAUDE.md](../CLAUDE.md), "Fixes to Inherited Code". Libraries pinned to
+How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code". Libraries pinned to
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 

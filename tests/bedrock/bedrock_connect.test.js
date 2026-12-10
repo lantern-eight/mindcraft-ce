@@ -40,7 +40,7 @@ test('the edition setting is listed for MindServer, with the same default as set
 
 test('the default edition comes with a version and a port for it', () => {
     // main defaults to Java Edition, and the bedrock branch, which installs the Bedrock libraries, to
-    // Bedrock (CLAUDE.md, "Two Editions, Two Branches"). Either way the rest of the defaults fit.
+    // Bedrock (AGENTS.md, "Two Editions, Two Branches"). Either way the rest of the defaults fit.
     if (isBedrock(settings)) {
         assert.equal(settings.port, DEFAULT_BEDROCK_PORT, 'a Bedrock server\'s usual port');
         assert.equal(settings.minecraft_version, 'auto', 'whatever the server runs');

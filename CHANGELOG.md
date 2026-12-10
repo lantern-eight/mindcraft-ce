@@ -15,6 +15,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   `src/agent/fairplay/`), and `npm test` runs every `tests/**/*.test.js`. Tests that Mindcraft-CE also has, and
   the fork's tests of code it inherited, stay in `tests/` itself.
 
+- The working rules for agents are in `AGENTS.md`. `CLAUDE.md` imports it, for Claude Code.
+
 ### Fixed
 
 - A fleet round (`tests/live/fleet.js`) starts from a new checkout or worktree that has no `server_data/` folder
