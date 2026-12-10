@@ -20,6 +20,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   an item frame, an armor stand, a thrown snowball) are no longer reported as if a mob had made them.
 - With fair play's `sight` set to `"open_face"` and a narrowed view, a block behind the bot is no longer seen: like
   every other sight rule, it now takes only what is on screen.
+- A fight to the kill (`!attack`, `attackEntity`) that loses its mob, out of range or out of view, says the bot lost
+  sight of it, and stops chasing it, instead of saying it killed the mob and leaving the chase running. It
+  claims a kill only for a death the bot saw.
 
 ## [1.46.0-bedrock.1.48.0] - 2026-12-10
 
