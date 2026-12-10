@@ -116,6 +116,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A farming round whose dig of a ripe crop fails (the server cuts it short) tries that crop again on its
   next pass, as it does a planting that didn't take, instead of leaving it standing ripe; one still standing
   at the end is in the round's report.
+- A bot no longer walks on unsteered while its route is still being worked out. A search that takes more than
+  a tick has no route to give on some ticks, and on those the walk kept whatever keys it last held: a bot going
+  down a canyon's wall ran off a ledge at a sprint and fell 23 blocks to its death, and one that had backed to an
+  edge to place a block walked off the edge behind it. With a goal and no route to walk, it now lets go of the
+  keys and stands until it has one (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#445). Over 166 route trips on both editions with it there was no death,
+  where there had been about one in a hundred.
 - A bot building a pillar up out of a shaft no longer ends its walk a block up with no path when the block it
   placed under itself didn't take. The route was planned again at the top of the jump, over air, where
   there is no move; it now waits a moment for the bot to land (the pathfinder pin has a fix of this fork's,
