@@ -140,6 +140,9 @@ function couldPass(block, test) {
 
 // How many matching cells a block search looks at between readings of the clock for its time budget.
 const CELLS_PER_CLOCK_READ = 16;
+// The sections within this many blocks of the search's centre are always looked over in full, whatever the time
+// budget: it is a safety net for huge searches, and a busy machine must not leave the bot blind to what is beside it.
+const ALWAYS_SEARCHED = 8;
 
 /**
  * @param {object} options
@@ -405,15 +408,16 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
         let visits = 0, outOfTime = false;
         const pastDeadline = () => (outOfTime ||= clock() > deadline);
         for (const section of sectionsInRange({ x: ox, y: oy, z: oz }, maxDistance, minY, maxY)) {
+            const nearBy = section.minDistSq <= ALWAYS_SEARCHED * ALWAYS_SEARCHED;
             // Sections come nearest first, so once enough are found and the next section is farther than
             // all of them, nothing better is left. The time budget is a safety net for huge searches:
             // what was found so far is still the nearest known within the part that was scanned.
             if (found.length >= count && section.minDistSq > worst) break;
-            if (pastDeadline()) break;
+            if (!nearBy && pastDeadline()) break;
             const column = columnAt(section.cx, section.cz);
             if (!column) continue;
             scanSection(edition, column, section.cx, section.sy, section.cz, minY, mayMatch, (x, y, z, stateId) => {
-                if (++visits % CELLS_PER_CLOCK_READ === 0 && pastDeadline()) return true;
+                if (!nearBy && ++visits % CELLS_PER_CLOCK_READ === 0 && pastDeadline()) return true;
                 const d2 = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2;
                 if (d2 > r2 || !perceivable(x, y, z)) return;
                 if (needsBlock && !accepts(bot.blockAt(new Vec3(x, y, z)))) return;

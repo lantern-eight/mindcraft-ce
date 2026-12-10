@@ -25,6 +25,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A block search on a busy machine always looks over the few blocks round the bot in full before its time limit can
+  cut it short. On Bedrock Edition one came back empty with the block it was after in plain view, three blocks off.
 - `tillAndSow` sows only once the ground has turned to farmland, and says it planted only once the crop shows. On a
   busy server the seed went onto the grass before the hoe's work showed, nothing grew, and it still said it planted.
 - With threat reflexes on, the bot no longer looks an enderman in the eye just after it appears or teleports: its
