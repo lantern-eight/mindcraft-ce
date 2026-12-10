@@ -15,6 +15,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   mob, instead of keeping every mob it ever saw for as long as the bot stays in one dimension.
 - A block search started while another was running (from a search's own test of a block) no longer leaves the first
   one reading the wrong cells for the rest of its row.
+- The sounds a bot hears name the mob that made them: a pufferfish, a baby animal or a wolf's mood is heard as that
+  mob, and is marked seen when the mob is in view. Sounds from no mob (the cry every hostile mob shares, a painting,
+  an item frame, an armor stand, a thrown snowball) are no longer reported as if a mob had made them.
 
 ## [1.46.0-bedrock.1.48.0] - 2026-12-10
 
