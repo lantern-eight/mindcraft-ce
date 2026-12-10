@@ -235,8 +235,10 @@ declined.
    over the machines in `fleet.json` (or the machine running it, without one), with each edition's libraries taken to
    them (Bedrock's from `origin/bedrock`: fetch first). Fair play's view can be either, and people use both.
    The routes are run once in full on that tip too, on both editions: `node tests/live/fleet.js
-   --routes=java,bedrock`. They don't gate the release: a trip over natural land can miss. Read how many
-   trips arrive on each route, and look into a route that does worse than it has been doing:
+   --routes=java,bedrock`, with its default of two trips of each route on each edition and nothing else in the
+   round, so every release's record counts the same trips and compares with the last. They don't gate the
+   release: a trip over natural land can miss. Read how many trips arrive on each route, and look into a route
+   that does worse than it has been doing:
    `node tests/live/round_check.js <round> --against=release` compares it with the last release's routes, kept
    in `tests/live/route_results.json`, and also counts the trips that stood trapped, died in a loop, dug or swam
    more than before.
@@ -247,7 +249,8 @@ declined.
    places at the top of `package-lock.json`. With the version set, run `node
    tests/live/fairplay_perception_bench.js --record`: it must pass against the last release's timings, and
    its result in `tests/live/perception_bench_results.json` goes in this commit. So does the full route round's
-   record: `node tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results.json` under
+   record, from that round on the final commit alone (never reruns or extra trips added to it): `node
+   tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results.json` under
    the version. Only for a release, not for each commit on a working branch.
 3. When approved, push the branch and open its pull request into `main`. Once it is merged,
    put a signed, annotated tag `vX` on the merge commit and push the tag.
