@@ -4,6 +4,7 @@ import * as mc from '../../utils/mcdata.js';
 import { worldQueries } from './world_queries.js';
 // Path verdicts found a moment ago, when a module keeps them (fork hook, docs/core-hooks.md 26).
 import { keptVerdict, keepVerdict } from './path_verdicts.js';
+import { searchUnpriced } from './place_costs.js';
 
 
 export function getNearestFreeSpace(bot, size=1, distance=8) {
@@ -23,13 +24,21 @@ export function getNearestFreeSpace(bot, size=1, distance=8) {
         maxDistance: distance,
         count: 1000
     });
+    // The air the bot's own body is in isn't free: a block put there would go where the bot stands.
+    const feet = bot.entity.position;
+    const halfWidth = (bot.entity.width ?? 0.6) / 2;
+    const height = bot.entity.height ?? 1.8;
+    const bodyTakes = cell => cell.x + 1 > feet.x - halfWidth && cell.x < feet.x + halfWidth
+        && cell.z + 1 > feet.z - halfWidth && cell.z < feet.z + halfWidth
+        && cell.y + 1 > feet.y && cell.y < feet.y + height;
     for (let i = 0; i < empty_pos.length; i++) {
         let empty = true;
         for (let x = 0; x < size; x++) {
             for (let z = 0; z < size; z++) {
                 let top = worldQueries().blockAt(bot, empty_pos[i].offset(x, 0, z));
                 let bottom = worldQueries().blockAt(bot, empty_pos[i].offset(x, -1, z));
-                if (!top || top.name !== 'air' || !bottom || bottom.drops.length == 0 || !bottom.diggable) {
+                if (!top || top.name !== 'air' || !bottom || bottom.drops.length == 0 || !bottom.diggable
+                    || bodyTakes(empty_pos[i].offset(x, 0, z))) {
                     empty = false;
                     break;
                 }
@@ -139,8 +148,18 @@ export function getNearestBlocks(bot, block_types=null, distance=8, count=10000)
     else {
         if (!Array.isArray(block_types))
             block_types = [block_types];
+        // A name the game doesn't know is skipped, so a list can name blocks that only some versions have.
+        // When none of the names is known, the search could never find anything: say which names those
+        // were instead, so a misspelled block reads as one rather than as a block that isn't nearby.
+        const unknown = [];
         for(let block_type of block_types) {
-            block_ids.push(mc.getBlockId(block_type));
+            const id = mc.getBlockId(block_type);
+            if (id === null) unknown.push(block_type);
+            else block_ids.push(id);
+        }
+        if (block_ids.length === 0) {
+            if (unknown.length === 0) return [];
+            throw new Error(`Unknown block name${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}. Use the block's own name, such as "oak_log".`);
         }
     }
     return getNearestBlocksWhere(bot, block_ids, distance, count);  
@@ -212,7 +231,12 @@ export function getPlayerEntity(bot, username) {
      * @example
      * let player = world.getPlayerEntity(bot, 'Steve');
      **/
-    return worldQueries().entities(bot).find(entity => entity.type === 'player' && entity.username === username) ?? null;
+    // Names are unique on a server whatever their case, and a model often writes one in another case than the
+    // game's. The name as written is looked for first, and then the same name in any case.
+    const players = worldQueries().entities(bot).filter(entity => entity.type === 'player');
+    const lower = String(username).toLowerCase();
+    return players.find(entity => entity.username === username)
+        ?? players.find(entity => entity.username?.toLowerCase() === lower) ?? null;
 }
 
 
@@ -395,6 +419,7 @@ export async function isClearPath(bot, target) {
     movements.canDig = false;
     movements.canPlaceOn = false;
     movements.canOpenDoors = false;
+    searchUnpriced(movements); // fork hook: whether there is a way is no question of what it costs (place_costs.js)
     let goal = new pf.goals.GoalNear(target.position.x, target.position.y, target.position.z, 1);
     // getPathTo(movements, goal, timeout) runs only the first slice of the search: the pathfinder stops after
     // bot.pathfinder.tickTimeout (40 ms) and says "partial", expecting to be called again. A way that took
@@ -416,9 +441,8 @@ export function shouldPlaceTorch(bot) {
     if (!bot.modes.isOn('torch_placing') || bot.interrupt_code) return false;
     const pos = getPosition(bot);
     // TODO: check light level instead of nearby torches, block.light is broken
-    let nearest_torch = getNearestBlock(bot, 'torch', 6);
-    if (!nearest_torch)
-        nearest_torch = getNearestBlock(bot, 'wall_torch', 6);
+    // One search for a torch on the ground or on a wall.
+    let nearest_torch = getNearestBlock(bot, ['torch', 'wall_torch'], 6);
     if (!nearest_torch) {
         const block = worldQueries().blockAt(bot, pos);
         let has_torch = bot.inventory.findInventoryItem('torch');

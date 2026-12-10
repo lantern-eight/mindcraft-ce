@@ -21,7 +21,7 @@ export async function waitFor(check,timeout=30000,detail=()=> '') {
 // Fork hook: `heap` is the most memory the server may take, for a server that makes a lot of land at once.
 export async function vanillaFixture(port=55918,{properties={},heap='1G'}={}) {
     await pruneLeftoverServers();pruneTestWorlds();await assertPortFree(port);
-    const dir=path.resolve(`server_data/agent-verification-${Date.now()}`);
+    const dir=path.resolve(`server_data/agent-verification-${Date.now()}-${port}`);
     const jar=path.resolve(process.env.MC_TEST_SERVER_JAR||'server_data/local-test/server.jar');
     if(!existsSync(jar)) throw new Error(`Set MC_TEST_SERVER_JAR to a Minecraft Java ${GAME_VERSION} server jar`);
     mkdirSync(dir,{recursive:true});writeFileSync(path.join(dir,'eula.txt'),'eula=true\n');

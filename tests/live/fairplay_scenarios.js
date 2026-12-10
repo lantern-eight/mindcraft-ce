@@ -1,36 +1,38 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live fair-play scenarios against a real server (no model calls, free to run).
-//   node tests/live/fairplay_scenarios.js [--port=55922]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/fairplay_scenarios.js [--edition=java|bedrock] [--port=55922] [--only=<part of a step's name>] [--no-world-memory]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
-// The unit tests check each rule on hand-built worlds. These check the whole thing put together the way
-// a real agent runs it: fair play installed by its normal hook, CE's real skills and reflexes, real
-// chunk data and packets. The server console is the "director" that builds each scene, so the bot
-// never needs a command or operator rights itself.
+// The unit tests check each rule on hand-built worlds, and fairplay_perception_smoke.js checks sight and
+// hearing on their own. These check the whole thing put together the way a real agent runs it: fair play
+// installed by its normal hook, with the reach guard, fair legs and the code runner, CE's real skills and
+// reflexes, real chunk data and packets. The server console is the "director" that builds each scene, so the
+// bot never needs a command or operator rights itself.
 //
-// The throwaway server has anti-xray off, so the bot is sent every buried ore. Passing here means the
-// bot-side rules hold with no help from the server.
+// Either server sends the bot every block it has loaded, buried or not (the Java one has anti-xray off).
+// Passing here means the bot-side rules hold with no help from the server.
 //
 // World memory is on, as it is in the shipped settings, so these are the rules as a person runs them.
 // `--no-world-memory` runs the same scenes with it off, when the bot knows only what is in view now.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
-import { fairPlaySettings } from '../helpers/live_view.js';
-import { watchCommands } from '../helpers/command_watch.js';
+import { openStage, delay, waitFor, EDITION } from './stage.js';
+import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 
-const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55922);
+const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+const port = Number(arg('port') || 55922);
+const ONLY = arg('only');
 const worldMemory = !process.argv.includes('--no-world-memory');
 const NAME = 'FairPlayer';
 const results = [];
 const step = async (name, fn) => {
+    if (ONLY && !name.includes(ONLY)) return;
     const started = Date.now();
     const details = await fn();
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
@@ -38,10 +40,26 @@ const step = async (name, fn) => {
     console.log(JSON.stringify(result));
 };
 
-const server = await vanillaFixture(port);
+// How far a survival player reaches a block, from the eye: the game's own number, half a block more on
+// Bedrock than on Java. The reach scene stands the bot just inside it and just past it.
+const BLOCK_REACH = { java: 4.5, bedrock: 5 }[EDITION];
+
+// A stone platform in the air, with its top at y 69 and the bot in the middle, at 0, 70, 0. It reaches EDGE
+// blocks out each way: backing away from the zombie, the bot keeps to ground it has seen, and needs room on
+// the platform to back off to.
+const EDGE = 28;
+const LUMP = [[5, 70, -2], [9, 74, 2]];                  // east: a lump of stone...
+const BURIED = [[7, 72, 0], [8, 71, -1], [7, 71, 1]];    // ...with three diamonds buried inside
+const IN_VIEW = [5, 71, 0];                              // and later one on its face, in plain view
+const CHEST = [0, 70, 8];                                // south: a sealed stone room with a chest in it
+const WALL = [[-3, 70, -6], [3, 73, -6]];                // north: a wall, with a zombie behind it
+const GAP = [[-1, 70, -6], [1, 71, -6]];                 // ...and the gap opened in it
+const ZOMBIE = [0, 70, -9];                              // where that zombie stands
+
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(), world_memory: worldMemory });
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: worldMemory });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
@@ -54,9 +72,13 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
-    const commandsSent = watchCommands(bot);
+    await stage.join(bot);
+    const cmd = stage.cmd;
+    const fill = (a, b, block) => cmd(`fill ${a.join(' ')} ${b.join(' ')} ${block}`);
+    const set = (cell, block) => cmd(`setblock ${cell.join(' ')} ${block}`);
+    /** Puts the bot in the middle of a cell, facing a way: 0 is south, 90 west, 180 north, -90 east. */
+    const tpTo = async ([x, y, z], yaw = 0) => { await cmd(`tp ${NAME} ${x + 0.5} ${y} ${z + 0.5} ${yaw} 0`); await delay(1000); };
+    const HOME = [0, 70, 0];
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {
@@ -79,25 +101,37 @@ try {
     });
     assert.ok(handle, 'fair play installed');
     assert.equal(Boolean(handle.memory), worldMemory, 'world memory is on or off as asked');
+    assert.ok(handle.legs, 'routes are planned over what the bot has seen');
+    assert.match(handle.scope, /^world:-?[0-9a-f]+\//, `what the bot knows is kept by the world's name: ${handle.scope}`);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth; the bot may not
     const count = item => bot.inventory.items().filter(i => i.name === item).reduce((n, i) => n + i.count, 0);
+    const said = stage.said(bot); // each chat line the bot sends, as it leaves the client
 
-    // A stone platform in the air, the bot in the middle facing east, with a pickaxe and some dirt.
-    await cmd('fill -14 69 -14 14 69 14 stone');
-    await cmd('fill -14 70 -14 14 80 14 air');
-    await cmd(`tp ${NAME} 0.5 70 0.5 -90 0`);
+    // The bot is still where it joined, on the world's own ground, when fair play checks its wiring.
+    await step('F6: at spawn, fair play checked its own wiring: a block buried under the bot was unknown to it', async () => {
+        // A check that found no buried block at once (the ground not loaded yet) tries again five seconds later.
+        await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the check said: ${handle.wiring?.reason}`);
+        assert.equal(handle.wiring.status, 'ok', handle.wiring.reason);
+        return { wiring: handle.wiring.reason };
+    });
+
+    // The platform, the bot in the middle facing east, with a pickaxe and some dirt.
+    await stage.noSpawning();
+    await stage.freezeDay();
+    await fill([-EDGE, 69, -EDGE], [EDGE, 69, EDGE], 'stone');
+    for (const y of [70, 76]) await fill([-EDGE, y, -EDGE], [EDGE, y + 5, EDGE], 'air');
+    stage.fillsFit();
+    await tpTo(HOME, -90);
     await cmd(`give ${NAME} iron_pickaxe`);
     await cmd(`give ${NAME} dirt 8`);
-    // East: a lump of stone with three diamonds buried inside.
-    await cmd('fill 5 70 -2 9 74 2 stone');
-    const buried = [[7, 72, 0], [8, 71, -1], [7, 71, 1]];
-    for (const [x, y, z] of buried) await cmd(`setblock ${x} ${y} ${z} diamond_ore`);
-    // South: a sealed stone room with a chest in it.
-    await cmd('fill -2 70 6 2 73 10 stone');
-    await cmd('fill -1 70 7 1 72 9 air');
-    await cmd('setblock 0 70 8 chest');
+    await fill(...LUMP, 'stone');
+    for (const cell of BURIED) await set(cell, 'diamond_ore');
+    await fill([-2, 70, 6], [2, 73, 10], 'stone');
+    await fill([-1, 70, 7], [1, 72, 9], 'air');
+    await set(CHEST, 'chest');
     await delay(2500);
+    assert.equal(rawName(0, 69, 0), 'stone', 'the bot stands on the platform');
 
     await step('V1: the bot is a plain survival player, and a slash command it tries never leaves the client', async () => {
         assert.equal(bot.game.gameMode, 'survival');
@@ -105,7 +139,7 @@ try {
         bot.chat('/give @s diamond 64');
         await delay(1200);
         assert.equal(count('diamond'), 0);
-        assert.deepEqual(commandsSent, [], 'no command was sent');
+        stage.sentNoCommand(bot);
     });
 
     await step('V1: nor does one on a later line of a message, and one where a long message is cut is sent as chat', async () => {
@@ -113,29 +147,27 @@ try {
         bot.chat('a'.repeat(256) + '/give @s diamond 64');
         await delay(1200);
         assert.equal(count('diamond'), 0);
-        assert.deepEqual(commandsSent, [], 'no command was sent');
-        assert.doesNotMatch(server.log, /on my way/, 'the whole message was dropped');
-        assert.match(server.log, new RegExp(`<${NAME}> [^/ ]{1,3}give @s diamond 64`), 'the long one was said, its slash made plain');
+        stage.sentNoCommand(bot);
+        assert.ok(!said.some(text => text.includes('on my way')), `the whole message was dropped: ${JSON.stringify(said)}`);
+        assert.ok(said.includes('∕give @s diamond 64'), `the long one was said, its slash made plain: ${JSON.stringify(said)}`);
     });
 
     await step('V1: what a player cannot type is taken out of the bot\'s chat, and the server keeps the bot', async () => {
-        let kicked = null;
-        const onKicked = reason => { kicked = reason; };
+        let gone = null;
+        const onKicked = reason => { gone = `kicked: ${JSON.stringify(reason)}`; };
+        const onEnd = reason => { gone = `disconnected: ${reason}`; };
         bot.once('kicked', onKicked);
+        bot.once('end', onEnd);
         bot.chat('§cred\x07 sky\tat night');
-        await waitFor(() => server.log.includes(`<${NAME}> red sky at night`) || kicked, 5000,
-            () => 'the message never reached the server');
+        await delay(1500); // a server that minds what it was sent drops the player at once
         bot.removeListener('kicked', onKicked);
-        assert.equal(kicked, null, `kicked: ${JSON.stringify(kicked)}`);
+        bot.removeListener('end', onEnd);
+        assert.ok(said.includes('red sky at night'), `the bot said: ${JSON.stringify(said)}`);
+        assert.equal(gone, null, gone);
     });
 
-    await step('F6: at spawn, fair play checked its own wiring: a block buried under the bot was unknown to it', async () => {
-        // A check that found no buried block at once (the ground not loaded yet) tries again five seconds later.
-        await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the check said: ${handle.wiring?.reason}`);
-        assert.equal(handle.wiring.status, 'ok', handle.wiring.reason);
-    });
-
-    await step('what the model reads about its surroundings leaves out the buried diamonds', () => {
+    await step('what the model reads about its surroundings leaves out the buried diamonds', async () => {
+        await tpTo(HOME, -90);
         const diamond = bot.registry.blocksByName.diamond_ore.id;
         assert.equal(bot.findBlocks({ matching: diamond, maxDistance: 16, count: 10 }).length, 3, 'the raw bot was sent all three');
         const nearby = getCommand('!nearbyBlocks').perform(agent);
@@ -149,72 +181,104 @@ try {
         assert.notEqual(result.status, 'ok', result.text);
         assert.ok(result.text.includes(SEARCH_HINT), result.text);
         assert.ok(bot.entity.position.distanceTo(start) < 1.5, 'it stayed where it was');
-        for (const [x, y, z] of buried) assert.equal(rawName(x, y, z), 'diamond_ore');
+        for (const [x, y, z] of BURIED) assert.equal(rawName(x, y, z), 'diamond_ore');
         return { text: result.text.replace(SEARCH_HINT, '').trim() };
     });
 
     await step('V3: with one diamond in view it mines that one, and the buried ones stay untouched', async () => {
-        await cmd('setblock 5 71 0 diamond_ore'); // on the face of the lump, in plain view
-        await bot.lookAt(new Vec3(5.5, 71.5, 0.5), true); // and the bot facing it
+        await set(IN_VIEW, 'diamond_ore'); // on the face of the lump, in plain view
+        await faceToward(bot, new Vec3(...IN_VIEW).offset(0.5, 0.5, 0.5)); // and the bot facing it
         await delay(800);
+        const dirt = count('dirt');
         const result = await act('test:collect', () => skills.collectBlockResult(bot, 'diamond_ore', 3));
         assert.equal(result.broken, 1, result.text);
         assert.equal(count('diamond'), 1, result.text);
-        for (const [x, y, z] of buried) assert.equal(rawName(x, y, z), 'diamond_ore', `the buried diamond at ${x}, ${y}, ${z} is still there`);
+        for (const [x, y, z] of BURIED) assert.equal(rawName(x, y, z), 'diamond_ore', `the buried diamond at ${x}, ${y}, ${z} is still there`);
         // Fetching the drop took no digging or placing: the diamond's notch is the only change to the lump, and
-        // the bot still has all its dirt. (The drop tends to slide to the back of the notch, where an older
-        // pickup dug the stone above to climb in after it.)
+        // the bot still has all its dirt. (The drop tends to slide to the back of the notch.)
         const dug = [];
-        for (let x = 5; x <= 9; x++) for (let y = 70; y <= 74; y++) for (let z = -2; z <= 2; z++) {
-            const expected = x === 5 && y === 71 && z === 0 ? 'air' : buried.some(([bx, by, bz]) => bx === x && by === y && bz === z) ? 'diamond_ore' : 'stone';
-            if (rawName(x, y, z) !== expected) dug.push(`${x},${y},${z}:${rawName(x, y, z)}`);
+        for (let x = LUMP[0][0]; x <= LUMP[1][0]; x++) for (let y = LUMP[0][1]; y <= LUMP[1][1]; y++) for (let z = LUMP[0][2]; z <= LUMP[1][2]; z++) {
+            const here = String([x, y, z]);
+            const expected = here === String(IN_VIEW) ? 'air' : BURIED.some(cell => String(cell) === here) ? 'diamond_ore' : 'stone';
+            if (rawName(x, y, z) !== expected) dug.push(`${here}:${rawName(x, y, z)}`);
         }
         assert.deepEqual(dug, [], 'only the diamond was dug');
-        assert.equal(count('dirt'), 8, 'no block was placed');
+        assert.equal(count('dirt'), dirt, `no block was placed: ${result.text}`);
         if (worldMemory) {
             const recall = getCommand('!recall').perform(agent, 'diamond_ore');
-            for (const [x, y, z] of buried) assert.ok(!recall.includes(`${x}, ${y}, ${z}`), recall);
+            for (const cell of BURIED) assert.ok(!recall.includes(cell.join(', ')), recall);
         }
         return { text: result.text.replace(SEARCH_HINT, '').trim() };
     });
 
     await step('R1: a chest two blocks behind a wall cannot be opened, though it is within reach', async () => {
-        await cmd(`tp ${NAME} 0.5 70 5.5 0 0`); // right up against the room's north wall
-        await delay(800);
-        const chest = bot.blockAt(new Vec3(0, 70, 8)); // the test hands it the real block; a skill never could
+        await tpTo([0, 70, 5], 0); // right up against the room's north wall
+        const chest = bot.blockAt(new Vec3(...CHEST)); // the test hands it the real block; a skill never could
         const result = await act('test:open', () => bot.openContainer(chest));
         assert.equal(result.status, 'failed', result.text);
-        assert.match(result.text, /can't see the block at 0, 70, 8/);
-        await cmd(`tp ${NAME} 0.5 70 0.5 0 0`);
-        await delay(800);
+        assert.match(result.text, new RegExp(`can't see the block at ${CHEST.join(', ')}`));
+        assert.equal(bot.currentWindow ?? null, null, 'no window opened');
+        await tpTo(HOME, 0);
+    });
+
+    await step('reach: a block just inside a survival player\'s reach is dug; one half a block farther is refused', async () => {
+        const block = [-5, 71, 0]; // west, at eye height: its near face is 4 blocks west of the middle
+        // Stands the bot so that face is that far from its eye, straight west.
+        const standAt = async distance => {
+            await cmd(`tp ${NAME} ${(block[0] + 1 + distance + 0.0001).toFixed(4)} 70 0.5 90 0`);
+            await delay(1500);
+        };
+        const near = BLOCK_REACH - 0.2, far = BLOCK_REACH + 0.3;
+        try {
+            // Where the bot stands must be clear: a block left there has the server push the bot out of it,
+            // nearer the target.
+            await fill([-4, 70, -1], [2, 72, 1], 'air');
+            await set(block, 'dirt');
+            await standAt(near);
+            const dug = await act('test:dig', () => bot.dig(bot.blockAt(new Vec3(...block))));
+            assert.notEqual(dug.status, 'failed', dug.text);
+            await waitFor(() => rawName(...block) === 'air', 4000, () => `the server kept the dirt: ${dug.text}`);
+
+            await set(block, 'dirt');
+            await standAt(far);
+            const refused = await act('test:dig', () => bot.dig(bot.blockAt(new Vec3(...block))));
+            assert.equal(refused.status, 'failed', refused.text);
+            assert.ok(refused.text.includes(`it is ${far.toFixed(1)} blocks away and you can reach ${BLOCK_REACH}.`), refused.text);
+            assert.equal(rawName(...block), 'dirt');
+            return { dugAt: near, refused: refused.text.trim() };
+        } finally {
+            await set(block, 'air');
+            await stage.clearEntities(); // the dirt it dug
+            await tpTo(HOME, 0);
+        }
     });
 
     await step('V6: the chest in the sealed room is not found; once a doorway is opened it is, and the skill works', async () => {
-        // How much dirt it holds is counted here, not assumed, because fetching the diamond earlier may
-        // have cost one. The diamond drops into the hole its ore left, one block up. When it comes to
-        // rest deep in the hole, the bot digs the stone above to step in. When it comes to rest on the
-        // lip, the bot places a block in front to stand level with it. Which one is the game's chance.
         const dirt = count('dirt');
         const before = await act('test:chest', () => skills.putInChest(bot, 'dirt', 1));
         assert.match(before.text, /Could not find a chest( or barrel)? nearby/);
         assert.equal(count('dirt'), dirt);
-        await cmd('fill 0 70 6 0 71 6 air'); // a doorway facing the bot
+        await fill([0, 70, 6], [0, 71, 6], 'air'); // a doorway facing the bot
         await delay(800);
         const after = await act('test:chest', () => skills.putInChest(bot, 'dirt', 1));
         assert.equal(after.status, 'ok', after.text);
-        assert.equal(count('dirt'), dirt - 1, after.text);
+        await waitFor(() => count('dirt') === dirt - 1, 3000, () => `the bot holds ${count('dirt')} dirt, not ${dirt - 1}: ${after.text}`);
         if (worldMemory) assert.match(getCommand('!recall').perform(agent, 'chest'), /REMEMBERED chest/);
         return { text: after.text.trim() };
     });
 
-    await step('V5: a zombie behind a wall triggers no reflex; once there is a gap to see it through, the bot reacts', async () => {
+    // CE's reflex to flee a hostile mob fires only when the bot could walk to it, so the zombie stands on the
+    // platform itself: behind a wall, then in plain sight through a gap opened in it.
+    await step('V5: a zombie behind a wall triggers no reflex; once there is a gap to see it through, the bot backs away', async () => {
+        await fill(...WALL, 'stone');
         await cmd('difficulty easy');
-        await cmd('time set midnight');
-        await cmd(`tp ${NAME} 0.5 70 -2.5 180 0`);
-        await cmd('fill -3 70 -6 3 73 -6 stone'); // a wall to the north
-        await cmd('summon zombie 0.5 70 -8.5 {NoAI:1b}');
+        await cmd('time set midnight'); // so it doesn't burn
+        await tpTo([0, 70, -3], 180);
+        const spot = new Vec3(...ZOMBIE).offset(0.5, 0, 0.5);
+        await stage.summonStill('zombie', spot.x, spot.y, spot.z);
         await delay(1500);
-        assert.equal(Object.values(bot.entities).filter(e => e.name === 'zombie').length, 1, 'the raw bot knows about the zombie');
+        const zombies = () => Object.values(bot.entities).filter(e => e.name === 'zombie' && e.position.distanceTo(spot) < 3);
+        assert.equal(zombies().length, 1, 'the raw bot knows about the zombie');
         const start = bot.entity.position.clone();
         await bot.modes.update();
         await delay(300);
@@ -222,10 +286,11 @@ try {
         // It may well hear the zombie groan through the wall, and say so, but it must not list it as seen.
         const report = getCommand('!entities').perform(agent);
         assert.doesNotMatch(report, /entities: \d+ zombie/, report);
-        await cmd('fill -1 70 -6 1 71 -6 air'); // a gap in the wall
-        await bot.lookAt(new Vec3(0.5, 71, -8.5), true); // looking through it
+        await fill(...GAP, 'air');
+        await faceToward(bot, spot.offset(0, 1, 0)); // looking through it
         await delay(800);
         assert.match(getCommand('!entities').perform(agent), /entities: 1 zombie/, 'now it is seen');
+        assert.ok(zombies()[0].position.distanceTo(spot) < 1, 'the zombie stayed where it was put');
         // CE's first reflex to a hostile mob in view is "cowardice": back away from it.
         await bot.modes.update();
         await waitFor(() => agent.actions.executing, 3000, () => 'no reflex fired once the zombie was in view');
@@ -241,7 +306,7 @@ try {
             // What the bot is doing when a reflex doesn't end: the action under way, where the zombie is and
             // whether the bot still sees it, which way it faces, and what its legs are set to.
             const state = () => {
-                const zombie = Object.values(bot.entities).find(e => e.name === 'zombie'), p = bot.entity.position;
+                const zombie = zombies()[0], p = bot.entity.position;
                 return `action ${agent.actions.currentActionLabel}; zombie ${zombie ? p.distanceTo(zombie.position).toFixed(1) : '?'} away, `
                     + `${/\d+ zombie/.test(getCommand('!entities').perform(agent)) ? 'seen' : 'not seen'}; yaw ${bot.entity.yaw.toFixed(2)}; `
                     + `goal ${bot.pathfinder.goal?.constructor?.name ?? 'none'}, moving ${bot.pathfinder.isMoving()}, interrupt ${bot.interrupt_code}`;
@@ -256,14 +321,17 @@ try {
         // It runs until the zombie is out of sight again, which the wall beside the gap makes a few blocks: how
         // few depends on how often the run was planned again on the way. Standing still would be none.
         assert.ok(moved > 3, `the bot moved away (${moved.toFixed(1)} blocks: ${track.join(' ')})`);
-        await cmd('kill @e[type=zombie]');
+        await stage.clearEntities();
         await cmd('difficulty peaceful');
-        return { reflex, heardBeforeSeen: /heard: zombie/.test(report) };
+        await cmd('time set noon');
+        await fill(...WALL, 'air');
+        await tpTo(HOME, -90);
+        return { reflex, moved: Number(moved.toFixed(1)), heardBeforeSeen: /heard: zombie/.test(report) };
     });
 
     await step('U2: told to hit a pig four and a half blocks away once, the bot walks within reach and hits it', async () => {
-        await cmd(`tp ${NAME} 0.5 70 0.5 90 0`); // facing west
-        await cmd('summon pig -4 70 0.5 {NoAI:1b}');
+        await tpTo(HOME, 90); // facing west
+        await stage.summonStill('pig', -4, 70, 0.5);
         await delay(1200);
         const pig = world.getNearestEntityWhere(bot, e => e.name === 'pig', 16);
         assert.ok(pig, 'the pig is in view');
@@ -271,40 +339,62 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.doesNotMatch(result.text, /can't reach/);
         assert.ok(bot.entity.position.distanceTo(pig.position) < 3.5, 'it walked up to the pig');
-        await cmd('kill @e[type=pig]');
+        await stage.clearEntities();
         return { text: result.text.trim() };
     });
 
     await step('F2: the combat plugin, swinging on its own timer, does not hit a zombie sealed behind a wall', async () => {
         await cmd('difficulty easy');
-        await cmd(`tp ${NAME} 0.5 70 0.5 90 0`); // facing west
-        await cmd('fill -4 70 -1 -2 72 1 stone');  // a stone box west of the bot...
-        await cmd('fill -3 70 0 -3 71 0 air');     // ...with room for one zombie, within reach but out of sight
-        await cmd('summon zombie -2.5 70 0.5 {NoAI:1b,PersistenceRequired:1b}');
+        await cmd('time set midnight');
+        await tpTo(HOME, 90); // facing west
+        await fill([-4, 70, -1], [-2, 72, 1], 'stone');  // a stone box west of the bot...
+        await fill([-3, 70, 0], [-3, 71, 0], 'air');     // ...with room for one zombie, within reach but out of sight
+        await stage.summonStill('zombie', -2.5, 70, 0.5);
         await delay(1200);
         const zombie = Object.values(bot.entities).find(e => e.name === 'zombie'); // the test may peek; the bot may not
         assert.ok(zombie, 'the raw bot knows about the zombie');
         let hurt = 0;
         const onHurt = entity => { if (entity === zombie) hurt++; };
         bot.on('entityHurt', onHurt);
-        // As a reflex's fight leaves it: the plugin told to fight, and swinging whenever its timer says.
-        bot.pvp.attack(zombie);
-        await delay(4000);
-        bot.pvp.stop();
-        const throughWall = hurt;
-        // With the wall in front of it gone, the same fight lands its hits.
-        await cmd('fill -2 70 0 -2 71 0 air');
+        try {
+            // As a reflex's fight leaves it: the plugin told to fight, and swinging whenever its timer says.
+            bot.pvp.attack(zombie);
+            await delay(4000);
+            bot.pvp.stop();
+            const throughWall = hurt;
+            // With the wall in front of it gone, the same fight lands its hits.
+            await fill([-2, 70, 0], [-2, 71, 0], 'air');
+            await delay(800);
+            bot.pvp.attack(zombie);
+            await waitFor(() => hurt > 0, 6000, () => 'in plain view, the plugin never hit the zombie');
+            bot.pvp.stop();
+            assert.equal(throughWall, 0, `the zombie was hit ${throughWall} times through the wall`);
+            return { throughWall, inView: hurt };
+        } finally {
+            bot.pvp.stop();
+            bot.off('entityHurt', onHurt);
+            await stage.clearEntities();
+            await fill([-4, 70, -1], [-2, 72, 1], 'air');
+            await cmd('difficulty peaceful');
+            await cmd('time set noon');
+            await stage.giveEffect(NAME, 'instant_health', 1, 5);
+        }
+    });
+
+    await step('generated code, run by the fair-play code runner, finds only the diamond the bot has seen', async () => {
+        await tpTo(HOME, -90);
+        await set(IN_VIEW, 'diamond_ore'); // one on the lump's face, in plain view
+        await faceToward(bot, new Vec3(...IN_VIEW).offset(0.5, 0.5, 0.5));
         await delay(800);
-        bot.pvp.attack(zombie);
-        await delay(3000);
-        bot.pvp.stop();
-        bot.off('entityHurt', onHurt);
-        await cmd('kill @e[type=zombie]');
-        await cmd('fill -4 70 -1 -2 72 1 air');
-        await cmd('difficulty peaceful');
-        assert.equal(throughWall, 0, `the zombie was hit ${throughWall} times through the wall`);
-        assert.ok(hurt > 0, 'in plain view, the plugin hits it');
-        return { throughWall, inView: hurt };
+        const runner = handle.codeRunner();
+        const found = await runner.compileBody([], `
+            const all = bot.findBlocks({ matching: block => block.name === 'diamond_ore', maxDistance: 16, count: 10 });
+            const buried = bot.blockAt(new Vec3(${BURIED[0].join(', ')}));
+            return { all: all.map(p => [p.x, p.y, p.z]), buried: buried ? buried.name : null };
+        `)();
+        assert.deepEqual(found.all, [IN_VIEW], JSON.stringify(found));
+        assert.equal(found.buried, null);
+        return found;
     });
 
     await step('L4: made an operator, or put in creative, the bot refuses to act until that is undone', async () => {
@@ -315,16 +405,16 @@ try {
         assert.equal(refused.status, 'blocked');
         assert.match(refused.text, /operator/);
         await cmd(`deop ${NAME}`);
-        await waitFor(() => !handle.violation, 5000, () => 'the violation never cleared');
+        await waitFor(() => !handle.violation, 5000, () => `the violation never cleared: ${handle.violation}`);
         await cmd(`gamemode creative ${NAME}`);
         await waitFor(() => handle.violation, 5000, () => 'the bot never noticed creative mode');
         assert.match(handle.violation, /creative/);
         await cmd(`gamemode survival ${NAME}`);
-        await waitFor(() => !handle.violation, 5000, () => 'the violation never cleared');
+        await waitFor(() => !handle.violation, 5000, () => `the violation never cleared: ${handle.violation}`);
     });
 
     await step('V2: after all of that, the bot sent no command', () => {
-        assert.deepEqual(commandsSent, []);
+        stage.sentNoCommand(bot);
     });
 
     // Searches that ran out of time answered from part of the world: worth knowing, not a failure.
@@ -336,5 +426,6 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
+    process.exit(process.exitCode ?? 0);
 }

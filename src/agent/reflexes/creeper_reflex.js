@@ -27,7 +27,6 @@
 // isn't read from that (it would read the live creeper behind the wall), the picture estimates it instead.
 import Vec3 from 'vec3';
 import convoManager from '../conversation.js';
-import settings from '../settings.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { withinAttackReach } from '../library/attack_reach.js';
@@ -35,6 +34,7 @@ import { holdActions, holdKind } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
+import { say } from './mobs.js';
 import { fairPlayOf } from '../fairplay/fair_queries.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';
@@ -107,7 +107,6 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
             position: { x: position.x, y: position.y, z: position.z },
             health: bot.health ?? 20,
             gameMode: bot.game?.gameMode,
-            edition: editionOf(bot.registry).name,
             underground,
             hitsNeeded: hitsNeeded(carried, meleeOf),
             armed: bestWeapon(carried, meleeOf) !== null,
@@ -267,8 +266,8 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
     // Backed off far enough from a creeper still about, a bot that means to hit it when it comes on again
     // turns to face it, as a player squaring up does. It ran facing away; at a player's turning speed the
     // hit would otherwise start with a half turn, the creeper lighting meanwhile. Seeing through a player's
-    // screen, it also sees whether the creeper is still lit. A bot that will leave it (on Bedrock, or with
-    // no weapon) doesn't stand and turn: that is only time for the creeper to close in.
+    // screen, it also sees whether the creeper is still lit. A bot that will leave it (with no weapon)
+    // doesn't stand and turn: that is only time for the creeper to close in.
     async function faceIt(bot, key, ended) {
         if (ended !== 'far enough' || bot.interrupt_code || !fitToHit(selfOf(bot), orders?.orderFor('creeper', selfOf(bot)) ?? null)) return;
         const track = picture.creepers(selfOf(bot)).find(c => c.key === picture.resolve(key));
@@ -321,8 +320,3 @@ function sayLine(decision, where) {
     return `${what} (${where}); ${doing}${decision.reason === 'ordered' ? ', as I was told to' : ''}.`;
 }
 
-function say(agent, message) {
-    agent.bot.modes.behavior_log += message + '\n';
-    if (agent.shut_up || !settings.narrate_behavior) return;
-    agent.openChat(message);
-}

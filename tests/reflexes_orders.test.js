@@ -180,13 +180,13 @@ test('ignore: as if it weren\'t there, but for the low-health run and as the cau
 // ---- The creeper reflex under orders ----
 
 const origin = { x: 0, y: 64, z: 0 };
-const me = (extra = {}) => ({ position: origin, health: 20, gameMode: 'survival', edition: 'java', underground: false, hitsNeeded: 4, ...extra });
+const me = (extra = {}) => ({ position: origin, health: 20, gameMode: 'survival', underground: false, hitsNeeded: 4, ...extra });
 const creeper = (distance, extra = {}) => ({
     key: `id:${distance}`, position: { x: distance, y: 64, z: 0 }, distance, lit: false, fuse: 0, seenNow: true,
     source: 'seen', encounters: 0, ...extra,
 });
 
-test('fight creepers: met at the first meeting when armed well enough, on Java; otherwise as before', () => {
+test('fight creepers: met at the first meeting when armed well enough; otherwise as before', () => {
     const order = { stance: 'fight' };
     const decision = decideThreat([creeper(5)], me(), { order });
     assert.equal(decision.stance, 'hit_and_step_back');
@@ -194,7 +194,6 @@ test('fight creepers: met at the first meeting when armed well enough, on Java; 
     assert.equal(decideThreat([creeper(5)], me()).stance, 'ignore', 'without the order: let be at 5');
     assert.equal(decideThreat([creeper(5, { lit: true })], me(), { order }).stance, 'back_off', 'a lit one is backed off from');
     assert.equal(decideThreat([creeper(5)], me({ hitsNeeded: 5 }), { order }).stance, 'ignore', 'a wooden sword is not enough');
-    assert.equal(decideThreat([creeper(5)], me({ edition: 'bedrock' }), { order }).stance, 'ignore', 'not on Bedrock');
     assert.equal(decideThreat([creeper(5, { encounters: 1 })], me({ health: 8 }), { order }).stance, 'hit_and_step_back', 'the order\'s own minimum, checked before');
 });
 

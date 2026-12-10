@@ -13,6 +13,7 @@
 import Vec3 from 'vec3';
 import { assertActionOwner } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
+import { inViewNow } from '../library/look_first.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
@@ -20,7 +21,7 @@ import { toolResult } from '../tool_result.js';
 import { CROPS, bestHoe, cropOf } from './crops.js';
 import { ME, mayTend } from './field_book.js';
 import { fieldBox, findField } from './field.js';
-import { GROUND_RANGE, TWO_STROKES, WEEDS, chooseGround } from './ground.js';
+import { GROUND_RANGE, TWO_STROKES, WEEDS, chooseGround, planBySeenWater } from './ground.js';
 import { blockReader, counts, lookAt, ownerText, plant, stopped, until, walkTo } from './tend.js';
 import { visitOrder } from './visit_order.js';
 
@@ -114,10 +115,16 @@ export async function sowField(bot, { seed = null, size = 9, book, behind = {}, 
         const avoid = fields.filter(f => f !== target).flatMap(f => f.cells);
         return { target, whose, ...chooseGround(read, { from, size: wanted, field: target?.cells ?? [], avoid, mayTill }) };
     };
-    let choice = await plan();
+    // Water the plan has from memory alone is looked at first, and the plan made again if it is gone.
+    const bySeenWater = async () => planBySeenWater(await plan(), {
+        plan,
+        remembered: w => !inViewNow(read(w.x, w.y, w.z)?.block),
+        look: async w => { try { await bot.lookAt(new Vec3(w.x + 0.5, w.y + 1, w.z + 0.5)); } catch { /* a turn cut short */ } },
+    });
+    let choice = await bySeenWater();
     if (choice.why === 'no_water' || choice.why === 'no_ground') {
         // Water or soil may be about, out of sight: look round once, as a player would.
-        if (await lookBeforeSearch(bot, null)) choice = await plan();
+        if (await lookBeforeSearch(bot, null)) choice = await bySeenWater();
     }
     if (!choice.cells.length) return toolResult('blocked', nowhereText(choice.why), choice.why);
 

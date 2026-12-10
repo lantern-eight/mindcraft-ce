@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Chest sorting's two edition questions, answered for Bedrock (src/agent/bedrock/edition.js and
 // window_moves.js): which block is the other half of a double chest, and how a stack moves in an open
-// chest. Hand-built windows and a stand-in for the server; tests/live/bedrock_storage.js runs the same on
+// chest. Hand-built windows and a stand-in for the server; tests/live/storage_scenarios.js runs the same on
 // a real server.
 import test from 'node:test';
 import assert from 'node:assert/strict';

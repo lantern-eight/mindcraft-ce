@@ -79,25 +79,30 @@ export async function lookFirst(bot, pos, goToGoal) {
  * Which block to place against, and which side of it to click, for a block to go at `target`. Only
  * neighbors the bot knows about are considered, so it never builds off a block it hasn't seen. Among
  * them, the first (in the caller's order of preference) whose clicked side is in view wins, since a
- * player can only click a side they can see. When none is in view the first known one is returned
- * anyway, and the placement's own check says why it can't be done.
+ * player can only click a side they can see; one that does something when clicked (a chest, a door)
+ * comes after the rest, since building off it takes a sneak. When no side is in view the first known one
+ * is returned anyway, and the placement's own check says why it can't be done.
  *
  * @param {object} bot
  * @param {object} target - a Vec3, the cell the new block goes in
  * @param {object[]} dirs - Vec3 steps from the target to each neighbor, most preferred first
  * @param {(block: object) => boolean} isEmpty - true for a block that can't be built off (air, water...)
+ * @param {(block: object) => boolean} [actsWhenClicked] - true for a block a click uses rather than builds off
  * @returns {{buildOffBlock: object, faceVec: object}|null}
  */
-export function sideToPlaceAgainst(bot, target, dirs, isEmpty) {
-    let fallback = null;
+export function sideToPlaceAgainst(bot, target, dirs, isEmpty, actsWhenClicked = () => false) {
+    let seenButActs = null, fallback = null;
     for (const d of dirs) {
         const block = knownBlockAt(bot, target.plus(d));
         if (!block || isEmpty(block)) continue;
         const side = { buildOffBlock: block, faceVec: new Vec3(-d.x, -d.y, -d.z) };
-        if (worldQueries().seesFace(bot, block.position, side.faceVec)) return side;
+        if (worldQueries().seesFace(bot, block.position, side.faceVec)) {
+            if (!actsWhenClicked(block)) return side;
+            seenButActs ??= side;
+        }
         fallback ??= side;
     }
-    return fallback;
+    return seenButActs ?? fallback;
 }
 
 // ---- Going up to the surface ----

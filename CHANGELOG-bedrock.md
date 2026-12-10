@@ -12,6 +12,21 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.44.0-bedrock.1.46.0] - 2026-12-10
+
+Released with `main`'s 1.44.0-bedrock.1.46.0, which it brings to `bedrock`: these are the pins that came with it.
+
+### Fixed
+
+- The pinned pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `15ff25e`) has `main`'s
+  fix that waits for the bot to land before planning a path again (PrismarineJS/mineflayer-pathfinder#444). A
+  bot building a pillar up out of a shaft, whose block the server took too late, ended its walk a block up
+  with no path about one run in ten.
+- The pinned pathfinder (now at `49aa439`) also has `main`'s fix that stands the bot while it has a goal and no
+  route to walk (PrismarineJS/mineflayer-pathfinder#445). A Bedrock bot that had backed to an edge to place a
+  block kept the back key held while its route was worked out again, and walked off the edge behind it.
+  `patches/mineflayer-pathfinder+2.4.5.patch` is moved to where the fix leaves its lines.
+
 ## [1.43.4-bedrock.1.45.4] - 2026-12-08
 
 Released with `main`'s 1.43.4-bedrock.1.45.4, which it brings to `bedrock`: these are the pins that came with it.
@@ -123,5 +138,5 @@ above this one.
   ([Pix3lPirat3/mineflayer#17](https://github.com/Pix3lPirat3/mineflayer/pull/17)). The bot already let go of its
   keys that way since 1.9.0-bedrock.1.10.0, so nothing changes for a player.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...bedrock
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...bedrock
 [1.9.0-bedrock.1.10.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.9.0-bedrock.1.10.1...v1.9.0-bedrock.1.10.2

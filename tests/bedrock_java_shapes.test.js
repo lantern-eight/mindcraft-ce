@@ -246,6 +246,32 @@ test('the game data answers "what makes this item" in the layout it has on Java'
     assert.equal(recipesLikeGameData(null, items.oak_log), undefined, 'before the bot exists');
 });
 
+test('an item numbered below 0, as many are on Bedrock, is an ingredient, not an empty cell', () => {
+    // Bedrock numbers bamboo -163. Only -1 is an empty cell, in the recipes handed out and in the game data.
+    const items = { bamboo: -163, stick: 4, oak_planks: 2 };
+    const fromBamboo = { id: 902, type: 'shaped', width: 1, height: 2, result: { type: items.stick, count: 1 }, requiresTable: false,
+        ingredients: [{ name: 'bamboo', id: items.bamboo, count: 2 }],
+        shape: [{ name: 'bamboo', id: items.bamboo, count: 1 }, { name: 'bamboo', id: items.bamboo, count: 1 }] };
+    const looseBamboo = { id: 903, type: 'shapeless', result: { type: items.stick, count: 1 }, requiresTable: false,
+        ingredients: [{ name: 'bamboo', id: items.bamboo, count: 2 }], shape: null };
+    const book = { [items.stick]: [fromBamboo, looseBamboo] };
+    const bot = {
+        registry: { itemsArray: Object.entries(items).map(([name, id]) => ({ name, id })), itemsByName: Object.fromEntries(Object.entries(items).map(([name, id]) => [name, { id }])) },
+        inventory: { items: () => [{ name: 'bamboo', type: items.bamboo, count: 2 }] },
+        recipesFor: id => book[id] ?? [],
+        recipesAll: id => book[id] ?? [],
+        craft: async () => {},
+    };
+    javaShapes(bot);
+    const [shaped, loose] = bot.recipesFor(items.stick, null, 1, null);
+    assert.deepEqual(shaped.inShape.map(row => row.map(cell => cell.id)), [[items.bamboo], [items.bamboo]]);
+    assert.deepEqual(loose.ingredients.map(cell => cell.id), [items.bamboo, items.bamboo]);
+    assert.deepEqual(recipesLikeGameData(bot, items.stick), [
+        { inShape: [[items.bamboo], [items.bamboo]], result: { id: items.stick, count: 1 } },
+        { ingredients: [items.bamboo, items.bamboo], result: { id: items.stick, count: 1 } },
+    ]);
+});
+
 // ---- Clicks ----
 
 function clickBot() {

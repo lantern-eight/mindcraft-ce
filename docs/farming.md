@@ -194,8 +194,10 @@ running out of food. With world memory on, the `field_tending` mode does the sam
 or growing a field does:
 
 - **Wet ground only.** Farmland dries back to dirt unless water lies within 4 blocks of it sideways, at its
-  own level or one above, so the bot tills only soil some water it has seen keeps wet. With no water in view,
-  it looks round once, then says to go near water.
+  own level or one above, so the bot tills only soil some water it has seen keeps wet. Water it only
+  remembers it turns to look at first, as a player glances at the pond before tilling beside it, and when
+  that water is gone it plans again from what is there. With no water in view, it looks round once, then
+  says to go near water.
 - **Free soil only:** grass, dirt, coarse dirt (two strokes) or rooted dirt, with room above it. Wild grass
   and ferns on top are cut first. Never a path, never a block it saw someone put there, and, with
   [good-neighbor rules](good-neighbor.md) on, nothing they protect.
@@ -325,4 +327,4 @@ same in both editions.
 
 **Tests.** `tests/farming_*.test.js` cover the decisions, the field search over a hand-built world with fair
 play on, the field book and the commands. `tests/live/farming_scenarios.js` runs whole rounds on a real
-server with no model calls, and `tests/live/bedrock_farming.js` does the same on Bedrock.
+server with no model calls, on either edition (`--edition=bedrock`).

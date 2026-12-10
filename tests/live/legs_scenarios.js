@@ -24,6 +24,12 @@
 //      It digs its way out.
 //   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
 //   9. Deep snow across the way and on the steps of a hill. The bot digs the snow it can't step up onto.
+//   9b. A wall of snow blocks across a corridor, with empty hands. The bot digs through it.
+//  10. A stone pit with the bot at its bottom and nothing in its hands. It digs its way out by hand.
+//  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
+//      up to the bend and on round it.
+//  12. The bot on a pillar it stands on beside a mass of stone, with the goal on top of the mass. It bridges or
+//      builds a little higher, never on up into the sky.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -707,6 +713,33 @@ try {
         });
     }
 
+    // ---- 9b. Snow blocks across a corridor ----
+    {
+        // A dead-end corridor one wide into a block of stone, with a wall of snow blocks two high across it, the goal
+        // past the snow at the corridor's end, and the bot with empty hands. Snow drops nothing without a shovel, but
+        // it breaks by hand in a moment, so a player digs through: "can't harvest" is not "can't break".
+        const Z = 950;
+        await build(4, Z - 16, 30, Z + 16, [
+            `fill 8 ${G} ${Z - 15} 20 ${G + 2} ${Z + 15} stone`,
+            `fill 8 ${G} ${Z} 18 ${G + 1} ${Z} air`,
+            `fill 14 ${G} ${Z} 14 ${G + 1} ${Z} snow_block`,
+        ]);
+
+        await step('9b: a wall of snow blocks across a corridor, with empty hands: the bot digs through it', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await settled();
+            const trip = await walkAlive({ x: 17, y: G, z: Z }, { deadlineMs: 60000 });
+            const dug = [G, G + 1].filter(y => !/snow/.test(rawName(14, y, Z) ?? '')).length;
+            if (STORY || trip.left > 2 || dug < 2) console.log(`scene 9b story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.equal(dug, 2, 'it dug through both snow blocks');
+            assert.doesNotMatch(trip.text, /Cannot break/, trip.text);
+            const { story, ...rest } = trip;
+            return { ...rest, dug };
+        });
+    }
+
     // ---- 10. A stone pit, with empty hands ----
     {
         // A shaft four blocks deep in a block of stone, the bot at the bottom of it with nothing in its hands, and
@@ -750,6 +783,76 @@ try {
             } finally {
                 setLastResorts(null);
             }
+        });
+    }
+
+    // ---- 11. Round the bend of a corridor ----
+    {
+        // A corridor a block wide, open to the sky, cut into a mass of cobblestone three blocks high: it runs south
+        // and turns east, and the goal is down the east arm. The bot is set down in the south arm two blocks short of
+        // the bend, facing the wall, having never looked round the bend: the floor of the east arm is hidden by the
+        // corner of the wall. With nothing in its hands it digs no cobblestone, so the only way is round the bend.
+        const Z = 1100;
+        const inCorridor = (x, y, z) => y >= G && y <= G + 2 && ((x === 14 && z >= Z - 4 && z <= Z) || (z === Z && x >= 14 && x <= 20));
+        const inMass = (x, y, z) => x >= 10 && x <= 22 && z >= Z - 6 && z <= Z + 4 && y >= G && y <= G + 2;
+        const expected = (x, y, z) => (inCorridor(x, y, z) ? 'air' : inMass(x, y, z) ? 'cobblestone' : ground(y));
+        const goal = { x: 19, y: G, z: Z };
+        await build(4, Z - 10, 30, Z + 10, [
+            `fill 10 ${G} ${Z - 6} 22 ${G + 2} ${Z + 4} cobblestone`,
+            `fill 14 ${G} ${Z - 4} 14 ${G + 2} ${Z} air`,
+            `fill 14 ${G} ${Z} 20 ${G + 2} ${Z} air`,
+        ]);
+
+        await step('11: two blocks short of a bend it has never looked round, the bot walks up to it and on round', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await stage.dropIn(bot, 14.5, G, Z - 1.5);
+            await settled();
+            await sent(4, Z - 10, 30, Z + 10);
+            assert.deepEqual(changed(4, Z - 10, 30, Z + 10, expected), [], 'the scene is as built');
+            // The first cell of floor round the bend shows past the corner, at a slant, to a bot that sees all around;
+            // the one after it is behind the corner from here whichever way the bot looks.
+            assert.equal(handle.memory.cells.read(16, G - 1, Z), null, 'the bot has not seen the floor round the bend');
+            const trip = await walkAlive(goal, { deadlineMs: 60000 });
+            if (STORY || trip.left > 2) console.log(`scene 11 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.deepEqual(changed(4, Z - 10, 30, Z + 10, expected), [], 'nothing was dug or placed');
+            const { story, ...rest } = trip;
+            return rest;
+        });
+    }
+
+    // ---- 12. On top of a pillar beside a mass of stone ----
+    {
+        // The stone mass of scene 6 again, a pond frozen over on its top, and four blocks off its side a pillar of
+        // cobblestone six high with the bot on top, cobblestone and a pickaxe in its bag. The goal is on the ice. The
+        // bot sees the drop round the pillar and the side of the mass, and none of the sky over them: it bridges
+        // across or builds a little higher, never on up into the sky.
+        const Z = 1300;
+        await build(4, Z - 10, 26, Z + 14, [
+            `fill 10 ${G} ${Z - 5} 20 ${G + 8} ${Z + 5} stone`,
+            `fill 12 ${G + 6} ${Z - 3} 18 ${G + 7} ${Z + 3} water`,
+            `fill 12 ${G + 8} ${Z - 3} 18 ${G + 8} ${Z + 3} ice`,
+            `fill 13 ${G} ${Z + 9} 13 ${G + 5} ${Z + 9} cobblestone`,
+        ]);
+        await step('12: from the top of a pillar beside a mass of stone onto the ice on its top: never higher than a block over the goal', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 64`);
+            await placeAt(0, Z + 10);
+            await stage.dropIn(bot, 13.5, G + 6, Z + 9.5);
+            await settled();
+            let highest = -Infinity;
+            const onMove = () => { if (bot.entity.onGround) highest = Math.max(highest, Math.floor(bot.entity.position.y)); };
+            bot.on('move', onMove);
+            const trip = await walkAlive({ x: 15, y: G + 9, z: Z }, { deadlineMs: 90000 });
+            bot.off('move', onMove);
+            if (STORY || trip.left > 2) console.log(`scene 12 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.equal(trip.died, false, 'it did not fall');
+            assert.ok(highest <= G + 10, `it stood ${highest - G - 9} blocks over the goal at the most`);
+            const { story, ...rest } = trip;
+            return { ...rest, highest: highest - G };
         });
     }
 

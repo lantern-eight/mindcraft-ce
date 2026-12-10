@@ -1,28 +1,29 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for the creeper reflex (no model calls, free to run).
-//   node tests/live/threat_scenarios.js [--port=55931] [--runs=5] [--only=<part of a scene's name>]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/threat_scenarios.js [--edition=java|bedrock] [--port=55931] [--runs=5] [--only=<part of a scene's name>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The bot runs under strict fair play with world memory, its reflexes ticking as an agent's do, and no
-// model behind it. Each scene summons creepers with commands and checks what the bot does: how fast it
-// takes its first step away, how far it is when the creeper goes off, that it takes no damage, that a
-// creeper that keeps following is dealt with in a few rounds and the model is told once, and that other
-// mobs don't set it off. Creepers are summoned with `ExplosionRadius:0b`, so a blast that catches the bot
-// would do it no harm; the test counts it as a failure all the same. The test peeks at raw world data to
-// check (where the creeper really is, when it explodes); the bot never may.
+// model behind it. Each scene summons creepers with commands and checks what the bot does: that it reads a
+// lit fuse off the server, how fast it takes its first step away, how far it is when the creeper goes off,
+// that it takes no damage, that a creeper that keeps following is dealt with in a few rounds and the model is
+// told once, and that other mobs don't set it off. The test peeks at raw world data to check (where the
+// creeper really is, when it explodes); the bot never may.
+//
+// A lit creeper is summoned through the stage, which says what each edition's console can make of one. On
+// Java it stands without its wits, with a blast that reaches nothing, so a blast that catches the bot does
+// it no harm; a scene counts it as a failure all the same, by how far off the bot was. Where a scene needs
+// it, it is silent, or burns for 10 s. On Bedrock every lit creeper is the game's own: it hisses, burns for
+// 1.5 s and blasts at full strength, so there the bot is in real danger in every scene.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import mineflayer from 'mineflayer';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
-import { readFileSync } from 'node:fs';
+import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
-import { watchCommands } from '../helpers/command_watch.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55931);
@@ -31,11 +32,17 @@ const NAME = 'Wary';
 const OTHER = 'Neighbor';
 const results = [];
 const ONLY = arg('only'); // run only the scenes whose name has this in it
+// Every scene runs, and the failures are listed at the end: each one is its own question.
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return null;
     const started = Date.now();
-    const details = await fn();
-    const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+    let result;
+    try {
+        const details = await fn();
+        result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+    } catch (error) {
+        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+    }
     results.push(result);
     console.log(JSON.stringify(result));
     return result;
@@ -43,24 +50,43 @@ const step = async (name, fn) => {
 const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// What the two editions do differently here, each with its reason.
+const BY_EDITION = {
+    java: {
+        // How far ahead of a walking bot a creeper is summoned to stand 2 blocks before it: the console's
+        // line is in the world within a tick.
+        ahead: 2,
+    },
+    bedrock: {
+        // A console line takes a few tenths of a second to reach the world, and the bot walks on meanwhile.
+        ahead: 4,
+    },
+}[EDITION];
+
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot, other, running = true;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline',
+    setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, threat_reflexes: true, narrate_behavior: false });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
+    const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const commandsSent = watchCommands(bot);
-    const cmd = server.command;
+    await stage.join(bot);
+    // Another player, for a creeper to light next to and for the bot to walk to. Nothing here is about its
+    // health: no blast hurts it.
+    other = initBot(OTHER);
+    other.on('error', error => console.error('Other bot error:', error.message));
+    await stage.join(other);
+    const cmd = stage.cmd;
+    await stage.giveEffect(OTHER, 'resistance', 30000, 4);
 
     // The parts of an agent the reflexes use, without a model behind them. A message to the model is kept.
     const messages = [];
@@ -95,26 +121,46 @@ try {
 
     // What the reflex reports, what the server really does, and how the bot's health goes.
     const events = [];
-    bot.on('threat_reflex', event => events.push(event));
-    const explosions = [];
-    const onExplosion = packet => {
+    bot.on('threat_reflex', event => {
+        // With how far off the creeper really was at that moment, for a failure's message.
         const creeper = Object.values(bot.entities).find(e => e.name === 'creeper');
-        explosions.push({ at: performance.now(), bot: bot.entity.position.clone(), creeper: creeper?.position.clone() ?? null, packet });
-    };
-    bot._client.on('explosion', onExplosion);
+        events.push(creeper ? { ...event, creeperOff: Number(flat(bot.entity.position, creeper.position).toFixed(1)) } : event);
+    });
+    // Each blast: when, where the bot was, and where the creeper was (the blast's own middle once the creeper
+    // is gone from the bot's world).
+    const explosions = [];
+    stage.onBlast(bot, middle => {
+        const creeper = Object.values(bot.entities).find(e => e.name === 'creeper');
+        explosions.push({ at: performance.now(), bot: bot.entity.position.clone(), creeper: creeper?.position.clone() ?? middle ?? null });
+    });
     let lowestHealth = 20;
-    bot.on('health', () => { lowestHealth = Math.min(lowestHealth, bot.health); });
+    // Each change of the bot's health in a scene: when, to what, and where the bot stood.
+    const healthLog = [];
+    bot.on('health', () => {
+        lowestHealth = Math.min(lowestHealth, bot.health);
+        const p = bot.entity.position;
+        healthLog.push([Math.round(performance.now()), Number(bot.health.toFixed(1)), `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`]);
+    });
+    // A scene's story, for a failure's message: what the reflex reported, how the bot's health went, and each
+    // blast with how far off the bot was.
+    const story = () => JSON.stringify({
+        events: events.filter(e => e.event !== 'step' || e === events.find(first => first.event === 'step')).map(e => [Math.round(e.at), e.event, e.stance ?? e.how ?? e.subject, e.ended, e.key].filter(v => v !== undefined)),
+        health: healthLog,
+        blasts: explosions.map(x => ({ at: Math.round(x.at), blocksOff: x.creeper ? Number(flat(x.bot, x.creeper).toFixed(1)) : null })),
+        bot: bot.entity.position,
+    });
     const creeperSpawns = [];
     bot.on('entitySpawn', entity => { if (entity.name === 'creeper') creeperSpawns.push({ at: performance.now(), id: entity.id }); });
     const rawCreeper = () => Object.values(bot.entities).find(e => e.name === 'creeper') ?? null;
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 2 });
 
     await cmd('difficulty easy');
-    // The game rules by their 26.x names (they were doMobSpawning and doDaylightCycle).
-    await cmd('gamerule spawn_mobs false');
-    await cmd('gamerule advance_time false');
-    await cmd('time set noon');
-    await cmd('forceload add -40 -40 40 40');
+    await stage.noSpawning();
+    await stage.freezeDay();
+    // Clear skies for as long as the script runs: a storm dims the daylight routes are priced by, keeps
+    // skeletons from burning, and strikes where it likes.
+    await cmd('weather clear 1000000');
+    await stage.keepLoaded(-40, -40, 40, 40);
 
     // A flat stone floor with its top at y 69, open air above, nothing alive but the two players.
     // A look all round, recorded: through a player's screen world memory would otherwise keep what was
@@ -124,24 +170,25 @@ try {
         if (LIVE_VIEW !== 'all') await lookRound(bot, () => fair.recorder.tick({ budgetMs: Infinity }));
     };
     async function reset({ x = 0.5, z = 0.5, facing = -90 } = {}) {
-        await cmd('kill @e[type=!player]');
+        await stage.clearEntities();
         // Again, for the loot the mobs just killed dropped. Left lying, a creeper's gunpowder drew the bot over
         // to pick it up in the next scene (item_collecting), toward that scene's creeper.
-        await cmd('kill @e[type=!player]');
+        await stage.clearEntities();
         // A fill may change at most 32768 blocks, so the air goes in in slices.
         await cmd('fill -40 66 -40 40 69 40 stone');
         for (const y of [70, 74, 78]) await cmd(`fill -40 ${y} -40 40 ${y + 3} 40 air`);
         // A wall round the edge: past it the floor drops away, which no scene is about.
         for (const [a, b] of [['-40 70 -40', '40 72 -40'], ['-40 70 40', '40 72 40'], ['-40 70 -40', '-40 72 40'], ['40 70 -40', '40 72 40']])
             await cmd(`fill ${a} ${b} stone`);
-        assert.doesNotMatch(server.log, /Too many blocks/, 'the arena was reset');
+        stage.fillsFit();
         await cmd(`clear ${NAME}`);
-        await cmd(`effect clear ${NAME}`);
-        await cmd(`effect give ${NAME} instant_health 1 5`);
+        await stage.clearEffects(NAME);
+        await stage.giveEffect(NAME, 'instant_health', 1, 5);
         // Idle before the bot is put on its spot, and on it still once the last scene's hold has ended: a move
         // still running took it off again. Once the bot began a creeper scene against the arena's east wall,
         // 19 blocks from its spot and past where the creeper came in, so the creeper came at it from behind,
         // unseen, and hissed with no way left to run.
+        await agent.actions.stop(); // what the last scene left the bot doing, if it ended part way
         await waitFor(() => !agent.actions.executing, 15000, () => `still running ${agent.actions.currentActionLabel}`);
         await cmd(`tp ${NAME} ${x} 70 ${z} ${facing} 0`);
         await cmd(`tp ${OTHER} 30.5 70 30.5`);
@@ -161,6 +208,7 @@ try {
         reflexes.zones?.clear(); // each scene starts with no danger remembered from the last one's blast
         reflexes.glance?.clear(); // nor a look back from the last one's back-off, which would turn the bot
         lowestHealth = bot.health;
+        healthLog.length = 0;
     }
     // Waits for the reflex to finish, and then for 2 s more in which it starts nothing new.
     async function settle(ms = 10000) {
@@ -183,11 +231,18 @@ try {
         return { stop: () => bot.off('move', listener), seen };
     }
 
-    // Another player, for a creeper to light next to and for the bot to walk to.
-    other = mineflayer.createBot({ host: '127.0.0.1', port, username: OTHER, version: GAME_VERSION, auth: 'offline' });
-    other.on('error', error => console.error('Other bot error:', error.message));
-    await once(other, 'spawn');
     await waitFor(() => fair.wiring && fair.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${fair.wiring?.reason}`);
+
+    await step('seam: a creeper lit 5 blocks away is seen lit, and the bot backs off from it', async () => {
+        await reset({ facing: 90 }); // facing west, at where the creeper will be
+        await stage.litCreeper(-4.5, 70, 0.5, { long: true });
+        await waitFor(() => rawCreeper(), 5000, () => 'no creeper arrived');
+        await waitFor(() => editionOf(bot.registry).isFusing(bot.registry, rawCreeper() ?? {}), 2000, () => `its fuse was never seen lit: ${JSON.stringify(rawCreeper()?.metadata)}`);
+        await settle();
+        const decided = events.find(e => e.event === 'decided');
+        assert.equal(decided?.stance, 'back_off', JSON.stringify(events.filter(e => e.event !== 'step')));
+        return { decidedOn: decided.key, heard: events.some(e => e.event === 'heard' && e.subject !== 'explosion') };
+    });
 
     const sightTimes = [], hissTimes = [];
 
@@ -197,17 +252,21 @@ try {
     // now and then a little under 7.
     const LIT_CLEAR = LIVE_TURN === 'instant' ? 7 : 6.5;
     for (let run = 1; run <= RUNS; run++) {
-        await step(`seen only by sight (a silent creeper, normal fuse) lit 2 blocks away, run ${run}: first step within 600 ms, ${LIT_CLEAR} or more blocks off when it goes off, no damage`, async () => {
+        await step(`seen lit 2 blocks away (the game's fuse; silent, so seen only, where the console can make it so), run ${run}: first step within 600 ms, ${LIT_CLEAR} or more blocks off when it goes off, no damage`, async () => {
             await reset({ facing: 90 }); // facing west, at where the creeper will be
-            await cmd('summon creeper -1.5 70 0.5 {Fuse:30s,ignited:1b,ExplosionRadius:0b,NoAI:1b,Silent:1b}');
+            const creeper = await stage.litCreeper(-1.5, 70, 0.5, { silent: true });
             await waitFor(() => explosions.length > 0, 6000, () => JSON.stringify(events));
-            const spawned = creeperSpawns[0].at;
+            // From the moment the bot could know of it: the creeper's arrival, or its hiss if that came first.
+            const hissed = events.find(e => e.event === 'heard' && e.subject !== 'explosion');
+            const spawned = Math.min(creeperSpawns[0]?.at ?? Infinity, hissed?.at ?? Infinity);
             const first = firstStepAfter(spawned, 'sight');
             assert.ok(first, `it stepped away: it stood at ${bot.entity.position}, events ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
-            // Its hiss isn't heard. The blast is the world's sound, not the creeper's, and is heard.
-            assert.ok(!events.some(e => e.event === 'heard' && e.subject !== 'explosion'), 'a silent creeper is not heard');
+            // Its hiss isn't heard, where the console could take it away: there the bot goes by sight alone.
+            // The blast is the world's sound, not the creeper's, and is heard.
+            if (creeper.silent) assert.ok(!hissed, 'a silent creeper is not heard');
             const off = flat(explosions[0].bot, explosions[0].creeper ?? { x: -1.5, z: 0.5 });
             assert.ok(off >= LIT_CLEAR, `it was ${off.toFixed(1)} blocks off when it went off`);
+            await delay(1000); // what the blast did to the bot has reached it
             assert.equal(lowestHealth, 20, 'no damage');
             sightTimes.push(first.ms);
             return { firstStepMs: first.ms, how: first.how, blocksOffAtBlast: Number(off.toFixed(1)) };
@@ -215,20 +274,20 @@ try {
     }
 
     for (let run = 1; run <= RUNS; run++) {
-        await step(`heard around a corner (long fuse, never seen), run ${run}: first step within 300 ms of the hiss, and it doesn't walk back`, async () => {
+        await step(`heard around a corner (never seen), run ${run}: first step within 300 ms of the hiss, no damage, and it doesn't walk back`, async () => {
             await reset();
             await cmd('fill 2 70 -6 2 73 6 stone'); // a wall between the bot and the creeper
             await delay(1500);
-            await cmd('summon creeper 4.5 70 0.5 {Fuse:200s,ignited:1b,ExplosionRadius:0b,NoAI:1b}');
+            await stage.litCreeper(4.5, 70, 0.5, { long: true });
             await waitFor(() => events.some(e => e.event === 'done'), 8000, () => JSON.stringify(events));
-            const heard = events.find(e => e.event === 'heard');
+            const heard = events.find(e => e.event === 'heard' && e.subject !== 'explosion');
             assert.ok(heard, 'it heard the hiss');
             const first = firstStepAfter(heard.at, 'hiss');
             assert.ok(first, 'it stepped away');
             const decided = events.find(e => e.event === 'decided');
             assert.equal(decided.stance, 'back_off');
             assert.match(decided.key, /^heard:/, 'from the hiss alone: it never saw the creeper');
-            // The creeper burns for 10 s: the bot must not walk back toward it meanwhile.
+            // The bot must not walk back toward it, while it burns or once it has gone off.
             const creeperAt = { x: 4.5, z: 0.5 };
             const afterBackOff = flat(bot.entity.position, creeperAt);
             const watch = watchDistance(creeperAt);
@@ -237,12 +296,14 @@ try {
             const closest = Math.min(afterBackOff, ...watch.seen.map(s => s.d));
             assert.ok(closest >= afterBackOff - 1, `it came back to ${closest.toFixed(1)} blocks after backing off to ${afterBackOff.toFixed(1)}`);
             assert.ok(afterBackOff >= 7, `it backed off to ${afterBackOff.toFixed(1)} blocks`);
+            assert.equal(lowestHealth, 20, 'no damage');
             hissTimes.push(first.ms);
             return { firstStepMs: first.ms, how: first.how, backedOffTo: Number(afterBackOff.toFixed(1)), closestAfter: Number(closest.toFixed(1)) };
         });
     }
 
     await step('reaction times over the runs (medians): from a hiss within 300 ms, from a sighting within 600 ms', () => {
+        assert.ok(hissTimes.length && sightTimes.length, 'the timing runs passed');
         const hiss = median(hissTimes), sight = median(sightTimes);
         assert.ok(hiss <= 300, `median ${hiss} ms from a hiss`);
         assert.ok(sight <= 600, `median ${sight} ms from a sighting`);
@@ -253,7 +314,7 @@ try {
         await reset();
         await cmd('fill 2 70 -1 4 71 1 stone');
         await delay(1000);
-        await cmd('summon creeper 3.5 72 0.5 {Fuse:200s,ignited:1b,ExplosionRadius:0b,NoAI:1b}');
+        await stage.litCreeper(3.5, 72, 0.5, { long: true });
         await settle();
         const away = flat(bot.entity.position, { x: 3.5, z: 0.5 });
         assert.ok(away >= 7, `it ended ${away.toFixed(1)} blocks away: ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
@@ -264,11 +325,11 @@ try {
         await reset();
         await cmd(`tp ${OTHER} 5.5 70 3.5`);
         await delay(1000);
-        await cmd('summon creeper 5.5 70 1.5 {Fuse:200s,ignited:1b,ExplosionRadius:0b,NoAI:1b}');
+        await stage.litCreeper(5.5, 70, 1.5, { long: true });
         await settle();
         const away = flat(bot.entity.position, { x: 5.5, z: 1.5 });
         assert.ok(away >= 7, `it ended ${away.toFixed(1)} blocks away: ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
-        return { endedBlocksAway: Number(away.toFixed(1)), heard: events.some(e => e.event === 'heard') };
+        return { endedBlocksAway: Number(away.toFixed(1)), heard: events.some(e => e.event === 'heard' && e.subject !== 'explosion') };
     });
 
     await step('while walking to a player: the bot still backs off, and the model is told once', async () => {
@@ -277,15 +338,16 @@ try {
         await delay(1000);
         const walk = act('action:goToPlayer', () => skills.goToPlayer(bot, OTHER));
         await waitFor(() => bot.entity.position.x > 3, 8000);
-        const ahead = bot.entity.position.offset(2, 0, 0);
-        await cmd(`summon creeper ${ahead.x.toFixed(1)} 70 ${ahead.z.toFixed(1)} {Fuse:200s,ignited:1b,ExplosionRadius:0b,NoAI:1b,Silent:1b}`);
+        const ahead = bot.entity.position.offset(BY_EDITION.ahead, 0, 0);
+        await stage.litCreeper(Number(ahead.x.toFixed(1)), 70, Number(ahead.z.toFixed(1)), { long: true, silent: true });
         await waitFor(() => events.some(e => e.event === 'done'), 8000, () => JSON.stringify(events));
         const walked = await walk;
         assert.equal(walked.interrupted, true, 'the walk was stopped');
         const away = flat(bot.entity.position, ahead);
         assert.ok(away >= 7, `it ended ${away.toFixed(1)} blocks away: ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
-        assert.equal(messages.length, 1);
-        assert.match(messages[0], /interrupted by creeper_safety: A creeper is about to explode/);
+        assert.equal(messages.length, 1, messages.join('\n---\n'));
+        // Seen lit, or heard first where the console can't silence it.
+        assert.match(messages[0], /interrupted by creeper_safety: A creeper (is about to explode|hissed)/);
         return { endedBlocksAway: Number(away.toFixed(1)), message: messages[0].split('\n')[0] };
     });
 
@@ -293,7 +355,7 @@ try {
         await reset({ facing: 90 }); // facing west, at where the creeper will be
         act('action:stay', () => skills.stay(bot, -1));
         await delay(500);
-        await cmd('summon creeper -1.5 70 0.5 {Fuse:200s,ignited:1b,ExplosionRadius:0b,NoAI:1b,Silent:1b}');
+        await stage.litCreeper(-1.5, 70, 0.5, { long: true, silent: true });
         await settle();
         const away = flat(bot.entity.position, { x: -1.5, z: 0.5 });
         assert.ok(away >= 7, `it ended ${away.toFixed(1)} blocks away: ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
@@ -302,7 +364,7 @@ try {
 
     await step('a command during a back-off: the back-off finishes first, then the command runs', async () => {
         await reset({ facing: 90 }); // facing west, at where the creeper will be
-        await cmd('summon creeper -1.5 70 0.5 {Fuse:200s,ignited:1b,ExplosionRadius:0b,NoAI:1b,Silent:1b}');
+        await stage.litCreeper(-1.5, 70, 0.5, { long: true, silent: true });
         await waitFor(() => events.some(e => e.event === 'decided'), 4000);
         await delay(100);
         let commandStarted = null;
@@ -320,7 +382,7 @@ try {
     await step('a creeper not lit yet, 5 blocks away, with self_defense on: the bot does not walk toward it', async () => {
         await reset({ facing: 90 }); // facing west, at where the creeper will be
         assert.equal(bot.modes.isOn('self_defense'), true);
-        await cmd('summon creeper -4.5 70 0.5 {NoAI:1b}');
+        await stage.summonStill('creeper', -4.5, 70, 0.5);
         const watch = watchDistance({ x: -4.5, z: 0.5 });
         await delay(4000);
         watch.stop();
@@ -343,20 +405,26 @@ try {
         let inLava = false;
         const check = () => { if (/lava/.test(bot.blockAt(bot.entity.position.floored())?.name ?? '')) inLava = true; };
         bot.on('move', check);
-        await cmd('summon creeper -1.5 70 0.5 {Fuse:200s,ignited:1b,ExplosionRadius:0b,NoAI:1b,Silent:1b}');
+        // The creeper is lit 6 blocks off, at the edge of a blast's reach: what is checked is the way the bot
+        // takes, not how fast it is, and where a console can't make a fuse long, the creeper goes off while the
+        // bot is still turning to its way out.
+        await stage.litCreeper(-5.5, 70, 0.5, { long: true, silent: true });
         await waitFor(() => events.some(e => e.event === 'done'), 8000, () => JSON.stringify(events));
+        await delay(1000); // what a blast did to the bot has reached it
         bot.off('move', check);
-        assert.equal(inLava, false, 'it stepped into lava');
-        assert.equal(lowestHealth, 20, 'no damage');
+        assert.equal(inLava, false, `it stepped into lava: ${story()}`);
+        assert.equal(lowestHealth, 20, `no damage: ${story()}`);
         assert.equal(bot.modes.isOn('self_preservation'), true);
-        const away = flat(bot.entity.position, { x: -1.5, z: 0.5 });
-        assert.ok(away >= 7, `it ended ${away.toFixed(1)} blocks away: ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
-        return { endedBlocksAway: Number(away.toFixed(1)), firstStep: events.find(e => e.event === 'step')?.how };
+        const away = flat(bot.entity.position, { x: -5.5, z: 0.5 });
+        assert.ok(away >= 7, `it ended ${away.toFixed(1)} blocks away: ${story()}`);
+        const decidedAt = events.find(e => e.event === 'decided')?.at, steppedAt = events.find(e => e.event === 'step')?.at;
+        return { endedBlocksAway: Number(away.toFixed(1)), firstStep: events.find(e => e.event === 'step')?.how, firstStepMs: Math.round(steppedAt - decidedAt) };
     });
 
     // Cornered: a dead end one block wide, walls to the north, south and east of the bot, and a lit creeper
     // in its mouth, a real blast. There is nowhere to run; with a shield the bot faces the blast behind it
     // (a shield faced at an explosion stops it), without one the damage is what cornering costs.
+    const OFF_HAND_SLOT = 45; // mineflayer's slot for the off-hand, on both editions
     for (const shield of [false, true]) {
         await step(`cornered in a dead end by a lit creeper${shield ? ', with a shield it is given: it faces the blast behind the shield, no damage' : ', no shield: the damage it takes'}`, async () => {
             await reset({ facing: 90 }); // facing west, at where the creeper will be
@@ -367,12 +435,12 @@ try {
             // Facing the mouth again: the idle look-around may have turned the bot to the walls meanwhile, and
             // through a player's screen a silent creeper behind it is neither seen nor heard.
             await faceToward(bot, { x: -1.5, y: 71.6, z: 0.5 });
-            await cmd('summon creeper -1.5 70 0.5 {Fuse:30s,ignited:1b,NoAI:1b,Silent:1b}');
+            await stage.litCreeper(-1.5, 70, 0.5, { silent: true, harmless: false });
             const facingAtSummon = [Math.round(bot.entity.yaw * 180 / Math.PI), Math.round(bot.entity.pitch * 180 / Math.PI)];
             await waitFor(() => explosions.length > 0, 6000, () => JSON.stringify(events));
             await delay(1000);
             const raised = events.filter(e => e.event === 'shield').length;
-            const offHand = bot.inventory.slots[bot.getEquipmentDestSlot('off-hand')]?.name ?? null;
+            const offHand = bot.inventory.slots[OFF_HAND_SLOT]?.name ?? null;
             if (shield) {
                 assert.equal(offHand, 'shield', `the shield was put in the off-hand: it stood at ${bot.entity.position}, facing ${facingAtSummon} at the summon, events ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
                 assert.ok(raised > 0, `the shield went up: ${JSON.stringify(events)}`);
@@ -398,19 +466,22 @@ try {
         // Facing east again, where the creeper will come from: in the moment before the bot was set to work, the
         // idle look-around may have turned it, and through a player's screen it then meets the creeper unseen.
         await bot.look(-Math.PI / 2, 0, true);
-        await cmd('summon creeper 30.5 70 0.5 {ExplosionRadius:0b}');
+        await stage.summon('creeper', 30.5, 70, 0.5);
         const started = Date.now();
         // Over when the creeper is dead, or when it has stopped coming for 10 s with the bot idle.
         let quietSince = Date.now();
-        await waitFor(() => {
-            const creeper = rawCreeper();
-            if (!creeper) return true;
-            if (agent.actions.currentActionLabel === 'mode:creeper_safety') quietSince = Date.now();
-            return Date.now() - quietSince > 10000 && flat(bot.entity.position, creeper.position) > 10;
-        }, 90000, () => JSON.stringify(events.filter(e => e.event !== 'step')).slice(-1500));
-        keepBusy = false;
-        bot.off('threat_reflex', restart);
-        await agent.actions.stop();
+        try {
+            await waitFor(() => {
+                const creeper = rawCreeper();
+                if (!creeper) return true;
+                if (agent.actions.currentActionLabel === 'mode:creeper_safety') quietSince = Date.now();
+                return Date.now() - quietSince > 10000 && flat(bot.entity.position, creeper.position) > 10;
+            }, 90000, () => JSON.stringify(events.filter(e => e.event !== 'step')).slice(-1500));
+        } finally {
+            keepBusy = false;
+            bot.off('threat_reflex', restart);
+            await agent.actions.stop();
+        }
         const rounds = events.filter(e => e.event === 'done').length;
         return { rounds, killed: !rawCreeper(), exploded: explosions.length, seconds: Math.round((Date.now() - started) / 1000),
             stances: events.filter(e => e.event === 'decided').map(e => e.stance) };
@@ -420,23 +491,36 @@ try {
     // is often lit by the time the hit lands: the bot then backs off again until its fuse is out. So a kill of
     // 4 hits takes about a back-off a hit (8 rounds); turning at once, as mineflayer does, it took 5.
     const SWORD_ROUNDS = LIVE_TURN === 'instant' ? 5 : 9;
+    // A creeper left behind is left within 3 rounds.
+    const LEAVE_ROUNDS = 3;
+    // A chase's story, for a failure's message: what the reflex reported and heard, the creeper's distance at
+    // each, the bot's health, and each blast.
+    const told = () => JSON.stringify({
+        events: events.filter(e => e.event !== 'step').map(e => [Math.round(e.at), e.event, e.stance ?? e.subject ?? e.why, e.ended, e.creeperOff].filter(v => v != null)),
+        health: healthLog,
+        blasts: explosions.map(x => ({ at: Math.round(x.at), blocksOff: x.creeper ? Number(flat(x.bot, x.creeper).toFixed(1)) : null })),
+    });
+    // What a creeper that keeps following comes to, with the bot armed for it: hit until it is dead.
+    const metArmed = outcome => {
+        assert.equal(outcome.killed, true, JSON.stringify(outcome));
+        assert.ok(outcome.rounds <= SWORD_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
+    };
     await step(`a following creeper, with a stone sword (4 hits): finished within ${SWORD_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
         const outcome = await chase({ sword: true });
-        assert.equal(outcome.exploded, 0, `it never went off: ${JSON.stringify(events.filter(e => e.event !== 'step').map(e => [Math.round(e.at), e.event, e.stance, e.ended, e.key]))}`);
-        assert.equal(outcome.killed, true, JSON.stringify(outcome));
-        assert.ok(outcome.rounds <= SWORD_ROUNDS, `${outcome.rounds} rounds: ${JSON.stringify(events.filter(e => e.event === 'decided' || e.event === 'done').map(e => [Math.round(e.at), e.event, e.stance, e.ended, e.key]))}`);
+        assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
+        metArmed(outcome);
         assert.equal(messages.length, 1, messages.join('\n---\n'));
-        assert.equal(lowestHealth, 20, 'no damage');
+        assert.equal(lowestHealth, 20, `no damage: ${told()}`);
         return outcome;
     });
 
-    await step('a following creeper, no weapon: left behind within 3 rounds, the model told once, no blast, no damage', async () => {
+    await step(`a following creeper, no weapon: left behind within ${LEAVE_ROUNDS} rounds, the model told once, no blast, no damage`, async () => {
         const outcome = await chase({ sword: false });
-        assert.equal(outcome.exploded, 0, `it never went off: ${JSON.stringify(events.filter(e => e.event !== 'step').map(e => [Math.round(e.at), e.event, e.stance, e.ended, e.key]))}`);
-        assert.ok(outcome.rounds <= 3, `${outcome.rounds} rounds: ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
+        assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
+        assert.ok(outcome.rounds <= LEAVE_ROUNDS, `${outcome.rounds} rounds: ${told()}`);
         assert.ok(outcome.stances.includes('leave'), JSON.stringify(outcome.stances));
         assert.equal(messages.length, 1, messages.join('\n---\n'));
-        assert.equal(lowestHealth, 20, 'no damage');
+        assert.equal(lowestHealth, 20, `no damage: ${told()}`);
         return outcome;
     });
 
@@ -446,12 +530,11 @@ try {
         assert.equal(reflexes.orders.give('creepers', 'fight').ok, true);
         try {
             const outcome = await chase({ sword: true });
-            assert.equal(outcome.exploded, 0, 'it never went off');
-            assert.equal(outcome.killed, true, JSON.stringify(outcome));
-            assert.equal(outcome.stances[0], 'hit_and_step_back', `met at once: ${JSON.stringify(outcome.stances)}, ${JSON.stringify(events.filter(e => e.event !== 'step').slice(0, 6).map(e => ({ ...e, at: Math.round(e.at) })))}`);
+            assert.equal(outcome.exploded, 0, `it never went off: ${told()}`);
             // As in the chase: at a player's turning speed, about a back-off a hit.
-            assert.ok(outcome.rounds <= SWORD_ROUNDS, `${outcome.rounds} rounds: ${JSON.stringify(outcome.stances)}`);
-            assert.equal(lowestHealth, 20, 'no damage');
+            metArmed(outcome);
+            assert.equal(outcome.stances[0], 'hit_and_step_back', `met at once: ${JSON.stringify(outcome.stances)}, ${told()}`);
+            assert.equal(lowestHealth, 20, `no damage: ${told()}`);
             return outcome;
         } finally {
             reflexes.orders.give('creepers', 'default');
@@ -474,13 +557,26 @@ try {
         }
     });
 
+    await step('lightning strikes 12 blocks off: the bot hears no explosion, and the creeper reflex does nothing', async () => {
+        await reset();
+        await stage.summon('lightning_bolt', 12.5, 70, 0.5);
+        await delay(5000);
+        const heard = events.filter(e => e.event === 'heard').map(e => e.subject);
+        assert.ok(!heard.includes('explosion'), story());
+        assert.equal(events.filter(e => e.event === 'decided').length, 0, story());
+        assert.equal(explosions.length, 0, 'a bolt is no blast');
+        return { heard };
+    });
+
     await step('nuisance: zombies, a skeleton and a spider at night, no creeper: the creeper reflex never interrupts', async () => {
         await reset();
         await cmd('time set midnight');
-        await cmd(`effect give ${NAME} resistance 60 4 true`);
-        for (const [mob, x, z] of [['zombie', 8, 3], ['zombie', -7, 5], ['skeleton', 12, -6], ['spider', -9, -8], ['zombie', 3, 10]])
-            // A skeleton summoned on 26.3 gets no bow; it is given one, so it is the archer a night brings.
-            await cmd(`summon ${mob} ${x}.5 70 ${z}.5${mob === 'skeleton' ? ' {equipment:{mainhand:{id:"minecraft:bow",count:1}}}' : ''}`);
+        await stage.giveEffect(NAME, 'resistance', 60, 4);
+        for (const [mob, x, z] of [['zombie', 8, 3], ['zombie', -7, 5], ['skeleton', 12, -6], ['spider', -9, -8], ['zombie', 3, 10]]) {
+            // The skeleton is the archer a night brings, bow in hand.
+            if (mob === 'skeleton') await stage.summonArcher(x + 0.5, 70, z + 0.5);
+            else await stage.summon(mob, x + 0.5, 70, z + 0.5);
+        }
         await delay(30000);
         await cmd('time set noon');
         const interruptions = events.filter(e => e.event === 'decided' && e.mode === 'creeper_safety').length;
@@ -490,9 +586,11 @@ try {
     });
 
     await step('after all of that, the bot sent no command', () => {
-        assert.deepEqual(commandsSent, []);
+        stage.sentNoCommand(bot);
     });
-    console.log(JSON.stringify({ status: 'passed', steps: results.length }));
+    const failed = results.filter(result => result.status === 'failed');
+    console.log(JSON.stringify({ status: failed.length ? 'failed' : 'passed', steps: results.length, failed: failed.map(result => result.name) }));
+    if (failed.length) process.exitCode = 1;
 } catch (error) {
     console.error(error);
     console.log(JSON.stringify({ status: 'failed', error: error.message, passedSteps: results.length }));
@@ -501,6 +599,6 @@ try {
     running = false;
     bot?.quit();
     other?.quit();
-    await server.stop();
+    await stage.stop();
     process.exit(process.exitCode ?? 0);
 }

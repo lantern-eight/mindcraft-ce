@@ -179,7 +179,7 @@ export function acceptServerKey(client, log = console.log) {
  */
 export function gameDataFor(registry, bot = null) {
     const recipes = new Proxy({}, {
-        get: (_target, key) => (typeof key === 'string' && /^\d+$/.test(key) ? recipesLikeGameData(bot, Number(key)) : undefined),
+        get: (_target, key) => (typeof key === 'string' && /^-?\d+$/.test(key) ? recipesLikeGameData(bot, Number(key)) : undefined),
     });
     return Object.create(registry, {
         recipes: { value: recipes, enumerable: true },

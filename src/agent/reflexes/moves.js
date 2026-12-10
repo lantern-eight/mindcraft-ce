@@ -195,7 +195,9 @@ export function awayFrom(position, points) {
 async function backWhileTurning(bot, { turning, away, blockAt, finished, blocked = () => false }) {
     if (!bot.lookPacer?.walkToward) return 0;
     let turned = false;
-    Promise.resolve(turning).finally(() => { turned = true; });
+    // Whether the turn went or failed (the action stopped mid-turn), it is over. Its failure is the caller's, who
+    // waits on the turn itself; this only marks the end.
+    Promise.resolve(turning).catch(() => {}).finally(() => { turned = true; });
     await wait(0);
     let first = 0, stopped = false;
     const yaw = Math.atan2(-away.x, -away.z);
@@ -284,6 +286,9 @@ export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () 
         // doesn't stand still for it: they back away on the keys while they turn (backWhileTurning).
         if (away && !shielded && !boxedIn) {
             const turning = bot.lookAt(bot.entity.position.offset(away.x * 3, 0, away.z * 3), true);
+            // Behind the shield the turn is left unfinished, and nothing waits on it. A turn the action's stop cuts
+            // short fails; that failure is let go here, as a rejection no one handles ends the process.
+            turning.catch?.(() => {});
             backed = await backWhileTurning(bot, { turning, away, blockAt, finished,
                 blocked: () => Boolean(guard?.shield?.has() && guard.against()) });
             if (backed) report({ event: 'step', at: backed, how: 'back' });
@@ -428,6 +433,9 @@ export async function hitAndStepBack(bot, { creeper, inReach, to = 8, report = (
             if (!target) break;
             const aim = target.position.offset(0, (target.height ?? 1.7) * 0.6, 0);
             const turning = bot.lookAt(aim, true);
+            // Only the hit waits on the turn; every other round starts a new one and goes on. A turn the action's stop
+            // cuts short fails; that failure is let go here, as a rejection no one handles ends the process.
+            turning.catch?.(() => {});
             if (facing(bot, aim)) {
                 // Facing it: in at a sprint, and the hit as soon as it is in reach. Sprinting as the hit lands
                 // is what knocks it back far.

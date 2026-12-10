@@ -22,6 +22,36 @@ export function suiteJobs(suites, views) {
     return jobs;
 }
 
+const EDITION_NAMES = { java: 'Java Edition', bedrock: 'Bedrock Edition' };
+
+/**
+ * Checks that a --scene= script can run on the edition asked for. A script in only the other edition's suite is
+ * made for that edition's server, and is refused, naming the ones of this edition's suite it may have been
+ * meant as. A script in neither suite (a bench, a probe) is taken as it is.
+ * @param {string} edition - 'java', 'bedrock'
+ * @param {string} script - the script's name, without .js
+ * @param {{java: string[], bedrock: string[]}} [suites] - each edition's scripts; the real suites if left out
+ */
+export function sceneFor(edition, script, suites = SUITES) {
+    if (!suites[edition]) throw new Error(`the edition is java or bedrock, not "${edition}"`);
+    const other = edition === 'java' ? 'bedrock' : 'java';
+    if (suites[edition].includes(script) || !suites[other].includes(script)) return;
+    const stem = script.replace(/^bedrock_/, '').replace(/_scenarios$/, '');
+    const like = suites[edition].filter(name => name.includes(stem) || stem.includes(name.replace(/^bedrock_/, '').replace(/_scenarios$/, '').replace(/s$/, '')));
+    throw new Error(`${script} is one of ${EDITION_NAMES[other]}'s scripts, not ${EDITION_NAMES[edition]}'s`
+        + (like.length ? `: for ${edition}, ${like.join(' or ')}` : ''));
+}
+
+/**
+ * The model a scene's run plays with, when its own arguments ask for a real one: the name after --model=, beside
+ * --live-model. Null for a run that asks no model, which is every run unless its arguments say so.
+ * @param {string[]} args - the scene job's own arguments
+ */
+export function sceneModel(args) {
+    if (!args.includes('--live-model')) return null;
+    return args.find(arg => arg.startsWith('--model='))?.slice('--model='.length) || null;
+}
+
 /**
  * One route job for each run of each route on each edition: every route there is, spread over the fleet.
  * @param {string[]} editions - 'java', 'bedrock'
