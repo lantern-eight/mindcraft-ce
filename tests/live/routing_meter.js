@@ -805,14 +805,23 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     };
     // The route the pathfinder was on: a death that is a planned drop shows here.
     let planned = null, plannedSteps = null, plannedAt = 0, lastRouteText = '';
+    // What fair legs believed, when the route was planned, of the ground a step lands on: its name, then `?` never
+    // seen, `~` guessed under ground seen above it, `@` remembered rather than in view. A step that drops the bot
+    // through ground it believed was there shows here what it took that ground for, and why.
+    const groundOf = (x, y, z) => {
+        const block = fairLegsOf(bot)?.believed(x, y - 1, z);
+        if (!block) return null;
+        return `ground ${block.name}${block.unseen ? '?' : ''}${block.inferred ? '~' : ''}${block.rememberedAt !== undefined ? '@' : ''}`;
+    };
     const onPath = result => {
         planned = (result?.path ?? []).slice(0, 12).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z)]);
         tickNote(`route ${result?.status} ${result?.path?.length ?? 0} steps: ${planned.slice(0, 3).map(n => n.join(',')).join(' ')}`);
         plannedSteps = (result?.path ?? []).slice(0, 8).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z),
-            ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : [])]);
+            ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : []),
+            ...[groundOf(Math.floor(n.x), Math.floor(n.y), Math.floor(n.z))].filter(Boolean)]);
         if (result?.status && result.status !== 'success' && result.status !== 'partial') plannedSteps.unshift(result.status);
         plannedAt = Date.now();
-        const routeText = `route ${result?.status} ${(result?.path ?? []).length} steps: ${plannedSteps.slice(0, 3).map(step => step.join?.(' ') ?? step).join(' | ')}`;
+        const routeText = `route ${result?.status} ${(result?.path ?? []).length} steps: ${plannedSteps.slice(0, 3).map(step => step.filter?.(part => !String(part).startsWith('ground ')).join(' ') ?? step).join(' | ')}`;
         if (routeText !== lastRouteText) note(routeText);
         lastRouteText = routeText;
         if (stall) stall.routes[result?.status ?? 'none'] = (stall.routes[result?.status ?? 'none'] ?? 0) + 1;
