@@ -158,6 +158,16 @@ test('raw entities allowed by a switch still respect the entity distance', () =>
     setWorldQueries(null);
 });
 
+test('a bot not yet in the world knows of no mobs, even with a switch that lets them through walls', () => {
+    const { bot, perception } = scene();
+    registerFairPlay(bot, { perception, policy: resolvePolicy({ fair_play: 'custom', fair_play_custom: { mobs_through_walls: true } }) });
+    perception.entities = () => [];
+    const entity = bot.entity;
+    bot.entity = null; // between a death and the respawn, or before the first spawn
+    assert.deepEqual(fairQueries.entities(bot), []);
+    bot.entity = entity;
+});
+
 test('which side of a block is in view comes from perception, and only the policy loosens it', () => {
     const { bot, perception } = scene();
     const asked = [];
