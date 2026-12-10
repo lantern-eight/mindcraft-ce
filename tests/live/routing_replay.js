@@ -289,6 +289,33 @@ if (edition === 'bedrock') {
 // seen (open ground to the planner), '~' water. A route that runs into a mountain is planned over what the bot
 // believes is there, and this shows whether the mountain is in that belief at all. --look-first has the bot
 // look round once before setting out, and draws the box again, to show what one look adds.
+// The land of a box as it is (--heights=x0,z0,x1,z1), drawn once before the walk: a row per z, a column per
+// x, each the last two digits of the height of the highest block to stand on, then the same again counting
+// leaves and logs, which is the top of a wood. '??' is a column not loaded. It reads the world, to show a place
+// a walk has trouble with; nothing the bot decides by comes from it.
+const heightBox = option('heights', null)?.split(',').map(Number);
+if (heightBox) {
+    const [x0, z0, x1, z1] = heightBox, top = Math.floor(bot.entity.position.y) + 40;
+    const wood = /leaves|log|vine/;
+    const draw = (label, counts) => {
+        console.log(at(), 'HEIGHTS', label, `x ${x0}..${x1}, a row per z from ${z0}`);
+        for (let z = z0; z <= z1; z++) {
+            let row = '';
+            for (let x = x0; x <= x1; x++) {
+                let found = null;
+                for (let y = top; y > top - 110 && found === null; y--) {
+                    const block = bot.blockAt(new Vec3(x, y, z), false);
+                    if (!block) break;
+                    if (block.boundingBox === 'block' && counts(block.name)) found = y + 1;
+                }
+                row += (found === null ? '??' : String(found % 100).padStart(2, '0')) + ' ';
+            }
+            console.log(`${String(z).padStart(5)} ${row}`);
+        }
+    };
+    draw('ground', name => !wood.test(name));
+    draw('with the trees', () => true);
+}
 const beliefBox = option('beliefs', null)?.split(',').map(Number);
 const dumpBeliefs = label => {
     if (!beliefBox) return;
