@@ -554,8 +554,15 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     // The last two seconds, tick by tick: where the bot was, its speed across the ground, which way it faced, whether
     // it stood on ground, and the keys held. Between the ticks, what the pathfinder did: a goal it was given, a route
     // it dropped, a route it took up. A fall is kept with them, to show the steps that carried the bot off.
+    // A takeoff also keeps the second that follows it, to show where the bot went in the air.
     const lastTicks = [];
-    const tickNote = text => { lastTicks.push(text); if (lastTicks.length > 60) lastTicks.shift(); };
+    let afterTakeoff = null;
+    const keepTick = entry => {
+        lastTicks.push(entry);
+        if (lastTicks.length > 60) lastTicks.shift();
+        if (afterTakeoff && afterTakeoff.length < 30) afterTakeoff.push(entry);
+    };
+    const tickNote = keepTick;
     const onGoal = goal => {
         tickNote(goal ? `goal ${goal.constructor?.name ?? ''} ${['x', 'y', 'z'].map(k => (Number.isFinite(goal[k]) ? Math.round(goal[k]) : '-')).join(',')}` : 'goal none');
         if (!goal) return;
@@ -735,7 +742,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         const way = lately.filter((_, i) => i % 4 === 0).map(([at, x, y, z]) => [Math.round((at - started) / 1000), Math.round(x), Math.round(y), Math.round(z)]);
         const before = heard.filter(([at, text]) => Date.now() - at < 3000 && said(text)).at(-1)?.[1] ?? null;
         deathsSaid.push({ at: p ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : null, said: before,
-            fell: p && Number.isFinite(highest) ? Math.round(highest - p.y) : null, health: lastHealth, way, planned, believed: believedOf(planned), takeoffs: takeoffs.map(({ ticks, ...takeoff }, i) => (i >= takeoffs.length - 2 ? { ...takeoff, ticks } : takeoff)),
+            fell: p && Number.isFinite(highest) ? Math.round(highest - p.y) : null, health: lastHealth, way, planned, believed: believedOf(planned), takeoffs: takeoffs.map(({ ticks, after, ...takeoff }, i) => (i >= takeoffs.length - 2 ? { ...takeoff, ticks, after } : takeoff)),
             doing: agent.actions.currentActionLabel || null });
     };
     const onMessage = message => {
@@ -815,13 +822,14 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     const onTick = () => {
         const e = bot.entity;
         if (!e?.position) return;
-        lastTicks.push([...[e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.z].map(v => Math.round(v * 100) / 100),
+        keepTick([...[e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.z].map(v => Math.round(v * 100) / 100),
             Math.round((e.yaw ?? 0) * 180 / Math.PI), e.onGround ? 1 : 0, Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+'),
             `${bot.pathfinder?.goal ? 'goal' : 'no goal'}${bot.pathfinder?.isMoving?.() ? ' moving' : ''}${bot.pathfinder?.isMining?.() ? ' mining' : ''}${bot.pathfinder?.isBuilding?.() ? ' building' : ''}`]);
-        if (lastTicks.length > 60) lastTicks.shift();
         if (wasOnGround && !e.onGround && !e.isInWater) {
             const p = e.position, cell = p.floored();
-            const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, ...(believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0] ?? [])]);
+            // The ground round the takeoff, at the feet and under them: what fair legs believed, then what is there.
+            const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [dx, dz, ...(believedOf([[cell.x + dx, cell.y, cell.z + dz]])?.[0] ?? []),
+                ...[0, -1].map(dy => bot.blockAt(new Vec3(cell.x + dx, cell.y + dy, cell.z + dz), false)?.name ?? null)]);
             // A drop of three blocks or more planned from here: what fair legs believed of its column then, cell by
             // cell from the feet down to the landing, beside what is really there. A drop into water may be any
             // height, so one onto ground believed to be water is a fall to the death.
@@ -838,7 +846,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
                 doing: agent.actions.currentActionLabel || null,
                 keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]).map(k => pressedBy[k] ? `${k} ${pressedBy[k]}` : k),
-                ticks: lastTicks.slice() });
+                ticks: lastTicks.slice(), after: afterTakeoff = [] });
             if (takeoffs.length > 6) takeoffs.shift();
         }
         // A landing five blocks or more below where the bot left the ground: no route plans such a drop on
