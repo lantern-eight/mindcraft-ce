@@ -120,8 +120,12 @@ export const ROUTES = [
     { name: 'bay-2', seed: '4172', label: 'A 223-block bay, 1000 blocks', from: [-520, 62, 208], to: [480, 76, 208] },
     // A mountain to y 135 with both ends at y 64, and four small pools on the way.
     { name: 'mountain-2', seed: '4172', label: 'A mountain, never seen, 1000 blocks', from: [-808, 64, 176], to: [192, 64, 176] },
-    // Under trees for nearly two thirds of the way, and dry.
-    { name: 'forest-2', seed: '4172', label: 'A forest, 500 blocks', from: [-600, 75, 832], to: [-100, 62, 832] },
+    // Under trees for nearly two thirds of the way, and dry. A hollow twenty blocks deep lies beside the line, and
+    // on Bedrock Edition, whose land differs in its caves and ravines, a ravine 14 blocks deep crosses it, one to
+    // six blocks wide and longer than the bot can see. A trip that goes down into the one and meets the other at
+    // ground level, where it walks the rim to a narrow place, takes five minutes and more, so a trip is given 8:
+    // the time the thousand-block routes get for the distance.
+    { name: 'forest-2', seed: '4172', label: 'A forest, 500 blocks', from: [-600, 75, 832], to: [-100, 62, 832], minutes: 8 },
     // A canyon across the line, its floor 70 blocks under the ground on either side.
     { name: 'canyon', seed: '4172', label: 'A canyon on the line, 200 blocks', from: [-520, 69, 736], to: [-320, 76, 736] },
 ];
