@@ -511,6 +511,15 @@ test('describeDirection and soundSubject', () => {
     // A bow's twang is told apart from a skeleton's rattle, as a player hears it.
     assert.equal(soundSubject('minecraft:entity.skeleton.shoot'), 'skeleton (shooting)');
     assert.equal(soundSubject('minecraft:entity.skeleton.ambient'), 'skeleton');
+    assert.equal(soundSubject('minecraft:entity.creeper.primed'), 'creeper (hissing)');
+    // A mob's sound named for what it does is still that mob's, so a mob in view is the one heard.
+    assert.equal(soundSubject('minecraft:entity.zombie.break_wooden_door'), 'zombie');
+    assert.equal(soundSubject('minecraft:entity.zombie.attack_wooden_door'), 'zombie');
+    assert.equal(soundSubject('minecraft:entity.villager.work_armorer'), 'villager');
+    assert.equal(soundSubject('minecraft:entity.iron_golem.attack'), 'iron_golem');
+    assert.equal(soundSubject('minecraft:entity.zombie_villager.ambient'), 'zombie_villager');
+    assert.equal(soundSubject('minecraft:entity.experience_orb.pickup'), null);
+    assert.equal(soundSubject('minecraft:entity.fishing_bobber.splash'), null);
 });
 
 test('W7: doors, chests, footsteps and explosions are heard; a source in view is marked seen, a blast is always news', () => {

@@ -25,6 +25,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A mob's sound named for what it does, like a zombie breaking a door or a villager at work, is heard as that mob's,
+  and counted as seen when the mob is in view. It was heard as a made-up mob (`zombie_break`, `villager_work`).
 - Using a bucket or another tool on a block seen through a doorway or a gap: on Bedrock Edition the bot could stop
   off the middle of the spot it chose, where the edge of the gap hid the block, and say a block was in the way. It now
   stands where the block is in view from anywhere it may stop.

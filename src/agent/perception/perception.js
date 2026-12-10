@@ -101,16 +101,16 @@ export function soundSubject(soundName) {
         return what ? `${what} (${opened[2] === 'open' ? 'opened' : 'closed'})` : null;
     }
     if (/^block\.[a-z_]+\.step$/.test(raw)) return 'footsteps';
-    const name = raw.replace(/_/g, '.');
-    const match = name.match(/^entity\.([a-z]+(?:\.[a-z]+)?)\./);
+    // The mob is the part between the first two dots, underscores and all: "entity.iron_golem.attack" is an
+    // iron golem, and "entity.zombie.break_wooden_door" a zombie.
+    const match = raw.match(/^entity\.([a-z_]+)\./);
     if (!match) return null;
-    const subject = match[1].replace(/\.(ambient|hurt|death|step|attack|shoot|primed)$/, '');
-    if (['player', 'generic', 'item', 'experience', 'arrow', 'fishing', 'firework', 'lightning', 'boat', 'minecart'].includes(subject.split('.')[0]))
+    const what = match[1];
+    if (['player', 'generic', 'item', 'experience', 'arrow', 'fishing', 'firework', 'lightning', 'boat', 'minecart'].includes(what.split('_')[0]))
         return null;
-    const what = subject.replace(/\./g, '_');
     // A creeper's hiss and a bow's twang are told apart from the mob's other noises, as a player hears them.
-    if (/primed/.test(name)) return `${what} (hissing)`;
-    if (/\.shoot$/.test(name)) return `${what} (shooting)`;
+    if (/\.primed$/.test(raw)) return `${what} (hissing)`;
+    if (/\.shoot$/.test(raw)) return `${what} (shooting)`;
     return what;
 }
 
