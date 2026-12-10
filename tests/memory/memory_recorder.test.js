@@ -281,7 +281,7 @@ test('a narrow view: a turn while a look is under way looks again at what the ne
     assert.equal(memory.cells.read(0, 1, 8), 'gold_ore', 'seen before the look ended');
 });
 
-test('and A2: a wall of planks replaced by glass while the bot was away is one note; no change, no note', () => {
+test('a wall of planks replaced by glass while the bot was away is one note; no change, no note', () => {
     const { world, lookAround, notes, now, walkTo } = setup(w => w.fill('oak_planks', [5, 1, -3], [5, 3, 3]));
     lookAround();
     assert.deepEqual(notes(), [], 'a first look is not a change');
