@@ -48,6 +48,9 @@ holds the fix and nothing else.
 | [#208](https://github.com/mindcraft-ce/mindcraft-ce/pull/208) | `followPlayer` waits for a player out of view and says why it can't follow, and a failed follow isn't resumed (from fdsf53451001's fork) |
 | [#209](https://github.com/mindcraft-ce/mindcraft-ce/pull/209) | A player is found by name in any case (from Kizuno18's fork) |
 | [#210](https://github.com/mindcraft-ce/mindcraft-ce/pull/210) | `placeBlock` builds off a block that doesn't act when clicked, and sneaks when it has to build off one that does (from aeromechanic000's and Kizuno18's forks) |
+| [#211](https://github.com/mindcraft-ce/mindcraft-ce/pull/211) | `giveToPlayer` tosses from 2.6 to 3.6 blocks off, stepping back when the walk up ends nearer, so the stack lands within reach of a player who stays still (follows #162) |
+| [#212](https://github.com/mindcraft-ce/mindcraft-ce/pull/212) | Collecting digs a block in front of the bot that mineflayer's raycast dig calls "not in view" over a rounding error, at the side a ray from the eyes comes in by |
+| [#213](https://github.com/mindcraft-ce/mindcraft-ce/pull/213) | A throwaway test server's folder is named with its port as well as its start time, so two live scripts started together don't share one |
 
 ### Merged, With a Difference Kept
 
