@@ -43,6 +43,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A long walk that goes down into a hollow beside its way, and finds no way on there, climbs back out the way it
+  came and goes round. A leg that has been 5 blocks or more under both where it began and the ground it is
+  steered at for 15 seconds, without getting on, is stopped, the bot walks back to where the leg began, and its
+  routes go round the spots it went through down there for three minutes. Down in a hollow every wall hides
+  ground the bot has not seen, and it walked to one hoped-for way up after another: on a forest route a wide
+  hollow held one Bedrock trip in three for two to four minutes, and those missed their time. It now holds a
+  trip a minute and a half at most. Low ground the way leads down to, a valley floor, is no hollow. With
+  `corridors`.
+
 - A bot that digs up into the bed of a frozen pond, and has the pond run down into its shaft, breaks the ice over
   its head and climbs out. After water breaks in by a block the bot dug, it digs nothing near that block at that
   height for a minute, so as not to let more of the lake in, and that rule covered the ice too: afloat in its
