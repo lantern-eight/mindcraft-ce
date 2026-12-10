@@ -9,6 +9,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- The map's command that tells what the ground was like at a spot is `!mapRecall`, as Mindcraft-CE names it now,
+  so it no longer shares a name with world memory's `!recall`. A spot asked of `!recall` as `"x z"` still goes
+  on to it while the map is on.
+
+### Fixed
+
+- A block changed less than 5 s after its chunk was sent to the map reaches the map. It was dropped before
+  (Mindcraft-CE).
+
 ## [1.44.1-bedrock.1.46.1] - 2026-12-10
 
 Housekeeping, released on its own. Nothing changes for a player. The unit tests of each module are in a folder

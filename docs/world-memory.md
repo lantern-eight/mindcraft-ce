@@ -277,8 +277,8 @@ as it would without this fork, on Java Edition. That feed reads chunks in Java's
 the map is fed from world memory whatever fair play is set to, with block names put into Java's, which the map
 reads; there the map needs world memory on.
 
-The map's own `!recall` (what the ground was like at a spot) shares its name with memory's. With world memory
-on, memory's keeps the name, and a spot asked of it as `"x z"` is passed on to the map's whenever the map is on.
+The map's own `!mapRecall` tells what the ground was like at a spot. A spot asked of memory's `!recall` as
+`"x z"` is passed on to it whenever the map is on.
 
 ## Speed and Size
 

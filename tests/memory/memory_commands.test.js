@@ -229,10 +229,10 @@ test('with fair play off, world_memory still records only what was in view, and 
     }
 });
 
-test('memory\'s !recall takes the name from the map\'s, stays shown with the map off, and passes the map a spot', async () => {
+test('memory\'s !recall stays shown with the map off, and passes the map a spot', async () => {
     const { blacklistCommands, getCommand, isCommandHidden, registerCommand } = await import('../../src/agent/commands/index.js');
     const { topographyList } = await import('../../src/agent/commands/topography.js');
-    const map = topographyList.find(command => command.name === '!recall');
+    const map = topographyList.find(command => command.name === '!mapRecall');
     const taken = getCommand('!recall');
     blacklistCommands(['!recall']);
     registerCommand(recallCommand);
