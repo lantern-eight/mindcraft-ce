@@ -231,7 +231,7 @@ try {
         return { wholeLookMs: Number(whole.toFixed(1)), slices, longestSliceMs: Number(longest.toFixed(1)) };
     });
 
-    await step('L4: it opens the chest, walks away, and still knows what was inside', async () => {
+    await step('it opens the chest, walks away, and still knows what was inside', async () => {
         await walkTo(2, 70, 0);
         const container = await bot.openContainer(bot.blockAt(new Vec3(...CHEST[0])));
         await delay(400);
@@ -260,7 +260,7 @@ try {
         assert.match(recall('west end'), /^PLACE\n- "west end"/);
     });
 
-    await step('L3 and A6: after a minute unable to see, it notices a new hut and a missing chest, and says so once', async () => {
+    await step('and A6: after a minute unable to see, it notices a new hut and a missing chest, and says so once', async () => {
         await walkTo(0, 70, 0);
         await toMiddle();
         await settled();

@@ -272,7 +272,11 @@ try {
             // another behind it.
             await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
                 () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
-            await faceExactly(bot, (180 - 135) * Math.PI / 180, 0);
+            // Facing between them where they are now, not where they were summoned: a zombie wanders a little
+            // on its way in, and one 8 degrees further round is out of a player's screen.
+            const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };
+            const [a, b] = raw('zombie').map(bearing);
+            await faceExactly(bot, Math.atan2(-(a.x + b.x), -(a.z + b.z)), 0);
         } finally {
             reflexes.mob.mode.on = true; reflexes.fight.mode.on = true;
             bot.modes.setOn('idle_staring', true);
@@ -605,12 +609,18 @@ try {
         // in the place of one that has gone too far off.
         const near = e => e.isValid !== false && Math.abs(e.position.y - GROUND_Y) < 2 && flat(e.position, bot.entity.position) < 30;
         let enderman = null;
+        // One can teleport off before it is seen to stand there: then another is summoned, a few times over.
         const summon = async () => {
-            await cmd('kill @e[type=enderman]');
-            await delay(300);
-            const here = bot.entity.position;
-            await stage.summonStill('enderman', Number(here.x.toFixed(1)), GROUND_Y, Number((here.z - 12).toFixed(1)), { wits: true });
-            await waitFor(() => raw('enderman').some(near), 5000, () => `no enderman near after the summon: endermen at [${raw('enderman').map(e => e.position.floored()).join('; ')}]`);
+            for (let tries = 1; ; tries++) {
+                await cmd('kill @e[type=enderman]');
+                await delay(300);
+                const here = bot.entity.position;
+                await stage.summonStill('enderman', Number(here.x.toFixed(1)), GROUND_Y, Number((here.z - 12).toFixed(1)), { wits: true });
+                try {
+                    await waitFor(() => raw('enderman').some(near), 5000, () => `no enderman near after ${tries} summons: endermen at [${raw('enderman').map(e => e.position.floored()).join('; ')}]`);
+                    break;
+                } catch (error) { if (tries >= 3) throw error; }
+            }
             enderman = raw('enderman').find(near);
         };
         await summon();

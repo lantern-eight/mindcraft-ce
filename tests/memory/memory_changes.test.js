@@ -22,7 +22,7 @@ function wall(changes, now, cells, diff) {
 
 const row = (n, y = 64, z = 0) => [...Array(n)].map((_, x) => [x, y, z]);
 
-test('A1: a remembered wall of planks replaced by glass is one note, from whichever side it is seen', () => {
+test('a remembered wall of planks replaced by glass is one note, from whichever side it is seen', () => {
     const now = clock();
     const changes = createChanges({ now });
     // sameViewpoint is false: the bot is looking from a different side than before. It still counts,
@@ -35,7 +35,7 @@ test('A1: a remembered wall of planks replaced by glass is one note, from whiche
     assert.deepEqual(notes[0].added, { glass: 12 });
 });
 
-test('A2: looking again with nothing changed makes no note', () => {
+test('looking again with nothing changed makes no note', () => {
     const now = clock();
     const changes = createChanges({ now });
     const { seen, notes } = wall(changes, now, row(12), { before: 'oak_planks', after: 'oak_planks' });
@@ -44,7 +44,7 @@ test('A2: looking again with nothing changed makes no note', () => {
     assert.equal(changes.pending, 0);
 });
 
-test('A3: a hut built where the bot had already looked from this very spot is a note naming planks', () => {
+test('a hut built where the bot had already looked from this very spot is a note naming planks', () => {
     const now = clock();
     const changes = createChanges({ now });
     const hut = [...row(10, 64, 5), ...row(10, 65, 5), ...row(4, 66, 5)];
@@ -53,7 +53,7 @@ test('A3: a hut built where the bot had already looked from this very spot is a 
     assert.equal(notes[0].text, 'Noticed near 0, 64, 5: New: oak_planks 24.');
 });
 
-test('A4: the same hut seen first from somewhere new is recorded but not reported', () => {
+test('the same hut seen first from somewhere new is recorded but not reported', () => {
     const now = clock();
     const changes = createChanges({ now });
     const { seen, notes } = wall(changes, now, row(24), { before: null, after: 'oak_planks', sameViewpoint: false });
@@ -61,7 +61,7 @@ test('A4: the same hut seen first from somewhere new is recorded but not reporte
     assert.equal(notes.length, 0);
 });
 
-test('A5: crops, leaves, flowing water and the bot\'s own digging make no note', () => {
+test('crops, leaves, flowing water and the bot\'s own digging make no note', () => {
     const now = clock();
     const changes = createChanges({ now });
     const quiet = [
@@ -87,7 +87,7 @@ test('A5: crops, leaves, flowing water and the bot\'s own digging make no note',
     assert.equal(flooded.notes[0].text, 'Noticed near 0, 64, 0: Gone: stone 10.');
 });
 
-test('A6: a chest gone from a known place is a note, whatever the viewpoint and however small', () => {
+test('a chest gone from a known place is a note, whatever the viewpoint and however small', () => {
     const now = clock();
     const changes = createChanges({ now, placeName: id => (id === 1 ? 'the base' : null) });
     changes.see({ x: 5, y: 64, z: 5, before: 'chest', after: 'air', place: 1, lookedBefore: true });

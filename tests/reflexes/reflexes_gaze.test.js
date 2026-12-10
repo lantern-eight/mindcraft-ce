@@ -48,6 +48,31 @@ test('the guard sits on bot.look, which lookAt goes through', async () => {
     assert.equal(looks[1], 0.1, 'away from it: untouched');
 });
 
+test('an enderman that has just come, or just moved, counts for the very next look', async () => {
+    const { EventEmitter } = await import('node:events');
+    const looks = [];
+    const bot = Object.assign(new EventEmitter(), {
+        entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62 },
+        entities: {},
+        nearestEntity: () => null,
+        look: async (yaw, pitch) => { looks.push(pitch); },
+    });
+    guardGaze(bot);
+    await bot.look(0, atHead); // nothing about yet
+    assert.equal(looks[0], atHead);
+    const comer = { id: 3, name: 'enderman', type: 'hostile', position: new Vec3(0, 64, -20) };
+    bot.entities[3] = comer;
+    bot.emit('entitySpawn', comer);
+    await bot.look(0, atHead);
+    assert.ok(looks[1] < atHead - 0.01, 'the one that came at once is not stared at');
+    // It goes elsewhere: the next look is judged against where it is now.
+    comer.position = new Vec3(20, 64, 0);
+    await bot.look(-Math.PI / 2, atHead);
+    assert.ok(looks[2] < atHead - 0.01, 'nor where it went');
+    await bot.look(0, atHead);
+    assert.equal(looks[3], atHead, 'and where it was is free to look at');
+});
+
 test('a narrow view: an enderman behind the bot counts for the look that turns to it; one behind a wall does not', async () => {
     // Two endermen 20 blocks off, south (behind the bot, which faces north) in the open, and east behind a wall.
     const world = fixtureWorld({ min: [-24, -4, -24], max: [24, 24, 24] });

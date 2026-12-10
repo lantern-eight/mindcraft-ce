@@ -30,7 +30,7 @@ function agentWithModes(initial) {
     return agent;
 }
 
-test('L1: cheat mode stays off whether the profile, the model, a player, or code asks', async () => {
+test('cheat mode stays off whether the profile, the model, a player, or code asks', async () => {
     const agent = agentWithModes({ cheat: true, hunting: false }); // a god_mode-style profile
     assert.equal(agent.bot.modes.isOn('cheat'), true);
     lockModes(agent.bot.modes, STRICT, quiet);
@@ -46,14 +46,14 @@ test('L1: cheat mode stays off whether the profile, the model, a player, or code
     assert.equal(agent.bot.modes.isOn('cheat'), false);
 });
 
-test('L1b: with cheat_mode allowed by a custom policy, the lock stays out of the way', () => {
+test('with cheat_mode allowed by a custom policy, the lock stays out of the way', () => {
     const agent = agentWithModes({ cheat: false });
     lockModes(agent.bot.modes, resolvePolicy({ fair_play: 'custom', fair_play_custom: { cheat_mode: true } }), quiet);
     agent.bot.modes.setOn('cheat', true);
     assert.equal(agent.bot.modes.isOn('cheat'), true);
 });
 
-test('L2: only whispers get through as slash commands; a leading space hides none', () => {
+test('only whispers get through as slash commands; a leading space hides none', () => {
     const guard = makeChatGuard(STRICT);
     // Java servers before 1.19 trim chat before they look for the '/', so ' /give' runs there.
     const verdicts = ['/give @s diamond 64', '/tp 0 100 0', '/skin clear', '/tell Alex hi', '/TELL Alex hi',
@@ -86,7 +86,7 @@ function piecingBot({ oldVersion = false } = {}) {
     return { bot, commands, chats, whispers };
 }
 
-test('L2: a command on a line of its own is caught, and the whole message is dropped', () => {
+test('a command on a line of its own is caught, and the whole message is dropped', () => {
     const guard = makeChatGuard(STRICT);
     const refused = ['ok\n/give @s diamond 64', 'ok\n  /op Steve', 'x'.repeat(300) + '\n\n/minecraft:kill @a'];
     for (const message of refused) assert.equal(guard(message).allowed, false, JSON.stringify(message.slice(-30)));
@@ -102,7 +102,7 @@ test('L2: a command on a line of its own is caught, and the whole message is dro
     assert.deepEqual(chats, ['All done.']);
 });
 
-test('L2: a slash a cut puts at the start of a piece is made plain, and the message is sent', () => {
+test('a slash a cut puts at the start of a piece is made plain, and the message is sent', () => {
     const guard = makeChatGuard(STRICT);
     // The cut lands where the message's length puts it: on the slash, or on spaces in front of it.
     for (const [message, sent] of [
@@ -119,7 +119,7 @@ test('L2: a slash a cut puts at the start of a piece is made plain, and the mess
     assert.deepEqual(chats, ['a'.repeat(256), '∕gamemode creative']);
 });
 
-test('L2: on versions that cut chat at 100 characters, the guard cuts there too', () => {
+test('on versions that cut chat at 100 characters, the guard cuts there too', () => {
     const { bot, commands, chats } = piecingBot({ oldVersion: true });
     guardChat(bot, makeChatGuard(STRICT), quiet);
     bot.chat('a'.repeat(100) + '/tp 0 300 0');
@@ -128,7 +128,7 @@ test('L2: on versions that cut chat at 100 characters, the guard cuts there too'
     assert.equal(chats.join(''), 'a'.repeat(100) + '∕tp 0 300 0' + 'a'.repeat(98) + ' /tp is how admins move');
 });
 
-test('L2: a reply openChat made plain is sent whole when cleaning it moves the cuts', async t => {
+test('a reply openChat made plain is sent whole when cleaning it moves the cuts', async t => {
     setSettings({ only_chat_with: [], chat_ingame: true, speak: false, language: 'en' });
     t.mock.method(serverProxy, 'getSocket', () => ({ emit() {} }));
     const { bot, commands, chats } = piecingBot();
@@ -144,7 +144,7 @@ test('L2: a reply openChat made plain is sent whole when cleaning it moves the c
     assert.equal(chats.join('').trimEnd(), 'a'.repeat(252) + ' and∕or more');
 });
 
-test('L2: what a player cannot type is taken out before it is sent', () => {
+test('what a player cannot type is taken out before it is sent', () => {
     assert.equal(cleanChat('§cred §lbold'), 'red bold');
     assert.equal(cleanChat('a § sign, §Zno code'), 'a  sign, Zno code', 'a sign that starts no code goes alone');
     assert.equal(cleanChat('one\ttwo\x07\x7f'), 'one two');
@@ -186,7 +186,7 @@ test("the chat guard survives mineflayer injecting bot.chat after the install ho
     bot.emit('end');
 });
 
-test('L4: becoming an operator or leaving survival is noticed, and cleared when fixed', () => {
+test('becoming an operator or leaving survival is noticed, and cleared when fixed', () => {
     const bot = new EventEmitter();
     bot._client = new EventEmitter();
     bot.entity = { id: 5 };
@@ -275,7 +275,7 @@ test('!entities lists what the bot heard but cannot see, without coordinates', (
     setWorldQueries(null);
 });
 
-test('R1 end to end: once installed, a skill cannot open a chest it cannot see, but the pathfinder is left alone', async () => {
+test('end to end: once installed, a skill cannot open a chest it cannot see, but the pathfinder is left alone', async () => {
     const opened = [];
     const { bot } = fairAgent(w => {
         w.fill('stone', [2, 1, -2], [2, 4, 2]); // a wall
@@ -316,6 +316,12 @@ test('an empty-handed search is explained once: not found means not seen', async
         'Could not find any sand in 64 blocks.' + SEARCH_HINT);
     assert.equal(withSearchHint({ text: 'There is no furnace nearby and you have no furnace.' }).text.endsWith(SEARCH_HINT), true);
     assert.equal(withSearchHint({ text: 'Collected 3 oak_log.' }).text, 'Collected 3 oak_log.');
+    // Not a search of the world: what a chest holds, room beside the bot, a block it just placed.
+    for (const text of ['Could not find any iron_ingot in the chest.', 'Could not find a free space to place a furnace for iron_ingot.',
+        'Could not find the crafting table placed for stick.', 'Could not find the far shore within range. Face the water and try again.'])
+        assert.equal(withSearchHint({ text }).text, text, text);
+    assert.equal(withSearchHint({ text: 'Opened the chest.\nCould not find any iron_ingot in the chest.\nCould not find a door to use.' }).text.endsWith(SEARCH_HINT), true,
+        'a search among the lines still gets it');
     const once = withSearchHint(withSearchHint({ text: 'Could not find a chest nearby.' }));
     assert.equal(once.text.split(SEARCH_HINT).length, 2, 'the sentence is not added twice');
     bot.emit('end');

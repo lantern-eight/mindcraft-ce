@@ -109,7 +109,7 @@ try {
     const said = stage.said(bot); // each chat line the bot sends, as it leaves the client
 
     // The bot is still where it joined, on the world's own ground, when fair play checks its wiring.
-    await step('F6: at spawn, fair play checked its own wiring: a block buried under the bot was unknown to it', async () => {
+    await step('at spawn, fair play checked its own wiring: a block buried under the bot was unknown to it', async () => {
         // A check that found no buried block at once (the ground not loaded yet) tries again five seconds later.
         await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the check said: ${handle.wiring?.reason}`);
         assert.equal(handle.wiring.status, 'ok', handle.wiring.reason);
@@ -133,7 +133,7 @@ try {
     await delay(2500);
     assert.equal(rawName(0, 69, 0), 'stone', 'the bot stands on the platform');
 
-    await step('V1: the bot is a plain survival player, and a slash command it tries never leaves the client', async () => {
+    await step('the bot is a plain survival player, and a slash command it tries never leaves the client', async () => {
         assert.equal(bot.game.gameMode, 'survival');
         assert.equal(handle.violation, null);
         bot.chat('/give @s diamond 64');
@@ -142,7 +142,7 @@ try {
         stage.sentNoCommand(bot);
     });
 
-    await step('V1: nor does one on a later line of a message, and one where a long message is cut is sent as chat', async () => {
+    await step('nor does one on a later line of a message, and one where a long message is cut is sent as chat', async () => {
         bot.chat('on my way\n /give @s diamond 64');
         bot.chat('a'.repeat(256) + '/give @s diamond 64');
         await delay(1200);
@@ -152,7 +152,7 @@ try {
         assert.ok(said.includes('∕give @s diamond 64'), `the long one was said, its slash made plain: ${JSON.stringify(said)}`);
     });
 
-    await step('V1: what a player cannot type is taken out of the bot\'s chat, and the server keeps the bot', async () => {
+    await step('what a player cannot type is taken out of the bot\'s chat, and the server keeps the bot', async () => {
         let gone = null;
         const onKicked = reason => { gone = `kicked: ${JSON.stringify(reason)}`; };
         const onEnd = reason => { gone = `disconnected: ${reason}`; };
@@ -175,7 +175,7 @@ try {
         assert.doesNotMatch(nearby, /diamond/);
     });
 
-    await step('P4: asked for diamonds it has not seen, the bot says so and does not walk toward the buried ones', async () => {
+    await step('asked for diamonds it has not seen, the bot says so and does not walk toward the buried ones', async () => {
         const start = bot.entity.position.clone();
         const result = await act('test:collect', () => skills.collectBlockResult(bot, 'diamond_ore', 3));
         assert.notEqual(result.status, 'ok', result.text);
@@ -185,7 +185,7 @@ try {
         return { text: result.text.replace(SEARCH_HINT, '').trim() };
     });
 
-    await step('V3: with one diamond in view it mines that one, and the buried ones stay untouched', async () => {
+    await step('with one diamond in view it mines that one, and the buried ones stay untouched', async () => {
         await set(IN_VIEW, 'diamond_ore'); // on the face of the lump, in plain view
         await faceToward(bot, new Vec3(...IN_VIEW).offset(0.5, 0.5, 0.5)); // and the bot facing it
         await delay(800);
@@ -211,7 +211,7 @@ try {
         return { text: result.text.replace(SEARCH_HINT, '').trim() };
     });
 
-    await step('R1: a chest two blocks behind a wall cannot be opened, though it is within reach', async () => {
+    await step('a chest two blocks behind a wall cannot be opened, though it is within reach', async () => {
         await tpTo([0, 70, 5], 0); // right up against the room's north wall
         const chest = bot.blockAt(new Vec3(...CHEST)); // the test hands it the real block; a skill never could
         const result = await act('test:open', () => bot.openContainer(chest));
@@ -253,7 +253,7 @@ try {
         }
     });
 
-    await step('V6: the chest in the sealed room is not found; once a doorway is opened it is, and the skill works', async () => {
+    await step('the chest in the sealed room is not found; once a doorway is opened it is, and the skill works', async () => {
         const dirt = count('dirt');
         const before = await act('test:chest', () => skills.putInChest(bot, 'dirt', 1));
         assert.match(before.text, /Could not find a chest( or barrel)? nearby/);
@@ -269,7 +269,7 @@ try {
 
     // CE's reflex to flee a hostile mob fires only when the bot could walk to it, so the zombie stands on the
     // platform itself: behind a wall, then in plain sight through a gap opened in it.
-    await step('V5: a zombie behind a wall triggers no reflex; once there is a gap to see it through, the bot backs away', async () => {
+    await step('a zombie behind a wall triggers no reflex; once there is a gap to see it through, the bot backs away', async () => {
         await fill(...WALL, 'stone');
         await cmd('difficulty easy');
         await cmd('time set midnight'); // so it doesn't burn
@@ -329,7 +329,7 @@ try {
         return { reflex, moved: Number(moved.toFixed(1)), heardBeforeSeen: /heard: zombie/.test(report) };
     });
 
-    await step('U2: told to hit a pig four and a half blocks away once, the bot walks within reach and hits it', async () => {
+    await step('told to hit a pig four and a half blocks away once, the bot walks within reach and hits it', async () => {
         await tpTo(HOME, 90); // facing west
         await stage.summonStill('pig', -4, 70, 0.5);
         await delay(1200);
@@ -343,7 +343,7 @@ try {
         return { text: result.text.trim() };
     });
 
-    await step('F2: the combat plugin, swinging on its own timer, does not hit a zombie sealed behind a wall', async () => {
+    await step('the combat plugin, swinging on its own timer, does not hit a zombie sealed behind a wall', async () => {
         await cmd('difficulty easy');
         await cmd('time set midnight');
         await tpTo(HOME, 90); // facing west
@@ -397,7 +397,7 @@ try {
         return found;
     });
 
-    await step('L4: made an operator, or put in creative, the bot refuses to act until that is undone', async () => {
+    await step('made an operator, or put in creative, the bot refuses to act until that is undone', async () => {
         await cmd(`op ${NAME}`);
         await waitFor(() => handle.violation, 5000, () => 'the bot never noticed it was made an operator');
         assert.match(handle.violation, /operator/);
@@ -413,7 +413,7 @@ try {
         await waitFor(() => !handle.violation, 5000, () => `the violation never cleared: ${handle.violation}`);
     });
 
-    await step('V2: after all of that, the bot sent no command', () => {
+    await step('after all of that, the bot sent no command', () => {
         stage.sentNoCommand(bot);
     });
 

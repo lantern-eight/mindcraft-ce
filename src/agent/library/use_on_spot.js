@@ -28,6 +28,8 @@ import { javaNameOf } from '../../utils/mcdata.js';
 
 const EYE = 1.62;
 const MARGIN = 0.3;     // blocks short of the full reach, for where in its cell the bot ends up
+const OFF_MIDDLE = 0.3; // how far off the middle of its cell a walk may leave the bot (Bedrock leaves it where it stops)
+const HALF_WIDTH = 0.3; // half the bot's width: how near a wall the middle of its body can come
 const LIQUID = /^(lava|water)$/;
 const RAY_MARGIN = 0.1;  // how thick the line of sight is taken to be, in blocks either side
 
@@ -83,16 +85,26 @@ export function clearAim(blockAt, eye, target, liquid) {
 }
 
 /**
- * The pathfinder goal: a cell to stand in from which the block can be reached and seen.
+ * The pathfinder goal: a cell to stand in from which the block can be reached and seen. A walk can end anywhere
+ * in that cell, so with `anywhereInCell` the block must be in clear view from wherever in it the bot stands: the
+ * middle, and each way off it as far as a walk leaves the bot. Without it, from the middle alone.
  * @param {(pos: Vec3) => object|null} blockAt
  * @param {{x:number,y:number,z:number}} target - the block's cell
- * @param {object} options - {reach, liquid}
+ * @param {object} options - {reach, liquid, anywhereInCell}
  */
-export function standToUseGoal(blockAt, target, { reach, liquid }) {
+export function standToUseGoal(blockAt, target, { reach, liquid, anywhereInCell = false }) {
     const middle = { x: target.x + 0.5, y: target.y + 0.5, z: target.z + 0.5 };
     const known = new Map();
     const goal = new pf.goals.Goal();
     const eyeOf = node => ({ x: node.x + 0.5, y: node.y + EYE, z: node.z + 0.5 });
+    // Each way off the middle, as far as the bot can be: a wall on that side keeps its body half its width away.
+    const ways = anywhereInCell ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [];
+    const offFrom = (node, dx, dz) => ([0, 1].some(up => solid(blockAt(new Vec3(node.x + dx, node.y + up, node.z + dz))))
+        ? 0.5 - HALF_WIDTH : OFF_MIDDLE);
+    const seenFrom = node => [[0, 0], ...ways].every(([dx, dz]) => {
+        const eye = eyeOf(node), off = dx || dz ? offFrom(node, dx, dz) : 0;
+        return clearAim(blockAt, { x: eye.x + dx * off, y: eye.y, z: eye.z + dz * off }, target, liquid) !== null;
+    });
     const distance = node => { const e = eyeOf(node); return Math.hypot(e.x - middle.x, e.y - middle.y, e.z - middle.z); };
     goal.heuristic = node => Math.max(0, distance(node) - reach);
     goal.isEnd = node => {
@@ -104,7 +116,7 @@ export function standToUseGoal(blockAt, target, { reach, liquid }) {
             ok = ![feet, head].some(block => block && LIQUID.test(javaNameOf(block.name)));
         }
         if (ok && liquid) ok = eyeOf(node).y > target.y + 1;
-        if (ok) ok = clearAim(blockAt, eyeOf(node), target, liquid) !== null;
+        if (ok) ok = seenFrom(node);
         known.set(key, ok);
         return ok;
     };
@@ -142,16 +154,21 @@ export async function standInViewOf(bot, block, { toolName, goToGoal, log }) {
     const blockAt = pos => worldQueries().believedAt(bot, pos);
     const reach = editionOf(bot.registry).survivalReach().blocks - MARGIN;
     const liquid = LIQUID.test(javaNameOf(block.name));
-    try {
-        await goToGoal(bot, standToUseGoal(blockAt, target, { reach, liquid }));
-    } catch (error) {
-        log(bot, `Could not get to a spot with a clear view of the ${block.name}: ${error.message}`);
+    // A spot the block is in view from wherever in its cell the walk leaves the bot. Where there is none (a view
+    // through a narrow gap, say), a spot it is in view from the middle of, as the walk may still stop near there.
+    const eyeNow = () => bot.entity.position.offset(0, EYE, 0);
+    for (const anywhereInCell of [true, false]) {
+        try {
+            await goToGoal(bot, standToUseGoal(blockAt, target, { reach, liquid, anywhereInCell }));
+        } catch (error) {
+            log(bot, `Could not get to a spot with a clear view of the ${block.name}: ${error.message}`);
+        }
+        if (bot.interrupt_code) return false;
+        if (clearAims(blockAt, eyeNow(), target, liquid).length) break;
     }
-    if (bot.interrupt_code) return false;
     // Aim where the line is clear from where the bot ended up, and look there for the server too. The game's ray
     // is the judge: when it meets something on the way to one point, the next clear point is tried.
-    const eye = bot.entity.position.offset(0, EYE, 0);
-    const points = clearAims(blockAt, eye, target, liquid);
+    const points = clearAims(blockAt, eyeNow(), target, liquid);
     let aim = middle;
     for (const point of points.length ? points : [middle]) {
         aim = new Vec3(point.x, point.y, point.z);

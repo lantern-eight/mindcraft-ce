@@ -101,18 +101,48 @@ export function soundSubject(soundName) {
         return what ? `${what} (${opened[2] === 'open' ? 'opened' : 'closed'})` : null;
     }
     if (/^block\.[a-z_]+\.step$/.test(raw)) return 'footsteps';
-    const name = raw.replace(/_/g, '.');
-    const match = name.match(/^entity\.([a-z]+(?:\.[a-z]+)?)\./);
+    // The mob is the part between the first two dots, underscores and all: "entity.iron_golem.attack" is an
+    // iron golem, and "entity.zombie.break_wooden_door" a zombie.
+    const match = raw.match(/^entity\.([a-z_]+)\./);
     if (!match) return null;
-    const subject = match[1].replace(/\.(ambient|hurt|death|step|attack|shoot|primed)$/, '');
-    if (['player', 'generic', 'item', 'experience', 'arrow', 'fishing', 'firework', 'lightning', 'boat', 'minecart'].includes(subject.split('.')[0]))
+    const what = match[1];
+    if (['player', 'generic', 'item', 'experience', 'arrow', 'fishing', 'firework', 'lightning', 'boat', 'minecart'].includes(what.split('_')[0]))
         return null;
-    const what = subject.replace(/\./g, '_');
     // A creeper's hiss and a bow's twang are told apart from the mob's other noises, as a player hears them.
-    if (/primed/.test(name)) return `${what} (hissing)`;
-    if (/\.shoot$/.test(name)) return `${what} (shooting)`;
+    if (/\.primed$/.test(raw)) return `${what} (hissing)`;
+    if (/\.shoot$/.test(raw)) return `${what} (shooting)`;
     return what;
 }
+
+// What a block has from its place in the world rather than from its state: where it is, the light and biome
+// there, and what a block entity there holds.
+const PLACE_FIELDS = ['position', 'light', 'skyLight', 'biome', 'blockEntity'];
+
+/**
+ * Whether a block like this one could pass `test`, judged on a block with no place in the world. A test that
+ * reads where the block is, or anything that comes from there, can't be judged that way, and neither can one
+ * that throws: both answer "maybe", and each real block is then shown to the test where it is.
+ * @param {object} block - a block built from a state alone; its place fields are replaced
+ * @param {(block: object) => any} test
+ * @returns {boolean}
+ */
+function couldPass(block, test) {
+    let readPlace = false;
+    for (const field of PLACE_FIELDS) {
+        Object.defineProperty(block, field, { get() { readPlace = true; return undefined; }, configurable: true, enumerable: true });
+    }
+    try {
+        return Boolean(test(block)) || readPlace;
+    } catch {
+        return true;
+    }
+}
+
+// How many matching cells a block search looks at between readings of the clock for its time budget.
+const CELLS_PER_CLOCK_READ = 16;
+// The sections within this many blocks of the search's centre are always looked over in full, whatever the time
+// budget: it is a safety net for huge searches, and a busy machine must not leave the bot blind to what is beside it.
+const ALWAYS_SEARCHED = 8;
 
 /**
  * @param {object} options
@@ -357,31 +387,37 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
         const needsBlock = !byType || extra !== null; // a predicate has to be shown the real block
         const accepts = block => Boolean(block) && (byType || Boolean(matching(block))) && (!extra || Boolean(extra(block)));
 
-        // "Could a block in this state match at all?" is decided once per state, not once per cell.
+        // "Could a block in this state match at all?" is decided once per state, not once per cell, on a
+        // block built from the bare state. A predicate that looks at where the block is can't be judged on
+        // it: such a state is a "maybe", and each real block decides (couldPass).
         const mayMatch = lazyStateTable(bot.registry, stateId => {
             const type = bot.registry.blocksByStateId[stateId];
             if (!type) return false;
             if (byType) return ids.includes(type.id);
             const Block = blockClass();
             if (!Block) return true;
-            // A predicate that needs more than the block type (its position, say) can't be judged from a
-            // bare state; treat it as "maybe" and let the real block decide.
-            try { return Boolean(matching(Block.fromStateId(stateId, 0))); } catch { return true; }
+            return couldPass(Block.fromStateId(stateId, 0), matching);
         });
 
         let found = [];
         let worst = Infinity; // squared distance of the count-th nearest so far
         const { minY, maxY } = worldBounds();
         const deadline = clock() + searchBudgetMs;
+        // The clock is read before each section and every few cells inside one: a section full of matching
+        // cells, each with its own look, can take far longer than the budget by itself.
+        let visits = 0, outOfTime = false;
+        const pastDeadline = () => (outOfTime ||= clock() > deadline);
         for (const section of sectionsInRange({ x: ox, y: oy, z: oz }, maxDistance, minY, maxY)) {
+            const nearBy = section.minDistSq <= ALWAYS_SEARCHED * ALWAYS_SEARCHED;
             // Sections come nearest first, so once enough are found and the next section is farther than
             // all of them, nothing better is left. The time budget is a safety net for huge searches:
             // what was found so far is still the nearest known within the part that was scanned.
             if (found.length >= count && section.minDistSq > worst) break;
-            if (clock() > deadline) { noteSearchCut(maxDistance); break; }
+            if (!nearBy && pastDeadline()) break;
             const column = columnAt(section.cx, section.cz);
             if (!column) continue;
             scanSection(edition, column, section.cx, section.sy, section.cz, minY, mayMatch, (x, y, z, stateId) => {
+                if (!nearBy && ++visits % CELLS_PER_CLOCK_READ === 0 && pastDeadline()) return true;
                 const d2 = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2;
                 if (d2 > r2 || !perceivable(x, y, z)) return;
                 if (needsBlock && !accepts(bot.blockAt(new Vec3(x, y, z)))) return;
@@ -393,17 +429,17 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
                 found.length = count;
                 worst = found[count - 1].d2;
             }
+            if (outOfTime) break;
         }
+        if (outOfTime) noteSearchCut(maxDistance);
 
         // Remembered blocks that are out of sight (or in chunks that aren't loaded any more).
         if (memory) {
             const names = byType ? ids.map(id => bot.registry.blocks[id]?.name).filter(Boolean) : null;
             // Memory holds every block the bot has seen, so it is asked for the nearest few that could
             // match; for a predicate, "could match" is judged per block name on a stand-in block with no
-            // position, as mayMatch judges a state. Placing it anywhere would let a predicate that turns a
-            // cell away answer for every block of that name: gathering excludes the logs it has broken, and
-            // the bot often stands on one, so a stand-in at the bot's feet turned away every tree it
-            // remembered. Each remembered block is then shown to the predicate where it really is.
+            // place in the world, as mayMatch judges a state (couldPass). Each remembered block is then shown
+            // to the predicate where it really is.
             //
             // The stand-in is the block at rest: a furnace unlit, a cauldron empty. Where memory keeps the
             // state each one was seen in, a predicate that turns the resting block away may still take one
@@ -411,8 +447,7 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
             const couldMatch = name => {
                 const block = standIn({ name, x: ox, y: oy, z: oz, lastSeen: 0 });
                 if (!block) return false;
-                block.position = null;
-                try { if (accepts(block)) return true; } catch { return true; }
+                if (couldPass(block, accepts)) return true;
                 return Boolean(memory.keepsState?.(name)) && edition.stateIdsOf(bot.registry.blocksByName[name]).some(mayMatch);
             };
             const entries = memory.recall({ names, point: { x: ox, y: oy, z: oz }, maxDistance, count: count + found.length,

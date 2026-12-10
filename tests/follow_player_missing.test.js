@@ -28,7 +28,7 @@ test('a player online but out of view is waited for, then reported as too far aw
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
     const bot = loneBot(['Steve']);
     let result;
-    const following = skills.followPlayer(bot, 'Steve').then(value => { result = value; });
+    const following = skills.followPlayer(bot, 'steve').then(value => { result = value; });
     for (let waited = 0; waited < 14000 && result === undefined; waited += 500) {
         await new Promise(resolve => setImmediate(resolve));
         t.mock.timers.tick(500);
@@ -41,7 +41,7 @@ test('a player online but out of view is waited for, then reported as too far aw
     }
     await following;
     assert.equal(result, false);
-    assert.match(bot.output, /Steve is too far away to see/);
+    assert.match(bot.output, /steve is too far away to see/);
 });
 
 function manager() {
@@ -65,4 +65,29 @@ test('a resumable action that succeeds is still resumed on idle', async () => {
     await actions.runAction('follow', async () => { runs++; return true; }, { resume: true, timeout: 0 });
     assert.equal((await actions.resumeAction()).success, true);
     assert.equal(runs, 2);
+});
+
+test('a follow begun on where the player was last seen goes after the live player once they are back in view', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+    const registryFactory = (await import('prismarine-registry')).default;
+    const { GAME_VERSION } = await import('./helpers/game_version.js');
+    const bot = loneBot(['Steve']);
+    bot.registry = registryFactory(GAME_VERSION);
+    const goals = [];
+    bot.pathfinder = { setMovements() {}, setGoal: goal => goals.push(goal) };
+    // Out of view: what the bot knows of Steve is a stand-in, where he was last seen.
+    const lastSeen = { id: 2, type: 'player', username: 'Steve', position: new Vec3(6, 64, 0) };
+    bot.entities[2] = lastSeen;
+    const following = skills.followPlayer(bot, 'Steve');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(goals.at(-1).entity, lastSeen);
+    // He comes back into view, somewhere else.
+    const live = { id: 2, type: 'player', username: 'Steve', position: new Vec3(-8, 64, 3) };
+    bot.entities[2] = live;
+    t.mock.timers.tick(500);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(goals.at(-1).entity, live, 'the follow goes after the live player');
+    bot.interrupt_code = true;
+    t.mock.timers.tick(500);
+    assert.equal(await following, true);
 });

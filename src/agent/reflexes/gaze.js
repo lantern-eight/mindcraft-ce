@@ -66,18 +66,21 @@ export function guardGaze(bot) {
 
 function guarded(bot, look) {
     // The pathfinder looks the way it walks every tick, and asking what is in view costs a look around; the
-    // endermen in view are asked for at most every 250 ms.
-    let eyes = [], askedAt = -Infinity;
+    // endermen in view are asked for at most every 250 ms. Their eyes are read where they stand at each
+    // look, as one moves or teleports, and an enderman that turns up is asked about at the next look.
+    let endermen = [], askedAt = -Infinity;
+    const isEnderman = entity => entity?.name === 'enderman';
+    bot.on?.('entitySpawn', entity => { if (isEnderman(entity)) askedAt = -Infinity; });
     const endermenEyes = () => {
-        if (Date.now() - askedAt < EYES_KEPT_MS) return eyes;
-        askedAt = Date.now();
-        const isEnderman = entity => entity.name === 'enderman';
-        const endermen = new Map(world.getNearbyEntities(bot, NOTICE_WITHIN).filter(isEnderman).map(e => [e.id, e]));
-        for (const entity of fairPlayOf(bot)?.perception?.entitiesInSightAnyWay?.(NOTICE_WITHIN, isEnderman) ?? [])
-            endermen.set(entity.id, entity);
-        eyes = [...endermen.values()]
+        if (Date.now() - askedAt >= EYES_KEPT_MS) {
+            askedAt = Date.now();
+            const found = new Map(world.getNearbyEntities(bot, NOTICE_WITHIN).filter(isEnderman).map(e => [e.id, e]));
+            for (const entity of fairPlayOf(bot)?.perception?.entitiesInSightAnyWay?.(NOTICE_WITHIN, isEnderman) ?? [])
+                found.set(entity.id, entity);
+            endermen = [...found.values()];
+        }
+        return endermen.filter(entity => entity.isValid !== false && entity.position)
             .map(entity => ({ x: entity.position.x, y: entity.position.y + ENDERMAN_EYE, z: entity.position.z }));
-        return eyes;
     };
     const guard = async (yaw, pitch, force) => {
         const position = bot.entity?.position;
