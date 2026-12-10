@@ -39,7 +39,7 @@ async function sortRoom(setup, { arrange = () => {}, sorter = {}, hands: handOpt
     return { bot, room, report, sorted, options };
 }
 
-test('S1: one chest, two kinds in part stacks: the real clicks merge them and put each kind together', async () => {
+test('one chest, two kinds in part stacks: the real clicks merge them and put each kind together', async () => {
     const { room, report, sorted } = await sortRoom({
         chests: { '0,64,0': row(27, ['cobblestone x40', 'oak_log x10', null, 'cobblestone x30', 'oak_log x60', null, 'cobblestone x5']) },
     });
@@ -51,7 +51,7 @@ test('S1: one chest, two kinds in part stacks: the real clicks merge them and pu
     assert.deepEqual(room.opens, ['0,64,0', '0,64,0'], 'opened once to look and once to sort');
 });
 
-test('S3: four chests, many kinds, mixed up: each kind ends in one chest, by the plan, with nothing in hand', async () => {
+test('four chests, many kinds, mixed up: each kind ends in one chest, by the plan, with nothing in hand', async () => {
     const chests = {
         '0,64,0': row(27, ['iron_ingot x20', 'oak_log x30', 'bread x5', 'cobblestone x64', 'iron_pickaxe', 'dirt x12']),
         '2,64,0': row(27, ['oak_planks x40', 'iron_ingot x50', 'stone x33', 'diamond_sword', 'bread x10', 'ender_pearl x7']),

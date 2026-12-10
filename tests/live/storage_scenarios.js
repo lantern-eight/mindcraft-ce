@@ -194,7 +194,7 @@ try {
     await cmd('setblock -15 71 -10 chest');
     await fill([-15, 71, -10], { 0: 'dirt x5', 9: 'dirt x6' });
 
-    await step('S1: one chest, two kinds scattered in part stacks: left alone until a player says it is hers, then merged, each kind together, nothing gained or lost', async () => {
+    await step('one chest, two kinds scattered in part stacks: left alone until a player says it is hers, then merged, each kind together, nothing gained or lost', async () => {
         await fill(ONE['the chest'][0], { 0: 'cobblestone x40', 3: 'oak_log x10', 7: 'cobblestone x30', 12: 'oak_log x60', 20: 'cobblestone x5' });
         await cmd(`tp ${NAME} -14.5 70 -13.5 -90 0`);
         await delay(1500);
@@ -235,7 +235,7 @@ try {
         assert.deepEqual(show(await read([-15, 71, -10])), ['dirt x5', 'dirt x6']);
     });
 
-    await step('S2: one chest with no free slot and twenty kinds: merged, grouped by category, then by name', async () => {
+    await step('one chest with no free slot and twenty kinds: merged, grouped by category, then by name', async () => {
         // Twenty kinds in 27 stacks, so the chest is full: there is no empty slot to shuffle through.
         const kinds = ['iron_pickaxe', 'diamond_sword', 'bread', 'apple', 'iron_ingot', 'coal', 'diamond', 'oak_log', 'oak_planks', 'stick',
             'cobblestone', 'stone', 'dirt', 'sand', 'wheat_seeds', 'bone', 'string', 'redstone', 'glass', 'torch'];
@@ -267,7 +267,7 @@ try {
         return { order: show(after[0].slots).map(s => s.split(' ')[0]).join(' '), text: result.text.split('\n')[0] };
     });
 
-    await step('S3: a chest, a double chest, a barrel and a trapped chest, mixed up: each kind in one of them, related kinds together', async () => {
+    await step('a chest, a double chest, a barrel and a trapped chest, mixed up: each kind in one of them, related kinds together', async () => {
         await fill(FOUR.chest[0], { 0: 'iron_ingot x20', 2: 'oak_log x30', 5: 'bread x5', 9: 'cobblestone x64', 13: 'iron_pickaxe', 20: 'dirt x12', 26: 'ender_pearl x7' });
         await fill(FOUR.double[0], { 1: 'oak_planks x40', 4: 'iron_ingot x50', 8: 'stone x33', 17: 'diamond_sword', 22: 'bread x10' });
         await fill(FOUR.double[1], { 0: 'ender_pearl x12', 6: 'egg x9', 19: 'coal x30', 25: 'oak_log x7' });
@@ -365,7 +365,7 @@ try {
         return { list: list.split('\n') };
     });
 
-    await step('O1, O3, O6: Alice asks for her chests: the two she can be seen to own are sorted together; her chest marked never, her chest behind the wall, and everyone else\'s are slot for slot as they were', async () => {
+    await step('Alice asks for her chests: the two she can be seen to own are sorted together; her chest marked never, her chest behind the wall, and everyone else\'s are slot for slot as they were', async () => {
         const hers = only('aliceOne', 'aliceTwo'), others = only('aliceNever', 'bob', 'bobAlways', 'shared', 'unclaimed', 'aliceHidden');
         const before = await readAll(hers), untouched = await readAll(others);
         const own = pockets();
@@ -388,7 +388,7 @@ try {
         return { report: result.text.split('\n') };
     });
 
-    await step('O4: a chest the bot places is written down as it is placed: a player\'s when a player asked for it, its own on its own idea; one it digs up is forgotten', async () => {
+    await step('a chest the bot places is written down as it is placed: a player\'s when a player asked for it, its own on its own idea; one it digs up is forgotten', async () => {
         const acting = (label, fn) => agent.actions.runAction(`action:${label}`, fn);
         const place = () => acting('placeChest', () => skills.placeBlock(bot, 'chest', ...OWN));
         const said = result => String(result.message ?? result.text ?? '');
@@ -418,7 +418,7 @@ try {
         return { placed: said(own).split('\n') };
     });
 
-    await step('O2: on its own idea the bot sorts only what may always be sorted: its own chest and the one Bob marked always. Asked by nobody for Alice\'s, it refuses', async () => {
+    await step('on its own idea the bot sorts only what may always be sorted: its own chest and the one Bob marked always. Asked by nobody for Alice\'s, it refuses', async () => {
         await fill(OWN, { 2: 'torch x5', 7: 'torch x6' });
         const others = only('aliceOne', 'aliceTwo', 'aliceNever', 'bob', 'shared', 'unclaimed', 'aliceHidden');
         const untouched = await readAll(others), bobBefore = await readAll(only('bobAlways'));
@@ -440,7 +440,7 @@ try {
         return { report: result.text.split('\n') };
     });
 
-    await step('O5: a chest that is gone is dropped from the list, and from what the bot was told', async () => {
+    await step('a chest that is gone is dropped from the list, and from what the bot was told', async () => {
         await cmd('setblock 41 70 6 air');
         await delay(500);
         await settled();

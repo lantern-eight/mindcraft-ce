@@ -16,7 +16,7 @@ function clock(start = 1_000_000) {
     return now;
 }
 
-test('P1: four chests and a bed in one room are one place; a chest 200 blocks away is another', () => {
+test('four chests and a bed in one room are one place; a chest 200 blocks away is another', () => {
     const places = createPlaces({ scope: SCOPE, now: clock() });
     const first = places.noteThing({ x: 0, y: 64, z: 0, from: 3 });
     assert.deepEqual(first, { id: 1, isNew: true, joined: [] });
@@ -39,7 +39,7 @@ test('P1: four chests and a bed in one room are one place; a chest 200 blocks aw
     assert.deepEqual(places.near({ x: 150, y: 64, z: 0 }, { maxDistance: 60 }).map(p => p.id), [2]);
 });
 
-test('P2: a thing built between two places joins them, and the older id and name survive', () => {
+test('a thing built between two places joins them, and the older id and name survive', () => {
     const places = createPlaces({ scope: SCOPE, now: clock() });
     places.noteThing({ x: 0, y: 64, z: 0 });          // place 1
     places.noteThing({ x: 60, y: 64, z: 0 });         // place 2, too far to belong to 1
@@ -71,7 +71,7 @@ test('P2: a thing built between two places joins them, and the older id and name
     assert.equal(two.get(2).name, 'home');
 });
 
-test('P3: a named place keeps its name through save, load and growth', () => {
+test('a named place keeps its name through save, load and growth', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'places-'));
     const now = clock();
     const places = createPlaces({ scope: SCOPE, now });

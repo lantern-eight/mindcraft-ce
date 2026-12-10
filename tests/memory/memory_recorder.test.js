@@ -2,7 +2,7 @@
 // The recorder: what the bot sees and does goes into the memory store, and nothing else does.
 //
 // These run the real recorder and the real perception over a small hand-built world, with a stand-in
-// for the bot. They are the end-to-end versions of the change tests (A1 to A6), plus the trail, container
+// for the bot. They are the end-to-end versions of the change tests (memory_changes.test.js), plus the trail, container
 // and "perception answers from memory" checks. No server, no model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -281,13 +281,13 @@ test('a narrow view: a turn while a look is under way looks again at what the ne
     assert.equal(memory.cells.read(0, 1, 8), 'gold_ore', 'seen before the look ended');
 });
 
-test('A1 and A2: a wall of planks replaced by glass while the bot was away is one note; no change, no note', () => {
+test('and A2: a wall of planks replaced by glass while the bot was away is one note; no change, no note', () => {
     const { world, lookAround, notes, now, walkTo } = setup(w => w.fill('oak_planks', [5, 1, -3], [5, 3, 3]));
     lookAround();
     assert.deepEqual(notes(), [], 'a first look is not a change');
     now.advance(3_600_000);
     lookAround();
-    assert.deepEqual(notes(), [], 'A2: an hour later, nothing has changed');
+    assert.deepEqual(notes(), [], 'an hour later, nothing has changed');
 
     world.fill('glass', [5, 1, -3], [5, 3, 3]);
     now.advance(3_600_000);
@@ -299,7 +299,7 @@ test('A1 and A2: a wall of planks replaced by glass while the bot was away is on
     assert.equal(Number(note.match(/glass (\d+)/)[1]) >= 8, true);
 });
 
-test('A3: a hut built on ground the bot had seen is a note naming planks, from any side', () => {
+test('a hut built on ground the bot had seen is a note naming planks, from any side', () => {
     const { world, lookAround, notes, now, walkTo } = setup();
     lookAround();
     world.fill('oak_planks', [6, 1, -2], [10, 3, 2]);    // a hut appears on the open floor
@@ -313,14 +313,14 @@ test('A3: a hut built on ground the bot had seen is a note naming planks, from a
     assert.equal(Number(note.match(/oak_planks (\d+)/)[1]) >= 20, true, note);
 });
 
-test('A4: a hut the bot comes across for the first time is recorded, not reported', () => {
+test('a hut the bot comes across for the first time is recorded, not reported', () => {
     const { memory, lookAround, notes } = setup(w => w.fill('oak_planks', [6, 1, -2], [10, 3, 2]));
     lookAround();
     assert.equal(memory.cells.read(6, 2, 0), 'oak_planks');
     assert.deepEqual(notes(), []);
 });
 
-test('A5: the bot\'s own digging and placing, and what it watched change, make no note', () => {
+test('the bot\'s own digging and placing, and what it watched change, make no note', () => {
     const { world, bot, memory, lookAround, notes, now } = setup(w => w.fill('stone', [5, 1, -4], [5, 3, 4]));
     lookAround();
     now.advance(3_600_000);
@@ -402,7 +402,7 @@ for (const order of ['before', 'after']) {
     });
 }
 
-test('A6: a chest gone from a known place is a note, however little else changed', () => {
+test('a chest gone from a known place is a note, however little else changed', () => {
     const { world, memory, lookAround, notes, now } = setup(w => {
         w.set('chest', 4, 1, 0, { facing: 'west' });
         w.set('crafting_table', 4, 1, 1);
