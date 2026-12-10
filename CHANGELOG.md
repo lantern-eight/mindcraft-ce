@@ -9,6 +9,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- A fleet round (`tests/live/fleet.js`) starts from a new checkout or worktree that has no `server_data/` folder
+  yet. It stopped at once there, before handing out any run.
+
 ## [1.44.0-bedrock.1.46.0] - 2026-12-10
 
 Fixes gathered from other forks of Mindcraft and from a pass over every live scene and route on both editions.
