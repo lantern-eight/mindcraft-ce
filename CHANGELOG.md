@@ -13,6 +13,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - Perception forgets a mob it saw once the sighting is a minute old, or the moment the server stops tracking the
   mob, instead of keeping every mob it ever saw for as long as the bot stays in one dimension.
+- A block search started while another was running (from a search's own test of a block) no longer leaves the first
+  one reading the wrong cells for the rest of its row.
 
 ## [1.46.0-bedrock.1.48.0] - 2026-12-10
 
