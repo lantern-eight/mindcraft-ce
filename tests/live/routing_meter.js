@@ -215,8 +215,8 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     }
     if (contender === 'together') {
         // The agent's own feed under fair play: the map is told what world memory holds.
-        const { MemoryFeed } = await import('../../src/agent/memory/map_feed.js');
-        feed = new MemoryFeed(agent, { getMemory: () => handle.memory });
+        const { feedFor } = await import('../../src/agent/memory/map_feed.js');
+        feed = feedFor(agent, { getMemory: () => handle.memory });
         feed.attach(bot);
     }
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
