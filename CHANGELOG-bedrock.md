@@ -18,6 +18,10 @@ Bedrock part above it.
   fix that waits for the bot to land before planning a path again (PrismarineJS/mineflayer-pathfinder#444). A
   bot building a pillar up out of a shaft, whose block the server took too late, ended its walk a block up
   with no path about one run in ten.
+- The pinned pathfinder (now at `49aa439`) also has `main`'s fix that stands the bot while it has a goal and no
+  route to walk (PrismarineJS/mineflayer-pathfinder#445). A Bedrock bot that had backed to an edge to place a
+  block kept the back key held while its route was worked out again, and walked off the edge behind it.
+  `patches/mineflayer-pathfinder+2.4.5.patch` is moved to where the fix leaves its lines.
 
 ## [1.43.4-bedrock.1.45.4] - 2026-12-08
 

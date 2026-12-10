@@ -40,7 +40,7 @@ index ffbc9a6..7bc52d3 100644
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -857,6 +868,7 @@ function inject (bot) {
+@@ -864,6 +875,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -48,7 +48,7 @@ index ffbc9a6..7bc52d3 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -901,6 +913,7 @@ function inject (bot) {
+@@ -908,6 +920,7 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -56,7 +56,7 @@ index ffbc9a6..7bc52d3 100644
                  if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -987,6 +1000,9 @@ function inject (bot) {
+@@ -994,6 +1007,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)
