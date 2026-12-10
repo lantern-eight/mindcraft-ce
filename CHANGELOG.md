@@ -18,6 +18,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - The sounds a bot hears name the mob that made them: a pufferfish, a baby animal or a wolf's mood is heard as that
   mob, and is marked seen when the mob is in view. Sounds from no mob (the cry every hostile mob shares, a painting,
   an item frame, an armor stand, a thrown snowball) are no longer reported as if a mob had made them.
+- With fair play's `sight` set to `"open_face"` and a narrowed view, a block behind the bot is no longer seen: like
+  every other sight rule, it now takes only what is on screen.
 
 ## [1.46.0-bedrock.1.48.0] - 2026-12-10
 
