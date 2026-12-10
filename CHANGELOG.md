@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.44.0-bedrock.1.46.0] - 2026-12-10
+
+Fixes gathered from other forks of Mindcraft and from a pass over every live scene and route on both editions.
+Two new reflexes get the bot out of lava and out from under water. A Bedrock bot finishes a creeper that keeps
+following it. Long walks climb back out of a hollow with no way on, stand still while a route is being worked
+out instead of walking off an edge, and wait to face the way of a jump. The live scenes are one set for both
+editions. Built on the same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
 ### Added
 
 - Two threat reflexes get the bot out of lava and water on its own, as a player would. `lava_safety` climbs out
@@ -2854,7 +2862,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...HEAD
+[1.44.0-bedrock.1.46.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...v1.44.0-bedrock.1.46.0
 [1.43.5-bedrock.1.45.5]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...v1.43.5-bedrock.1.45.5
 [1.43.4-bedrock.1.45.4]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.3-bedrock.1.45.3...v1.43.4-bedrock.1.45.4
 [1.43.3-bedrock.1.45.3]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.2-bedrock.1.45.2...v1.43.3-bedrock.1.45.3
