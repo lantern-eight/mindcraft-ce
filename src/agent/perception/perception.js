@@ -34,6 +34,7 @@
 //   heard(options)          recent sounds, summarised
 //   onHeard(listener)       told of each sound as it arrives, summarised the same way
 //   start() / stop()        start listening for sounds; end the service for good and remove its listeners
+//                           (a stopped one can't be started again: make a new one)
 // The looking around that fills memory is world memory's recorder (memory/recorder.js), not perception's.
 import Vec3 from 'vec3';
 import { buildStopsSightTable, createSight, inView, screenOf } from './sight.js';
@@ -693,20 +694,25 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
 
     // ---- Lifetime ----
 
-    let stopHearing = null;
+    let stopHearing = null, stopped = false;
     // Anything that changes the world makes cached sight answers stale.
     const worldEvents = ['blockUpdate', 'chunkColumnLoad', 'chunkColumnUnload'];
     for (const event of worldEvents) bot.on?.(event, invalidate);
     bot.on?.('entityGone', forgetEntity);
 
-    /** Starts listening for the sounds the server sends. */
+    /**
+     * Starts listening for the sounds the server sends. Not after stop(): by then the service has let go of
+     * the world's changes, so its sight answers would go stale. A caller that needs it again makes a new one.
+     */
     function start() {
+        if (stopped) throw new Error('This perception was stopped for good; create a new one with createPerception.');
         if (stopHearing) return;
         stopHearing = edition.onSound(bot, hearSound);
     }
 
     /** Ends the service for good and removes every listener it added. */
     function stop() {
+        stopped = true;
         stopHearing?.();
         stopHearing = null;
         for (const event of worldEvents) bot.off?.(event, invalidate);
