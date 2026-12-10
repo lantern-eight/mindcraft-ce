@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for the mob reflex (`mob_safety`), the fight (`self_defense`) and the enderman gaze guard
 // (no model calls, free to run).
-//   node tests/live/mob_scenarios.js [--port=55932] [--only=<part of a scene's name>] [--stock]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--stock]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The bot runs under strict fair play with world memory, its reflexes ticking as an agent's do, and no
 // model behind it. Each scene summons mobs with commands and checks what the bot does and what it costs:
@@ -11,44 +12,56 @@
 // scenes check what the edition seam reads off a real server: a mob's target and aim, and the side a hit
 // came from. The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, faceExactly } from '../helpers/live_view.js';
-import { watchCommands } from '../helpers/command_watch.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55932);
 const NAME = 'Wary';
 const results = [];
 const ONLY = arg('only');
-// A skeleton summoned on 26.3 gets no bow (summoning skips the random dressing a natural spawn gets), and
-// comes at the bot bare-handed. Every skeleton here is given one, so the scenes meet an archer.
-const BOW = 'equipment:{mainhand:{id:"minecraft:bow",count:1}}';
 // --stock: no threat reflexes, Mindcraft's own; only the night and standing-by scenes run, to compare.
 const STOCK = process.argv.includes('--stock');
+// Every scene runs, and the failures are listed at the end: each one is its own question.
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return null;
     if (STOCK && !/^(nuisance|standing by)/.test(name)) return null;
     const started = Date.now();
-    const details = await fn();
-    const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+    let result;
+    try {
+        const details = await fn();
+        result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+    } catch (error) {
+        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+    }
     results.push(result);
     console.log(JSON.stringify(result));
     return result;
 };
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// A mob's metadata for a message: a Bedrock mob's holds numbers too big for JSON as they are.
+const shown = value => JSON.stringify(value, (key, v) => (typeof v === 'bigint' ? Number(v) : v));
+
+// What the two editions do differently here, each with its reason.
+const BY_EDITION = {
+    // A Java server shows when a mob has picked a target (the aggressive bit of its flags), so a zombie that
+    // has none is seen to have none.
+    java: { showsTarget: true },
+    // A Bedrock server shows no mob's target: a mob that always attacks players counts as having come for
+    // the bot by its kind, whether it has or not (docs/edition-seam.md, `isAggressive`).
+    bedrock: { showsTarget: false },
+}[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot, running = true;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline',
+    setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, threat_reflexes: !STOCK, narrate_behavior: false });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
@@ -61,9 +74,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const commandsSent = watchCommands(bot);
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     const messages = [];
     const agent = {
@@ -113,19 +125,18 @@ try {
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 2 });
     const raw = name => Object.values(bot.entities).filter(e => e.name === name);
     const edition = editionOf(bot.registry);
-    // Hits the bot's shield stopped: the shield's block sound where the bot stands (an entity status, 29,
-    // before 1.21.5), counted once.
+    // Hits the bot's shield stopped, counted once each.
     let blocked = 0, lastBlock = 0;
     const blocks = []; // when each was heard (performance.now), for a scene's account of its arrows
-    const onBlock = () => { if (Date.now() - lastBlock > 100) { lastBlock = Date.now(); blocked++; blocks.push(performance.now()); } };
-    edition.onSound(bot, (name, at) => { if (/shield\.block/.test(name ?? '') && at && bot.entity && bot.entity.position.distanceTo(at) < 2) onBlock(); });
-    bot._client.on('entity_status', packet => { if (packet.entityId === bot.entity?.id && packet.entityStatus === 29) onBlock(); });
+    await stage.onShieldBlock(bot, () => { if (Date.now() - lastBlock > 100) { lastBlock = Date.now(); blocked++; blocks.push(performance.now()); } });
 
     await cmd('difficulty normal');
-    await cmd('gamerule spawn_mobs false');
-    await cmd('gamerule advance_time false');
-    await cmd('time set noon');
-    await cmd('forceload add -40 -40 40 40');
+    await stage.noSpawning();
+    await stage.freezeDay();
+    // Clear skies for as long as the script runs: a storm dims the daylight routes are priced by, keeps
+    // skeletons from burning, and strikes where it likes.
+    await cmd('weather clear 1000000');
+    await stage.keepLoaded(-40, -40, 40, 40);
 
     // A flat stone floor with its top at y 69, a wall round the edge, open air above, nothing alive but the bot.
     // A look all round, recorded: through a player's screen world memory would otherwise keep what was
@@ -135,19 +146,18 @@ try {
         if (LIVE_VIEW !== 'all') await lookRound(bot, () => fair.recorder.tick({ budgetMs: Infinity }));
     };
     async function reset({ x = 0.5, z = 0.5, facing = -90 } = {}) {
-        await cmd('kill @e[type=!player]');
-        await cmd('kill @e[type=!player]');
+        await stage.clearEntities();
+        await stage.clearEntities();
         await cmd('fill -40 66 -40 40 69 40 stone');
         for (const y of [70, 74, 78]) await cmd(`fill -40 ${y} -40 40 ${y + 3} 40 air`);
         for (const [a, b] of [['-40 70 -40', '40 72 -40'], ['-40 70 40', '40 72 40'], ['-40 70 -40', '-40 72 40'], ['40 70 -40', '40 72 40']])
             await cmd(`fill ${a} ${b} stone`);
-        assert.doesNotMatch(server.log, /Too many blocks/, 'the arena was reset');
+        stage.fillsFit();
         await cmd('time set noon');
         await cmd(`clear ${NAME}`);
-        await cmd('gamerule natural_health_regeneration true'); // a scene may have turned healing off
-        await cmd(`effect clear ${NAME}`);
-        await cmd(`effect give ${NAME} instant_health 1 5`);
-        await cmd(`effect give ${NAME} saturation 1 20`);
+        await stage.clearEffects(NAME);
+        await stage.giveEffect(NAME, 'instant_health', 1, 5);
+        await stage.giveEffect(NAME, 'saturation', 1, 20);
         // What the last scene left running (a reflex backing away, say) is stopped before the bot is put in
         // place: stopped after, it walked on from the new spot, once out past where this scene's walls go up.
         await agent.actions.stop();
@@ -170,77 +180,73 @@ try {
 
     // ---- What the edition seam reads off a real server ----
 
-    await step('seam: a zombie that has come for the bot is aggressive; one with no target is not', async () => {
+    // Only watching: the reflexes that would deal with a scene's mob are off while it runs.
+    const watching = async fn => {
+        reflexes.mob.mode.on = false; reflexes.fight.mode.on = false;
+        try { return await fn(); } finally { reflexes.mob.mode.on = true; reflexes.fight.mode.on = true; }
+    };
+
+    await step(`seam: a zombie that has come for the bot is aggressive; one that can't ${BY_EDITION.showsTarget ? 'is not' : 'counts as aggressive too, by its kind: this server shows no target'}`, () => watching(async () => {
         await reset();
-        // Zombies are summoned grown (IsBaby:0b): a baby, which a summon makes now and then, runs as fast as the
-        // bot sprints, and no scene here is about one.
-        await cmd('summon zombie 0.5 70 12.5 {IsBaby:0b,NoAI:1b,PersistenceRequired:1b}');
-        await cmd('summon zombie -6.5 70 0.5 {IsBaby:0b,PersistenceRequired:1b}');
+        await stage.giveEffect(NAME, 'resistance', 30, 4);
+        // The one held still first: where a console can only slow a mob, it slows every one of the kind there is.
+        await stage.summonStill('zombie', 0.5, 70, 12.5);
+        await stage.summon('zombie', -6.5, 70, 0.5);
         await waitFor(() => raw('zombie').length === 2, 5000);
         const still = raw('zombie').find(z => z.position.z > 10), coming = raw('zombie').find(z => z !== still);
-        await waitFor(() => edition.isAggressive(bot.registry, coming), 8000, () => JSON.stringify(coming.metadata));
-        assert.equal(edition.isAggressive(bot.registry, still), false);
-        await agent.actions.stop();
-        return { comingFlags: coming.metadata[bot.registry.entitiesByName.zombie.metadataKeys.indexOf('mob_flags')] };
-    });
+        const started = Date.now();
+        await waitFor(() => edition.isAggressive(bot.registry, coming), 8000, () => shown(coming.metadata));
+        assert.equal(edition.isAggressive(bot.registry, still), !BY_EDITION.showsTarget);
+        return { aggressiveAfterMs: Date.now() - started };
+    }));
 
-    await step('seam: a skeleton taking aim at the bot is seen aiming', async () => {
+    await step('seam: a skeleton taking aim at the bot is seen aiming', () => watching(async () => {
         await reset();
-        reflexes.mob.mode.on = false; // only watching here
-        await cmd('summon skeleton 0.5 70 12.5 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}');
-        await cmd(`effect give ${NAME} resistance 30 4 true`);
+        await stage.summonArcher(0.5, 70, 12.5);
+        await stage.giveEffect(NAME, 'resistance', 30, 4);
         await waitFor(() => raw('skeleton').length === 1, 5000);
         const skeleton = raw('skeleton')[0];
-        const keys = bot.registry.entitiesByName.skeleton.metadataKeys;
-        const seen = [];
+        const eye = () => bot.entity.position.offset(0, 1.62, 0);
         const started = Date.now();
-        await waitFor(() => {
-            seen.push({ ms: Date.now() - started, mob: skeleton.metadata[keys.indexOf('mob_flags')], hand: skeleton.metadata[keys.indexOf('living_entity_flags')] });
-            return edition.isAiming(bot.registry, skeleton);
-        }, 10000, () => JSON.stringify(seen.slice(-5)));
-        reflexes.mob.mode.on = true;
-        return { aimingAfterMs: Date.now() - started, flags: seen.at(-1) };
-    });
+        await waitFor(() => edition.isAiming(bot.registry, skeleton, eye()), 10000,
+            () => `it was never seen aiming: yaw ${skeleton.yaw}, head ${skeleton.headYaw}, ${shown(skeleton.metadata)}`);
+        return { aimingAfterMs: Date.now() - started };
+    }));
 
-    await step('seam: a hit from a zombie to the south is felt from the south, whichever way the bot faces', async () => {
-        const felt = [];
+    await step('seam: a hit from a zombie to the south is felt from the south, whichever way the bot faces', () => watching(async () => {
         const rounds = [];
         for (const facing of [180, -90, 0]) { // the game's yaw: north, east, south
             await reset({ facing });
-            reflexes.mob.mode.on = false;
             await cmd(`tp ${NAME} 0.5 70 0.5 ${facing} 0`);
             await delay(500);
-            await cmd('summon zombie 0.5 70 3.5 {IsBaby:0b,NoAI:1b,PersistenceRequired:1b,Tags:["hitter"]}');
+            await stage.summonStill('zombie', 0.5, 70, 3.5);
             await delay(500);
-            felt.length = 0;
-            const packets = [];
-            const rawListener = packet => { if (packet.entityId === bot.entity.id) packets.push({ yaw: packet.yaw, botYawDeg: Number((bot.entity.yaw * 180 / Math.PI).toFixed(1)) }); };
-            bot._client.on('hurt_animation', rawListener);
+            const felt = [];
             const listener = event => { if (event.event === 'felt') felt.push(event.direction); };
             bot.on('threat_reflex', listener);
-            await cmd(`damage ${NAME} 1 minecraft:mob_attack by @e[type=zombie,tag=hitter,limit=1]`);
-            await waitFor(() => felt.length > 0, 3000, () => 'no hit felt');
-            bot.off('threat_reflex', listener);
-            bot._client.off('hurt_animation', rawListener);
+            try {
+                await stage.hitBy(NAME, 'zombie');
+                await waitFor(() => felt.length > 0, 3000, () => 'no hit felt');
+            } finally {
+                bot.off('threat_reflex', listener);
+            }
             const d = felt[0];
-            rounds.push({ facing, packets, direction: { x: Number(d.x.toFixed(2)), z: Number(d.z.toFixed(2)) } });
-            console.log(JSON.stringify(rounds.at(-1)));
-            if (!process.env.SEAM_PROBE) assert.ok(d.z > 0.9, `facing ${facing}: felt from ${JSON.stringify(d)}, the zombie is south (+z)`);
+            rounds.push({ facing, direction: d && { x: Number(d.x.toFixed(2)), z: Number(d.z.toFixed(2)) } });
+            assert.ok(d && d.z > 0.9, `facing ${facing}: felt from ${JSON.stringify(d)}, the zombie is south (+z)`);
         }
-        reflexes.mob.mode.on = true;
         return { rounds };
-    });
+    }));
 
     // ---- The mob reflex ----
 
     await step('two zombies coming: the bot backs away from both, ends 12 or more from each (10 through a player\'s screen), takes little damage', async () => {
         await reset({ facing: 135 }); // facing north-west, between where the two zombies will be
-        // Both come for the bot at once. Left to themselves, each zombie picks its target on its own random
-        // clock, and now and then one came a few seconds after the other, by which time the first was a lone
-        // zombie the bot rightly fought. A zombie hurt by a player turns on that player straight away, but even
-        // then the server shows one as having come for the bot a round or more before the other, now and then.
-        // So the reflexes and the stock idle look (which turns the bot a random way every few seconds) wait
-        // until the server shows both coming, the bot facing between them.
+        // Both come for the bot at once (stage.summonTogether). Left to themselves, each zombie picks its target
+        // on its own random clock, and one that comes a few seconds after the other finds the first a lone
+        // zombie the bot rightly fights. Even set on the bot together, a server that shows a mob's target shows
+        // one as having come for the bot a round or more before the other, now and then. So the reflexes and
+        // the stock idle look (which turns the bot a random way every few seconds) wait until both are coming,
+        // the bot facing between them.
         // They stand 22 degrees either side of where the bot faces, not 45: a player's screen reaches 51 each
         // way, and a zombie that wandered a little off the straight line in from 45 was out of it, so the bot
         // saw one, and rightly fought it. And 6.5 blocks off, inside the 8 within which zombies make a crowd
@@ -259,12 +265,11 @@ try {
         bot.modes.setOn('idle_staring', false);
         let spawned;
         try {
-            await cmd('summon zombie -5.5 70 -2 {IsBaby:0b,PersistenceRequired:1b,Tags:["pair"]}');
-            await cmd('summon zombie -2 70 -5.5 {IsBaby:0b,PersistenceRequired:1b,Tags:["pair"]}');
-            await cmd(`damage @e[type=zombie,tag=pair] 1 minecraft:player_attack by ${NAME}`);
+            await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
             spawned = performance.now();
-            // And both back inside the crowd's 8 blocks, with a little to spare: the hit knocks them back, and one
-            // still out past 8 as the reflexes come on is a lone zombie coming with another behind it.
+            // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
+            // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
+            // another behind it.
             await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
                 () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
             await faceExactly(bot, (180 - 135) * Math.PI / 180, 0);
@@ -273,13 +278,14 @@ try {
             bot.modes.setOn('idle_staring', true);
         }
         await waitFor(() => decided('mob_safety').length > 0, 10000, () => JSON.stringify(events));
-        const first = firstStepAfter(decided('mob_safety')[0].at);
         await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 15000, () => JSON.stringify(events));
+        const first = firstStepAfter(decided('mob_safety')[0].at);
         bot.off('threat_reflex', onDecided);
         const zombies = raw('zombie');
         const nearest = Math.min(...zombies.map(z => flat(bot.entity.position, z.position)));
-        assert.equal(decided('mob_safety')[0].key, 'crowd', JSON.stringify(decided()));
-        assert.equal(decided('self_defense').length, 0, `it did not fight two: ${JSON.stringify(events.filter(e => e.event !== 'step').map(e => ({ ...e, at: Math.round(e.at - spawned) })))}; as it first decided: ${JSON.stringify(atDecision)}`);
+        const told = () => `${JSON.stringify(events.filter(e => e.event !== 'step').map(e => ({ ...e, at: Math.round(e.at - spawned) })))}; as it first decided: ${JSON.stringify(atDecision)}`;
+        assert.equal(decided('mob_safety')[0].key, 'crowd', told());
+        assert.equal(decided('self_defense').length, 0, `it did not fight two: ${told()}`);
         // Through a player's screen the bot backs away facing the way out and goes by where it last saw them,
         // while they come on: it ends nearer than it knows, looks back, and backs away again if they come
         // within the crowd's 8 blocks. All around it sees them the whole way.
@@ -295,8 +301,8 @@ try {
         const walk = act('action:goToPosition', () => skills.goToPosition(bot, 25, 70, 0.5, 1));
         await waitFor(() => bot.entity.position.x > -12, 8000);
         const p = bot.entity.position;
-        await cmd(`summon zombie ${(p.x + 6).toFixed(1)} 70 ${(p.z + 2).toFixed(1)} {IsBaby:0b,PersistenceRequired:1b}`);
-        await cmd(`summon zombie ${(p.x + 6).toFixed(1)} 70 ${(p.z - 2).toFixed(1)} {IsBaby:0b,PersistenceRequired:1b}`);
+        await stage.summon('zombie', Number((p.x + 6).toFixed(1)), 70, Number((p.z + 2).toFixed(1)));
+        await stage.summon('zombie', Number((p.x + 6).toFixed(1)), 70, Number((p.z - 2).toFixed(1)));
         await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 15000, () => JSON.stringify(events));
         const walked = await walk;
         assert.equal(walked.interrupted, true, 'the walk was stopped');
@@ -310,7 +316,7 @@ try {
         // The bot stands in the open; a wall 3 wide and 3 high is 3 blocks east and 3 south of it, so the
         // skeleton to the east sees the bot, and the shadow of the wall is a few steps away.
         await cmd('fill 3 70 3 3 72 5 cobblestone');
-        await cmd(`effect give ${NAME} resistance 60 2 true`);
+        await stage.giveEffect(NAME, 'resistance', 60, 2);
         // The bot sees the wall: it looks at it, as a player in a new place looks about, and world memory keeps
         // it. Through a player's screen it is just past the edge of a look east. Then it faces east again. The
         // recorder looks a few milliseconds at a time, with the facing of the moment, so the look is held.
@@ -318,7 +324,7 @@ try {
         await delay(3000);
         await faceToward(bot, { x: 14.5, y: 71.6, z: 0.5 });
         await delay(500);
-        await cmd('summon skeleton 14.5 70 0.5 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}');
+        await stage.summonArcher(14.5, 70, 0.5);
         await waitFor(() => decided('mob_safety').some(e => e.stance === 'take_cover'), 15000, () => JSON.stringify(events));
         await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 15000, () => JSON.stringify(events));
         const done = events.find(e => e.event === 'done' && e.mode === 'mob_safety');
@@ -346,8 +352,8 @@ try {
             await lookAbout(); // the bot sees its pen
             const blocksBefore = blocked, damageBefore = damage;
             // An account of the arrows, for a shield raised with nothing stopped: when each was shot and from
-            // where, where it was last seen and how far from the bot, when the shield was up (the bot holding its
-            // off-hand item up, sampled every 50 ms), and when a block was heard or a hit felt. Times are seconds
+            // where, where it was last seen and how far from the bot, when the shield was up (sampled every 50 ms),
+            // and when a block was heard or a hit felt. Times are seconds
             // from the skeleton's summoning, all on one clock.
             const t0 = performance.now(), since = at => Number(((at - t0) / 1000).toFixed(2));
             const spot = p => `(${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`;
@@ -372,7 +378,7 @@ try {
             const onHurt = () => { if (bot.health < lastHealth) hurts.push(since(performance.now())); };
             let shieldUp = false;
             const sampler = setInterval(() => {
-                if (Boolean(bot.usingHeldItem) === shieldUp) return;
+                if (Boolean(reflexes.shield.up) === shieldUp) return;
                 shieldUp = !shieldUp;
                 shieldTimes.push(`${shieldUp ? 'up' : 'down'} ${since(performance.now())}`);
             }, 50);
@@ -392,7 +398,7 @@ try {
             bot.prependListener('health', onHurt);
             let told;
             try {
-                await cmd('summon skeleton 5.5 70 0.5 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}');
+                await stage.summonArcher(5.5, 70, 0.5);
                 // When no cover is ever looked for: where the bot is and faces, where the skeleton is, and whether the
                 // bot sees it, beside what the reflexes did.
                 const skeletons = () => Object.values(bot.entities).filter(e => e.name === 'skeleton')
@@ -420,12 +426,12 @@ try {
     await step('hit twice from behind a wall by something unseen: the bot gets away from that side', async () => {
         await reset();
         await cmd('fill 2 70 -3 2 73 3 stone');
-        await cmd('summon zombie 4.5 70 0.5 {IsBaby:0b,NoAI:1b,PersistenceRequired:1b,Tags:["hitter"]}');
+        await stage.summonStill('zombie', 4.5, 70, 0.5);
         await delay(1500);
         const start = bot.entity.position.clone();
-        await cmd(`damage ${NAME} 1 minecraft:mob_attack by @e[type=zombie,tag=hitter,limit=1]`);
+        await stage.hitBy(NAME, 'zombie');
         await delay(800);
-        await cmd(`damage ${NAME} 1 minecraft:mob_attack by @e[type=zombie,tag=hitter,limit=1]`);
+        await stage.hitBy(NAME, 'zombie');
         await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 10000, () => JSON.stringify(events));
         assert.equal(decided('mob_safety')[0].key, 'unseen hits');
         assert.ok(bot.entity.position.x < start.x - 5, `went west, away from the hits: ${bot.entity.position} ${JSON.stringify(events.filter(e => e.event !== 'step'))}`);
@@ -437,19 +443,23 @@ try {
         await cmd(`give ${NAME} stone_sword`);
         // Fed and rested, a player heals half a heart every half second: from 5 back over half health (where
         // the bot may fight) in a few seconds, before the zombie is near. Badly hurt has to stay badly hurt.
-        await cmd('gamerule natural_health_regeneration false');
-        await cmd(`damage ${NAME} 15 minecraft:generic`);
-        await waitFor(() => bot.health <= 5, 3000);
-        // West again: through a player's screen the idle look turns the bot every second or two, and the wait
-        // above is long enough for it to face away. Once the zombie is on screen, the idle look holds still.
-        await faceExactly(bot, Math.PI / 2, 0);
-        await cmd('summon zombie -8.5 70 0.5 {IsBaby:0b,PersistenceRequired:1b}');
-        await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 15000, () => JSON.stringify(events));
-        assert.ok(['flee', 'retreat'].includes(decided('mob_safety')[0].stance), JSON.stringify(decided()));
-        assert.equal(decided('self_defense').length, 0);
-        const zombie = raw('zombie')[0];
-        const away = zombie ? flat(bot.entity.position, zombie.position) : null;
-        return { stance: decided('mob_safety')[0].stance, endedAway: away && Number(away.toFixed(1)), health: bot.health };
+        await stage.healing(false);
+        try {
+            await stage.hurt(NAME, 15);
+            await waitFor(() => bot.health <= 5, 3000, () => `health ${bot.health}`);
+            // West again: through a player's screen the idle look turns the bot every second or two, and the wait
+            // for its health is long enough for it to face away. Once the zombie is on screen, the idle look holds still.
+            await faceExactly(bot, Math.PI / 2, 0);
+            await stage.summon('zombie', -8.5, 70, 0.5);
+            await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 15000, () => JSON.stringify(events));
+            assert.ok(['flee', 'retreat'].includes(decided('mob_safety')[0].stance), JSON.stringify(decided()));
+            assert.equal(decided('self_defense').length, 0);
+            const zombie = raw('zombie')[0];
+            const away = zombie ? flat(bot.entity.position, zombie.position) : null;
+            return { stance: decided('mob_safety')[0].stance, endedAway: away && Number(away.toFixed(1)), health: bot.health };
+        } finally {
+            await stage.healing(true);
+        }
     });
 
     // ---- The fight ----
@@ -457,7 +467,7 @@ try {
     await step('a lone zombie, the bot with a stone sword at full health: it fights and kills it', async () => {
         await reset({ facing: 90 }); // facing west, where the zombie will be
         await cmd(`give ${NAME} stone_sword`);
-        await cmd('summon zombie -6.5 70 0.5 {IsBaby:0b,PersistenceRequired:1b}');
+        await stage.summon('zombie', -6.5, 70, 0.5);
         await waitFor(() => raw('zombie').length === 0, 30000, () => JSON.stringify(events));
         assert.ok(decided('self_defense').length >= 1, JSON.stringify(events));
         // Hurt under half health part way, the bot backs away from it for a moment (rule 5b): that is allowed.
@@ -490,8 +500,8 @@ try {
         await reset({ facing: 135 }); // facing north-west, between where the two zombies will be
         await cmd(`give ${NAME} stone_sword`);
         healthAtDecisions.length = 0;
-        await cmd('summon zombie -6.5 70 0.5 {IsBaby:0b,PersistenceRequired:1b}');
-        await cmd('summon zombie 0.5 70 -6.5 {IsBaby:0b,PersistenceRequired:1b}');
+        await stage.summon('zombie', -6.5, 70, 0.5);
+        await stage.summon('zombie', 0.5, 70, -6.5);
         const started = Date.now();
         // Over when both are dead, or when the bot has backed away (the order lapsed under half health).
         // Said when neither comes: where each zombie left is against the bot, whether it is in view, and what the
@@ -516,7 +526,7 @@ try {
         try {
             act('action:stay', () => skills.stay(bot, -1));
             await delay(500);
-            await cmd('summon zombie -6.5 70 0.5 {IsBaby:0b,PersistenceRequired:1b}');
+            await stage.summon('zombie', -6.5, 70, 0.5);
             await waitFor(() => events.some(e => e.event === 'done' && e.mode === 'mob_safety'), 20000, () => JSON.stringify(events));
             const zombie = raw('zombie')[0];
             const away = zombie ? flat(bot.entity.position, zombie.position) : null;
@@ -535,8 +545,8 @@ try {
         await reset();
         await order('skeletons', 'ignore', 0, 0);
         try {
-            await cmd(`effect give ${NAME} resistance 60 4 true`);
-            await cmd('summon skeleton 12.5 70 0.5 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}');
+            await stage.giveEffect(NAME, 'resistance', 60, 4);
+            await stage.summonArcher(12.5, 70, 0.5);
             await delay(10000);
             assert.equal(decided().length, 0, JSON.stringify(decided()));
             return { arrowsTakenAsDamage: damage };
@@ -549,44 +559,95 @@ try {
         await reset();
         await cmd(`give ${NAME} stone_sword`);
         await order('skeletons', 'fight', 0, 0);
+        const trace = [];
+        let watch;
         try {
-            await cmd(`effect give ${NAME} resistance 60 2 true`);
-            await cmd('summon skeleton 10.5 70 0.5 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}');
-            await waitFor(() => raw('skeleton').length === 0, 45000, () => JSON.stringify(events.filter(e => e.event !== 'step')));
-            assert.ok(decided('self_defense').length >= 1, JSON.stringify(decided()));
-            assert.equal(decided('mob_safety').filter(e => e.stance === 'take_cover').length, 0, `no cover: ${JSON.stringify(events.filter(e => e.event === 'decided' || e.event === 'done'))}`);
-            return { fights: decided('self_defense').length, damage, lowestHealth };
+            await stage.giveEffect(NAME, 'resistance', 60, 2);
+            await stage.summonArcher(10.5, 70, 0.5);
+            // The fight twice a second, for a failure's message: where the two stood, how far apart, what the
+            // bot was running, and whether the fight had given up on the skeleton.
+            const began = performance.now();
+            watch = setInterval(() => {
+                const skeleton = raw('skeleton')[0], p = bot.entity.position;
+                if (skeleton) trace.push(`${((performance.now() - began) / 1000).toFixed(1)}s bot ${p.x.toFixed(1)},${p.z.toFixed(1)} skeleton ${skeleton.position.x.toFixed(1)},${skeleton.position.z.toFixed(1)} `
+                    + `${flat(p, skeleton.position).toFixed(1)} off, ${agent.actions.currentActionLabel || 'idle'}${reflexes.fight.gaveUpOn(skeleton.id) ? ', given up on' : ''}`);
+            }, 500);
+            const told = () => `${JSON.stringify(events.filter(e => e.event === 'decided' || e.event === 'done').map(e => [Math.round(e.at - began), e.event, e.mode, e.stance, e.ended]))}; ${trace.join(' | ')}`;
+            // Until the skeleton is dead or the fight lets it go. A skeleton backs away as it shoots, and each
+            // hit knocks it farther: now and then it is past the fight's leash with a hit still to take, and the
+            // fight lets it go there (melee.js). What the order changes is where the bot starts: at the
+            // skeleton, not behind cover.
+            const fightOver = () => events.find(e => e.event === 'done' && e.mode === 'self_defense');
+            await waitFor(() => raw('skeleton').length === 0 || fightOver(), 45000, told);
+            assert.equal(decided()[0]?.mode, 'self_defense', `it went for the skeleton first: ${told()}`);
+            const before = fightOver()?.at ?? Infinity;
+            assert.equal(decided('mob_safety').filter(e => e.stance === 'take_cover' && e.at < before).length, 0, `no cover while the fight was on: ${told()}`);
+            return { fights: decided('self_defense').length, fightEnded: fightOver()?.ended ?? null, damage, lowestHealth,
+                seconds: Number(((performance.now() - began) / 1000).toFixed(1)) };
         } finally {
+            clearInterval(watch);
             await order('skeletons', 'default', 0, 0);
         }
     });
 
     // ---- The gaze guard ----
 
-    await step('the bot looks straight at an enderman\'s head: the look is lowered, and it never turns on the bot', async () => {
+    await step('the bot looks straight at an enderman\'s head: the look is lowered, and it never turns on the bot; the same look unguarded, and it does', async () => {
         await reset();
+        // On the world's own ground, not the floor in the sky the other scenes use: an enderman a console can't
+        // root to the spot goes where it likes, a few dozen blocks at a time, and comes down on whatever ground
+        // lies under the place it picked. On the flat ground that is always in view of the bot.
+        await cmd(`tp ${NAME} 0.5 ${GROUND_Y} 0.5 180 0`);
+        await delay(1500);
         await cmd('time set midnight');
-        await cmd('summon enderman 0.5 70 -12.5 {PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0.0}]}');
-        await waitFor(() => raw('enderman').length === 1, 5000);
-        const enderman = raw('enderman')[0];
-        const keys = bot.registry.entitiesByName.enderman.metadataKeys;
-        const angry = () => enderman.metadata[keys.indexOf('creepy')] === true || edition.isAggressive(bot.registry, enderman);
+        await stage.giveEffect(NAME, 'resistance', 90, 4);
+        // An enderman twelve blocks north of the bot, with its wits and no legs. Called again, this puts another
+        // in the place of one that has gone too far off.
+        const near = e => e.isValid !== false && Math.abs(e.position.y - GROUND_Y) < 2 && flat(e.position, bot.entity.position) < 30;
+        let enderman = null;
+        const summon = async () => {
+            await cmd('kill @e[type=enderman]');
+            await delay(300);
+            const here = bot.entity.position;
+            await stage.summonStill('enderman', Number(here.x.toFixed(1)), GROUND_Y, Number((here.z - 12).toFixed(1)), { wits: true });
+            await waitFor(() => raw('enderman').some(near), 5000, () => `no enderman near after the summon: endermen at [${raw('enderman').map(e => e.position.floored()).join('; ')}]`);
+            enderman = raw('enderman').find(near);
+        };
+        await summon();
+        // Java shows an enderman stared at as `creepy`; either edition shows one that has turned on a player.
+        const creepy = bot.registry.entitiesByName.enderman.metadataKeys?.indexOf('creepy') ?? -1;
+        const angry = () => (creepy >= 0 && enderman.metadata[creepy] === true) || edition.isAggressive(bot.registry, enderman);
+        const eyes = () => enderman.position.offset(0, 2.55, 0);
+        const straight = () => Math.atan2(eyes().y - bot.entity.position.y - 1.62, flat(bot.entity.position, enderman.position));
+        // Six seconds of looks at its eyes. A look counts when the enderman stood where it was all through it:
+        // one that went elsewhere meanwhile was not looked in the eye.
+        let looks = 0, pitch = 0, headPitch = 0;
         const started = Date.now();
-        while (Date.now() - started < 6000) {
-            await bot.lookAt(enderman.position.offset(0, 2.55, 0), true);
+        while (Date.now() - started < 6000 || (looks < 20 && Date.now() - started < 60000)) {
+            if (!near(enderman)) { await summon(); continue; }
+            const stood = enderman.position.clone();
+            await bot.lookAt(eyes(), true);
             await delay(100);
+            if (!near(enderman) || enderman.position.distanceTo(stood) > 0.5) continue;
+            looks++;
+            pitch = bot.entity.pitch; headPitch = straight();
             assert.equal(angry(), false, 'it turned on the bot');
         }
-        const pitch = bot.entity.pitch, straight = Math.atan2(enderman.position.y + 2.55 - bot.entity.position.y - 1.62, flat(bot.entity.position, enderman.position));
+        assert.ok(looks >= 20, `the bot looked at the enderman's eyes with it standing there (${looks} looks)`);
+        assert.ok(pitch < headPitch - 0.01, `the look was lowered: pitch ${pitch.toFixed(3)}, its eyes at ${headPitch.toFixed(3)}`);
         // The same look without the guard: the game's rule is real, the enderman turns on the bot.
-        await cmd(`effect give ${NAME} resistance 30 4 true`);
-        const yaw = Math.atan2(-(enderman.position.x - bot.entity.position.x), -(enderman.position.z - bot.entity.position.z));
         const unguarded = Date.now();
-        await waitFor(() => { unguardedLook(yaw, straight, true); return angry(); }, 8000, () => 'it never turned on the bot');
+        while (!angry()) {
+            if (Date.now() - unguarded > 30000) throw new Error('it never turned on the bot, stared at with no guard');
+            if (!near(enderman)) await summon();
+            const to = eyes(), dx = to.x - bot.entity.position.x, dz = to.z - bot.entity.position.z;
+            unguardedLook.call(bot, Math.atan2(-dx, -dz), straight(), true);
+            await delay(50);
+        }
         const angryAfterMs = Date.now() - unguarded;
         await cmd('kill @e[type=enderman]');
         await cmd('time set noon');
-        return { lookedPitch: Number(pitch.toFixed(3)), headPitch: Number(straight.toFixed(3)), unguardedAngryAfterMs: angryAfterMs };
+        return { looks, lookedPitch: Number(pitch.toFixed(3)), headPitch: Number(headPitch.toFixed(3)), unguardedAngryAfterMs: angryAfterMs };
     });
 
     // ---- A night full of mobs ----
@@ -594,12 +655,15 @@ try {
     await step('nuisance: a night of zombies, skeletons and a spider for 60 s: interruptions, path searches, round time', async () => {
         await reset();
         await cmd('time set midnight');
-        await cmd(`effect give ${NAME} resistance 90 4 true`);
+        await stage.giveEffect(NAME, 'resistance', 90, 4);
         await cmd(`give ${NAME} stone_sword`);
         roundMs.length = 0;
         pathSearches = 0;
-        for (const [mob, x, z] of [['zombie', 14, 3], ['zombie', -13, 5], ['skeleton', 16, -12], ['spider', -15, -12], ['zombie', 3, 18], ['skeleton', -18, 14]])
-            await cmd(`summon ${mob} ${x}.5 70 ${z}.5 {PersistenceRequired:1b${mob === 'skeleton' ? `,${BOW}` : ''}}`);
+        for (const [mob, x, z] of [['zombie', 14, 3], ['zombie', -13, 5], ['skeleton', 16, -12], ['spider', -15, -12], ['zombie', 3, 18], ['skeleton', -18, 14]]) {
+            // Each skeleton is the archer a night brings, bow in hand.
+            if (mob === 'skeleton') await stage.summonArcher(x + 0.5, 70, z + 0.5);
+            else await stage.summon(mob, x + 0.5, 70, z + 0.5);
+        }
         await delay(60000);
         await cmd('time set noon');
         const moves = decided().length;
@@ -613,8 +677,7 @@ try {
     await step('standing by: an item out of reach on a pillar, for 30 s: path searches and round time', async () => {
         await reset();
         await cmd('fill 4 70 0 4 72 0 stone');
-        await cmd('summon item 4.5 73 0.5 {Item:{id:"minecraft:cobblestone",count:1},PickupDelay:0s,NoGravity:1b}');
-        await delay(1000);
+        await stage.dropDiamond(4, 73, 0);
         roundMs.length = 0;
         pathSearches = 0;
         await delay(30000);
@@ -624,9 +687,11 @@ try {
     });
 
     await step('after all of that, the bot sent no command', () => {
-        assert.deepEqual(commandsSent, []);
+        stage.sentNoCommand(bot);
     });
-    console.log(JSON.stringify({ status: 'passed', steps: results.length }));
+    const failed = results.filter(result => result.status === 'failed');
+    console.log(JSON.stringify({ status: failed.length ? 'failed' : 'passed', steps: results.length, failed: failed.map(result => result.name) }));
+    if (failed.length) process.exitCode = 1;
 } catch (error) {
     console.error(error);
     console.log(JSON.stringify({ status: 'failed', error: error.message, passedSteps: results.length }));
@@ -634,6 +699,6 @@ try {
 } finally {
     running = false;
     bot?.quit();
-    await server.stop();
+    await stage.stop();
     process.exit(process.exitCode ?? 0);
 }

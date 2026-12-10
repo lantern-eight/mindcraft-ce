@@ -24,6 +24,8 @@ test('old test worlds go; a young one, a model run\'s results and other folders 
     const root = worlds([
         [`agent-verification-${NOW - 2 * HOUR}`],
         [`verification-${NOW - 3 * HOUR}`],
+        [`agent-verification-${NOW - 4 * HOUR}-30010`],
+        [`agent-verification-${NOW - 20 * 60 * 1000}-30020`],
         [`agent-verification-${NOW - 10 * 60 * 1000}`],
         [`agent-verification-${NOW - 5 * HOUR}`, ['replies.json', 'results.json']],
         [`agent-verification-${NOW - 6 * HOUR}`, ['agent-log.txt']],
@@ -31,7 +33,8 @@ test('old test worlds go; a young one, a model run\'s results and other folders 
     ]);
     try {
         const removed = pruneTestWorlds({ root, now: NOW, env: {} }).map(dir => path.basename(dir)).sort();
-        assert.deepEqual(removed, [`agent-verification-${NOW - 2 * HOUR}`, `verification-${NOW - 3 * HOUR}`]);
+        assert.deepEqual(removed, [`agent-verification-${NOW - 2 * HOUR}`, `agent-verification-${NOW - 4 * HOUR}-30010`, `verification-${NOW - 3 * HOUR}`].sort());
+        assert.ok(existsSync(path.join(root, `agent-verification-${NOW - 20 * 60 * 1000}-30020`)), 'a young one named with its port');
         assert.ok(existsSync(path.join(root, `agent-verification-${NOW - 10 * 60 * 1000}`)), 'a run that may still be going');
         assert.ok(existsSync(path.join(root, `agent-verification-${NOW - 5 * HOUR}`)), 'a model run\'s results');
         assert.ok(existsSync(path.join(root, `agent-verification-${NOW - 6 * HOUR}`)), 'a model run\'s log');

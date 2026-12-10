@@ -1,6 +1,6 @@
 {
     "name": "mindcraft",
-    "version": "1.43.5-bedrock.1.45.5",
+    "version": "1.44.0-bedrock.1.46.0",
     "license": "MIT AND CC0-1.0",
     "type": "module",
     "engines": {
@@ -62,7 +62,7 @@
         "start": "node main.js",
         "reinstall": "npm run clean:modules && npm ci",
         "clean:modules": "node -e \"const fs=require('fs');if(fs.existsSync('node_modules'))fs.rmSync('node_modules',{recursive:true,force:true});\"",
-        "test": "node --test tests/*.test.js",
+        "test": "node tests/run.js",
         "test:live:mining": "node tests/live/mining_scenarios.js"
     },
     "devDependencies": {

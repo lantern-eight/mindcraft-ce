@@ -207,6 +207,73 @@ test('walking while the head turns, the bot goes the way the walk heads, with th
     assert.equal(pressed(), 'sprint', 'nothing it did not ask for is left held');
 });
 
+test('a jump the walk asks for while the facing is off its heading waits, standing, until the bot faces the way it jumps', async () => {
+    const { bot } = turner();
+    const events = new EventEmitter();
+    bot.on = events.on.bind(events);
+    bot.off = events.off.bind(events);
+    delete bot.lookPacer;
+    bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+    bot.controlState = {};
+    bot.setControlState = (state, on) => { bot.controlState[state] = on; if (state === 'jump' && on) bot.jumpQueued = true; };
+    bot.entity.onGround = true;
+    const waiting = [];
+    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
+    const pressed = () => ['forward', 'back', 'left', 'right', 'sprint', 'jump'].filter(k => bot.controlState[k]).join('+');
+
+    // The walk turns a quarter left and asks for a sprinting jump, every tick, as the pathfinder does.
+    const walkTick = async () => {
+        void bot.look(Math.PI / 2, 0);
+        bot.setControlState('forward', true);
+        bot.setControlState('sprint', true);
+        bot.setControlState('jump', true);
+        events.emit('physicsTick');
+        const keys = pressed(), queued = bot.jumpQueued;
+        await gameTick();
+        return { keys, queued };
+    };
+    const seen = [];
+    for (let i = 0; i < 13; i++) seen.push(await walkTick());
+    const jumpedAt = seen.findIndex(tick => tick.keys.includes('jump'));
+    assert.ok(jumpedAt >= 5, `the jump waits for the turn: ${seen.map(tick => tick.keys || '-').join(', ')}`);
+    for (const tick of seen.slice(0, jumpedAt)) {
+        assert.equal(tick.keys, '', 'until then it stands: no key held');
+        assert.equal(tick.queued, false, 'and no jump is queued');
+    }
+    assert.equal(seen[jumpedAt].keys, 'forward+sprint+jump', 'then it jumps as asked, facing the way it goes');
+    assert.ok(Math.abs(angleBetween(bot.entity.yaw, Math.PI / 2)) < 23 * DEG);
+
+    // In the air the keys steer as on any other tick: there is no jump to wait for.
+    bot.entity.yaw = 0;
+    bot.entity.onGround = false;
+    assert.equal((await walkTick()).keys, 'left+jump', 'in the air it is steered by the keys');
+    // A swimming bot's jump key keeps it up, and is left alone.
+    bot.entity.yaw = 0;
+    bot.entity.onGround = true;
+    bot.entity.isInWater = true;
+    assert.equal((await walkTick()).keys, 'left+jump', 'in water the jump key is left held');
+});
+
+test('a jump asked for with a heading held outright (a reflex backing away) is taken at once', async () => {
+    const { bot } = turner();
+    const events = new EventEmitter();
+    bot.on = events.on.bind(events);
+    bot.off = events.off.bind(events);
+    delete bot.lookPacer;
+    bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+    bot.controlState = {};
+    bot.setControlState = (state, on) => { bot.controlState[state] = on; };
+    bot.entity.onGround = true;
+    const pacer = installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) });
+    pacer.walkToward(Math.PI);
+    bot.setControlState('forward', true);
+    bot.setControlState('jump', true);
+    events.emit('physicsTick');
+    assert.equal(bot.controlState.back, true);
+    assert.equal(bot.controlState.jump, true, 'backing away, it jumps when asked');
+});
+
 test('a heading asked for outright (a reflex backing away as it turns) is walked on the keys until let go', async () => {
     const { bot } = turner();
     const events = new EventEmitter();

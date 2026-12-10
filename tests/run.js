@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: CC0-1.0
+// Runs the unit tests (`npm test`), with a temp folder of the run's own.
+//
+// Many tests make folders under the system's temp folder and leave them there. Here every test file runs with
+// TMPDIR pointing at one folder made for this run, which is removed when the run ends, however it ends. Arguments
+// are passed on to `node --test`: `npm test -- --test-name-pattern=...`, or the test files to run instead of all.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const passed = process.argv.slice(2);
+const files = passed.some(arg => !arg.startsWith('-')) ? [] : ['tests/*.test.js'];
+const temp = mkdtempSync(path.join(tmpdir(), 'mindcraft-tests-'));
+const clear = () => rmSync(temp, { recursive: true, force: true });
+
+const run = spawn(process.execPath, ['--test', ...passed, ...files], { stdio: 'inherit', env: { ...process.env, TMPDIR: temp } });
+// A stop asked of this process is passed on, so the tests end before their folder goes.
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => run.kill(signal));
+run.on('exit', (code, signal) => { clear(); process.exit(code ?? (signal ? 1 : 0)); });
+process.on('exit', clear);

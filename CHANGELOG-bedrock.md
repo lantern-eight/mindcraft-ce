@@ -12,6 +12,10 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.44.0-bedrock.1.46.0] - 2026-12-10
+
+Released with `main`'s 1.44.0-bedrock.1.46.0, which it brings to `bedrock`: these are the pins that came with it.
+
 ### Fixed
 
 - The pinned pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `15ff25e`) has `main`'s
@@ -134,5 +138,5 @@ above this one.
   ([Pix3lPirat3/mineflayer#17](https://github.com/Pix3lPirat3/mineflayer/pull/17)). The bot already let go of its
   keys that way since 1.9.0-bedrock.1.10.0, so nothing changes for a player.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...bedrock
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...bedrock
 [1.9.0-bedrock.1.10.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.9.0-bedrock.1.10.1...v1.9.0-bedrock.1.10.2

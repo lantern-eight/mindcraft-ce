@@ -9,7 +9,7 @@ How a fix is made and offered is in [CLAUDE.md](../CLAUDE.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.43.3-bedrock.1.45.3`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.44.0-bedrock.1.46.0`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -28,6 +28,29 @@ holds the fix and nothing else.
 | [#177](https://github.com/mindcraft-ce/mindcraft-ce/pull/177) | A drop lying on a block lower than a full one (farmland, a slab, a path) is picked up from beside it, and a pick-up walk ends in water only for a drop that is in water, so a drop beside a field's water is no longer fetched by wading in. And a drop on top of something two blocks high is picked up from its foot |
 | [#180](https://github.com/mindcraft-ce/mindcraft-ce/pull/180) | An Andy key set in the environment is used when `keys.json` still holds the `"optional"` placeholder copied from `keys.example.json`, so the bot isn't held to the anonymous limits |
 | [#189](https://github.com/mindcraft-ce/mindcraft-ce/pull/189) | A chat reply long enough to be sent in pieces no longer runs a slash command where a piece would start with `/`, after any spaces: `openChat` swaps that slash for one that looks the same and runs nothing |
+| [#191](https://github.com/mindcraft-ce/mindcraft-ce/pull/191) | A bot kicked or disconnected while playing exits through `cleanKill`, which saves its history, instead of exiting at once from the handlers bound before login |
+| [#192](https://github.com/mindcraft-ce/mindcraft-ce/pull/192) | What the modes say reaches chat at most once every 2 s, and the same line at most once every 30 s, so a reflex firing every update no longer gets the bot kicked for spam (from hashtagakiaki's fork) |
+| [#193](https://github.com/mindcraft-ce/mindcraft-ce/pull/193) | No mode starts while the bot is dead, and the hit that killed it is forgotten, so it doesn't run off after it respawns (from hashtagakiaki's fork) |
+| [#194](https://github.com/mindcraft-ce/mindcraft-ce/pull/194) | The stop sequence is left out only for the model families that refuse it, matched by name, instead of for any model with a "5" in its name (from Kizuno18's and marlucool's forks) |
+| [#195](https://github.com/mindcraft-ce/mindcraft-ce/pull/195) | An Ollama thinking model whose answer is empty is asked again once, and then its reasoning stands in (from Kizuno18's fork) |
+| [#196](https://github.com/mindcraft-ce/mindcraft-ce/pull/196) | `isHostile` leaves out endermen, zombified piglins and the other mobs that only fight back (from Kizuno18's fork) |
+| [#197](https://github.com/mindcraft-ce/mindcraft-ce/pull/197) | A reply to a player is kept when a newer prompt starts (from Kizuno18's fork) |
+| [#198](https://github.com/mindcraft-ce/mindcraft-ce/pull/198) | The MindServer kills and restarts an agent whose socket dropped and whose process is still running a minute later (from Kizuno18's fork) |
+| [#199](https://github.com/mindcraft-ce/mindcraft-ce/pull/199) | Block and item names with the `minecraft:` namespace are found, and a block search refuses names the game doesn't know only when none is known (idea from hashtagakiaki's fork) |
+| [#200](https://github.com/mindcraft-ce/mindcraft-ce/pull/200) | `craftRecipe` waits for crafted armor to go on (from magic-sword's fork) |
+| [#201](https://github.com/mindcraft-ce/mindcraft-ce/pull/201) | `craftRecipe` uses the recipe the bot can make as many times as asked (idea from hashtagakiaki's fork) |
+| [#202](https://github.com/mindcraft-ce/mindcraft-ce/pull/202) | The walk's stuck helper leaves an open door, gate or trapdoor alone (from Kizuno18's fork) |
+| [#203](https://github.com/mindcraft-ce/mindcraft-ce/pull/203) | `goToBed` gets out of bed when it is stopped (from fdsf53451001's fork) |
+| [#204](https://github.com/mindcraft-ce/mindcraft-ce/pull/204) | `getNearestFreeSpace` leaves out the cells the bot's body fills |
+| [#205](https://github.com/mindcraft-ce/mindcraft-ce/pull/205) | `placeBlock` fails as a placement, not with a thrown error, when it can't step off the cell it is to place in |
+| [#206](https://github.com/mindcraft-ce/mindcraft-ce/pull/206) | `goToBed` passes over a bed someone is in (from russellpwirtz's fork) |
+| [#207](https://github.com/mindcraft-ce/mindcraft-ce/pull/207) | `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` return whether the walk got there (from marlucool's fork) |
+| [#208](https://github.com/mindcraft-ce/mindcraft-ce/pull/208) | `followPlayer` waits for a player out of view and says why it can't follow, and a failed follow isn't resumed (from fdsf53451001's fork) |
+| [#209](https://github.com/mindcraft-ce/mindcraft-ce/pull/209) | A player is found by name in any case (from Kizuno18's fork) |
+| [#210](https://github.com/mindcraft-ce/mindcraft-ce/pull/210) | `placeBlock` builds off a block that doesn't act when clicked, and sneaks when it has to build off one that does (from aeromechanic000's and Kizuno18's forks) |
+| [#211](https://github.com/mindcraft-ce/mindcraft-ce/pull/211) | `giveToPlayer` tosses from 2.6 to 3.6 blocks off, stepping back when the walk up ends nearer, so the stack lands within reach of a player who stays still (follows #162) |
+| [#212](https://github.com/mindcraft-ce/mindcraft-ce/pull/212) | Collecting digs a block in front of the bot that mineflayer's raycast dig calls "not in view" over a rounding error, at the side a ray from the eyes comes in by |
+| [#213](https://github.com/mindcraft-ce/mindcraft-ce/pull/213) | A throwaway test server's folder is named with its port as well as its start time, so two live scripts started together don't share one |
 
 ### Merged, With a Difference Kept
 
@@ -48,6 +71,7 @@ there is.
 | mineflayer | [PrismarineJS/mineflayer#4231](https://github.com/PrismarineJS/mineflayer/pull/4231) | `_syncWindow` waits for the answer to its own click, not an older copy of the window still on its way. This fork's chest sorting waits for the last copy itself |
 | mineflayer | [PrismarineJS/mineflayer#4232](https://github.com/PrismarineJS/mineflayer/pull/4232) | `moveSlotItem` checks the open window's cursor, not the inventory's. This fork's chest sorting makes its own clicks |
 | mineflayer | [PrismarineJS/mineflayer#4257](https://github.com/PrismarineJS/mineflayer/pull/4257) | A dig finishes when its block turns into water (ice over water, a waterlogged block), not only air, instead of being aborted after five seconds |
+| mineflayer | [PrismarineJS/mineflayer#4262](https://github.com/PrismarineJS/mineflayer/pull/4262) | A respawn drops the bot's effects; the server sends again only the ones the player keeps |
 | minecraft-data | [PrismarineJS/minecraft-data#1348](https://github.com/PrismarineJS/minecraft-data/pull/1348) | 26.3's entity attributes listed in the game's own order (stacked on #1345, the 26.3 data) |
 | minecraft-data | [PrismarineJS/minecraft-data#1349](https://github.com/PrismarineJS/minecraft-data/pull/1349) | Bedrock 1.21.60 biomes numbered by Bedrock's own ids |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#406](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/406) | `fullStop()` doesn't shift a Bedrock bot to the middle of its block |
@@ -75,6 +99,8 @@ there is.
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#440](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/440) | A swimming bot a block or more over the node it is making for lets go of the jump key and sinks to it, instead of floating over a route along the bottom |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#442](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/442) | A column of vines down a cliff or a trunk is a way down, slid down from the lowest vine passed, where a drop past `maxDropDown` was no move at all; the walk to it goes at walking speed and steers to come to rest near the wall the vines hang on, instead of carrying on past the column |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#443](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/443) | A search started in the air with a full block in the feet's cell (a pillar's block that landed late) starts on top of it, not inside it where only digging leads on |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#444](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/444) | A path planned again while the bot is in the air (a pillar's block that did not take) waits for the bot to land, instead of searching from over air where no move leads on |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#445](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/445) | With a goal and no route to walk this tick (a search still running, or a reset that kept the keys held), the bot lets go of the walking keys and stands, instead of walking on unsteered with the last route's keys |
 | prismarine-block | [PrismarineJS/prismarine-block#136](https://github.com/PrismarineJS/prismarine-block/pull/136) | Bedrock `getSignText` reads `FrontText` and `BackText`, and no longer throws |
 | prismarine-physics | [PrismarineJS/prismarine-physics#173](https://github.com/PrismarineJS/prismarine-physics/pull/173) | A player who holds sneak in water sinks, as the game's client makes it (1.13 and later) |
 | prismarine-physics | [Pix3lPirat3/prismarine-physics#1](https://github.com/Pix3lPirat3/prismarine-physics/pull/1) | On Bedrock a player climbs a ladder or a vine by jumping, not only by walking into a block: a vine has no block to walk into. Offered to the branch of the Bedrock physics ([PrismarineJS/prismarine-physics#152](https://github.com/PrismarineJS/prismarine-physics/pull/152)), which isn't merged yet |

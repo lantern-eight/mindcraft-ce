@@ -91,6 +91,9 @@ function chestsLikeJava(bot) {
 // The adapter keeps its own: one list of `{ name, id, count }` or `{ tag, count }`, a flat `shape` for
 // shaped recipes, and the number the server knows the recipe by. `bot.craft` needs that last form back.
 //
+// Bedrock numbers many items below 0 (bamboo is -163), so -1, and only -1, is an empty cell or an
+// ingredient the adapter found no item for.
+//
 // Bedrock's recipes come from the server when the bot joins, not from installed game data, so what is
 // handed out here is what this server will accept.
 
@@ -187,10 +190,10 @@ export function recipesLikeGameData(bot, itemId) {
     return recipes.map(recipe => {
         const rows = shapeRows(bot, recipe);
         const { id, count } = resultOf(recipe);
-        const plain = number => (number < 0 ? null : number);
+        const plain = number => (number === -1 ? null : number);
         return rows
             ? { inShape: rows.map(row => row.map(plain)), result: { id, count } }
-            : { ingredients: looseIds(bot, recipe).filter(number => number >= 0), result: { id, count } };
+            : { ingredients: looseIds(bot, recipe).filter(number => number !== -1), result: { id, count } };
     });
 }
 

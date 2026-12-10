@@ -15,6 +15,7 @@ import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { actionContext, assertActionOwner, cancellable } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
+import { addPlaceCosts } from '../library/place_costs.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
@@ -331,7 +332,7 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
     try {
         const deadline = Date.now() + Math.min(MAX_MS, BASE_MS + PER_CELL_MS * field.cells.length);
         const before = counts(bot);
-        const tally = { cut: {}, replanted: 0, sown: 0, unreached: new Set(), unseen: new Set(), noSeed: new Set(),
+        const tally = { cut: {}, replanted: 0, sown: 0, unreached: new Set(), unseen: new Set(), noSeed: new Set(), uncut: new Set(),
             young: new Set(field.cells.filter(c => c.ripe === false).map(posKey)), planted: new Set(), didNotTake: new Set() };
         // A cell cut this round, and the seed it is to be replanted with: if planting there fails, a later pass
         // tries again with the same seed, and counts it as replanted, not sown.
@@ -361,7 +362,14 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
                 let seedHere = null;
                 if (plan[0] === 'harvest') {
                     const row = cropOfBlock(now.above);
-                    if (!(await harvest(bot, read, now, above.block))) continue;
+                    if (!(await harvest(bot, read, now, above.block))) {
+                        // The crop is still standing (the server cut the dig short, say): a later pass tries it
+                        // again, as it does a planting that didn't take.
+                        tally.uncut.add(posKey(cell));
+                        done.delete(posKey(cell));
+                        continue;
+                    }
+                    tally.uncut.delete(posKey(cell));
                     tally.cut[row.block] = (tally.cut[row.block] ?? 0) + 1;
                     cutHere.set(posKey(cell), row.seed);
                     // The drops show a moment after the crop goes; the seed to replant with comes from them.
@@ -451,6 +459,24 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
     } finally { for (const close of closes) close(); }
 }
 
+// What every route pays, while the harvest goes to the chests, to go deeper into the field (library/place_costs.js):
+// onto its farmland, and more into its water. The walk to a chest is the storage module's, made with the plain
+// walking rules, and the bot starts it on the field: priced, it leaves the field round its water, where it might
+// wade in and jump out onto the farmland, trampling it, and comes back across it only for a chest it can reach no
+// other way.
+const FARMLAND_PRICE = 20;
+const FIELD_WATER_PRICE = 60;
+
+/** The field's prices by cell, for the cells the bot's feet would be in. */
+function fieldPrices(field) {
+    const prices = new Map();
+    for (const c of field.cells ?? []) prices.set(posKey({ x: c.x, y: c.y + 1, z: c.z }), FARMLAND_PRICE);
+    for (const c of (field.between ?? []).filter(b => b.name === 'water')) {
+        for (const y of [c.y, c.y + 1]) prices.set(posKey({ x: c.x, y, z: c.z }), FIELD_WATER_PRICE);
+    }
+    return { priceAt: (x, y, z) => prices.get(`${x},${y},${z}`) ?? 0 };
+}
+
 /** How far from the bot, at the end of a round, a chest counts as the field's. */
 export const FIELD_CHEST_RANGE = 16;
 
@@ -468,12 +494,13 @@ export async function storeHarvest(bot, field, whose, behind, store) {
     const owner = whose?.owner;
     const mine = !owner || sameOwner(owner, ME) || sameOwner(owner, SHARED);
     let result;
+    const unprice = addPlaceCosts(bot, fieldPrices(field));
     try {
         result = await store(plan.store, { whose: mine ? 'any' : owner, distance: FIELD_CHEST_RANGE, asked: behind?.asked ?? null });
     } catch (error) {
         if (stopped(bot)) return null;
         return `Could not put the harvest away: ${error.message}`;
-    }
+    } finally { unprice(); }
     if (!result || result.status === 'none' || !result.text) return null;
     const kept = plan.keep.length ? `\nKept on you, to sow the field again and to eat: ${plan.keep.map(({ name, count }) => `${name} ${count}`).join(', ')}.` : '';
     return `The harvest, to the field's chest: ${result.text}${result.stored ? kept : ''}`;
@@ -493,6 +520,7 @@ function report(bot, { field, where, whose, tally, before, stopReason, name }) {
     if (unripe) parts.push(`${unripe} not ripe yet, left to grow.`);
     if (tally.noSeed.size) parts.push(`${tally.noSeed.size} farmland left empty: no seed for it.`);
     if (tally.didNotTake.size) parts.push(`${tally.didNotTake.size} farmland left empty: planting there did not take, try again.`);
+    if (tally.uncut.size) parts.push(`Could not harvest ${tally.uncut.size} ripe crops: they are still standing.`);
     if (tally.unreached.size) parts.push(`Could not reach ${tally.unreached.size} cells without jumping or dropping onto the farmland.`);
     if (tally.unseen.size) parts.push(`Could not see ${tally.unseen.size} cells to tell what grows there.`);
     if (field.unknownEdge) parts.push('More farmland may lie beyond what you have seen of it.');
@@ -501,6 +529,6 @@ function report(bot, { field, where, whose, tally, before, stopReason, name }) {
     const text = parts.join(' ');
     if (stopReason === 'stopped') return toolResult('cancelled', text);
     if (cut && !gained) return toolResult('failed', text, 'no_gain');
-    const left = tally.noSeed.size + tally.unreached.size + tally.unseen.size;
+    const left = tally.noSeed.size + tally.unreached.size + tally.unseen.size + tally.uncut.size;
     return toolResult(stopReason || left ? 'partial' : 'ok', text);
 }

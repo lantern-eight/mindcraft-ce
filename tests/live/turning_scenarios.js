@@ -362,9 +362,12 @@ try {
             const trip = await walk({ x: 11, y: G + DEPTH, z: Z }, { deadlineMs: 120000 });
             assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
             assert.equal(trip.damage, 0, `it took no harm: ${JSON.stringify(trip)}`);
-            const used = 16 - count('dirt');
-            assert.ok(used >= DEPTH - 1, `it built its way up: ${used} dirt placed`);
-            return { ...trip, used };
+            // The pillar as it stands in the shaft: the bag can still hold the last block for a moment after the bot
+            // has stepped off it onto the top, until the server's word of the placing comes.
+            let pillar = 0;
+            for (let y = G; y < G + DEPTH; y++) if (rawName(10, y, Z) === 'dirt') pillar++;
+            assert.ok(pillar >= DEPTH - 1, `it built its way up: ${pillar} dirt in the shaft`);
+            return { ...trip, used: 16 - count('dirt'), pillar };
         });
     }
 

@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
 
 test('a suite becomes one scene job for each script and view', () => {
@@ -17,6 +17,24 @@ test('a suite becomes one scene job for each script and view', () => {
     assert.equal(both.length, (SUITES.java.length + SUITES.bedrock.length) * 2);
     assert.throws(() => suiteJobs(['pocket'], VIEWS), /java or bedrock/);
     assert.throws(() => suiteJobs(['java'], ['wide']), /narrow or all/);
+});
+
+test("a script only the other edition's suite runs is refused for this edition, any other is taken", () => {
+    // Suites of the test's own, with a pair of twins: the real ones may have a script for one edition only or not.
+    const suites = { java: ['turning_scenarios', 'pond_scenarios'], bedrock: ['turning_scenarios', 'bedrock_pond'] };
+    assert.throws(() => sceneFor('bedrock', 'pond_scenarios', suites), /Java Edition's.*bedrock_pond/s);
+    assert.throws(() => sceneFor('java', 'bedrock_pond', suites), /Bedrock Edition's.*pond_scenarios/s);
+    assert.doesNotThrow(() => sceneFor('bedrock', 'turning_scenarios', suites), 'a script in both suites');
+    assert.doesNotThrow(() => sceneFor('java', 'fairplay_perception_bench', suites), 'a script in neither suite');
+    assert.throws(() => sceneFor('pocket', 'turning_scenarios', suites), /java or bedrock/);
+    assert.doesNotThrow(() => sceneFor('bedrock', 'turning_scenarios'), 'the real suites, when none are given');
+});
+
+test('a scene is handed a model only when its own arguments ask for a real one and name it', () => {
+    assert.equal(sceneModel(['--live-model', '--model=claude-haiku-5-5', '--runs=5']), 'claude-haiku-5-5');
+    assert.equal(sceneModel(['--only=3']), null, 'recorded replies ask no model');
+    assert.equal(sceneModel(['--model=claude-haiku-5-5']), null, 'a model named without --live-model is not played with');
+    assert.equal(sceneModel(['--live-model']), null, 'the profile names the model, and its key is the machine\'s own');
 });
 
 test('every route becomes a job for each run on each edition that has it', () => {
@@ -37,7 +55,7 @@ test('every script in the suites has a typical length to order the first round b
 
 test('a script needs one run, half or all of a machine; half is rounded up, and never more than the machine', () => {
     for (const [script, size] of Object.entries(SIZES)) assert.ok(['half', 'all'].includes(size), `${script}: ${size}`);
-    assert.equal(sizeOf('mob_scenarios'), 1);
+    assert.equal(sizeOf('threat_scenarios'), 1);
     assert.equal(weightOf(1, 12), 1);
     assert.equal(weightOf('half', 12), 6);
     assert.equal(weightOf('half', 3), 2);
@@ -110,7 +128,7 @@ const running = (...runs) => new Map(runs.map(([port, kind, weight = 1]) => [por
 
 test('a slot takes the next job of its edition while its machine is under its limits', () => {
     const queue = [
-        { id: 1, edition: 'bedrock', scene: 'bedrock_smoke', size: 1 },
+        { id: 1, edition: 'bedrock', scene: 'smoke_scenarios', size: 1 },
         { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
         { id: 3, edition: 'java', route: 'lake' },
     ];
@@ -151,7 +169,7 @@ test('a job that needs half the machine waits for half of it to be free, and the
     const queue = [
         { id: 1, edition: 'java', scene: 'danger_scenarios', size: 'half' },
         { id: 2, edition: 'java', scene: 'mob_scenarios', size: 1 },
-        { id: 3, edition: 'bedrock', scene: 'bedrock_smoke', size: 1 },
+        { id: 3, edition: 'bedrock', scene: 'smoke_scenarios', size: 1 },
     ];
     const reservations = new Map();
     const choose = (edition, inUse, machine = 'pc') => chooseJob(queue, { edition, machine, capacity: 12, inUse, reservations });

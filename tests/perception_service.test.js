@@ -143,6 +143,22 @@ test('memory: a predicate that turns away the cell the bot stands on still finds
     assert.deepEqual(perception.findBlocks({ matching, maxDistance: 32, count: 3 }).map(p => [p.x, p.y, p.z]), [[6, 1, 0]]);
 });
 
+test('memory: a search that asks about a state finds the things remembered in that state, out of view', () => {
+    // A furnace's own state at rest is unlit. Memory keeps the state of each furnace it saw, so a search for
+    // a lit one finds the lit one behind the wall, and not the one beside it that was out.
+    const { world, bot, perception } = setup(w => {
+        w.set('furnace', 6, 1, 0, { facing: 'north', lit: true });
+        w.set('furnace', 8, 1, 0, { facing: 'north', lit: false });
+        w.fill('stone', [4, 1, 3], [10, 5, 8]);
+    });
+    const burning = world.stateIdOf('furnace', { facing: 'north', lit: true });
+    const lit = block => block.stateId === burning;
+    assert.deepEqual(perception.findBlocks({ matching: lit, maxDistance: 32, count: 3 }).map(p => p.x), [6], 'in view');
+    bot.moveTo(7.5, 1, 10.5); // behind the wall: both furnaces are only remembered now
+    assert.ok(perception.blockAt(at(6, 1, 0)).rememberedAt !== undefined, 'only remembered');
+    assert.deepEqual(perception.findBlocks({ matching: lit, maxDistance: 32, count: 3 }).map(p => p.x), [6]);
+});
+
 test('memory never peeks at the live world: a crop that grew out of sight is remembered as it was', () => {
     const { world, bot, perception } = setup(w => {
         w.set('wheat', 6, 1, 0, { age: 0 });

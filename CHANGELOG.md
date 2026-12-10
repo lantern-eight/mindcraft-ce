@@ -9,6 +9,240 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.44.0-bedrock.1.46.0] - 2026-12-10
+
+Fixes gathered from other forks of Mindcraft and from a pass over every live scene and route on both editions.
+Two new reflexes get the bot out of lava and out from under water. A Bedrock bot finishes a creeper that keeps
+following it. Long walks climb back out of a hollow with no way on, stand still while a route is being worked
+out instead of walking off an edge, and wait to face the way of a jump. The live scenes are one set for both
+editions. Built on the same Mindcraft-CE commit as 1.43.0-bedrock.1.45.0.
+
+### Added
+
+- Two threat reflexes get the bot out of lava and water on its own, as a player would. `lava_safety` climbs out
+  of a lava pool on the walking keys, toward the nearest cell beside it the bot can stand in, when there is no
+  water bucket to put the lava out. `drowning_safety` swims for the nearest air the bot knows of when its air
+  runs low while it is idle (at the first bubble under a roof), or while an action has stood still: straight to
+  the surface through open water, round anything in the way, or through a lid of ice it breaks from the bottom.
+  Without them a bot dropped in a deep lava pool burned where it stood, and one under a ceiling or a lid of ice
+  drowned waiting for the model. Both come with `threat_reflexes`.
+
+- On Bedrock Edition an armed bot finishes a creeper that keeps following it, as it does on Java: a sprint-hit
+  and a step back until the creeper is dead, with a weapon that kills it in 4 hits. A standing order to fight
+  creepers meets one that way at the first meeting. A Bedrock bot only ever left a creeper behind, sword or
+  not, and the order changed nothing there.
+
+- Live scenes for a stone pickaxe that breaks part way through collecting iron ore, where the bot stops with what
+  it got and says why, and for a wall of snow blocks across a dead-end corridor, which the bot digs through by
+  hand.
+
+### Changed
+
+- The live scenes are one set for both editions. Every script in the suite runs on a Java server by default and
+  on a Bedrock one with `--edition=bedrock`, and both suites list the same 28 scripts
+  (`tests/live/live_suites.js`). The scripts Bedrock had to itself are gone
+  (`bedrock_smoke.js`, `bedrock_skills.js`, `bedrock_perception.js`, `bedrock_memory.js`,
+  `bedrock_memory_scenarios.js`, `bedrock_fair_play.js`, `bedrock_storage.js`, `bedrock_stow.js`,
+  `bedrock_smelting.js`, `bedrock_farming.js`, `bedrock_neighbor.js`, `bedrock_hazards.js`,
+  `bedrock_threats.js`): each one's scenes moved into the script of the same subject, and the scenes only one
+  edition ran now run on both. Mining, villagers, the stock skills and the three whole-agent scripts run on
+  Bedrock for the first time. The two that measure rather than check (`bedrock_fight_arena.js`,
+  `bedrock_routing_head_to_head.js`) stay as they are.
+
+### Fixed
+
+- A long walk that goes down into a hollow beside its way, and finds no way on there, climbs back out the way it
+  came and goes round. A leg that has been 5 blocks or more under both where it began and the ground it is
+  steered at for 15 seconds, without getting on, is stopped, the bot walks back to where the leg began, and its
+  routes go round the spots it went through down there for three minutes. Down in a hollow every wall hides
+  ground the bot has not seen, and it walked to one hoped-for way up after another: on a forest route a wide
+  hollow held one Bedrock trip in three for two to four minutes, and those missed their time. It now holds a
+  trip a minute and a half at most. Low ground the way leads down to, a valley floor, is no hollow. With
+  `corridors`.
+
+- A bot that digs up into the bed of a frozen pond, and has the pond run down into its shaft, breaks the ice over
+  its head and climbs out. After water breaks in by a block the bot dug, it digs nothing near that block at that
+  height for a minute, so as not to let more of the lake in, and that rule covered the ice too: afloat in its
+  flooded shaft under a pond one block deep, the bot found no way on, and drowned there with the air one block
+  of ice away.
+- Two Java live scripts started on one machine in the same millisecond each get a world folder of their own.
+  Both named it by the clock and ran their servers in one folder: one failed on the world's lock, and the
+  other found no server on its port. It happened now and then with several fleet rounds running at once.
+- A bot told to fight skeletons, or armored well enough to rush one, no longer hides from it instead now
+  and then. A skeleton that aims leaves a danger zone where it stands, and the check whether the bot can
+  walk to it paid that zone's price: the search took 40 times as many steps for a skeleton 10 blocks off,
+  could run out of its time on a busy machine, and the skeleton then counted as out of reach. That check
+  pays for no zone now, with any mob.
+- On Bedrock Edition the bot no longer takes lightning for an explosion. A Bedrock server plays a bolt's
+  strike with the sound of a blast, so in a thunderstorm the bot heard explosions, told the model of them,
+  backed off from one that struck close and remembered a danger where it fell.
+- A bot that knows of a lava cauldron uses it for fuel when the cauldron is not in front of its eyes, on
+  Bedrock as on Java. A search that asks about a block's state (a furnace lit, a cauldron full of lava) now
+  finds the furnaces, cauldrons and other things the bot remembers in that state when they are out of view.
+  It passed over them whenever the block as it comes when placed failed the test, and on Bedrock a lava
+  cauldron is the one `cauldron` block with lava in it, so a bot there with a lava farm at its shoulder
+  burned its coal.
+- A cow, pig, chicken, cat or wolf with a voice of its own, and a young animal, is heard as the mob it is. Minecraft
+  26 files those voices as sounds of their own (`entity.cow_moody.ambient`), and fair play's hearing told the
+  model of a "cow_moody" or a "baby_pig", and listed it as heard but not seen with the animal in plain view.
+- On Bedrock, the bot hears a door, a trapdoor, a fence gate, a chest, a barrel, an ender chest and a shulker box
+  open and shut. A Bedrock server names those sounds `door.open`, `chest.closed`, `shulkerbox.open` and the like,
+  and fair play's hearing listened for other spellings, so none of them was ever heard there.
+- A bot walking up to a block to dig it looks at the ground in front of it first, as it does before any other
+  walk. It set off without that look, and one that had not yet seen the ground round its feet (through a player's
+  screen, with world memory off) set a block down to step up on rather than take a step on that ground.
+- A bot backing away from a mob that finds no way on, because the ground beside it is ground it could see and
+  hasn't looked at, looks at that ground and goes on, as it does on any other walk. A walk a reflex sends had no
+  such look: through a player's screen with world memory off, a bot that had stepped up onto a block it set down
+  stood on its edge in front of the zombie it was fleeing.
+- A bot climbing a dark notch or hollow on a mountainside no longer goes in and out of it for the rest of a
+  trip. Whether the bot is underground, where ground it hasn't seen is rock, was judged from a few cells
+  sampled round its head at each step, so daylight a few blocks back and below was near at one step and gone
+  at the next: three blocks up the notch the bot had no route, and three blocks back it planned into the notch
+  again. Daylight the bot has seen now stays near until it is more than sixteen blocks away, up a climb too,
+  and a bot that has gone in past that stays underground until the light is back within twelve.
+- A bot making a field turns to look at water it only remembers before it tills beside it, and plans again
+  from what is there. With the water behind it gone since it last looked, it tilled and sowed by where the
+  water had been, and said that water kept the field wet.
+- A bot collecting a block it stands square in front of digs it, instead of giving it up as out of reach.
+  mineflayer's dig could answer "Block not in view" for a block right before the bot's eyes, by a rounding
+  error, and after two tries the bot left that block: it came back with fewer than it was asked for, or went
+  off for one farther away. Collecting now checks that answer with a ray of its own at the block.
+- `!givePlayer` tosses a stack from 2.6 to 3.6 blocks away, where it lands within reach of a player who
+  stays still. It tossed from as near as 1.5 blocks, and a walk up to the player ended about 1.7 blocks off:
+  from there a throw on a Java server, which lands 2.6 to 4 blocks off, went past the player two times in
+  five, and the bot said the stack was still on the ground. The bot now stops farther off, and steps back
+  when it is too near.
+- `!entities` lists a grown villager with no job as `Unemployed L1` on Java too, where it said only `Adult`.
+  A Java server sends a villager's job and level only when they differ from a new villager's, and one with
+  nothing sent was taken for a villager whose job isn't known. A villager shaking its head is also no
+  longer taken for one with a job for a moment: from 26.1 the count of that shake sits where a job's number
+  was once looked for. Java Edition.
+- A bot taking a field's harvest to its chests walks off the field round its water, and crosses the
+  farmland only for a chest it can reach no other way. Its walk to a chest went across the field's water
+  cell and jumped out onto the farmland, trampling a cell back to dirt.
+- A farming round whose dig of a ripe crop fails (the server cuts it short) tries that crop again on its
+  next pass, as it does a planting that didn't take, instead of leaving it standing ripe; one still standing
+  at the end is in the round's report.
+- A bot no longer walks on unsteered while its route is still being worked out. A search that takes more than
+  a tick has no route to give on some ticks, and on those the walk kept whatever keys it last held: a bot going
+  down a canyon's wall ran off a ledge at a sprint and fell 23 blocks to its death, and one that had backed to an
+  edge to place a block walked off the edge behind it. With a goal and no route to walk, it now lets go of the
+  keys and stands until it has one (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#445). Over 166 route trips on both editions with it there was no death,
+  where there had been about one in a hundred.
+- With fair play's turning speed, a bot no longer jumps the wrong way while its head is still coming round. A
+  sprinting jump throws a player the way they face, whatever keys they hold, so a jump asked for just after a
+  corner carried the bot off to one side: at the rim of a ravine, into it. A jump on a walk now waits, the bot
+  standing, the few ticks it takes to face the way it jumps. On a forest route with a ravine across it, two
+  Bedrock trips in twelve had fallen in that way; none in the next twelve.
+- A bot building a pillar up out of a shaft no longer ends its walk a block up with no path when the block it
+  placed under itself didn't take. The route was planned again at the top of the jump, over air, where
+  there is no move; it now waits a moment for the bot to land (the pathfinder pin has a fix of this fork's,
+  PrismarineJS/mineflayer-pathfinder#444).
+- On Bedrock, crafting reads ingredients such as bamboo, whose item numbers are below 0, instead of taking
+  them for empty cells: a bot asked for sticks twice over with bamboo and planks used the bamboo recipe and
+  ran out. Recipes that make such an item are found too. Bedrock Edition.
+- A bot that dies with an effect on it, such as haste or speed, no longer digs and walks as if it still had
+  it after it respawns. Java Edition.
+- A decision answered by OpenAI with no list of answers counts as a failed decision, as it should, instead of
+  an empty one that looked like it had worked. From Kizuno18's fork.
+- A bot shutting down after it lost its connection saves its conversation and exits, instead of stopping
+  on the goodbye it could no longer send in chat. From lianghua1's fork.
+- A bot that is kicked or loses its connection while playing saves its conversation before it exits, so a
+  restarted bot with memory loading on picks up where it left off. It used to exit without saving.
+- With `narrate_behavior` on, what the bot's modes say reaches chat at most once every 2 seconds, and the same
+  line at most once every 30 seconds, so a reflex that keeps failing ("I'm on fire!" every 300 ms) no longer
+  gets the bot kicked for spam. The behavior log still has every line. From hashtagakiaki's fork.
+- A dead bot's modes wait until it has respawned. It no longer says "I'm dying!" while dead and runs off as
+  soon as it is back, and the hit that killed it no longer counts as a danger in its next life. From
+  hashtagakiaki's fork.
+- An OpenAI-compatible endpoint (`url` set on an `openai` model) gets the stop sequence for every model but
+  OpenAI's o-series and GPT-5, which refuse one. A model with a "5", "o1" or "o3" anywhere in its name
+  (`qwen2.5`, `gemini-2.5-flash`) went without it and could run on past the end of its turn, and o4 models
+  were sent one. From Kizuno18's and marlucool's forks.
+- An Ollama thinking model that leaves its whole answer inside its reasoning no longer makes the bot reply
+  with nothing. The answer is asked for once more, and if it is still empty the reasoning stands in for it
+  (from the reply's `<think>` block, or from the reasoning newer Ollama versions send apart). From Kizuno18's
+  fork.
+- Why the bot was disconnected is logged in the server's own words, in their own case. A kick reason a newer
+  server sends as NBT printed as `[object Object]`, its pieces were lost, and a connection that failed
+  printed as `{}`. A login turned away with "Connection throttled" says to wait before reconnecting. From
+  Raven-July's and soupscode's forks.
+- An action that was stopped can no longer turn the bot's head or place a block after the next one has
+  started, as it already couldn't dig or click. From Raven-July's fork.
+- An NPC bot working toward its goals takes one step at a time. Two idle moments close together could start
+  two steps at once, which fought over the bot. From Kizuno18's fork.
+- self_defense and cowardice no longer take endermen and zombified piglins for enemies, so the bot doesn't
+  start a fight with a neutral mob, or a whole group of them. Copper golems, the allay, fish and tadpoles,
+  which the game data on some versions files with the hostile mobs, are left alone too. From Kizuno18's fork.
+- On Bedrock too, self_defense and cowardice leave zombified piglins alone: Bedrock calls them `zombie_pigman`.
+- On the plain-text path (`use_function_calling` off), a reply to a player is no longer thrown away when
+  another message comes in while it is being written. Replies to other bots and to the bot's own prompts
+  still give way to the newer message. From Kizuno18's fork.
+- An agent that hangs (its connection to the MindServer drops but its process lives on) is restarted. If it
+  hasn't reconnected within 60 seconds (`MINDCRAFT_AGENT_WATCHDOG_MS` changes this), the MindServer kills
+  its process and it restarts as after a crash. An agent being stopped is never restarted, whatever its
+  process's exit code. From Kizuno18's fork.
+- The threat reflexes (`threat_reflexes`) still answer an enderman or a zombified piglin that has turned on
+  someone: one in view with its arms raised counts among the hostile mobs around.
+- What the threat reflexes say in chat keeps the same pace as the modes' narration: at most one line every 2
+  seconds, and the same line at most once in 30, so a long fight that keeps deciding again can't get the bot
+  kicked for spam. The behavior log still has every line.
+- `smeltItem` says so when it has no free spot for the furnace it carries, the furnace can't be placed, or the
+  furnace it placed can't be found, and smelts nothing. It crashed on the missing spot, and after a failed
+  placement said it had no furnace at all.
+- A block named with the game's `minecraft:` namespace, such as `minecraft:oak_log`, is found like the bare
+  name, and so is an item. A block search where no name is one the game knows fails and names them. Both
+  used to find nothing, which read as no such block nearby. A search for several blocks still skips a name
+  the game doesn't know and finds the rest.
+- `craftRecipe` waits for crafted armor to go on before it reports, so the next action doesn't start while the
+  bot is still dressing. Armor that fails to go on is reported, and the craft still counts as done.
+- `craftRecipe` picks, among an item's recipes, the one it can make as many times as asked, or else the one
+  it can make the most times. With two bamboo and four planks, crafting sticks twice used the bamboo recipe,
+  which runs once, and made one stick instead of eight.
+- A bot that stands stuck while walking no longer shuts an open door, gate or trapdoor beside it, on either
+  edition. The helper that opens doors in its way clicked whichever it found first, open or not, and could shut
+  one on the bot.
+- A stop gets a sleeping bot out of bed at once. `goToBed` waited for morning whatever happened, which on a
+  server where not enough players sleep could be the whole night, and the next action started with the bot
+  still lying down.
+- A crafting table or a furnace the bot puts down to use goes beside it, not into the spot where it stands.
+  The search for a free spot took the bot's own cell, the nearest air with ground under it, so the bot had to
+  step out of the way first, and could fail there.
+- `placeBlock` says so and places nothing when the bot stands on the spot and finds no way to step back from
+  it. The failed walk escaped the skill as a bare "No path to the goal!" error.
+- `goToBed` passes over a bed someone is already in and goes to the nearest free one, on either edition. It
+  took the nearest bed of all, and the foot of a taken bed looks free, since the game marks only the head.
+- `goToPlayer`, `goToNearestBlock` and `goToNearestEntity` report a walk that didn't get there as a failure.
+  `goToPlayer` said "You have reached" whatever the walk did, and the other two counted any walk as a success.
+  `craftRecipe` and `smeltItem` stop when they can't get to their crafting table or furnace, instead of trying
+  to use it from where they stand.
+- `!followPlayer` says why it can't follow: the player isn't online, or is too far away to see after the bot
+  waits up to 15 seconds for them to come into view. It failed without a word, and the bot started it again
+  about every second while idle. A resumable action that fails is no longer resumed.
+- A player named in another case than the game's, such as "steve" for "Steve", is found. Names are unique on a
+  server whatever their case; the name as written still comes first.
+- A block put down against a chest, a crafting table, a furnace, a door, a bed or another block that does
+  something when clicked is placed, not used: the bot sneaks for that click, as a player would, and then
+  goes back to how it stood. The click opened the chest or the door and placed nothing. With a side of a
+  plain block in view too, the bot builds off that instead. Both editions' names are read. A torch is never
+  hung under a ceiling, where it can't go.
+- A bot in a narrow corridor walks up to a bend it hasn't looked round, and looks round it, instead of stopping
+  short of it with no path. A step beside the bot onto ground it can't see from where it stands, behind the
+  corner of a wall, is taken on trust until the ground comes into sight; ground it could see and hasn't looked at
+  it looks at when there is no other way, and it never steps onto such ground without looking first.
+- Filling a bucket, or using any tool on a block, walks to a spot the block can be reached and seen from, with
+  the bot's feet and head out of any liquid. The bot walked to within two blocks of the block instead, straight
+  into the pool it was filling from, or against a wall between them, and gave up or fell in.
+- A bot stopped while it backs off from a creeper, or while it turns to hit one, no longer crashes. The turn it
+  was in the middle of failed when the action stopped, and nothing was waiting on it, which ended the bot's
+  process.
+- A bot on top of a pillar it built no longer builds on up into the sky. Near the bot, a cell it has never seen
+  over open air it has seen below is taken for more air, not for ground to stand on: each look beside the
+  pillar's top found air, and the route moved to the unseen cells a level higher, so the bot built higher and
+  higher until its blocks ran out and it fell.
+
 ## [1.43.5-bedrock.1.45.5] - 2026-12-08
 
 A fix to a live test, released on its own. Nothing changes for a player. Built on the same Mindcraft-CE commit
@@ -2628,7 +2862,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...HEAD
+[1.44.0-bedrock.1.46.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...v1.44.0-bedrock.1.46.0
 [1.43.5-bedrock.1.45.5]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...v1.43.5-bedrock.1.45.5
 [1.43.4-bedrock.1.45.4]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.3-bedrock.1.45.3...v1.43.4-bedrock.1.45.4
 [1.43.3-bedrock.1.45.3]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.2-bedrock.1.45.2...v1.43.3-bedrock.1.45.3

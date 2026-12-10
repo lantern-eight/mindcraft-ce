@@ -35,7 +35,12 @@ test('a native agent records its death without starting a new action loop', asyn
     agent.startEvents();
     t.mock.restoreAll();
 
+    agent.bot.lastDamageTime = Date.now();
+    agent.bot.lastDamageTaken = 20;
     agent.bot.emit('death');
+    // The hit that killed the bot is no danger to it once it has respawned.
+    assert.equal(agent.bot.lastDamageTime, 0);
+    assert.equal(agent.bot.lastDamageTaken, 0);
     const [listener] = agent.bot.listeners('messagestr');
     await listener('Andy was killed', 'system', { translate: 'death.attack.generic' });
 
@@ -90,4 +95,59 @@ test('a legacy stop ends the command chain and suppresses an already pending tur
     assert.equal(requests, 2);
     assert.equal(stops, 1);
     assert.ok(!replies.includes('Starting the earlier task.'));
+});
+
+test('cleanKill saves history and exits even when chat throws on a closed connection', t => {
+    const agent = new Agent();
+    const events = [];
+    Object.assign(agent, {
+        name: 'Andy',
+        bot: { chat() { throw new Error('write after end'); } },
+        history: {
+            add: async (role, msg) => { events.push(['add', role, msg]); },
+            save: async () => { events.push('save'); }
+        }
+    });
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+
+    agent.cleanKill('Disconnected', 1);
+
+    assert.deepEqual(events, [['add', 'system', 'Disconnected'], 'save', ['exit', 1]]);
+});
+
+function disconnectingAgent(t, spawned) {
+    const agent = new Agent();
+    const events = [];
+    Object.assign(agent, {
+        name: 'Andy',
+        spawned,
+        bot: { chat() { throw new Error('write after end'); } },
+        history: {
+            add: async (role, msg) => { events.push(['add', role, msg]); },
+            save: async () => { events.push('save'); }
+        }
+    });
+    t.mock.method(console, 'error', () => {});
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+    return { agent, events };
+}
+
+test('a kick after spawning saves the history before the process exits', t => {
+    const { agent, events } = disconnectingAgent(t, true);
+
+    agent.onDisconnect('Kicked', 'You logged in from another location');
+    agent.onDisconnect('Disconnected', 'socketClosed');
+
+    assert.deepEqual(events.filter(e => e === 'save'), ['save']);
+    assert.ok(events.indexOf('save') < events.findIndex(e => e[0] === 'exit'));
+    assert.deepEqual(events.at(-1), ['exit', 1]);
+});
+
+test('a failed login exits without writing over the saved history', t => {
+    const { agent, events } = disconnectingAgent(t, false);
+
+    agent.onDisconnect('Kicked', 'You are not white-listed on this server!');
+
+    assert.deepEqual(events, [['exit', 1]]);
 });

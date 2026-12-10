@@ -281,8 +281,13 @@ declined.
 - `tests/live/fairplay_perception_bench.js` times perception and is run only when making a release (see
   "Changelog and Versions"). Its results are kept per seed and game version; a new game version starts a
   new line of them, with nothing to compare against until the next release.
-- The Bedrock live scripts, `tests/live/bedrock_*.js`, run on `bedrock`'s libraries. Each starts its own
-  throwaway Bedrock server in Docker, as the Java ones start theirs, so they need Docker
+- **A live scene is written once, for both editions.** A script asks `tests/live/stage.js` for its server, its
+  bot's settings and whatever the two consoles write differently, and runs on a Java server by default and on a
+  Bedrock one with `--edition=bedrock`. What an edition can't do goes behind a stage method, not into a second
+  script. Both suites in `tests/live/live_suites.js` list the same scripts; a script for one edition alone is only
+  for something the other edition doesn't have.
+- On Bedrock the live scripts run on `bedrock`'s libraries. Each starts its own throwaway Bedrock server in
+  Docker, as it starts a Java one from a jar, so they need Docker
   (`tests/helpers/bedrock_server.js`; `docs/bedrock.md`, "A Throwaway Server"). `BEDROCK_TEST_HOST` points them
   at a server that is already running instead (`tests/live/bedrock-server/` has one ready to start). Never
   point them at a world worth keeping. `node tests/live/fleet.js --suite=bedrock` runs them all. They make no model calls either.

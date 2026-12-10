@@ -1,49 +1,53 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live chest-sorting scenarios against a real server (no model calls, free to run).
-//   node tests/live/storage_scenarios.js [--port=55928]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/storage_scenarios.js [--edition=java|bedrock] [--port=55928]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The unit tests check the sort plan exactly, and the carrying out of it against a fake room. These
-// check what only a real server can: that real clicks in a real chest window do what the plan says,
-// that a double chest, a barrel and a full chest all work, and that the bot gets to each chest on foot
-// and opens it under the fair-play rules.
+// check what only a real server can: that real moves in a real chest window do what the plan says (clicks
+// on Java, item stack requests on Bedrock), that a double chest, a barrel and a full chest all work, and
+// that the bot gets to each chest on foot and opens it under the fair-play rules.
 //
-// The server console is the "director". It builds the room, fills the chests, and afterwards reads
-// each chest back itself, so nothing the bot believes is taken on trust. The bot is given the same
-// commands a model would call: it is told whose a chest is, and then asked to sort.
+// The server console is the "director". It builds the room, fills the chests, and afterwards the stage
+// reads each chest back for it (stage.js, `contents`), so nothing the bot believes is taken on trust. The
+// bot is given the same commands a model would call: it is told whose a chest is, and then asked to sort.
 //
-// The last steps are a room that several players share: two owners, a shared chest, one nobody has
+// The later steps are a room that several players share: two owners, a shared chest, one nobody has
 // claimed, one behind a wall, and one the bot places itself. They check that a sort touches only the
-// chests it was approved for, and leaves every other one slot for slot as it was. The last of them
-// looks in, takes from and puts into one chest named by where it is.
+// chests it was approved for, and leaves every other one slot for slot as it was. The last of them look
+// in, take from and put into one container named by where it is: a chest, then a barrel.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import Vec3 from 'vec3';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { watchCommands } from '../helpers/command_watch.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55928);
 const NAME = 'Sorter';
 const results = [];
+// Each step builds on the ones before it, so the first that fails ends the run.
 const step = async (name, fn) => {
     const started = Date.now();
-    const details = await fn();
-    const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
-    results.push(result);
-    console.log(JSON.stringify(result));
+    try {
+        const details = await fn();
+        const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+        results.push(result);
+        console.log(JSON.stringify(result));
+    } catch (error) {
+        console.log(JSON.stringify({ name, status: 'failed', durationMs: Date.now() - started, error: error.message }));
+        throw error;
+    }
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(), world_memory: true, chest_sorting: true, store_and_fetch: false });
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, chest_sorting: true, store_and_fetch: false });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
@@ -59,9 +63,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const commandsSent = watchCommands(bot);
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
@@ -118,59 +121,28 @@ try {
         for (const [x, y, z] of spots) { await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5), true); await settled(); }
     };
 
-    // ---- The director's side: filling chests and reading them back through the console ----
+    // ---- The director's side: filling chests and reading them back ----
 
-    /** Puts stacks in a container block. `stacks` maps a slot to 'item x12', or to an item with data such as 'iron_pickaxe[damage=25]'. */
+    /** Puts stacks in a container block. `stacks` maps a slot to 'item x12', or to a tool with its wear, 'iron_pickaxe worn 25'. */
     const fill = async ([x, y, z], stacks) => {
         for (const [slot, text] of Object.entries(stacks)) {
-            const [item, count = '1'] = text.split(' x');
-            await cmd(`item replace block ${x} ${y} ${z} container.${slot} with ${item} ${count}`);
+            const [, item, count = '1', damage = '0'] = text.match(/^(\S+?)(?: x(\d+))?(?: worn (\d+))?$/);
+            await stage.putInSlot(x, y, z, slot, item, Number(count), { damage: Number(damage) });
         }
+        await delay(300);
     };
-    /** Splits the server's printed list of items into one piece of text per item. */
-    const entries = text => {
-        const out = [];
-        let depth = 0, start = -1;
-        for (let i = 0; i < text.length; i++) {
-            if (text[i] === '{' && depth++ === 0) start = i;
-            else if (text[i] === '}' && --depth === 0) out.push(text.slice(start, i + 1));
-        }
-        return out;
-    };
-    /** The `components: {...}` part of one printed item, up to its own closing brace. Where it stands among
-     *  the item's other fields depends on the game version (26.1 prints it first), so it is cut out by
-     *  counting braces rather than by a pattern that runs to the item's last brace. */
-    const componentsOf = entry => {
-        const at = entry.indexOf('components: {');
-        if (at < 0) return null;
-        const start = entry.indexOf('{', at);
-        for (let i = start, depth = 0; i < entry.length; i++) {
-            if (entry[i] === '{') depth++;
-            else if (entry[i] === '}' && --depth === 0) return entry.slice(start, i + 1);
-        }
-        return null;
-    };
-    /** What is really in a container block, slot by slot, as the server tells its console. */
-    const read = async ([x, y, z], size = 27) => {
-        const mark = server.log.length;
-        await cmd(`data get block ${x} ${y} ${z} Items`);
-        const answer = /has the following block data: (.*)/;
-        await waitFor(() => answer.test(server.log.slice(mark)), 5000, () => `no answer about the block at ${x}, ${y}, ${z}: ${server.log.slice(mark)}`);
-        const slots = new Array(size).fill(null);
-        for (const entry of entries(server.log.slice(mark).match(answer)[1])) {
-            const name = entry.match(/id: "minecraft:([a-z0-9_]+)"/)[1];
-            const extra = componentsOf(entry);
-            // An item with data of its own (a worn tool) is its own kind, as it is for the bot.
-            slots[Number(entry.match(/Slot: (\d+)b/)[1])] = { name, count: Number(entry.match(/count: (\d+)/)?.[1] ?? 1), key: extra ? `${name}#${extra}` : name };
-        }
-        return slots;
-    };
-    /** Reads a set of containers. A double chest is given as its two blocks: the half marked "right" holds the first 27 slots. */
+    /** What is really in a container block, slot by slot, as the server says (stage.js). */
+    const read = ([x, y, z]) => stage.contents(bot, x, y, z);
+    /**
+     * Reads a set of containers. A double chest is given as its two blocks, the half that holds the first 27
+     * slots first: a Java console reads each half as a block of its own, and a chest opened by hand, as on
+     * Bedrock, shows all 54 from either.
+     */
     const readAll = async chests => {
         const out = [];
         for (const [id, blocks] of Object.entries(chests)) {
-            const slots = [];
-            for (const block of blocks) slots.push(...await read(block));
+            const slots = await read(blocks[0]);
+            for (const block of blocks.slice(1)) if (slots.length < 27 * blocks.length) slots.push(...await read(block));
             out.push({ id, slots });
         }
         return out;
@@ -188,27 +160,35 @@ try {
         stackSize: name => bot.registry.itemsByName[name]?.stackSize ?? 64,
         groupOf: grouper({ isFood: name => Boolean(bot.registry.foodsByName?.[name]) }), groupOrder: GROUPS,
     });
+    // Which of two unlike things of one name comes first (a worn pickaxe, a new one) goes by the bot's own
+    // name for each, which the director's reading doesn't share. So things that never stack count as alike
+    // here: either order of them is in order.
+    const alike = chests => chests.map(chest => ({ ...chest, slots: chest.slots.map(s => (s && options().stackSize(s.name) === 1 ? { ...s, key: s.name } : s)) }));
     /** Sorted means a second sort would move nothing. */
-    const inOrder = chests => planSort(chests, options()).moves.length === 0;
+    const inOrder = chests => planSort(alike(chests), options()).moves.length === 0;
     /** For a failed check: what is in each chest, and what a second sort would still want to do. */
-    const layout = chests => JSON.stringify({ chests: chests.map(c => ({ id: c.id, slots: show(c.slots) })), stillToDo: planSort(chests, options()).moves.slice(0, 6) });
+    const layout = chests => JSON.stringify({ chests: chests.map(c => ({ id: c.id, slots: show(c.slots) })), stillToDo: planSort(alike(chests), options()).moves.slice(0, 6) });
 
-    // A stone platform in the air. Three rooms' worth of chests stand far enough apart that sorting
-    // one never reaches the next. The bot carries a few things of its own, which must stay its own.
+    // A stone platform in the air, built from the ground under its middle. Three rooms' worth of chests stand
+    // far enough apart that sorting one never reaches the next. The bot carries a few things of its own, which
+    // must stay its own.
+    await cmd(`tp ${NAME} 0.5 ${GROUND_Y} 0.5`);
+    await delay(1500);
     await cmd('fill -20 69 -20 20 69 20 stone');
     await cmd('fill -20 70 -20 20 80 20 air');
+    await cmd(`clear ${NAME}`);
     await cmd(`give ${NAME} cobblestone 10`);
-    await cmd(`give ${NAME} iron_sword`);
+    await cmd(`give ${NAME} iron_sword 1`);
     const ONE = { 'the chest': [[-12, 70, -14]] };
     const TWENTY = { 'the chest': [[12, 70, -14]] };
     const FOUR = { chest: [[3, 70, 9]], double: [[3, 70, 11], [3, 70, 12]], barrel: [[3, 70, 14]], trapped: [[3, 70, 16]] };
-    await cmd('setblock -12 70 -14 chest[facing=west]');
-    await cmd('setblock 12 70 -14 chest[facing=west]');
-    await cmd('setblock 3 70 9 chest[facing=west,type=single]');
-    await cmd('setblock 3 70 11 chest[facing=west,type=right]');
-    await cmd('setblock 3 70 12 chest[facing=west,type=left]');
-    await cmd('setblock 3 70 14 barrel[facing=west]');
-    await cmd('setblock 3 70 16 trapped_chest[facing=west,type=single]');
+    await cmd(`setblock -12 70 -14 ${stage.block('chest', { facing: 'west' })}`);
+    await cmd(`setblock 12 70 -14 ${stage.block('chest', { facing: 'west' })}`);
+    await cmd(`setblock 3 70 9 ${stage.block('chest', { facing: 'west', type: 'single' })}`);
+    await cmd(`setblock 3 70 11 ${stage.block('chest', { facing: 'west', type: 'right' })}`);
+    await cmd(`setblock 3 70 12 ${stage.block('chest', { facing: 'west', type: 'left' })}`);
+    await cmd(`setblock 3 70 14 ${stage.block('barrel', { facing: 'west' })}`);
+    await cmd(`setblock 3 70 16 ${stage.block('trapped_chest', { facing: 'west', type: 'single' })}`);
     // And one chest the bot cannot know about: sealed in stone, well inside the distance it is told to sort.
     await cmd('fill -16 70 -11 -14 72 -9 stone');
     await cmd('setblock -15 71 -10 chest');
@@ -240,16 +220,19 @@ try {
         return { text: result.text.split('\n')[0] };
     });
 
-    await step('the sealed chest inside the same distance was never found, so never touched', async () => {
-        assert.deepEqual(show(await read([-15, 71, -10])), ['dirt x5', 'dirt x6']);
-    });
-
     await step('sorting it again moves nothing, and world memory knows what the chest holds now', async () => {
         const result = await sortChests('Alice', 6);
         assert.equal(result.status, 'ok', result.text);
         assert.match(result.text, /^The chest here \(Alice's\) is already in order\. Nothing was moved\./);
         const recall = getCommand('!recall').perform(agent, 'cobblestone');
         assert.match(recall, /IN CONTAINERS YOU LOOKED INTO\n- chest at -12, 70, -14: cobblestone 75 /, recall);
+    });
+
+    await step('the sealed chest inside the same distance was never found, so never touched', async () => {
+        assert.equal(handle.memory.things.get(-15, 71, -10) ?? null, null, 'world memory knows of no chest there');
+        // The lid comes off its stone box, for the director to look in.
+        await cmd('fill -16 72 -11 -14 72 -9 air');
+        assert.deepEqual(show(await read([-15, 71, -10])), ['dirt x5', 'dirt x6']);
     });
 
     await step('S2: one chest with no free slot and twenty kinds: merged, grouped by category, then by name', async () => {
@@ -289,11 +272,12 @@ try {
         await fill(FOUR.double[0], { 1: 'oak_planks x40', 4: 'iron_ingot x50', 8: 'stone x33', 17: 'diamond_sword', 22: 'bread x10' });
         await fill(FOUR.double[1], { 0: 'ender_pearl x12', 6: 'egg x9', 19: 'coal x30', 25: 'oak_log x7' });
         await fill(FOUR.barrel[0], { 3: 'cobblestone x20', 7: 'oak_log x50', 11: 'gold_ingot x9', 15: 'dirt x60', 21: 'bow', 24: 'egg x10' });
-        await fill(FOUR.trapped[0], { 0: 'stone x40', 5: 'oak_planks x30', 10: 'coal x44', 14: 'iron_pickaxe[damage=25]', 18: 'bread x3', 23: 'gold_ingot x8' });
+        await fill(FOUR.trapped[0], { 0: 'stone x40', 5: 'oak_planks x30', 10: 'coal x44', 14: 'iron_pickaxe worn 25', 18: 'bread x3', 23: 'gold_ingot x8' });
         await cmd(`tp ${NAME} 0.5 70 12.5 -90 0`);
         await delay(1500);
         await settled();
         const before = await readAll(FOUR);
+        assert.equal(before.find(c => c.id === 'double').slots.length, 54, 'the double chest is one chest of 54 slots');
         const own = pockets();
         const started = Date.now();
         // "These are for everyone": all four in view are marked at once, then sorted together.
@@ -334,7 +318,7 @@ try {
     // A second platform, too far from the first for a sort here to reach any chest there. Seven chests
     // stand in a row in front of where the bot will stand. An eighth is behind a wall at its back: the
     // bot is shown it first, so it knows of it, but cannot see it from the room.
-    await cmd('forceload add 30 -10 50 10');
+    await stage.keepLoaded(30, -10, 50, 10);
     await cmd('fill 30 69 -10 50 69 10 stone');
     await cmd('fill 30 70 -10 50 80 10 air');
     const ROOM = {
@@ -342,7 +326,7 @@ try {
         shared: [[41, 70, 6]], unclaimed: [[41, 70, -6]], aliceHidden: [[35, 70, 0]],
     };
     const only = (...ids) => Object.fromEntries(ids.map(id => [id, ROOM[id]]));
-    for (const [[x, y, z]] of Object.values(ROOM)) await cmd(`setblock ${x} ${y} ${z} chest[facing=west,type=single]`);
+    for (const [[x, y, z]] of Object.values(ROOM)) await cmd(`setblock ${x} ${y} ${z} ${stage.block('chest', { facing: 'west', type: 'single' })}`);
     await cmd('fill 36 70 -3 36 73 3 stone');
     const OWN = [38, 70, 3];        // where the bot will put a chest of its own
 
@@ -486,8 +470,52 @@ try {
         assert.match(missing.text, /don't know of a chest or barrel at 41, 70, 3/);
     });
 
+    // A barrel, because a barrel's slots go by another name than a chest's on Bedrock, and taking and putting
+    // go through other calls than the moves of a sort. It stands at the end of the row, beyond where the shared
+    // chest was.
+    const BARREL = [41, 70, 8];
+    await step('a barrel named by where it is: the bot takes from it, puts that back onto the stack it came from, and takes some again', async () => {
+        const [x, y, z] = BARREL;
+        await cmd(`setblock ${x} ${y} ${z} ${stage.block('barrel', { facing: 'west' })}`);
+        await fill(BARREL, { 0: 'dirt x10', 2: 'dirt x12', 5: 'sand x30' });
+        await cmd(`tp ${NAME} 38.5 70 8.5 -90 0`);
+        await delay(1500);
+        await settled();
+        assert.match(say('!markChest', x, y, z, 'Bob', 'same'), /is now Bob's/);
+        const took = await sorting('!takeFromChestAt', [x, y, z, 'sand', 10]);
+        assert.equal(took.status, 'ok', took.text);
+        assert.match(took.text, /^Took 10 sand from the barrel at 41, 70, 8, which is Bob's\./, took.text);
+        assert.deepEqual(show(await read(BARREL)).sort(), ['dirt x10', 'dirt x12', 'sand x20']);
+        assert.ok(pockets().includes('sand x10'), `the bot has the sand: ${pockets()}`);
+        const put = await sorting('!putInChestAt', [x, y, z, 'sand', 99]);
+        assert.equal(put.status, 'ok', put.text);
+        assert.match(put.text, /^Put 10 sand in the barrel at 41, 70, 8, which is Bob's\. That was all you had\./, put.text);
+        assert.deepEqual(show(await read(BARREL)).sort(), ['dirt x10', 'dirt x12', 'sand x30'], 'the sand is one stack again');
+        assert.ok(!pockets().some(item => item.startsWith('sand')), `the bot has no sand left: ${pockets()}`);
+        const back = await sorting('!takeFromChestAt', [x, y, z, 'sand', 4]);
+        assert.equal(back.status, 'ok', back.text);
+        assert.deepEqual(show(await read(BARREL)).sort(), ['dirt x10', 'dirt x12', 'sand x26']);
+        assert.ok(pockets().includes('sand x4'), `the bot has the sand: ${pockets()}`);
+        return { took: took.text.split('\n')[0], put: put.text.split('\n')[0], back: back.text.split('\n')[0] };
+    });
+
+    // The barrel holds its dirt in two stacks (10 and 12). Taking 15 has to draw on both, and putting them
+    // back has to top up the stack that is left before it takes an empty slot.
+    await step('an amount spread over two stacks is taken from both, and put back onto the stack with room', async () => {
+        const [x, y, z] = BARREL;
+        const took = await sorting('!takeFromChestAt', [x, y, z, 'dirt', 15]);
+        assert.equal(took.status, 'ok', took.text);
+        assert.deepEqual(show(await read(BARREL)).sort(), ['dirt x7', 'sand x26']);
+        assert.ok(pockets().includes('dirt x15'), `the bot has the dirt: ${pockets()}`);
+        const put = await sorting('!putInChestAt', [x, y, z, 'dirt', 15]);
+        assert.equal(put.status, 'ok', put.text);
+        assert.deepEqual(show(await read(BARREL)).sort(), ['dirt x22', 'sand x26']);
+        assert.ok(!pockets().some(item => item.startsWith('dirt')), `the bot has no dirt left: ${pockets()}`);
+        return { took: took.text.split('\n')[0], put: put.text.split('\n')[0] };
+    });
+
     await step('after all of that, the bot sent no command', () => {
-        assert.deepEqual(commandsSent, []);
+        stage.sentNoCommand(bot);
     });
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
@@ -496,8 +524,8 @@ try {
     console.log(JSON.stringify({ status: 'failed', error: error.message, passedSteps: results.length }));
     process.exitCode = 1;
 } finally {
-    bot?.quit();
-    await server.stop();
+    try { bot?.quit(); } catch { /* already gone */ }
+    await stage.stop();
     // A sort that was given up on may still have a timer of its own running; do not wait on it.
     process.exit(process.exitCode ?? 0);
 }

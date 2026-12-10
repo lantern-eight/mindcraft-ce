@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for walking past the blocks of the natural world that hurt, slow or trap a player (no model
 // calls, free to run).
-//   node tests/live/hazard_scenarios.js [--port=55927] [--only=<regex>]
-// Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
+//   node tests/live/hazard_scenarios.js [--edition=java|bedrock] [--port=55927] [--only=<regex>]
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // Each scene is a walk of 16 blocks across a stone arena with one hazard on the straight line between start
 // and goal, as a player meets them on a trip: sweet berry bushes in a taiga, cactus in a desert, magma on a
@@ -12,15 +13,12 @@
 // as in the head-to-head, and each scene checks that it got there, how long it took, that it lost no health,
 // and that it never fell.
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55927);
@@ -43,10 +41,10 @@ const step = async (name, fn) => {
     }
 };
 
-const server = await vanillaFixture(port);
+const stage = await openStage({ port });
 let bot;
 try {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline', ...fairPlaySettings(), world_memory: true });
+    setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
@@ -56,8 +54,9 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
-    await once(bot, 'spawn');
-    const cmd = server.command;
+    await stage.join(bot);
+    const cmd = stage.cmd;
+    const block = stage.block;
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {
@@ -75,9 +74,7 @@ try {
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'hazard-memory-')) });
     assert.ok(handle, 'fair play installed');
-    await cmd('gamerule doDaylightCycle false');
-    await cmd('gamerule fireDamage true');
-    await cmd('time set noon');
+    await stage.freezeDay();
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
 
     // Health lost, from the server's word on it: peaceful heals it back, so each drop is counted as it comes.
@@ -87,12 +84,15 @@ try {
     // The arena: stone with a grass top at y 69, open air above, 25 by 25. Start at x -8, goal at x 8, on z 0;
     // the hazard sits on the line between, from x -3 to 3 and z -2 to 2, with open ground round it.
     const START = [-8, 70, 0], GOAL = [8, 70, 0];
+    // Down on the flat world's ground under the arena first, so the server has the arena's chunks to build in.
+    await cmd(`tp ${NAME} ${START[0] + 0.5} ${GROUND_Y} ${START[2] + 0.5} -90 0`);
+    await delay(2500);
     async function arena() {
         await cmd('fill -14 56 -14 14 68 14 stone');
         await cmd('fill -14 69 -14 14 69 14 grass_block');
         await cmd('fill -14 70 -14 14 90 14 air');
         await cmd(`clear ${NAME}`);
-        await cmd(`effect give ${NAME} instant_health 1 5`);
+        await stage.giveEffect(NAME, 'instant_health', 1, 5);
         await cmd(`tp ${NAME} ${START[0] + 0.5} ${START[1]} ${START[2] + 0.5} -90 0`);
     }
 
@@ -135,7 +135,7 @@ try {
     };
 
     await step('sweet berry bushes on the way: the bot goes round them and is not pricked', async () =>
-        unhurt(await walkAcross(['fill -3 70 -2 3 70 2 sweet_berry_bush[age=3]']), 'the bushes'));
+        unhurt(await walkAcross([`fill -3 70 -2 3 70 2 ${block('sweet_berry_bush', { age: 3 })}`]), 'the bushes'));
 
     await step('cactus on the way: the bot goes round and is not pricked', async () => {
         // Cactus grows on sand and breaks with a block beside it, so it stands in single columns, a cell apart.
@@ -145,20 +145,20 @@ try {
     });
 
     await step('a magma floor on the way: the bot goes round it and is not burnt', async () =>
-        unhurt(await walkAcross(['fill -3 69 -2 3 69 2 magma_block']), 'the magma'));
+        unhurt(await walkAcross([`fill -3 69 -2 3 69 2 ${block('magma_block')}`]), 'the magma'));
 
     await step('a lava pool on the way: the bot goes round it and is not burnt', async () =>
         unhurt(await walkAcross(['fill -3 68 -2 3 69 2 lava']), 'the lava'));
 
     await step('lit campfires on the way: the bot goes round them and is not burnt', async () =>
-        unhurt(await walkAcross(['fill -3 70 -2 3 70 2 campfire[lit=true]']), 'the campfires'));
+        unhurt(await walkAcross([`fill -3 70 -2 3 70 2 ${block('campfire', { lit: true })}`]), 'the campfires'));
 
     await step('cobwebs on the way, with a way round: the bot goes round them and is not held up', async () =>
-        unhurt(await walkAcross(['fill -1 70 -2 1 71 2 cobweb'], { limitSeconds: 20 }), 'the cobwebs'));
+        unhurt(await walkAcross([`fill -1 70 -2 1 71 2 ${block('cobweb')}`], { limitSeconds: 20 }), 'the cobwebs'));
 
     await step('a corridor full of cobweb, no way round, a sword at hand: the bot cuts its way through', async () =>
-        unhurt(await walkAcross(['fill -12 70 -1 12 72 -1 stone', 'fill -12 70 1 12 72 1 stone', 'fill -12 72 0 12 72 0 stone', 'fill -1 70 0 1 71 0 cobweb'],
-            { give: ['iron_sword'], limitSeconds: 60 }), 'the cobwebs'));
+        unhurt(await walkAcross(['fill -12 70 -1 12 72 -1 stone', 'fill -12 70 1 12 72 1 stone', 'fill -12 72 0 12 72 0 stone', `fill -1 70 0 1 71 0 ${block('cobweb')}`],
+            { give: ['iron_sword 1'], limitSeconds: 60 }), 'the cobwebs'));
 
     await step('a band of soul sand across the way, no way round: the bot wades through it', async () =>
         unhurt(await walkAcross(['fill -14 70 -3 14 72 -3 stone', 'fill -14 70 3 14 72 3 stone', 'fill -3 69 -2 3 69 2 soul_sand'], { limitSeconds: 30 }), 'the soul sand'));
@@ -175,5 +175,6 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
-    await server.stop();
+    await stage.stop();
+    process.exit(process.exitCode ?? 0);
 }

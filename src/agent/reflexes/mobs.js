@@ -17,6 +17,12 @@ import { offHandOf, shieldTuning } from './shield.js';
 
 const LOOK_WITHIN = 24;
 
+// Neutral mobs, which isHostile leaves out: they let a player be until provoked, and then attack. One in
+// view that has turned on someone, arms raised as a player sees it, counts with the hostile mobs.
+const PROVOKABLE = new Set(['enderman', 'zombified_piglin']);
+const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity.lastSeenAt === undefined
+    && edition.isAggressive(bot.registry, entity);
+
 /**
  * The hostile mobs within 24 blocks, nearest first, as plain objects for the decisions.
  * @param {object} bot
@@ -32,7 +38,7 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
     const here = bot.entity.position;
     const eye = { x: here.x, y: here.y + (bot.entity.eyeHeight ?? 1.62), z: here.z };
     return world.getNearbyEntities(bot, LOOK_WITHIN)
-        .filter(entity => mc.isHostile(entity) && entity.name !== 'creeper' && !dying.has(entity.id))
+        .filter(entity => (mc.isHostile(entity) || provoked(bot, edition, entity)) && entity.name !== 'creeper' && !dying.has(entity.id))
         .map(entity => {
             const seenNow = entity.lastSeenAt === undefined;
             return {
@@ -62,10 +68,21 @@ export function ordersFor(orders, self) {
     return mob => orders.orderFor(mob.name, self);
 }
 
-/** Notes a line in the behavior log, and says it in chat when the bot narrates what it does. */
+// What the reflexes say goes to chat at most once every 2 seconds, and the same line at most once every 30
+// seconds, the pace the modes' narration keeps: a fight decides again and again, and a server kicks a client
+// that talks faster than about one message a second. The behavior log keeps every line.
+const SAY_INTERVAL_MS = 2000;
+const SAY_REPEAT_MS = 30000;
+const lastSaid = new WeakMap(); // agent -> { at, message }: the line last said in chat
+
+/** Notes a line in the behavior log, and says it in chat when the bot narrates what it does, at a pace chat takes. */
 export function say(agent, message) {
     agent.bot.modes.behavior_log += message + '\n';
     if (agent.shut_up || !settings.narrate_behavior) return;
+    const now = Date.now();
+    const last = lastSaid.get(agent);
+    if (last && (now - last.at < SAY_INTERVAL_MS || (last.message === message && now - last.at < SAY_REPEAT_MS))) return;
+    lastSaid.set(agent, { at: now, message });
     agent.openChat(message);
 }
 

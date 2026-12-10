@@ -3,7 +3,7 @@
 // and kept off fields it may not tend.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseGround, WET_REACH } from '../src/agent/farming/ground.js';
+import { chooseGround, planBySeenWater, WATER_LOOKS, WET_REACH } from '../src/agent/farming/ground.js';
 
 /** A little world as a map of names, with everything else unknown unless `fill` says otherwise. */
 function world({ fill = null } = {}) {
@@ -108,4 +108,58 @@ test('a field the bot may not tend is kept clear of, so the new one does not joi
     const plan = chooseGround(w.read, { from: FROM, size: 20, avoid: theirs });
     assert.ok(plan.cells.length > 0);
     assert.ok(plan.cells.every(c => c.x <= 1), `never next to their field: ${plan.cells.map(key).join(' ')}`);
+});
+
+// A meadow the bot knows partly from memory: `seen` holds the water cells in view, `gone` the remembered
+// ones that are grass by now. A look at a cell brings it into view, and shows what is there.
+function rememberedMeadow({ waters, gone = [], hidden = [] }) {
+    const w = meadow();
+    for (const [x, z] of waters) w.set('water', x, 0, z);
+    const seen = new Set(), looks = [];
+    const k = c => `${c.x},${c.z}`;
+    return {
+        looks,
+        plan: () => chooseGround(w.read, { from: FROM, size: 6 }),
+        remembered: c => !seen.has(k(c)),
+        look: async c => {
+            looks.push(k(c));
+            if (hidden.some(([x, z]) => x === c.x && z === c.z)) return;
+            seen.add(k(c));
+            if (gone.some(([x, z]) => x === c.x && z === c.z)) w.set('grass_block', c.x, 0, c.z);
+        },
+    };
+}
+
+test('water the plan has only from memory is looked at first, and the plan made again when it is gone', async () => {
+    // Remembered water close behind the bot, gone since; real water farther off, ahead.
+    const m = rememberedMeadow({ waters: [[-4, 1], [8, 0]], gone: [[-4, 1]] });
+    const first = m.plan();
+    assert.deepEqual(first.water, [{ x: -4, y: 0, z: 1 }], 'from memory, the plot is by the nearer water');
+    const plan = await planBySeenWater(first, m);
+    assert.deepEqual(m.looks, ['-4,1', '8,0'], 'it looked at the water it remembered, then at the water the new plan is by');
+    assert.deepEqual(plan.water, [{ x: 8, y: 0, z: 0 }]);
+    assert.equal(plan.cells.length, 6);
+    for (const c of plan.cells) assert.ok(Math.abs(c.x - 8) <= WET_REACH && Math.abs(c.z) <= WET_REACH, `${key(c)} is kept wet by the water that is there`);
+});
+
+test('with the only water it remembered gone, there is nowhere to till, and it says so', async () => {
+    const m = rememberedMeadow({ waters: [[-4, 1]], gone: [[-4, 1]] });
+    const plan = await planBySeenWater(m.plan(), m);
+    assert.deepEqual(plan.cells, []);
+    assert.equal(plan.why, 'no_water');
+});
+
+test('water in view needs no look, and water that stays out of sight is taken as remembered after a few', async () => {
+    const inView = rememberedMeadow({ waters: [[6, 0]] });
+    const seenPlan = await planBySeenWater(inView.plan(), { ...inView, remembered: () => false });
+    assert.deepEqual(inView.looks, []);
+    assert.equal(seenPlan.cells.length, 6);
+
+    // A pond of four cells behind a rise: no look shows it.
+    const pond = [[5, 0], [6, 0], [5, 1], [6, 1]];
+    const behind = rememberedMeadow({ waters: pond, hidden: pond });
+    const plan = await planBySeenWater(behind.plan(), behind);
+    assert.equal(behind.looks.length, WATER_LOOKS, 'a look at each of a few cells, never the same one twice');
+    assert.equal(new Set(behind.looks).size, WATER_LOOKS);
+    assert.equal(plan.cells.length, 6, 'and the plan by the remembered water stands');
 });

@@ -119,6 +119,24 @@ test('sounds are heard by name and place, from all three Java sound packets, unt
     assert.deepEqual(['sound_effect', 'named_sound_effect', 'entity_sound_effect', 'explosion'].map(p => bot._client.listenerCount(p)), [0, 0, 0, 0]);
 });
 
+test('a mob with a voice of its own is heard as the mob it is', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const bot = new EventEmitter();
+    bot._client = new EventEmitter();
+    bot.registry = registry;
+    const heard = [];
+    javaEdition.onSound(bot, name => heard.push(name));
+    const named = soundName => bot._client.emit('named_sound_effect', { soundName, x: 0, y: 0, z: 0 });
+    // The game data's own sound for a moody cow, by its number, as a server sends it.
+    const moody = registry.soundsByName['entity.cow_moody.ambient'];
+    assert.ok(moody, 'this game version gives a cow a voice of its own');
+    bot._client.emit('sound_effect', { sound: { soundId: moody.id - registry.soundsArray[0].id }, x: 0, y: 0, z: 0 });
+    for (const soundName of ['minecraft:entity.wolf_angry.growl', 'entity.baby_pig.hurt', 'entity.copper_golem_oxidized.step',
+        'entity.puffer_fish.sting', 'entity.zombie_villager.ambient', 'entity.generic.explode', 'block.wooden_door.open']) named(soundName);
+    assert.deepEqual(heard, ['entity.cow.ambient', 'minecraft:entity.wolf.growl', 'entity.pig.hurt', 'entity.copper_golem.step',
+        'entity.pufferfish.sting', 'entity.zombie_villager.ambient', 'entity.generic.explode', 'block.wooden_door.open']);
+});
+
 test("an explosion is heard where it went off, from the sound inside the explosion packet (Java 1.21.2 and later)", () => {
     const registry = minecraftData(GAME_VERSION);
     const bot = new EventEmitter();
@@ -351,9 +369,14 @@ test('Java keeps a villager\'s job and level together in one metadata entry, and
     mason26[19] = { villagerType: 0, villagerProfession: 10, level: 1 };
     mason26[20] = true;
     assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: mason26 }), { baby: false, profession: 'mason', level: 1 });
-    // Versions before 1.14 sent only the job's number.
-    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: { 18: 10 } }), { baby: false, profession: 'mason', level: null });
-    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: {} }), { baby: false, profession: null, level: null }, 'not said yet');
+    // A server sends only the entries that differ from what a new mob starts with, and a villager starts with
+    // no job, as a novice: one with nothing sent is that.
+    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: {} }), { baby: false, profession: 'unemployed', level: 1 });
+    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: { 16: true } }), { baby: true, profession: 'unemployed', level: 1 });
+    // From 26.1 entry 18 counts down while a villager shakes its head. That is no job.
+    const shakingHead = [];
+    shakingHead[18] = 10;
+    assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: shakingHead }), { baby: false, profession: 'unemployed', level: 1 });
     assert.deepEqual(javaEdition.villagerOf({ name: 'villager', metadata: { 18: { villagerProfession: 99, level: 1 } } }), { baby: false, profession: null, level: 1 }, 'a job this list lacks');
     assert.equal(javaEdition.villagerOf({ name: 'wandering_trader', metadata: {} }), null, 'trades, but is not a villager');
     assert.equal(javaEdition.villagerOf({ name: 'cow', metadata: { 16: true } }), null);

@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { firstStep, safeCell, guardStep, retreatFrom, backAwayFacing, wayOut } from '../src/agent/reflexes/moves.js';
+import { firstStep, safeCell, guardStep, retreatFrom, backAwayFacing, wayOut, hitAndStepBack } from '../src/agent/reflexes/moves.js';
 import { createShield } from '../src/agent/reflexes/shield.js';
 import { createItemUse } from '../src/agent/reflexes/item_use.js';
 import '../src/agent/bedrock/edition.js';
@@ -283,4 +283,57 @@ test('walled in on every side away from the threat, the retreat tells its guard 
     assert.equal(cornered, true, 'the guard was told');
     assert.equal(outcome.blocks, 1, 'the shield went up');
     assert.ok(!did.some(d => /^look 3,/.test(d) || /^look 4,/.test(d)), `it never looked away to the east: ${did}`);
+});
+
+// A turn the bot is in the middle of when its action is stopped fails, as bot.look and bot.lookAt do then
+// (action_context.js). Turns a move starts and doesn't wait for must not leave that failure with nobody to take it:
+// a rejection no one handles ends the whole process.
+/** Runs `fn`, and returns the rejections nobody handled while it ran and for a moment after. */
+async function unhandledDuring(fn) {
+    const unhandled = [];
+    const note = reason => unhandled.push(reason?.message ?? String(reason));
+    process.on('unhandledRejection', note);
+    try {
+        try { await fn(); } catch { /* the move's own failure is the caller's to handle */ }
+        await new Promise(resolve => setTimeout(resolve, 50));
+    } finally {
+        process.off('unhandledRejection', note);
+    }
+    return unhandled;
+}
+const stoppedTurn = () => new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('Action cancelled'), { code: 'interrupted' })), 5));
+
+test('a retreat stopped while the bot turns to run leaves no failure unhandled', async () => {
+    const bot = {
+        entity: { position: new Vec3(0.5, 64, 0.5), yaw: 0, pitch: 0 },
+        inventory: { slots: [], items: () => [] },
+        blockAt: world(),
+        lookAt: stoppedTurn,
+        lookPacer: { walkToward: () => {} },
+        setControlState: () => {},
+        clearControlStates: () => {},
+        pathfinder: { setGoal: () => {}, setMovements: () => {} },
+    };
+    let steps = 0;
+    const unhandled = await unhandledDuring(() => retreatFrom(bot, { from: () => [creeperWest], to: 16, maxMs: 500, done: () => ++steps > 3 }));
+    assert.deepEqual(unhandled, []);
+});
+
+test('hitting a creeper and stepping back, stopped while the bot turns to it, leaves no failure unhandled', async () => {
+    const bot = {
+        entity: { position: new Vec3(0.5, 64, 0.5), yaw: 0, pitch: 0 },
+        inventory: { slots: [], items: () => [] },
+        blockAt: world(),
+        lookAt: stoppedTurn,
+        lookPacer: { walkToward: () => {} },
+        setControlState: () => {},
+        clearControlStates: () => {},
+        attack: async () => {},
+        interrupt_code: false,
+    };
+    // Behind the bot and well out of reach: it turns to it, round after round, and is stopped meanwhile.
+    const creeper = { position: new Vec3(0.5, 64, 10.5), height: 1.7 };
+    setTimeout(() => { bot.interrupt_code = true; }, 120);
+    const unhandled = await unhandledDuring(() => hitAndStepBack(bot, { creeper: () => creeper, inReach: () => false }));
+    assert.deepEqual(unhandled, []);
 });

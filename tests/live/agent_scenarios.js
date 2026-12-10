@@ -1,91 +1,172 @@
-// Full MindServer + Agent + vanilla-server scenarios. Defaults to recorded replies;
-// --live-model explicitly uses the model configured in andy.json.
-import {spawn} from 'node:child_process';
-import {readFileSync,writeFileSync,appendFileSync} from 'node:fs';
+// Live checks of the whole agent: the MindServer, an agent's own process and a real server.
+//   node tests/live/agent_scenarios.js [--edition=java|bedrock] [--port=55918] [--mind-port=8083]
+//        recorded replies, no model, free
+//   node tests/live/agent_scenarios.js --live-model [--model=<name>]
+//        a real model (paid): the one --model= names, or the one in andy.json
+// On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
+// needs Docker and the `bedrock` branch's libraries (stage.js). --port and --mind-port are the Java server's
+// port and the MindServer's, to run beside other test servers.
+//
+// The agent runs with its Brain, Task and RP roles, each answered from a recording, and is told what a player
+// would say:
+//
+//   1. "Collect three oak logs and craft one crafting table": the Brain sets a goal and directs a task; the
+//      task tries the table first and is told what it lacks, gathers the logs from an oak it has to look
+//      round for, crafts planks and the table, and the agent says so in chat. With a real model this is the
+//      whole run: the model has to get there by itself.
+//   2. A minute of nothing to do: the finished work asks the model nothing more.
+//   3. "Mine the ancient debris", then "stop" a second into the dig: the dig is cancelled and the agent says
+//      so, still in the world as the same player.
+//
+// The agent plays as it is set up to, good-neighbor rules included, so what it is asked to break is what those
+// rules let a bot break without asking anyone: a tree with its leaves, and a block of the natural ground.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {io} from 'socket.io-client';
-import {vanillaFixture,delay,waitFor} from './vanilla_fixture.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
+import { fairPlaySettings } from '../helpers/live_view.js';
+import { startAgent } from '../helpers/whole_agent.js';
 
-const live=process.argv.includes('--live-model');
-const arg=name=>process.argv.find(a=>a.startsWith(`--${name}=`))?.split('=')[1]; // --port, --mind-port: to run beside other test servers
-const fixture=await vanillaFixture(Number(arg('port')||55918));
-const name=live?'CELiveModel':'CEReplay';
-const mindPort=Number(arg('mind-port')||8083);
-const results=[];let child,socket,log='',state;
-const messages=[];
-const call=(name,args={})=>({id:`call-${Math.random().toString(16).slice(2)}`,name,arguments:args});
-try {
-    await fixture.command('forceload add -16 -16 16 16');
-    await delay(1000);
-    await fixture.command('fill -12 69 -12 12 69 12 stone');
-    await fixture.command('fill -12 70 -12 12 77 12 air');
-    await fixture.command('fill 2 70 0 2 73 0 oak_log');
-    await fixture.command('setworldspawn 0 70 0');
-    assert.ok(!fixture.log.includes('That position is not loaded'),'Fixture chunks must be loaded before construction');
-    const transcript=path.join(fixture.dir,'replies.json');
-    writeFileSync(transcript,JSON.stringify([
-        {role:'brain',calls:[call('addGoal',{name:'crafting table',item:'crafting_table',count:1}),call('directTask',{objective:'Collect three oak logs and craft one crafting table; keep it in inventory.',model:'worker',tools:['collectBlocks','craftRecipe']})]},
-        {role:'task',calls:[call('craftRecipe',{recipe_name:'crafting_table',num:1})]},
-        {role:'task',text:'I am gathering the wood first.',calls:[call('collectBlocks',{type:'oak_log',num:3})]},
-        {role:'task',calls:[call('craftRecipe',{recipe_name:'oak_planks',num:1})]},
-        {role:'task',calls:[call('craftRecipe',{recipe_name:'crafting_table',num:1})]},
-        {role:'task',calls:[call('taskDone',{summary:'Gathered logs and crafted a table.'})]},
-        {role:'brain',calls:[call('completeGoal',{name:'crafting table'}),call('say',{message:'Got the logs and crafted your table.'}),call('wait')]},
-        {role:'rp',text:'Got the logs and crafted your table.'},
-        {role:'brain',calls:[call('directTask',{objective:'Mine the obsidian block.',tools:['collectBlocks']})]},
-        {role:'task',calls:[call('collectBlocks',{type:'obsidian',num:1})]},
-    ]));
-    const replay={api:'replay',model:transcript};
-    const profile=live?{...JSON.parse(readFileSync('andy.json','utf8')),name,embedding:false,use_brain_agent:true,use_rp_agent:true,tool_narration:'all'}:
-        {name,model:replay,embedding:false,use_function_calling:true,use_brain_agent:true,use_rp_agent:true,tool_narration:'all',
-            model_selection:{enabled:true,default_task_model:'worker',models:[{id:'worker',model:replay,notes:'Recorded Task endpoint'}]}};
-    const profilePath=path.join(fixture.dir,'profile.json');writeFileSync(profilePath,JSON.stringify(profile));
-    child=spawn(process.execPath,['main.js','--profiles',profilePath],{env:{...process.env,SETTINGS_JSON:JSON.stringify({
-        host:'127.0.0.1',port:fixture.port,mindserver_port:mindPort,minecraft_version:GAME_VERSION,minecraft_edition:'java',auth:'offline',init_message:'',
-        num_examples:0,max_messages:100,load_memory:false,brain_check_in_seconds:60,agent_max_steps:20,agent_max_tool_calls:40,
-    })},stdio:['pipe','pipe','pipe']});
-    const capture=data=>{log+=data;appendFileSync(path.join(fixture.dir,'agent-log.txt'),data);};
-    child.stdout.on('data',capture);child.stderr.on('data',capture);
-    await waitFor(()=>log.includes(`${name} spawned.`),30000,()=>log.slice(-2500));
-    await fixture.command(`tp ${name} 0.5 70 0.5`);
-    await fixture.command(`give ${name} iron_axe`);
-    socket=io(`http://127.0.0.1:${mindPort}`,{reconnection:false,auth:{controlToken:process.env.MINDCRAFT_CONTROL_TOKEN}});
-    socket.on('bot-output',(agent,message)=>{if(agent===name) messages.push(message);});
-    socket.on('state-update',states=>{state=states[name];});
-    await new Promise((resolve,reject)=>{socket.once('connect',resolve);socket.once('connect_error',reject);});
-    socket.emit('listen-to-agents');
-    const started=Date.now();
-    socket.emit('send-message',name,{from:'ADMIN',message:'Collect three oak logs and craft one crafting table. Keep the table in your inventory; do not place it.'});
-    await waitFor(()=>state?.inventory?.counts?.crafting_table>=1&&!state.agentSystem.directive,live?300000:90000,()=>log.slice(-3000));
-    await waitFor(()=>messages.some(m=>/table/i.test(m)&&/done|complete|crafted|finished/i.test(m)),30000,()=>JSON.stringify(messages));
-    results.push({name:'full Brain/Task/RP crafting goal',status:'passed',durationMs:Date.now()-started,inventory:state.inventory.counts});
-    assert.ok(messages.length>=3,'Native content and per-tool narration must be visible');
-    assert.equal(log.includes('full response to ADMIN: ""!'),false,'Legacy inline command path must not execute');
-    if(!live) {
-        const saved=JSON.parse(readFileSync(`bots/${name}/memory.json`,'utf8'));
-        assert.ok(saved.turns.some(t=>t.content.includes('craftRecipe: [failed]')),'Missing crafting ingredients must return a typed failure');
-        assert.equal(saved.agent_system.goals[0].status,'completed');assert.equal(saved.agent_system.lastDirective.model,'worker');
-        assert.ok(messages.some(m=>m.includes('gathering the wood')),'Content accompanying a native call must reach chat');
-        // State broadcasts can precede the RP reply's usage update. Observe the
-        // completed reply before taking the idle baseline.
-        await waitFor(()=>state.agentSystem.usage.roles.rp?.calls>=1,10000);
-        const calls=state.agentSystem.usage.calls;
-        await delay(65000);
-        assert.equal(state.agentSystem.usage.calls,calls,'Completed work must not keep invoking the Brain');
-        results.push({name:'65 seconds idle with no inference',status:'passed'});
-        await fixture.command(`give ${name} diamond_pickaxe`);await fixture.command('setblock 2 70 1 obsidian');
-        socket.emit('send-message',name,{from:'ADMIN',message:'Mine the obsidian block.'});
-        await waitFor(()=>log.includes('Mining obsidian')||log.includes("Calling tool collectBlocks { type: 'obsidian'"),30000,()=>log.slice(-1800));
-        await delay(1000);socket.emit('send-message',name,{from:'ADMIN',message:'stop'});
-        await waitFor(()=>messages.some(m=>m.trim()==='Stopped.'),10000,()=>log.slice(-1800));
-        assert.equal((fixture.log.match(new RegExp(`${name} joined the game`,'g'))||[]).length,1);
-        results.push({name:'natural-language stop cancels live work without reconnect',status:'passed'});
+const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+const live = process.argv.includes('--live-model');
+const model = arg('model');
+const NAME = live ? 'CELiveModel' : 'CEReplay';
+const G = GROUND_Y;
+// The block the agent is told to stop digging, away from the oak.
+const DEBRIS = { x: -4, y: G, z: 0 };
+// How long the crafting goal may take: a real model thinks between every step.
+const GOAL_MS = live ? 300000 : 90000;
+
+const results = [];
+/** One scene. They build on each other, so the first that fails ends the run. */
+const scenario = async (name, fn) => {
+    const started = Date.now();
+    try {
+        const details = await fn();
+        const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
+        results.push(result);
+        console.log(JSON.stringify(result));
+    } catch (error) {
+        const result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        results.push(result);
+        console.log(JSON.stringify(result));
+        throw error;
     }
-    console.log(JSON.stringify({status:'passed',liveModel:live,results,directory:fixture.dir,messages}));
-} catch(error) {console.error(error);console.error(log.slice(-5000));results.push({status:'failed',error:error.stack});process.exitCode=1;}
-finally {
-    socket?.emit('shutdown');await delay(2500);socket?.disconnect();child?.kill('SIGTERM');
-    await fixture.stop();writeFileSync(path.join(fixture.dir,'agent-log.txt'),log);writeFileSync(path.join(fixture.dir,'results.json'),JSON.stringify(results,null,2));
+};
+
+// What each role answers, in turn, when no model is asked.
+const call = (name, args = {}) => ({ id: `call-${Math.random().toString(16).slice(2)}`, name, arguments: args });
+const RECORDED = [
+    { role: 'brain', calls: [call('addGoal', { name: 'crafting table', item: 'crafting_table', count: 1 }), call('directTask', { objective: 'Collect three oak logs and craft one crafting table; keep it in inventory.', model: 'worker', tools: ['collectBlocks', 'craftRecipe'] })] },
+    { role: 'task', calls: [call('craftRecipe', { recipe_name: 'crafting_table', num: 1 })] },
+    { role: 'task', text: 'I am gathering the wood first.', calls: [call('collectBlocks', { type: 'oak_log', num: 3 })] },
+    { role: 'task', calls: [call('craftRecipe', { recipe_name: 'oak_planks', num: 1 })] },
+    { role: 'task', calls: [call('craftRecipe', { recipe_name: 'crafting_table', num: 1 })] },
+    { role: 'task', calls: [call('taskDone', { summary: 'Gathered logs and crafted a table.' })] },
+    { role: 'brain', calls: [call('completeGoal', { name: 'crafting table' }), call('say', { message: 'Got the logs and crafted your table.' }), call('wait')] },
+    { role: 'rp', text: 'Got the logs and crafted your table.' },
+    { role: 'brain', calls: [call('directTask', { objective: 'Mine the ancient debris.', tools: ['collectBlocks'] })] },
+    { role: 'task', calls: [call('collectBlocks', { type: 'ancient_debris', num: 1 })] },
+];
+
+const stage = await openStage({ port: Number(arg('port') || 55918) });
+const dir = mkdtempSync(path.join(tmpdir(), 'agent-live-'));
+let agent, failed = false;
+try {
+    const cmd = stage.cmd;
+
+    // The yard: a stone floor under open air, with an oak on it and a block of ancient debris. It is built
+    // before any player is there, so the server is asked to keep it loaded meanwhile.
+    await stage.keepLoaded(-16, -16, 16, 16);
+    await cmd(`fill -12 ${G} -12 12 ${G + 7} 12 air`);
+    await cmd(`fill -12 ${G - 1} -12 12 ${G - 1} 12 stone`);
+    // The oak: a trunk four logs high under a cap of grown leaves, three of its logs in reach from the ground.
+    // The leaves go in first, so that the trunk set among them tells each how near a log it is.
+    await cmd(`fill 1 ${G + 3} -1 3 ${G + 4} 1 ${stage.block('oak_leaves', { persistent: false })}`);
+    await cmd(`fill 2 ${G} 0 2 ${G + 3} 0 oak_log`);
+    // Ancient debris is slow to dig, over five seconds with a diamond pickaxe: time to be told to stop in.
+    await cmd(`setblock ${DEBRIS.x} ${DEBRIS.y} ${DEBRIS.z} ancient_debris`);
+    await cmd(`setworldspawn 0 ${G} 0`);
+    stage.fillsFit();
+    await stage.noSpawning();
+    await stage.clearEntities();
+
+    // The agent: every role answered from the recording, or by a real model.
+    const transcript = path.join(dir, 'replies.json');
+    writeFileSync(transcript, JSON.stringify(RECORDED));
+    const replay = { api: 'replay', model: transcript };
+    const roles = { embedding: false, use_brain_agent: true, use_rp_agent: true, tool_narration: 'all' };
+    const profile = live
+        ? { ...(model ? { model } : JSON.parse(readFileSync('andy.json', 'utf8'))), name: NAME, ...roles }
+        : { name: NAME, model: replay, use_function_calling: true, ...roles,
+            model_selection: { enabled: true, default_task_model: 'worker', models: [{ id: 'worker', model: replay, notes: 'Recorded Task endpoint' }] } };
+    rmSync(`bots/${NAME}`, { recursive: true, force: true }); // this script's own bot: nothing kept from its last run
+    agent = await startAgent({ profile, dir, settings: {
+        ...stage.settings, ...fairPlaySettings(), mindserver_port: Number(arg('mind-port') || 8083), init_message: '',
+        num_examples: 0, max_messages: 100, load_memory: false, brain_check_in_seconds: 60, agent_max_steps: 20, agent_max_tool_calls: 40,
+    } });
+    // Facing south, the oak to its left: through a player's screen it is out of view until the bot looks round.
+    await cmd(`tp ${NAME} 0.5 ${G} 0.5 0 0`);
+    // The axe first, so that it is the one in hand.
+    await cmd(`give ${NAME} iron_axe`);
+    await cmd(`give ${NAME} diamond_pickaxe`);
+    await stage.letGo();
+    const state = () => agent.state;
+
+    await scenario('full Brain/Task/RP crafting goal', async () => {
+        agent.tell('ADMIN', 'Collect three oak logs and craft one crafting table. Keep the table in your inventory; do not place it.');
+        await waitFor(() => state()?.inventory?.counts?.crafting_table >= 1 && !state().agentSystem.directive, GOAL_MS, () => agent.log.slice(-3000));
+        await waitFor(() => agent.heard.some(m => /table/i.test(m) && /done|complete|crafted|finished/i.test(m)), 30000, () => JSON.stringify(agent.heard));
+        assert.ok(agent.heard.length >= 3, 'Native content and per-tool narration must be visible');
+        assert.equal(agent.log.includes('full response to ADMIN: ""!'), false, 'Legacy inline command path must not execute');
+        if (!live) {
+            const saved = JSON.parse(readFileSync(`bots/${NAME}/memory.json`, 'utf8'));
+            assert.ok(saved.turns.some(t => t.content.includes('craftRecipe: [failed]')), 'Missing crafting ingredients must return a typed failure');
+            assert.equal(saved.agent_system.goals[0].status, 'completed');
+            assert.equal(saved.agent_system.lastDirective.model, 'worker');
+            assert.ok(agent.heard.some(m => m.includes('gathering the wood')), 'Content accompanying a native call must reach chat');
+        }
+        return { inventory: state().inventory.counts };
+    });
+
+    // The rest follows the recording, which a real model doesn't.
+    if (!live) {
+        await scenario('65 seconds idle with no inference', async () => {
+            // State broadcasts can precede the RP reply's usage update. Observe the completed reply before
+            // taking the idle baseline.
+            await waitFor(() => state().agentSystem.usage.roles.rp?.calls >= 1, 10000);
+            const calls = state().agentSystem.usage.calls;
+            await delay(65000);
+            assert.equal(state().agentSystem.usage.calls, calls, 'Completed work must not keep invoking the Brain');
+        });
+
+        await scenario('natural-language stop cancels live work without reconnect', async () => {
+            // Stood before the block and looking down at it, as a player asked about a block in front of them is.
+            await cmd(`tp ${NAME} ${DEBRIS.x + 2.5} ${G} ${DEBRIS.z + 0.5} 90 45`);
+            await delay(1000);
+            const inHand = () => state().inventory.equipment.mainHand;
+            assert.notEqual(inHand(), 'diamond_pickaxe', 'the pickaxe is in the bag until there is something to dig with it');
+            agent.tell('ADMIN', 'Mine the ancient debris.');
+            // The pickaxe comes to hand as the dig begins.
+            await waitFor(() => inHand() === 'diamond_pickaxe', 30000, () => agent.log.slice(-1800));
+            await delay(1000);
+            agent.tell('ADMIN', 'stop');
+            await waitFor(() => agent.heard.some(m => m === 'Stopped.'), 10000, () => agent.log.slice(-1800));
+            assert.ok(agent.log.includes('Cancelled action output'), 'the dig was under way when the agent was told to stop');
+            assert.ok(!(state().inventory.counts.ancient_debris > 0), 'the block was not mined');
+            // One player the whole run: an agent that lost its connection is started again, and says so.
+            assert.equal(agent.log.split(`${NAME} spawned.`).length - 1, 1, 'the agent joined the world once');
+            assert.equal(agent.log.includes('Agent process exited'), false, 'the agent\'s process never ended');
+        });
+    }
+} catch (error) {
+    failed = true;
+    console.error(error);
+} finally {
+    console.log(JSON.stringify({ status: failed ? 'failed' : 'passed', liveModel: live, ...(live && model ? { model } : {}), results, messages: agent?.heard ?? [] }));
+    await agent?.stop();
+    await stage.stop();
+    rmSync(dir, { recursive: true, force: true });
+    process.exit(failed ? 1 : 0);
 }

@@ -37,10 +37,11 @@
 // (--port=), a Bedrock one starts its own server, or is pointed at the slot's test server when it names one,
 // whose world it builds on and tears down (the slot's reset command, when it has one, puts that world back and
 // starts the server first; the routes reset it before each trip too, so a scene leaves nothing they see). The arguments after the third
-// colon are passed on, split at spaces. What comes back is the script's own JSON lines: each step's and its
+// colon are passed on, split at spaces; a scene they ask to play with a real model (`--live-model --model=<name>`,
+// paid: ask first) is handed that model's key in its environment, as a model's route is. What comes back is the script's own JSON lines: each step's and its
 // summary. A scene passed when it exited 0 and its summary doesn't say failed (the scripts end in different
-// ways). Each runs with the view --view= names (narrow if left out), and a Java one is given the port after
-// the slot's for a MindServer too. Scenes are handed out before the routes, since they are short and usually
+// ways). Each runs with the view --view= names (narrow if left out), and is given a port of the slot's own for a
+// MindServer too (--mind-port=), for the scripts that start the whole agent. Scenes are handed out before the routes, since they are short and usually
 // what is being waited on, the longest first: the middle of a scene's runs in the rounds kept in server_data/,
 // or its typical length (live_suites.js) before it has any.
 //
@@ -73,7 +74,7 @@
 // finishing, with the next fix in it: each slot takes a run only while no other round is using it. A slot
 // is busy while a head-to-head run on its ports is going on its machine (asked of the machine itself, so a
 // round started by an older copy of this script counts too), or while another round on this machine holds
-// its lock in server_data/fleet-locks/. A machine can also have a limit on its runs at once (`maxRuns` in
+// its lock in the temporary folder (mindcraft-fleet-locks/), which rounds from every checkout here share. And a run's script takes its slot's lock on the machine itself (/tmp/mindcraft-fleet-slot-<port>) before it starts anything, so rounds started from anywhere, in the same moment, never run in one slot together: a run that finds it taken goes back in the queue. A machine can also have a limit on its runs at once (`maxRuns` in
 // fleet.json), counted over both editions and every round, so it has more slots than it runs at once and they
 // take whatever work is waiting; and --scene-cap= keeps the scenes on any one machine to that many, for timed
 // scenes a crowded machine can fail. A script that fails when the CPU is crowded is sized in live_suites.js
@@ -100,13 +101,15 @@ import os, { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
-import { suiteJobs, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
 const contender = option('contender', 'ours');
 if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONTENDERS.join(', ')}`);
-const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`);
+// A round left unnamed is named for the minute it starts and for this process, so two rounds started in the same
+// minute, from one checkout or two, each get their own.
+const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${process.pid}`);
 const passOn = ['kit', 'view', 'planner', 'model'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
 if (flag('night')) passOn.push('--night');
 const only = option('only', null)?.split(',');
@@ -141,14 +144,17 @@ if (!['skill', 'model'].includes(driver)) throw new Error('--driver= skill or mo
 // The model's key goes to each run in its environment, over ssh, and is never written on the machines: from this
 // machine's environment, or else its keys.json.
 const MODEL_KEYS = { claude: 'ANTHROPIC_API_KEY' };
-const modelKey = (() => {
-    if (driver !== 'model') return null;
-    const key = Object.entries(MODEL_KEYS).find(([prefix]) => option('model', '').startsWith(prefix))?.[1];
+const keyFor = model => {
+    const key = Object.entries(MODEL_KEYS).find(([prefix]) => (model ?? '').startsWith(prefix))?.[1];
     if (!key) return null;
     let value = process.env[key];
     if (!value && existsSync('keys.json')) value = JSON.parse(readFileSync('keys.json', 'utf8'))[key];
     return value ? { key, value } : null;
-})();
+};
+const modelKey = driver === 'model' ? keyFor(option('model', '')) : null;
+// A scene asked to play with a real model (--live-model --model=<name> among its own arguments) is handed that
+// model's key the same way.
+const sceneKey = job => keyFor(sceneModel(job.args));
 const SCRIPTS = { java: driver === 'model' ? 'tests/live/routing_model.js' : 'tests/live/routing_head_to_head.js', bedrock: 'tests/live/bedrock_routing_head_to_head.js' };
 // --maps, or --maps=kinds: the round's pictures, drawn here once the round's results are in.
 const mapKinds = flag('maps') ? '' : option('maps', null);
@@ -201,6 +207,7 @@ for (const spec of process.argv.filter(a => a.startsWith('--scene=')).map(a => a
     const [edition, script, runs = '1', ...rest] = spec.split(':');
     if (!SCRIPTS[edition]) throw new Error(`${spec}: the edition is java or bedrock`);
     if (!existsSync(`tests/live/${script}.js`)) throw new Error(`${spec}: no tests/live/${script}.js`);
+    try { sceneFor(edition, script); } catch (error) { throw new Error(`${spec}: ${error.message}`); }
     const args = rest.join(':').split(' ').filter(Boolean);
     const label = [script, ...args].join(' ');
     for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, scene: script, args, label, view: sceneView, size: sizeOf(script), run });
@@ -340,11 +347,16 @@ for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
 // begins at ten), and copying a round's code opens several at once to each checkout. A step turned away before it
 // got in is tried again after a moment. Only a login the server refused counts: those are the messages ssh gives
 // for one, before anything of the step has run. A connection that drops partway through a step is not tried again.
+// A step that can be made again from the start whatever it got done (`repeatable`: emptying a folder, copying
+// with rsync) is also tried again when the connection closes or drops: past that limit some ssh servers close the
+// connection with only "Connection closed by <address> port 22", and rsync with "unexpected end of file".
 const TURNED_AWAY = /kex_exchange_identification|banner exchange/;
-async function unlessTurnedAway(machine, step) {
+const DROPPED = /Connection closed by|Connection reset by|unexpected end of file|Broken pipe/;
+async function unlessTurnedAway(machine, step, { repeatable = false } = {}) {
     for (let tries = 1; ; tries++) {
         const result = await step();
-        if (machine.local || result.code === 0 || tries === 4 || !TURNED_AWAY.test(result.out)) return result;
+        const again = TURNED_AWAY.test(result.out) || (repeatable && DROPPED.test(result.out));
+        if (machine.local || result.code === 0 || tries === 4 || !again) return result;
         await new Promise(resolve => setTimeout(resolve, 1000 * tries + Math.random() * 2000));
     }
 }
@@ -368,7 +380,7 @@ async function sync(machine, dir, edition) {
         'find server_data/fleet-logs -type f -mtime +7 -delete',
         "find server_data -maxdepth 1 -type d -name 'land-run-*' -mmin +1440 -exec rm -rf {} +",
         `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)}`, `mkdir -p ${quote(LIBS)}`,
-    ].join('\n')));
+    ].join('\n')), { repeatable: true });
     if (prepare.code !== 0) return prepare;
     const target = machine.local ? `${dir}/${CODE}/` : `${machine.ssh}:${dir}/${CODE}/`;
     const extra = !machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : [];
@@ -377,7 +389,7 @@ async function sync(machine, dir, edition) {
         let out = '';
         child.stderr.on('data', data => { out += data; });
         child.on('close', code => resolve({ code, out }));
-    }));
+    }), { repeatable: true });
     // The code named for the edition keeps its own settings_spec.json; this checkout's comes from the machine's.
     const from = codeSources[edition] ? `${codeSources[edition].folder}/` : '';
     const copied = await Promise.all([
@@ -456,6 +468,36 @@ function busyPorts(machine) {
 }
 const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 
+// A slot's lock on its own machine, taken by the run's script before anything else, and let go when the script
+// ends. Rounds from other checkouts, other worktrees or other computers all take the same lock, at the moment
+// the run starts, so two of them that both found the slot free never run in it together: the second is told the
+// slot is busy and its run goes back in the queue. A lock whose script has ended without letting go is taken over.
+// The run gets a temp folder of its own with the lock (TMPDIR), where the script's bots keep what they write, and
+// it goes with the lock when the script ends.
+const SLOT_BUSY = 75;
+const holdSlot = slot => {
+    const dir = `/tmp/mindcraft-fleet-slot-${mapPort(slot)}`;
+    return [
+        `lock=${quote(dir)}`,
+        'if ! mkdir "$lock" 2>/dev/null; then',
+        '  holder=$(cat "$lock/pid" 2>/dev/null || echo 0)',
+        `  if [ "$holder" -gt 0 ] 2>/dev/null && kill -0 "$holder" 2>/dev/null; then echo "slot busy"; exit ${SLOT_BUSY}; fi`,
+        `  rm -rf "$lock"; mkdir "$lock" 2>/dev/null || { echo "slot busy"; exit ${SLOT_BUSY}; }`,
+        'fi',
+        'echo $$ > "$lock/pid"',
+        'tmp=$(mktemp -d /tmp/mindcraft-fleet-tmp-XXXXXX)',
+        `trap 'rm -rf "$lock" "$tmp"' EXIT`,
+        'export TMPDIR="$tmp"',
+    ];
+};
+// A machine whose Docker doesn't answer can't start a Bedrock server: every Bedrock run there would fail at once
+// with Docker's error. The first one to find that out takes the machine out of the round's Bedrock runs, and its
+// run goes back in the queue for another machine. Its Java runs go on.
+const DOCKER_DOWN = /Internal Server Error for API route|Cannot connect to the Docker daemon|error during connect/;
+const dockerDown = new Set();
+/** Whether a run's script found its slot taken on its machine, and started nothing. */
+const foundBusy = (code, out) => code === SLOT_BUSY && out.includes('slot busy');
+
 // The runs this round has handed out on each machine and not yet seen end, by slot port: a run just started may
 // not show on its machine yet, and the machine's limits must count it from the moment it is taken.
 const active = new Map();
@@ -471,9 +513,11 @@ function runsOn(machine, busy) {
     return new Map([...busy, ...activeOn(machine)]);
 }
 
-// A lock for each slot on this machine, so that two rounds started from here never start runs in the same
-// slot at the same moment, before either run shows on the machine. A lock whose round has ended is taken over.
-const LOCKS = 'server_data/fleet-locks';
+// A lock for each slot, so that two rounds started from this machine never start runs in the same slot at the
+// same moment, before either run shows on the machine. A lock whose round has ended is taken over. The locks
+// are kept in the user's temporary folder, not the checkout, so that rounds started from other checkouts or
+// worktrees on this machine take the same locks.
+const LOCKS = path.join(tmpdir(), 'mindcraft-fleet-locks');
 const lockOf = slot => path.join(LOCKS, `${slot.machine.name}-${slot.edition}-${slot.n}`);
 function alive(pid) { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } }
 function lock(slot) {
@@ -512,18 +556,22 @@ async function runScene(job, slot) {
     const { machine, edition, n, side } = slot;
     const tag = `${name}-${edition}-${job.scene}-${job.view}-${job.id}`;
     // Java: the slot's server port, and the next one for the MindServer of a script that starts one (two such
-    // scripts on one machine would otherwise both take its default port).
-    const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--mind-port=${30000 + 10 * n + 1}`] : [];
+    // scripts on one machine would otherwise both take its default port). Bedrock: a MindServer port of the
+    // slot's own too, in a range no Java slot uses; its server picks its own ports.
+    const portArgs = edition === 'java' ? [`--port=${30000 + 10 * n}`, `--mind-port=${30000 + 10 * n + 1}`] : [`--mind-port=${31000 + 10 * n + 1}`];
+    const key = sceneKey(job);
     const args = [...job.args, ...portArgs, `--fleet-slot=${mapPort(slot)}`, `--fleet-weight=${job.weight}`];
     const file = `tests/live/${job.scene}.js`;
     const script = [
         'set -u',
+        ...holdSlot(slot),
         `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
         `export MC_TEST_VIEW=${quote(job.view)}`,
         // The edition, for a script that runs on either (tests/live/stage.js).
         `export MC_TEST_EDITION=${quote(edition)}`,
+        ...(key ? [`export ${key.key}=${quote(key.value)}`] : []),
         'mkdir -p server_data/fleet-logs',
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
         // rounds it may be stopped, and a fresh world leaves nothing from the last run for the scene to meet.
@@ -539,6 +587,12 @@ async function runScene(job, slot) {
     ].join('\n');
     const started = Date.now();
     const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', 40)) * 60000);
+    if (foundBusy(code, out)) return 'busy';
+    if (edition === 'bedrock' && code !== 0 && Date.now() - started < 2 * 60000 && DOCKER_DOWN.test(out)) {
+        if (!dockerDown.has(machine.name)) say(`${machine.name}'s Docker isn't answering; no more Bedrock runs go there this round, and ${job.label} goes back in the queue`);
+        dockerDown.add(machine.name);
+        return null;
+    }
     const minutes = ((Date.now() - started) / 60000).toFixed(1);
     if (code === 255 && Date.now() - started < 60000 && !out.includes('exit ')) {
         say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: couldn't reach ${machine.name}; the run goes back in the queue`);
@@ -564,6 +618,7 @@ async function run(job, slot) {
     const args = [`--contender=${contender}`, `--routes=${job.route}`, '--runs=1', ...portArgs, ...passOn, `--out=server_data/fleet-logs/${tag}.json`];
     const script = [
         'set -u',
+        ...holdSlot(slot),
         `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
@@ -580,6 +635,7 @@ async function run(job, slot) {
     // Both legs at their time limits, and the server's start and the tear-down besides.
     const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + 10 * 60000;
     const { code, out } = await onMachine(machine, script, limitMs);
+    if (foundBusy(code, out)) return 'busy';
     let trips = [];
     const result = out.split(LOG_START)[0];
     try { trips = JSON.parse(result.slice(result.indexOf('{'))).trips ?? []; } catch { /* nothing came back */ }
@@ -612,6 +668,13 @@ if (flag('dry-run')) {
         say(`  ${slot.machine.name} ${slot.edition} ${slot.n} in ${slot.side.dir}${busy ? ' (busy with another round)' : ''}`);
     }
     process.exit(0);
+}
+
+// A round still running under the same name keeps its folder and its copy of the code on the machines: this
+// one stops instead, before copying anything.
+if (!lock({ machine: { name: 'round' }, edition: name, n: 0 })) {
+    for (const set of Object.values(libraries)) rmSync(set.folder, { recursive: true, force: true });
+    throw new Error(`A round named ${name} is still running here: give this one another --name=`);
 }
 
 // Copy the code and the libraries to every checkout that will be used.
@@ -653,6 +716,7 @@ const waiting = new Set();
 async function work(slot) {
     for (;;) {
         if (!queue.some(job => job.edition === slot.edition)) return;
+        if (slot.edition === 'bedrock' && dockerDown.has(slot.machine.name)) return;
         // Free: no other round from here holds it, nothing runs on its ports on its machine, and the machine is
         // under its limits (fleet.json's maxRuns, all runs of either edition and any round; --scene-cap).
         if (!lock(slot)) { waiting.add(slot); await sleep(20000); continue; }
@@ -681,6 +745,14 @@ async function work(slot) {
             lastStart.set(slot.machine.name, Date.now());
             busyCache.delete(slot.machine.name); // the run is about to show there
             const trips = await run(job, slot);
+            if (trips === 'busy') {
+                // Another round's run holds the slot on its machine: the run goes back, and the slot asks again later.
+                queue.unshift(job);
+                say(`${slot.machine.name}/${slot.edition}${slot.n} is busy with another round's run; ${jobName(job)} goes back in the queue`);
+                waiting.add(slot);
+                await sleep(20000);
+                continue;
+            }
             if (!trips) {
                 // Not reached: the run goes back for any slot, and this one waits a minute before trying its machine again.
                 queue.unshift(job);
@@ -702,10 +774,13 @@ process.on('SIGTERM', () => { releaseAll(); process.exit(143); });
 await Promise.all(slots.map(work));
 
 printTable(results);
+// Runs no slot could take, when every machine for their edition was taken out of the round: a round that
+// didn't run them hasn't passed them.
+if (queue.length) say(`${queue.length} runs were never run, with no machine left for them: ${queue.map(job => `${job.edition}:${jobName(job)}`).join(', ')}`);
 console.log(`\nAll trips: ${out}`);
 if (mapKinds !== null && results.some(trip => trip.kind !== 'scene')) drawMaps([out]);
 // A round with a failed scene exits 1; routes are measured, not passed.
-process.exit(results.some(trip => trip.kind === 'scene' && !trip.passed) ? 1 : 0);
+process.exit(queue.length || results.some(trip => trip.kind === 'scene' && !trip.passed) ? 1 : 0);
 
 // The table: each edition's routes, there and back, then what went wrong.
 function printTable(results) {

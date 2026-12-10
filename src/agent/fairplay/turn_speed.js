@@ -132,9 +132,15 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     // the keys, whichever way the camera has got to. So, after the pathfinder has set the keys each tick,
     // its forward is swapped for the keys that go toward its heading from the facing the bot has now. What it
     // asked for is kept, to put back when the facing catches up or it stops walking.
+    //
+    // A jump is the one move the keys can't steer: a sprinting jump throws the bot the way it faces, and the
+    // pathfinder asks for one only where a jump made facing its heading lands. So a jump the pathfinder asks
+    // for from the ground while the facing is still off its heading waits, the bot standing, for the few ticks
+    // the turn takes: a player stops, turns and jumps.
     const asked = {};
     const setControl = typeof bot.setControlState === 'function' ? bot.setControlState : null;
     let steering = false;
+    let jumpWaits = false;
     if (setControl) {
         bot.setControlState = function (control, state) {
             asked[control] = state;
@@ -148,6 +154,8 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         if (!steering) return;
         steering = false;
         for (const control of MOVES) setControl.call(bot, control, Boolean(asked[control]));
+        if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump));
+        jumpWaits = false;
     };
     const steer = () => {
         if (!setControl) return;
@@ -158,8 +166,15 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
         if (keys.forward && !keys.left && !keys.right) return putBack();
         steering = true;
-        for (const control of ['forward', 'back', 'left', 'right']) setControl.call(bot, control, keys[control]);
-        setControl.call(bot, 'sprint', Boolean(asked.sprint) && keys.forward);
+        const wait = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
+        for (const control of ['forward', 'back', 'left', 'right']) setControl.call(bot, control, !wait && keys[control]);
+        setControl.call(bot, 'sprint', !wait && Boolean(asked.sprint) && keys.forward);
+        if (wait) {
+            // Asking for the jump also queued one, so both are taken back.
+            setControl.call(bot, 'jump', false);
+            bot.jumpQueued = false;
+        } else if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump));
+        jumpWaits = wait;
     };
     bot.on?.('physicsTick', steer);
 
