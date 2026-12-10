@@ -261,6 +261,37 @@ test('a chest in reach that will not open from where the bot stands is walked up
     assert.deepEqual(trimmed(names(room.contents('2,64,0'))), ['dirt x7']);
 });
 
+test('a chest walked up to that gives no answer to the first click is clicked once more', async () => {
+    const { bot, room } = fakeChestBot({ chests: { '9,64,0': row(9, ['dirt x3', null, 'dirt x4']) } });
+    bot.entity = { position: { x: 0.5, y: 64, z: 0.5 }, eyeHeight: 1.62 };
+    // A busy server: the first click gets no answer in time, the second opens it.
+    room.onOpen = (id, times) => { if (times === 1) room.stuck.add(id); else room.stuck.delete(id); };
+    const hands = botHands(bot, { goTo: room.goTo, blockAt: room.blockAt, pauseMs: 0, settleMs: 0, openTimeoutMs: 40 });
+    const report = await runSort(room.descriptors(), { hands, stackSize: () => 64, groupOf, groupOrder: GROUPS });
+    assert.deepEqual([report.done, report.skipped.length], [true, 0]);
+    assert.deepEqual(trimmed(names(room.contents('9,64,0'))), ['dirt x7']);
+});
+
+test('a first click answered late does not close the chest the second click opened', async () => {
+    const { bot, room } = fakeChestBot({ chests: { '9,64,0': row(9, ['dirt x3', null, 'dirt x4']) } });
+    bot.entity = { position: { x: 0.5, y: 64, z: 0.5 }, eyeHeight: 1.62 };
+    // As mineflayer does it: every click waiting for a window gets the one window the server opens.
+    const open = bot.openContainer.bind(bot);
+    let waiting = null;
+    bot.openContainer = async block => {
+        if (!waiting) return new Promise(resolve => { waiting = resolve; });
+        const window = await open(block);
+        waiting(window);
+        return window;
+    };
+    const hands = botHands(bot, { goTo: room.goTo, blockAt: room.blockAt, pauseMs: 0, settleMs: 0, openTimeoutMs: 40 });
+    const opened = await hands.open(room.descriptors()[0]);
+    const window = bot.currentWindow;
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(window && bot.currentWindow === window, 'the chest is still open');
+    await opened.close();
+});
+
 test('a walk that fails leaves the chest out, unless it brought the chest within reach anyway', async () => {
     const chests = { '9,64,0': row(9, ['dirt x3', null, 'dirt x4']) };
     for (const [stopsAt, opened] of [[1.5, false], [6.5, true]]) {
