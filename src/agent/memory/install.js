@@ -191,8 +191,8 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         agent.actions.runAction = async (label, fn, options) => handle.withNotes(await runAction(label, fn, options));
     }
 
-    // The model's ways to ask what the bot remembers. The map's !recall gives way to memory's, which passes it
-    // the questions put as a spot.
+    // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
+    // the map's !mapRecall.
     if (getCommand('!recall') && getCommand('!recall') !== recallCommand) blacklistCommands(['!recall']);
     registerCommand(recallCommand);
     registerCommand(placesCommand);

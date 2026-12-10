@@ -9,6 +9,23 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.45.0-bedrock.1.47.0] - 2026-12-10
+
+Mindcraft-CE's `develop` again, which has taken in most of the fixes this fork offered it. The map's recall
+command is now `!mapRecall`, and the map gets a block change made just after its chunk was sent. Built on
+Mindcraft-CE commit `8d038c2a`.
+
+### Changed
+
+- The map's command that tells what the ground was like at a spot is `!mapRecall`, as Mindcraft-CE names it now,
+  so it no longer shares a name with world memory's `!recall`. A spot asked of `!recall` as `"x z"` still goes
+  on to it while the map is on.
+
+### Fixed
+
+- A block changed less than 5 s after its chunk was sent to the map reaches the map. It was dropped before
+  (Mindcraft-CE).
+
 ## [1.44.1-bedrock.1.46.1] - 2026-12-10
 
 Housekeeping, released on its own. Nothing changes for a player. The unit tests of each module are in a folder
@@ -2881,7 +2898,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...HEAD
+[1.45.0-bedrock.1.47.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...v1.45.0-bedrock.1.47.0
 [1.44.1-bedrock.1.46.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...v1.44.1-bedrock.1.46.1
 [1.44.0-bedrock.1.46.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.5-bedrock.1.45.5...v1.44.0-bedrock.1.46.0
 [1.43.5-bedrock.1.45.5]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.43.4-bedrock.1.45.4...v1.43.5-bedrock.1.45.5

@@ -20,6 +20,7 @@ test('mobs that attack on sight are hostile', () => {
 test('neutral mobs, golems, the allay and fish are not hostile', () => {
     for (const version of ['1.21.6', '1.21.11', '26.3']) {
         const data = minecraftData(version);
+        if (!data) continue;  // a version the installed game data doesn't know yet
         for (const name of ['enderman', 'zombified_piglin', 'iron_golem', 'snow_golem', 'allay',
             'cod', 'salmon', 'pufferfish', 'tropical_fish', 'tadpole', 'copper_golem']) {
             if (!data.entitiesByName[name]) continue;
