@@ -25,6 +25,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Under fair play, the note that a search finds only what the bot has seen, and to explore, is no longer added where
+  nothing was searched for: an item missing from a chest the bot opened, no free space for a table or furnace.
 - Under fair play, `followPlayer` begun while the player was out of view follows the player once they are back in view,
   not the spot where they were last seen.
 - A mob's sound named for what it does, like a zombie breaking a door or a villager at work, is heard as that mob's,
