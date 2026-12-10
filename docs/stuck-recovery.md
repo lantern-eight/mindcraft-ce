@@ -116,8 +116,8 @@ The hooks in `skills.js` and `agent.js` are in [core-hooks.md](core-hooks.md), n
 
 ## Tests
 
-- `tests/recovery_ladder.test.js`: the order of the rungs, the place remembered, what is left alone.
-- `tests/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
+- `tests/recovery/recovery_ladder.test.js`: the order of the rungs, the place remembered, what is left alone.
+- `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
   out and one that doesn't.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,
   cobblestone left standing, and stuck against deep snow up to "says it is stuck") and

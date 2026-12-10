@@ -270,13 +270,13 @@ with, and answers from perception. [route-planning.md](route-planning.md), "The 
 **Writing or porting a skill.** Plan walks with the pathfinder, never with a search of your own over
 `bot.blockAt`, so that fair legs cover them. Find blocks and entities with `world.*`, never with `bot.findBlocks`,
 `bot.findBlock`, `bot.nearestEntity`, `bot.entities` or `bot.players[name].entity`. A test
-(`tests/fairplay_raw_search_lint.test.js`) fails the build if one of those appears outside perception and
+(`tests/fairplay/fairplay_raw_search_lint.test.js`) fails the build if one of those appears outside perception and
 fair play. Don't send slash commands, write the bot's position, or touch `bot._client`.
 
 **Tests.**
 
 ```bash
-npm test                                      # all unit tests; fair play's are tests/fairplay_*.test.js, perception's tests/perception_*.test.js
+npm test                                      # all unit tests; fair play's are tests/fairplay/*.test.js, perception's tests/perception/*.test.js
 node tests/live/fairplay_scenarios.js         # the whole stack on a real server, about 90 seconds
 node tests/live/fairplay_scenarios.js --no-world-memory   # the same, with world memory off
 node tests/live/legs_scenarios.js             # route planning (src/agent/legs/): a wall and a trench not seen from the start, and a long trip

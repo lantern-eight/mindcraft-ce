@@ -136,7 +136,7 @@ If mineflayer's own calls answer it the same way on both editions, the seam isn'
    and how Java does it. Name it for the question, not for Java's way of answering it: `otherHalfOf`, not
    `pairFromChestType`. Java's own shapes move between versions too (a villager's job went from metadata
    entry 18 to 19 in 26.1), so read by a name or a shape where one exists, not by a fixed place.
-2. **Test it** in `tests/edition.test.js`, and against a real server where it reads what the server sends
+2. **Test it** in `tests/edition/edition.test.js`, and against a real server where it reads what the server sends
    (`tests/live/villager_scenarios.js` does that for `villagerOf`).
 3. **Ask it through `editionOf(...)`.** A feature never imports `java.js` itself, or Bedrock's answers would
    never be asked.
@@ -144,7 +144,7 @@ If mineflayer's own calls answer it the same way on both editions, the seam isn'
    [`core-hooks.md`](core-hooks.md) like any other (`isHuntable` asks `isBaby` that way).
 5. **Add a row to the table above.**
 6. **Answer it for Bedrock too,** in `src/agent/bedrock/edition.js`, with a test, before the pull request.
-   A test fails while any question has no Bedrock answer (`tests/bedrock_edition.test.js`, "Bedrock answers
+   A test fails while any question has no Bedrock answer (`tests/bedrock/bedrock_edition.test.js`, "Bedrock answers
    every question the edition seam asks"), because an unanswered question would stop whatever asks it on
    a Bedrock bot.
 

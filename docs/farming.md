@@ -325,6 +325,6 @@ world memory's `kinds.js`, which reads Bedrock's `growth` as Java's `age`. How f
 the seam's `composterOf` (`level` on Java, `composter_fill_level` on Bedrock). Seed and crop item names are the
 same in both editions.
 
-**Tests.** `tests/farming_*.test.js` cover the decisions, the field search over a hand-built world with fair
+**Tests.** `tests/farming/*.test.js` cover the decisions, the field search over a hand-built world with fair
 play on, the field book and the commands. `tests/live/farming_scenarios.js` runs whole rounds on a real
 server with no model calls, on either edition (`--edition=bedrock`).
