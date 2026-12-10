@@ -609,12 +609,18 @@ try {
         // in the place of one that has gone too far off.
         const near = e => e.isValid !== false && Math.abs(e.position.y - GROUND_Y) < 2 && flat(e.position, bot.entity.position) < 30;
         let enderman = null;
+        // One can teleport off before it is seen to stand there: then another is summoned, a few times over.
         const summon = async () => {
-            await cmd('kill @e[type=enderman]');
-            await delay(300);
-            const here = bot.entity.position;
-            await stage.summonStill('enderman', Number(here.x.toFixed(1)), GROUND_Y, Number((here.z - 12).toFixed(1)), { wits: true });
-            await waitFor(() => raw('enderman').some(near), 5000, () => `no enderman near after the summon: endermen at [${raw('enderman').map(e => e.position.floored()).join('; ')}]`);
+            for (let tries = 1; ; tries++) {
+                await cmd('kill @e[type=enderman]');
+                await delay(300);
+                const here = bot.entity.position;
+                await stage.summonStill('enderman', Number(here.x.toFixed(1)), GROUND_Y, Number((here.z - 12).toFixed(1)), { wits: true });
+                try {
+                    await waitFor(() => raw('enderman').some(near), 5000, () => `no enderman near after ${tries} summons: endermen at [${raw('enderman').map(e => e.position.floored()).join('; ')}]`);
+                    break;
+                } catch (error) { if (tries >= 3) throw error; }
+            }
             enderman = raw('enderman').find(near);
         };
         await summon();
