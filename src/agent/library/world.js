@@ -240,6 +240,17 @@ export function getPlayerEntity(bot, username) {
 }
 
 
+/** Look up a player's server-list entry, preferring an exact name match. */
+export function getPlayerEntry(bot, username, { visibleOnly = false } = {}) {
+    const players = Object.entries(bot.players ?? {}).filter(([, player]) => !visibleOnly || player.entity);
+    const lower = String(username).toLowerCase();
+    const nameOf = ([key, player]) => player.username ?? key;
+    const match = players.find(entry => nameOf(entry) === username)
+        ?? players.find(entry => nameOf(entry).toLowerCase() === lower);
+    return match?.[1] ?? null;
+}
+
+
 export function getNearbyPlayers(bot, maxDistance) {
     if (maxDistance == null) maxDistance = 16;
     let players = [];
@@ -417,7 +428,8 @@ export async function isClearPath(bot, target) {
     if (kept !== undefined) return kept;
     let movements = new pf.Movements(bot)
     movements.canDig = false;
-    movements.canPlaceOn = false;
+    movements.scafoldingBlocks = [];
+    movements.allow1by1towers = false;
     movements.canOpenDoors = false;
     searchUnpriced(movements); // fork hook: whether there is a way is no question of what it costs (place_costs.js)
     let goal = new pf.goals.GoalNear(target.position.x, target.position.y, target.position.z, 1);
@@ -433,8 +445,8 @@ export async function isClearPath(bot, target) {
         if (result.status !== 'partial') break;
         await new Promise(resolve => setImmediate(resolve));
     }
-    keepVerdict(bot, target, path.status === 'success'); // fork hook
-    return path.status === 'success';
+    keepVerdict(bot, target, path?.status === 'success'); // fork hook
+    return path?.status === 'success';
 }
 
 export function shouldPlaceTorch(bot) {

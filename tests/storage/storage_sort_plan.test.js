@@ -80,7 +80,7 @@ function checked(chests, options = {}) {
     return { plan, after: after.chests };
 }
 
-test('S1: one chest, two kinds scattered in part stacks: the stacks are merged and each kind is together', () => {
+test('one chest, two kinds scattered in part stacks: the stacks are merged and each kind is together', () => {
     const before = [chest('a', 27, ['cobblestone x10', null, 'oak_log x5', 'cobblestone x20', null, null, 'cobblestone x40',
         'oak_log x7', null, 'cobblestone x3', 'oak_log x60', null, null, 'cobblestone x64'])];
     const { plan, after } = checked(before);
@@ -90,7 +90,7 @@ test('S1: one chest, two kinds scattered in part stacks: the stacks are merged a
     assert.ok(plan.moves.length <= 10, `${plan.moves.length} moves for 8 scattered stacks`);
 });
 
-test('S2: one chest, twenty kinds: merged, grouped by what they are for, then by name', () => {
+test('one chest, twenty kinds: merged, grouped by what they are for, then by name', () => {
     const before = [chest('a', 54, [
         'dirt x30', 'iron_pickaxe', 'bread x5', 'oak_log x40', 'cobblestone x64', 'iron_ingot x12', 'bone x7', 'redstone x33',
         'oak_stairs x20', 'wheat_seeds x18', null, 'coal x50', 'cobblestone x30', 'dirt x50', 'torch x64', 'shears',
@@ -113,7 +113,7 @@ test('S2: one chest, twenty kinds: merged, grouped by what they are for, then by
     ]);
 });
 
-test('S3: four chests, many kinds, mixed up: each kind ends in one chest, and related kinds share a chest', () => {
+test('four chests, many kinds, mixed up: each kind ends in one chest, and related kinds share a chest', () => {
     // Twenty-four kinds in six groups, dealt round the four chests like cards, so no chest starts as
     // "the wood chest".
     const kinds = ['oak_log', 'birch_log', 'spruce_planks', 'stick', 'cobblestone', 'stone', 'andesite', 'deepslate',

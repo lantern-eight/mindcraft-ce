@@ -23,7 +23,7 @@ import { worldQueries } from '../library/world_queries.js';
 import { propsOfState } from '../memory/block_state.js';
 import { isCrop, isRipe } from '../memory/kinds.js';
 import { toolResult } from '../tool_result.js';
-import { cellPlan, cropOf, cropOfBlock, cropOfFruit, keepHarvesting, seedsOwed, seedToSow } from './crops.js';
+import { cellPlan, cropOf, cropOfBlock, cropOfFruit, keepHarvesting, NO_GAIN_LIMIT, seedsOwed, seedToSow } from './crops.js';
 import { harvestPlan } from './harvest_plan.js';
 import { visitOrder } from './visit_order.js';
 import { ME, SHARED, mayTend, sameOwner } from './field_book.js';
@@ -339,6 +339,20 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
         const cutHere = new Map();
         let brokenSinceGain = 0, gainedSoFar = 0, stopReason = null;
         const done = new Set();
+        // Before the round stops for breaks that brought nothing in: the last cells cut are looked over for
+        // drops lying there, which aren't lost, only not picked up yet (a busy server hands them over late).
+        // True when fetching them brought something in, and the round goes on.
+        const dropsFetched = async () => {
+            const lastCut = [...cutHere.keys()].slice(-NO_GAIN_LIMIT);
+            for (const cell of field.cells.filter(c => lastCut.includes(posKey(c)))) await collectDrops(bot, field, cell);
+            if (!(await until(bot, () => gainNow() > gainedSoFar, DROPS_MS))) return false;
+            gainedSoFar = gainNow();
+            brokenSinceGain = 0;
+            return true;
+        };
+        const sum = bag => Object.values(bag).reduce((a, b) => a + b, 0);
+        // What the round has brought in so far: what the bag gained, and the seeds it put back in the ground.
+        const gainNow = () => sum(counts(bot)) - sum(before) + tally.replanted + tally.sown;
 
         for (let pass = 0; pass < PASSES && !stopReason; pass++) {
             const have = { seeds: counts(bot) };
@@ -377,9 +391,7 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
                     await sleep(400);
                     await collectDrops(bot, field, cell);
                     await until(bot, () => (counts(bot)[row.seed] ?? 0) > seedBefore, DROPS_MS);
-                    const after = counts(bot);
-                    const total = Object.values(after).reduce((a, b) => a + b, 0) - Object.values(before).reduce((a, b) => a + b, 0)
-                        + tally.replanted + tally.sown;
+                    const total = gainNow();
                     if (total > gainedSoFar) { gainedSoFar = total; brokenSinceGain = 0; } else brokenSinceGain++;
                     seedHere = row.seed;
                 } else if (plan[0] === 'plant' && cutHere.has(posKey(cell))) {
@@ -418,7 +430,7 @@ export async function tendField(bot, { seed = null, book, behind = {}, name = ''
                         done.delete(key);
                     }
                 }
-                if (!keepHarvesting(brokenSinceGain)) { stopReason = 'no_gain'; break; }
+                if (!keepHarvesting(brokenSinceGain) && !(await dropsFetched())) { stopReason = 'no_gain'; break; }
             }
             // More of the field may have come into view on the way round: look it over again.
             if (!stopReason) {

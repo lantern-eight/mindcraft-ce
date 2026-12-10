@@ -20,7 +20,7 @@ function fill(cells, [x0, y0, z0], [x1, y1, z1], name) {
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) cells.write(x, y, z, name);
 }
 
-test('C1: a cell written is read back by name, and an unwritten cell reads as never seen', () => {
+test('a cell written is read back by name, and an unwritten cell reads as never seen', () => {
     const cells = createCells();
     assert.equal(cells.write(10, 64, -4, 'sand'), null, 'nothing was remembered there before');
     assert.equal(cells.read(10, 64, -4), 'sand');
@@ -132,7 +132,7 @@ test('seenOpen: the eye height a floor was seen from is saved and loaded with it
     assert.equal(loaded.seenOpen(0, 65, 0, 24), false);
 });
 
-test('C2: the summary of a cube matches its cells: counts, boxes and an example', () => {
+test('the summary of a cube matches its cells: counts, boxes and an example', () => {
     const cells = createCells();
     fill(cells, [0, 62, 0], [9, 63, 4], 'sand');           // 10 x 2 x 5 = 100
     fill(cells, [12, 60, 12], [13, 60, 12], 'sandstone');  // 2
@@ -166,7 +166,7 @@ test('C2: the summary of a cube matches its cells: counts, boxes and an example'
     assert.equal(part.has('glass'), false);
 });
 
-test('C3: nearest sand is found through the index, across region files, without loading them all', () => {
+test('nearest sand is found through the index, across region files, without loading them all', () => {
     const storage = memoryStorage();
     const first = createCells({ storage });
     first.write(10, 64, 10, 'sand');
@@ -211,7 +211,7 @@ test('a block that is gone when its region is saved, and then comes back, is fou
     assert.ok(cells.namesWithin({ x: 0, y: 64, z: 0 }, 16).has('furnace'));
 });
 
-test('C3b: only a few regions stay in memory, and one pushed out is written first', () => {
+test('only a few regions stay in memory, and one pushed out is written first', () => {
     const storage = memoryStorage();
     const cells = createCells({ storage, maxLoadedRegions: 2 });
     for (let i = 0; i < 6; i++) cells.write(i * 64, 0, 0, `block_${i}`);
@@ -220,7 +220,7 @@ test('C3b: only a few regions stay in memory, and one pushed out is written firs
     for (let i = 0; i < 6; i++) assert.equal(cells.read(i * 64, 0, 0), `block_${i}`);
 });
 
-test('C4: a cube with more block names than fit in a byte still works', () => {
+test('a cube with more block names than fit in a byte still works', () => {
     const cells = createCells();
     for (let i = 0; i < 300; i++) cells.write(i % 16, (i >> 4) % 16, i >> 8, `block_${i}`);
     assert.equal(cells.read(0, 0, 0), 'block_0');
@@ -241,7 +241,7 @@ test('C4: a cube with more block names than fit in a byte still works', () => {
     assert.equal(cells.cubeSummary(0, 0, 0).names.size, 3);
 });
 
-test('C5: cells survive a save and a load, and a damaged region file is set aside', () => {
+test('cells survive a save and a load, and a damaged region file is set aside', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'cells-'));
     const now = clock();
     const cells = createCells({ storage: fileStorage(dir), now });
@@ -288,7 +288,7 @@ test('C5: cells survive a save and a load, and a damaged region file is set asid
     assert.equal(open().read(9, 63, 4), 'sand');
 });
 
-test('C6: only names are saved, so a file loads under a game version whose numbers differ', () => {
+test('only names are saved, so a file loads under a game version whose numbers differ', () => {
     // Two game versions number the same blocks differently. The recorder turns numbers into names
     // before they reach the store, so the store never sees a number.
     const oldVersion = { 1: 'stone', 2: 'oak_door', 3: 'chest' };

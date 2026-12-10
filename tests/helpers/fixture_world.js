@@ -8,6 +8,7 @@
 // (or in an "unloaded" region) as unknown, the way a client sees chunks it hasn't received.
 import { EventEmitter } from 'node:events';
 import minecraftData from 'minecraft-data';
+import prismarineBlock from 'prismarine-block';
 import Vec3 from 'vec3';
 import { GAME_VERSION } from './game_version.js';
 
@@ -145,12 +146,14 @@ export function fixtureWorld({ version = GAME_VERSION, min = [-32, -16, -32], ma
  */
 export function stubBot(world, { position = [0.5, 1, 0.5], yaw = 0, pitch = 0, entities = [] } = {}) {
     const registry = world.registry;
+    const Block = prismarineBlock(registry);
     const blockAt = pos => {
         const x = Math.floor(pos.x), y = Math.floor(pos.y), z = Math.floor(pos.z);
         const id = world.getStateId(x, y, z);
         if (id == null) return null;
-        const b = registry.blocksByStateId[id];
-        return { name: b.name, type: b.id, stateId: id, position: new Vec3(x, y, z), boundingBox: b.boundingBox };
+        const block = Block.fromStateId(id, 0);
+        block.position = new Vec3(x, y, z);
+        return block;
     };
     const matches = (block, matching) => (typeof matching === 'function' ? matching(block)
         : [].concat(matching).includes(block.type));

@@ -114,7 +114,7 @@ test('a bot that is not registered keeps raw behavior even with the fair provide
     setWorldQueries(null);
 });
 
-test('P1: under strict fair play, world.js searches never touch raw blocks or entities', () => {
+test('under strict fair play, world.js searches never touch raw blocks or entities', () => {
     setWorldQueries(fairQueries);
     const { bot, perception, rawCalls, cow } = scene();
     registerFairPlay(bot, { perception, policy: resolvePolicy({ fair_play: 'strict' }) });
@@ -130,7 +130,7 @@ test('P1: under strict fair play, world.js searches never touch raw blocks or en
     setWorldQueries(null);
 });
 
-test('P2: each through-walls switch loosens exactly its own category', () => {
+test('each through-walls switch loosens exactly its own category', () => {
     setWorldQueries(fairQueries);
     const cases = [
         [{ ores_through_walls: true }, ['diamond_ore', 'oak_log', 'stone'], [1, 2]],
@@ -156,6 +156,16 @@ test('raw entities allowed by a switch still respect the entity distance', () =>
     registerFairPlay(bot, { perception, policy: resolvePolicy({ fair_play: 'custom', fair_play_custom: { mobs_through_walls: true, entity_distance: 3 } }) });
     assert.deepEqual(world.getNearbyEntities(bot, 64).map(e => e.id).sort(), [1, 2], 'the zombie is 5 blocks away');
     setWorldQueries(null);
+});
+
+test('a bot not yet in the world knows of no mobs, even with a switch that lets them through walls', () => {
+    const { bot, perception } = scene();
+    registerFairPlay(bot, { perception, policy: resolvePolicy({ fair_play: 'custom', fair_play_custom: { mobs_through_walls: true } }) });
+    perception.entities = () => [];
+    const entity = bot.entity;
+    bot.entity = null; // between a death and the respawn, or before the first spawn
+    assert.deepEqual(fairQueries.entities(bot), []);
+    bot.entity = entity;
 });
 
 test('which side of a block is in view comes from perception, and only the policy loosens it', () => {

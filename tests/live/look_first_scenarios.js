@@ -66,6 +66,13 @@ try {
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek; the bot may not
     const feet = () => bot.entity.position.floored();
+    // The cells round a spot, a layer a line from one below to two above: what is there, and after a slash what
+    // the bot knows there, where that differs (`?` when it knows nothing). For a failure to say what the bot met.
+    const { knownBlockAt } = await import('../../src/agent/library/look_first.js');
+    const around = at => [-1, 0, 1, 2].map(dy => `y ${at.y + dy}: ` + [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => {
+        const cell = at.offset(dx, dy, dz), real = rawName(cell.x, cell.y, cell.z), known = knownBlockAt(bot, cell);
+        return `${dx},${dz} ${real}${known?.name === real ? '' : `/${known?.name ?? '?'}`}`;
+    }).join(', ')).join('\n');
 
     // A thick stone floor with its top at y 69 and open air above, the bot in the middle. Each scene
     // starts from this, so one scene's digging can't spoil the next.
@@ -177,7 +184,7 @@ try {
         const lines = result.text.split('\n').filter(line => /Going up|surface|higher/.test(line));
         assert.equal(result.status, 'ok', result.text);
         assert.doesNotMatch(lines[0], /y=81/, 'the first words do not give away the surface');
-        assert.ok(feet().y >= 81, `it got to y ${feet().y}: ${result.text}`);
+        assert.ok(feet().y >= 81, `it got to y ${feet().y}: ${result.text}\n${around(feet())}`);
         assert.match(result.text, /Reached the surface at y=8\d/);
         return { said: lines };
     });

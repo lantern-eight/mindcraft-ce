@@ -19,9 +19,9 @@ function clock(start = 1_000_000) {
     return now;
 }
 
-// ---- K1: a thing is remembered, with when and from where ----
+// ---- A thing is remembered, with when and from where ----
 
-test('K1: a thing seen once is remembered after walking away, with when and from where', () => {
+test('a thing seen once is remembered after walking away, with when and from where', () => {
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
     const { thing, isNew } = things.see({ x: 10.7, y: 63, z: -3.2 }, 'furnace', { state: { facing: 'north', lit: 'false' }, from: 12, day: 3 });
@@ -44,7 +44,7 @@ test('K1: a thing seen once is remembered after walking away, with when and from
     assert.equal(things.get(10, 63, -4).from, 21, 'not the far-off spot it last glimpsed it from');
 });
 
-test('K1: nearest sorts by distance, respects limit and maximum distance, and filters by kind', () => {
+test('nearest sorts by distance, respects limit and maximum distance, and filters by kind', () => {
     const things = createThings({ scope: SCOPE, now: clock() });
     things.see({ x: 30, y: 64, z: 0 }, 'chest');
     things.see({ x: 5, y: 64, z: 0 }, 'barrel');
@@ -58,7 +58,7 @@ test('K1: nearest sorts by distance, respects limit and maximum distance, and fi
     assert.equal(things.list({ kinds: ['container'] }).length, 3);
 });
 
-test('K1: a thing that changes out of sight is still remembered; looking again marks it gone', () => {
+test('a thing that changes out of sight is still remembered; looking again marks it gone', () => {
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
     things.see({ x: 3, y: 64, z: 3 }, 'furnace');
@@ -79,7 +79,7 @@ test('K1: a thing that changes out of sight is still remembered; looking again m
     assert.equal(back.thing.goneAt, undefined);
 });
 
-test('K1: seeing the same thing again refreshes it; seeing something else there replaces it', () => {
+test('seeing the same thing again refreshes it; seeing something else there replaces it', () => {
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
     things.see({ x: 1, y: 2, z: 3 }, 'chest');
@@ -94,7 +94,7 @@ test('K1: seeing the same thing again refreshes it; seeing something else there 
     assert.equal(things.size, 1);
 });
 
-test('K1: reported things are kept apart from seen ones until the bot sees them', () => {
+test('reported things are kept apart from seen ones until the bot sees them', () => {
     const things = createThings({ scope: SCOPE, now: clock() });
     things.report({ x: 100, y: 70, z: 100 }, 'chest', 'Alex');
     assert.equal(things.nearest(['chest'], HERE).length, 0, 'not a target by default: unverified');
@@ -106,7 +106,7 @@ test('K1: reported things are kept apart from seen ones until the bot sees them'
     assert.equal(things.nearest(['chest'], HERE).length, 1);
 });
 
-test('K1: box queries work across negative coordinates, and caps drop the oldest first', () => {
+test('box queries work across negative coordinates, and caps drop the oldest first', () => {
     const now = clock();
     const things = createThings({ scope: SCOPE, now, maxPerName: 3 });
     for (const x of [-17, -1, 16]) for (const z of [-17, 0, 31]) things.see({ x, y: 64, z }, 'chest');
@@ -125,7 +125,7 @@ test('K1: box queries work across negative coordinates, and caps drop the oldest
     assert.deepEqual(things.nearest(['iron_ore'], { x: 100, y: 64, z: 0 }, { limit: 10 }).map(t => t.x).sort(), [102, 103, 104]);
 });
 
-test('K1: things save and load per scope, a different world starts empty, and a damaged file is set aside', () => {
+test('things save and load per scope, a different world starts empty, and a damaged file is set aside', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'things-'));
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
@@ -164,9 +164,9 @@ test('K1: things save and load per scope, a different world starts empty, and a 
     assert.equal(warnings.length, 1);
 });
 
-// ---- K2: two-block things ----
+// ---- Two-block things ----
 
-test('K2: a double chest is one thing, and opening either half updates the same contents', () => {
+test('a double chest is one thing, and opening either half updates the same contents', () => {
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
     const left = { x: 5, y: 64, z: 5 }, right = { x: 6, y: 64, z: 5 };
@@ -197,7 +197,7 @@ test('K2: a double chest is one thing, and opening either half updates the same 
     assert.equal(things.setContents({ x: 50, y: 64, z: 0 }, []), null, 'no container is remembered there');
 });
 
-test('K2: kinds.js says where the other half of a chest, a bed and a door is', () => {
+test('kinds.js says where the other half of a chest, a bed and a door is', () => {
     // A chest facing north has its front to the north; the half marked left has its partner to the east.
     assert.deepEqual(partnerOffset('chest', { facing: 'north', type: 'left' }), { x: 1, y: 0, z: 0 });
     assert.deepEqual(partnerOffset('chest', { facing: 'north', type: 'right' }), { x: -1, y: 0, z: 0 });
@@ -241,9 +241,9 @@ test('kinds go by name pattern, so a block from a newer game version needs no ch
     assert.equal(isHerdAnimal('zombie'), false);
 });
 
-// ---- K3: where is the iron? ----
+// ---- Where is the iron? ----
 
-test('K3: "where is iron?" answers from container contents, nearest first, with the age of each look', () => {
+test('"where is iron?" answers from container contents, nearest first, with the age of each look', () => {
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
     things.see({ x: 40, y: 64, z: 0 }, 'chest', { from: 9 });
@@ -272,9 +272,9 @@ test('K3: "where is iron?" answers from container contents, nearest first, with 
     assert.deepEqual(things.findItem('iron', HERE).map(hit => hit.x), [4]);
 });
 
-// ---- K4: fields and herds ----
+// ---- Fields and herds ----
 
-test('K4: a field keeps its count and ripe count, and a herd is replaced when its cube is seen again', () => {
+test('a field keeps its count and ripe count, and a herd is replaced when its cube is seen again', () => {
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
     const box = { min: { x: 0, y: 64, z: 0 }, max: { x: 7, y: 64, z: 3 } };

@@ -282,12 +282,6 @@ export function mustCollectManually(blockName) {
     return full_names.includes(blockName.toLowerCase()) || partial_names.some(partial => blockName.toLowerCase().includes(partial));
 }
 
-// The game's own names carry a `minecraft:` namespace, which models often write. The data is keyed by the
-// bare name, so the namespace is dropped before a lookup.
-function bareName(name) {
-    return typeof name === 'string' && name.startsWith('minecraft:') ? name.slice('minecraft:'.length) : name;
-}
-
 // Blocks that do something when a player clicks them with a block in hand: open a screen, toggle, turn,
 // take an item, or let the player lie down. A block placed against one of these needs a sneak, or the click
 // uses the block instead and nothing is placed. Named exactly, or by the endings a whole family shares.
@@ -309,8 +303,14 @@ export function actsWhenClicked(blockName) {
     return ACTS_WHEN_CLICKED.has(blockName) || ACTS_WHEN_CLICKED_ENDINGS.some(ending => blockName.endsWith(ending));
 }
 
+// The game's own names carry a `minecraft:` namespace, which models often write. The data is keyed by the
+// bare name, so the namespace is dropped before a lookup.
+export function normalizeMinecraftName(name) {
+    return typeof name === 'string' && name.startsWith('minecraft:') ? name.slice('minecraft:'.length) : name;
+}
+
 export function getItemId(itemName) {
-    let item = mcdata.itemsByName[bareName(itemName)];
+    let item = mcdata.itemsByName[normalizeMinecraftName(itemName)];
     if (item) {
         return item.id;
     }
@@ -326,7 +326,7 @@ export function getItemName(itemId) {
 }
 
 export function getBlockId(blockName) {
-    let block = mcdata.blocksByName[bareName(blockName)];
+    let block = mcdata.blocksByName[normalizeMinecraftName(blockName)];
     if (block) {
         return block.id;
     }

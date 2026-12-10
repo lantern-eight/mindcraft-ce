@@ -271,7 +271,9 @@ Under fair play the map is fed from world memory instead: what the bot has seen,
 to the map when the bot first remembers something in it, and again whenever what it remembers there changes; on
 a spawn or in a new dimension, memory round the bot is sent afresh. Cells the bot never saw go as air, so the map
 takes a column's ground to be the highest block seen in it, and knows nothing of a column the bot saw nothing of.
-The map's list of the chunks it may answer for holds the columns sent, while they are loaded round the bot. With
+The map's list of the chunks it may answer for holds the columns memory knows something of, while they are loaded
+round the bot. Memory is a chunk source for Mindcraft-CE's feed (`MemoryColumns`), which still does the queueing,
+batching, retries and dimension handling. With
 fair play on and world memory off, nothing is sent at all. With fair play off, the map gets Mindcraft-CE's feed,
 as it would without this fork, on Java Edition. That feed reads chunks in Java's shape only, so on Bedrock Edition
 the map is fed from world memory whatever fair play is set to, with block names put into Java's, which the map

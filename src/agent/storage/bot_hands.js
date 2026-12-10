@@ -100,6 +100,10 @@ export function botHands(bot, { goTo, blockAt, isChest = () => true, reach = ARM
         const gap = axis => Math.max(pos[axis] - eye[axis], 0, eye[axis] - (pos[axis] + 1));
         return Math.hypot(gap('x'), gap('y'), gap('z')) <= reach;
     };
+    // The windows handed out by `tryOpen`. A click given up on that is answered after all is answered with the
+    // window a later click opened (every click waiting for a window gets the one that opens), so it closes
+    // only a window nobody took.
+    const taken = new WeakSet();
     /** Opens whichever half of the chest will open. Gives the window, or the reason there is none. */
     const tryOpen = async halves => {
         let problem = null;
@@ -111,11 +115,14 @@ export function botHands(bot, { goTo, blockAt, isChest = () => true, reach = ARM
             }
             const opening = bot.openContainer(block);
             try {
-                return { window: await within(opening, openTimeoutMs, 'it did not open') };
+                const window = await within(opening, openTimeoutMs, 'it did not open');
+                taken.add(window);
+                return { window };
             } catch (error) {
                 problem = error;
-                // Should it open after all once the bot has given up on it, it is closed again.
-                opening.then(late => late?.close?.(), () => {});
+                // Should it open after all once the bot has given up on it, it is closed again, unless a later
+                // click took it: that is known only once the later click's own wait has ended.
+                opening.then(late => setTimeout(() => { if (late && !taken.has(late)) late.close?.(); }, 0), () => {});
             }
         }
         return { problem };
@@ -141,8 +148,11 @@ export function botHands(bot, { goTo, blockAt, isChest = () => true, reach = ARM
             const near = halves.some(inReach);
             if (!near) await walkUp();
             let { window, problem } = await tryOpen(halves);
-            if (!window && near) {
-                await walkUp();
+            // A chest that didn't open is clicked once more, as a player would: from close up when it was
+            // tried from where the bot stood, and again from where it is when the bot had walked to it (a
+            // busy server can be slow to answer a click).
+            if (!window) {
+                if (near) await walkUp();
                 ({ window, problem } = await tryOpen(halves));
             }
             if (!window) throw problem;

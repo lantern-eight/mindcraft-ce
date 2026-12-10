@@ -104,6 +104,37 @@ test('findBlocks takes a predicate, including one that looks at where the block 
     assert.deepEqual([all[0].x, all[0].y, all[0].z], [3, 1, 0], 'nearest first');
 });
 
+test('findBlocks finds what a predicate that needs a position accepts, among real blocks in view', () => {
+    // The predicate answers no, without throwing, for a block that has no place in the world: it can't say
+    // whether such a block is high enough. Each real block in view is judged where it is.
+    const { bot, perception } = setup(w => {
+        w.set('oak_log', 3, 1, 0);
+        w.set('oak_log', 3, 2, 0);
+        w.set('oak_log', -5, 1, 2);
+    });
+    assert.equal(typeof bot.blockAt(at(3, 2, 0)).constructor.fromStateId, 'function', 'the world hands out real blocks');
+    const high = b => b.name === 'oak_log' && b.position?.y >= 2;
+    assert.deepEqual(perception.findBlocks({ matching: high, maxDistance: 16, count: 10 }).map(p => [p.x, p.y, p.z]), [[3, 2, 0]]);
+    const east = b => Boolean(b.position) && b.position.x > 0 && b.name === 'oak_log';
+    assert.deepEqual(perception.findBlocks({ matching: east, maxDistance: 16, count: 10 }).map(p => [p.x, p.y, p.z]),
+        [[3, 1, 0], [3, 2, 0]]);
+    // One that looks only at the block's kind still lets the search skip every state that can't match.
+    assert.deepEqual(perception.findBlocks({ matching: b => b.name === 'diamond_ore', maxDistance: 16, count: 10 }), []);
+});
+
+test('memory: a predicate that needs a position finds a remembered block where it is', () => {
+    const { bot, perception } = setup(w => {
+        w.set('chest', 6, 1, 0);
+        w.fill('stone', [6, 1, 3], [6, 5, 8]);
+    });
+    perception.findBlocks({ matching: () => true, maxDistance: 32, count: 100 }); // sees the chest
+    bot.moveTo(6.5, 1, 10.5); // behind the wall: the chest is only remembered now
+    const east = b => b.name === 'chest' && b.position?.x > 0;
+    assert.deepEqual(perception.findBlocks({ matching: east, maxDistance: 32, count: 3 }).map(p => [p.x, p.y, p.z]), [[6, 1, 0]]);
+    const west = b => b.name === 'chest' && b.position?.x < 0;
+    assert.deepEqual(perception.findBlocks({ matching: west, maxDistance: 32, count: 3 }), []);
+});
+
 test('memory: a block seen earlier stays known out of view, exactly as it was seen, until the bot looks again', () => {
     const now = clock();
     const { world, bot, remembered, recorder, perception } = setup(w => {
@@ -227,14 +258,14 @@ test('stop() removes every listener perception added, so respawns do not pile th
     assert.deepEqual(packets.map(p => bot._client.listenerCount(p)), [0, 0, 0]);
 });
 
-test('E1: a mob behind a wall is not perceived; one in view is', () => {
+test('a mob behind a wall is not perceived; one in view is', () => {
     const zombie = { id: 7, type: 'hostile', name: 'zombie', position: at(8.5, 1, 0.5), height: 1.95 };
     const cow = { id: 8, type: 'animal', name: 'cow', position: at(-6.5, 1, 0.5), height: 1.4 };
     const { perception } = setup(w => w.fill('stone', [4, 1, -3], [4, 6, 3]), { entities: [zombie, cow] });
     assert.deepEqual(perception.entities().map(e => e.name), ['cow']);
 });
 
-test('E4: a mob that slips out of view stays known for a moment, then is forgotten', () => {
+test('a mob that slips out of view stays known for a moment, then is forgotten', () => {
     const now = clock();
     const zombie = { id: 7, type: 'hostile', name: 'zombie', position: at(8.5, 1, 0.5), height: 1.95 };
     const { world, perception } = setup(() => {}, { entities: [zombie], now });
@@ -268,7 +299,7 @@ test('a mob that slipped out of view is known where it was last seen, not where 
     assert.equal(perception.entities()[0], zombie);
 });
 
-test('E3: name tags show standing players through walls within 64 blocks, but not sneaking ones', () => {
+test('name tags show standing players through walls within 64 blocks, but not sneaking ones', () => {
     const standing = { id: 9, type: 'player', username: 'Alex', position: at(10.5, 1, 0.5), height: 1.8, eyeHeight: 1.62 };
     const sneaking = { id: 10, type: 'player', username: 'Sam', position: at(10.5, 1, 4.5), height: 1.5, eyeHeight: 1.27 };
     const far = { id: 11, type: 'player', username: 'Kim', position: at(10.5, 1, 0.5).offset(70, 0, 0), height: 1.8, eyeHeight: 1.62 };
@@ -377,7 +408,7 @@ test('open_face sight sees ore in a sealed cave; ray sight does not', () => {
     assert.equal(openFace.perception.blockAt(at(11, 2, 0)).name, 'diamond_ore');
 });
 
-test('E2: hearing gives what and roughly where, never coordinates, and only within the hearing radius', () => {
+test('hearing gives what and roughly where, never coordinates, and only within the hearing radius', () => {
     const now = clock();
     const { perception } = setup(() => {}, { now });
     perception.hearSound('minecraft:entity.zombie.ambient', at(6, 1, -6));
@@ -480,9 +511,18 @@ test('describeDirection and soundSubject', () => {
     // A bow's twang is told apart from a skeleton's rattle, as a player hears it.
     assert.equal(soundSubject('minecraft:entity.skeleton.shoot'), 'skeleton (shooting)');
     assert.equal(soundSubject('minecraft:entity.skeleton.ambient'), 'skeleton');
+    assert.equal(soundSubject('minecraft:entity.creeper.primed'), 'creeper (hissing)');
+    // A mob's sound named for what it does is still that mob's, so a mob in view is the one heard.
+    assert.equal(soundSubject('minecraft:entity.zombie.break_wooden_door'), 'zombie');
+    assert.equal(soundSubject('minecraft:entity.zombie.attack_wooden_door'), 'zombie');
+    assert.equal(soundSubject('minecraft:entity.villager.work_armorer'), 'villager');
+    assert.equal(soundSubject('minecraft:entity.iron_golem.attack'), 'iron_golem');
+    assert.equal(soundSubject('minecraft:entity.zombie_villager.ambient'), 'zombie_villager');
+    assert.equal(soundSubject('minecraft:entity.experience_orb.pickup'), null);
+    assert.equal(soundSubject('minecraft:entity.fishing_bobber.splash'), null);
 });
 
-test('W7: doors, chests, footsteps and explosions are heard; a source in view is marked seen, a blast is always news', () => {
+test('doors, chests, footsteps and explosions are heard; a source in view is marked seen, a blast is always news', () => {
     const cow = { id: 8, type: 'animal', name: 'cow', position: at(-6.5, 1, 0.5), height: 1.4 };
     const { perception } = setup(w => w.fill('stone', [4, 1, -6], [4, 6, 6]), { entities: [cow] }); // a wall to the east
     perception.hearSound('minecraft:block.wooden_door.open', at(8, 1, 0));   // behind the wall
@@ -498,6 +538,28 @@ test('W7: doors, chests, footsteps and explosions are heard; a source in view is
     assert.equal(heard['explosion west'].seen, false);
     assert.equal(heard['explosion west'].news, true);
     assert.equal(heard['door (opened) east'].news, false);
+});
+
+test('a search runs out of its time budget part way through a section full of matches, not only between sections', () => {
+    let t = 0;
+    const clockReads = () => (t += 30); // every look at the clock takes 30 ms; the budget is 100
+    // Sixty ores in plain view overhead, all in the section above the bot's: the nearest past the few blocks round
+    // the bot that are always looked over.
+    const { world, perception } = setup(w => { for (let x = 1; x <= 12; x++) for (let z = 1; z <= 5; z++) w.set('diamond_ore', x, 17, z); },
+        { options: { searchBudgetMs: 100, clock: clockReads, warn: () => {} } });
+    const found = perception.findBlocks({ matching: diamond(world), maxDistance: 20, count: 100 });
+    assert.equal(perception.stats().searchesCut, 1);
+    assert.ok(found.length > 0 && found.length < 60, `it stopped part way through the section, with ${found.length}`);
+});
+
+test('however busy the machine, the blocks within a few blocks of the bot are always found', () => {
+    let t = 0;
+    const slow = () => (t += 500); // every look at the clock is past a 100 ms budget
+    // The bot stands at a corner of four sections: the ore is in one of them, which may be looked over last.
+    const { world, perception } = setup(w => w.set('diamond_ore', -3, 1, -2),
+        { options: { searchBudgetMs: 100, clock: slow, warn: () => {} } });
+    const found = perception.findBlocks({ matching: diamond(world), maxDistance: 16, count: 5 });
+    assert.deepEqual(found.map(p => [p.x, p.y, p.z]), [[-3, 1, -2]]);
 });
 
 test('a search that runs out of its time budget is counted and noted in the log, at most once a minute', () => {

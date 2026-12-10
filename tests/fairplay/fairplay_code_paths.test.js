@@ -45,7 +45,7 @@ function agentWith(custom = {}, build = () => {}) {
     return { agent, bot, chats, done, world: w };
 }
 
-test('C6a: !newAction code runs with the fair facade, not the raw bot', async () => {
+test('!newAction code runs with the fair facade, not the raw bot', async () => {
     const { agent, chats, done } = agentWith();
     const coder = new Coder(agent);
     const staged = await coder._stageCode("return [typeof bot._client, typeof bot.world, typeof agent, typeof process];");
@@ -57,7 +57,7 @@ test('C6a: !newAction code runs with the fair facade, not the raw bot', async ()
     done();
 });
 
-test('C6b: executeCode runs without the agent or host globals', async () => {
+test('executeCode runs without the agent or host globals', async () => {
     const { agent, done } = agentWith();
     const result = await new ExecutorCodeAgent(agent)._executeCode(
         'return [typeof agent, typeof process, typeof bot._client, typeof skills.collectBlock];');
@@ -65,7 +65,7 @@ test('C6b: executeCode runs without the agent or host globals', async () => {
     done();
 });
 
-test('C6c/C7: a generated augment runs in the runner, keeps named params and args, and writes no module', async () => {
+test('a generated augment runs in the runner, keeps named params and args, and writes no module', async () => {
     const { agent, done } = agentWith();
     const tool = new CodeAgent(agent)._registerFair(agent.fairPlay.codeRunner(), {
         augment_name: 'doubleIt', description: 'Doubles a number.',
