@@ -123,6 +123,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   keys and stands until it has one (the pathfinder pin has a fix of this fork's,
   PrismarineJS/mineflayer-pathfinder#445). Over 166 route trips on both editions with it there was no death,
   where there had been about one in a hundred.
+- With fair play's turning speed, a bot no longer jumps the wrong way while its head is still coming round. A
+  sprinting jump throws a player the way they face, whatever keys they hold, so a jump asked for just after a
+  corner carried the bot off to one side: at the rim of a ravine, into it. A jump on a walk now waits, the bot
+  standing, the few ticks it takes to face the way it jumps. On a forest route with a ravine across it, two
+  Bedrock trips in twelve had fallen in that way; none in the next twelve.
 - A bot building a pillar up out of a shaft no longer ends its walk a block up with no path when the block it
   placed under itself didn't take. The route was planned again at the top of the jump, over air, where
   there is no move; it now waits a moment for the bot to land (the pathfinder pin has a fix of this fork's,
