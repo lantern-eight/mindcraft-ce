@@ -297,13 +297,13 @@ export function withNotes(result, memory) {
 const memoryOf = agent => agent.worldMemory?.memory ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 
-// The map's own !recall (Cartography) tells what the ground was like at a spot given by x and z. This command
-// takes over its name, so a question put as a spot goes on to the map whenever the map is on.
-const mapRecall = topographyList.find(command => command.name === '!recall');
+// The map's !mapRecall (Cartography) tells what the ground was like at a spot given by x and z. A question put
+// to this command as a spot goes on to the map whenever the map is on.
+const mapRecall = topographyList.find(command => command.name === '!mapRecall');
 const mapOn = agent => (agent.prompter?.profile?.cartography_enabled ?? settings.cartography_enabled ?? false) !== false;
 const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
 
-// Registered in place of fair play's own !recall, which only knows block types, and of the map's.
+// Registered in place of fair play's own !recall, which only knows block types.
 export const recallCommand = {
     name: '!recall',
     description: 'Ask what you remember, however far away: a block type ("sand", "iron_ore"), a kind of thing ("chest", "door", "bed"), '
