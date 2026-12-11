@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- World memory stands by itself: it imports none of this fork's other modules, and is handed what it uses of
+  them (danger costs, whose a block or field is, who asked, how a trip may go, the travel hook) as links when it
+  is installed, each optional ([docs/world-memory.md](docs/world-memory.md), "For Developers"). Other code
+  uses it through `src/agent/memory/index.js`. Which world and dimension the bot is in, and the folder each
+  module keeps its files in, moved to `src/agent/scope/`, as chest sorting, farming, smelting and explore use
+  them too. The bot remembers and walks as before, and memory saved before loads as it was.
+
 ## [1.47.0-bedrock.1.49.0] - 2026-12-11
 
 Mindcraft-CE's develop merged in: native vision; building tools that, under fair play, read only what the bot

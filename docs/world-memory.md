@@ -362,7 +362,8 @@ All of it lives in `src/agent/memory/`:
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
-| `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
+| `index.js` | **What code outside the folder may use:** installing it, its links, and the pieces a host can put together its own way |
+| `install.js` | Starts it for one agent, fair play on or off, takes its links, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
 
@@ -392,7 +393,30 @@ looked down on, up to the height its eye was at, and under a roof it looked up a
 far as the eye: in a tunnel the bot sees the floor and the roof from the height it stands at, and the rock
 over and under the tunnel is no more open for that. Saved places are swapped in through a stand-in with the same
 calls as the place bank. Travel has one line added: before it plans a walk, it asks a guide whether the
-bot knows a way, and the navigator is that guide. See [`core-hooks.md`](core-hooks.md).
+bot knows a way, and the navigator is that guide, handed to travel through memory's `useTravelGuide` link. See
+[`core-hooks.md`](core-hooks.md).
+
+**Standing by itself.** World memory imports its own files, what it is built on (perception, the edition seam,
+`src/agent/scope/`) and the Mindcraft-CE files it plugs into (the settings, the command list, the skills,
+Cartography's feed and commands), and nothing else of this fork. What it uses of this fork's other modules it is
+handed as **links** when it is installed, `installWorldMemory(agent, { links })`. Each is optional, and memory does
+without one it isn't given:
+
+| Link | What memory asks it | Without it |
+|---|---|---|
+| `priceAt(bot, point)` | What a spot costs a remembered way (a danger zone). A way that goes deeper into a dearer place is left to ordinary travel | Every spot costs nothing |
+| `givenUpAt(bot, point)` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | None |
+| `ownerOf(bot, cell)` | Why a remembered block is someone's (good-neighbor rules). A way blocked by one makes the rest of the trip dig nothing | No block is anyone's |
+| `fieldOwnerOf(bot, field)` | Whose a remembered field is, for `!recall` (farming's field book) | `!recall` names no owners |
+| `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place | Who told is not recorded |
+| `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |
+| `useTravelGuide(guide)` | Hands travel the navigator as the guide it asks before it plans a walk | Travel never follows the trail; `!goToPlace` and the commands still use it |
+
+`src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` and fair play's installer pass them.
+`NO_LINKS` in `install.js` is the list. Code outside the folder imports only `index.js`, and `kinds.js` and
+`block_state.js`, which only know about blocks and run nothing. At run time a module reads the open memory from
+the agent's handle, `agent.worldMemory` (its `memory`, `recorder`, `navigator` and `perception`), so that it works
+the same with world memory off. `tests/memory/memory_imports.test.js` keeps both sides of this.
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.
 `tests/live/memory_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole thing on a real
