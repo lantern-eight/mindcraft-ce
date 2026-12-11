@@ -5,7 +5,11 @@
 // walk the server is busy making as it goes. So the land round spawn is made once, a square at a time, saved,
 // and kept under server_data/; each run then starts its server on a fresh copy of it, so nothing one run dug
 // or placed is there for the next.
-import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+//
+// Runs side by side on one machine may each find a land not made yet. One of them makes it while the rest wait,
+// then take it, as they would have if it had been there: two servers making land at once would want the same
+// port and twice the memory, and the second would make the land again for nothing.
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { vanillaFixture, delay, waitFor } from '../live/vanilla_fixture.js';
 import { GAME_VERSION } from './game_version.js';
@@ -56,6 +60,35 @@ export async function makeTiles(server, tiles, report = () => {}) {
     await waitFor(() => server.log.slice(savedAt).includes('Saved the game'), 600000, () => 'the save never finished');
 }
 
+// Held while a land is made, by the one run on this machine making one. A lock older than this was left by a run
+// that stopped while it made land (making the biggest takes about a quarter of an hour on a slow machine).
+const MAKING_LOCK = path.resolve('server_data/seeded-land.making');
+const STALE_LOCK_MS = 90 * 60 * 1000;
+
+/**
+ * Waits until this run is the one making land on this machine, and returns the way to let go.
+ * @param {(line: object) => void} report
+ * @param {object} [options] - for tests
+ * @returns {Promise<() => void>}
+ */
+export async function holdLandLock(report, { lock = MAKING_LOCK, staleMs = STALE_LOCK_MS, pollMs = 5000 } = {}) {
+    let said = false;
+    for (;;) {
+        try {
+            mkdirSync(path.dirname(lock), { recursive: true });
+            mkdirSync(lock);
+            return () => rmSync(lock, { recursive: true, force: true });
+        } catch (error) {
+            if (error.code !== 'EEXIST') throw error;
+        }
+        let age = 0;
+        try { age = Date.now() - statSync(lock).mtimeMs; } catch { continue; } // let go just now: try again
+        if (age > staleMs) { rmSync(lock, { recursive: true, force: true }); continue; }
+        if (!said) { report({ waiting: 'another run on this machine is making land' }); said = true; }
+        await delay(pollMs);
+    }
+}
+
 /**
  * The kept land for a seed, made first if it isn't there yet.
  * @returns {Promise<string>} the world folder
@@ -64,6 +97,17 @@ export async function seededLand({ seed, radius = 1024, port = 55949, report = (
     const dir = landDir(seed);
     const world = path.join(dir, 'world');
     if (existsSync(path.join(world, 'level.dat'))) return world;
+    const letGo = await holdLandLock(report);
+    try {
+        // Made while this run waited for the lock.
+        if (existsSync(path.join(world, 'level.dat'))) return world;
+        return await makeSeededLand({ seed, radius, port, report, dir, world });
+    } finally {
+        letGo();
+    }
+}
+
+async function makeSeededLand({ seed, radius, port, report, dir, world }) {
     // Given more memory than a test server usually has: a tile is 256 chunks made at once, on as many threads
     // as the machine has cores, and on a machine with many the usual limit runs out. The save at the end writes
     // every chunk in one tick of the server, which on a slow disk is minutes: so chunks are written without
