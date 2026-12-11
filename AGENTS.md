@@ -245,7 +245,8 @@ declined.
    The `fix/` branches it broke off are offered upstream, when the maintainer says so, and their lines are in
    `docs/upstream.md`.
 2. A last commit, "Release X": the Unreleased lines move under a heading with the version and the date,
-   with its compare link at the bottom of `CHANGELOG.md`; the version goes in `package.json` and in both
+   under a short paragraph that says what the release is about (that section becomes the GitHub release's
+   notes, step 3), with its compare link at the bottom of `CHANGELOG.md`; the version goes in `package.json` and in both
    places at the top of `package-lock.json`. With the version set, run `node
    tests/live/fairplay_perception_bench.js --record`: it must pass against the last release's timings, and
    its result in `tests/live/perception_bench_results.json` goes in this commit. So does the full route round's
@@ -253,7 +254,13 @@ declined.
    tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results.json` under
    the version. Only for a release, not for each commit on a working branch.
 3. When approved, push the branch and open its pull request into `main`. Once it is merged,
-   put a signed, annotated tag `vX` on the merge commit and push the tag.
+   put a signed, annotated tag `vX` on the merge commit and push the tag. **Every release is a GitHub
+   release, not only a tag:** pushing the tag runs `.github/workflows/release.yml`, which publishes the
+   release `vX` with the version's changelog section as its notes (`.github/release_notes.js`; on `bedrock`
+   the pins' section of `CHANGELOG-bedrock.md` follows). Check it is there (`gh release view vX`). If the
+   workflow failed, run it by hand for the tag (`gh workflow run release.yml -f tag=vX`), which also puts
+   the notes right on a release that has them wrong. A release of `bedrock`'s pins alone is tagged and
+   released the same way, on its merge commit into `bedrock`.
 4. Then bring it to `bedrock`: merge `main` into a working branch cut from `bedrock` (with any pin changes),
    check `git diff --stat origin/main origin/bedrock` lists only the files in "What Differs Between the
    Branches", and open its pull request into `bedrock`.
