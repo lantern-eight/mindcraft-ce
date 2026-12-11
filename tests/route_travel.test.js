@@ -262,16 +262,28 @@ test('hand back: someone speaks to the bot mid-trip', async () => {
     assertHandBack(result, 'handback', /Alex spoke to you/);
 });
 
+// the places among `list` within `radius` of where the bot is, as memory answers
+const placesAt = list => (agent, pos, radius) => list.filter(p => Math.hypot(p.x - pos.x, p.z - pos.z) <= radius);
+
 test('hand back: entering a known place not recently visited; a recently visited one is skipped', async () => {
-    const old = [{ name: 'Oak Hollow', x: 40, z: 0, visited: true, lastVisitTs: 1 }];
-    let r = await handBackScenario({}, () => ({ nearbyPlaces: () => old, now: () => 10 * 3600 * 1000 }));
+    const old = [{ name: 'Oak Hollow', x: 120, z: 0, visited: true, lastVisitTs: 1 }];
+    let r = await handBackScenario({}, () => ({ nearbyPlaces: placesAt(old), now: () => 10 * 3600 * 1000 }));
     assertHandBack(r.result, 'handback', /entering Oak Hollow/);
-    const fresh = [{ name: 'Oak Hollow', x: 40, z: 0, visited: true, lastVisitTs: 9.9 * 3600 * 1000 }];
-    r = await handBackScenario({}, () => ({ nearbyPlaces: () => fresh, now: () => 10 * 3600 * 1000 }));
+    const fresh = [{ name: 'Oak Hollow', x: 120, z: 0, visited: true, lastVisitTs: 9.9 * 3600 * 1000 }];
+    r = await handBackScenario({}, () => ({ nearbyPlaces: placesAt(fresh), now: () => 10 * 3600 * 1000 }));
     assert.equal(r.result.status, 'ok');
-    const bridgePlace = [{ name: 'bridge near (10,0)', x: 40, z: 0, visited: false, lastVisitTs: null }];
-    r = await handBackScenario({}, () => ({ nearbyPlaces: () => bridgePlace }));
+    const bridgePlace = [{ name: 'bridge near (10,0)', x: 120, z: 0, visited: false, lastVisitTs: null }];
+    r = await handBackScenario({}, () => ({ nearbyPlaces: placesAt(bridgePlace) }));
     assert.equal(r.result.status, 'ok'); // a bridge we recorded ourselves never stops the trip
+});
+
+test('a place the trip set out from, or is going to, never hands it back', async () => {
+    const start = [{ name: 'Oak Hollow', x: 30, z: 0, visited: true, lastVisitTs: 1 }];
+    let r = await handBackScenario({}, () => ({ nearbyPlaces: placesAt(start), now: () => 10 * 3600 * 1000 }));
+    assert.equal(r.result.status, 'ok', r.result.text);
+    const end = [{ name: 'The Far Farm', x: 310, z: 0, visited: true, lastVisitTs: 1 }];
+    r = await handBackScenario({}, () => ({ nearbyPlaces: placesAt(end), now: () => 10 * 3600 * 1000 }));
+    assert.equal(r.result.status, 'ok', r.result.text);
 });
 
 test('hand back: entering a settlement', async () => {
@@ -314,8 +326,8 @@ test('topography_handback: a check set to null or false never hands back for tha
     r = await handBackScenario({ profile: { topography_handback: { nightLongTrip: null } } }, () => ({ goTo: nightOnTheWay() }));
     assert.equal(r.result.status, 'ok');
     r = await handBackScenario({ profile: { topography_handback: { placeRadius: null, settlementCheckMs: null } } }, () => ({
-        nearbyPlaces: () => [{ name: 'Oak Hollow', x: 40, z: 0, visited: true, lastVisitTs: 1 }],
-        settlementInside: async () => ({ id: 's1', kind: 'settlement', center: { x: 40, z: 0 } }),
+        nearbyPlaces: placesAt([{ name: 'Oak Hollow', x: 120, z: 0, visited: true, lastVisitTs: 1 }]),
+        settlementInside: async () => ({ id: 's1', kind: 'settlement', center: { x: 120, z: 0 } }),
     }));
     assert.equal(r.result.status, 'ok');
     let n = 0;

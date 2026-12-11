@@ -391,6 +391,8 @@ async function placeReason(trip, pos) {
     for (const p of places) {
         const key = `place:${p.name}`;
         if (trip.announced.has(key) || SILENT_PLACE.test(p.name)) continue;
+        // a place at the trip's end is where it was sent, not one it came upon on the way
+        if (Number.isFinite(p.x) && Number.isFinite(p.z) && hdist(p.x, p.z, trip.target.x, trip.target.z) <= limits.placeRadius) continue;
         trip.announced.add(key);
         if (recent(p)) continue;
         return `you are entering ${p.name}, ${p.visited ? 'a known place you have not visited recently' : 'a place you have only heard of'}`;
@@ -412,7 +414,7 @@ async function placeReason(trip, pos) {
 }
 
 /**
- * Counts as already said what was so when the trip began: low health or food, night, a player in range. Those
+ * Counts as already said what was so when the trip began: low health or food, night, a player or a known place in range. Those
  * were the caller's to weigh when it sent the bot, and handing back for them would stop the same trip sent again
  * at once. Only a change on the way hands back.
  */
@@ -423,8 +425,13 @@ function noteWhatIsSoAlready(trip) {
     const t = bot.time?.timeOfDay;
     const night = Number.isFinite(t) ? (t >= limits.nightStart && t < limits.nightEnd) : bot.time?.isDay === false;
     if (night) trip.announced.add('night');
-    if (limits.playerNear === null) return;
     const pos = bot.entity.position;
+    if (limits.placeRadius !== null) {
+        try {
+            for (const p of trip.deps.nearbyPlaces(trip.agent, pos, limits.placeRadius) ?? []) trip.announced.add(`place:${p.name}`);
+        } catch { /* a bot with no places to ask has none near */ }
+    }
+    if (limits.playerNear === null) return;
     try {
         for (const e of getNearbyPlayers(bot, Infinity)) {
             if (hdist(pos.x, pos.z, e.position.x, e.position.z) <= limits.playerNear) trip.announced.add(`player:${e.username}`);
