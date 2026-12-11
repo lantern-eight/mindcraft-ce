@@ -29,6 +29,11 @@ const rawQueries = Object.freeze({
      * a unit step out of that side. Stock Mindcraft never asked, so the raw answer is always yes.
      */
     seesFace: (_bot, _position, _face) => true,
+    /**
+     * Why blockAt has no block for a spot: 'unloaded', no chunk is there, or 'unseen', the bot hasn't seen it.
+     * Raw, a missing block is always a chunk that isn't loaded.
+     */
+    whyNoBlock: (_bot, _position) => 'unloaded',
 });
 
 let current = rawQueries;

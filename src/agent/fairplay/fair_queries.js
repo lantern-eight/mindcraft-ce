@@ -114,6 +114,13 @@ export const fairQueries = Object.freeze({
         return reg.perception.seesFace(position, face);
     },
 
+    // Not "unloaded" under fair play: whether a chunk is loaded somewhere the bot hasn't looked is the server's
+    // to know. What the bot knows is that it hasn't seen the spot.
+    whyNoBlock(bot, _position) {
+        const reg = registrations.get(bot);
+        return !reg || reg.policy.sight === 'all' ? 'unloaded' : 'unseen';
+    },
+
     nearestEntity(bot, match = () => true) {
         if (!registrations.has(bot)) return bot.nearestEntity(match);
         const here = bot.entity.position;

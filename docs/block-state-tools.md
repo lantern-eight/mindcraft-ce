@@ -17,6 +17,13 @@ For a building containing multiple materials, `inspectBuilding` reads an inclusi
 
 The bot validates the requested properties against the server's block registry and reads the result back after placement. A mismatch or unloaded chunk is a failure, not a confirmed placement. Existing matching blocks need no change. In cheat mode, valid block states use `/setblock`. In normal mode, explicit `facing` and `half` are supported for stairs; other explicit properties are reported as unsupported. Reorienting an existing stair in normal mode may require breaking and replacing it, consuming an item and requiring a suitable support block. Neighboring blocks may affect stair shape.
 
+Under fair play (`docs/fair-play.md`), the three inspection tools read what the bot knows, as every search in
+`world.js` does: a block in view, or one it remembers, and open air it has looked through. A spot it hasn't seen
+is reported as `"seen": false` (and in `inspectBuilding`'s palette as `{"unseen": true}`, counted apart as
+`unseen` by `inspectBlocks`), never as the block the server sent. `placeBlockAt` places at a spot it hasn't seen
+as at any other, looking first, and reads the result back once it is in view. With fair play off they read the
+world as the server sent it, as above.
+
 These tools use native function calling and are available independently of native vision and code execution settings. The agent's decision to inspect or repair remains model-dependent.
 
 The tool descriptions and agent prompts reserve building inspection tools for construction rather than terrain. This is model guidance, not a hard restriction; tool availability does not depend on the language or wording of the task.
