@@ -18,7 +18,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - Building tools, off by default (`building_tools`): `inspectBlock`, `inspectBlocks` and `inspectBuilding` read
   block names and states, `placeBlockAt` takes a stair's `facing` and `half` and checks the result, and
   `walkToCoordinates` walks without digging, building or teleporting (Mindcraft-CE). Under fair play the
-  inspection tools read only what the bot knows, and report a spot it hasn't seen as unseen.
+  inspection tools read only what the bot knows, and report a spot it hasn't seen as unseen. `walkToCoordinates`
+  walks as every walk does here (fair legs, the trail, corridors, stuck recovery), held to a careful trip on foot.
 - An opt-in to share requests to the Andy API for training (`andy_data_sharing`, off by default) (Mindcraft-CE).
 - With Cartography's map on (`cartography_enabled`), every far walk is routed over the map first, waypoint by
   waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE's router). Where the map ends, or has no

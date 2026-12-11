@@ -17,20 +17,10 @@ import { installMapRouting } from '../src/agent/corridor/map_route.js';
 import { setMapRoute } from '../src/agent/library/travel_guide.js';
 import Vec3 from 'vec3';
 import registryFactory from 'prismarine-registry';
-import rootSettings from '../settings.js';
-import { setSettings } from '../src/agent/settings.js';
 import { GAME_VERSION } from './helpers/game_version.js';
+import { loadGameData } from './helpers/game_data.js';
 
-// skills.js reads block names from mcdata.js, which loads its game data when a bot logs in. A bot pointed
-// at a closed port never connects; telling it that it logged in loads the data all the same.
-setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' });
-{
-    const mc = await import('../src/utils/mcdata.js');
-    const dataBot = mc.initBot('GameData');
-    dataBot.on('error', () => {});
-    dataBot.emit('login');
-    dataBot.end();
-}
+await loadGameData(); // the trip hands over to goToGoal, which reads block names
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(condition, ms = 5000) {

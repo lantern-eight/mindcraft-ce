@@ -16,6 +16,8 @@ import { Vec3 } from 'vec3';
 import ChunkColumn from 'prismarine-chunk';
 import { assertSupportedViewerVersion, resolveViewerVersion } from '../src/agent/vision/camera.js';
 import { Prompter } from '../src/models/prompter.js';
+import { loadGameData } from './helpers/game_data.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 import { Ollama } from '../src/models/ollama.js';
 
 class QwenMock { static prefix = 'qwen'; }
@@ -210,8 +212,11 @@ test('an unreachable viewpoint suggests separate movement and never retries dest
 });
 
 test('a separate walk can be followed by an observation at the reached position',async()=>{
+    await loadGameData(); // walkToCoordinates walks by goToGoal, which reads block names
     setSettings({building_tools:true,allow_vision:true});
     const f=observeFixture(bot=>{bot.entity.position=new Vec3(2.5,64,3.5);return Promise.resolve();});
+    Object.assign(f.bot,{registry:mcData(GAME_VERSION),version:GAME_VERSION,modes:{isOn:()=>false,pause(){},unpause(){}}});
+    f.bot.pathfinder.getPathFromTo=function*(){yield {result:{status:'success',path:[]}};};
     const moved=await executeTool(f.agent,'walkToCoordinates',{x:2,y:64,z:3});
     assert.equal(moved.status,'ok');assert.equal(f.captures(),0);
     const observed=await executeTool(f.agent,'observePosition',{});
