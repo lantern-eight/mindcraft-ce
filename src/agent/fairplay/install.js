@@ -25,6 +25,7 @@
 //  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
+import { nativeVisionIsFair } from './vision_rule.js';
 import settings from '../settings.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
@@ -325,6 +326,9 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
 
     agent.fairPlay = handle;
     console.log(`[fair play] ${policy.mode} mode is on.`);
+    const profile = agent.prompter?.profile ?? {};
+    if (config.allow_vision && (profile.native_vision ?? config.native_vision) && !nativeVisionIsFair(profile, config))
+        console.warn('[fair play] native_vision is off: its camera draws dark caves and night as if in daylight.');
     return handle;
 }
 

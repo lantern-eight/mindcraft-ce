@@ -16,6 +16,7 @@ const IMPORTS_FAIR_PLAY = {
     'src/agent/agent.js': 'Turns fair play on for the agent (core hook).',
     'src/agent/reflexes/gaze.js': 'Asks for the bot\'s fair-play handle, for the endermen its perception has in sight.',
     'src/agent/reflexes/creeper_reflex.js': 'Asks for the bot\'s fair-play handle, to tell whether a spot is in view.',
+    'src/agent/vision/vision_settings.js': 'Asks fair play\'s rules whether native vision\'s camera shows more than the bot may see (core hook 59).',
 };
 
 function* sourceFiles(dir) {

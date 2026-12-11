@@ -15,6 +15,12 @@ it verifies server-observed placement and accepts explicit states. The renderer'
 missing global THREE binding and staircase visibility are renderer fixes shared
 with legacy captures; they do not introduce image input or cleanup in legacy mode.
 
+**Under fair play native vision stays off** (this fork's `fair_play`, unless `sight` is `"all"`): the camera's
+renderer reads no light level, so a dark cave or the land at night comes out in daylight, which a player
+couldn't see (`src/agent/fairplay/vision_rule.js`). The bot says so in its log when the setting asks for it.
+Building tools are not the camera, and work under fair play, reading only what the bot knows
+([block-state-tools.md](block-state-tools.md)).
+
 The switches do not enable code execution. `allow_insecure_coding` remains an
 independent opt-in; inspection, placement and walking work without it.
 

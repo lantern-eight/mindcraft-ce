@@ -14,3 +14,14 @@ test('vision settings use global defaults and allow per-bot overrides including 
     assert.equal(visionSettings({native_vision:true}, {allow_vision:true,native_vision:false}).nativeVision, true);
     assert.equal(visionSettings({native_vision:true}, {allow_vision:false}).nativeVision, false);
 });
+
+test('native vision is off while fair play limits sight: its camera draws dark places lit', () => {
+    const on = {allow_vision:true, native_vision:true};
+    assert.equal(visionSettings({}, {...on, fair_play:'strict'}).nativeVision, false);
+    assert.equal(visionSettings({fair_play:'strict'}, on).nativeVision, false, 'a profile turning fair play on');
+    assert.equal(visionSettings({fair_play:'off'}, {...on, fair_play:'strict'}).nativeVision, true, 'a profile turning it off');
+    assert.equal(visionSettings({}, {...on, fair_play:'custom', fair_play_custom:{sight:'all'}}).nativeVision, true, 'sight all holds nothing back');
+    assert.equal(visionSettings({}, {...on, fair_play:'custom', fair_play_custom:{fov_degrees:360}}).nativeVision, false);
+    assert.equal(visionSettings({}, {...on, fair_play:'nonsense'}).nativeVision, false);
+    assert.equal(visionSettings({}, {...on, fair_play:'strict', building_tools:true}).buildingTools, true, 'building tools are not the camera');
+});

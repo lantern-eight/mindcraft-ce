@@ -14,7 +14,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - Native vision, off by default (`native_vision`, with `allow_vision`): tools that take a first-person picture
   from where the bot stands (`observePosition`), from a spot it walks to first (`observeFrom`), or looking at a
   player or the way they face (`observePlayer`), for a model that declares it reads images in tool results
-  (Mindcraft-CE).
+  (Mindcraft-CE). Off under fair play: the camera draws dark caves and night as if in daylight.
 - Building tools, off by default (`building_tools`): `inspectBlock`, `inspectBlocks` and `inspectBuilding` read
   block names and states, `placeBlockAt` takes a stair's `facing` and `half` and checks the result, and
   `walkToCoordinates` walks without digging, building or teleporting (Mindcraft-CE). Under fair play the
