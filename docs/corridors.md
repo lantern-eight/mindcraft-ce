@@ -154,6 +154,12 @@ Only a change counts: what was already so when the trip set out (sent off at nig
 to weigh when it sent the bot. And a trip is handed back once: sent on again to the same goal, it goes on to
 the end.
 
+These are the defaults of `topography_handback` (`LIMITS` in `hand_back.js`), the one list of hand-back limits a long
+walk goes by, whether it walks along a corridor or is routed over Cartography's map ([With the Map](#with-the-map)).
+Set in `settings.js` or a profile, key by key: `lowHealth`, `lowFood`, `nightStart` and `nightEnd` (ticks of the day,
+13000 and 23000), `nightLongTrip`, `rerouteFactor` and `rerouteExtra`, `playerNear`. A number moves a limit, and
+`null` or `false` turns that check off; `{ "playerNear": null }` walks on past other players.
+
 ## When a Leg Fails
 
 A leg that brought the bot no nearer, by the plan's own reckoning, marks the map:

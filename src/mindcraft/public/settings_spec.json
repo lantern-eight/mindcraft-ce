@@ -518,7 +518,7 @@
     "topography_handback": {
         "type": "object",
         "default": {},
-        "description": "Overrides for the limits at which a routed trip hands back to the model, keyed as HANDBACK in route_travel.js (for example lowHealth, lowFood, playerNear, nightLongTrip). A number replaces the default; null or false turns that check off. Unknown keys are ignored."
+        "description": "Overrides for the limits at which a long walk hands back to the model, along corridors or routed over the map (lowHealth, lowFood, nightStart, nightEnd, nightLongTrip, rerouteFactor, rerouteExtra, playerNear; a routed trip also takes the other keys of HANDBACK in route_travel.js). The defaults are LIMITS in src/agent/corridor/hand_back.js. A number replaces a default; null or false turns that check off."
     },
     "topography_max_chars": {
         "type": "number",

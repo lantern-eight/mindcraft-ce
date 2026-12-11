@@ -277,7 +277,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
             handle.legs ??= installFairLegs(bot, { getPerception: () => handle.perception, getEntities: () => fairQueries.entities(bot) });
             // A long walk on those legs is planned along a corridor, when `corridors` is on.
             handle.corridors ??= installCorridors(bot, {
-                config, getMemory: () => agent.worldMemory?.memory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
+                config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory?.memory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
                 // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
                 lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
             });
