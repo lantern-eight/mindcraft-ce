@@ -9,6 +9,54 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.47.0-bedrock.1.49.0] - 2026-12-11
+
+Mindcraft-CE's develop merged in: native vision; building tools that, under fair play, read only what the bot
+knows; an opt-in to share Andy requests; and Cartography's map routing, which takes every far walk when the map is
+on and hands the walk to corridors where the map ends. Under fair play the camera is off, native vision and the
+older look commands alike, as it shows dark places lit. Also a route that ran the bot off a canyon rim after two
+drops, and every release is now a GitHub release with these notes. Built on Mindcraft-CE commit `2810136d`.
+
+### Added
+
+- Native vision, off by default (`native_vision`, with `allow_vision`): tools that take a first-person picture
+  from where the bot stands (`observePosition`), from a spot it walks to first (`observeFrom`), or looking at a
+  player or the way they face (`observePlayer`), for a model that declares it reads images in tool results
+  (Mindcraft-CE). Off under fair play: the camera draws dark caves and night as if in daylight.
+- Building tools, off by default (`building_tools`): `inspectBlock`, `inspectBlocks` and `inspectBuilding` read
+  block names and states, `placeBlockAt` takes a stair's `facing` and `half` and checks the result, and
+  `walkToCoordinates` walks without digging, building or teleporting (Mindcraft-CE). Under fair play the
+  inspection tools read only what the bot knows, and report a spot it hasn't seen as unseen. `walkToCoordinates`
+  walks as every walk does here (fair legs, the trail, corridors, stuck recovery), held to a careful trip on foot.
+- An opt-in to share requests to the Andy API for training (`andy_data_sharing`, off by default) (Mindcraft-CE).
+- With Cartography's map on (`cartography_enabled`), every far walk is routed over the map first, waypoint by
+  waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE's router). Where the map ends, or has no
+  route from where the bot stands, the corridor walk carries on instead of handing the trip back. With the map
+  off, far walks are planned by corridors as before.
+- A walk routed over the map hands the trip back on coming to a named place the bot hasn't walked in lately, and
+  keeps a bridge it crossed as a place, from world memory (Mindcraft-CE's router asked a memory nothing gave it).
+- Each release is published as a GitHub release, with its section of this changelog as the notes.
+
+### Changed
+
+- `topography_handback` sets when a corridor walk hands the trip back too: one list of limits for a long walk,
+  along a corridor or routed over the map. Its defaults are the corridor walk's, unchanged.
+- While stuck recovery looks round or backs out, the `unstuck` mode (and a routed trip's own stuck watch) stands
+  aside instead of taking the bot for stuck and moving it three blocks off partway through.
+- Under fair play the older camera commands, `!lookAtPlayer` and `!lookAtPosition` (`allow_vision`), are off as
+  native vision is: hidden from the model and refused. Their pictures show dark caves and night in daylight.
+
+### Fixed
+
+- A routed trip ends a leg once it has stopped getting on for 45 s, instead of 45 s after the leg began, so a long
+  leg that is getting on, or a walk working its way out of a tight spot, isn't cut off.
+- A routed trip hands back only for what changes on the way: low health or food, night or a player in range that
+  were already so when it set out don't stop it, so the same trip sent on again goes on.
+- A routed trip doesn't hand back for coming to the place it was sent to, or for one it set out beside.
+- A route that drops the bot down a step or two next to it lands the step after only on ground it has looked at,
+  as a step next to it does: in the air from the first drop, the bot can't stop or look again, and running down a
+  slope to a canyon one ran on off the rim onto ground it had only taken to be there.
+
 ## [1.46.1-bedrock.1.48.1] - 2026-12-11
 
 Fixes from a review of perception and fair play: mob sightings that were never forgotten, a block search that
@@ -2977,7 +3025,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.0-bedrock.1.49.0...HEAD
+[1.47.0-bedrock.1.49.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...v1.47.0-bedrock.1.49.0
 [1.46.1-bedrock.1.48.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...v1.46.1-bedrock.1.48.1
 [1.46.0-bedrock.1.48.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...v1.46.0-bedrock.1.48.0
 [1.45.0-bedrock.1.47.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...v1.45.0-bedrock.1.47.0

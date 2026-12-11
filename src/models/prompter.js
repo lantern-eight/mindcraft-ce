@@ -5,11 +5,12 @@ import { SkillLibrary } from "../agent/library/skill_library.js";
 import { stringifyTurns } from '../utils/text.js';
 import { getCommand } from '../agent/commands/index.js';
 import settings from '../agent/settings.js';
+import { visionSettings } from '../agent/vision/vision_settings.js';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { selectAPI, createModel } from './_model_map.js';
-import { sendToolRequest, supportsNativeTools } from './_tool_request.js';
+import { sendToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
 import { getToolDefinitions } from '../agent/commands/tool_registry.js';
 import { responseFormatSchema } from './_response_format.js';
 import { narrationInstructions, narrationConfig } from '../agent/narration.js';
@@ -334,8 +335,14 @@ export class Prompter {
         const layout = cacheLayout(model, this.profile[key] || '', { keep: this.use_tools ? ['$EXAMPLES'] : [] });
         let prompt = await this.replaceStrings(layout ? layout.system : this.profile[key] || '', messages, examples);
         const fresh = layout?.parts ? await this.replaceStrings(layout.parts, messages, examples) : '';
-        if (source === 'brain') prompt += '\nExact Task tool names available for grants (omit tools to grant the normal set): ' +
-            getToolDefinitions(this.agent).map(t => t.function.name).join(', ');
+        if (source === 'brain') {
+            const taskTools = getToolDefinitions(this.agent);
+            prompt += '\nExact Task tool names available for grants (omit tools to grant the normal set): ' + taskTools.map(t => t.function.name).join(', ');
+            // The Brain is told what each vision tool does, so it can grant the right one.
+            const visualNames = new Set(['observePosition','observeFrom','observePlayer']);
+            if (taskTools.some(t => visualNames.has(t.function.name)))
+                prompt += '\nAvailable Task vision tool descriptions: ' + JSON.stringify(taskTools.filter(t => visualNames.has(t.function.name)).map(t => ({name:t.function.name,description:t.function.description})));
+        }
         if (source === 'brain' && this.model_selection.enabled) prompt += '\nTask model choices: ' + JSON.stringify(
             (this.model_selection.models || []).filter(m => m.enabled !== false).map(m => ({id:m.id,notes:m.notes,scores:m.scores})));
         return await this.requestTools(messages, prompt, tools, response_format, model, source, { fresh });
@@ -374,11 +381,14 @@ export class Prompter {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(seconds * 1000)]);
         let abort;
         let text, calls;
+        const vision = visionSettings(this.profile, settings);
         try {
             [text, calls] = await this.usage.run(role, () => Promise.race([
                 // The fresh state is sent this once; prompt caching leaves it out of what it stores.
-                sendToolRequest(model, requestMessages, prompt, tools, response_format,
-                    {signal, role, uncachedTail: requestMessages.length - messages.length}),
+                sendToolRequest(model, requestMessages, prompt, tools, response_format, {signal, role,
+                    uncachedTail: requestMessages.length - messages.length,
+                    nativeVision: vision.nativeVision, buildingTools: vision.buildingTools, maxContextImages: vision.maxContextImages,
+                    maxContextBuildingInspections: this.profile.max_context_building_inspections ?? settings.max_context_building_inspections ?? 2}),
                 new Promise((_, reject) => {
                     abort = () => reject(signal.reason);
                     signal.addEventListener('abort', abort, {once:true});
@@ -389,7 +399,7 @@ export class Prompter {
             signal.removeEventListener('abort', abort);
             this.pendingControllers.delete(controller);
         }
-        await this._saveLog(prompt, messages, JSON.stringify({ text, calls }), 'tools');
+        await this._saveLog(prompt, (vision.buildingTools ? compactBuildingInspections(structuredClone(messages), 0) : messages), JSON.stringify({ text, calls }), 'tools');
         return [text.includes('</think>') ? text.split('</think>').pop() : text, calls];
     }
 
@@ -405,6 +415,39 @@ export class Prompter {
             controller.abort(new Error('Request cancelled'));
             this.pendingControllers.delete(controller);
         }
+    }
+
+    async requestVision(messages, systemMessage, imageBuffer, role = 'task') {
+        const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
+        const seconds = this.profile.request_timeout_seconds ?? settings.request_timeout_seconds ?? 120;
+        if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('request_timeout_seconds must be positive');
+        const controller = new AbortController();
+        controller.role = role;
+        this.pendingControllers.add(controller);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(seconds * 1000)]);
+        let abort;
+        const request = Promise.resolve().then(() => this.usage.run(role, () => {
+            signal.throwIfAborted();
+            return this.vision_model.sendVisionRequest(messages, systemMessage, imageBuffer, signal);
+        }));
+        request.catch(() => {});
+        let result;
+        try {
+            result = await Promise.race([
+                request,
+                new Promise((_, reject) => {
+                    abort = () => reject(signal.reason || new Error('Request cancelled'));
+                    signal.addEventListener('abort', abort, {once:true});
+                    if (signal.aborted) abort();
+                }),
+            ]);
+        } finally {
+            signal.removeEventListener('abort', abort);
+            this.pendingControllers.delete(controller);
+        }
+        if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0))
+            throw new Error('Request cancelled');
+        return result;
     }
 
     // A newer prompt supersedes an older one still being generated, and the older reply is dropped, so

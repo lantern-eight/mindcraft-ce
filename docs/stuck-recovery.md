@@ -55,6 +55,12 @@ ends at once. Somewhere else, or later, or after a walk that arrived, the ladder
 The way back is the bot's own trail: the spots it stood on in the last few hundred blocks of walking, kept
 while it walks.
 
+While a rung is carried out, the bot's stuck recovery is in hand: the ladder holds the action manager's
+`handlesStuck` flag, so Mindcraft-CE's `unstuck` mode, and a routed trip's own stuck watch (with Cartography's map
+on), stand aside instead of taking the bot for stuck and moving it off partway through a look round or a walk
+back. The flag goes back to whatever held it before once the rung is done, or to nobody if the action was stopped
+meanwhile.
+
 ## Digging Rock by Hand
 
 Plain rock is worth nothing, and a few blocks of it by hand is a minute's work, so a player shut in by stone
@@ -107,7 +113,7 @@ The walk's own messages, in the action's output:
 
 | File | What it holds |
 |---|---|
-| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts |
+| `src/agent/recovery/install.js` | Turns it on for an agent, by its setting: the ladder as the walk's last resorts, holding `handlesStuck` while a rung runs |
 | `src/agent/recovery/ladder.js` | The ladder: watches a walk, tells stuck from shut in, takes the next rung, remembers the place |
 | `src/agent/recovery/hand_dig.js` | Which rock may be dug by hand, at what price, and for which walk |
 | `src/agent/library/last_resort.js` | The seam beside `skills.js`: `walkWith`, which every walk is made through, and `wastedDigPrice`, the price of digging a block the tools can't harvest. With nothing installed both leave stock behavior as it is |
@@ -117,6 +123,7 @@ The hooks in `skills.js` and `agent.js` are in [core-hooks.md](core-hooks.md), n
 ## Tests
 
 - `tests/recovery/recovery_ladder.test.js`: the order of the rungs, the place remembered, what is left alone.
+- `tests/recovery/recovery_stuck_holder.test.js`: the flag held while a rung runs and given back after.
 - `tests/recovery/recovery_hand_dig.test.js`: which blocks, for which walk, and a walk through `goToPosition` that digs
   out and one that doesn't.
 - Live, on both editions: `tests/live/travel_scenarios.js` (shut in by stone with and without stuck recovery,

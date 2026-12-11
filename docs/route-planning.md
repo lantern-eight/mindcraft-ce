@@ -73,7 +73,11 @@ assume I can walk there, and look when I get to it."
 - **And it looks where it puts its feet.** Open ground is trusted only while it is still a few steps ahead:
   a step within three blocks of the bot must land on ground it has seen. Through a player's screen the
   ground beside and behind the bot is out of view, and a route that turned that way had the bot walk off
-  the rim of a shaft at its own level, onto air it had never looked at. A step that digs its way or places
+  the rim of a shaft at its own level, onto air it had never looked at. A step on from a cell within those three
+  blocks that the bot drops down to counts as next to it too, however far the step itself is: from the first drop
+  the bot is in the air until it lands, and can't stop or look again. Sprinting down a slope to a canyon, a bot
+  dropped two steps and ran on from the second onto ground taken to lie behind the rim's face, a step further on
+  when the route was planned, and fell sixty-eight blocks. A step that digs its way or places
   its own ground, and swimming, are left alone. So is a step whose ground is still over the bot's eyes: up a
   ladder, under the lip of the ledge it leads to, the top of that ground is hidden by its own edge, and the
   bot sees it as it comes up over it. So, until it comes into sight, is a level step (or one up) onto ground the

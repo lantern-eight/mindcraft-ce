@@ -191,6 +191,27 @@ test('next to the bot, a step lands only on ground it has seen; further on, grou
     }
 });
 
+test('a step on from a cell next to the bot that it drops down to needs ground it has seen, as a step next to it does', () => {
+    // A slope down east, a block a step: the bot stands on its top (y 3), then y 2, then the floor at y 1, and the
+    // floor goes on east past where the bot can make out (it sees five blocks, and remembers nothing): it takes
+    // that floor to be there, behind the face of the slope it sees, as it took the rim of a canyon. A route down
+    // the slope drops twice and runs on east from the floor: that step is nearly four blocks off, further on by
+    // distance, but the bot is in the air from the first drop until it lands on the floor, and can't stop or look
+    // again on the way.
+    const slope = w => { w.fill('stone', [-64, 1, -64], [0, 2, 64]); w.fill('stone', [1, 1, -64], [1, 1, 64]); };
+    const { bot, legs, lookAround } = setup(slope, { memory: false, position: [-0.3, 3, 0.5], rules: { sight_distance: 5.3 } });
+    lookAround();
+    assert.ok(!legs.believed(1, 1, 0).unseen && !legs.believed(2, 0, 0).unseen, 'the slope is in sight');
+    assert.equal(legs.believed(3, 0, 0).inferred, true, 'the floor past it is only taken to be there, behind the face of the slope');
+    const movements = new pf.Movements(bot);
+    assert.ok(movesFrom(movements, 0, 3, 0)['1,2,0'] && movesFrom(movements, 1, 2, 0)['2,1,0'], 'the slope down is planned');
+    assert.equal(movesFrom(movements, 2, 1, 0)['3,1,0'], undefined, 'no step on off the foot of the drops onto ground it hasn\'t looked at');
+    // From further back up the slope, the drops are ahead of the bot, not under way: the step on is further on.
+    bot.moveTo(-3.5, 3, 0.5);
+    assert.ok(movesFrom(new pf.Movements(bot), 2, 1, 0)['3,1,0'], 'from back up the slope, the step is planned and weighed again on the way');
+    legs.stop();
+});
+
 test('a step onto ground whose top is still over the bot\'s eyes is kept: up a ladder, the top of the tower is seen from the top', () => {
     // A tower five blocks high. The bot hangs on its side, under the lip, facing it through a player's screen:
     // the top of the tower is over its eyes, hidden by the tower's own edge.
@@ -3290,7 +3311,10 @@ test('from the floor of a frozen pond the route goes up through the ice, not out
     lookAround();
     legs.planning = true;
     let route;
-    try { route = planRoute(bot, new pf.Movements(bot), near(24, G, 0), { timeoutMs: 2000 }); } finally { legs.planning = false; }
+    try { route = planRoute(bot, new pf.Movements(bot), near(24, G, 0), { timeoutMs: 30000 }); } finally { legs.planning = false; }
+    // The search runs to the end, on a slow machine too: cut off by its time limit it hands back the best
+    // part-route it had, and from down here that can be the start of the tunnel.
+    assert.equal(route.status, 'success', `the search finished: ${route.cells.join(' ')}`);
     const out = route.path.findIndex(step => step.y > G + 5);
     assert.ok(out >= 0 && out <= 5, `up and out over the ice: ${route.cells.join(' ')}`);
     const dug = route.path.slice(0, out + 1).flatMap(step => step.toBreak.map(b => `${b.x},${b.y},${b.z}`));
