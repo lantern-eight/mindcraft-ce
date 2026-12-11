@@ -9,6 +9,7 @@ by block. What a leg shows goes back into the map, and the corridor is planned a
 - [The Tile Map](#the-tile-map)
 - [What a Crossing Costs](#what-a-crossing-costs)
 - [The Walk](#the-walk)
+- [Handing the Trip Back](#handing-the-trip-back)
 - [When a Leg Fails](#when-a-leg-fails)
 - [Why It Is Fair](#why-it-is-fair)
 - [With Fair Play Off](#with-fair-play-off)
@@ -215,9 +216,34 @@ install does all of this, over what the bot has seen.
 ## With the Map
 
 Mindcraft-CE's map service (Cartography, `cartography_enabled`) adds map commands and a terrain block in the
-prompt. It doesn't walk the bot: a far walk is still planned on the tile map and walked a leg at a time, with
-the map on or off. Under fair play the map knows only what world memory holds (`docs/world-memory.md`,
-"The Map"), so it never tells the model of land the bot hasn't seen.
+prompt, and can route a far walk: it asks the service for waypoints round the water and cliffs it knows of,
+and walks to each in turn (`src/agent/library/route_travel.js`). With the map off, which is the default, none of
+that runs, and a far walk is planned on the tile map as above.
+
+With the map on (and `topography_routing` left on), the route goes first for every long walk, not only for the
+two commands Mindcraft-CE routes: `map_route.js` takes the long-walk slot in `travel_guide.js` (`setMapRoute`), which
+every walk in `skills.js` reaches through `goToGoal`. Each waypoint is walked by `goToGoal` again, so fair legs,
+the trail, tool care and stuck recovery all walk it; a long walk inside a route is the one this fork would have
+made. Where the map can't help, that walk takes over:
+
+| The route | Then |
+|---|---|
+| Arrived | Done |
+| Not routed: the goal is near, or the service didn't answer, or the route failed | The corridor walk (or stretches) |
+| Ended at the edge of the land the map knows | The corridor walk, from where the route left the bot, over land the map has no route for |
+| No route from where the bot stands, before it got anywhere | The corridor walk |
+| Handed back (hurt, hungry, night, a player near, a much longer way), or stopped on the way | The trip ends where the bot stands, saying why |
+
+A route hands back by the same list of limits as a corridor walk (`topography_handback`, [Handing the Trip Back](#handing-the-trip-back)):
+the route is given the whole merged list, so a key set in a profile doesn't drop the others. As with a corridor
+walk, what was already so when the trip set out doesn't hand it back. With `stuck_recovery` on, a stuck bot on a
+route is the recovery ladder's (`docs/stuck-recovery.md`): the route stands aside while a rung runs, and its
+time limit on a leg counts only time with no new block reached.
+
+Under fair play the map knows only what world memory holds (`docs/world-memory.md`, "The Map"), so it never
+tells the model of land the bot hasn't seen, and a route ends at the edge of what the bot has seen. The
+corridor walk goes on from there, as fair legs walk any unseen land: planning over it as open ground and finding
+out by walking.
 
 ## Limits
 
@@ -240,10 +266,12 @@ the map on or off. Under fair play the map knows only what world memory holds (`
 | `src/agent/perception/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
 | `src/agent/corridor/hand_back.js` | When the walk stops to hand the trip back, and what it says |
 | `src/agent/corridor/install.js` | The setting, and the hook into travel |
+| `src/agent/corridor/map_route.js` | A long walk routed over Cartography's map first, when the map is on |
 | `src/agent/perception/skyline.js` | The far view |
 | `src/agent/legs/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
 
-It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`. The one edit to a file
+It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`, and the map route through
+`setMapRoute` beside it. The one edit to a file
 of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed back (core hook 41 in
 [core-hooks.md](core-hooks.md)).
 
@@ -255,6 +283,8 @@ of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed bac
   kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into, a
   look round before the first plan and after a failed leg, a trip handed back once when the bot is hurt.
 - `tests/corridor/corridor_hand_back.test.js`: the reasons to hand a trip back, and that only a change counts, once.
+- `tests/corridor/corridor_map_route.test.js`: when the map route goes, when the corridor walk takes over from it, and
+  what it hands back. `tests/route_runtime.test.js` runs `!goToCoordinates` through it on the action runtime.
 - `tests/corridor/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
 - `tests/perception/perception_skyline.test.js`: what is in view from far off.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and

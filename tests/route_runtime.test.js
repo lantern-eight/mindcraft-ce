@@ -1,6 +1,8 @@
 // Routed travel on develop's action runtime: the real ActionManager (action_runtime.js), the real
 // ModeController with only `unstuck` on, and the real `!goToCoordinates` command, through runAsAction
-// and through the structured native-tool path. Only the bot, the route service and the pathfinder are fakes.
+// and through the structured native-tool path. The command walks as every walk does, through goToGoal, whose
+// long walk is routed over the map (corridor/map_route.js). Only the bot, the route service and the pathfinder
+// are fakes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -11,6 +13,24 @@ import { initModes } from '../src/agent/modes.js';
 import { getCommand } from '../src/agent/commands/index.js';
 import { executeTool } from '../src/agent/commands/tool_registry.js';
 import { setRouteDeps, MAX_UNSTUCK_RESUMES } from '../src/agent/library/route_travel.js';
+import { installMapRouting } from '../src/agent/corridor/map_route.js';
+import { setMapRoute } from '../src/agent/library/travel_guide.js';
+import Vec3 from 'vec3';
+import registryFactory from 'prismarine-registry';
+import rootSettings from '../settings.js';
+import { setSettings } from '../src/agent/settings.js';
+import { GAME_VERSION } from './helpers/game_version.js';
+
+// skills.js reads block names from mcdata.js, which loads its game data when a bot logs in. A bot pointed
+// at a closed port never connects; telling it that it logged in loads the data all the same.
+setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' });
+{
+    const mc = await import('../src/utils/mcdata.js');
+    const dataBot = mc.initBot('GameData');
+    dataBot.on('error', () => {});
+    dataBot.emit('login');
+    dataBot.end();
+}
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(condition, ms = 5000) {
@@ -42,12 +62,18 @@ function setup(t, script = []) {
     let clock = 0;
     const bot = new EventEmitter();
     Object.assign(bot, {
-        username: 'Bot', health: 20, food: 20, time: { timeOfDay: 1000, isDay: true }, players: {}, entities: {}, output: '', interrupt_code: false,
-        entity: { position: { x: 0, y: 64, z: 0 } }, game: { dimension: 'minecraft:overworld' }, world: { getColumn: () => null },
+        username: 'Bot', version: GAME_VERSION, registry: registryFactory(GAME_VERSION), health: 20, food: 20, time: { timeOfDay: 1000, isDay: true }, players: {}, entities: {}, output: '', interrupt_code: false,
+        entity: { position: new Vec3(0, 64, 0) }, game: { dimension: 'minecraft:overworld' }, world: { getColumn: () => null },
         clearControlStates() {}, setControlState() {},
     });
     let stopLeg = null;
-    bot.pathfinder = { stop: () => stopLeg?.(), setGoal: () => {}, setMovements: () => {} };
+    // plain pathfinding, where the trip hands over to it: every search finds a way, and every walk arrives
+    const plainWalks = [];
+    bot.pathfinder = {
+        stop: () => stopLeg?.(), setGoal: () => {}, setMovements: () => {},
+        getPathFromTo: function* () { yield { result: { status: 'success', path: [] } }; },
+        goto: async goal => { plainWalks.push(goal); Object.assign(bot.entity.position, { x: goal.x, y: goal.y, z: goal.z }); },
+    };
     guardBotActions(bot);
     const messages = [];
     const labels = [];
@@ -62,6 +88,7 @@ function setup(t, script = []) {
         handleMessage: (source, message) => { messages.push(message); },
     };
     agent.actions = new ActionManager(agent);
+    installMapRouting(agent);
     agent.actions.progress = new ProgressTracker(() => clock);
     initModes(agent);
     bot.modes.loadJson(Object.fromEntries(Object.keys(bot.modes.getJson()).map(name => [name, name === 'unstuck'])));
@@ -93,12 +120,12 @@ function setup(t, script = []) {
     });
     // the agent's update loop: modes tick while the trip runs
     const ticker = setInterval(() => { bot.modes.update().catch(() => {}); }, 5);
-    t.after(() => { clearInterval(ticker); restore(); bot.modes.unPauseAll(); });
+    t.after(() => { clearInterval(ticker); restore(); setMapRoute(null); bot.modes.unPauseAll(); });
     const advanceClock = ms => { clock += ms; };
     t.mock.method(console, 'log', () => {});
     t.mock.method(console, 'warn', () => {});
     t.mock.method(console, 'error', () => {});
-    return { agent, bot, messages, labels, events, goCalls, moves, fetchRoute, advanceClock };
+    return { agent, bot, messages, labels, events, goCalls, moves, fetchRoute, advanceClock, plainWalks };
 }
 
 const goTo = getCommand('!goToCoordinates');
@@ -180,9 +207,11 @@ test('another mode (self_defense) cancels a routed trip as any action: no recove
 test('a trip that crashes clears the stuck flag and the command falls back to plain pathfinding', async t => {
     const s = setup(t);
     t.after(setRouteDeps({ fetchRoute: async () => { throw new Error('service down'); } }));
-    // plain pathfinding on the fake bot fails (no real pathfinder); only the flag matters here
-    await goTo.perform.structured(s.agent, 200, 70, 0, 2);
+    const result = await goTo.perform.structured(s.agent, 200, 70, 0, 2);
     assert.deepEqual(s.events, ['claim', 'release']);
+    assert.equal(s.plainWalks.length, 1, 'the walk this fork would have made, straight to the goal');
+    assert.equal(result.success, true);
+    assert.match(result.message ?? result.text, /You have reached at 200, 70, 0/);
 });
 
 test('the unstuck mode stands aside while the running action handles stuck, and acts once the flag clears', async t => {

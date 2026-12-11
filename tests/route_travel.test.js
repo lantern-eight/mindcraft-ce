@@ -534,13 +534,15 @@ test('memory off or absent is a no-op', async () => {
     }
 });
 
-test('the commands are registered and wired to the router', async () => {
+test('the commands are registered, and the router is reached through the long walk, not the commands', async () => {
     const { getCommand } = await import('../src/agent/commands/index.js');
     assert.ok(getCommand('!goToCoordinates'));
     assert.ok(getCommand('!goToRememberedPlace'));
     const fs = await import('node:fs');
-    const source = fs.readFileSync(new URL('../src/agent/commands/actions.js', import.meta.url), 'utf8');
-    assert.equal((source.match(/routeOrNull\(/g) ?? []).length, 2);
+    const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+    // every walk ends in goToGoal, whose long walk the map route takes over (corridor/map_route.js)
+    assert.equal((read('../src/agent/commands/actions.js').match(/routeOrNull\(/g) ?? []).length, 0);
+    assert.match(read('../src/agent/corridor/map_route.js'), /route = routeOrNull/);
 });
 
 // ---- shore-following ----

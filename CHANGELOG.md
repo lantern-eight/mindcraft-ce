@@ -19,8 +19,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   block names and states, `placeBlockAt` takes a stair's `facing` and `half` and checks the result, and
   `walkToCoordinates` walks without digging, building or teleporting (Mindcraft-CE).
 - An opt-in to share requests to the Andy API for training (`andy_data_sharing`, off by default) (Mindcraft-CE).
-- With Cartography's map on (`cartography_enabled`), `!goToCoordinates` and `!goToRememberedPlace` route a far
-  target over the map, waypoint by waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE).
+- With Cartography's map on (`cartography_enabled`), every far walk is routed over the map first, waypoint by
+  waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE's router). Where the map ends, or has no
+  route from where the bot stands, the corridor walk carries on instead of handing the trip back. With the map
+  off, far walks are planned by corridors as before.
 
 ### Changed
 

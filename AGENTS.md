@@ -17,7 +17,7 @@ play**: the bot may only know and do what a human survival player could.
   behind the `smelting` setting), `src/agent/reflexes/` (the threat reflexes, behind the `threat_reflexes` setting), `src/agent/neighbor/`
   (good-neighbor rules, behind the `good_neighbor` setting), `src/agent/explore/` (exploring, behind the `explore` setting), `src/agent/farming/`
   (tending fields, behind the `farming` setting), `src/agent/recovery/` (stuck recovery, behind the `stuck_recovery` setting), `src/agent/toolcare/` (the tools a walk digs with, behind the `tool_care` setting), `src/agent/trips/` (trips that say how they may get there, behind the `trips` setting) and
-  `src/agent/corridor/` (long walks planned on a tile map, behind the `corridors` setting). `src/agent/edition/`, the edition seam, answers what depends on the edition of the game (how
+  `src/agent/corridor/` (long walks planned on a tile map, behind the `corridors` setting, and routed over Cartography's map first when it is on). `src/agent/edition/`, the edition seam, answers what depends on the edition of the game (how
   block states are numbered, how a chunk section lists its blocks, sounds, operator rights, what a block
   entity holds, how a stack is moved); those modules ask it instead of reading game data shapes or packets
   themselves. `docs/edition-seam.md` lists its questions, and says when new code must ask it and how to

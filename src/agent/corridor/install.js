@@ -19,6 +19,7 @@ import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { installFairLegs } from '../legs/fair_legs.js';
 import { farView } from '../perception/skyline.js';
+import { installMapRouting } from './map_route.js';
 
 /**
  * What the hand-back weighs: the bot's health and food, the time of day, and the other players near it, as the
@@ -64,7 +65,8 @@ export function installCorridors(bot, { config = settings, profile = null, getMe
 }
 
 /**
- * This fork's routing for a bot with fair play off: corridors over the land, and fair legs walking each leg.
+ * This fork's routing for a bot with fair play off: corridors over the land, and fair legs walking each leg. And for
+ * every bot, with fair play on or off: a long walk routed over Cartography's map first, when the map is on.
  * Fair play installs both itself when it is on. Off, nothing limits what the bot may know, so the legs are given
  * a view that sees every block the server has sent: they plan over all of it, as the stock pathfinder does, and
  * bring what they add to it (the look at the way ahead, going round what failed, knowing when the bot is
@@ -76,6 +78,8 @@ export function installCorridors(bot, { config = settings, profile = null, getMe
  * @returns {object|null} the routing handle (also on agent.routing), or null when fair play is on or corridors off
  */
 export function installRouting(agent, { config = settings } = {}) {
+    // A long walk is routed over Cartography's map first, when the map is on, with fair play on or off.
+    installMapRouting(agent);
     const merged = { ...config, ...(agent.prompter?.profile ?? {}) };
     if ((merged.fair_play ?? 'off') !== 'off' || merged.corridors !== true) return null;
     const bot = agent.bot;
