@@ -9,6 +9,19 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- Native vision, off by default (`native_vision`, with `allow_vision`): tools that take a first-person picture
+  from where the bot stands (`observePosition`), from a spot it walks to first (`observeFrom`), or looking at a
+  player or the way they face (`observePlayer`), for a model that declares it reads images in tool results
+  (Mindcraft-CE).
+- Building tools, off by default (`building_tools`): `inspectBlock`, `inspectBlocks` and `inspectBuilding` read
+  block names and states, `placeBlockAt` takes a stair's `facing` and `half` and checks the result, and
+  `walkToCoordinates` walks without digging, building or teleporting (Mindcraft-CE).
+- An opt-in to share requests to the Andy API for training (`andy_data_sharing`, off by default) (Mindcraft-CE).
+- With Cartography's map on (`cartography_enabled`), `!goToCoordinates` and `!goToRememberedPlace` route a far
+  target over the map, waypoint by waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE).
+
 ## [1.46.1-bedrock.1.48.1] - 2026-12-11
 
 Fixes from a review of perception and fair play: mob sightings that were never forgotten, a block search that

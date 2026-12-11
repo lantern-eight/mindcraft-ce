@@ -26,6 +26,11 @@ const RAW_SEARCH = [
 // The few raw reads that are allowed, each with its reason. Matched by file and by the exact line.
 const ALLOWED = [
     {
+        file: 'src/agent/library/world.js',
+        line: 'return Boolean(bot.world?.getColumn?.(Math.floor(x) >> 4, Math.floor(z) >> 4));',
+        why: 'isChunkLoaded: whether the server has sent the bot a chunk, which decides how a far walk is planned. It reads no block in it.',
+    },
+    {
         file: 'src/agent/edition/java.js',
         line: 'const ofEntity = packet => hear(soundNameOf(bot.registry, packet), bot.entities?.[packet.entityId]?.position);',
         why: 'Places a sound the server sent at the mob that made it, for hearing, which says only a direction and a rough distance. It searches for nothing.',
