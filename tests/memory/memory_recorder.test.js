@@ -265,6 +265,26 @@ test('a narrow view: only what is on screen is written, and turning round starts
     assert.equal(memory.cells.read(0, 1, 8), 'gold_ore');
 });
 
+test('a view is taken in once a look from where the bot stands, facing that way, is done', () => {
+    let ms = 0;
+    const { recorder, bot, walkTo } = setup(w => w.set('gold_ore', 0, 1, 8), { policy: NARROW, tickClock: () => ms++ });
+    bot.entity.pitch = -0.4;
+    assert.equal(recorder.viewTakenIn, false, 'nothing looked at yet');
+    recorder.tick({ budgetMs: 1 });
+    assert.equal(recorder.viewTakenIn, false, 'a look under way');
+    while (recorder.busy) recorder.tick({ budgetMs: 1 });
+    assert.equal(recorder.viewTakenIn, true);
+    bot.entity.yaw = -0.3; // a small turn: the same view, near enough
+    assert.equal(recorder.viewTakenIn, true);
+    bot.entity.yaw = Math.PI; // round to face south: not taken in until a look that way is done
+    assert.equal(recorder.viewTakenIn, false);
+    recorder.tick({ budgetMs: 1 });
+    while (recorder.busy) recorder.tick({ budgetMs: 1 });
+    assert.equal(recorder.viewTakenIn, true);
+    walkTo(0.5, 1, 4.5); // and moved
+    assert.equal(recorder.viewTakenIn, false);
+});
+
 test('a narrow view: a turn while a look is under way looks again at what the new screen shows', () => {
     // A clock that moves a millisecond each time it is read: a tick with a budget of 1 does one step of work.
     let ms = 0;

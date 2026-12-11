@@ -23,6 +23,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A fight to the kill (`!attack`, `attackEntity`) that loses its mob, out of range or out of view, says the bot lost
   sight of it, and stops chasing it, instead of saying it killed the mob and leaving the chase running. It
   claims a kill only for a death the bot saw.
+- Exploring underground no longer gives up a passage that turns at a bend when the machine is busy: before it
+  shuts a way where it has seen no room, the bot turns to face that way and waits for world memory to take in
+  what it sees. It had stopped at the bend, saying every way was blocked, with the passage open beside it.
 
 ## [1.46.0-bedrock.1.48.0] - 2026-12-10
 

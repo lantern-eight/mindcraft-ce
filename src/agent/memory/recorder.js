@@ -439,6 +439,17 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
         return yawTurn * 180 / Math.PI > after.widthDegrees / 4 || pitchTurn * 180 / Math.PI > after.heightDegrees / 4;
     }
 
+    /**
+     * Does the last look-around still show what the bot sees? Yes while it stands where that look began, faces
+     * about the same way, and nothing near it has changed since. Reads the screen afresh.
+     */
+    function lastLookStands() {
+        lookingNow();
+        const e = perception.eye();
+        const moved = !lastPassEye || Math.hypot(e.x - lastPassEye.x, e.y - lastPassEye.y, e.z - lastPassEye.z) >= 1;
+        return !moved && !worldChanged && !turnedFrom(lastPassFacing, looking.screen);
+    }
+
     /** One slice of work. Call it often; it returns as soon as its time is used up or nothing is left to do. */
     function tick({ budgetMs = tickBudgetMs } = {}) {
         if (!bot.entity?.position) return;
@@ -446,10 +457,8 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
         const p = bot.entity.position;
         lookingNow();
         if (!pass) {
-            const e = perception.eye();
-            const moved = !lastPassEye || Math.hypot(e.x - lastPassEye.x, e.y - lastPassEye.y, e.z - lastPassEye.z) >= 1;
             // Standing still in an unchanged world, facing the same way: still seeing the same.
-            if (!moved && !worldChanged && !turnedFrom(lastPassFacing, looking.screen)) { confirmed = now(); return; }
+            if (lastLookStands()) { confirmed = now(); return; }
             startPass();
         } else if (Math.abs(Math.floor(p.x) - feet.x) + Math.abs(Math.floor(p.y) - feet.y) + Math.abs(Math.floor(p.z) - feet.z) > 16) {
             startPass(); // the bot has left the area this look was covering
@@ -661,6 +670,12 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
         view, tick, canWalkStraight, recordAt, attach,
         /** Is a look-around in progress? */
         get busy() { return pass !== null; },
+        /**
+         * Has memory taken in what the bot sees now: a look-around from where it stands, facing about the way it
+         * faces, gone over to the end? False while one is under way, and when the bot has moved or turned, or
+         * something near it changed, since the last one ended (the next tick begins another).
+         */
+        get viewTakenIn() { return pass === null && Boolean(bot.entity?.position) && perception !== null && lastLookStands(); },
 
         /** Starts listening for the bot moving, opening containers, digging and placing. start() does this too. */
         listen() {

@@ -6,6 +6,7 @@
 // perceives or remembers, and every route is planned by fair legs like any other walk. With fair play off it
 // is stock Mindcraft's view of the world, as every other command has.
 import pf from 'mineflayer-pathfinder';
+import Vec3 from 'vec3';
 import * as world from '../library/world.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import { newGroundAlong } from './heading.js';
@@ -100,7 +101,18 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
             stood.push(here());
             await takeIn();
             if (bot.interrupt_code) return 'interrupted';
-            const spot = caveSpot(point);
+            let spot = caveSpot(point);
+            if (!spot && !wallSeen(point)) {
+                // Nothing seen that way to stand on, and no rock seen in front either. A person in a cave turns to
+                // the way they mean to go before giving it up: a look round holds each way only a moment, and
+                // memory may not have taken that one in. So the bot faces it, lets memory take in the view, and
+                // asks again.
+                await bot.lookAt?.(new Vec3(point.x, position().y, point.z));
+                if (bot.interrupt_code) return 'interrupted';
+                await takeIn();
+                if (bot.interrupt_code) return 'interrupted';
+                spot = caveSpot(point);
+            }
             if (!spot) return 'unseen';
             goal = new pf.goals.GoalNear(spot.x, spot.y, spot.z, 1);
             stood.push(spot);
@@ -177,16 +189,12 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
     }
 
     // Memory takes in what is in view a slice at a time, on a timer, and a look begun before the bot got here
-    // covers where it was. Round a bend the passage on is only in memory once a look from here is done, so
-    // this waits for that, as `!goToPlace` does after arriving: the look begun before, then the one from here.
+    // covers where it was. Round a bend the passage on is only in memory once a look from here, facing the way
+    // the bot faces, is done, so this waits for that (for at most `takeInMs`: on a busy server the world near
+    // the bot may keep changing, and each change begins the look again).
     async function takeIn() {
         if (!recorder) return;
-        const until = async (done, ms) => {
-            for (let waited = 0; !done() && waited < ms && !bot.interrupt_code; waited += 100) await delay(100);
-        };
-        await until(() => !recorder.busy, takeInMs);
-        await until(() => recorder.busy, 400);   // starts on the recorder's next slice, if anything is new
-        await until(() => !recorder.busy, takeInMs);
+        for (let waited = 0; !recorder.viewTakenIn && waited < takeInMs && !bot.interrupt_code; waited += 100) await delay(100);
     }
 
     // Under a roof: something solid the bot knows of above its head, other than leaves (a forest is not a
@@ -240,6 +248,20 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
             }
         }
         return null;
+    }
+
+    // Has the bot seen rock right in front of it, the way of a leg? The nearest cell that way at its feet that
+    // isn't open air, within a few blocks, remembered as solid: it has looked that way and seen a wall.
+    function wallSeen(point) {
+        const p = position();
+        const angle = Math.atan2(point.z - p.z, point.x - p.x);
+        const y = Math.floor(p.y);
+        for (let d = 1; d <= 3; d++) {
+            const name = remembered(Math.floor(p.x + Math.cos(angle) * d), y, Math.floor(p.z + Math.sin(angle) * d));
+            if (name === null) return false;
+            if (!isAir(name)) return isFloor(name);
+        }
+        return false;
     }
 
     // What the bot remembers at a leg's end that it would not walk into: water or lava where the ground should
