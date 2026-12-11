@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.46.1-bedrock.1.48.1] - 2026-12-11
+
+Fixes from a review of perception and fair play: mob sightings that were never forgotten, a block search that
+another could upset, sounds named after the wrong thing, `open_face` sight that looked behind the bot, and a fight
+that claimed a kill it never saw. Also a cave passage given up at a bend on a busy machine. Built on Mindcraft-CE
+commit `dcb40660`.
+
 ### Fixed
 
 - Perception forgets a mob it saw once the sighting is a minute old, or the moment the server stops tracking the
@@ -2970,7 +2977,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...HEAD
+[1.46.1-bedrock.1.48.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...v1.46.1-bedrock.1.48.1
 [1.46.0-bedrock.1.48.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...v1.46.0-bedrock.1.48.0
 [1.45.0-bedrock.1.47.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...v1.45.0-bedrock.1.47.0
 [1.44.1-bedrock.1.46.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...v1.44.1-bedrock.1.46.1
