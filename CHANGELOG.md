@@ -22,6 +22,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With Cartography's map on (`cartography_enabled`), `!goToCoordinates` and `!goToRememberedPlace` route a far
   target over the map, waypoint by waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE).
 
+### Fixed
+
+- A routed trip ends a leg once it has stopped getting on for 45 s, instead of 45 s after the leg began, so a long
+  leg that is getting on, or a walk working its way out of a tight spot, isn't cut off.
+
 ## [1.46.1-bedrock.1.48.1] - 2026-12-11
 
 Fixes from a review of perception and fair play: mob sightings that were never forgotten, a block search that

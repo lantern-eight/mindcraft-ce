@@ -806,3 +806,37 @@ test('a malformed waypoint height falls back to ordinary pathfinding', async () 
     assert.equal(await run(agent, {x: 100, y: 70, z: 0}, deps), null);
     assert.equal(deps.goCalls.length, 0);
 });
+
+// ---- a leg runs while it gets on ----
+test('a leg that keeps getting on runs past the leg time limit', async () => {
+    const agent = makeAgent();
+    const deps = makeDeps(agent, {
+        fetchRoute: stepRoute({ step: 400 }),
+        legTimeoutMs: 40,
+        // a long leg: a block on every 10 ms, for 200 ms, five times the limit
+        goTo: async (bot, x, y, z) => {
+            for (let i = 0; i < 20; i++) {
+                await new Promise(resolve => setTimeout(resolve, 10));
+                bot.entity.position.x += (x - bot.entity.position.x) / (20 - i);
+            }
+            Object.assign(bot.entity.position, { x, y, z });
+            return true;
+        },
+    });
+    const result = await run(agent, { x: 300, y: 70, z: 0 }, deps);
+    assert.equal(result.status, 'ok', result.text);
+});
+
+test('a leg that stands still is ended at the leg time limit', async () => {
+    const agent = makeAgent();
+    let legs = 0;
+    const deps = makeDeps(agent, {
+        fetchRoute: stepRoute(),
+        legTimeoutMs: 30,
+        goTo: async () => { legs++; return new Promise(() => {}); },   // the pathfinder never gets anywhere
+    });
+    const result = await run(agent, { x: 300, y: 70, z: 0 }, deps);
+    assert.equal(result.status, 'blocked');
+    assert.equal(result.code, 'route_blocked');
+    assert.equal(legs, MAX_CONSECUTIVE_FAILS);
+});

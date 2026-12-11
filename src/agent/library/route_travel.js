@@ -472,6 +472,29 @@ function logTrip(trip, text) {
     try { trip.agent.memory?.logExperience?.(text); } catch { /* experience logging never breaks travel */ }
 }
 
+// ---- leg deadline ----
+/**
+ * Resolves when a leg has run out of time. With `fixed`, that is `ms` after it began. Otherwise it is `ms`
+ * after the bot last got on: stepped into a block cell it hadn't stood in during this leg, or dug.
+ */
+function legDeadline(bot, ms, { fixed = false } = {}) {
+    let timer = null, ticker = null;
+    const promise = new Promise(resolve => {
+        if (fixed) { timer = setTimeout(resolve, ms); return; }
+        const visited = new Set();
+        let lastOn = Date.now();
+        const check = () => {
+            const p = bot.entity?.position;
+            const cell = p ? `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}` : null;
+            if ((cell && !visited.has(cell)) || bot.targetDigBlock) { if (cell) visited.add(cell); lastOn = Date.now(); }
+            if (Date.now() - lastOn >= ms) resolve();
+        };
+        check();
+        ticker = setInterval(check, Math.max(5, Math.min(1000, Math.floor(ms / 4))));
+    });
+    return { promise, stop: () => { clearTimeout(timer); clearInterval(ticker); } };
+}
+
 // ---- stuck recovery ----
 /*
  * Mindcraft's `unstuck` mode (modes.js) fires when the action's ProgressTracker has seen no new block
@@ -702,22 +725,22 @@ export async function routedTravel(agent, target, { closeness = 2, label = null,
             const debug = cfg(agent, 'topography_debug', false);
             if (debug) console.log(`[route] leg ${wp.kind} to (${Math.round(wp.x)},${wp.z}) from (${Math.round(pos.x)},${Math.round(pos.z)})`);
             let ok;
-            let legTimer = null;
             let timedOut = false;
+            // A shore leg gets a fixed time to reach the water's edge; any other leg runs while it gets on.
+            const deadline = legDeadline(bot, deps.legTimeoutMs ?? (wp.kind === 'shore' ? SHORE_LEG_TIMEOUT_MS : LEG_TIMEOUT_MS),
+                { fixed: wp.kind === 'shore' });
             try {
                 ok = await Promise.race([
                     deps.goTo(bot, wp.x, legTargetY, wp.z, legCloseness),
-                    new Promise(resolve => {
-                        legTimer = setTimeout(() => {
-                            timedOut = true;
-                            try { bot.pathfinder?.stop?.(); } catch { /* ignore */ }
-                            if (debug) console.log(`[route] leg timeout ${wp.kind} at (${Math.round(wp.x)},${wp.z})`);
-                            resolve(false);
-                        }, deps.legTimeoutMs ?? (wp.kind === 'shore' ? SHORE_LEG_TIMEOUT_MS : LEG_TIMEOUT_MS));
+                    deadline.promise.then(() => {
+                        timedOut = true;
+                        try { bot.pathfinder?.stop?.(); } catch { /* ignore */ }
+                        if (debug) console.log(`[route] leg timeout ${wp.kind} at (${Math.round(wp.x)},${wp.z})`);
+                        return false;
                     }),
                 ]);
             } finally {
-                if (legTimer) clearTimeout(legTimer);
+                deadline.stop();
                 stopWatch();
             }
             trip.legs++; // counted before the ownership check so a cut-short trip is still reported
