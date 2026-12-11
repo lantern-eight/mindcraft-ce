@@ -27,6 +27,9 @@ export async function vanillaFixture(port=55918,{properties={},heap='1G'}={}) {
     mkdirSync(dir,{recursive:true});writeFileSync(path.join(dir,'eula.txt'),'eula=true\n');
     const defaults=`server-ip=127.0.0.1\nserver-port=${port}\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nlevel-type=minecraft:flat\ngamemode=survival\ndifficulty=peaceful\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\nmax-tick-time=120000\npause-when-empty-seconds=0\n`;
     const lines=Object.fromEntries(defaults.trim().split('\n').map(line=>line.split('=')).map(([key,...value])=>[key,value.join('=')]));
+    // The flat world is what scenes build on, and a village there would put its buildings and its water into a
+    // scene. Land made for its terrain (a seed of normal land) keeps its structures, as the game makes it.
+    if((properties['level-type']??lines['level-type'])==='minecraft:flat') lines['generate-structures']='false';
     writeFileSync(path.join(dir,'server.properties'),Object.entries({...lines,...properties}).map(([key,value])=>`${key}=${value}`).join('\n')+'\n');
     const server=spawn(process.env.MC_TEST_JAVA||'/usr/lib/jvm/java-25-openjdk-amd64/bin/java',
         ['-Djava.net.preferIPv4Stack=true',...jarCacheArgs(),'-Xms256M',`-Xmx${heap}`,'-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});

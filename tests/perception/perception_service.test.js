@@ -13,6 +13,8 @@ import { createPerception, describeDirection, soundSubject } from '../../src/age
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
 import { sightRules } from '../../src/agent/perception/rules.js';
+import minecraftData from 'minecraft-data';
+import { GAME_VERSION } from '../helpers/game_version.js';
 
 // Strict, but seeing all around: these scenes put things on every side of the bot to test something other
 // than the view. The narrowed view, strict's own, has tests of its own.
@@ -250,12 +252,25 @@ test('stop() removes every listener perception added, so respawns do not pile th
     bot._client = new EventEmitter();
     const perception = createPerception({ bot, rules: ALL_AROUND, ...NO_BUDGETS });
     perception.start();
-    const events = ['blockUpdate', 'chunkColumnLoad', 'chunkColumnUnload'];
+    const events = ['blockUpdate', 'chunkColumnLoad', 'chunkColumnUnload', 'entityGone'];
     const packets = ['sound_effect', 'named_sound_effect', 'entity_sound_effect'];
     assert.ok(events.every(e => bot.listenerCount(e) > 0) && packets.every(p => bot._client.listenerCount(p) > 0));
     perception.stop();
-    assert.deepEqual(events.map(e => bot.listenerCount(e)), [0, 0, 0]);
+    assert.deepEqual(events.map(e => bot.listenerCount(e)), [0, 0, 0, 0]);
     assert.deepEqual(packets.map(p => bot._client.listenerCount(p)), [0, 0, 0]);
+});
+
+test('a stopped perception cannot be started again; a new one is made instead', () => {
+    const { world } = setup(() => {});
+    const bot = stubBot(world);
+    bot._client = new EventEmitter();
+    const perception = createPerception({ bot, rules: ALL_AROUND, ...NO_BUDGETS });
+    perception.start();
+    perception.stop();
+    // Its listeners for the world's changes are gone, so its sight answers would go stale unseen.
+    assert.throws(() => perception.start(), /stopped for good/);
+    assert.equal(bot.listenerCount('blockUpdate'), 0);
+    assert.equal(bot._client.listenerCount('sound_effect'), 0, 'it does not listen for sounds either');
 });
 
 test('a mob behind a wall is not perceived; one in view is', () => {
@@ -275,6 +290,28 @@ test('a mob that slips out of view stays known for a moment, then is forgotten',
     assert.equal(perception.entities().length, 1, 'just slipped out of view');
     now.advance(5000);
     assert.equal(perception.entities().length, 0);
+});
+
+test('sightings are forgotten once too old to matter, and at once when the entity leaves', () => {
+    const now = clock();
+    const zombie = { id: 7, type: 'hostile', name: 'zombie', position: at(8.5, 1, 0.5), height: 1.95 };
+    const cow = { id: 8, type: 'animal', name: 'cow', position: at(-6.5, 1, 0.5), height: 1.4 };
+    const { world, bot, perception } = setup(() => {}, { entities: [zombie, cow], now });
+    assert.equal(perception.entities().length, 2);
+    assert.equal(perception.stats().sightingsKept, 2);
+    // The cow leaves the server's tracking: its sighting and its stand-in go with it.
+    delete bot.entities[8];
+    bot.emit('entityGone', cow);
+    assert.equal(perception.stats().sightingsKept, 1);
+    // The zombie goes behind a wall and stays there. Its sighting lasts a while, then is dropped.
+    world.fill('stone', [4, 1, -3], [4, 6, 3]);
+    now.advance(30_000);
+    perception.entities();
+    assert.equal(perception.stats().sightingsKept, 1, 'still recent');
+    now.advance(31_000);
+    assert.deepEqual(perception.entities(), []);
+    assert.equal(perception.stats().sightingsKept, 0, 'too old to matter');
+    assert.equal(perception.seenWithin(zombie, 120_000), false);
 });
 
 test('a mob that slipped out of view is known where it was last seen, not where it has gone', () => {
@@ -321,6 +358,18 @@ test('a narrow view: what is behind the bot is unknown until it turns', () => {
     assert.equal(perception.blockAt(at(0, 1, 6))?.name, 'diamond_ore');
     assert.deepEqual(perception.entities().map(e => e.name), ['zombie']);
     assert.ok(perception.screenNow(), 'a screen while the view is narrow');
+});
+
+test('a narrow view with open_face sight: an exposed ore behind the bot is unknown until it turns', () => {
+    const rules = sightRules({ sight: 'open_face' }); // the narrowed view, 70, as strict has it
+    const { bot, perception, world } = setup(w => w.set('diamond_ore', 0, 1, 5), { rules });
+    // The stub bot faces north (yaw 0); the ore stands in the open 5 blocks south, right behind it.
+    assert.equal(perception.blockAt(at(0, 1, 5)), null);
+    assert.equal(perception.findBlocks({ matching: diamond(world), maxDistance: 16 }).length, 0);
+    bot.entity.yaw = Math.PI; // turn round to face it
+    bot.entity.pitch = -0.3;
+    assert.equal(perception.blockAt(at(0, 1, 5))?.name, 'diamond_ore');
+    assert.equal(perception.findBlocks({ matching: diamond(world), maxDistance: 16 }).length, 1);
 });
 
 test('a narrow view: a point just behind the bot is touched, not seen', () => {
@@ -405,6 +454,7 @@ test('open_face sight sees ore in a sealed cave; ray sight does not', () => {
     const rays = setup(build);
     assert.equal(rays.perception.blockAt(at(11, 2, 0)), null);
     const openFace = setup(build, { rules: sightRules({ sight: 'open_face' }) });
+    openFace.bot.entity.yaw = -Math.PI / 2; // facing east, toward the cave, which a narrowed view needs
     assert.equal(openFace.perception.blockAt(at(11, 2, 0)).name, 'diamond_ore');
 });
 
@@ -520,6 +570,27 @@ test('describeDirection and soundSubject', () => {
     assert.equal(soundSubject('minecraft:entity.zombie_villager.ambient'), 'zombie_villager');
     assert.equal(soundSubject('minecraft:entity.experience_orb.pickup'), null);
     assert.equal(soundSubject('minecraft:entity.fishing_bobber.splash'), null);
+});
+
+test('a sound from a mob is told by the name of the entity that made it; other entity sounds are left out', () => {
+    // Sounds whose name isn't the mob's own.
+    assert.equal(soundSubject('minecraft:entity.puffer_fish.blow_up'), 'pufferfish');
+    assert.equal(soundSubject('minecraft:entity.baby_chicken.ambient'), 'chicken');
+    assert.equal(soundSubject('minecraft:entity.wolf_angry.growl'), 'wolf');
+    assert.equal(soundSubject('minecraft:entity.ghastling.ambient'), 'happy_ghast');
+    assert.equal(soundSubject('minecraft:entity.copper_golem_oxidized.step'), 'copper_golem');
+    // Sounds that come from no mob the bot could look at.
+    for (const name of ['hostile.hurt', 'painting.place', 'glow_item_frame.add_item', 'armor_stand.hit', 'item_frame.place',
+        'snowball.throw', 'splash_potion.break', 'fish.swim'])
+        assert.equal(soundSubject(`minecraft:entity.${name}`), null, name);
+    assert.equal(soundSubject('minecraft:entity.tnt.primed'), 'tnt (hissing)', 'a lit TNT is news, like a creeper');
+    // Every sound the game has for an entity: each one kept names an entity that is a mob (or lit TNT).
+    const data = minecraftData(GAME_VERSION);
+    const mobTypes = new Set(['hostile', 'passive', 'animal', 'water_creature', 'ambient', 'mob']);
+    const wrong = data.soundsArray.map(sound => sound.name).filter(name => name.startsWith('entity.'))
+        .map(name => [name, soundSubject(name)?.replace(/ \(.*$/, '')])
+        .filter(([, kind]) => kind && kind !== 'explosion' && kind !== 'tnt' && !mobTypes.has(data.entitiesByName[kind]?.type));
+    assert.deepEqual(wrong, []);
 });
 
 test('doors, chests, footsteps and explosions are heard; a source in view is marked seen, a blast is always news', () => {

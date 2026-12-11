@@ -9,6 +9,31 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.46.1-bedrock.1.48.1] - 2026-12-11
+
+Fixes from a review of perception and fair play: mob sightings that were never forgotten, a block search that
+another could upset, sounds named after the wrong thing, `open_face` sight that looked behind the bot, and a fight
+that claimed a kill it never saw. Also a cave passage given up at a bend on a busy machine. Built on Mindcraft-CE
+commit `dcb40660`.
+
+### Fixed
+
+- Perception forgets a mob it saw once the sighting is a minute old, or the moment the server stops tracking the
+  mob, instead of keeping every mob it ever saw for as long as the bot stays in one dimension.
+- A block search started while another was running (from a search's own test of a block) no longer leaves the first
+  one reading the wrong cells for the rest of its row.
+- The sounds a bot hears name the mob that made them: a pufferfish, a baby animal or a wolf's mood is heard as that
+  mob, and is marked seen when the mob is in view. Sounds from no mob (the cry every hostile mob shares, a painting,
+  an item frame, an armor stand, a thrown snowball) are no longer reported as if a mob had made them.
+- With fair play's `sight` set to `"open_face"` and a narrowed view, a block behind the bot is no longer seen: like
+  every other sight rule, it now takes only what is on screen.
+- A fight to the kill (`!attack`, `attackEntity`) that loses its mob, out of range or out of view, says the bot lost
+  sight of it, and stops chasing it, instead of saying it killed the mob and leaving the chase running. It
+  claims a kill only for a death the bot saw.
+- Exploring underground no longer gives up a passage that turns at a bend when the machine is busy: before it
+  shuts a way where it has seen no room, the bot turns to face that way and waits for world memory to take in
+  what it sees. It had stopped at the bend, saying every way was blocked, with the passage open beside it.
+
 ## [1.46.0-bedrock.1.48.0] - 2026-12-10
 
 Mindcraft-CE's `develop` again, now with its Perception service (the fork's perception, offered to it), and the
@@ -2952,7 +2977,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...HEAD
+[1.46.1-bedrock.1.48.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...v1.46.1-bedrock.1.48.1
 [1.46.0-bedrock.1.48.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...v1.46.0-bedrock.1.48.0
 [1.45.0-bedrock.1.47.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...v1.45.0-bedrock.1.47.0
 [1.44.1-bedrock.1.46.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.0-bedrock.1.46.0...v1.44.1-bedrock.1.46.1
