@@ -66,6 +66,7 @@ file.
 | 51 | `src/agent/library/skills.js` (`followPlayer`) | Each round of the follow looks the player up again, and when what the bot knows of them is another entity, follows that one | Under fair play a player out of view is a stand-in left where they were last seen. A follow begun on one kept going to that spot after the player came back in view |
 | 52 | `src/agent/library/route_travel.js` (`legDeadline`) | A routed leg other than a shore leg ends once the bot hasn't stepped into a new block cell, or dug, for 45 s, instead of 45 s after it began | The limit is meant for a leg that makes no progress. Cut off at a fixed time, a long leg that was getting on was stopped and planned again, and a walk's own recovery, which can take that long, was ended partway |
 | 53 | `src/agent/library/route_travel.js` (`noteWhatIsSoAlready`) | A routed trip counts as already said what was so when it began (low health or food, night, a player in range), so only a change on the way hands it back | Handed back for what was already so, the same trip sent on again stopped again after its first leg, for as long as that lasted |
+| 54 | `src/agent/library/route_travel.js` (`checkStuck`) | A routed trip's stuck watch stands aside while something else holds `actions.handlesStuck`, as the `unstuck` mode does, and starts a fresh window once the flag is back | A walk's own stuck recovery (this fork's ladder) holds the flag while it works. Without this the trip took the bot for stuck partway through and moved it away, ending the recovery |
 
 ## Replaced Pieces
 

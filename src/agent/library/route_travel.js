@@ -224,7 +224,7 @@ class Trip {
         this.agent = agent;
         // stuck recovery (see below): recoveries so far, where the bot was stuck, whether this trip holds
         // the stuck flag, whether it handed stuck handling back to the mode, and a pending stuck spot
-        this.unstuck = { count: 0, spots: [], owned: false, handedBack: false, stuckAt: null };
+        this.unstuck = { count: 0, spots: [], owned: false, handedBack: false, stuckAt: null, aside: false };
         this.bot = agent.bot;
         this.target = target;
         this.closeness = closeness;
@@ -557,6 +557,10 @@ function checkStuck(trip) {
     if (!u.owned || u.stuckAt) return false;
     const progress = trip.agent.actions?.progress;
     if (!progress) return false;
+    // Something else that recovers from being stuck holds the flag while it works (a walk's own recovery):
+    // the trip stands aside as the mode does, and gives the bot a fresh window once the flag is back.
+    if (trip.agent.actions.handlesStuck !== trip) { u.aside = true; return false; }
+    if (u.aside) { u.aside = false; progress.reset?.(); }
     progress.observe(trip.bot);
     if (progress.healthy(UNSTUCK_STUCK_MS)) return false;
     const pos = trip.bot.entity.position;

@@ -56,6 +56,15 @@ function setup({ script = [], modeOn = true, moveAway = null, profile = {}, prog
         const kind = script[goCalls.length] ?? 'walk';
         goCalls.push({ x, z, kind, claimed: Boolean(agent.actions?.handlesStuck) });
         if (kind === 'throw') throw new Error('pathfinder exploded');
+        if (kind === 'recover') {
+            // the walk's own stuck recovery: it holds the flag while the bot stands still, then gets out and arrives
+            const trip = agent.actions.handlesStuck;
+            agent.actions.handlesStuck = 'walk recovery';
+            for (let i = 0; i < 20; i++) { clock += 25000; await new Promise(resolve => setTimeout(resolve, 2)); }
+            agent.actions.handlesStuck = trip;
+            Object.assign(b.entity.position, { x, y, z });
+            return true;
+        }
         if (kind === 'stuck') {
             return await new Promise(resolve => {
                 const timer = setInterval(() => { clock += 25000; }, 2);
@@ -187,4 +196,14 @@ test('a failing stuck check hands stuck handling back to the mode at once', asyn
     const result = await run(s);
     assert.equal(result.status, 'ok');
     assert.deepEqual(s.events, ['claim', 'release']);
+});
+
+test('while a walk\'s own stuck recovery holds the flag the trip stands aside, then watches again', async () => {
+    const s = setup({ script: ['recover', 'stuck'] });
+    const result = await run(s);
+    assert.equal(result.status, 'ok');
+    // the walk's recovery took and gave back the flag; the trip moved away only for the later stuck leg
+    assert.deepEqual(s.events, ['claim', 'claim', 'claim', 'moveAway', 'release']);
+    assert.equal(s.moves.length, 1);
+    assert.equal(s.moves[0].x, 40);
 });
