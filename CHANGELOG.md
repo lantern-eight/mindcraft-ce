@@ -26,6 +26,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - A routed trip ends a leg once it has stopped getting on for 45 s, instead of 45 s after the leg began, so a long
   leg that is getting on, or a walk working its way out of a tight spot, isn't cut off.
+- A routed trip hands back only for what changes on the way: low health or food, night or a player in range that
+  were already so when it set out don't stop it, so the same trip sent on again goes on.
 
 ## [1.46.1-bedrock.1.48.1] - 2026-12-11
 

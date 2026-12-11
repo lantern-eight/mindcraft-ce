@@ -177,8 +177,8 @@ test('topography_debug logs exactly one [route] end line per trip (ok and hand-b
     try {
         const ok = makeAgent({ profile: { topography_debug: true } });
         await run(ok, { x: 100, y: 70, z: 0 }, makeDeps(ok, { fetchRoute: stepRoute() }));
-        const hb = makeAgent({ profile: { topography_debug: true }, health: HANDBACK.lowHealth });
-        await run(hb, { x: 300, y: 70, z: 0 }, makeDeps(hb, { fetchRoute: stepRoute() }));
+        const hb = makeAgent({ profile: { topography_debug: true } });
+        await run(hb, { x: 300, y: 70, z: 0 }, makeDeps(hb, { fetchRoute: stepRoute(), goTo: hurtOnTheWay(HANDBACK.lowHealth, 0) }));
         const quiet = makeAgent();
         await run(quiet, { x: 100, y: 70, z: 0 }, makeDeps(quiet, { fetchRoute: stepRoute() }));
     } finally { console.log = orig; }
@@ -189,6 +189,20 @@ test('topography_debug logs exactly one [route] end line per trip (ok and hand-b
 });
 
 // ---- hand-back ----
+/** A leg walk that arrives with the bot's health and food set to these. */
+const hurtOnTheWay = (health, food) => async (bot, x, y, z) => {
+    Object.assign(bot.entity.position, { x, y, z });
+    bot.health = health; bot.food = food;
+    return true;
+};
+
+/** A leg walk that arrives after nightfall. */
+const nightOnTheWay = () => async (bot, x, y, z) => {
+    Object.assign(bot.entity.position, { x, y, z });
+    bot.time = { timeOfDay: 14000, isDay: false };
+    return true;
+};
+
 async function handBackScenario(agentOpts, depsFn, plan) {
     const agent = makeAgent(agentOpts);
     const fetchRoute = plan ?? stepRoute();
@@ -212,11 +226,27 @@ test('hand back: damage during a leg', async () => {
     assertHandBack(result, 'handback', /you took damage \(health 16\/20\)/);
 });
 
-test('hand back: low health and low food (once per trip, then the trip can continue)', async () => {
-    let r = await handBackScenario({ health: HANDBACK.lowHealth });
+test('hand back: health or food falling low on the way', async () => {
+    // with the damage check off, so the low health is what is reported
+    let r = await handBackScenario({ profile: { topography_handback: { damageDrop: null } } }, () => ({ goTo: hurtOnTheWay(HANDBACK.lowHealth, 20) }));
     assertHandBack(r.result, 'handback', /health is low/);
-    r = await handBackScenario({ food: HANDBACK.lowFood });
+    r = await handBackScenario({}, () => ({ goTo: hurtOnTheWay(20, HANDBACK.lowFood) }));
     assertHandBack(r.result, 'handback', /hungry/);
+});
+
+test('what was so when the trip began never hands it back: low health or food, night, a player in range', async () => {
+    let r = await handBackScenario({ health: HANDBACK.lowHealth });
+    assert.equal(r.result.status, 'ok', r.result.text);
+    r = await handBackScenario({ food: HANDBACK.lowFood });
+    assert.equal(r.result.status, 'ok', r.result.text);
+    r = await handBackScenario({ time: 14000 });
+    assert.equal(r.result.status, 'ok', r.result.text);
+    const players = { Alex: { entity: { position: { x: 5, y: 64, z: 5 } } } };
+    r = await handBackScenario({ players });
+    assert.equal(r.result.status, 'ok', r.result.text);
+    // health that falls further on the way still hands back, as damage
+    r = await handBackScenario({ health: HANDBACK.lowHealth }, () => ({ goTo: hurtOnTheWay(HANDBACK.lowHealth - 2, 20) }));
+    assertHandBack(r.result, 'handback', /you took damage/);
 });
 
 test('hand back: a player is nearby, once', async () => {
@@ -251,11 +281,11 @@ test('hand back: entering a settlement', async () => {
     assertHandBack(result, 'handback', /entering a settlement of about 14 buildings/);
 });
 
-test('hand back: night on a long trip, but not on a short one', async () => {
-    let r = await handBackScenario({ time: 14000 });
+test('hand back: night falling on a long trip, but not on a short one', async () => {
+    let r = await handBackScenario({}, () => ({ goTo: nightOnTheWay() }));
     assertHandBack(r.result, 'handback', /night has fallen/);
-    const agent = makeAgent({ time: 14000 });
-    const result = await run(agent, { x: 100, y: 70, z: 0 }, makeDeps(agent, { fetchRoute: stepRoute() }));
+    const agent = makeAgent();
+    const result = await run(agent, { x: 100, y: 70, z: 0 }, makeDeps(agent, { fetchRoute: stepRoute(), goTo: nightOnTheWay() }));
     assert.equal(result.status, 'ok');
 });
 
@@ -268,10 +298,10 @@ test('hand back: a substantial reroute', async () => {
 });
 
 test('topography_handback: a profile override moves a threshold', async () => {
-    const profile = { topography_handback: { lowHealth: 4 } };
-    let r = await handBackScenario({ profile, health: HANDBACK.lowHealth });
+    const profile = { topography_handback: { lowHealth: 4, damageDrop: null } };
+    let r = await handBackScenario({ profile }, () => ({ goTo: hurtOnTheWay(HANDBACK.lowHealth, 20) }));
     assert.equal(r.result.status, 'ok'); // the default threshold no longer stops the trip
-    r = await handBackScenario({ profile, health: 4 });
+    r = await handBackScenario({ profile }, () => ({ goTo: hurtOnTheWay(4, 20) }));
     assertHandBack(r.result, 'handback', /health is low/);
 });
 
@@ -279,9 +309,9 @@ test('topography_handback: a check set to null or false never hands back for tha
     const players = { Alex: { entity: { position: { x: 40, y: 64, z: 5 } } } };
     let r = await handBackScenario({ players, profile: { topography_handback: { playerNear: null } } });
     assert.equal(r.result.status, 'ok');
-    r = await handBackScenario({ food: 1, profile: { topography_handback: { lowFood: false } } });
+    r = await handBackScenario({ profile: { topography_handback: { lowFood: false } } }, () => ({ goTo: hurtOnTheWay(20, 1) }));
     assert.equal(r.result.status, 'ok');
-    r = await handBackScenario({ time: 14000, profile: { topography_handback: { nightLongTrip: null } } });
+    r = await handBackScenario({ profile: { topography_handback: { nightLongTrip: null } } }, () => ({ goTo: nightOnTheWay() }));
     assert.equal(r.result.status, 'ok');
     r = await handBackScenario({ profile: { topography_handback: { placeRadius: null, settlementCheckMs: null } } }, () => ({
         nearbyPlaces: () => [{ name: 'Oak Hollow', x: 40, z: 0, visited: true, lastVisitTs: 1 }],
@@ -475,8 +505,8 @@ test('a bridge only seen on a plan, or walked partway, is never recorded', async
     assert.equal(r.rememberHere.length, 0);
     // a plan that lists the bridge but a trip that hands back before reaching it
     const rememberHere = [];
-    const agent = makeAgent({ memory: { enabled: true, logExperience: () => {}, lookup: () => null, rememberHere: (...a) => rememberHere.push(a) }, health: 5 });
-    result = await run(agent, { x: 120, y: 64, z: 0 }, makeDeps(agent, { fetchRoute: bridgePlan() }));
+    const agent = makeAgent({ memory: { enabled: true, logExperience: () => {}, lookup: () => null, rememberHere: (...a) => rememberHere.push(a) } });
+    result = await run(agent, { x: 120, y: 64, z: 0 }, makeDeps(agent, { fetchRoute: bridgePlan(), goTo: hurtOnTheWay(5, 20) }));
     assert.equal(result.code, 'handback');
     assert.equal(rememberHere.length, 0);
 });

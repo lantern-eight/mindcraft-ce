@@ -411,6 +411,27 @@ async function placeReason(trip, pos) {
     return null;
 }
 
+/**
+ * Counts as already said what was so when the trip began: low health or food, night, a player in range. Those
+ * were the caller's to weigh when it sent the bot, and handing back for them would stop the same trip sent again
+ * at once. Only a change on the way hands back.
+ */
+function noteWhatIsSoAlready(trip) {
+    const { bot, limits } = trip;
+    if (limits.lowHealth !== null && Number.isFinite(bot.health) && bot.health <= limits.lowHealth) trip.announced.add('low_health');
+    if (limits.lowFood !== null && Number.isFinite(bot.food) && bot.food <= limits.lowFood) trip.announced.add('low_food');
+    const t = bot.time?.timeOfDay;
+    const night = Number.isFinite(t) ? (t >= limits.nightStart && t < limits.nightEnd) : bot.time?.isDay === false;
+    if (night) trip.announced.add('night');
+    if (limits.playerNear === null) return;
+    const pos = bot.entity.position;
+    try {
+        for (const e of getNearbyPlayers(bot, Infinity)) {
+            if (hdist(pos.x, pos.z, e.position.x, e.position.z) <= limits.playerNear) trip.announced.add(`player:${e.username}`);
+        }
+    } catch { /* a bot with no players to ask has none near */ }
+}
+
 function resumeHint(trip) {
     const t = trip.target;
     if (trip.label) return `call !goToRememberedPlace("${trip.label}")`;
@@ -597,6 +618,7 @@ export async function routedTravel(agent, target, { closeness = 2, label = null,
     if (!shouldRoute(agent, target)) return null;
     const bot = agent.bot;
     const trip = new Trip(agent, target, closeness, label, deps);
+    noteWhatIsSoAlready(trip);
     let plan = null;
     let finished = false;
     let fails = 0;
