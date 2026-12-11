@@ -34,6 +34,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   along a corridor or routed over the map. Its defaults are the corridor walk's, unchanged.
 - While stuck recovery looks round or backs out, the `unstuck` mode (and a routed trip's own stuck watch) stands
   aside instead of taking the bot for stuck and moving it three blocks off partway through.
+- Under fair play the older camera commands, `!lookAtPlayer` and `!lookAtPosition` (`allow_vision`), are off as
+  native vision is: hidden from the model and refused. Their pictures show dark caves and night in daylight.
 
 ### Fixed
 

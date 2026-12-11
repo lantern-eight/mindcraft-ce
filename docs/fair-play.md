@@ -228,8 +228,9 @@ Fair play is honest about what it doesn't cover yet:
 - **The vision camera (`allow_vision`) is Mindcraft's own:** 75° tall on an 800 by 512 picture, about 100°
   across, against fair play's screen of 70° tall at 16:9, about 102° across. Across it is the same; it shows a
   few degrees more above and below. Its renderer reads no light level, so a dark cave or the land at night
-  comes out in daylight. Native vision (`native_vision`), which hands such pictures to the model on its own
-  say, is off under fair play for that reason ([native-vision.md](native-vision.md)).
+  comes out in daylight. So under fair play the camera is off: native vision (`native_vision`), and the older
+  `!lookAtPlayer` and `!lookAtPosition`, which are hidden from the model and refused
+  ([native-vision.md](native-vision.md)).
 - **Good-neighbor rules** are part built: the bot doesn't break other players' builds
   ([good-neighbor.md](good-neighbor.md)). Not looting their chests and not hurting their animals are planned,
   and `protect_chests` and `protect_animals` are reserved for them.
@@ -253,7 +254,7 @@ corridors use it with fair play off too. Fair play is the rules on top of it, in
 | `commands.js` | The "not found means not seen" sentence added to an empty-handed search. `!recall` comes with world memory |
 | `install.js` | Switches all of the above on for one agent |
 | `wiring_check.js` | The check at each spawn that a buried block is unknown to `world.js`, so a wiring mistake can't fail open |
-| `vision_rule.js` | Whether native vision's camera may be used: not while fair play limits sight, since it draws dark places lit |
+| `vision_rule.js` | Whether the camera may be used (native vision, `!lookAtPlayer`, `!lookAtPosition`): not while fair play limits sight, since it draws dark places lit |
 
 **What depends on the edition of the game.** How block states are numbered, how a chunk section lists the
 blocks it holds, which sounds the server sends and how it tells the bot it is an operator are asked for by
