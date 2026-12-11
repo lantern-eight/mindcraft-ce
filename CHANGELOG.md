@@ -42,6 +42,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A routed trip hands back only for what changes on the way: low health or food, night or a player in range that
   were already so when it set out don't stop it, so the same trip sent on again goes on.
 - A routed trip doesn't hand back for coming to the place it was sent to, or for one it set out beside.
+- A route that drops the bot down a step or two next to it lands the step after only on ground it has looked at,
+  as a step next to it does: in the air from the first drop, the bot can't stop or look again, and running down a
+  slope to a canyon one ran on off the rim onto ground it had only taken to be there.
 
 ## [1.46.1-bedrock.1.48.1] - 2026-12-11
 
