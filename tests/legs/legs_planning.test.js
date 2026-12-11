@@ -3290,7 +3290,10 @@ test('from the floor of a frozen pond the route goes up through the ice, not out
     lookAround();
     legs.planning = true;
     let route;
-    try { route = planRoute(bot, new pf.Movements(bot), near(24, G, 0), { timeoutMs: 2000 }); } finally { legs.planning = false; }
+    try { route = planRoute(bot, new pf.Movements(bot), near(24, G, 0), { timeoutMs: 30000 }); } finally { legs.planning = false; }
+    // The search runs to the end, on a slow machine too: cut off by its time limit it hands back the best
+    // part-route it had, and from down here that can be the start of the tunnel.
+    assert.equal(route.status, 'success', `the search finished: ${route.cells.join(' ')}`);
     const out = route.path.findIndex(step => step.y > G + 5);
     assert.ok(out >= 0 && out <= 5, `up and out over the ice: ${route.cells.join(' ')}`);
     const dug = route.path.slice(0, out + 1).flatMap(step => step.toBreak.map(b => `${b.x},${b.y},${b.z}`));
