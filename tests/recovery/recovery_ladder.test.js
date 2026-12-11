@@ -12,7 +12,7 @@ const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
 const named = (name, message = name) => Object.assign(new Error(message), { name });
 
 // A bot that stands at x 0 and notes what is asked of it. Its pathfinder's own goto (the walk back) arrives at once.
-function standIn({ mayDig } = {}) {
+function standIn({ mayDig, holdStuck } = {}) {
     const bot = new EventEmitter();
     Object.assign(bot, {
         entity: { position: new Vec3(0, 64, 0), yaw: 0, onGround: true },
@@ -26,7 +26,7 @@ function standIn({ mayDig } = {}) {
     });
     const handDig = createHandDig();
     const clock = { t: 1_000_000 };
-    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}) });
+    const ladder = createLadder({ handDig, shun: (b, spot) => bot.shunned.push(spot), now: () => clock.t, sampleMs: 1, ...(mayDig ? { mayDig } : {}), ...(holdStuck ? { holdStuck } : {}) });
     const log = (b, text) => bot.output.push(text);
     return { bot, handDig, ladder, log, clock };
 }
@@ -190,4 +190,20 @@ test('a walk that fails for another reason, or is interrupted, fails as it alway
     await assert.rejects(ladder.walk(bot, stopped.goal, log, stopped.go), /No path/);
     assert.equal(stopped.calls, 1);
     assert.deepEqual(bot.output, []);
+});
+
+test('each rung is carried out holding the bot\'s stuck recovery, and let go after it', async () => {
+    const events = [];
+    const holdStuck = () => { events.push('hold'); return () => events.push('let go'); };
+    const { bot, ladder, log } = standIn({ holdStuck });
+    const lookRound = bot.look;
+    bot.look = async yaw => { events.push('look'); await lookRound(yaw); };
+    const walk = script(bot, sticksAt(bot, 10), sticksAt(bot, 10), arrives(bot));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    // the look round, then the walk back: each inside its own hold
+    const looks = events.indexOf('look');
+    assert.ok(events.indexOf('hold') < looks && events.indexOf('let go') > events.lastIndexOf('look'), events.join(' '));
+    assert.equal(events.filter(e => e === 'hold').length, 2);
+    assert.equal(events.filter(e => e === 'let go').length, 2);
+    assert.equal(bot.backedTo.length, 1);
 });

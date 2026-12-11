@@ -18,16 +18,26 @@ export const WAYS = Object.freeze({
 });
 
 const ways = new WeakMap(); // bot -> a key of WAYS, for the trip in flight
+const careful = new WeakSet(); // bots whose trip in flight goes at a walk, with no jumps over gaps
 
 /**
- * Sets how the bot's trip in flight may get there, or puts back the default (any) with null.
+ * Sets how the bot's trip in flight may get there, or puts back the default (any) with null. A careful trip
+ * also goes at a walk and jumps no gap, as a player testing a route step by step does (walkToCoordinates);
+ * the model has no word for it.
  * @param {object} bot
  * @param {string|null} way - a key of WAYS
+ * @param {object} [options]
+ * @param {boolean} [options.careful]
  */
-export function setTripWay(bot, way) {
+export function setTripWay(bot, way, { careful: isCareful = false } = {}) {
     if (way && way !== 'any' && WAYS[way]) ways.set(bot, way);
     else ways.delete(bot);
+    if (isCareful) careful.add(bot);
+    else careful.delete(bot);
 }
+
+/** Whether the bot's trip in flight goes carefully (setTripWay). */
+export const tripIsCareful = bot => careful.has(bot);
 
 /** How the bot's trip in flight may get there: a key of WAYS, `any` when nothing was said. */
 export const tripWayOf = bot => ways.get(bot) ?? 'any';
@@ -49,6 +59,10 @@ export function shapeForTrip(bot, ...movements) {
         if (!way.build) {
             moves.scafoldingBlocks = [];
             moves.allow1by1towers = false;
+        }
+        if (careful.has(bot)) {
+            moves.allowParkour = false;
+            moves.allowSprinting = false;
         }
     }
 }

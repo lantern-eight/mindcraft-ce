@@ -1175,7 +1175,14 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // Next to the bot means with its eyes over the ground the step lands on, too. From lower down, up a
             // ladder under the lip of the ledge it leads to, the top of that ground is hidden by its own edge: the
             // step is still ahead, and the bot sees its ground as it comes up over it.
-            const near = here && Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK
+            // And a step on from a cell next to the bot that it has to drop down to is next to it too, however far
+            // the step itself is: from the moment the bot steps off, it is in the air until it lands there, and it
+            // can't stop or look again in mid-air. Sprinting down a slope to a canyon, a bot dropped two steps in a
+            // row and ran on from the second onto ground taken to lie behind the rim's face: three blocks off when
+            // the route was planned, so a step further on, and there was no ground there at all. It touched the rim
+            // for one tick and fell sixty-eight blocks.
+            const dropsTo = here && node.y < Math.floor(here.y) && Math.hypot(node.x + 0.5 - here.x, node.z + 0.5 - here.z) <= STEP_LOOK;
+            const near = here && (Math.hypot(move.x + 0.5 - here.x, move.z + 0.5 - here.z) <= STEP_LOOK || dropsTo)
                 && Math.abs(move.y - here.y) <= 2 && here.y + (bot.entity.eyeHeight ?? 1.62) >= move.y + EYES_OVER
                 && !move.toBreak?.length && !move.toPlace?.length;
             // A jump across a gap (the library's parkour, up to four blocks) lands only on ground the bot has

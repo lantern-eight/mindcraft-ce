@@ -53,7 +53,7 @@ may dig or build might get there. A trip that stopped by itself (told to stop, o
 
 | File | What it does |
 |---|---|
-| `src/agent/library/trip_way.js` | The way of the trip in flight, for each bot, and the movements shaped to it. Read by `goToGoal` and by stuck recovery's ladder |
+| `src/agent/library/trip_way.js` | The way of the trip in flight, for each bot, and the movements shaped to it. Read by `goToGoal` and by stuck recovery's ladder. A careful trip (no sprinting, no jumps over gaps) has no command word: `walkToCoordinates` sets it for its walk |
 | `src/agent/trips/commands.js` | The two commands: reading the way, holding it for the trip, the walk to a column and its words |
 | `src/agent/trips/install.js` | Adds the commands when `trips` is on |
 

@@ -22,6 +22,9 @@
 // short to hand the trip back to whoever sent the bot, having said why (`{ handBack }`): goToGoal then ends the
 // trip where the bot stands.
 //
+// With Cartography's map on, a long walk can be routed over the map first (corridor/map_route.js, setMapRoute):
+// it is handed the long walk that would have been made, and makes that one where the map can't help.
+//
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code,
 // so a setter there would let that code swap the guide.
 
@@ -30,6 +33,7 @@ import { walkInStretches } from '../legs/stretches.js';
 
 let guide = null;
 let longWalk = walkInStretches;
+let mapRoute = null;
 
 /**
  * Installs the way a long walk is made before goToGoal plans to the goal itself, or puts stretches back with
@@ -38,6 +42,16 @@ let longWalk = walkInStretches;
  */
 export function setLongWalk(fn) {
     longWalk = fn ?? walkInStretches;
+}
+
+/**
+ * Installs a long walk routed over a map, which goes before the long walk above, or removes it with null. It is
+ * called as that is, with that long walk among its options (`longWalk`, to call with the same arguments), and
+ * resolves as it does.
+ * @param {((bot: object, goal: object, log: Function, options: {between: Function|null, longWalk: Function}) => Promise<{handBack?: string}|unknown>)|null} fn
+ */
+export function setMapRoute(fn) {
+    mapRoute = fn ?? null;
 }
 
 /**
@@ -60,7 +74,7 @@ export async function followKnownWay(bot, goal, log) {
     // Between stretches, the guide is asked again: the bot may have come near a way it knows. Not once the way
     // turned out to be blocked by someone's build: the guide said so already, and that verdict stands.
     const between = guide && !way?.noDigging ? async () => { await guide(bot, goal, log); } : null;
-    const walked = await longWalk(bot, goal, log, { between });
+    const walked = mapRoute ? await mapRoute(bot, goal, log, { between, longWalk }) : await longWalk(bot, goal, log, { between });
     if (walked?.handBack) return { ...(way ?? {}), handBack: walked.handBack };
     await fairLegsOf(bot)?.lookAhead(goal);
     return way;
