@@ -2,7 +2,7 @@
 // When a long walk hands its trip back: the reasons, that only a change counts, and once a trip.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reasonsNow, handBackWatch, handBackText, NIGHT_LEFT } from '../../src/agent/corridor/hand_back.js';
+import { reasonsNow, handBackWatch, handBackText, handBackLimits, LIMITS, NIGHT_LEFT } from '../../src/agent/corridor/hand_back.js';
 
 const fine = { health: 20, food: 20, timeOfDay: 6000, left: 400, toGo: 400, planned: 400, players: [] };
 
@@ -27,4 +27,23 @@ test('only a change since the trip began counts, and a trip is handed back once'
     assert.equal(watch.check(reasonsNow({ ...fine, timeOfDay: 16000, food: 3 })), null);
     assert.match(watch.check(reasonsNow({ ...fine, timeOfDay: 16000, food: 3, health: 5 })), /hurt/);
     assert.equal(watch.check(reasonsNow({ ...fine, health: 2, players: ['Alex'] })), null, 'sent on again, it goes to the end');
+});
+
+test('the limits: the defaults, with settings and then the profile laid over them key by key', () => {
+    assert.deepEqual(handBackLimits(), { ...LIMITS });
+    const limits = handBackLimits({ lowHealth: 4, playerNear: 20 }, { playerNear: null, damageDrop: 3, lowFood: 'x' });
+    assert.equal(limits.lowHealth, 4, 'from the settings');
+    assert.equal(limits.playerNear, null, 'turned off by the profile');
+    assert.equal(limits.damageDrop, 3, 'a key for a route over the map is kept');
+    assert.equal(limits.lowFood, LIMITS.lowFood, 'a value that is no number is left out');
+    assert.equal(handBackLimits({ nightLongTrip: false }).nightLongTrip, null);
+});
+
+test('reasons go by the limits given, and a limit turned off never gives one', () => {
+    const fine = { health: 20, food: 20, timeOfDay: 1000, left: 500 };
+    assert.deepEqual([...reasonsNow({ ...fine, health: 8, limits: handBackLimits({ lowHealth: 8 }) }).keys()], ['hurt']);
+    assert.deepEqual([...reasonsNow({ ...fine, health: 8 }).keys()], [], 'over the default');
+    const off = handBackLimits({ lowHealth: null, nightStart: false, rerouteExtra: null });
+    assert.deepEqual([...reasonsNow({ ...fine, health: 1, timeOfDay: 15000, toGo: 2000, planned: 100, limits: off }).keys()], []);
+    assert.deepEqual([...reasonsNow({ ...fine, timeOfDay: 12600, limits: handBackLimits({ nightStart: 12542 }) }).keys()], ['night']);
 });

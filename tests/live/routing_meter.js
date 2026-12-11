@@ -804,21 +804,50 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             reached: [...reached.keys()].slice(0, 120).map(rel), refused };
     };
     // The route the pathfinder was on: a death that is a planned drop shows here.
-    let planned = null, plannedSteps = null, plannedAt = 0, lastRouteText = '';
+    let planned = null, plannedSteps = null, plannedNodes = null, plannedFrom = null, plannedAt = 0, lastRouteText = '';
     // What fair legs believed, when the route was planned, of the ground a step lands on: its name, then `?` never
-    // seen, `~` guessed under ground seen above it, `@` remembered rather than in view. A step that drops the bot
-    // through ground it believed was there shows here what it took that ground for, and why.
+    // seen, `~` guessed (with the rule that guessed it: under ground seen above it, behind a face...), `@`
+    // remembered rather than in view. A step that drops the bot through ground it believed was there shows here
+    // what it took that ground for, and why.
     const groundOf = (x, y, z) => {
-        const block = fairLegsOf(bot)?.believed(x, y - 1, z);
+        const legs = fairLegsOf(bot);
+        const block = legs?.believed(x, y - 1, z);
         if (!block) return null;
-        return `ground ${block.name}${block.unseen ? '?' : ''}${block.inferred ? '~' : ''}${block.rememberedAt !== undefined ? '@' : ''}`;
+        const [name, ...rule] = (legs.cellNote?.(x, y - 1, z) ?? block.name).split(' ');
+        return `ground ${name}${block.rememberedAt !== undefined ? '@' : ''}${rule.length ? ` ${rule.join(' ')}` : ''}`;
+    };
+    // The cell the search chose for a step of the route. The walk gets each step moved to the spot to stand on, and
+    // where the world has nothing to stand on there, a block lower: a step planned onto ground that isn't there
+    // shows in the route a block under the cell the search weighed. The step's hash keeps that cell.
+    const searchCellOf = n => {
+        const [x, y, z] = typeof n.hash === 'string' ? n.hash.split(',').map(Number) : [];
+        return [x, y, z].every(Number.isInteger) ? { x, y, z } : { x: Math.floor(n.x), y: Math.floor(n.y), z: Math.floor(n.z) };
+    };
+    // Would fair legs keep each of the route's first steps now, judged from where the bot is? A step the legs keep
+    // is 'kept'; one they would refuse is 'refused', and a walk on it is a walk the next check should have stopped.
+    // A fall shows here whether the step it fell from was one the legs let through, or one they refuse but the
+    // walk was still on.
+    const stepsKeptNow = () => {
+        const legs = fairLegsOf(bot), movements = bot.pathfinder?.movements;
+        if (!legs?.withoutBlindDrops || !movements || !plannedNodes || !plannedFrom) return null;
+        try {
+            return plannedNodes.slice(0, 4).map((node, i) => {
+                const from = i === 0 ? plannedFrom : searchCellOf(plannedNodes[i - 1]);
+                const move = Object.assign(Object.create(Object.getPrototypeOf(node)), node, searchCellOf(node));
+                return legs.withoutBlindDrops(movements, { ...from, remainingBlocks: 0 }, [move]).length ? 'kept' : 'refused';
+            });
+        } catch (error) { return [`error ${error.message}`]; }
     };
     const onPath = result => {
+        plannedNodes = (result?.path ?? []).slice(0, 4);
+        const feet = bot.entity?.position;
+        plannedFrom = feet ? { x: Math.floor(feet.x), y: Math.floor(feet.y), z: Math.floor(feet.z) } : null;
         planned = (result?.path ?? []).slice(0, 12).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z)]);
         tickNote(`route ${result?.status} ${result?.path?.length ?? 0} steps: ${planned.slice(0, 3).map(n => n.join(',')).join(' ')}`);
         plannedSteps = (result?.path ?? []).slice(0, 8).map(n => [Math.floor(n.x), Math.floor(n.y), Math.floor(n.z),
             ...(n.toBreak?.length ? [`dig ${n.toBreak.map(b => `${b.x},${b.y},${b.z}`).join(' ')}`] : []), ...(n.toPlace?.length ? [`place ${n.toPlace.length}`] : []),
-            ...[groundOf(Math.floor(n.x), Math.floor(n.y), Math.floor(n.z))].filter(Boolean)]);
+            ...(searchCellOf(n).y !== Math.floor(n.y) ? [`planned at y ${searchCellOf(n).y}`] : []),
+            ...[groundOf(searchCellOf(n).x, searchCellOf(n).y, searchCellOf(n).z)].filter(Boolean)]);
         if (result?.status && result.status !== 'success' && result.status !== 'partial') plannedSteps.unshift(result.status);
         plannedAt = Date.now();
         const routeText = `route ${result?.status} ${(result?.path ?? []).length} steps: ${plannedSteps.slice(0, 3).map(step => step.filter?.(part => !String(part).startsWith('ground ')).join(' ') ?? step).join(' | ')}`;
@@ -855,7 +884,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             takeoffs.push({ t: Math.round((Date.now() - started) / 100) / 10, at: [p.x, p.y, p.z].map(v => Math.round(v * 10) / 10),
                 v: [e.velocity.x, e.velocity.y, e.velocity.z].map(v => Math.round(v * 100) / 100), groundBelow: near,
                 ...(dropColumn ? { drop, dropColumn } : {}),
-                route: planned?.slice(0, 4) ?? null, steps: plannedSteps?.slice(0, 4) ?? null, digs: recentDigs.slice(),
+                route: planned?.slice(0, 4) ?? null, steps: plannedSteps?.slice(0, 4) ?? null, keptNow: stepsKeptNow(), digs: recentDigs.slice(),
                 routeAgeMs: plannedAt ? Date.now() - plannedAt : null,
                 doing: agent.actions.currentActionLabel || null,
                 keys: Object.keys(bot.controlState).filter(k => bot.controlState[k]).map(k => pressedBy[k] ? `${k} ${pressedBy[k]}` : k),

@@ -10,19 +10,41 @@
 // Only a change counts: what was already so when the trip began (setting out at night, say) was the model's
 // to weigh when it sent the bot. And a trip is handed back once: sent on again, it goes on to the end.
 
-// Health and food (of 20) at or under which the bot is hurt or hungry.
-export const LOW_HEALTH = 6;
-export const LOW_FOOD = 6;
-// Night, by the time of day: from when mobs start to spawn until the sky lightens.
-const NIGHT_FROM = 13000, NIGHT_TO = 23000;
-// Night counts only with this many blocks still to go: the end of a walk is finished in the dark.
-export const NIGHT_LEFT = 150;
-// The way on is much longer than it looked when it costs this many times what was left of the first plan, and
-// this many blocks more.
-export const LONGER = 1.4;
-export const LONGER_BY = 64;
-// How near another player must come to count.
-export const PLAYER_NEAR = 12;
+// The limits, as `topography_handback` names them: the one list a long walk's hand-back goes by, whichever
+// planner walks it (this corridor walk, or the route over Cartography's map). These are the defaults; the
+// setting, in settings.js or a profile, moves any of them, and null or false turns that check off.
+export const LIMITS = Object.freeze({
+    lowHealth: 6,          // health (of 20) at or under which the bot is hurt
+    lowFood: 6,            // food (of 20) at or under which it is hungry
+    nightStart: 13000,     // night, by the time of day: from when mobs start to spawn
+    nightEnd: 23000,       // until the sky lightens
+    nightLongTrip: 150,    // night counts only with this many blocks still to go: the end of a walk is finished in the dark
+    rerouteFactor: 1.4,    // the way on is much longer than it looked when it costs this many times what was left of the first plan
+    rerouteExtra: 64,      // and this many blocks more
+    playerNear: 12,        // how near another player must come to count
+});
+export const LOW_HEALTH = LIMITS.lowHealth, LOW_FOOD = LIMITS.lowFood, NIGHT_LEFT = LIMITS.nightLongTrip;
+export const LONGER = LIMITS.rerouteFactor, LONGER_BY = LIMITS.rerouteExtra, PLAYER_NEAR = LIMITS.playerNear;
+
+/**
+ * The hand-back limits: LIMITS with each `topography_handback` given laid over them in turn, settings first and
+ * then the bot's profile, key by key. A number replaces a limit; null or false turns off the check that limit
+ * decides (for the night, any of its three; for a longer way, either of its two). Other keys are kept as they
+ * are, for a route over the map, which has checks of its own; other values are left out.
+ * @param {...object} layers - `topography_handback` values, lowest first
+ * @returns {{[key: string]: number|null}}
+ */
+export function handBackLimits(...layers) {
+    const limits = { ...LIMITS };
+    for (const given of layers) {
+        if (!given || typeof given !== 'object') continue;
+        for (const [key, value] of Object.entries(given)) {
+            if (value === null || value === false) limits[key] = null;
+            else if (Number.isFinite(value)) limits[key] = value;
+        }
+    }
+    return limits;
+}
 
 /**
  * What the walk would hand the trip back for now, each as a key and the words for it.
@@ -32,18 +54,21 @@ export const PLAYER_NEAR = 12;
  * @param {number} now.left - blocks to go, flat
  * @param {number} [now.toGo] - what the plan says the rest of the way costs
  * @param {number} [now.planned] - what the first plan of the trip said this much of the way would cost
- * @param {string[]} [now.players] - other players within PLAYER_NEAR, as the bot perceives them
+ * @param {string[]} [now.players] - other players within the `playerNear` limit, as the bot perceives them
+ * @param {object} [now.limits] - the limits to go by (handBackLimits)
  * @returns {Map<string, string>}
  */
-export function reasonsNow({ health, food, timeOfDay, left, toGo, planned, players = [] }) {
+export function reasonsNow({ health, food, timeOfDay, left, toGo, planned, players = [], limits = LIMITS }) {
     const reasons = new Map();
-    if (Number.isFinite(health) && health <= LOW_HEALTH) reasons.set('hurt', `it is hurt (${Math.round(health)} of 20 health)`);
-    if (Number.isFinite(food) && food <= LOW_FOOD) reasons.set('hungry', `it is hungry (${Math.round(food)} of 20 food)`);
+    const { lowHealth, lowFood, nightStart, nightEnd, nightLongTrip, rerouteFactor, rerouteExtra } = limits;
+    if (lowHealth !== null && Number.isFinite(health) && health <= lowHealth) reasons.set('hurt', `it is hurt (${Math.round(health)} of 20 health)`);
+    if (lowFood !== null && Number.isFinite(food) && food <= lowFood) reasons.set('hungry', `it is hungry (${Math.round(food)} of 20 food)`);
     const t = Number.isFinite(timeOfDay) ? ((timeOfDay % 24000) + 24000) % 24000 : null;
-    if (t !== null && t >= NIGHT_FROM && t < NIGHT_TO && left >= NIGHT_LEFT) {
+    if (t !== null && nightStart !== null && nightEnd !== null && nightLongTrip !== null && t >= nightStart && t < nightEnd && left >= nightLongTrip) {
         reasons.set('night', 'night has fallen');
     }
-    if (Number.isFinite(toGo) && Number.isFinite(planned) && planned > 0 && toGo >= planned * LONGER && toGo - planned >= LONGER_BY) {
+    if (rerouteFactor !== null && rerouteExtra !== null && Number.isFinite(toGo) && Number.isFinite(planned) && planned > 0
+        && toGo >= planned * rerouteFactor && toGo - planned >= rerouteExtra) {
         reasons.set('longer', `the way on has turned out about ${(toGo / planned).toFixed(1)} times as long as it first looked`);
     }
     for (const name of players) reasons.set(`player:${name}`, `${name} is near`);

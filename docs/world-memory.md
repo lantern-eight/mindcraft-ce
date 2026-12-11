@@ -282,6 +282,13 @@ reads; there the map needs world memory on.
 The map's own `!mapRecall` tells what the ground was like at a spot. A spot asked of memory's `!recall` as
 `"x z"` is passed on to it whenever the map is on.
 
+A walk routed over the map (`docs/corridors.md`, "With the Map") asks memory three things, at `agent.memory`
+(`route_memory.js`): the named places near its way, to hand the trip back on coming to one the bot hasn't walked
+in for half an hour, or has only been told of; whether a bridge it walked across is a place yet, to name it
+"bridge near (x,z)" if not, unless it is part of a known place; and nothing more than a log line on how a trip
+that stopped short ended. A place's last visit is the last time the trail went through it. The place the trip
+set out beside and the one it is going to don't hand it back.
+
 ## Speed and Size
 
 World memory is built so it never slows the game.
@@ -357,6 +364,7 @@ All of it lives in `src/agent/memory/`:
 | `commands.js` | What the model can ask, and how the answers read |
 | `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
+| `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
 | `scope.js` | Which world and dimension the bot is in: memory, the chest book, the field book and smelting's jobs are kept one per scope |
 | `files.js` | Folders per world, atomic writes, damaged files set aside |
 

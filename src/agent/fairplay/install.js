@@ -25,6 +25,7 @@
 //  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
+import { cameraIsFair } from './vision_rule.js';
 import settings from '../settings.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
@@ -277,7 +278,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
             handle.legs ??= installFairLegs(bot, { getPerception: () => handle.perception, getEntities: () => fairQueries.entities(bot) });
             // A long walk on those legs is planned along a corridor, when `corridors` is on.
             handle.corridors ??= installCorridors(bot, {
-                config, getMemory: () => agent.worldMemory?.memory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
+                config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory?.memory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
                 // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
                 lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
             });
@@ -325,6 +326,9 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
 
     agent.fairPlay = handle;
     console.log(`[fair play] ${policy.mode} mode is on.`);
+    const profile = agent.prompter?.profile ?? {};
+    if (config.allow_vision && !cameraIsFair(profile, config))
+        console.warn('[fair play] The camera is off (!lookAtPlayer, !lookAtPosition and native_vision): it draws dark caves and night as if in daylight.');
     return handle;
 }
 

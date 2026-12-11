@@ -38,6 +38,7 @@ const G = GROUND_Y;
 // The room: four chests in a row east of the bot, all in view. Two will be Alice's, one Bob's, and
 // one is claimed only in the last step.
 const ALICE_1 = [3, G, -3], ALICE_2 = [3, G, -1], LATER = [3, G, 1], BOB = [3, G, 3];
+const CHESTS = [ALICE_1, ALICE_2, LATER, BOB];
 const FILL = [
     [ALICE_1, { 0: 'cobblestone 40', 5: 'oak_log 10', 9: 'cobblestone 30' }],
     [ALICE_2, { 2: 'oak_log 20', 7: 'dirt 5' }],
@@ -73,6 +74,13 @@ const names = [];           // the name the agent played under in each run, for 
 let agent, witness;
 
 const show = slots => slots.map(s => (s ? `${s.name} x${s.count}` : '-')).join(' ');
+/** The bot's last few turns, from its saved history: what its tools answered, which the log leaves out. */
+function lastTurns(name, count = 4) {
+    try {
+        const turns = JSON.parse(readFileSync(`bots/${name}/memory.json`, 'utf8')).turns ?? [];
+        return JSON.stringify(turns.slice(-count).map(t => `${t.role}: ${String(t.content).slice(0, 300)}`));
+    } catch (error) { return `(none: ${error.message})`; }
+}
 /** What the bot has written down about chests, read from its own file. */
 function book(name) {
     const folder = `bots/${name}/storage`;
@@ -109,12 +117,40 @@ async function converse(run) {
         ...fairPlaySettings(), world_memory: true, chest_sorting: true,
     } });
     await cmd(`tp ${name} 0.5 ${G} 0.5 -90 0`);
-    await delay(4000);      // time to look around: under fair play the bot knows only chests it has seen
-
-    const say = async n => { agent.tell(...SAID[n]); await delay(300); };
+    // Time to look around: under fair play the bot knows only chests it has seen. Its idle look turns toward the
+    // way it has looked at least lately, which after being put here facing the chests is away from them, and
+    // through a player's screen the circle takes some seconds, more on a busy machine: after a fixed four
+    // seconds it had often not yet turned back to the chest a player then named, and rightly didn't know of it.
+    // So this waits, as the witness sees the bot's head (mineflayer's yaw: 0 north, a quarter turn west), until it
+    // has had each chest on its screen for half a second (three looks in a row, a quarter second apart), and a
+    // moment more for what it saw to be noted. (The witness's client misreads another player's pitch on 26.3, so
+    // this goes by the yaw alone: the chests are on the floor a few blocks off, low on a level look.)
+    const gaze = [];
+    const towards = ([x, , z]) => Math.atan2(-(x + 0.5 - 0.5), -(z + 0.5 - 0.5));     // from where it stands
+    const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    // On the screen across: within 51 degrees of where the head points (the narrow view's 70 degrees are the
+    // screen's height, at 16:9). A chest counts within 48, a little inside the edge.
+    const ON_SCREEN = 48 * Math.PI / 180;
+    const facing = new Map(), faced = new Set();    // looks in a row each chest has been on the screen in; done
+    const sampleGaze = setInterval(() => {
+        const yaw = witness.bot.players[name]?.entity?.headYaw;
+        if (yaw === undefined) return;
+        gaze.push(yaw.toFixed(2));
+        for (const pos of CHESTS) {
+            facing.set(pos, off(yaw, towards(pos)) < ON_SCREEN ? (facing.get(pos) ?? 0) + 1 : 0);
+            if (facing.get(pos) >= 3) faced.add(pos);
+        }
+    }, 250);
+    sampleGaze.unref?.();
+    // A client that is never told where another player's head points (none has come in four seconds) leaves only
+    // the fixed wait there was before.
+    await delay(4000);
+    if (gaze.length) await waitFor(() => faced.size === CHESTS.length, 30000, () => `the bot never faced every chest: ${gaze.join(' ')}`);
+    await delay(1000);
+    const say = async n => { clearInterval(sampleGaze); agent.tell(...SAID[n]); await delay(300); };
     /** Waits for a thing said to take effect. A step that never does is a miss, not the end of the run. */
     const step = async (title, check) => {
-        try { await waitFor(check, patience, () => agent.log.slice(-1500)); passed[title] = true; }
+        try { await waitFor(check, patience, () => `${agent.log.slice(-1500)}\nlast turns: ${lastTurns(name)}\nlooked (yaw): ${gaze.join(' ')}`); passed[title] = true; }
         catch (error) { passed[title] = false; if (!live) throw error; }
     };
 

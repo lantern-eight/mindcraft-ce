@@ -9,6 +9,7 @@
 // behind a wall, in every direction), and world.js keeps answering as the stock bot does.
 //
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
+import { routeMemory } from './route_memory.js';
 import settings from '../settings.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
 import { createPerception } from '../perception/perception.js';
@@ -215,6 +216,8 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     });
     // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places.
     if (agent.memory_bank) agent.memory_bank = placeBank(() => handle.memory, agent.memory_bank);
+    // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
+    agent.memory ??= routeMemory(() => handle.memory);
 
     agent.worldMemory = handle;
     console.log('[world memory] On.');
