@@ -23,6 +23,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE's router). Where the map ends, or has no
   route from where the bot stands, the corridor walk carries on instead of handing the trip back. With the map
   off, far walks are planned by corridors as before.
+- A walk routed over the map hands the trip back on coming to a named place the bot hasn't walked in lately, and
+  keeps a bridge it crossed as a place, from world memory (Mindcraft-CE's router asked a memory nothing gave it).
 
 ### Changed
 

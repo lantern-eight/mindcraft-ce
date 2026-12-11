@@ -270,6 +270,26 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
             lastKind = 'walk';
         },
 
+        /**
+         * When the bot was last in a box, by the crumbs it laid there: the latest visit, or null when it never
+         * walked in it.
+         * @param {{x: number, y: number, z: number}} min - the box's low corner, inclusive
+         * @param {{x: number, y: number, z: number}} max - its high corner, inclusive
+         * @returns {number|null}
+         */
+        lastVisitIn(min, max) {
+            let last = null;
+            const cell = v => Math.floor(v / GRID);
+            for (let gx = cell(min.x); gx <= cell(max.x); gx++)
+                for (let gy = cell(min.y); gy <= cell(max.y); gy++)
+                    for (let gz = cell(min.z); gz <= cell(max.z); gz++)
+                        for (const crumb of grid.get(`${gx},${gy},${gz}`) ?? NONE) {
+                            if (crumb.x < min.x || crumb.x > max.x || crumb.y < min.y || crumb.y > max.y || crumb.z < min.z || crumb.z > max.z) continue;
+                            if (last === null || crumb.lastVisit > last) last = crumb.lastVisit;
+                        }
+            return last;
+        },
+
         /** One crumb with its links, as a copy. */
         get(id) {
             const crumb = crumbs.get(id);
