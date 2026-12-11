@@ -11,7 +11,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
-- World memory stands by itself: it imports none of this fork's other modules, and is handed what it uses of
+- World memory stands by itself: it imports none of this fork's other features, and is handed what it uses of
   them (danger costs, whose a block or field is, who asked, how a trip may go, the travel hook) as links when it
   is installed, each optional ([docs/world-memory.md](docs/world-memory.md), "For Developers"). Other code
   uses it through `src/agent/memory/index.js`. Which world and dimension the bot is in, and the folder each

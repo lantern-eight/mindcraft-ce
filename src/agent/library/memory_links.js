@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // What world memory is handed of this fork's other modules.
 //
-// World memory (src/agent/memory/) stands by itself: it imports none of this fork's other modules, and takes
+// World memory (src/agent/memory/) stands by itself: it imports none of this fork's other features, and takes
 // what it can use of them as links when it is installed (`installWorldMemory(agent, { links })`). Each link is
 // optional, and memory does without the ones it isn't given. This file fills them in from the modules that
 // answer them here, so that neither side needs the other to be on: each link asks its module at the moment it

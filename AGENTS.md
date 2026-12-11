@@ -13,7 +13,7 @@ play**: the bot may only know and do what a human survival player could.
 - New code lives in its own folders: `src/agent/fairplay/`, `src/agent/perception/` (what the bot has seen
   and heard, which fair play, world memory and corridors build on; no setting of its own), `src/agent/legs/`
   (route planning over what the bot has seen, put on by fair play, or by corridors with fair play off), `src/agent/memory/` (world memory, behind
-  the `world_memory` setting; it imports none of this fork's other modules and is handed what it uses of them as
+  the `world_memory` setting; it imports none of this fork's other features and is handed what it uses of them as
   links, `docs/world-memory.md`), `src/agent/scope/` (which world and dimension the bot is in, and the folder each
   keeps its files in; no setting of its own), `src/agent/storage/` (chest sorting, behind the `chest_sorting` setting), `src/agent/smelting/` (smelting,
   behind the `smelting` setting), `src/agent/reflexes/` (the threat reflexes, behind the `threat_reflexes` setting), `src/agent/neighbor/`

@@ -10,10 +10,11 @@
 //
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
 //
-// Memory imports nothing of this fork's other modules. What it can use of them (what a spot costs to walk,
-// whose a block is, who asked for what the bot is doing, how a trip may get past a blockage, the hook travel
-// asks before it plans a walk) it is handed as links when it is installed; NO_LINKS says what each is for,
-// and what memory does without it. library/memory_links.js fills them in for this fork.
+// Memory imports only what it is built on (perception, the edition seam, the per-world scope) and Mindcraft-CE's
+// files, none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block
+// is, who asked for what the bot is doing, how a trip may get past a blockage, the hook travel asks before it
+// plans a walk) it is handed as links when it is installed; NO_LINKS says what each is for, and what memory does
+// without it. library/memory_links.js fills them in for this fork.
 import { routeMemory } from './route_memory.js';
 import settings from '../settings.js';
 import { createPerception } from '../perception/perception.js';
