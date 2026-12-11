@@ -30,12 +30,12 @@ import { installFarming } from './farming/install.js';
 import { installStuckRecovery } from './recovery/install.js';
 import { installToolCare } from './toolcare/install.js';
 import { installTrips } from './trips/install.js';
-import { installWorldMemory } from './memory/install.js';
+import { installWorldMemory } from './memory/index.js';
 import { memoryLinks } from './library/memory_links.js';
 import { installRouting } from './corridor/install.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
-import { mapSourceFor } from './memory/map_feed.js';
+import { mapSourceFor } from './memory/index.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {

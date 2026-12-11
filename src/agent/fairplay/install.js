@@ -52,7 +52,7 @@ import { installFairLegs } from '../legs/fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
 import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
-import { asAction, installWorldMemory } from '../memory/install.js';
+import { asAction, installWorldMemory } from '../memory/index.js';
 import { scopeOf } from '../scope/scope.js';
 import { memoryLinks } from '../library/memory_links.js';
 import { registerCommand } from '../commands/index.js';
