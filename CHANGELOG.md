@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.47.0-bedrock.1.49.0] - 2026-12-11
+
+Mindcraft-CE's develop merged in: native vision; building tools that, under fair play, read only what the bot
+knows; an opt-in to share Andy requests; and Cartography's map routing, which takes every far walk when the map is
+on and hands the walk to corridors where the map ends. Under fair play the camera is off, native vision and the
+older look commands alike, as it shows dark places lit. Also a route that ran the bot off a canyon rim after two
+drops, and every release is now a GitHub release with these notes. Built on Mindcraft-CE commit `2810136d`.
+
 ### Added
 
 - Native vision, off by default (`native_vision`, with `allow_vision`): tools that take a first-person picture
@@ -27,6 +35,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   off, far walks are planned by corridors as before.
 - A walk routed over the map hands the trip back on coming to a named place the bot hasn't walked in lately, and
   keeps a bridge it crossed as a place, from world memory (Mindcraft-CE's router asked a memory nothing gave it).
+- Each release is published as a GitHub release, with its section of this changelog as the notes.
 
 ### Changed
 
@@ -3016,7 +3025,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.0-bedrock.1.49.0...HEAD
+[1.47.0-bedrock.1.49.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...v1.47.0-bedrock.1.49.0
 [1.46.1-bedrock.1.48.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...v1.46.1-bedrock.1.48.1
 [1.46.0-bedrock.1.48.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.45.0-bedrock.1.47.0...v1.46.0-bedrock.1.48.0
 [1.45.0-bedrock.1.47.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.44.1-bedrock.1.46.1...v1.45.0-bedrock.1.47.0
