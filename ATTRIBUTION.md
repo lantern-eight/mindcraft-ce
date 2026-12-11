@@ -361,7 +361,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/collect_plant_base.test.js`, `tests/collect_dig_in_view.test.js`, `tests/chat_pieces.test.js`,
   `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`,
   `tests/create_agent_failure.test.js`, `tests/attack_input.test.js`,
-  `tests/attack_player_name.test.js`, `tests/attack_reach.test.js`, `tests/bedrock/*.test.js`,
+  `tests/attack_lost_sight.test.js`, `tests/attack_player_name.test.js`, `tests/attack_reach.test.js`, `tests/bedrock/*.test.js`,
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
   `tests/tool_docs_once.test.js`, `tests/system_notes_in_place.test.js`,
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,

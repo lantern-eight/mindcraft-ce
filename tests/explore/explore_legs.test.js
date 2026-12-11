@@ -161,6 +161,32 @@ test('underground with no room seen that way, the way counts as blocked without 
     assert.equal(goals.length, 0);
 });
 
+test('underground with nothing seen that way, the bot faces that way and waits for memory before giving it up', async () => {
+    const { bot, goals } = pretendBot();
+    bot.blockAt = pos => (pos.y >= 68 ? { name: 'stone', boundingBox: 'block', position: pos } : { name: 'air', boundingBox: 'empty', position: pos });
+    // The bot faces north; the tunnel runs east. Memory has taken in the view north, and takes in the tunnel only
+    // once the bot faces east and a look that way is done.
+    const looks = [];
+    let facingEast = false, seenEast = false;
+    bot.lookAt = async point => { looks.push(point); facingEast = point.x > bot.entity.position.x; };
+    const recorder = { get viewTakenIn() { if (facingEast && !seenEast) { seenEast = true; return false; } return true; } };
+    const tunnel = (x, y, z) => (seenEast && x >= 0 && x <= 20 && z === 0 ? (y === 63 ? 'stone' : y === 64 || y === 65 ? 'air' : null) : null);
+    const legs = realLegs(bot, { ...quick, memory: pretendMemory(tunnel), recorder, takeInMs: 1000 });
+    bot.pathfinder.walkMs = 5;
+    assert.equal(await legs.walk({ x: 32.5, y: 64, z: 0.5 }), 'arrived');
+    assert.equal(looks.length, 1, 'it turned to look that way');
+    assert.deepEqual([goals.at(-1).x, goals.at(-1).z], [20, 0], 'and went as far as it then saw');
+    // Rock seen right in front that way: it has looked, and gives the way up without turning.
+    const walled = realLegs(bot, { ...quick, memory: pretendMemory((x, y, z) => (x === -1 && y === 64 ? 'stone' : null)), recorder: { viewTakenIn: true } });
+    assert.equal(await walled.walk({ x: -32, y: 64, z: 0.5 }), 'unseen');
+    assert.equal(looks.length, 1, 'no turn to look at a wall already seen');
+    // Facing that way and still seeing no room, the way is given up without a walk.
+    const blank = realLegs(bot, { ...quick, memory: pretendMemory(() => null), recorder: { viewTakenIn: true } });
+    const walked = goals.length;
+    assert.equal(await blank.walk({ x: -32, y: 64, z: 0.5 }), 'unseen');
+    assert.equal(goals.length, walked);
+});
+
 test('under the open sky, or under leaves, a leg is a plain walk to its x and z', async () => {
     const { bot, goals } = pretendBot();
     bot.blockAt = pos => (pos.y >= 70 && pos.y <= 72 ? { name: 'oak_leaves', boundingBox: 'block', position: pos } : { name: 'air', boundingBox: 'empty', position: pos });
@@ -183,8 +209,8 @@ test('underground, a leg waits for memory to take in what is in view from here b
     bot.blockAt = pos => (pos.y >= 68 ? { name: 'stone', boundingBox: 'block', position: pos } : { name: 'air', boundingBox: 'empty', position: pos });
     // The tunnel on is only in memory once the look from here, which is still going on, is done.
     let seen = false;
-    const recorder = { busy: true };
-    setTimeout(() => { seen = true; recorder.busy = false; }, 120);
+    const recorder = { viewTakenIn: false };
+    setTimeout(() => { seen = true; recorder.viewTakenIn = true; }, 120);
     const tunnel = (x, y, z) => (seen && x >= 0 && x <= 20 && z === 0 ? (y === 63 ? 'stone' : y === 64 || y === 65 ? 'air' : null) : null);
     const legs = realLegs(bot, { ...quick, memory: pretendMemory(tunnel), recorder, takeInMs: 1000 });
     bot.pathfinder.walkMs = 5;
