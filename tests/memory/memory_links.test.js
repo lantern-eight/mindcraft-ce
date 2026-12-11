@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: CC0-1.0
+// World memory takes what it uses of the modules round it as links, handed in when it is installed. Without
+// them it still records, recalls and keeps places; with them it uses each one it was given.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { initModes } from '../../src/agent/modes.js';
+import { getCommand } from '../../src/agent/commands/index.js';
+import { MemoryBank } from '../../src/agent/memory_bank.js';
+import { installWorldMemory, NO_LINKS } from '../../src/agent/memory/install.js';
+import { memoryLinks } from '../../src/agent/library/memory_links.js';
+
+/** An agent on a small stone floor with a chest and a wheat field in view, ready for memory to be installed. */
+function plainAgent({ pathfinder = false } = {}) {
+    const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
+    w.fill('stone', [-16, 0, -16], [16, 0, 16]);
+    w.set('chest', 3, 1, 3);
+    const bot = stubBot(w);
+    bot._client = new EventEmitter();
+    bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+    bot.worldIdentity = 'links';
+    bot.entity.onGround = true;
+    if (pathfinder) bot.pathfinder = {};
+    const agent = {
+        name: 'Linked', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+        prompter: { profile: {}, getInitModes: () => ({}) },
+        actions: { runAction: () => Promise.resolve({ success: true, text: 'done', message: 'done' }) },
+    };
+    initModes(agent);
+    return agent;
+}
+
+const install = (agent, links) => installWorldMemory(agent, {
+    config: { world_memory: true, host: 'localhost', port: 1 }, links,
+    memoryDir: mkdtempSync(path.join(tmpdir(), 'memory-links-')), perceptionOptions: { ...NO_BUDGETS },
+});
+
+test('with no links, memory records and recalls, names no field owner, and hands travel no guide', () => {
+    const agent = plainAgent({ pathfinder: true });
+    const handle = install(agent);
+    try {
+        handle.recorder.tick({ budgetMs: Infinity });
+        assert.equal(handle.memory.cells.read(3, 1, 3), 'chest');
+        assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest/);
+        assert.ok(handle.navigator, 'the navigator is there for !goToPlace');
+        for (const [name, way] of Object.entries(NO_LINKS)) assert.equal(handle.links[name], way, `${name} does without`);
+        assert.deepEqual(handle.asker(), {}, 'who told is not recorded');
+        handle.memory.things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
+        assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen\) near/, 'no owner named');
+    } finally { agent.bot.emit('end'); }
+});
+
+test('memory uses each link it is handed, and does without the ones left out', () => {
+    const agent = plainAgent({ pathfinder: true });
+    const guides = [];
+    const watched = [];
+    const links = {
+        fieldOwnerOf: (bot, field) => (bot === agent.bot && field.min.x === 6 ? "Alex's field" : null),
+        watchRequests: who => { watched.push(who); return { behind: () => ({ asked: true, by: 'Alex' }) }; },
+        useTravelGuide: guide => guides.push(guide),
+        priceAt: null,
+    };
+    const handle = install(agent, links);
+    try {
+        assert.equal(guides.length, 1, 'travel is handed the guide once the navigator is made');
+        assert.equal(typeof guides[0], 'function');
+        assert.deepEqual(watched, [agent], 'the watcher is started for this agent');
+        assert.deepEqual(handle.asker(), { asked: true, by: 'Alex' });
+        assert.equal(handle.links.priceAt, NO_LINKS.priceAt, 'a link given as null is done without');
+        assert.equal(handle.links.ownerOf, NO_LINKS.ownerOf, 'a link left out is done without');
+        handle.memory.things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
+        assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
+    } finally { agent.bot.emit('end'); }
+});
+
+test('a bot without the pathfinder gets no navigator, and travel no guide', () => {
+    const agent = plainAgent();
+    const guides = [];
+    const handle = install(agent, { useTravelGuide: guide => guides.push(guide) });
+    try {
+        assert.equal(handle.navigator, null);
+        assert.deepEqual(guides, []);
+    } finally { agent.bot.emit('end'); }
+});
+
+test('this fork hands memory every link there is', () => {
+    assert.deepEqual(Object.keys(memoryLinks).sort(), Object.keys(NO_LINKS).sort());
+    for (const [name, way] of Object.entries(memoryLinks)) assert.equal(typeof way, 'function', name);
+});
