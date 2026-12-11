@@ -48,11 +48,13 @@ async function turnRound(bot) {
  * @param {(bot: object, spot: {x: number, y: number, z: number}) => void} [options.shun] - has later routes go
  *   round a spot, where the bot's legs can
  * @param {(bot: object) => boolean} [options.mayDig] - whether the trip in flight may dig its way
+ * @param {(bot: object) => () => void} [options.holdStuck] - says that the bot's stuck recovery is in hand while a
+ *   rung is carried out, so nothing else takes the bot for stuck and moves it off; returns what gives that up
  * @param {() => number} [options.now]
  * @param {number} [options.sampleMs] - how often the trail looks where the bot is
  * @returns {{walk: Function, placeOf: Function}}
  */
-export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, mayDig = tripMayDig, now = Date.now, sampleMs = 250 }) {
+export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, mayDig = tripMayDig, holdStuck = () => () => {}, now = Date.now, sampleMs = 250 }) {
     const places = new WeakMap();   // bot -> { spot, taken: Set of rungs, spent, at }: the place it last stuck at, and whether a walk digging there got nowhere
     const trails = new WeakMap();   // bot -> the spots it walked over lately, oldest first
 
@@ -162,20 +164,25 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                             : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and dug by hand where that was possible. It needs a pickaxe, blocks to build with, or another place to go`);
                     }
                     place.taken.add(rung);
-                    if (rung === 'look') {
-                        await lookRound(bot);
-                        moved = true;
-                    } else if (rung === 'backOut') {
-                        shun(bot, here);
-                        moved = await backOut(bot, here);
-                        if (moved) log(bot, 'Stuck: backed out to try another way.');
-                    } else {
-                        handDig.allowFor(bot, goal);
-                        digging = true;
-                        log(bot, why === 'shutIn'
-                            ? 'No way out of here on foot: digging rock by hand where nothing else leads out.'
-                            : 'Still stuck: digging rock by hand where nothing else gets on.');
-                        moved = true;
+                    const release = holdStuck(bot);
+                    try {
+                        if (rung === 'look') {
+                            await lookRound(bot);
+                            moved = true;
+                        } else if (rung === 'backOut') {
+                            shun(bot, here);
+                            moved = await backOut(bot, here);
+                            if (moved) log(bot, 'Stuck: backed out to try another way.');
+                        } else {
+                            handDig.allowFor(bot, goal);
+                            digging = true;
+                            log(bot, why === 'shutIn'
+                                ? 'No way out of here on foot: digging rock by hand where nothing else leads out.'
+                                : 'Still stuck: digging rock by hand where nothing else gets on.');
+                            moved = true;
+                        }
+                    } finally {
+                        release();
                     }
                     if (bot.interrupt_code) throw new Error('interrupted');
                 }

@@ -22,6 +22,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - With Cartography's map on (`cartography_enabled`), `!goToCoordinates` and `!goToRememberedPlace` route a far
   target over the map, waypoint by waypoint (`topography_routing`, `topography_handback`) (Mindcraft-CE).
 
+### Changed
+
+- While stuck recovery looks round or backs out, the `unstuck` mode (and a routed trip's own stuck watch) stands
+  aside instead of taking the bot for stuck and moving it three blocks off partway through.
+
 ### Fixed
 
 - A routed trip ends a leg once it has stopped getting on for 45 s, instead of 45 s after the leg began, so a long
