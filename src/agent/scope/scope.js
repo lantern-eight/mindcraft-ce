@@ -4,7 +4,7 @@
 import settings from '../settings.js';
 
 /**
- * The memory scope: which world, and which dimension of it, the bot is in. Memory and the chest book are kept
+ * The scope: which world, and which dimension of it, the bot is in. Memory and the chest book are kept
  * one per scope.
  *
  * A world is named by the `world_id` setting, or else by its seed as the server shares it (hashed). Not by

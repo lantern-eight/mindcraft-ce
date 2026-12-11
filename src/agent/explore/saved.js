@@ -6,7 +6,7 @@
 // always. The walk is kept in the folder of the world and dimension it was made in, beside the rest of world
 // memory, so the Nether's walk never carries on in the overworld. Without world memory nothing is saved.
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from '../memory/files.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const FILE = 'explore.json';
 

@@ -23,11 +23,11 @@ import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { waypointListener } from './waypoints.js';
 import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
-import { adoptFormerScope } from './files.js';
+import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
 import { createRecorder } from './recorder.js';
-import { isFormerScope, scopeOf } from './scope.js';
+import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { openMemory } from './store.js';
 
 /**
@@ -91,7 +91,7 @@ async function guide(bot, goal, log) {
  * @param {object} options
  * @param {object} options.bot - the mineflayer bot, spawned
  * @param {object} options.rules - the rules of sight perception works under (perception/rules.js)
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {object} [options.perceptionOptions] - passed on to createPerception
  * @param {object} [options.links] - what memory is handed of the modules round it (NO_LINKS)

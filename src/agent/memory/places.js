@@ -19,7 +19,7 @@
 // A place stores only its box, its name and where to walk to. What is inside is asked of the things
 // store when needed, so a chest that is gone never lingers in a count here.
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from './files.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'places.json';
@@ -41,7 +41,7 @@ const toldCellOf = p => ({ x: Math.floor(p.x), y: p.y === null || p.y === undefi
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js; one set of places per scope
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js; one set of places per scope
  * @param {() => number} [options.now]
  * @param {number} [options.joinDistance] - a thing this close to a place belongs to it
  */

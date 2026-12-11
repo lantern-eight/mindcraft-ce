@@ -15,7 +15,7 @@
 import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
-import { scopeDir } from './files.js';
+import { scopeDir } from '../scope/files.js';
 import { topographyList } from '../commands/topography.js';
 import settings from '../settings.js';
 
@@ -201,7 +201,7 @@ const DIMENSION_LABELS = { overworld: 'the Overworld', the_nether: 'the Nether',
  * @param {object} options
  * @param {object|null} options.memory - the open memory; null when world memory is off
  * @param {object} options.here - the bot's position
- * @param {string} options.scope - the open memory's scope, ending in its dimension (memory/scope.js `scopeOf`)
+ * @param {string} options.scope - the open memory's scope, ending in its dimension (scope/scope.js `scopeOf`)
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {string} options.player - who shared it
  * @param {{name: string, spot: object, dimension: string|null, format: string}} options.waypoint

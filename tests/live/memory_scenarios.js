@@ -332,7 +332,7 @@ try {
             assert.equal(said[1], 'Got it, Steve: "Fortress" at 120, 70, -300 in the Nether.');
             assert.equal(memory().places.byName('Fortress'), null, 'not among this dimension\'s places');
             const { loadPlaces } = await import('../../src/agent/memory/places.js');
-            const { scopeDir } = await import('../../src/agent/memory/files.js');
+            const { scopeDir } = await import('../../src/agent/scope/files.js');
             const nether = handle.scope.replace(/[^/]+$/, 'the_nether');
             assert.equal(loadPlaces(scopeDir(MEMORY_DIR, nether), { scope: nether }).byName('Fortress')?.kind, 'told');
             assert.equal(getCommand('!forgetPlace').perform(agent, 'Tower'), 'Forgot "Tower", which Steve told you of.');

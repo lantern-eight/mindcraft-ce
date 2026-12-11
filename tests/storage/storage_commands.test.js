@@ -13,7 +13,7 @@ import { getCommand, getCommands, isAction, parseCommandMessage } from '../../sr
 import { createChestBook, loadChestBook } from '../../src/agent/storage/chest_book.js';
 import { chestsFrom, isSortable } from '../../src/agent/storage/chests.js';
 import { chestFor, chestsText, leftText, markChest, markChests, readOwner, readSorting, sortChestAt, sortChestsHere, sortText } from '../../src/agent/storage/commands.js';
-import { scopeDir } from '../../src/agent/memory/files.js';
+import { scopeDir } from '../../src/agent/scope/files.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 

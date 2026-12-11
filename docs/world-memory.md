@@ -365,8 +365,10 @@ All of it lives in `src/agent/memory/`:
 | `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
-| `scope.js` | Which world and dimension the bot is in: memory, the chest book, the field book and smelting's jobs are kept one per scope |
-| `files.js` | Folders per world, atomic writes, damaged files set aside |
+
+Which world and dimension the bot is in (`scope.js`), and the folder per world with its atomic writes and
+damaged files set aside (`files.js`), are in `src/agent/scope/`, which chest sorting, farming, smelting and
+explore use too.
 
 **The store never touches the game.** The five layers are plain data handed names, positions and a clock,
 which is why their tests need no server. Only the recorder reads the world, through perception. The

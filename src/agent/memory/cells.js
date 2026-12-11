@@ -26,7 +26,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { readJsonFile, setAside, writeFileAtomic } from './files.js';
+import { readJsonFile, setAside, writeFileAtomic } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const VOLUME = 4096;      // cells in a cube

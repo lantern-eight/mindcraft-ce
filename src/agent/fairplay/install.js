@@ -53,7 +53,7 @@ import { installCorridors } from '../corridor/install.js';
 import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
 import { asAction, installWorldMemory } from '../memory/install.js';
-import { scopeOf } from '../memory/scope.js';
+import { scopeOf } from '../scope/scope.js';
 import { memoryLinks } from '../library/memory_links.js';
 import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';

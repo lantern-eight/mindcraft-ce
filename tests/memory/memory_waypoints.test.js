@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { loadPlaces } from '../../src/agent/memory/places.js';
-import { scopeDir } from '../../src/agent/memory/files.js';
+import { scopeDir } from '../../src/agent/scope/files.js';
 import { dimensionOf, parseWaypoint, waypointListener } from '../../src/agent/memory/waypoints.js';
 import { forgetPlace, tellPlace, tellWaypoint } from '../../src/agent/memory/commands.js';
 

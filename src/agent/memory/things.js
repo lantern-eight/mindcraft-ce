@@ -16,7 +16,7 @@
 // in kinds.js.
 import path from 'node:path';
 import { kindOf as defaultKindOf } from './kinds.js';
-import { readJsonFile, writeFileAtomic } from './files.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'things.json';
@@ -27,7 +27,7 @@ const distanceTo = (thing, from) => Math.hypot(thing.x + 0.5 - from.x, thing.y +
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js; one store per scope
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js; one store per scope
  * @param {() => number} [options.now]
  * @param {(name: string) => string|null} [options.kindOf]
  * @param {number} [options.maxPerName] - things kept per block name; the least recently seen go first
