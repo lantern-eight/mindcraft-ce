@@ -115,9 +115,27 @@ test('the prompter leaves the fresh state it adds out of the cache', async () =>
     const agent = {name: 'TestBot', history: {memory: ''}, blocked_actions: [], task: {},
         bot: {entity: {position: {x: 0, y: 64, z: 0}}, inventory: {}}};
     const prompter = new Prompter(agent, {name: 'TestBot', model: 'ollama/test', cooldown: 0});
-    prompter.replaceStrings = prompt => Promise.resolve(prompt.startsWith('CURRENT STATE') ? 'CURRENT STATE: hp 20' : prompt);
+    // Each per-turn block is filled in by itself (prompter.withState).
+    prompter.replaceStrings = prompt => Promise.resolve({'$STATS': 'hp 20', '$INVENTORY': 'nothing'}[prompt] ?? prompt);
     const {provider, packs} = claude([{content: [{type: 'text', text: 'ok'}], stop_reason: 'end_turn'}]);
     await prompter.requestTools([{role: 'user', content: 'Steve: hi'}], 'SYSTEM', tools, null, provider);
-    assert.equal(packs[0].messages.at(-1).content, 'CURRENT STATE: hp 20');
+    assert.equal(packs[0].messages.at(-1).content, 'CURRENT STATE (fresh, takes precedence over older observations):\nhp 20\nnothing');
     assert.deepEqual(packs[0].messages.at(-2).content, [{type: 'text', text: 'Steve: hi', cache_control: five}]);
+});
+
+test('a role prompt that names the stats sends them once, with the parts caching moves', async () => {
+    setSettings({base_profile: 'assistant', num_examples: 0});
+    const agent = {name: 'TestBot', history: {memory: ''}, blocked_actions: [], task: {},
+        bot: {entity: {position: {x: 0, y: 64, z: 0}}, inventory: {}}};
+    const prompter = new Prompter(agent, {name: 'TestBot', model: 'ollama/test', cooldown: 0,
+        rp_agent: 'You are TestBot. $STATS Remember: $MEMORY'});
+    prompter.replaceStrings = prompt => Promise.resolve(
+        {'$STATS': 'hp 20', '$INVENTORY': 'nothing'}[prompt] ?? prompt.replaceAll('$MEMORY', 'met Steve'));
+    const {provider, packs} = claude([{content: [{type: 'text', text: 'ok'}], stop_reason: 'end_turn'}]);
+    prompter.rp_model = provider;
+    await prompter.handleRequest('rp', [{role: 'user', content: 'Steve: hi'}], tools);
+    const system = JSON.stringify(packs[0].system);
+    assert.ok(!system.includes('hp 20') && !system.includes('met Steve'), 'nothing that changes stays in the system prompt');
+    assert.equal(packs[0].messages.at(-1).content,
+        "CURRENT STATE (fresh, takes precedence over older observations):\nhp 20\nnothing\nSummarized memory: 'met Steve'");
 });

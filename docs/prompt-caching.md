@@ -16,7 +16,7 @@ most:
 | The tools | The tool set changes (a blocked action, a new augment), or another role asks (the Brain's tools differ from the Task's) |
 | The system prompt: the profile's instructions, then the current goal and the memory summary at its end | A goal is set or dropped, or the history is summarized (for Claude the summary goes with the fresh state instead; see below) |
 | The conversation so far: player messages, the bot's replies and tool calls, tool results, and system notes (deaths, mode changes) where they happened | It only grows during a task; summarizing cuts its start |
-| The fresh state: stats, nearby entities and blocks, inventory | Every call. It is sent once and never kept |
+| The fresh state: stats, nearby entities and blocks, inventory, and the map's terrain block (`$TOPOGRAPHY`) when the template names it | Every call. It is sent once and never kept |
 
 Two things used to break this, for every provider, and are fixed:
 
@@ -48,14 +48,15 @@ the one-hour lifetime), and a read a tenth or less, so a cached start pays for i
 
 ### The Legacy `!command` Mode
 
-With `use_function_calling: false` the bot answers in text with `!commands`, and the whole prompt is the
-system prompt: the profile's instructions and the command list, then the goal and the memory summary, then
-the stats, inventory and examples of this turn. The default prompt keeps that order (fixed parts first), so
-providers that cache by themselves can reuse everything before the stats: in an offline test, about 8,800
-of its 9,000 characters from one turn to the next, where the old order let them reuse under 800.
+With `use_function_calling: false` the bot answers in text with `!commands`, and the prompt is the system
+prompt: the profile's instructions and the command list, then the goal and the memory summary, then the
+examples of this turn. The per-turn state the template names (`$STATS`, `$TOPOGRAPHY`, `$INVENTORY`) is not
+in it: for every provider it goes after the conversation, as its latest message, headed `CURRENT STATE`, as on
+the tool path (Mindcraft-CE's #186, `withState` in `src/models/prompter.js`). The default prompt keeps the
+fixed parts first, so providers that cache by themselves can reuse everything before the examples.
 
-For Claude, `src/models/prompt_cache.js` goes further. It takes the parts that change each turn (`$STATS`,
-`$INVENTORY`, `$EXAMPLES`, `$CODE_DOCS`, `$ACTION`) out of the system prompt, leaving a note where the first
+For Claude, `src/models/prompt_cache.js` goes further. It takes every part that changes each turn (the state,
+`$EXAMPLES`, `$CODE_DOCS`, `$ACTION`) out of the system prompt, leaving a note where the first
 was, and sends them once, as a last block after the conversation, headed `CURRENT STATE`. It marks the end of
 the system prompt and the last turn of the conversation, as on the tool path. This works for any template, a
 profile's own included; nothing has to be marked in it. The coding prompt goes the same way. The model gets
@@ -116,8 +117,8 @@ input.
 - Between two conversations the history is stored as text ("Tool call ..." lines and `SYSTEM` results), while
   a task sends tool calls as structured turns. The first call of a new conversation therefore reads only the
   tools and system prompt from the cache, not the turns of the last task.
-- In the legacy `!command` mode, providers other than Claude get the whole prompt as their system prompt,
-  per-turn parts included, so they reuse only its start, not the conversation after it.
+- In the legacy `!command` mode, providers other than Claude get this turn's examples at the end of the system
+  prompt, so they reuse only the start of it, not the conversation after it.
 - Other text requests (the memory summary, the bot-to-bot responder, image descriptions) are sent once each
   and carry no markers.
 - A cache belongs to one model. Roles set to different models (`brain_model`, `task_model`) each keep their

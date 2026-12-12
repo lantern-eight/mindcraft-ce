@@ -81,13 +81,13 @@ export function markForCache(body, { uncachedTail = 0, setting } = {}) {
 // the conversation, with the fresh state. Any template works this way, a profile's own included: nothing has
 // to be marked in it.
 //
-// - The text path (legacy !command mode) puts everything in the system prompt: the stats and inventory read
-//   this turn and the examples picked for this message.
+// - The state read this turn (stats, inventory, the map's terrain block). For other models the prompter sends
+//   it after the conversation too (prompter.js, withState); for Claude it goes in this one fresh block.
+// - The text path (legacy !command mode) puts the examples picked for this message in the system prompt.
 // - Both paths put the memory summary there. It is rewritten whenever the stored history passes
 //   max_messages, which during a task is every two or three steps, as each step stores two turns. A task
 //   keeps every turn the new summary covers in its own history, so the model loses nothing by reading the
 //   summary after the conversation instead of before it.
-// - The map's terrain block ($TOPOGRAPHY), with Cartography on, is read round the bot each turn.
 //
 // The goal ($SELF_PROMPT) changes only when one is set or dropped, so it stays in the cached system prompt.
 // Each part's line in the fresh block, where it needs a label of its own to make sense there.
@@ -100,15 +100,16 @@ const freshHeading = 'CURRENT STATE (fresh, takes precedence over older observat
 // leaves a note in its place). `parts` is a template of those parts alone, in the template's own order, and
 // `fresh` the same under a heading, to fill in and send after the conversation; both are empty for a
 // template without any. `keep` names placeholders to leave in the system prompt (the tool path's fixed
-// examples line).
-export function cacheLayout(model, template, { setting, keep = [] } = {}) {
+// examples line). `apart` names placeholders taken out of the system prompt but left out of `parts`, as the
+// caller sends them after the conversation itself (the tool path's per-turn blocks).
+export function cacheLayout(model, template, { setting, keep = [], apart = [] } = {}) {
     if (!model?.anthropic || typeof template !== 'string' || !cacheMarker(setting)) return null;
     const found = Object.keys(changing).filter(placeholder => template.includes(placeholder) && !keep.includes(placeholder))
         .sort((a, b) => template.indexOf(a) - template.indexOf(b));
     let system = template;
     found.forEach((placeholder, i) =>
         system = system.replaceAll(placeholder, i === 0 ? '(given at the end of the conversation)' : ''));
-    const parts = found.map(placeholder => changing[placeholder]).join('\n');
+    const parts = found.filter(placeholder => !apart.includes(placeholder)).map(placeholder => changing[placeholder]).join('\n');
     return { system, parts, fresh: parts ? `${freshHeading}\n${parts}` : '' };
 }
 
