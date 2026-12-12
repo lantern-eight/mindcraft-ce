@@ -434,7 +434,8 @@ sides of this.
 At run time a module asks the agent's handle, `agent.worldMemory`, which is null with world memory off. The store
 and the recorder behind it are kept under keys only memory's own files hold (`handle.js`), so their insides can
 change without breaking anyone. While no world is open (before the first spawn), each question answers as if
-nothing were remembered:
+nothing were remembered. The table is everything on the handle; `tests/memory/memory_commands.test.js` checks it
+holds nothing else:
 
 | Asked of `agent.worldMemory` | Answer |
 |---|---|
@@ -450,6 +451,10 @@ nothing were remembered:
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
 | `perception`, `navigator`, `scope`, `waypoints` | Memory's perception, the navigator (null without the pathfinder), the world and dimension, and the map-mod waypoint listener |
+| `rules`, `links`, `asker()` | The rules of sight memory records under, the links it was handed (`NO_LINKS` for any left out), and who is behind what the bot is doing now |
+| `withNotes(result)` | An action's result with any change the bot noticed along the way added, once each (fair play wraps its actions with it) |
+| `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
+| `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.
 `tests/live/memory_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole thing on a real
