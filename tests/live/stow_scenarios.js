@@ -19,7 +19,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
-import { recorderOf } from '../../src/agent/memory/handle.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55948);
 const NAME = 'Stower';
@@ -74,7 +74,7 @@ try {
     agent.actions = new ActionManager(agent);
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'stow-live-')) });
-    assert.ok(handle?.memory, 'fair play and world memory are on');
+    assert.ok(storeOf(agent), 'fair play and world memory are on');
     const storage = installStorage(agent, { bookDir: mkdtempSync(path.join(tmpdir(), 'stow-live-book-')) });
     assert.ok(storage?.commands.includes('!putAway') && storage.commands.includes('!fetchItem'), 'putting away and fetching are on');
 

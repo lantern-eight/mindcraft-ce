@@ -25,7 +25,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
-import { recorderOf } from '../../src/agent/memory/handle.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55940);
@@ -73,7 +73,7 @@ try {
     agent.actions = new ActionManager(agent);
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'explore-live-')) });
-    assert.ok(handle?.memory, 'world memory is on');
+    assert.ok(storeOf(agent), 'world memory is on');
     const [exploreCommand, exploreForCommand] = exploreCommands({ memoryOf: () => agent.worldMemory });
 
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth

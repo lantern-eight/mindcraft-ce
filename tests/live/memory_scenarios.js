@@ -130,7 +130,7 @@ try {
     // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
     installFairPlay(agent, { memoryDir });
     const handle = installWorldMemory(agent, { memoryDir, links: memoryLinks });
-    assert.ok(handle?.memory, 'world memory is on');
+    assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
     const recall = what => getCommand('!recall').perform(agent, what);

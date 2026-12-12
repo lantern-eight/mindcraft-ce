@@ -85,7 +85,7 @@ try {
     agent.actions = new ActionManager(agent);
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'storage-live-')) });
-    assert.ok(handle?.memory, 'fair play and world memory are on');
+    assert.ok(storeOf(agent), 'fair play and world memory are on');
     // Good-neighbor rules, as fair play turns them on for a real bot: a chest the bot places for a player is theirs.
     assert.ok(installGoodNeighbor(agent), 'good-neighbor rules installed');
     const bookDir = mkdtempSync(path.join(tmpdir(), 'storage-live-book-'));

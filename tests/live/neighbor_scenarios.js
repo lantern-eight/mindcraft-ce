@@ -229,9 +229,9 @@ try {
         for (const y of [70, 71]) for (const z of [-1, 0, 1]) wall.push([-3, y, z]);
         const built = await buildFor('Steve', 'oak_log', wall);
         assert.deepEqual(missing('oak_log', [-3, 70, -1], [-3, 71, 1]), [], `the wall was built: ${built.text}`);
-        await waitFor(() => wall.every(([x, y, z]) => handle.memory?.cells?.tagOf(x, y, z) === 'kept'), 5000,
-            () => `memory has the wall tagged ${wall.map(([x, y, z]) => handle.memory?.cells?.tagOf(x, y, z)).join(',')}`);
-        assert.equal(handle.memory.cells.ownerOf(-3, 71, 0), 'Steve', 'kept for the player who asked');
+        await waitFor(() => wall.every(([x, y, z]) => agent.worldMemory?.tagOf(x, y, z) === 'kept'), 5000,
+            () => `memory has the wall tagged ${wall.map(([x, y, z]) => agent.worldMemory?.tagOf(x, y, z)).join(',')}`);
+        assert.equal(agent.worldMemory.ownerOf(-3, 71, 0), 'Steve', 'kept for the player who asked');
 
         // Up a pillar of its own to look round, and back down: the pathfinder builds it, so it may take it down.
         await cmd(`tp ${NAME} 0.5 70 4.5 -90 0`);
@@ -243,7 +243,7 @@ try {
         try { up = await act('test:up', () => skills.goToPosition(bot, 0, 73, 4, 0), 1); } finally { bot.off('blockPlaced', onPlaced); }
         assert.ok(bot.entity.position.y >= 72.9, `up the pillar: ${up.text}`);
         assert.ok(climbed.length >= 2, `it built its way up (${climbed.join(' ')}): ${up.text}`);
-        const pillarTags = climbed.map(p => handle.memory?.cells?.tagOf(p.x, p.y, p.z));
+        const pillarTags = climbed.map(p => agent.worldMemory?.tagOf(p.x, p.y, p.z));
         assert.ok(pillarTags.every(tag => tag === 'placed'), `what it built to climb is its to take down: ${climbed.join(' ')} tagged ${pillarTags}`);
         const down = await act('test:down', () => skills.goToPosition(bot, 0, 70, 4, 0), 1);
         assert.ok(bot.entity.position.y < 70.5, `back down, tagged ${pillarTags}: ${down.text}`);
@@ -330,7 +330,7 @@ try {
         const roundTrip = await act('test:pillar', async () => {
             await pillarUp(3);
             assert.deepEqual([70, 71, 72].map(y => rawName(0, y, 0)), ['dirt', 'dirt', 'dirt'], 'it stands on its pillar');
-            tags = [70, 71, 72].map(y => handle.memory?.cells?.tagOf(0, y, 0));
+            tags = [70, 71, 72].map(y => agent.worldMemory?.tagOf(0, y, 0));
             for (const y of [72, 71, 70]) {
                 await skills.breakBlockAt(bot, 0, y, 0);
                 assert.equal(rawName(0, y, 0), 'air', `the pillar block at ${y} is dug (tagged ${tags})`);
@@ -392,7 +392,7 @@ try {
         await delay(1500);
         const built = await buildFor('Steve', 'oak_log', [[-3, 70, 0], [-3, 70, 1]]);
         assert.deepEqual(missing('oak_log', [-3, 70, 0], [-3, 70, 1]), [], `the wall was built: ${built.text}`);
-        await waitFor(() => handle.memory?.cells?.ownerOf(-3, 70, 0) === 'Steve', 5000, () => 'memory never tagged the wall Steve\'s');
+        await waitFor(() => agent.worldMemory?.ownerOf(-3, 70, 0) === 'Steve', 5000, () => 'memory never tagged the wall Steve\'s');
         // The bot leaves, as a bot that is stopped saves what it remembers, and comes back with nothing from
         // before but its memory folder.
         const left = new Promise(resolve => bot.once('end', resolve));
@@ -404,7 +404,7 @@ try {
         await cmd(`tp ${NAME} 0.5 70 0.5 -90 0`);
         await delay(2500);
         await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
-        assert.equal(handle.memory.cells.ownerOf(-3, 70, 0), 'Steve', 'read back from disk');
+        assert.equal(agent.worldMemory.ownerOf(-3, 70, 0), 'Steve', 'read back from disk');
         const told = await act('test:break', () => skills.breakBlockAt(bot, -3, 70, 0));
         assert.equal(rawName(-3, 70, 0), 'oak_log', `the wall stands: ${told.text}`);
         assert.match(told.text, /refused: I built it for Steve\. It is Steve's/);
