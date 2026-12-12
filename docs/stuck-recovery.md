@@ -49,8 +49,10 @@ Each rung is tried once, and then the walk is made again.
 
 The bot remembers the place it stuck at and the rungs it took there for five minutes. A later walk that
 sticks within six blocks of that place carries on up the ladder instead of starting over. Where every rung
-is taken, it digs by hand, as the walk before it was doing. Where a walk that was digging got nowhere, it
-ends at once. Somewhere else, or later, or after a walk that arrived, the ladder starts at the bottom.
+is taken, it digs by hand, as the walk before it was doing. Where a walk that was digging got nowhere, a
+walk ends at once for a minute from then, however many end there meanwhile; after that the place is tried
+afresh, since a block may have fallen or water flowed. Somewhere else, or later, or after a walk that
+arrived, the ladder starts at the bottom.
 
 The way back is the bot's own trail: the spots it stood on in the last few hundred blocks of walking, kept
 while it walks.
