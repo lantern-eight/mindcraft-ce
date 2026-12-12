@@ -344,10 +344,12 @@ load only when something asks about that part of the world.
 - **The same-spot rule is not used yet.** A block that turns up where the bot had recorded nothing is
   reported only if the bot had seen that cell empty, which covers anything built on ground it has seen.
 - **Memory never fades.** A much-travelled world grows by the sizes above and nothing is thinned out yet.
-- **The trail is saved as one file.** That is quick for a long time (under 3 ms at 40 km walked) and
-  grows with the trail: about 50 ms at 400 km walked, which would be felt once a minute. Nearly all of it is
-  turning the trail into text; writing it is a small part. Things are saved as one file too, and stay small
-  for much longer: about 3 MB with 4,000 chests and 4,000 doors remembered. A save of a part written whole (the
+- **The trail is saved as one file.** That is quick for a long time and grows with the trail. On the laptop the
+  timings above come from, it takes under 3 ms at 40 km walked and about 50 ms at 400 km; on an older desktop
+  (a 2015 quad-core i5), about 14 ms at 40 km and 160 ms at 400 km, so there the warning below comes at around
+  60 km. A save that long would be felt once a minute. Nearly all of it is turning the trail into text;
+  writing it is a small part. Things are saved as one file too, and stay small for much longer: about 3 MB,
+  18 ms on that desktop, with 4,000 chests and 4,000 doors remembered. A save of a part written whole (the
   trail, things, places, change notes) that takes over 20 ms is told in the log, `[world memory] Saving the
   trail took ...`, with how long building the text and writing it took and how big it was; so is a part that
   takes over 100 ms to open. Each is told once per world and dimension for as long as the bot runs, however

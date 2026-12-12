@@ -18,9 +18,10 @@ import { loadPlaces } from './places.js';
 import { loadThings } from './things.js';
 import { loadTrail } from './trail.js';
 
-// Layers written whole take longer as they grow: the trail, by far the largest, takes a few milliseconds at
-// 40 km walked and about 50 at 400. Each such save and each layer's opening is timed, and one slow enough to be
-// felt is told once a run for each world, so a world that has outgrown a whole-file save says so (docs/world-memory.md, Known Limits).
+// Layers written whole take longer as they grow: the trail, by far the largest, takes 3 to 14 ms at 40 km walked
+// and 50 to 160 at 400, depending on the computer. Each such save and each layer's opening is timed, and one slow
+// enough to be felt is told once a run for each world, so a world that has outgrown a whole-file save says so
+// (docs/world-memory.md, Known Limits).
 const SLOW_SAVE_MS = 20;
 const SLOW_OPEN_MS = 100;
 // What has been told, per scope folder, for as long as the process runs: a world opened again (a trip through a
