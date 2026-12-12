@@ -62,6 +62,7 @@ may then break those blocks, whatever protects them, a protected area included. 
 - **A whole build of yours in one go.** A box over 64 blocks, up to 32 a side, is how a player has the bot take
   down something it built for them: it lets go only of the blocks the bot built for that player, and everything
   else in the box (another player's blocks, the bot's own builds, natural ground) stays as the other rules say.
+  It needs world memory, which keeps whom each block was built for; without it, the bot turns a big box down.
 - **Ten minutes.** A grant not used by then lapses.
 - **Each player's own.** Two players granting the same block each hold their own grant; neither takes the
   other's place. A player holds at most 256 blocks of small boxes and 4 big boxes at once; past that, their

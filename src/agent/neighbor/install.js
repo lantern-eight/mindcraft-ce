@@ -127,7 +127,8 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
     });
     const unguard = guardBot(bot, protector);
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
-    const listener = grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name) });
+    const listener = grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
+        ownersKnown: () => Boolean(agent.worldMemory) });
     console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.length ? `, and ${areas.length} protected area(s)` : ''}.`);
     return {
         protector,

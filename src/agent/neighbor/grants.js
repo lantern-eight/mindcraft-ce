@@ -143,9 +143,11 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
  * @param {object} options.grants - from createGrants
  * @param {(name: string) => boolean} [options.isBot] - is this the name of another bot?
  * @param {(text: string) => void} [options.say] - how the bot answers
+ * @param {() => boolean} [options.ownersKnown] - whether the bot knows whom it built each kept block for (world
+ *   memory is on). Without that a big box would free nothing, so it is turned down, said plainly
  * @returns {{stop: () => void}}
  */
-export function grantListener(agent, { grants, isBot = () => false, say = text => agent.openChat?.(text) }) {
+export function grantListener(agent, { grants, isBot = () => false, say = text => agent.openChat?.(text), ownersKnown = () => true }) {
     const original = agent.handleMessage;
     if (typeof original !== 'function') return { stop() {} };
     const isPlayer = source => typeof source === 'string' && source && source !== 'system' && source !== agent.name && !isBot(source);
@@ -154,6 +156,7 @@ export function grantListener(agent, { grants, isBot = () => false, say = text =
         if (asked) {
             try {
                 if (asked.error) say(asked.error);
+                else if (asked.ownOnly && !ownersKnown()) say(`I can't tell what I built for whom without my world memory, so a box over ${MAX_CELLS} blocks would let go of nothing: give a smaller box.`);
                 else {
                     grants.grant(asked, source);
                     const { min, max, count } = asked;

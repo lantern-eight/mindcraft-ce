@@ -165,3 +165,14 @@ test('a player who draws a big box is told it covers only what the bot built for
     assert.match(said[1], /That box is 41 blocks across/);
     assert.deepEqual(grants.grantsAt(35, 64, 0), []);
 });
+
+test('without world memory a big box is turned down, said plainly: whom the bot built for isn\'t known', async () => {
+    const { agent, said } = chatAgent();
+    const grants = createGrants();
+    grantListener(agent, { grants, say: text => said.push(text), ownersKnown: () => false });
+    await agent.handleMessage('Alice', '!allowBreak 0 64 0 9 68 9');
+    assert.match(said[0], /^I can't tell what I built for whom without my world memory, so a box over 64 blocks would let go of nothing: give a smaller box\.$/);
+    assert.equal(grants.size, 0);
+    await agent.handleMessage('Alice', '!allowBreak 0 64 0 3 64 3');
+    assert.match(said[1], /^Okay, Alice: I may break the 16 blocks/, 'a small box is as it was');
+});
