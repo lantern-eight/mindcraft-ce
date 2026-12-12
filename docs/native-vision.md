@@ -7,6 +7,10 @@ placement, and non-destructive physical walking. Either switch can be enabled
 independently, globally in `settings.js` or per bot profile. Native function
 calling is required to use these tools.
 
+Under fair play (`docs/fair-play.md`) native vision is off: its camera draws dark
+caves and night as if in daylight. The building tools stay on and answer from
+what the bot sees, with cells it hasn't seen reported as `unseen`.
+
 With both switches off, native tool names, descriptions, schemas, legacy vision,
 capture quality (100), screenshot naming and retention, model request structure,
 and agent scheduling/routing retain the upstream behavior. With building tools
