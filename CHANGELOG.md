@@ -24,6 +24,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   as the other model clients give, instead of having its reasoning taken as the answer: the reasoning can name
   commands the model only weighed, and the bot would run them. Reasoning a model starts with an unfinished or
   prefilled `<think>` block is stripped too. As Mindcraft-CE merged the fix.
+- A Gemini model named without its version (`google/`, or a profile that names none) is `gemini-3.5-flash`.
+  `gemini-2.5-flash`, the default before, answers new API users with an error that it is no longer available.
 
 ### Fixed
 
