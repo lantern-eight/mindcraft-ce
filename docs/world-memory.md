@@ -368,6 +368,7 @@ All of it lives in `src/agent/memory/`:
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |
 | `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
+| `noticing.js` | What a cell the recorder read means: a difference worth a note, whose work a block is, a new build spreading to the blocks touching it, fields and herds. Handed names and positions, never the game |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `index.js` | **What code outside the folder may use:** installing it, its links, and the pieces a host can put together its own way |

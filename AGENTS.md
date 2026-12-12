@@ -327,7 +327,8 @@ declined.
 - World memory records only what was in view. The memory store (`cells.js`, `things.js`, `trail.js`,
   `places.js`, `changes.js`) never touches the game and keeps names, never the game's numbers for blocks
   or states; only `recorder.js` reads the world, only `navigator.js` drives the pathfinder, and only
-  `kinds.js` knows what a chest or a door is.
+  `kinds.js` knows what a chest or a door is. What a seen cell means once the recorder has read it
+  (`noticing.js`) is plain code too, handed names and positions.
 - Good-neighbor rules are enforced in code: don't break player builds, loot protected chests, or attack
   players and their animals.
 - Keep code writing (`allow_insecure_coding`) off unless it runs inside the fair-play code runner.
