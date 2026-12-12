@@ -45,7 +45,8 @@ export const memoryLinks = Object.freeze({
     // Who is behind each request: chest sorting's watcher of the messages the agent is answering.
     watchRequests: agent => requestWatcher(agent),
     // Whether a block the bot just placed is to stay or to take down again, as good-neighbor rules judge it.
-    placementKind: (bot, block) => placementKind(bot, block),
+    // With them off, nothing the bot builds is kept from it: every block is temporary, as without the link.
+    placementKind: (bot, block) => (protectorOf(bot) ? placementKind(bot, block) : 'temporary'),
     // A trip told to only walk, or only dig, or only build gets past a blockage on the trail that way.
     shapeMovements: (bot, movements) => shapeForTrip(bot, movements),
     // Travel asks memory's navigator for a known way before it plans a walk.

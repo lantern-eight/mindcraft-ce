@@ -412,7 +412,7 @@ without one it isn't given:
 | `ownerOf(bot, cell)` | Why a remembered block is someone's (good-neighbor rules). A way blocked by one makes the rest of the trip dig nothing | No block is anyone's |
 | `fieldOwnerOf(bot, field)` | Whose a remembered field is, for `!recall` (farming's field book) | `!recall` names no owners |
 | `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place; and who plainly asked for each action as it starts, whom the blocks it builds to keep are for | Who told is not recorded, and what the bot builds is its own |
-| `placementKind(bot, block)` | Whether a block the bot just placed is to stay or to take down again (good-neighbor rules), so a kept one is tagged `kept`, with the player who asked for it | Every block the bot places is `placed` |
+| `placementKind(bot, block)` | Whether a block the bot just placed is to stay or to take down again (good-neighbor rules, and only while they are on), so a kept one is tagged `kept`, with the player who asked for it | Every block the bot places is `placed` |
 | `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |
 | `useTravelGuide(guide)` | Hands travel the navigator as the guide it asks before it plans a walk | Travel never follows the trail; `!goToPlace` and the commands still use it |
 
