@@ -20,12 +20,7 @@ holds the fix and nothing else.
 
 ### Open
 
-| Pull request | Fix |
-|---|---|
-| [#191](https://github.com/mindcraft-ce/mindcraft-ce/pull/191) | A bot kicked or disconnected while playing exits through `cleanKill`, which saves its history, instead of exiting at once from the handlers bound before login |
-| [#195](https://github.com/mindcraft-ce/mindcraft-ce/pull/195) | An Ollama thinking model whose answer is empty is asked again once, and then its reasoning stands in (from Kizuno18's fork) |
-| [#198](https://github.com/mindcraft-ce/mindcraft-ce/pull/198) | The MindServer kills and restarts an agent whose socket dropped and whose process is still running a minute later (from Kizuno18's fork) |
-| [#203](https://github.com/mindcraft-ce/mindcraft-ce/pull/203) | `goToBed` gets out of bed when it is stopped (from fdsf53451001's fork) |
+None at the moment.
 
 ### Merged, With a Difference Kept
 
