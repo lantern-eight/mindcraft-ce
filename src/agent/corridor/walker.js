@@ -129,12 +129,15 @@ function noteStep(bot, state) {
  * @param {(bot: object) => {health?: number, food?: number, timeOfDay?: number, players?: string[]}} [options.handBack] -
  *   what the bot knows of itself and who is near, as it perceives them; with it, the walk hands the trip back
  *   when that changes for the worse (hand_back.js), and takeHandBack says why
+ * @param {(bot: object) => () => void} [options.holdStuck] - says that the bot's stuck recovery is in hand while
+ *   it climbs back out of a hollow, so nothing else takes the bot for stuck and moves it off (recovery/install.js's
+ *   stuckHolder); returns what gives that up
  * @param {number} [options.watchMs], [options.underMs], [options.stillMs], [options.mostMs], [options.hollowMs],
  *   [options.backMs] - the limits, shorter in tests
  * @returns {Promise<number>} how many legs were walked
  */
 export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null, glance = null, lookRound = null,
-    handBack = null, watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS, hollowMs = LEG_HOLLOW_MS, backMs = BACK_MOST_MS } = {}) {
+    handBack = null, holdStuck = null, watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS, hollowMs = LEG_HOLLOW_MS, backMs = BACK_MOST_MS } = {}) {
     const legs = fairLegsOf(bot);
     if (onLongWalk(bot) || !legs) return 0;
     const to = placeOf(goal);
@@ -319,12 +322,16 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 look = true;
                 log(bot, 'This way leads down into a hollow with no way on. Going back up to find another.');
                 backUntil = Date.now() + backMs;
+                // The climb is the walk's own way out of being stuck, and the bot has stood at the bottom a
+                // while by then: the unstuck reflex, which steps a bot off after 20 s still, stopped it.
+                const release = holdStuck?.(bot) ?? (() => {});
                 try {
                     await walk(bot, new pf.goals.GoalNear(Math.floor(start.x), Math.floor(start.y), Math.floor(start.z), 2));
                 } catch (error) {
                     if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
                     // A climb back that fell short is judged by where it left the bot.
                 } finally {
+                    release();
                     backUntil = 0;
                     if (start.y - bot.entity.position.y < HOLLOW) for (const spot of low) legs.shun?.(spot.x, spot.y, spot.z);
                 }

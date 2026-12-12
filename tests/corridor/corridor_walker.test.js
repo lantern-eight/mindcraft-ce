@@ -299,8 +299,11 @@ test('a leg that stops getting on down in a hollow is stopped soon and climbs ba
         if (walks.length === 2) { b.entity.position = from.clone(); return; }
         return walk(b, goal);
     };
-    const said = [];
-    await walkCorridor(bot, goalAt(808, 8), (b, text) => said.push(text), { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 });
+    const said = [], held = [];
+    // The climb back holds the bot's stuck handling while it lasts, and no leg does.
+    const holdStuck = () => { held.push(walks.length); return () => held.push(`let go after ${walks.length}`); };
+    await walkCorridor(bot, goalAt(808, 8), (b, text) => said.push(text), { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000, holdStuck });
+    assert.deepEqual(held, [1, 'let go after 2'], 'held from before the climb back to after it');
     assert.equal(stopped, 1, 'stopped long before a leg that only stands still would be');
     assert.ok(walks[1] instanceof pf.goals.GoalNear && walks[1].x === Math.floor(from.x) && walks[1].z === Math.floor(from.z), 'the second walk is back to where the leg began');
     assert.ok(said.some(text => /hollow/.test(text)));

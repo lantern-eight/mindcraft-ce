@@ -183,7 +183,9 @@ seen, which a route takes for a way up, so it would walk to one after another. I
 the leg began, by the way it came down, which is the one way out it knows, and looks round. The spots it went
 through down there are places its routes go round for three minutes, so the next leg keeps to the high ground.
 The climb back is given 30 seconds; a bot that can't get back up goes on from where it is, and shuns none
-of the spots, which are the one way up it knows. A leg going
+of the spots, which are the one way up it knows. While it climbs, the unstuck reflex stands aside, as it does
+for the stuck ladder's rungs: the bot has stood at the bottom a while by then, and the reflex took it for stuck
+and stopped the climb. A leg going
 downhill on its way comes nearer its aim with every step, and is left alone.
 
 A hollow's floor can be under the ground, under an overhang or in a cave mouth. A leg stopped there for running

@@ -35,7 +35,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
 - A climb back out of a hollow that ends with the bot still at the bottom (stopped by something else, or out
   of time) leaves the way it came down open to its routes. That way, the one way up the bot knew, was shunned
-  anyway, and its routes dug through the rock instead.
+  anyway, and its routes dug through the rock instead. And the unstuck reflex no longer stops the climb, as it
+  doesn't stop the stuck ladder's rungs: the bot has stood at the bottom a while by then, and the reflex took
+  it for stuck.
 - A long walk whose leg went down into a hollow and onto a floor under the ground there climbs back to where the
   leg began, as from any hollow, and counts the leg as failed. It went back out to the daylight along the open
   ground it had come down, which was the hollow's own side, and every leg after began in the hollow
