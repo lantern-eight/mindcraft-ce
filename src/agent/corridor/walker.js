@@ -312,7 +312,9 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             if (state.legs.length > LEGS_KEPT) state.legs.shift();
             // A leg stopped down in a hollow is walked back: the bot climbs out the way it knows, to where the leg
             // began, and looks round before the next plan. The spots it went through down there are shunned
-            // once it is out, so the climb itself pays nothing for them.
+            // once it is out, so the climb itself pays nothing for them. Not when it isn't out: those spots are
+            // the way it came down, and the one way up it knows. Shunned with the bot still at the bottom (its
+            // climb stopped by something else), its routes dug through rock instead of going back up them.
             if (inHollow && !ok && low.length) {
                 look = true;
                 log(bot, 'This way leads down into a hollow with no way on. Going back up to find another.');
@@ -324,7 +326,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                     // A climb back that fell short is judged by where it left the bot.
                 } finally {
                     backUntil = 0;
-                    for (const spot of low) legs.shun?.(spot.x, spot.y, spot.z);
+                    if (start.y - bot.entity.position.y < HOLLOW) for (const spot of low) legs.shun?.(spot.x, spot.y, spot.z);
                 }
                 noteEnd(bot, 'climbedBack', left(), walked);
                 state.last = null;

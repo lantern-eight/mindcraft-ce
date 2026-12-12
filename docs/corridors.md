@@ -182,7 +182,8 @@ into a hollow beside its way. Down there every wall hides ground it has not
 seen, which a route takes for a way up, so it would walk to one after another. Instead it climbs back to where
 the leg began, by the way it came down, which is the one way out it knows, and looks round. The spots it went
 through down there are places its routes go round for three minutes, so the next leg keeps to the high ground.
-The climb back is given 30 seconds; a bot that can't get back up goes on from where it is. A leg going
+The climb back is given 30 seconds; a bot that can't get back up goes on from where it is, and shuns none
+of the spots, which are the one way up it knows. A leg going
 downhill on its way comes nearer its aim with every step, and is left alone.
 
 A hollow's floor can be under the ground, under an overhang or in a cave mouth. A leg stopped there for running

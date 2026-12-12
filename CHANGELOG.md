@@ -33,6 +33,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
   It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
   play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
+- A climb back out of a hollow that ends with the bot still at the bottom (stopped by something else, or out
+  of time) leaves the way it came down open to its routes. That way, the one way up the bot knew, was shunned
+  anyway, and its routes dug through the rock instead.
 - A long walk whose leg went down into a hollow and onto a floor under the ground there climbs back to where the
   leg began, as from any hollow, and counts the leg as failed. It went back out to the daylight along the open
   ground it had come down, which was the hollow's own side, and every leg after began in the hollow

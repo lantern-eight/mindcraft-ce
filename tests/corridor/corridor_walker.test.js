@@ -309,6 +309,31 @@ test('a leg that stops getting on down in a hollow is stopped soon and climbs ba
     assert.ok(leftOf(bot, 808, 8) <= NEAR, 'and the trip goes on');
 });
 
+test('a climb back out of a hollow that is stopped at the bottom shuns nothing: the way down is the way up', async () => {
+    const bot = stoodBot(), legs = fairLegsOf(bot);
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const shunned = [];
+    legs.shun = (x, y, z) => shunned.push([x, y, z]);
+    const from = bot.entity.position.clone(), walks = [];
+    const intoHollow = async (b, goal) => {
+        walks.push(goal);
+        if (walks.length === 1) {
+            let step = 0;
+            const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -6, step % 2 ? 12 : 22); }, 2);
+            await new Promise(resolve => { release = resolve; });
+            clearInterval(pace);
+            throw new Error('The goal was changed before it could be completed!');
+        }
+        // The climb back is stopped where it stands, at the bottom, by something else taking the bot.
+        b.interrupt_code = true;
+        throw new Error('interrupted');
+    };
+    await assert.rejects(walkCorridor(bot, goalAt(808, 8), () => {}, { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 }), /interrupted/);
+    assert.equal(walks.length, 2, 'it began the climb back');
+    assert.deepEqual(shunned, [], 'and shunned none of the way down');
+});
+
 test('a leg down a hollow\'s sunlit side to a dark floor climbs back to where it began, not up the side', async () => {
     // A basin with a long slope in the open and a floor under an overhang: the open ground on the way down was
     // the basin's own side, and a walk back out to the daylight along it left the bot in the basin.
