@@ -18,6 +18,12 @@ import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
 import { namePlace, placesText, recallCommand, recallText, withNotes } from '../../src/agent/memory/commands.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+
+// The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
+const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'waypoints', 'asker', 'links', 'withNotes', 'onPerception', 'save',
+    'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'eachCell',
+    'contentsAt', 'thingsWithin', 'findItem', 'fieldsNear', 'viewTakenIn'];
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -153,11 +159,11 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
     const handle = installFairPlay(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
     try {
-        assert.ok(handle.memory, 'world memory is open');
-        assert.equal(handle.memory.scope, 'world:w1/overworld');
-        handle.recorder.tick({ budgetMs: Infinity });
-        assert.equal(handle.memory.cells.read(3, 1, 3), 'chest');
-        assert.equal(handle.memory.cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
+        assert.ok(storeOf(agent), 'world memory is open');
+        assert.equal(storeOf(agent).scope, 'world:w1/overworld');
+        recorderOf(agent).tick({ budgetMs: Infinity });
+        assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
+        assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
 
         // The model's commands answer from it.
         assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)\n- at 3, 1, 3/);
@@ -165,7 +171,7 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
         assert.match(getCommand('!places').perform(agent), /an unnamed site near 3, 1, 3: chest 1/);
         assert.equal(getCommand('!namePlace').perform(agent, 'hut'), 'This place is now called "hut".');
         agent.memory_bank.rememberPlace('door', 1, 1, 1);
-        assert.equal(handle.memory.places.byName('door').kind, 'named', 'a saved spot inside a named site is a place of its own');
+        assert.equal(storeOf(agent).places.byName('door').kind, 'named', 'a saved spot inside a named site is a place of its own');
         assert.deepEqual(agent.memory_bank.recallPlace('door'), [1, 1, 1]);
         // A routed trip asks the same places (agent.memory, memory/route_memory.js).
         assert.equal(agent.memory.enabled, true);
@@ -174,8 +180,8 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
         // A new dimension gets a memory of its own; the old one is saved on the way out.
         bot.game.dimension = 'the_nether';
         bot.emit('spawn');
-        assert.equal(handle.memory.scope, 'world:w1/the_nether');
-        assert.equal(handle.memory.cells.read(3, 1, 3), null);
+        assert.equal(storeOf(agent).scope, 'world:w1/the_nether');
+        assert.equal(storeOf(agent).cells.read(3, 1, 3), null);
         assert.equal(existsSync(path.join(scopeDir(memoryDir, 'world:w1/overworld'), 'things.json')), true);
         assert.equal(openMemory({ baseDir: memoryDir, scope: 'world:w1/overworld' }).places.byName('hut').id, 1);
     } finally {
@@ -213,11 +219,21 @@ test('with fair play off, world_memory still records only what was in view, and 
         assert.equal(installWorldMemory(agent, { config, memoryDir }), handle, 'opened once');
         assert.equal(handle.rules.fov_degrees, 360, 'all round the bot');
         assert.equal(handle.rules.sight, 'rays', 'but never through a wall');
-        handle.recorder.tick({ budgetMs: Infinity });
-        assert.equal(handle.memory.cells.read(3, 1, 3), 'chest');
-        assert.equal(handle.memory.cells.read(-3, 1, -3), 'chest');
-        assert.equal(handle.memory.cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
+        recorderOf(agent).tick({ budgetMs: Infinity });
+        assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
+        assert.equal(storeOf(agent).cells.read(-3, 1, -3), 'chest');
+        assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
         assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
+
+        // Code outside memory asks the handle's questions, and finds no store or recorder to reach into.
+        assert.deepEqual(Object.keys(handle).sort(), [...HANDLE_KEYS].sort(), 'the handle holds the documented keys and no others');
+        assert.equal(handle.isOpen, true);
+        assert.equal(handle.dir, storeOf(agent).dir);
+        assert.equal(handle.blockAt(3, 1, 3), 'chest');
+        assert.equal(handle.blockAt(8, 1, 0), null);
+        assert.deepEqual(handle.nearestBlocks(['chest'], { x: 0, y: 1, z: 0 }, { limit: 2 }).map(hit => hit.name), ['chest', 'chest']);
+        assert.equal(handle.thingsWithin({ x: 2, y: 0, z: 2 }, { x: 4, y: 2, z: 4 }).length, 1);
+        assert.equal(handle.viewTakenIn, recorderOf(agent).viewTakenIn);
 
         // Nothing else of fair play: world.js answers as the stock bot does, slash commands go out, and a
         // creative bot is not stopped.
@@ -242,7 +258,7 @@ test('memory\'s !recall stays shown with the map off, and passes the map a spot'
     const perform = map.perform;
     map.perform = (agent, x, z) => `the map at ${x}, ${z}`;
     try {
-        const agent = name => ({ prompter: { profile: { cartography_enabled: name === 'on' } }, worldMemory: { memory: null }, bot: { entity: { position: { x: 0, y: 64, z: 0 } } } });
+        const agent = name => ({ prompter: { profile: { cartography_enabled: name === 'on' } }, worldMemory: null, bot: { entity: { position: { x: 0, y: 64, z: 0 } } } });
         assert.equal(isCommandHidden(agent('off'), '!recall'), false, 'the map being off does not hide memory\'s command');
         assert.equal(isCommandHidden(agent('off'), '!overview'), true, 'it still hides the map\'s own');
         assert.equal(recallCommand.perform(agent('on'), '120 -40'), 'the map at 120, -40');

@@ -56,8 +56,8 @@ export function fieldTendingMode({ book, save = () => {}, memory, tending = () =
             const bot = agent.bot;
             if (agent.self_prompter?.isActive?.() || !bot?.entity) return;
             const mem = memory(agent);
-            if (!mem?.things?.fieldsNear) return;
-            const fields = mem.things.fieldsNear(bot.entity.position, { maxDistance: OWN_IDEA_RANGE, limit: 20 });
+            if (!mem?.fieldsNear) return;
+            const fields = mem.fieldsNear(bot.entity.position, { maxDistance: OWN_IDEA_RANGE, limit: 20 });
             if (!fields.length) return;
             const theBook = book();
             const food = foodPoints(world.getInventoryCounts(bot), editionOf(bot.registry).foodsOf?.(bot.registry) ?? {});

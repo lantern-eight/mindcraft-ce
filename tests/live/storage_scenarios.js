@@ -26,6 +26,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55928);
 const NAME = 'Sorter';
@@ -117,7 +118,7 @@ try {
     const say = (command, ...args) => getCommand(command).perform(agent, ...args);
     /** Runs a piece of the test while a message from `source` is being handled. */
     const during = (source, run) => agent.handleMessage(source, run);
-    const settled = async () => { await delay(400); await waitFor(() => !handle.recorder.busy, 20000, () => 'the look-around never finished'); await delay(300); };
+    const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
     // Walking into a room, a player looks along it. Through a player's screen the bot does the same, turning
     // to each of these spots and letting world memory look; seeing all around, the turns change nothing.
     const lookAlong = async (...spots) => {
@@ -232,7 +233,7 @@ try {
     });
 
     await step('the sealed chest inside the same distance was never found, so never touched', async () => {
-        assert.equal(handle.memory.things.get(-15, 71, -10) ?? null, null, 'world memory knows of no chest there');
+        assert.equal(storeOf(agent).things.get(-15, 71, -10) ?? null, null, 'world memory knows of no chest there');
         // The lid comes off its stone box, for the director to look in.
         await cmd('fill -16 72 -11 -14 72 -9 air');
         assert.deepEqual(show(await read([-15, 71, -10])), ['dirt x5', 'dirt x6']);

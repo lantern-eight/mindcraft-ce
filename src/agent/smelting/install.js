@@ -62,11 +62,11 @@ export function installSmelting(agent, { config = settings, jobsDir = null } = {
         // where the bot can get a bucket for a lava farm. Only furnaces here: chests and shelves are fetched
         // from by chest storage, below, by its rules of whose.
         knownBuckets: bot => {
-            const things = agent.worldMemory?.memory?.things;
-            if (!things || !bot.entity?.position) return [];
+            const memory = agent.worldMemory;
+            if (!memory || !bot.entity?.position) return [];
             const furnace = name => editionOf(bot.registry).furnaceOf({ name }) !== null;
             // An empty bucket only: with none remembered anywhere, "bucket" also finds lava and water buckets.
-            return things.findItem('bucket', bot.entity.position, { limit: 8 })
+            return memory.findItem('bucket', bot.entity.position, { limit: 8 })
                 .filter(hit => furnace(hit.name) && hit.items.bucket > 0).slice(0, 3);
         },
         // An empty bucket from the chests, when chest storage has installed a fetch for the bot. Asked when it

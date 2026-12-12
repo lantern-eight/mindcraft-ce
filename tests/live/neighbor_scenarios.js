@@ -18,6 +18,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { storeOf } from '../../src/agent/memory/handle.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55939);
 const NAME = 'Neighbor';
@@ -183,8 +184,8 @@ try {
         await cmd(`tp ${NAME} 0.5 70 1.5 0 0`); // put back in the room, facing down it: building the room moved it
         await delay(3000); // a look or two at the open room
         await cmd('fill -3 70 6 3 72 6 dirt');
-        await waitFor(() => handle.memory?.cells?.tagOf(0, 70, 6) === 'built', 15000,
-            () => `memory has ${handle.memory?.cells?.read(0, 70, 6)} tagged ${handle.memory?.cells?.tagOf(0, 70, 6)}; the bot at ${bot.entity.position} yaw ${bot.entity.yaw.toFixed(2)}; really ${rawName(0, 70, 6)}`);
+        await waitFor(() => storeOf(agent)?.cells?.tagOf(0, 70, 6) === 'built', 15000,
+            () => `memory has ${storeOf(agent)?.cells?.read(0, 70, 6)} tagged ${storeOf(agent)?.cells?.tagOf(0, 70, 6)}; the bot at ${bot.entity.position} yaw ${bot.entity.yaw.toFixed(2)}; really ${rawName(0, 70, 6)}`);
         const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 11, 1), 1);
         assert.deepEqual(missing('dirt', [-3, 70, 6], [3, 72, 6]), [], `the wall is whole: ${result.text}`);
         assert.ok(bot.entity.position.z < 6, 'and the bot is still on its own side of it');

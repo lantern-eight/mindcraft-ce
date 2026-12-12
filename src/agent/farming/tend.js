@@ -124,7 +124,7 @@ export async function findStart(bot, memory) {
         if (await lookBeforeSearch(bot, farmland?.position)) farmland = nearest() ?? farmland;
     }
     if (farmland) return { start: farmland.position, how: 'seen' };
-    const fields = memory?.things?.fieldsNear?.(bot.entity.position, { maxDistance: REMEMBERED_RANGE, limit: 10 }) ?? [];
+    const fields = memory?.fieldsNear?.(bot.entity.position, { maxDistance: REMEMBERED_RANGE, limit: 10 }) ?? [];
     const target = fields.find(f => f.ripe > 0) ?? fields[0];
     if (!target) return { start: null, how: 'none' };
     await skills.goToGoal(bot, nearFieldGoal(target));

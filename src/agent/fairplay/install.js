@@ -164,8 +164,6 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
         policy, chatGuard,
         perception: null, scope: null,
         // World memory, when `world_memory` is on: its own handle is agent.worldMemory (memory/install.js).
-        get memory() { return agent.worldMemory?.memory ?? null; },
-        get recorder() { return agent.worldMemory?.recorder ?? null; },
         get navigator() { return agent.worldMemory?.navigator ?? null; },
         get waypoints() { return agent.worldMemory?.waypoints ?? null; },
         legs: null, // route planning over what the bot has seen, unless the policy says `route_planning: "all"`
@@ -280,7 +278,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
             handle.legs ??= installFairLegs(bot, { getPerception: () => handle.perception, getEntities: () => fairQueries.entities(bot) });
             // A long walk on those legs is planned along a corridor, when `corridors` is on.
             handle.corridors ??= installCorridors(bot, {
-                config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory?.memory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
+                config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
                 // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
                 lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
                 holdStuck: stuckHolder(agent),

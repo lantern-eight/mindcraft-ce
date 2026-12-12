@@ -25,15 +25,15 @@ const OVER = 56;
 export function memorySurvey({ getMemory, isSolid }) {
     const kindOf = groundKinds(isSolid);
 
-    /** One tile's survey from memory's cells, or null when the bot remembers no ground in it. */
-    function surveyTile(cells, tx, tz, feet) {
+    /** One tile's survey from the cells memory holds, or null when the bot remembers no ground in it. */
+    function surveyTile(memory, tx, tz, feet) {
         const heights = new Int16Array(TILE * TILE).fill(UNSEEN), liquids = new Int16Array(TILE * TILE).fill(UNSEEN);
         const wet = new Uint8Array(TILE * TILE), paved = new Uint8Array(TILE * TILE);
         let any = false;
         const x0 = tx * TILE, z0 = tz * TILE;
         for (let cy = Math.floor((feet - BELOW) / 16); cy <= Math.floor((feet + OVER) / 16); cy++) {
-            if (!cells.hasCells(tx, cy, tz)) continue;
-            cells.eachCell(tx, cy, tz, (x, y, z, name) => {
+            if (!memory.hasCells(tx, cy, tz)) continue;
+            memory.eachCell(tx, cy, tz, (x, y, z, name) => {
                 const kind = kindOf(name);
                 if (!kind) return;
                 const column = (z - z0) * TILE + (x - x0);
@@ -53,12 +53,12 @@ export function memorySurvey({ getMemory, isSolid }) {
     }
 
     return (bot, map) => {
-        const cells = getMemory()?.cells;
-        if (!cells?.eachCell) return;
+        const memory = getMemory();
+        if (!memory?.eachCell) return;
         const position = bot.entity.position, here = tileOf(position.x, position.z);
         for (let tx = here.tx - REACH; tx <= here.tx + REACH; tx++) {
             for (let tz = here.tz - REACH; tz <= here.tz + REACH; tz++) {
-                const survey = surveyTile(cells, tx, tz, position.y);
+                const survey = surveyTile(memory, tx, tz, position.y);
                 if (survey) map.survey(tx, tz, survey);
             }
         }

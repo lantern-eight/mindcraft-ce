@@ -366,6 +366,7 @@ All of it lives in `src/agent/memory/`:
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `index.js` | **What code outside the folder may use:** installing it, its links, and the pieces a host can put together its own way |
+| `handle.js` | **What code outside the folder may ask at run time:** the questions on `agent.worldMemory` |
 | `install.js` | Starts it for one agent, fair play on or off, takes its links, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
@@ -418,9 +419,28 @@ without one it isn't given:
 
 `src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` and fair play's installer pass them.
 `NO_LINKS` in `install.js` is the list. Code outside the folder imports only `index.js`, and `kinds.js` and
-`block_state.js`, which only know about blocks and run nothing. At run time a module reads the open memory from
-the agent's handle, `agent.worldMemory` (its `memory`, `recorder`, `navigator` and `perception`), so that it works
-the same with world memory off. `tests/memory/memory_imports.test.js` keeps both sides of this.
+`block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
+sides of this.
+
+At run time a module asks the agent's handle, `agent.worldMemory`, which is null with world memory off. The store
+and the recorder behind it are kept under keys only memory's own files hold (`handle.js`), so their insides can
+change without breaking anyone. While no world is open (before the first spawn), each question answers as if
+nothing were remembered:
+
+| Asked of `agent.worldMemory` | Answer |
+|---|---|
+| `isOpen`, `dir` | Whether a world's memory is open, and the folder it is kept in (for a module's own file beside it) |
+| `blockAt(x, y, z)` | The block remembered at a cell: a name, `'air'`, or null for never seen |
+| `seenOpen(x, y, z, depth)` | Whether a cell is in air the bot looked through ([Finding the Way](#finding-the-way)) |
+| `tagOf(x, y, z)` | Whose doing a cell's block is: `'placed'` (the bot, to take down again), `'kept'` (the bot, to stay), `'dug'` (the bot), `'built'` (someone else), or null |
+| `ownerOf(x, y, z)` | The player a kept cell was built for, or null (the bot's own, or not kept) |
+| `belongsToSomeone(x, y, z)` | Whether a cell's block is someone's: kept by the bot, or built by someone else |
+| `nearestBlocks(names, from, {maxDistance, limit})` | The nearest remembered blocks of these names |
+| `lookedAt(cx, cy, cz)`, `hasCells(cx, cy, cz)`, `eachCell(cx, cy, cz, visit)` | When a 16-block cube was last looked over, whether any of it is remembered, and each cell remembered in it |
+| `contentsAt(x, y, z)` | What a container held when the bot last looked in |
+| `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
+| `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
+| `perception`, `navigator`, `scope`, `waypoints` | Memory's perception, the navigator (null without the pathfinder), the world and dimension, and the map-mod waypoint listener |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.
 `tests/live/memory_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole thing on a real

@@ -66,13 +66,13 @@ export function targetsOf(registry, what) {
  * @param {object} bot
  * @param {object} [options]
  * @param {{blocks: string[], mobs: string[]}|null} [options.targets] - what to look for
- * @param {object|null} [options.memory] - world memory, open for this world, or null
- * @param {object|null} [options.recorder] - world memory's recorder (its `busy`), so that underground a leg is
- *   chosen from what the bot sees where it stands, not from what memory held before it got there
+ * @param {object|null} [options.memory] - world memory's handle, with a world open, or null. Underground, a leg
+ *   waits for it to take in the view (`viewTakenIn`), so that it is chosen from what the bot sees where it stands,
+ *   not from what memory held before it got there
  * @param {number} [options.swimMs], [options.stallMs], [options.watchMs], [options.shoreMs] - the limits above, shorter in tests
  * @param {(bot: object) => object} [options.movements] - the pathfinder movements to walk with (tests hand in a stand-in)
  */
-export function realLegs(bot, { targets = null, memory = null, recorder = null, swimMs = SWIM_MS, stallMs = STALL_MS, watchMs = WATCH_MS,
+export function realLegs(bot, { targets = null, memory = null, swimMs = SWIM_MS, stallMs = STALL_MS, watchMs = WATCH_MS,
     shoreMs = SHORE_MS, movements = exploreMovements, takeInMs = TAKE_IN_MS } = {}) {
     const position = () => bot.entity.position;
     const here = () => ({ x: position().x, y: position().y, z: position().z });
@@ -97,7 +97,7 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
         // into it as open ground leads into the wall. A person in a cave follows the open air they can see,
         // so the leg ends at the farthest spot that way the bot has seen room to stand.
         let goal = new pf.goals.GoalNearXZ(point.x, point.z, 2);
-        if (memory?.cells && underground()) {
+        if (memory && underground()) {
             stood.push(here());
             await takeIn();
             if (bot.interrupt_code) return 'interrupted';
@@ -193,8 +193,8 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
     // the bot faces, is done, so this waits for that (for at most `takeInMs`: on a busy server the world near
     // the bot may keep changing, and each change begins the look again).
     async function takeIn() {
-        if (!recorder) return;
-        for (let waited = 0; !recorder.viewTakenIn && waited < takeInMs && !bot.interrupt_code; waited += 100) await delay(100);
+        if (!memory) return;
+        for (let waited = 0; !memory.viewTakenIn && waited < takeInMs && !bot.interrupt_code; waited += 100) await delay(100);
     }
 
     // Under a roof: something solid the bot knows of above its head, other than leaves (a forest is not a
@@ -213,9 +213,9 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
     // Air it only looked through counts as air too (`seenOpen`): the cells over ground it saw, as route
     // planning counts them.
     const remembered = (x, y, z) => {
-        const name = memory.cells.read(x, y, z);
+        const name = memory.blockAt(x, y, z);
         if (name !== null) return name;
-        return memory.cells.seenOpen(x, y, z, LOOK_DEPTH) ? 'air' : null;
+        return memory.seenOpen(x, y, z, LOOK_DEPTH) ? 'air' : null;
     };
     const isAir = name => name === 'air' || name === 'cave_air';
     const isFloor = name => Boolean(name) && !isAir(name) && !WET.test(name) && name !== 'lava';
@@ -268,7 +268,7 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
     // be, or a drop. Asked of world memory only: what the bot saw from afar, not what is there now. Five
     // columns round the end must mostly agree, so a puddle or a hole is no reason to turn.
     function knownHazard(point) {
-        if (!memory?.cells) return null;
+        if (!memory) return null;
         const x0 = Math.floor(point.x), y0 = Math.floor(point.y), z0 = Math.floor(point.z);
         const at = (x, z) => {
             for (let y = y0 + 6; y >= y0 - 16; y--) {
@@ -316,8 +316,8 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
 
     // Blocks remembered farther than a search looks. Mobs move, so a remembered one is no reason to go there.
     function recall(maxDistance) {
-        if (!memory?.cells || !targets?.blocks.length) return null;
-        const hit = memory.cells.nearest(targets.blocks, here(), { maxDistance, limit: 1 })[0];
+        if (!memory || !targets?.blocks.length) return null;
+        const hit = memory.nearestBlocks(targets.blocks, here(), { maxDistance, limit: 1 })[0];
         return hit ? { name: hit.name, x: hit.x, y: hit.y, z: hit.z } : null;
     }
 
@@ -327,7 +327,7 @@ export function realLegs(bot, { targets = null, memory = null, recorder = null, 
         walk,
         lookAround: () => lookBeforeSearch(bot, null),
         settle: async () => { if (inWaterNow()) await backToShore(); },
-        newGround: memory?.cells ? angle => newGroundAlong((cx, cy, cz) => memory.cells.lookedAt(cx, cy, cz), here(), angle, LEG) : () => null,
+        newGround: memory ? angle => newGroundAlong((cx, cy, cz) => memory.lookedAt(cx, cy, cz), here(), angle, LEG) : () => null,
         find,
         recall,
         knownHazard,

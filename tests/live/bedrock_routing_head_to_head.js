@@ -130,7 +130,7 @@ async function runRoute(route, run) {
         // A Bedrock server spreads a player into land it hasn't loaded from high in the sky, and the fall kills
         // them. A tour isn't part of the trip, so it is made without fall damage.
         await cmd('gamerule falldamage false', 100);
-        await tourAndPlace({ bot, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 ${NAME}` });
+        await tourAndPlace({ bot, agent, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 ${NAME}` });
         await cmd('gamerule falldamage true', 100);
         // The night falls once the bot is at the start: the tour, which isn't part of the trip, is made by day.
         if (NIGHT) for (const line of ['difficulty normal', 'time set midnight']) await cmd(line, 100);

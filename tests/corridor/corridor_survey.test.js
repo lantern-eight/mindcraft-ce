@@ -7,15 +7,13 @@ import { memorySurvey } from '../../src/agent/corridor/survey.js';
 import { createTileMap, UNSEEN, WATER } from '../../src/agent/corridor/tiles.js';
 import { isPaved } from '../../src/agent/perception/ground.js';
 
-/** World memory's cells, holding the blocks given as { 'x,y,z': name }. */
+/** World memory's handle, remembering the blocks given as { 'x,y,z': name }. */
 function memoryOf(blocks) {
     const list = Object.entries(blocks).map(([at, name]) => [...at.split(',').map(Number), name]);
     const cube = (x, y, z) => `${Math.floor(x / 16)},${Math.floor(y / 16)},${Math.floor(z / 16)}`;
     return {
-        cells: {
-            hasCells: (tx, cy, tz) => list.some(([x, y, z]) => cube(x, y, z) === `${tx},${cy},${tz}`),
-            eachCell: (tx, cy, tz, each) => { for (const [x, y, z, name] of list) if (cube(x, y, z) === `${tx},${cy},${tz}`) each(x, y, z, name); },
-        },
+        hasCells: (tx, cy, tz) => list.some(([x, y, z]) => cube(x, y, z) === `${tx},${cy},${tz}`),
+        eachCell: (tx, cy, tz, each) => { for (const [x, y, z, name] of list) if (cube(x, y, z) === `${tx},${cy},${tz}`) each(x, y, z, name); },
     };
 }
 const solid = name => !/^(air|water|lava|.*_slab)$/.test(name);

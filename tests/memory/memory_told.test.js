@@ -17,6 +17,7 @@ import { openMemory } from '../../src/agent/memory/store.js';
 import { placeBank } from '../../src/agent/memory/install.js';
 import { checkTold, parseWhere, seenSpot } from '../../src/agent/memory/told.js';
 import { goToPlace, placesText, recallText, tellPlace, withNotes } from '../../src/agent/memory/commands.js';
+import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -180,7 +181,7 @@ test('!goToPlace walks to a told place, with no height when none was said, and s
     memory.places.tell('village', { x: 20, y: null, z: 0 }, { by: 'Steve' });
     memory.places.tell('cave', { x: -20, y: 30, z: 0 });
     const bot = { entity: { position: { ...HERE } } };
-    const agent = { bot, worldMemory: { memory } };
+    const agent = { bot, worldMemory: { [STORE]: memory } };
     const trips = [];
     const goTo = (_, spot) => { trips.push(spot); bot.entity.position = { x: spot.x, y: spot.y ?? 64, z: spot.z }; return true; };
 
@@ -234,11 +235,11 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
         await agent.handleMessage('Steve', JSON.stringify(['camp', '3 3']));
         assert.match(answers[1], /^Saved "camp", as Steve told you: 3, \?, 3/);
 
-        handle.recorder.tick({ budgetMs: Infinity });
-        const camp = handle.memory.places.byName('camp');
+        recorderOf(agent).tick({ budgetMs: Infinity });
+        const camp = storeOf(agent).places.byName('camp');
         assert.equal(camp.kind, 'found', 'seen, it named the site the chest started');
         assert.equal(camp.told.by, 'Steve');
-        assert.deepEqual(handle.memory.changes.fresh().map(n => n.text), ['Seen "camp", which Steve told you of, at 3, 2, 3. It is the site where you saw chest 1.']);
+        assert.deepEqual(storeOf(agent).changes.fresh().map(n => n.text), ['Seen "camp", which Steve told you of, at 3, 2, 3. It is the site where you saw chest 1.']);
     } finally {
         bot.emit('end');
         setWorldQueries(null);

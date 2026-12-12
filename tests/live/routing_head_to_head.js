@@ -108,7 +108,7 @@ async function runRoute(route, run) {
         await cmd('time set day');
         await cmd('weather clear 1000000');
         for (const rule of ['doDaylightCycle false', 'advance_time false']) await cmd(`gamerule ${rule}`);
-        await tourAndPlace({ bot, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 false ${NAME}` });
+        await tourAndPlace({ bot, agent, name: NAME, route, handle: contest.handle, cmd, spread: `spreadplayers X Z 0 1 false ${NAME}` });
         // The night falls once the bot is at the start: the tour, which isn't part of the trip, is made by day.
         if (NIGHT) for (const line of ['difficulty normal', 'time set midnight']) await cmd(line);
 
