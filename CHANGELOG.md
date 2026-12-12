@@ -9,6 +9,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- With good-neighbor rules on, the bot leaves what it built to stay alone, as it does other players' builds: a
+  house, a wall, a chest it placed. It no longer chops logs out of its own cabin or digs through its own wall
+  on a walk. The blocks it places only to get somewhere (the pathfinder's pillars, bridges and steps, or any
+  block put straight under its feet) stay free for it to take down again, so it can still climb back down a
+  pillar. The action that placed a block may still rework it while it runs, so a build can fix a misplaced
+  block and crafting takes back its table. With world memory on, a block built while a player asked for it is
+  theirs: a refusal says whose it is, and only that player can let the bot break it with `!allowBreak`
+  ([docs/good-neighbor.md](docs/good-neighbor.md#what-is-protected)).
+
 ## [1.47.2-bedrock.1.49.2] - 2026-12-12
 
 Mindcraft-CE's changes through its commit `6cfb4c40`, made to fit this fork: one prompt layout for every model,

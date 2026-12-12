@@ -192,10 +192,17 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
      * seeing is named: a blocker it never saw is "something I can't see from here".
      * @returns {{text: string, someones: boolean}}
      */
+    /** Who put up a block memory knows is someone's, in words: the bot itself (for whom), or someone else. */
+    function whoBuilt({ x, y, z }) {
+        if (memory.cells.tagOf(x, y, z) !== 'kept') return 'someone built';
+        const owner = memory.cells.ownerOf?.(x, y, z);
+        return owner ? `I built for ${owner}` : 'I built to keep';
+    }
+
     function blockerOf(from, to) {
         // Something seen put up there first, then anything remembered in the way.
         const built = wallOnLine(from, to, { solid: builtAt });
-        if (built) return { text: `${built.name} someone built`, someones: Boolean(ownerOf(built)) };
+        if (built) return { text: `${built.name} ${whoBuilt(built)}`, someones: Boolean(ownerOf(built)) };
         const wall = wallOnLine(from, to);
         if (wall) {
             const owner = ownerOf(wall);
