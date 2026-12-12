@@ -177,7 +177,12 @@ try {
         assert.ok(flat(kept[0], MIDDLE) < 4, 'where they stood');
         assert.equal(bot.modes.behavior_log.match(/keeping away from there/g)?.length, 1, bot.modes.behavior_log);
         assert.equal(messages.length, 0, 'no line to the model');
-        assert.ok(placeCostAt(bot, 0, 70, 0) > 60, `routes pay to go in (${placeCostAt(bot, 0, 70, 0)} at 0, 70, 0; the zone: ${JSON.stringify(kept[0])})`);
+        // The zone's middle is whichever illager was in view first, which way the bot happened to be looking
+        // decides; routes pay most there, and nearly as much where the other one stood.
+        const middle = placeCostAt(bot, kept[0].x, kept[0].y, kept[0].z);
+        const atEach = [[0, 70, 0], [2, 70, 3]].map(([x, y, z]) => placeCostAt(bot, x, y, z));
+        assert.ok(middle > 60 && atEach.every(cost => cost > 50),
+            `routes pay to go in (${middle} at its middle, ${atEach.join(' and ')} where they stood; the zone: ${JSON.stringify(kept[0])})`);
         await stage.clearEntities();
         return { noticedMs, zone: { x: round1(kept[0].x), z: round1(kept[0].z), radius: kept[0].radius }, log: bot.modes.behavior_log.trim() };
     });

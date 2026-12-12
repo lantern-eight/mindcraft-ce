@@ -1,21 +1,13 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { strictFormat } from '../utils/text.js';
 
-// A thinking model's reasoning, kept apart from its answer.
-const REASONING = /<think>([\s\S]*?)<\/think>/g;
-
-// An answer that comes back empty is asked for once more before the reasoning stands in for it: a model
-// that put its whole answer in its reasoning usually doesn't do it twice, and reasoning can hold commands
-// the model was only thinking about.
+// An answer that comes back empty is asked for once more, as a model that put its whole answer in its
+// reasoning rarely does it twice. The reasoning itself is never sent on as the answer: it can name commands
+// the model weighed and turned down, and the agent would run them.
 const EMPTY_ANSWER_RETRIES = 1;
 
-// The reasoning of a reply, for when it is all there is: its <think> blocks, or else the reasoning Ollama
-// sends apart from the reply (`message.thinking`).
-function reasoningOf(content, thinking) {
-    const blocks = [...content.matchAll(REASONING)].map(match => match[1].trim()).filter(Boolean);
-    if (blocks.length > 0) return blocks.join('\n');
-    return typeof thinking === 'string' ? thinking.trim() : '';
-}
+// What the bot says when a request gives no usable answer, as the other model clients do.
+const NO_ANSWER = 'I thought too hard, sorry, try again.';
 
 export class Ollama {
     static prefix = 'ollama';
@@ -44,7 +36,6 @@ export class Ollama {
             attempt++;
             console.log(`Awaiting ${this.constructor.prefix} response... (model: ${model}, attempt: ${attempt})`);
             let res;
-            let thinking = '';
             try {
                 let apiResponse = await this.send(this.chat_endpoint, {
                     model: model,
@@ -56,7 +47,6 @@ export class Ollama {
                     throw new Error('Ollama returned no chat message.');
                 }
                 res = apiResponse.message.content;
-                thinking = apiResponse.message.thinking;
             } catch (err) {
                 signal?.throwIfAborted();
                 if (err.message.toLowerCase().includes('context length') && turns.length > 1) {
@@ -74,19 +64,17 @@ export class Ollama {
                 res = 'My brain disconnected, try again.';
             }
 
-            const hasOpenTag = res.includes("<think>");
-            const hasCloseTag = res.includes("</think>");
-
-            if ((hasOpenTag && !hasCloseTag)) {
-                console.warn("Partial <think> block detected. Re-generating...");
-                if (attempt < maxAttempts) continue;
-            }
-            if (hasCloseTag && !hasOpenTag) {
+            const firstOpen = res.indexOf('<think>');
+            const firstClose = res.indexOf('</think>');
+            if (firstClose !== -1 && (firstOpen === -1 || firstClose < firstOpen)) {
                 res = '<think>' + res;
             }
-            const reply = res;
-            if (hasOpenTag && hasCloseTag) {
-                res = res.replace(REASONING, '').trim();
+            if (res.lastIndexOf('<think>') > res.lastIndexOf('</think>')) {
+                console.warn("Partial <think> block detected. Re-generating...");
+                if (attempt < maxAttempts) continue;
+                res = NO_ANSWER;
+            } else if (res.includes('<think>')) {
+                res = res.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
             }
             if (res.trim() === '') {
                 if (emptyAnswers < EMPTY_ANSWER_RETRIES && attempt < maxAttempts) {
@@ -94,7 +82,8 @@ export class Ollama {
                     console.warn('Empty answer outside the reasoning. Re-generating...');
                     continue;
                 }
-                res = reasoningOf(reply, thinking) || res;
+                console.warn('Still no answer outside the reasoning. Giving up rather than answer from it.');
+                res = NO_ANSWER;
             }
             finalRes = res;
             break;
@@ -102,7 +91,7 @@ export class Ollama {
 
         if (finalRes == null) {
             console.warn("Could not get a valid response after max attempts.");
-            finalRes = 'I thought too hard, sorry, try again.';
+            finalRes = NO_ANSWER;
         }
         return finalRes;
     }

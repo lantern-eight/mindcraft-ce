@@ -6,7 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../agent/building_inspections.js';
 
 const defaults = {
-    openai: 'gpt-5.4-mini', anthropic: 'claude-sonnet-4-6', google: 'gemini-2.5-flash',
+    openai: 'gpt-5.4-mini', anthropic: 'claude-sonnet-4-6', google: 'gemini-3.5-flash',
     groq: 'openai/gpt-oss-120b', cerebras: 'gpt-oss-120b', ollama: 'sweaterdog/andy-4:micro-q8_0',
     ollama_cloud: 'gpt-oss:120b', andy: 'auto', mistral: 'mistral-large-latest', lmstudio: 'andy-4.1',
     deepseek: 'deepseek-chat', qwen: 'qwen-plus', grok: 'grok-4.1-fast-non-reasoning', mercury: 'mercury-coder-small',
@@ -86,7 +86,7 @@ export function compactBuildingInspections(history, limit = 2) {
     return history;
 }
 
-export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, uncachedTail = 0, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
+export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
     const model = provider.model_name || defaults[provider.constructor.prefix];
     if (!model) throw new Error('Select an explicit model for native tool calling');
     const params = { ...(provider.params || {}) };
@@ -143,8 +143,8 @@ export async function sendToolRequest(provider, turns, systemMessage, tools = []
             system: schemaInstructions(systemMessage, responseFormat),
             messages, ...(tools.length ? { tools: tools.map(t => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters })) } : {}),
         };
-        // Cache markers (prompt_cache.js). The closing turn and the fresh state are sent once only.
-        const response = await provider.anthropic.messages.create(markForCache(body, { uncachedTail: uncachedTail + (closed ? 1 : 0) }), {signal});
+        // Cache markers (prompt_cache.js). The closing turn and the fresh block are sent once only.
+        const response = await provider.anthropic.messages.create(markForCache(body, { uncachedTail: closed ? 1 : 0 }), {signal});
         if (response.stop_reason === 'max_tokens') throw new Error('Tool response was truncated; increase the output token limit');
         if (response.stop_reason === 'refusal')
             throw new Error(`Provider declined completion${response.stop_details?.category ? `: ${response.stop_details.category}` : ''}`);

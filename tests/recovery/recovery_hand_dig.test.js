@@ -13,6 +13,7 @@ import { goToPosition } from '../../src/agent/library/skills.js';
 import { setLastResorts, wastedDigPrice, walkWith, NEVER_DUG } from '../../src/agent/library/last_resort.js';
 import { createHandDig, HAND_DIG_PRICE, PLAIN_ROCK } from '../../src/agent/recovery/hand_dig.js';
 import { installStuckRecovery } from '../../src/agent/recovery/install.js';
+import { GAME_VERSION } from '../helpers/game_version.js';
 
 const version = '1.21.11';
 const registry = minecraftData(version);
@@ -113,10 +114,14 @@ test('rock is dug by hand only on the walk it was allowed for, and only plain ro
 });
 
 test('every plain rock is a block of the game that a hand can\'t harvest', () => {
+    // The game as the bots play it, which has the newest rock.
+    const latest = minecraftData(GAME_VERSION);
+    const LatestBlock = prismarineBlock(latest);
     for (const name of PLAIN_ROCK) {
-        assert.ok(registry.blocksByName[name], `${name} is a block`);
-        assert.ok(!blockOf(name).canHarvest(null), `${name} drops nothing by hand`);
+        assert.ok(latest.blocksByName[name], `${name} is a block`);
+        assert.ok(!LatestBlock.fromStateId(latest.blocksByName[name].defaultState, 0).canHarvest(null), `${name} drops nothing by hand`);
     }
+    for (const name of ['sulfur', 'potent_sulfur', 'cinnabar']) assert.ok(PLAIN_ROCK.has(name), `the sulfur caves' ${name}`);
 });
 
 test('the other edition\'s names are read as Java\'s', () => {

@@ -26,7 +26,7 @@
     </instructions>
     <context>
         $SELF_PROMPT
-        Summarized memory:'$MEMORY'
+        $MEMORY
         $STATS
         $TOPOGRAPHY
         $INVENTORY

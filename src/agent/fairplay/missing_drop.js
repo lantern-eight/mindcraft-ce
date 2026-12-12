@@ -10,8 +10,11 @@
 // A player whose block broke and gave nothing looks where the block was, and if the item is still not to be
 // seen, steps over to the hole. So does the bot: it never knows where the drop is, only where the block was.
 // The pieces of a tall plant that came down fall from higher and land to any side, so for those it looks all
-// round, every way afresh.
-// Seeing all around, it already sees every drop in sight, and nothing is done.
+// round, every way afresh, and picks up again: a piece still rolling when the first pickup ran (into the water
+// beside a bank of sugar cane) has come to rest by then, in view, and seeing all around is no reason to leave it.
+// When none is in view yet, the ground may hide it: a player short of a piece walks round the plant, looking from
+// each side, and so does the bot.
+// For a single block, seeing all around, it already sees every drop in sight, and nothing is done.
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { cancellable } from '../action_context.js';
@@ -61,8 +64,16 @@ export class GoalBesideCell extends pf.goals.Goal {
  * @returns {Promise<boolean>}
  */
 export async function lookForMissingDrop(bot, cell, { scattered = false, seesItemNear = itemInViewNear, holdMs = HOLD_MS, walkingMoves = walkingOnly } = {}) {
-    if (!looksOf(bot)?.getScreen() || !bot.entity?.position || !cell) return false;
-    if (scattered) return (await lookAround(bot, { since: Date.now(), holdMs })) > 0;
+    if (!bot.entity?.position || !cell) return false;
+    const screen = Boolean(looksOf(bot)?.getScreen());
+    if (scattered) {
+        const looked = screen && (await lookAround(bot, { since: Date.now(), holdMs })) > 0;
+        const ground = { x: Math.floor(cell.x), y: bot.entity.position.floored().y, z: Math.floor(cell.z) };
+        if (bot.interrupt_code) return looked;
+        if (seesItemNear(bot, ground)) return true;
+        return (await walkRound(bot, ground, { screen, seesItemNear, holdMs, walkingMoves })) || looked;
+    }
+    if (!screen) return false;
     const feet = bot.entity.position.floored();
     // The drop of a block broken above the feet falls, spreading a little as it does, and comes to rest on the
     // ground under where the block was: about the bot's own level. That is where it is looked for.
@@ -92,6 +103,37 @@ export async function lookForMissingDrop(bot, cell, { scattered = false, seesIte
     }
     if (!bot.interrupt_code) await lookAtFloor();
     return true;
+}
+
+/**
+ * Walks to each side of a plant's foot in turn, nearest first, looking from each, until an item is in view near
+ * it. Says whether it got to any side, so the caller picks up again.
+ */
+async function walkRound(bot, ground, { screen, seesItemNear, holdMs, walkingMoves }) {
+    const feet = bot.entity.position.floored();
+    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: ground.x + dx, y: ground.y, z: ground.z + dz }))
+        .filter(side => side.x !== feet.x || side.z !== feet.z)
+        .sort((a, b) => Math.hypot(a.x - feet.x, a.z - feet.z) - Math.hypot(b.x - feet.x, b.z - feet.z));
+    const previous = bot.pathfinder.movements;
+    let walked = false;
+    try {
+        for (const side of sides) {
+            bot.pathfinder.setMovements(walkingMoves(bot));
+            try {
+                await cancellable(bot, () => bot.pathfinder.goto(new pf.goals.GoalBlock(side.x, side.y, side.z)), WALK_MS, () => bot.pathfinder.setGoal(null));
+                walked = true;
+            } catch (error) {
+                if (bot.interrupt_code) throw error;
+                continue; // no way to that side, or not in time
+            }
+            if (screen) await lookAround(bot, { since: Date.now(), holdMs });
+            else await new Promise(resolve => setTimeout(resolve, holdMs));
+            if (bot.interrupt_code || seesItemNear(bot, ground)) break;
+        }
+    } finally {
+        if (previous) bot.pathfinder.setMovements(previous);
+    }
+    return walked;
 }
 
 /** Walking only, as the stock pickup's first try: nothing dug or placed to look for a drop. */

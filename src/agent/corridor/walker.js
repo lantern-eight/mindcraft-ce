@@ -24,7 +24,9 @@
 // both where the leg began and the ground the map holds for the tile the leg is steered at. The spots it went through
 // down there are places its routes go round for a while (fair legs' `shun`), so the next leg keeps to the high
 // ground. Down there every wall hides ground the bot has not seen, which a route takes for a way up, and the
-// bot walks to one after another; the way it came down is the one way out it knows.
+// bot walks to one after another; the way it came down is the one way out it knows. That goes for a hollow
+// whose floor is under the ground too: the open ground on the way down to it is the hollow's own side, not a
+// way out.
 //
 // The walk ends, and the walk to the goal itself is planned as before, when the goal is near, when a goal
 // lies deep in the ground (a player heads for the way in they know), when the bot is underground with no way
@@ -127,12 +129,15 @@ function noteStep(bot, state) {
  * @param {(bot: object) => {health?: number, food?: number, timeOfDay?: number, players?: string[]}} [options.handBack] -
  *   what the bot knows of itself and who is near, as it perceives them; with it, the walk hands the trip back
  *   when that changes for the worse (hand_back.js), and takeHandBack says why
+ * @param {(bot: object) => () => void} [options.holdStuck] - says that the bot's stuck recovery is in hand while
+ *   it climbs back out of a hollow, so nothing else takes the bot for stuck and moves it off (recovery/install.js's
+ *   stuckHolder); returns what gives that up
  * @param {number} [options.watchMs], [options.underMs], [options.stillMs], [options.mostMs], [options.hollowMs],
  *   [options.backMs] - the limits, shorter in tests
  * @returns {Promise<number>} how many legs were walked
  */
 export async function walkCorridor(bot, goal, log = () => {}, { walk = null, between = null, survey = null, glance = null, lookRound = null,
-    handBack = null, watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS, hollowMs = LEG_HOLLOW_MS, backMs = BACK_MOST_MS } = {}) {
+    handBack = null, holdStuck = null, watchMs = undefined, underMs = undefined, stillMs = LEG_STILL_MS, mostMs = LEG_MOST_MS, hollowMs = LEG_HOLLOW_MS, backMs = BACK_MOST_MS } = {}) {
     const legs = fairLegsOf(bot);
     if (onLongWalk(bot) || !legs) return 0;
     const to = placeOf(goal);
@@ -184,7 +189,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 legOn.markAt = now;
             }
             // A hollow is given as long from when the bot went down into it as from when it last got on.
-            const hollow = down && now - Math.max(legOn.markAt, legOn.downSince) >= hollowMs && !legs.underground?.();
+            const hollow = down && now - Math.max(legOn.markAt, legOn.downSince) >= hollowMs;
             if (hollow || now - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
                 inHollow = hollow;
                 legOn = null;
@@ -269,7 +274,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             walked++;
             const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed }));
             const low = [];
-            legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, start, low,
+            const leg = legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, start, low,
                 aimGround: map.groundOf(aim.tx, aim.tz, { guessed: true }), downSince: null };
             inHollow = false;
             watch.walking(true);
@@ -286,9 +291,14 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
 
             const here = bot.entity.position;
             const at = tileHere(bot), ok = region.isEnd({ x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) });
+            // A leg stopped under the ground down in a hollow (the daylight watch stops one there sooner than the
+            // hollow rule) is one stopped in a hollow: the open ground on its way down was the hollow's own side,
+            // and gone back out along that the bot is still in it. It climbs back to where the leg began.
+            inHollow ||= !ok && leg.downSince !== null && Boolean(legs.underground?.());
             let failed = null;
-            // One stopped underground is no sign that the corridor is wrong: the bot goes back and round.
-            if (!ok && !(legs.underground?.() && wayBack(bot, Date.now()))) {
+            // One stopped underground is no sign that the corridor is wrong: the bot goes back and round. One
+            // stopped in a hollow is: the way led down into it.
+            if (!ok && (inHollow || !(legs.underground?.() && wayBack(bot, Date.now())))) {
                 const gained = field.toGo(from) - field.toGo(at);
                 if (gained < GAINED) {
                     failed = bot.entity.position.distanceTo(start) < MOVED ? 'noWay' : 'stalled';
@@ -305,19 +315,25 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             if (state.legs.length > LEGS_KEPT) state.legs.shift();
             // A leg stopped down in a hollow is walked back: the bot climbs out the way it knows, to where the leg
             // began, and looks round before the next plan. The spots it went through down there are shunned
-            // once it is out, so the climb itself pays nothing for them.
+            // once it is out, so the climb itself pays nothing for them. Not when it isn't out: those spots are
+            // the way it came down, and the one way up it knows. Shunned with the bot still at the bottom (its
+            // climb stopped by something else), its routes dug through rock instead of going back up them.
             if (inHollow && !ok && low.length) {
                 look = true;
                 log(bot, 'This way leads down into a hollow with no way on. Going back up to find another.');
                 backUntil = Date.now() + backMs;
+                // The climb is the walk's own way out of being stuck, and the bot has stood at the bottom a
+                // while by then: the unstuck reflex, which steps a bot off after 20 s still, stopped it.
+                const release = holdStuck?.(bot) ?? (() => {});
                 try {
                     await walk(bot, new pf.goals.GoalNear(Math.floor(start.x), Math.floor(start.y), Math.floor(start.z), 2));
                 } catch (error) {
                     if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
                     // A climb back that fell short is judged by where it left the bot.
                 } finally {
+                    release();
                     backUntil = 0;
-                    for (const spot of low) legs.shun?.(spot.x, spot.y, spot.z);
+                    if (start.y - bot.entity.position.y < HOLLOW) for (const spot of low) legs.shun?.(spot.x, spot.y, spot.z);
                 }
                 noteEnd(bot, 'climbedBack', left(), walked);
                 state.last = null;

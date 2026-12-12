@@ -23,6 +23,12 @@ const RAW_SEARCH = [
     [/\.getColumn(?:s|At)?\??\.?\(/, 'a raw chunk column'],
 ];
 
+// The native tools take any coordinate the model names, so there a raw read of one block is an inspection
+// of a spot the bot may never have seen. Elsewhere blockAt mostly reads a block the bot was handed, to dig or
+// place there, which docs/fair-play.md lists under the limits.
+const TOOLS = 'src/agent/commands/tools/';
+const RAW_IN_TOOLS = [[/\.blockAt\(/, 'a raw block read']];
+
 // The few raw reads that are allowed, each with its reason. Matched by file and by the exact line.
 const ALLOWED = [
     {
@@ -134,7 +140,7 @@ test('nothing outside the fair-play boundary searches the raw world', () => {
             const line = text.trim();
             if (line.startsWith('//') || line.startsWith('*')) return; // comments and doc examples
             if (line.includes('worldQueries()')) return; // world.js asking the provider: the fair route
-            for (const [pattern, what] of RAW_SEARCH) {
+            for (const [pattern, what] of file.startsWith(TOOLS) ? [...RAW_SEARCH, ...RAW_IN_TOOLS] : RAW_SEARCH) {
                 if (!pattern.test(line)) continue;
                 const allowed = ALLOWED.find(a => a.file === file && a.line === line);
                 if (allowed) used.add(allowed);

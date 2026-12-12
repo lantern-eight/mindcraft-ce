@@ -98,22 +98,41 @@ test('unconfirmed placement is reported as a failure and unsupported normal mode
     assert.equal(b.sent.length,0);
 });
 
-for (const supportName of ['stone','chest']) test(`normal stairs on ${supportName} wait for rotation and verify facing`, async () => {
-    let placed=false, sneaking=false; const calls=[], controls=[];
+// A stair faces the way the bot looks as it clicks (stair_facing.js), so the bot clicks looking that way.
+function stairFixture(supportName, standAt) {
+    let placed=false, sneaking=false; const looks=[], clicks=[], controls=[];
     const target=new Vec3(1,64,2), support=target.offset(0,-1,0);
     const bot={registry:mcData('1.21.4'),modes:{isOn:()=>false},output:'',game:{gameMode:'creative'},
-        entity:{position:new Vec3(1,64,5)},inventory:{findInventoryItem:()=>({name:'oak_stairs'})},
+        entity:{position:standAt,eyeHeight:1.62},inventory:{findInventoryItem:()=>({name:'oak_stairs'})},
         blockAt:pos=>pos.equals(support) ? {name:supportName,position:support} : pos.equals(target) && placed
             ? {name:'oak_stairs',position:target,getProperties:()=>({facing:'east',half:'bottom'})} : {name:'air',position:pos,getProperties:()=>({})},
-        equip:async()=>{},look:(...args)=>Promise.resolve(calls.push(args)),
+        equip:async()=>{},lookAt:point=>Promise.resolve(looks.push(point)),
         getControlState:()=>sneaking,setControlState:(_name,value)=>{sneaking=value;controls.push(value);},waitForTicks:()=>Promise.resolve(),
-        _placeBlockWithOptions:async (_block,_face,options)=>{assert.equal(options.forceLook,'ignore');assert.equal(sneaking,supportName==='chest');placed=true;await Promise.resolve();}};
+        _placeBlockWithOptions:async (block,face,options)=>{clicks.push({block:block.position,face,options,sneaking});placed=true;await Promise.resolve();}};
     const agent={bot,actions:{runAction:async (_label,fn)=>await fn()}};
-    const result=await executeTool(agent,'placeBlockAt',{type:'oak_stairs',x:1,y:64,z:2,properties:{facing:'east',half:'bottom'}});
+    return {agent,looks,clicks,controls,sneaking:()=>sneaking};
+}
+
+for (const supportName of ['stone','chest']) test(`normal stairs on ${supportName} are clicked looking the way they face, and verified`, async () => {
+    const f=stairFixture(supportName,new Vec3(-0.5,64,2.5)); // west of the spot, so looking at it faces east
+    const result=await executeTool(f.agent,'placeBlockAt',{type:'oak_stairs',x:1,y:64,z:2,properties:{facing:'east',half:'bottom'}});
     assert.equal(result.status,'ok');
-    assert.deepEqual(calls,[[-Math.PI/2,0,false]]);
-    assert.equal(sneaking,false);
-    assert.deepEqual(controls,supportName==='chest' ? [true,false] : []);
+    assert.deepEqual(f.looks.map(p=>[p.x,p.y,p.z]),[[1.5,64,2.5]],'the bot looks at the top of the support, where it clicks');
+    assert.equal(f.clicks.length,1);
+    const [click]=f.clicks;
+    assert.equal(click.options.forceLook,undefined,'the click looks at its point, as every placing does');
+    assert.equal(click.options.half,'bottom');
+    assert.equal(click.sneaking,supportName==='chest');
+    assert.equal(f.sneaking(),false);
+    assert.deepEqual(f.controls,supportName==='chest' ? [true,false] : []);
+});
+
+test('a stair that would face the wrong way from where the bot stands, with no way round, is not clicked', async () => {
+    const f=stairFixture('stone',new Vec3(3.5,64,2.5)); // east of the spot: looking at it faces west
+    const result=await executeTool(f.agent,'placeBlockAt',{type:'oak_stairs',x:1,y:64,z:2,properties:{facing:'east',half:'bottom'}});
+    assert.equal(result.status,'failed');
+    assert.match(result.text,/looking east/);
+    assert.deepEqual(f.clicks,[]);
 });
 
 test('terrain and mixed construction tasks retain inspection tools with terrain guidance', async () => {

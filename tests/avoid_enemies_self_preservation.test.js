@@ -67,3 +67,37 @@ test('an active retreat ignores generic low health and still lets fire or lava t
     }
     assert.equal(skills.isFleeing(bot), false);
 });
+
+test('sand or gravel in the bot\'s head is dug out before it steps away', async () => {
+    // Seen on a route: gravel fell into the head cell of a bot in a shaft it had dug, the walks away found no
+    // way out, and it smothered.
+    const registry = minecraftData('1.21.6');
+    const feet = new Vec3(0, 64, 0), head = new Vec3(0, 65, 0);
+    const done = [];
+    const bot = {
+        output: '', interrupt_code: false, registry, game: { gameMode: 'survival' },
+        entity: { position: feet.offset(0.5, 0, 0.5) },
+        entities: {}, health: 20,
+        inventory: { findInventoryItem: () => null, items: () => [] },
+        blockAt: position => position.y === head.y
+            ? { name: 'gravel', position: head, boundingBox: 'block', canHarvest: () => true }
+            : { name: 'air', position, boundingBox: 'empty' },
+        tool: { equipForBlock: async () => {} },
+        dig: async block => { done.push(`dig ${block.name} at y ${block.position.y}`); },
+        pathfinder: { setMovements() { done.push('step away'); throw new Error('no way out in this stand-in'); }, setGoal() {}, stop() {} },
+        nearestEntity: () => null,
+    };
+    let action = null;
+    const agent = {
+        bot, shut_up: true, isIdle: () => true,
+        prompter: { getInitModes: () => ({ self_preservation: true }) },
+        actions: { currentActionLabel: '', runAction: async (label, fn) => { action = fn; return { message: '', interrupted: false }; } },
+        self_prompter: { isActive: () => false },
+    };
+    initModes(agent);
+    for (const mode of Object.keys(bot.modes.getJson())) bot.modes.setOn(mode, mode === 'self_preservation');
+    await bot.modes.update();
+    assert.ok(action, 'self-preservation acted');
+    await action().catch(() => {});
+    assert.deepEqual(done, ['dig gravel at y 65', 'step away']);
+});

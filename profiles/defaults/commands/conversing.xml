@@ -21,7 +21,7 @@
     </commands>
     <context>
         $SELF_PROMPT
-        Summarized memory:'$MEMORY'
+        $MEMORY
         $STATS
         $TOPOGRAPHY
         $TOPO_GUIDE

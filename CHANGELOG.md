@@ -9,6 +9,88 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.47.2-bedrock.1.49.2] - 2026-12-12
+
+Mindcraft-CE's changes through its commit `6cfb4c40`, made to fit this fork: one prompt layout for every model,
+with what changes each turn after the conversation, and the building tools and native vision under fair play.
+Also fixes for the route trips its test rounds missed: a bot that stayed shut in for the rest of a trip, one
+smothered by sand that fell into its head, a climb toward a goal far above taken for a dead end, and climbs out
+of a hollow that stopped partway or went back the wrong way.
+
+### Changed
+
+- Every model gets the parts of its prompt that change from turn to turn after the conversation, as one last
+  message headed `CURRENT STATE`, instead of in the system prompt: the stats, the inventory, the map's terrain
+  block, the memory summary, the examples and the code docs, as far as the prompt names them. The system prompt
+  and the conversation then stay the same from one request to the next, and providers that cache a repeated
+  start (OpenAI, DeepSeek, Gemini, local servers) can reuse them, even when the memory summary is rewritten.
+  Claude, with prompt caching on, was already sent them this way. Where they were, the system prompt has one
+  note saying where they went, instead of empty tags. Mindcraft-CE moves the state this way (its #186); this
+  fork does it for every part that changes, with one layout for every model
+  ([docs/prompt-caching.md](docs/prompt-caching.md)).
+- An Ollama thinking model whose answer is still empty after one retry gets the plain "I thought too hard" reply,
+  as the other model clients give, instead of having its reasoning taken as the answer: the reasoning can name
+  commands the model only weighed, and the bot would run them. Reasoning a model starts with an unfinished or
+  prefilled `<think>` block is stripped too. As Mindcraft-CE merged the fix.
+- A Gemini model named without its version (`google/`, or a profile that names none) is `gemini-3.5-flash`.
+  `gemini-2.5-flash`, the default before, answers new API users with an error that it is no longer available.
+
+### Fixed
+
+- A stair placed with a facing (the `placeBlockAt` tool's `properties`) is clicked looking the way it is to face,
+  from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
+  It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
+  play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
+- `goToSurface` climbs on out of a pit its climb dug more than a cell across, where it took the pit for the
+  surface: open sky overhead, and at head height open on two sides, though only onto more of the pit. It judged
+  each side alone, so the bot stood two blocks down in a hilltop and said it was out. It now takes the open
+  ground at its height as far as it runs, and a pit is that ground walled in all round.
+- Cutting a tall plant (sugar cane, bamboo, cactus) that gave fewer pieces than fell picks up again once a piece
+  is in view, in the all-around view too, and when none is yet, walks round the plant's foot looking from each
+  side. Seeing all around, it never looked again: a piece still rolling into the water beside the cane when the
+  first pickup ran was left lying, in view, once it came to rest.
+- A climb back out of a hollow that ends with the bot still at the bottom (stopped by something else, or out
+  of time) leaves the way it came down open to its routes. That way, the one way up the bot knew, was shunned
+  anyway, and its routes dug through the rock instead. And the unstuck reflex no longer stops the climb, as it
+  doesn't stop the stuck ladder's rungs: the bot has stood at the bottom a while by then, and the reflex took
+  it for stuck.
+- A long walk whose leg went down into a hollow and onto a floor under the ground there climbs back to where the
+  leg began, as from any hollow, and counts the leg as failed. It went back out to the daylight along the open
+  ground it had come down, which was the hollow's own side, and every leg after began in the hollow
+  ([docs/corridors.md](docs/corridors.md)).
+- Sand or gravel that falls into the bot's head is dug out before the self-preservation reflex steps away from
+  under it. It only stepped away, and a bot in a shaft it had dug, with no way to step, smothered.
+- A walk watching for a dead end counts getting nearer on the flat, or nearer the goal's height when it has
+  one, each on its own. A shaft dug straight down to the goal went nowhere on the flat, and a climb toward a
+  goal far off and high up gained a block in 3D for every ten climbed: after a minute either was taken for a
+  dead end and the bot left it for a longer way round.
+- A bot with no pickaxe digs its way out of the sulfur caves' rock (sulfur, potent sulfur, cinnabar) by hand,
+  as out of stone. Left off the rock it digs, it had no way out of a pocket of them at all.
+- A walk that ends shut in or stuck names a pickaxe or blocks to build with as the way out only when the bot
+  holds none. It named both to bots with pickaxes and dirt in their packs.
+- A place where digging by hand found no way out is tried afresh a minute after it was given up on, from the
+  bottom of the stuck ladder, as a player would try again once a block has fallen or water has flowed. Every walk
+  that ended there at once restarted its five minutes, so a bot shut in there stayed shut in for the rest of
+  its trip, walks ending as fast as they began.
+- Native vision's `observeFrom` walks to its viewpoint as `walkToCoordinates` does, through the fork's own
+  walking on a careful trip on foot, instead of a pathfinder walk of its own.
+- A bot kicked or disconnected while a summary of its oldest turns is being written keeps those turns: the
+  saved history has them, where they were lost. A history cleared meanwhile doesn't get the summary written
+  back into it.
+- The MindServer's watchdog also restarts an agent that hangs before it ever connects. An agent asked to stop
+  that doesn't exit within five seconds is killed, restarts asked for close together start it once, and a stop
+  asked for after a restart wins.
+- A sleep stopped before the server says the bot is in bed gets the bot up when the answer comes, unless a newer
+  sleep has lain down since, and only once.
+- Claude's tool requests send the bot's stats once. A role prompt that names them (the RP agent's) had them
+  twice in the fresh state.
+- A vision request merged with the turn before it keeps its image, where the image became
+  `[object Object]`, and an OpenAI-compatible server reached through `url` gets the message format it
+  takes. From Kizuno18, as Mindcraft-CE merged it.
+- A stopped request to Andy stops at once instead of retrying through its backoff, and Andy's reasoning is
+  stripped from its answer when the reply only closes it or never does. From Kizuno18, as Mindcraft-CE
+  merged it.
+
 ## [1.47.1-bedrock.1.49.1] - 2026-12-12
 
 World memory stands by itself, so it can be offered upstream and plugged into other code: it is handed what it
@@ -3040,7 +3122,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.2-bedrock.1.49.2...HEAD
+[1.47.2-bedrock.1.49.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...v1.47.2-bedrock.1.49.2
 [1.47.1-bedrock.1.49.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.0-bedrock.1.49.0...v1.47.1-bedrock.1.49.1
 [1.47.0-bedrock.1.49.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...v1.47.0-bedrock.1.49.0
 [1.46.1-bedrock.1.48.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...v1.46.1-bedrock.1.48.1

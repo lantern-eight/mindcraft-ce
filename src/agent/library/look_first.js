@@ -141,22 +141,42 @@ const solid = block => Boolean(block) && !OPEN.has(block.name) && block.bounding
 
 /**
  * Under open sky, the bot may still stand at the bottom of a pit: the shaft it dug its way up, say, with
- * its head just level with the ground. That is when the sides are solid at head height: all four, or three
- * with the fourth open where the staircase it dug its way up by comes in (a climb out digs a staircase, as
- * a route never digs straight up, and its top step is open on that one side). Then the way out is to rise
- * until a wall is open: the feet height above the lowest of the walls. Returns that height, or null when
- * the bot isn't walled in.
+ * its head just level with the ground. A pit is the open ground at the bot's height, as far as it runs within
+ * NEAR blocks, walled in all round at head height: one cell, or the few its climb dug, the staircase it came up
+ * by among them (a climb out digs a staircase, as a route never digs straight up, and its top step is open on
+ * the side it came in by). Then the way out is to rise until a wall is open: the feet height above the lowest
+ * wall. Returns that height, or null when the bot isn't walled in: the open ground runs on further, or a side
+ * is a step up onto ground with room over it (stepOut's case). A cell it hasn't seen is neither a wall nor a
+ * way on: it is left out. Each side was judged alone before, and a pit
+ * two cells across, open at head height on two sides, was taken for the surface: the bot stood two blocks down
+ * in a hilltop.
  */
 function pitExit(bot) {
     const feet = cellOf(bot.entity.position);
-    let exit = Infinity, open = 0;
-    for (const [dx, dz] of SIDEWAYS) {
-        let y = feet.y + 1;
-        if (!solid(knownBlockAt(bot, new Vec3(feet.x + dx, y, feet.z + dz)))) { if (++open > 1) return null; continue; }
-        while (solid(knownBlockAt(bot, new Vec3(feet.x + dx, y, feet.z + dz)))) y++;
-        exit = Math.min(exit, y);
+    const at = (x, y, z) => knownBlockAt(bot, new Vec3(x, y, z));
+    const isSolid = (x, y, z) => solid(at(x, y, z));
+    const seen = new Set([`${feet.x},${feet.z}`]);
+    const queue = [[feet.x, feet.z]];
+    let exit = Infinity;
+    while (queue.length) {
+        const [x, z] = queue.shift();
+        for (const [dx, dz] of SIDEWAYS) {
+            const nx = x + dx, nz = z + dz;
+            if (seen.has(`${nx},${nz}`)) continue;
+            if (isSolid(nx, feet.y + 1, nz)) {
+                let y = feet.y + 1;
+                while (isSolid(nx, y, nz)) y++;
+                exit = Math.min(exit, y);
+                continue;
+            }
+            if (isSolid(nx, feet.y, nz)) return null; // a step up onto open ground
+            if (!at(nx, feet.y, nz) || !at(nx, feet.y + 1, nz)) continue; // never seen: neither a wall nor a way
+            if (Math.max(Math.abs(nx - feet.x), Math.abs(nz - feet.z)) > NEAR) return null; // the open ground runs on
+            seen.add(`${nx},${nz}`);
+            queue.push([nx, nz]);
+        }
     }
-    return exit;
+    return exit === Infinity ? null : exit;
 }
 
 /**

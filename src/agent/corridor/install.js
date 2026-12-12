@@ -20,6 +20,7 @@ import { sightRules } from '../perception/rules.js';
 import { installFairLegs } from '../legs/fair_legs.js';
 import { farView } from '../perception/skyline.js';
 import { installMapRouting } from './map_route.js';
+import { stuckHolder } from '../recovery/install.js';
 
 /**
  * What the hand-back weighs: the bot's health and food, the time of day, and the other players near it, as the
@@ -45,9 +46,11 @@ function selfAndOthers(limits) {
  * @param {((bot: object, map: object) => void)|null} [options.farView] - writes the skyline the bot sees into the map
  * @param {((bot: object, each: () => void) => Promise<unknown>)|null} [options.lookRound] - turns the bot to the
  *   ways it hasn't looked lately, calling `each` at every look; used with the far view, which sees the way faced
+ * @param {(bot: object) => () => void} [options.holdStuck] - holds the agent's stuck handling while the walk
+ *   climbs out of a hollow (recovery/install.js's stuckHolder)
  * @returns {{heights: boolean, farView: boolean, handBack: boolean}|null} what was installed, or null when the setting is off
  */
-export function installCorridors(bot, { config = settings, profile = null, getMemory = () => null, farView = null, lookRound = null } = {}) {
+export function installCorridors(bot, { config = settings, profile = null, getMemory = () => null, farView = null, lookRound = null, holdStuck = null } = {}) {
     // Only an outright `true` turns it on, so a config that leaves the key out walks in stretches.
     if (config.corridors !== true) { setLongWalk(null); return null; }
     const custom = config.corridors_custom ?? {};
@@ -57,7 +60,7 @@ export function installCorridors(bot, { config = settings, profile = null, getMe
     const survey = heights || far ? (b, map) => { heights?.(b, map); far?.(b, map); } : null;
     const handBack = custom.hand_back !== false ? selfAndOthers(handBackLimits(settings.topography_handback, config.topography_handback, profile?.topography_handback)) : null;
     setLongWalk(async (b, goal, log, options) => {
-        await walkCorridor(b, goal, log, { ...options, survey, glance: far, lookRound: far ? lookRound : null, handBack });
+        await walkCorridor(b, goal, log, { ...options, survey, glance: far, lookRound: far ? lookRound : null, handBack, holdStuck });
         const handedBack = takeHandBack(b);
         return handedBack ? { handBack: handedBack } : null;
     });
@@ -98,7 +101,7 @@ export function installRouting(agent, { config = settings } = {}) {
         handle.legs ??= installFairLegs(bot, { getPerception });
         // The bot sees all round at once, so it never turns to look before planning.
         handle.corridors ??= installCorridors(bot, { config: merged, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory?.memory ?? null,
-            farView: farView(bot, { getPerception }) });
+            farView: farView(bot, { getPerception }), holdStuck: stuckHolder(agent) });
     };
     bot.on('spawn', onSpawn);
     bot.on('end', () => handle.perception?.stop());

@@ -1684,7 +1684,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // meanwhile, the spot where it got nearest (where the searches end) is a dead end for DEAD_END_FOR: a step
     // within DEAD_END_RADIUS of it costs more, and the route is planned again, and goes round. A moment with a goal
     // that has no place (the unstuck reflex walking it away from where it stands) doesn't start the minute over.
-    // A goal reached does: short walks about one place, each to its goal, are work there.
+    // A goal reached does: short walks about one place, each to its goal, are work there. Nearer is nearer on the
+    // flat, or nearer the goal's height when it has one, each counted on its own: a shaft dug straight down to a
+    // goal below went nowhere on the flat, and a climb toward a goal far off and high up gained a block in 3D for
+    // every ten climbed, and both were taken for dead ends and left for a longer way round.
     const DEAD_END_MS = 60_000, DEAD_END_RADIUS = 6, DEAD_END_FOR = 180_000, DEAD_END_PRICE = 20, NEARER = 4;
     let deadWatch = null;           // the goal watched, since when, how far off it was then, and the nearest since
     const deadEnds = [];            // { x, y, z, until }
@@ -1692,9 +1695,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     function watchForDeadEnd() {
         const here = bot.entity?.position, goal = bot.pathfinder?.goal;
         if (!here || !goal || goal.entity || typeof goal.x !== 'number' || typeof goal.z !== 'number') return false;
-        const left = Math.hypot(goal.x - here.x, goal.z - here.z), t = clock();
-        if (!deadWatch || Math.hypot(goal.x - deadWatch.gx, goal.z - deadWatch.gz) > 8 || left < deadWatch.from - NEARER) {
-            deadWatch = { gx: goal.x, gz: goal.z, at: t, from: left, best: left, x: here.x, y: here.y, z: here.z };
+        const gy = typeof goal.y === 'number' ? goal.y : null;
+        const flat = Math.hypot(goal.x - here.x, goal.z - here.z), rise = gy === null ? 0 : Math.abs(gy - here.y);
+        const left = Math.hypot(flat, rise), t = clock();
+        const sameGoal = deadWatch && (deadWatch.gy === null) === (gy === null)
+            && Math.hypot(goal.x - deadWatch.gx, gy === null ? 0 : gy - deadWatch.gy, goal.z - deadWatch.gz) <= 8;
+        if (!sameGoal || flat < deadWatch.flat - NEARER || rise < deadWatch.rise - NEARER) {
+            deadWatch = { gx: goal.x, gy, gz: goal.z, at: t, flat, rise, best: left, x: here.x, y: here.y, z: here.z };
             return false;
         }
         if (left < deadWatch.best) Object.assign(deadWatch, { best: left, x: here.x, y: here.y, z: here.z });
