@@ -33,6 +33,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
   It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
   play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
+- A place where digging by hand found no way out is tried afresh a minute after it was given up on, from the
+  bottom of the stuck ladder, as a player would try again once a block has fallen or water has flowed. Every walk
+  that ended there at once restarted its five minutes, so a bot shut in there stayed shut in for the rest of
+  its trip, walks ending as fast as they began.
 - Native vision's `observeFrom` walks to its viewpoint as `walkToCoordinates` does, through the fork's own
   walking on a careful trip on foot, instead of a pathfinder walk of its own.
 - A bot kicked or disconnected while a summary of its oldest turns is being written keeps those turns: the

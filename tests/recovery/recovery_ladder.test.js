@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { createLadder, STUCK_LIMIT, REMEMBER_MS } from '../../src/agent/recovery/ladder.js';
+import { createLadder, STUCK_LIMIT, REMEMBER_MS, SPENT_MS } from '../../src/agent/recovery/ladder.js';
 import { createHandDig } from '../../src/agent/recovery/hand_dig.js';
 
 const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
@@ -84,6 +84,24 @@ test('shut in where digging finds no way either, the walk ends saying so, and th
     const again = script(bot, shutIn(bot));
     await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
     assert.equal(again.calls, 1, 'the dig was tried here already');
+});
+
+test('a place given up on is tried afresh a minute after, however many walks end there meanwhile', async () => {
+    const { bot, ladder, log, clock } = standIn();
+    const walk = script(bot, shutIn(bot));
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /shut in at .*pickaxe/);
+    // Walks keep ending there at once, every few seconds, as a trip's would.
+    for (let t = 0; t < 10; t++) {
+        clock.t += SPENT_MS / 10 - 1;
+        const again = script(bot, shutIn(bot));
+        await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
+        assert.equal(again.calls, 1, `still given up on, ${t + 1} walks on`);
+    }
+    // A minute after it was given up on, the next walk there starts at the bottom of the ladder and digs.
+    clock.t += 20;
+    const fresh = script(bot, shutIn(bot), arrives(bot));
+    await ladder.walk(bot, fresh.goal, log, fresh.go);
+    assert.equal(fresh.calls, 2, 'once as it was, once digging');
 });
 
 test('on a trip told not to dig, a walk shut in says so at once and digs nothing by hand', async () => {
