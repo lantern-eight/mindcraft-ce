@@ -157,7 +157,7 @@ try {
         await cmd(`give ${NAME} wheat_seeds 4`);
         await delay(800);
         const result = await act('test:till', () => skills.tillAndSow(bot, 2, 69, 0, 'wheat_seeds'));
-        assert.equal(result.status, 'ok', result.text);
+        assert.equal(result.status, 'ok', `${result.text}\nholding ${bot.heldItem?.name ?? 'nothing'}, at ${feet()}\n${around(new Vec3(2, 69, 0))}`);
         await waitFor(() => rawName(2, 69, 0) === 'farmland' && rawName(2, 70, 0) === 'wheat', 3000, () => `${rawName(2, 69, 0)} under ${rawName(2, 70, 0)}`);
         return { text: result.text.trim() };
     });
