@@ -228,7 +228,7 @@ A double chest, a bed or a door counts once, though it fills two cells.
 Apart from notes, memory keeps one tag per cell for who last changed it: `placed`, `kept` and `dug` for the
 bot's own work, and `built` for a block someone else put there. `placed` is a block the bot put there to take
 down again (a pillar, a bridge); `kept` is one it put there to stay (a wall, a chest), and keeps the name of the
-player it was built for, when one asked. A cell is tagged `built` when a block stands where
+player it was built for: the one player plainly behind the action that placed it, as that action started. A cell is tagged `built` when a block stands where
 the bot had seen empty space, or in place of a block it remembers, and nothing but a person could have put
 it there. That holds whether or not the bot watched it go up, and whatever it is made of: dirt stacked
 across a tunnel is built. Blocks that grow, fall, flow, freeze or weather into place are not (crops, trees,
@@ -411,7 +411,7 @@ without one it isn't given:
 | `givenUpAt(bot, point)` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | None |
 | `ownerOf(bot, cell)` | Why a remembered block is someone's (good-neighbor rules). A way blocked by one makes the rest of the trip dig nothing | No block is anyone's |
 | `fieldOwnerOf(bot, field)` | Whose a remembered field is, for `!recall` (farming's field book) | `!recall` names no owners |
-| `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place | Who told is not recorded |
+| `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place; and who plainly asked for each action as it starts, whom the blocks it builds to keep are for | Who told is not recorded, and what the bot builds is its own |
 | `placementKind(bot, block)` | Whether a block the bot just placed is to stay or to take down again (good-neighbor rules), so a kept one is tagged `kept`, with the player who asked for it | Every block the bot places is `placed` |
 | `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |
 | `useTravelGuide(guide)` | Hands travel the navigator as the guide it asks before it plans a walk | Travel never follows the trail; `!goToPlace` and the commands still use it |

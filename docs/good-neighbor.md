@@ -87,10 +87,12 @@ how. The pathfinder places only to move the bot, and does it from its own loop, 
 right under the bot is holding it up. Everything else is kept; a wrong guess that way leaves a block standing,
 never a build broken.
 
-**Whose a kept block is.** With [world memory](world-memory.md#who-changed-a-cell) on, a block built while the
-bot was doing what a player asked is that player's: a house built because Steve asked is Steve's, and only
-Steve can let the bot break it. One built on the bot's own idea is its own, and any player can let it go. It
-is the same rule [chest sorting](chest-sorting.md) uses for a chest the bot places.
+**Whose a kept block is.** With [world memory](world-memory.md#who-changed-a-cell) on, a block built by an
+action a player asked for is that player's: a house built because Steve asked is Steve's, and only Steve can
+let the bot break it. Who asked is taken as the action starts, so another player chatting while it runs
+doesn't change whose it is. Only a plain answer counts: an action started with two players in the picture, or
+with the bot prompting itself beside a player, builds the bot's own, as does one started on its own idea or by
+a mode. Any player can let the bot's own go.
 
 ## Trees
 
