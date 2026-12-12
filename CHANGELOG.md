@@ -33,6 +33,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
   It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
   play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
+- Cutting a tall plant (sugar cane, bamboo, cactus) that gave fewer pieces than fell picks up again once a piece
+  is in view, in the all-around view too, and when none is yet, walks round the plant's foot looking from each
+  side. Seeing all around, it never looked again: a piece still rolling into the water beside the cane when the
+  first pickup ran was left lying, in view, once it came to rest.
 - A climb back out of a hollow that ends with the bot still at the bottom (stopped by something else, or out
   of time) leaves the way it came down open to its routes. That way, the one way up the bot knew, was shunned
   anyway, and its routes dug through the rock instead. And the unstuck reflex no longer stops the climb, as it
