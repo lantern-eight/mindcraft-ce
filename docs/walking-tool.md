@@ -18,7 +18,8 @@ careful trip on foot (`src/agent/library/trip_way.js`): it digs nothing and plac
 jump gaps. So the fork's own walking takes part: fair legs under fair play, the trail and corridors for a far
 destination, stuck recovery, which digs nothing on such a trip. Under fair play a destination the bot hasn't
 seen is walked to rather than refused as unloaded, and the nearby blocks on a failure are the ones it knows,
-with a spot it hasn't seen given as `"seen": false`.
+with a spot it hasn't seen given as `"seen": false`. Native vision's `observeFrom` walks to its viewpoint the
+same way (`walkOnFoot` in `src/agent/commands/tools/walk_to_coordinates.js`).
 
 The action is disabled if either `walkToCoordinates` or the existing `goToCoordinates` action is blocked. Restart the application to load new tools.
 

@@ -19,6 +19,7 @@ import { Prompter } from '../src/models/prompter.js';
 import { loadGameData } from './helpers/game_data.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 import { Ollama } from '../src/models/ollama.js';
+import { tripWayOf, tripIsCareful } from '../src/agent/library/trip_way.js';
 
 class QwenMock { static prefix = 'qwen'; }
 const image = (file) => ({type:'image',mimeType:'image/jpeg',path:file});
@@ -169,12 +170,20 @@ test('observeFrom refuses an unloaded destination without taking a screenshot', 
     assert.equal(result.status,'failed'); assert.match(result.text,/not loaded/); assert.equal(result.attachments,undefined);
 });
 
+// observeFrom walks as walkToCoordinates does: goToGoal's walk, held to a careful trip on foot.
+await loadGameData(); // goToGoal reads block names
 function observeFixture(goto) {
     const bot=new EventEmitter();
-    Object.assign(bot,{registry:mcData('1.21.4'),entity:{position:new Vec3(0.5,64,0.5),height:1.6,yaw:0,pitch:0},blockAt:()=>({name:'air'})});
+    Object.assign(bot,{registry:mcData(GAME_VERSION),version:GAME_VERSION,output:'',modes:{isOn:()=>false,pause(){},unpause(){}},
+        entity:{position:new Vec3(0.5,64,0.5),height:1.6,yaw:0,pitch:0},blockAt:()=>({name:'air'})});
     const previous={previous:true};let selected,stops=0,captures=0;
     bot.pathfinder={movements:previous,setMovements(value){this.movements=value;if(value!==previous) selected=value;},
-        setGoal(goal){assert.equal(goal,null);stops++;},goto:goal=>goto(bot,goal)};
+        getPathFromTo:function*(){yield {result:{status:'success',path:[]}};},
+        setGoal(goal){assert.equal(goal,null);stops++;},
+        goto:goal=>{
+            assert.equal(tripWayOf(bot),'walk');assert.equal(tripIsCareful(bot),true);
+            return goto(bot,goal);
+        }};
     const agent={bot,prompter:{profile:{native_vision:true}},clearBotLogs(){},requestInterrupt(){},
         vision_interpreter:{fp:'shots',camera:{width:800,height:512,capture:()=>{captures++;return Promise.resolve('test');}}}};
     agent.actions=new ActionManager(agent);
@@ -187,13 +196,15 @@ test('observeFrom uses collision-only movement and restores configuration before
     const result=await executeTool(f.agent,'observeFrom',{x:2,y:64,z:3});
     assert.equal(result.status,'ok');assert.equal(f.captures(),1);
     assert.equal(f.selected().canDig,false);assert.equal(f.selected().allow1by1towers,false);
-    assert.deepEqual(f.selected().scafoldingBlocks,[]);assert.equal(f.bot.pathfinder.movements,f.previous);
+    assert.deepEqual(f.selected().scafoldingBlocks,[]);assert.equal(f.selected().allowParkour,false);assert.equal(f.selected().allowSprinting,false);
+    assert.equal(f.bot.pathfinder.movements,f.previous);
+    assert.equal(tripWayOf(f.bot),'any','the trip way is put back');
     assert.equal(f.stops(),1);
 });
 
 test('observeFrom does not capture after movement failure or interruption near the destination',async()=>{
     setSettings({building_tools:true,allow_vision:true});
-    for(const move of [()=>Promise.reject(new Error('No path')),()=>Promise.resolve(false),bot=>{bot.interrupt_code=true;return Promise.resolve();}]) {
+    for(const move of [()=>Promise.reject(new Error('No path')),bot=>{bot.interrupt_code=true;return Promise.resolve();}]) {
         const f=observeFixture(move);
         const result=await executeTool(f.agent,'observeFrom',{x:0,y:64,z:0});
         assert.equal(result.status,'failed');assert.equal(f.captures(),0);
@@ -212,11 +223,8 @@ test('an unreachable viewpoint suggests separate movement and never retries dest
 });
 
 test('a separate walk can be followed by an observation at the reached position',async()=>{
-    await loadGameData(); // walkToCoordinates walks by goToGoal, which reads block names
     setSettings({building_tools:true,allow_vision:true});
     const f=observeFixture(bot=>{bot.entity.position=new Vec3(2.5,64,3.5);return Promise.resolve();});
-    Object.assign(f.bot,{registry:mcData(GAME_VERSION),version:GAME_VERSION,modes:{isOn:()=>false,pause(){},unpause(){}}});
-    f.bot.pathfinder.getPathFromTo=function*(){yield {result:{status:'success',path:[]}};};
     const moved=await executeTool(f.agent,'walkToCoordinates',{x:2,y:64,z:3});
     assert.equal(moved.status,'ok');assert.equal(f.captures(),0);
     const observed=await executeTool(f.agent,'observePosition',{});
