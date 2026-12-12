@@ -20,8 +20,8 @@
 // (agent.js), so their protector is there to answer.
 import settings from '../settings.js';
 import { registerCommand } from '../commands/index.js';
-import { scopeOf } from '../memory/scope.js';
-import { scopeDir } from '../memory/files.js';
+import { scopeOf } from '../scope/scope.js';
+import { scopeDir } from '../scope/files.js';
 import { requestWatcher } from '../storage/asker.js';
 import { farmingCommands } from './commands.js';
 import { fieldOwnerWords, loadFieldBook } from './field_book.js';

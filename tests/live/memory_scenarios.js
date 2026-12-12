@@ -66,6 +66,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installWorldMemory } = await import('../../src/agent/memory/install.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -127,7 +128,7 @@ try {
     const MEMORY_DIR = memoryDir;
     // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
     installFairPlay(agent, { memoryDir });
-    const handle = installWorldMemory(agent, { memoryDir });
+    const handle = installWorldMemory(agent, { memoryDir, links: memoryLinks });
     assert.ok(handle?.memory, 'world memory is on');
     const memory = () => handle.memory;
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
@@ -331,7 +332,7 @@ try {
             assert.equal(said[1], 'Got it, Steve: "Fortress" at 120, 70, -300 in the Nether.');
             assert.equal(memory().places.byName('Fortress'), null, 'not among this dimension\'s places');
             const { loadPlaces } = await import('../../src/agent/memory/places.js');
-            const { scopeDir } = await import('../../src/agent/memory/files.js');
+            const { scopeDir } = await import('../../src/agent/scope/files.js');
             const nether = handle.scope.replace(/[^/]+$/, 'the_nether');
             assert.equal(loadPlaces(scopeDir(MEMORY_DIR, nether), { scope: nether }).byName('Fortress')?.kind, 'told');
             assert.equal(getCommand('!forgetPlace').perform(agent, 'Tower'), 'Forgot "Tower", which Steve told you of.');

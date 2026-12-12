@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: CC0-1.0
-// File helpers shared by the memory layers: where one world's memory lives, and reading and writing it
-// so that a crash or a damaged file never costs more than that one file.
+// File helpers for what the bot keeps per world: where one world's files live (world memory's layers, the chest
+// book, the field book, smelting's jobs, explore's last walk), and reading and writing them so that a crash or a
+// damaged file never costs more than that one file. They stand by themselves: no module needs another to use them.
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * The folder for one scope (world and dimension). Each scope has its own memory, so two worlds
+ * The folder for one scope (world and dimension). Each scope has its own files, so two worlds
  * never mix. The scope is hashed into the name so that any string makes a safe folder.
  */
 export function scopeDir(baseDir, scope) {
@@ -16,7 +17,7 @@ export function scopeDir(baseDir, scope) {
 }
 
 /**
- * Carries one world's memory over from a folder kept under an older name for the same world, when the world
+ * Carries one world's files over from a folder kept under an older name for the same world, when the world
  * has no folder of its own yet. Scopes once included the server's address, so a world reached at a new
  * address (a LAN world gets a new port every session) started over; this gives it back what it had.
  *
@@ -83,7 +84,7 @@ export function setAside(file, reason, warn = console.warn) {
 
 /**
  * Reads a JSON file. A missing file is null. A damaged one, or one `check` rejects (it returns a reason),
- * is set aside and also reads as null: memory then starts empty instead of stopping the bot.
+ * is set aside and also reads as null: what it held then starts empty instead of stopping the bot.
  */
 export function readJsonFile(file, { check = null, warn = console.warn } = {}) {
     if (!existsSync(file)) return null;

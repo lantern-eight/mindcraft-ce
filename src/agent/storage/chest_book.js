@@ -23,7 +23,7 @@
 // This is a plain store with an injected clock. It holds names, positions and times, never the game's
 // numbers, and it never touches the game.
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from '../memory/files.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'chests.json';
@@ -45,7 +45,7 @@ export const defaultSorting = owner => (sameOwner(owner, ME) ? 'always' : 'asked
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js; one book per scope
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js; one book per scope
  * @param {() => number} [options.now]
  * @param {number} [options.history] - how many changes are remembered per chest
  */

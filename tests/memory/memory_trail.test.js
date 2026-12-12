@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createTrail, loadTrail } from '../../src/agent/memory/trail.js';
-import { scopeDir } from '../../src/agent/memory/files.js';
+import { scopeDir } from '../../src/agent/scope/files.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const DAY_MS = 24 * 60 * 60 * 1000;

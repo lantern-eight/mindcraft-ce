@@ -58,7 +58,7 @@ try {
     const { planSort } = await import('../../src/agent/storage/sort_plan.js');
     const { GROUPS, grouper } = await import('../../src/agent/storage/item_groups.js');
     const { loadChestBook } = await import('../../src/agent/storage/chest_book.js');
-    const { scopeDir } = await import('../../src/agent/memory/files.js');
+    const { scopeDir } = await import('../../src/agent/scope/files.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);

@@ -9,42 +9,58 @@
 // behind a wall, in every direction), and world.js keeps answering as the stock bot does.
 //
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
+//
+// Memory imports only what it is built on (perception, the edition seam, the per-world scope) and Mindcraft-CE's
+// files, none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block
+// is, who asked for what the bot is doing, how a trip may get past a blockage, the hook travel asks before it
+// plans a walk) it is handed as links when it is installed; NO_LINKS says what each is for, and what memory does
+// without it. library/memory_links.js fills them in for this fork.
 import { routeMemory } from './route_memory.js';
 import settings from '../settings.js';
-import { fairLegsOf } from '../legs/fair_legs.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { protectorOf } from '../neighbor/enforce.js';
-import { setTravelGuide } from '../library/travel_guide.js';
-import { placeCostAt } from '../library/place_costs.js';
 import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
-import { requestWatcher } from '../storage/asker.js';
 import { waypointListener } from './waypoints.js';
 import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
-import { adoptFormerScope } from './files.js';
+import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
 import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
 import { createRecorder } from './recorder.js';
-import { isFormerScope, scopeOf } from './scope.js';
+import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { openMemory } from './store.js';
 
-// What a spot in a place the bot's legs turned back from costs a remembered way: enough that no way is followed
-// into one.
-const SHUNNED_PRICE = 20;
-
 /**
- * What a spot costs a way the bot remembers: what its routes pay to enter the place (a danger zone), and more
- * in a place its legs turned back from and go round for now. The trail the bot laid going into such a place is
- * the way it just gave up.
- * @param {object} bot
- * @param {{x: number, y: number, z: number}} point
+ * What memory can be handed of the modules round it, each with what memory does when it isn't. A link left out
+ * of `links` takes its place from here.
  */
-export function wayPriceAt(bot, point) {
-    return placeCostAt(bot, point.x, point.y, point.z)
-        + (fairLegsOf(bot)?.shunnedAt?.(point.x, point.y, point.z) ? SHUNNED_PRICE : 0);
-}
+export const NO_LINKS = Object.freeze({
+    /** (bot, point) => number: what a spot costs a remembered way. A way that leads deeper into a dearer
+     *  place is left to ordinary travel, which goes round it. Without it every spot costs nothing. */
+    priceAt: () => 0,
+    /** (bot, point) => boolean: whether the bot's legs turned back from this spot. A way that ends in such a
+     *  place is left to ordinary travel. Without it, none. */
+    givenUpAt: () => false,
+    /** (bot, cell) => string|null: why a remembered block may not be dug, being someone's, or null. A way
+     *  blocked by someone's block makes the rest of the trip dig nothing. Without it, no block is anyone's. */
+    ownerOf: () => null,
+    /** (bot, field) => string|null: whose a remembered field is, for !recall. Without it, !recall names no
+     *  owners. */
+    fieldOwnerOf: () => null,
+    /** (agent) => {behind: () => {asked, by}}: who is behind what the bot is doing now, so that only a player
+     *  can tell the bot of a place. Without it, who told is not recorded. */
+    watchRequests: () => ({ behind: () => ({}) }),
+    /** (bot, movements) => void: shapes the pathfinder's movements for a hop that gets past a blockage on the
+     *  trail, as the trip in flight may go (on foot only, say). Without it, the careful settings alone. */
+    shapeMovements: () => {},
+    /** (guide) => void: hands travel the guide it asks before it plans a walk, (bot, goal, log) => found.
+     *  Without it, travel never follows the trail, and only !goToPlace and the commands use memory. */
+    useTravelGuide: () => {},
+});
+
+/** The links given, with NO_LINKS standing in for any left out. */
+const withDefaults = links => ({ ...NO_LINKS, ...Object.fromEntries(Object.entries(links ?? {}).filter(([, way]) => way)) });
 
 // One navigator per bot, for the world it is in now. Travel has a single hook for every bot in the
 // process, so the guide installed there looks the bot's own navigator up here.
@@ -52,7 +68,8 @@ const navigators = new WeakMap();
 
 /**
  * The guide travel calls before it plans a walk: follows the trail when this bot knows a way, and says
- * what it found (see travel_guide.js): `noDigging` when the way was blocked by someone's build.
+ * what it found: `followed` when it walked part of the way, `noDigging` when the way was blocked by someone's
+ * build.
  * Anything that goes wrong is logged and left to ordinary travel, except an interrupt, which has to
  * reach the caller so the walk really stops.
  */
@@ -75,12 +92,14 @@ async function guide(bot, goal, log) {
  * @param {object} options
  * @param {object} options.bot - the mineflayer bot, spawned
  * @param {object} options.rules - the rules of sight perception works under (perception/rules.js)
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {object} [options.perceptionOptions] - passed on to createPerception
+ * @param {object} [options.links] - what memory is handed of the modules round it (NO_LINKS)
  * @returns {{memory: object, recorder: object, perception: object, navigator: object|null}}
  */
-export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {} }) {
+export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {}, links = NO_LINKS }) {
+    links = withDefaults(links);
     // The recorder and perception need each other: perception answers from what the recorder wrote,
     // and the recorder looks with perception's eyes. The recorder is made first and given its eyes after.
     let recorder = null;
@@ -88,22 +107,22 @@ export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOption
     recorder = createRecorder({ bot, memory });
     const perception = createPerception({ bot, rules, memory: recorder.view, ...perceptionOptions });
     recorder.attach(perception);
-    // Travel follows the trail from here on. A bot without the pathfinder (a test stub) simply has none.
+    // Travel follows the trail from here on, when memory is handed its hook. A bot without the pathfinder (a
+    // test stub) simply has none.
     // A remembered block stands in the way when it is solid and is not a door or gate, which opens.
     const blocksWay = name => bot.registry.blocksByName[name]?.boundingBox === 'block' && moveKindOf(name) !== 'door';
-    // A way that leads deeper into a place the bot's routes pay to enter (a danger zone), or into one its legs
-    // turned back from, is left to ordinary travel, which goes round it. So is one that ends in a place the
-    // legs turned back from, wherever it starts.
-    const priceAt = point => wayPriceAt(bot, point);
-    const givenUpAt = point => !!fairLegsOf(bot)?.shunnedAt?.(point.x, point.y, point.z);
-    // Whether a remembered block is someone's is good-neighbor rules' question, asked of the bot's protector
-    // when the rule is on. With it off, no blocker is anyone's and blocked ways are handled as before.
+    // A way that leads deeper into a place that costs more to walk, or into one the bot's legs turned back from,
+    // is left to ordinary travel, which goes round it. So is one that ends in a place the legs turned back
+    // from, wherever it starts. A way blocked by someone's block is handled as their build.
+    const priceAt = point => links.priceAt(bot, point);
+    const givenUpAt = point => links.givenUpAt(bot, point);
     const isDoor = name => moveKindOf(name) === 'door';
-    const ownerOf = cell => protectorOf(bot)?.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null;
-    const navigator = bot.pathfinder ? createNavigator({ memory, legs: pathfinderLegs(bot), blocksWay, isDoor, ownerOf, priceAt, givenUpAt }) : null;
+    const ownerOf = cell => links.ownerOf(bot, cell);
+    const legs = pathfinderLegs(bot, { shapeMovements: movements => links.shapeMovements(bot, movements) });
+    const navigator = bot.pathfinder ? createNavigator({ memory, legs, blocksWay, isDoor, ownerOf, priceAt, givenUpAt }) : null;
     if (navigator) {
         navigators.set(bot, navigator);
-        setTravelGuide(guide);
+        links.useTravelGuide(guide);
     } else navigators.delete(bot);
     return { memory, recorder, perception, navigator };
 }
@@ -126,10 +145,12 @@ export const RECORDING_RULES = sightRules({ fov_degrees: 360 });
  * @param {string} [options.memoryDir] - where each world's memory is kept
  * @param {boolean} [options.wrapActions] - add change notes to action results here. Fair play adds them itself,
  *   with its own sentence for an empty-handed search, so that the two come in one order
+ * @param {object} [options.links] - what memory is handed of the modules round it; see NO_LINKS for each, and
+ *   for what memory does without it
  * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
  */
 export function installWorldMemory(agent, { config = settings, rules = null, memoryDir = null, perceptionOptions = {},
-    wrapActions = true, saveEveryMs = 60_000 } = {}) {
+    wrapActions = true, saveEveryMs = 60_000, links = NO_LINKS } = {}) {
     if (agent.worldMemory) return agent.worldMemory;
     // The shipped settings turn world memory on. A config that leaves the key out gets none.
     if (config.world_memory !== true) return null;
@@ -137,9 +158,10 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     const sight = rules ?? RECORDING_RULES;
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
     const perceptionListeners = new Set();
+    links = withDefaults(links);
     const handle = {
         memory: null, recorder: null, perception: null, navigator: null, scope: null, rules: sight,
-        waypoints: null, asker: () => ({}),
+        waypoints: null, asker: () => ({}), links,
         /** The action result with any change the bot noticed along the way added, once each. */
         withNotes: result => withNotes(result, handle.memory),
         /**
@@ -170,7 +192,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         handle.scope = scope;
         // Memory kept under this world's old name (scopes once included the address) is brought along.
         adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
-        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions }));
+        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links }));
         handle.recorder.start();
         handle.perception.start();
         for (const listener of perceptionListeners) listener(handle.perception);
@@ -200,7 +222,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     registerCommand(namePlaceCommand);
     // Places a player told the bot of. Who is behind each request is kept, so only a player can tell (the model
     // acting on its own idea can't make one up) and the place records who said so.
-    const watcher = requestWatcher(agent);
+    const watcher = links.watchRequests(agent);
     handle.asker = () => watcher.behind();
     registerCommand(rememberToldPlaceCommand);
     registerCommand(forgetPlaceCommand);

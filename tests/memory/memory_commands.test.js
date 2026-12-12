@@ -15,7 +15,7 @@ import { setWorldQueries, worldQueries } from '../../src/agent/library/world_que
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { openMemory } from '../../src/agent/memory/store.js';
-import { scopeDir } from '../../src/agent/memory/files.js';
+import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
 import { namePlace, placesText, recallCommand, recallText, withNotes } from '../../src/agent/memory/commands.js';
 

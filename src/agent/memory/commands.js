@@ -15,8 +15,7 @@
 import { isCrop, isHerdAnimal, kindOf } from './kinds.js';
 import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
-import { scopeDir } from './files.js';
-import { fieldOwnersOf } from '../library/field_owners.js';
+import { scopeDir } from '../scope/files.js';
 import { topographyList } from '../commands/topography.js';
 import settings from '../settings.js';
 
@@ -202,7 +201,7 @@ const DIMENSION_LABELS = { overworld: 'the Overworld', the_nether: 'the Nether',
  * @param {object} options
  * @param {object|null} options.memory - the open memory; null when world memory is off
  * @param {object} options.here - the bot's position
- * @param {string} options.scope - the open memory's scope, ending in its dimension (memory/scope.js `scopeOf`)
+ * @param {string} options.scope - the open memory's scope, ending in its dimension (scope/scope.js `scopeOf`)
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {string} options.player - who shared it
  * @param {{name: string, spot: object, dimension: string|null, format: string}} options.waypoint
@@ -295,6 +294,8 @@ export function withNotes(result, memory) {
 }
 
 const memoryOf = agent => agent.worldMemory?.memory ?? null;
+// Whose a remembered field is, when memory was handed a way to ask (its `fieldOwnerOf` link).
+const fieldOwnerOf = (agent, field) => agent.worldMemory?.links?.fieldOwnerOf(agent.bot, field) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 
 // The map's !mapRecall (Cartography) tells what the ground was like at a spot given by x and z. A question put
@@ -314,7 +315,7 @@ export const recallCommand = {
         const spot = mapRecall && mapOn(agent) ? String(what ?? '').match(SPOT) : null;
         if (spot) return mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
         return memoryOf(agent)
-            ? recallText(memoryOf(agent), agent.bot.entity.position, what, { ownerOf: fieldOwnersOf(agent.bot) }) : OFF;
+            ? recallText(memoryOf(agent), agent.bot.entity.position, what, { ownerOf: field => fieldOwnerOf(agent, field) }) : OFF;
     },
 };
 

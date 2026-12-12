@@ -13,7 +13,7 @@
 // A plain store with an injected clock, kept per world scope (one file per world and dimension, like the
 // chest book), so it needs no world memory. It holds names, positions and times only.
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from '../memory/files.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'smelting_jobs.json';
@@ -47,7 +47,7 @@ export function holdsOnly(job, { input, output }) {
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js
  * @param {() => number} [options.now]
  */
 export function createJobs({ scope, now = Date.now } = {}) {

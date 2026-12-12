@@ -30,11 +30,12 @@ import { installFarming } from './farming/install.js';
 import { installStuckRecovery } from './recovery/install.js';
 import { installToolCare } from './toolcare/install.js';
 import { installTrips } from './trips/install.js';
-import { installWorldMemory } from './memory/install.js';
+import { installWorldMemory } from './memory/index.js';
+import { memoryLinks } from './library/memory_links.js';
 import { installRouting } from './corridor/install.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
-import { mapSourceFor } from './memory/map_feed.js';
+import { mapSourceFor } from './memory/index.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -119,8 +120,8 @@ export class Agent {
         // commands, and on spawn makes every world search answer only from what the bot has seen.
         installFairPlay(this);
         // World memory (settings.world_memory): the bot remembers what it has seen. Fair play opens it itself
-        // when it is on; this opens it when fair play is off.
-        installWorldMemory(this);
+        // when it is on; this opens it when fair play is off. The links hand it what it uses of this fork's other modules.
+        installWorldMemory(this, { links: memoryLinks });
         // This fork's routing (settings.corridors) with fair play off. Fair play installs its own when it is on.
         installRouting(this);
         // Chest sorting (off unless settings.chest_sorting is true): adds the chest commands.
