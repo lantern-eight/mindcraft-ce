@@ -634,3 +634,25 @@ test('a block the bot placed is its own only while it stands: someone else\'s bl
     lookAround();
     assert.equal(memory.cells.tagOf(-3, 1, 0), 'built', 'and so is one set where its block was');
 });
+
+test('a kept block is the bot\'s own work while it stands, and someone else\'s block in its place is built', () => {
+    const { world, bot, memory, lookAround, notes } = setup();
+    lookAround();
+    // The bot builds two planks to stay (for Steve) and comes back to them: its own work is no news.
+    for (const x of [-3, -2]) {
+        world.set('oak_planks', x, 1, 0);
+        bot.emit('blockPlaced', null, { position: new Vec3(x, 1, 0) });
+        memory.cells.tag(x, 1, 0, 'kept', 'Steve');
+    }
+    lookAround();
+    assert.equal(memory.cells.tagOf(-3, 1, 0), 'kept');
+    assert.equal(memory.cells.ownerOf(-3, 1, 0), 'Steve');
+    assert.deepEqual(notes(), [], 'nothing new: it built them');
+    // Someone swaps one for glass, and takes the other away.
+    world.set('glass', -3, 1, 0);
+    world.set('air', -2, 1, 0);
+    lookAround();
+    assert.equal(memory.cells.tagOf(-3, 1, 0), 'built', 'glass in place of its plank is someone else\'s');
+    assert.equal(memory.cells.ownerOf(-3, 1, 0), null);
+    assert.equal(memory.cells.tagOf(-2, 1, 0), null, 'the plank is gone, and so is what the bot knew of it');
+});

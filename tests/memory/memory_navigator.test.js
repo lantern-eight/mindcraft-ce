@@ -422,6 +422,21 @@ test('a way someone walled up since the bot walked it is found from memory befor
     assert.equal(result.noDigging, true, 'and the rest of the trip digs nothing either');
 });
 
+test('a wall the bot itself built to stay, across a way it walked before, is gone round like anyone\'s', async () => {
+    const memory = laid([at(0, 0), at(40, 0), at(40, 12), at(0, 12), at(0, 0)]);
+    rememberWall(memory, 'oak_planks', { tag: 'kept' });
+    const wall = crossesX(22, -3, 3);
+    const body = legs(stand(memory, at(0, 0)), { open: (a, b) => !wall(a, b), through: () => true });
+    const ownerOf = cell => (cell.name === 'oak_planks' ? { why: 'kept', text: 'I built it to keep' } : null);
+    const result = await createNavigator({ memory, legs: body, blocksWay: blocksSolid, ownerOf }).follow({ x: 40, y: 64, z: 0, range: 1 });
+
+    assert.equal(result.reached, 'end');
+    assert.ok(body.plans.every(plan => !(plan.to.x > 22 && plan.to.x < 30 && Math.abs(plan.to.z) < 3)), 'never even planned a hop past it');
+    assert.ok(body.walked.every(hop => !wall(hop.from, hop.to)), 'never went through it');
+    assert.equal(body.walked.filter(hop => hop.dug).length, 0, 'dug nothing');
+    assert.equal(result.noDigging, true, 'and the rest of the trip digs nothing either');
+});
+
 test('blocked by someone\'s build with no other way known, it doesn\'t push through, and says why', async () => {
     const memory = laid([at(0, 0), at(60, 0)]);
     const wall = crossesX(22, -3, 3);

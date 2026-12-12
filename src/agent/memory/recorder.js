@@ -23,7 +23,7 @@ import { boxInView, buildStopsSightTable } from '../perception/sight.js';
 import { scanSection, sectionsInRange } from '../perception/block_scan.js';
 import { editionOf } from '../edition/index.js';
 import { propsOfState } from './block_state.js';
-import { AIR, OTHER_NAME } from './cells.js';
+import { AIR, OTHER_NAME, OWN_BLOCK_TAGS } from './cells.js';
 import { isCrop, isHerdAnimal, isRipe, isShelf, kindOf, moveKindOf, partnerOffset, startsPlace, wasBuilt } from './kinds.js';
 import { checkTold } from './told.js';
 
@@ -211,7 +211,7 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
 
     const isMine = (x, y, z, after) => {
         const tag = cells.tagOf(x, y, z);
-        return tag === 'dug' ? after === AIR : tag === 'placed' ? after !== AIR : false;
+        return tag === 'dug' ? after === AIR : OWN_BLOCK_TAGS.has(tag) ? after !== AIR : false;
     };
 
     function noteDifference(x, y, z, before, after, t, place) {
@@ -223,10 +223,10 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
             if (things.get(x, y, z)?.provenance === 'gone') was = AIR;
             things.seeCell({ x, y, z }, after);
         }
-        // A block the bot placed stays its own while it stands. Once it is gone, or someone has put another
-        // block in its place, the cell is no longer the bot's doing: without this, a player's plank set
-        // where the bot once had scaffolding would be free for the bot to break.
-        if (cells.tagOf(x, y, z) === 'placed' && !placing(x, y, z) && was !== after && (after === AIR || wasBuilt(before, after))) {
+        // A block the bot placed, to take down again or to stay, is its own while it stands. Once it is gone,
+        // or someone has put another block in its place, the cell is no longer the bot's doing: a player's
+        // plank set where the bot once had scaffolding is theirs, not free for the bot to break.
+        if (OWN_BLOCK_TAGS.has(cells.tagOf(x, y, z)) && !placing(x, y, z) && was !== after && (after === AIR || wasBuilt(before, after))) {
             cells.untag(x, y, z);
         }
         const mine = isMine(x, y, z, after);

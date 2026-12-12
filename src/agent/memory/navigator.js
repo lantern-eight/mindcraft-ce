@@ -164,11 +164,11 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         const name = memory.cells.read(x, y, z);
         return name != null && blocksWay(name);
     }
-    // A remembered block in the way that the bot saw someone put up: it appeared where the bot had seen
-    // something else (world memory's 'built' tag). Across a link the bot walked, that is a way walled up
-    // since. Any other remembered block is no such sign: a straight line between two spots on the trail can
-    // clip a corner the bot really walked round.
-    const builtAt = (x, y, z) => solidAt(x, y, z) && memory.cells.tagOf?.(x, y, z) === 'built';
+    // A remembered block in the way that someone put up since: the bot saw it appear where it had seen
+    // something else (world memory's 'built' tag), or built it itself to stay ('kept'). Across a link the bot
+    // walked, that is a way walled up since. Any other remembered block is no such sign: a straight line
+    // between two spots on the trail can clip a corner the bot really walked round.
+    const builtAt = (x, y, z) => solidAt(x, y, z) && Boolean(memory.cells.belongsToSomeone?.(x, y, z));
 
     // A door or gate on the straight line between two spots, as {x, y, z, name}, or null: when a hop fails
     // there and no wall is remembered, it is most likely shut.

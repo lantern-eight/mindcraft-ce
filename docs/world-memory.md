@@ -225,16 +225,19 @@ A double chest, a bed or a door counts once, though it fills two cells.
 
 ### Who Changed a Cell
 
-Apart from notes, memory keeps one tag per cell for who last changed it: `placed` and `dug` for the bot's
-own work, and `built` for a block someone else put there. A cell is tagged `built` when a block stands where
+Apart from notes, memory keeps one tag per cell for who last changed it: `placed`, `kept` and `dug` for the
+bot's own work, and `built` for a block someone else put there. `placed` is a block the bot put there to take
+down again (a pillar, a bridge); `kept` is one it put there to stay (a wall, a chest), and keeps the name of the
+player it was built for, when one asked. A cell is tagged `built` when a block stands where
 the bot had seen empty space, or in place of a block it remembers, and nothing but a person could have put
 it there. That holds whether or not the bot watched it go up, and whatever it is made of: dirt stacked
 across a tunnel is built. Blocks that grow, fall, flow, freeze or weather into place are not (crops, trees,
 gravel, water, ice, lava meeting water, copper turning green), and neither is the bot's own work. The rest of
 a new wall, first seen in the same look and touching a built block of its kind, is tagged with it. A block
 the bot placed is its own only while it stands: once the bot sees it gone, or someone else's block in its
-place, the `placed` tag goes, and a block set there later is built.
-[Good-neighbor rules](good-neighbor.md) leave built blocks alone.
+place, the `placed` or `kept` tag goes, and a block set there later is built.
+[Good-neighbor rules](good-neighbor.md) leave built and kept blocks alone, and a way the bot remembers walking
+that one of them now stands across is a way walled up.
 
 ## Is It Fair?
 

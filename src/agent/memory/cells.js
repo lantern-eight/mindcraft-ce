@@ -37,6 +37,9 @@ const LOOKED_SLACK_MS = 60_000;
 const EMPTY_NAMES = new Set(['air', 'cave_air', 'void_air']);
 export const AIR = 'air';
 export const OTHER_NAME = 'other';
+const TAGS = new Set(['placed', 'kept', 'dug', 'built']);
+/** The tags of a block the bot itself put in a cell (see `tag`). */
+export const OWN_BLOCK_TAGS = new Set(['placed', 'kept']);
 
 const cubeKey = (cx, cy, cz) => `${cx},${cy},${cz}`;
 const cellIndex = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
@@ -74,7 +77,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
     function newCube(cx, cy, cz) {
         // `cells` stays null until a block is written. A cube of open air that the bot has looked
         // through is worth remembering ("I looked here and it was empty") but not worth 4 KB.
-        return { cx, cy, cz, cells: null, names: [], nameIndex: new Map(), looked: 0, from: [], own: null, openTo: null, openFrom: null, summary: null };
+        return { cx, cy, cz, cells: null, names: [], nameIndex: new Map(), looked: 0, from: [], own: null, owners: null, openTo: null, openFrom: null, summary: null };
     }
 
     function getRegion(key, create) {
@@ -200,6 +203,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
                 at: [cube.cx, cube.cy, cube.cz], names: cube.names, looked: cube.looked, from: cube.from,
                 ...(cube.cells ? {} : { hollow: true }),
                 ...(cube.own?.size ? { own: [...cube.own] } : {}),
+                ...(cube.owners?.size ? { owners: [...cube.owners] } : {}),
                 ...(cube.openTo?.size ? { openTo: [...cube.openTo] } : {}),
                 ...(cube.openFrom?.size ? { openFrom: [...cube.openFrom] } : {}),
             })),
@@ -225,6 +229,7 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
             cube.looked = saved.looked ?? 0;
             cube.from = saved.from ?? [];
             if (saved.own) cube.own = new Map(saved.own);
+            if (saved.owners) cube.owners = new Map(saved.owners);
             if (saved.openTo) cube.openTo = new Map(saved.openTo);
             if (saved.openFrom) cube.openFrom = new Map(saved.openFrom);
             if (!saved.hollow) {
@@ -540,23 +545,39 @@ export function createCells({ storage = memoryStorage(), now = Date.now, maxLoad
         wasLookedFrom(cx, cy, cz, crumbId) { return getCube(cx, cy, cz, false)?.from.includes(crumbId) ?? false; },
 
         /**
-         * Marks who changed a cell. 'placed' or 'dug': the bot itself. Its own work is no surprise when it
-         * sees the place again, and "what did I place" is what it may take down again later. 'built':
-         * someone else put the block there (kinds.js `wasBuilt`), which good-neighbor rules protect. A cell
-         * keeps the latest of these.
+         * Marks who changed a cell, and whether it is to stay:
+         *   'placed'  the bot put a block here to take down again (a pillar, a bridge). Its own, free to break
+         *   'kept'    the bot put a block here to stay (a wall, a chest). Its own work, but someone's: the
+         *             player who asked for it (`owner`), or the bot's own when nobody did
+         *   'dug'     the bot dug the block out
+         *   'built'   someone else put the block here (kinds.js `wasBuilt`)
+         * The bot's own work is no surprise when it sees the place again. Good-neighbor rules leave kept and
+         * built blocks alone. A cell keeps the latest of these, and only a kept cell keeps an owner.
+         * @param {string} [owner] - for 'kept': the player it was built for
          */
-        tag(x, y, z, what) {
-            if (what !== 'placed' && what !== 'dug' && what !== 'built') throw new Error(`Unknown tag: ${what}`);
+        tag(x, y, z, what, owner = null) {
+            if (!TAGS.has(what)) throw new Error(`Unknown tag: ${what}`);
             const cube = getCube(x >> 4, y >> 4, z >> 4, true);
+            const index = cellIndex(x, y, z);
             cube.own ??= new Map();
-            cube.own.set(cellIndex(x, y, z), what);
+            cube.own.set(index, what);
+            if (what === 'kept' && typeof owner === 'string' && owner) (cube.owners ??= new Map()).set(index, owner);
+            else cube.owners?.delete(index);
             cube.region.dirty = true;
         },
         tagOf(x, y, z) { return getCube(x >> 4, y >> 4, z >> 4, false)?.own?.get(cellIndex(x, y, z)) ?? null; },
+        /** The player a kept cell was built for, or null (the bot's own, or not kept). */
+        ownerOf(x, y, z) { return getCube(x >> 4, y >> 4, z >> 4, false)?.owners?.get(cellIndex(x, y, z)) ?? null; },
+        /** Is the block here someone's: kept by the bot, or built by someone else? */
+        belongsToSomeone(x, y, z) {
+            const tag = getCube(x >> 4, y >> 4, z >> 4, false)?.own?.get(cellIndex(x, y, z));
+            return tag === 'kept' || tag === 'built';
+        },
         /** Forgets who changed a cell: what the bot placed there is gone, or someone else's block is there now. */
         untag(x, y, z) {
             const cube = getCube(x >> 4, y >> 4, z >> 4, false);
             if (!cube?.own?.delete(cellIndex(x, y, z))) return;
+            cube.owners?.delete(cellIndex(x, y, z));
             cube.region.dirty = true;
         },
 
