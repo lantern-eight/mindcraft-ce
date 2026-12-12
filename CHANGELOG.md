@@ -9,6 +9,24 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- An Ollama thinking model whose answer is still empty after one retry gets the plain "I thought too hard" reply,
+  as the other model clients give, instead of having its reasoning taken as the answer: the reasoning can name
+  commands the model only weighed, and the bot would run them. Reasoning a model starts with an unfinished or
+  prefilled `<think>` block is stripped too. As Mindcraft-CE merged the fix.
+
+### Fixed
+
+- A bot kicked or disconnected while a summary of its oldest turns is being written keeps those turns: the
+  saved history has them, where they were lost. A history cleared meanwhile doesn't get the summary written
+  back into it.
+- The MindServer's watchdog also restarts an agent that hangs before it ever connects. An agent asked to stop
+  that doesn't exit within five seconds is killed, restarts asked for close together start it once, and a stop
+  asked for after a restart wins.
+- A sleep stopped before the server says the bot is in bed gets the bot up when the answer comes, unless a newer
+  sleep has lain down since, and only once.
+
 ## [1.47.1-bedrock.1.49.1] - 2026-12-12
 
 World memory stands by itself, so it can be offered upstream and plugged into other code: it is handed what it
