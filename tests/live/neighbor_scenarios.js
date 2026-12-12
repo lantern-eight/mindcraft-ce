@@ -5,8 +5,9 @@
 // needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The scenes put a player's build in the bot's way (a plank wall, a dirt wall it watched go up, a log cabin
-// beside a tree, planks put across a corridor it walked) and check that the bot gets on with its job without
-// breaking any of it. The test peeks at the real blocks to check; the bot never may.
+// beside a tree, planks put across a corridor it walked, a log wall the bot built itself for a player) and check
+// that the bot gets on with its job without breaking any of it. The test peeks at the real blocks to check; the
+// bot never may.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -193,6 +194,54 @@ try {
         const felled = treeLogs - count('oak_log', [5, 70, -2], [9, 80, 2]);
         assert.ok(felled >= 1, `some of the tree was felled: ${result.text}`);
         return { felled, text: result.text.trim().slice(-300) };
+    });
+
+    await step('a log wall the bot built for a player stands when it collects logs; the pillar it climbed comes down', async () => {
+        await reset({ facing: -90 }); // east
+        await cmd('fill 5 69 -2 9 69 2 grass_block');
+        await stage.growOak(7, 70, 0);
+        await cmd(`give ${NAME} oak_log 9`);
+        await cmd(`give ${NAME} dirt 16`);
+        await delay(1500);
+        const treeLogs = count('oak_log', [5, 70, -2], [9, 80, 2]);
+        assert.ok(treeLogs >= 4, `the tree grew (${treeLogs} logs)`);
+        // Steve asks for a wall: three logs wide and two high, to the west, nearer than the tree. A task started
+        // by a player keeps who it is for, as the agent's own does.
+        agent.taskAgent = { is_running: true, source: 'Steve' };
+        const wall = [];
+        for (const y of [70, 71]) for (const z of [-1, 0, 1]) wall.push([-3, y, z]);
+        let built;
+        try {
+            built = await act('test:build', async () => {
+                for (const [x, y, z] of wall) await skills.placeBlock(bot, 'oak_log', x, y, z);
+            }, 3);
+        } finally { delete agent.taskAgent; }
+        assert.deepEqual(missing('oak_log', [-3, 70, -1], [-3, 71, 1]), [], `the wall was built: ${built.text}`);
+        await waitFor(() => wall.every(([x, y, z]) => handle.memory?.cells?.tagOf(x, y, z) === 'kept'), 5000,
+            () => `memory has the wall tagged ${wall.map(([x, y, z]) => handle.memory?.cells?.tagOf(x, y, z)).join(',')}`);
+        assert.equal(handle.memory.cells.ownerOf(-3, 71, 0), 'Steve', 'kept for the player who asked');
+
+        // Up a pillar of its own to look round, and back down: the pathfinder builds it, so it may take it down.
+        await cmd(`tp ${NAME} 0.5 70 4.5 -90 0`);
+        await delay(1500);
+        const up = await act('test:up', () => skills.goToPosition(bot, 0, 73, 4, 0), 1);
+        assert.ok(bot.entity.position.y >= 72.9, `up the pillar: ${up.text}`);
+        const pillar = [70, 71, 72].map(y => rawName(0, y, 4));
+        assert.ok(pillar.every(name => name && name !== 'air'), `it stands on a pillar it built: ${pillar}`);
+        const pillarTags = [70, 71, 72].map(y => handle.memory?.cells?.tagOf(0, y, 4));
+        const down = await act('test:down', () => skills.goToPosition(bot, 0, 70, 4, 0), 1);
+        assert.ok(bot.entity.position.y < 70.5, `back down, tagged ${pillarTags}: ${down.text}`);
+
+        // Asked for logs, it fells the tree and leaves the wall.
+        const result = await act('test:collect', () => skills.collectBlock(bot, 'oak_log', 3), 5);
+        assert.deepEqual(missing('oak_log', [-3, 70, -1], [-3, 71, 1]), [], `the wall is whole: ${result.text}`);
+        const felled = treeLogs - count('oak_log', [5, 70, -2], [9, 80, 2]);
+        assert.ok(felled >= 1, `some of the tree was felled: ${result.text}`);
+        // Told to break the wall, it refuses, and says whose it is.
+        const told = await act('test:break', () => skills.breakBlockAt(bot, -3, 70, 0));
+        assert.equal(rawName(-3, 70, 0), 'oak_log', `the wall stands: ${told.text}`);
+        assert.match(told.text, /Breaking oak_log at -3, 70, 0 refused: I built it for Steve\. It is Steve's/);
+        return { felled, pillarTags, refused: told.text.trim() };
     });
 
     await step('a way walked before, walled up with planks as the bot watches, is neither dug through nor round', async () => {
