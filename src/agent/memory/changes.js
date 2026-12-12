@@ -22,9 +22,12 @@
 // difference in a group, the group becomes a note if it holds a thing or at least eight blocks; a
 // smaller group is dropped as noise. A note is handed out once and kept in a short log. It states what
 // was seen and carries no instruction.
+import path from 'node:path';
 import { changesByItself as defaultChangesByItself, kindOf as defaultKindOf } from './kinds.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const AIR = 'air';
+const FILE_NAME = 'changes.json';
 
 /**
  * @param {object} [options]
@@ -95,7 +98,7 @@ export function createChanges({ now = Date.now, placeName = () => null, kindOf =
         };
     }
 
-    return {
+    const api = {
         get dirty() { return dirty; },
         /** How many groups of differences are still gathering. */
         get pending() { return open.length; },
@@ -180,7 +183,14 @@ export function createChanges({ now = Date.now, placeName = () => null, kindOf =
         },
 
         toJSON() { return { nextId, notes: log }; },
-        markSaved() { dirty = false; },
+
+        /** Writes the log into its scope folder. */
+        save(dir) {
+            const file = path.join(dir, FILE_NAME);
+            writeFileAtomic(file, JSON.stringify(api.toJSON()));
+            dirty = false;
+            return file;
+        },
 
         /** Internal: restores the log from saved data. */
         _restore(data) {
@@ -188,4 +198,16 @@ export function createChanges({ now = Date.now, placeName = () => null, kindOf =
             nextId = Math.max(nextId, data?.nextId ?? 1);
         },
     };
+    return api;
+}
+
+/**
+ * Loads the notes kept in a scope folder, or starts with none. A damaged file is set aside.
+ * @param {string} dir - the scope folder
+ * @param {object} [options] - as for createChanges, plus `warn` for a file set aside
+ */
+export function loadChanges(dir, { warn = undefined, ...options } = {}) {
+    const changes = createChanges(options);
+    changes._restore(readJsonFile(path.join(dir, FILE_NAME), warn ? { warn } : {}));
+    return changes;
 }

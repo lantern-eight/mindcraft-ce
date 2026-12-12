@@ -3,7 +3,10 @@
 // are gathered into one short note. The recorder's own tests cover the same cases end to end in a world.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createChanges } from '../../src/agent/memory/changes.js';
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createChanges, loadChanges } from '../../src/agent/memory/changes.js';
 
 
 function clock(start = 1_000_000) {
@@ -153,4 +156,34 @@ test('a note is handed out once, and kept in a short log', () => {
     restored._restore(JSON.parse(JSON.stringify(changes.toJSON())));
     assert.equal(restored.recent().length, 3);
     assert.equal(restored.fresh().length, 0, 'what was shown stays shown');
+});
+
+test('notes are saved into the scope folder and read back by loadChanges, numbering carrying on', () => {
+    const now = clock();
+    const dir = mkdtempSync(path.join(tmpdir(), 'changes-'));
+    const changes = loadChanges(dir, { now });
+    wall(changes, now, row(12), { before: 'oak_planks', after: 'glass' });
+    assert.equal(changes.dirty, true);
+    changes.save(dir);
+    assert.equal(changes.dirty, false);
+
+    const loaded = loadChanges(dir, { now });
+    assert.deepEqual(loaded.recent(), changes.recent());
+    wall(loaded, now, row(12, 70), { before: 'stone', after: 'air' });
+    const ids = loaded.recent().map(note => note.id);
+    assert.equal(new Set(ids).size, ids.length);
+});
+
+test('with no saved notes, or a damaged file, loadChanges starts with none and sets the damaged file aside', () => {
+    const now = clock();
+    assert.equal(loadChanges(mkdtempSync(path.join(tmpdir(), 'changes-')), { now }).recent().length, 0);
+
+    const dir = mkdtempSync(path.join(tmpdir(), 'changes-'));
+    writeFileSync(path.join(dir, 'changes.json'), '{ not json');
+    const warnings = [];
+    const changes = loadChanges(dir, { now, warn: message => warnings.push(message) });
+    assert.equal(changes.recent().length, 0);
+    assert.equal(warnings.length, 1);
+    assert.equal(existsSync(path.join(dir, 'changes.json')), false);
+    assert.equal(readdirSync(dir).some(name => name.startsWith('changes.json.damaged-')), true);
 });

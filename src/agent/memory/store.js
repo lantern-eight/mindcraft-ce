@@ -12,13 +12,11 @@
 // writes to the store and the commands read from it.
 import path from 'node:path';
 import { createCells, fileStorage } from './cells.js';
-import { createChanges } from './changes.js';
-import { readJsonFile, scopeDir, writeFileAtomic } from '../scope/files.js';
+import { loadChanges } from './changes.js';
+import { scopeDir } from '../scope/files.js';
 import { loadPlaces } from './places.js';
 import { loadThings } from './things.js';
 import { loadTrail } from './trail.js';
-
-const CHANGES_FILE = 'changes.json';
 
 /**
  * Opens (or starts) the memory for one scope.
@@ -31,8 +29,7 @@ const CHANGES_FILE = 'changes.json';
 export function openMemory({ baseDir, scope, now = Date.now, canWalkStraight = undefined } = {}) {
     const dir = scopeDir(baseDir, scope);
     const places = loadPlaces(dir, { scope, now });
-    const changes = createChanges({ now, placeName: id => places.get(id)?.name ?? null });
-    changes._restore(readJsonFile(path.join(dir, CHANGES_FILE)));
+    const changes = loadChanges(dir, { now, placeName: id => places.get(id)?.name ?? null });
     const memory = {
         scope, dir, places, changes,
         cells: createCells({ storage: fileStorage(path.join(dir, 'cells')), now }),
@@ -48,10 +45,7 @@ export function openMemory({ baseDir, scope, now = Date.now, canWalkStraight = u
             if (memory.trail.dirty) memory.trail.save(dir);
             if (memory.things.dirty) memory.things.save(dir);
             if (places.dirty) places.save(dir);
-            if (changes.dirty) {
-                writeFileAtomic(path.join(dir, CHANGES_FILE), JSON.stringify(changes.toJSON()));
-                changes.markSaved();
-            }
+            if (changes.dirty) changes.save(dir);
             return memory.cells.save({ budgetMs });
         },
     };
