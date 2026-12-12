@@ -11,9 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Added
 
-- World memory says in the log, once, when saving a part of it written whole (the trail, things, places, change
-  notes) takes over 20 ms, or opening one takes over 100 ms: a sign that a world has outgrown saving that part in
-  one file ([docs/world-memory.md](docs/world-memory.md), Known Limits).
+- World memory says in the log when saving a part of it written whole (the trail, things, places, change notes)
+  takes over 20 ms, or opening one takes over 100 ms: a sign that a world has outgrown saving that part in one
+  file. Each is said once per world and dimension while the bot runs ([docs/world-memory.md](docs/world-memory.md),
+  Known Limits).
 
 ## [1.48.0-bedrock.1.50.0] - 2026-12-13
 

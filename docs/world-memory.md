@@ -348,9 +348,10 @@ load only when something asks about that part of the world.
   grows with the trail: about 50 ms at 400 km walked, which would be felt once a minute. Nearly all of it is
   turning the trail into text; writing it is a small part. Things are saved as one file too, and stay small
   for much longer: about 3 MB with 4,000 chests and 4,000 doors remembered. A save of a part written whole (the
-  trail, things, places, change notes) that takes over 20 ms is told once in the log, `[world memory] Saving the
+  trail, things, places, change notes) that takes over 20 ms is told in the log, `[world memory] Saving the
   trail took ...`, with how long building the text and writing it took and how big it was; so is a part that
-  takes over 100 ms to open. Either means the world has outgrown saving that part in one file.
+  takes over 100 ms to open. Each is told once per world and dimension for as long as the bot runs, however
+  often it goes back and forth. Either means the world has outgrown saving that part in one file.
 
 ## For Developers
 

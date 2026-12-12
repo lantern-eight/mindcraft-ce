@@ -20,9 +20,12 @@ import { loadTrail } from './trail.js';
 
 // Layers written whole take longer as they grow: the trail, by far the largest, takes a few milliseconds at
 // 40 km walked and about 50 at 400. Each such save and each layer's opening is timed, and one slow enough to be
-// felt is told once, so a world that has outgrown a whole-file save says so (docs/world-memory.md, Known Limits).
+// felt is told once a run for each world, so a world that has outgrown a whole-file save says so (docs/world-memory.md, Known Limits).
 const SLOW_SAVE_MS = 20;
 const SLOW_OPEN_MS = 100;
+// What has been told, per scope folder, for as long as the process runs: a world opened again (a trip through a
+// portal and back) has nothing new to tell.
+const toldIn = new Map();
 const NAMES = { cells: 'cells', places: 'places', changes: 'change notes', things: 'things', trail: 'trail' };
 
 /**
@@ -33,14 +36,14 @@ const NAMES = { cells: 'cells', places: 'places', changes: 'change notes', thing
  * @param {() => number} [options.now]
  * @param {(a, b) => boolean} [options.canWalkStraight] - the trail's question; see trail.js
  * @param {() => number} [options.clock] - milliseconds, for timing the saves
- * @param {number} [options.slowMs] - a layer's save that takes longer is told, once
+ * @param {number} [options.slowMs] - a layer's save that takes longer is told, once a run for each world
  * @param {(message: string) => void} [options.warn] - where that is told
  */
 export function openMemory({ baseDir, scope, now = Date.now, canWalkStraight = undefined, clock = () => performance.now(),
     slowMs = SLOW_SAVE_MS, warn = console.warn } = {}) {
     const dir = scopeDir(baseDir, scope);
     const timings = { opened: {}, saved: {} };
-    const told = new Set();
+    const told = toldIn.get(dir) ?? toldIn.set(dir, new Set()).get(dir);
     const tell = (key, message) => {
         if (told.has(key)) return;
         told.add(key);

@@ -16,10 +16,10 @@ const steppingClock = step => {
 };
 
 /** Opens memory in a fresh folder, with its warnings kept in a list. */
-function open({ step, slowMs = 20 } = {}) {
+function open({ step, slowMs = 20, baseDir = mkdtempSync(path.join(tmpdir(), 'store-')), scope = SCOPE } = {}) {
     const warnings = [];
     const memory = openMemory({
-        baseDir: mkdtempSync(path.join(tmpdir(), 'store-')), scope: SCOPE,
+        baseDir, scope,
         clock: steppingClock(step), slowMs, warn: message => warnings.push(message),
     });
     return { memory, warnings };
@@ -59,4 +59,17 @@ test('opening a world warns when a layer is slow to load', () => {
     const { warnings } = open({ step: 150 });
     assert.equal(warnings.length, 5, 'each layer took 150 ms');
     assert.match(warnings[0], /^\[world memory\] Opening the places took 150 ms/);
+});
+
+test('a world opened again, as after a trip through a portal and back, does not repeat what was told', () => {
+    const baseDir = mkdtempSync(path.join(tmpdir(), 'store-'));
+    const first = open({ step: 150, baseDir });
+    walk(first.memory, 0);
+    first.memory.save();
+    assert.equal(first.warnings.length, 6, 'five slow openings and a slow save');
+    assert.equal(open({ step: 150, baseDir, scope: 'world:w1/the_nether' }).warnings.length, 5, 'another dimension is told of on its own');
+    const again = open({ step: 150, baseDir });
+    walk(again.memory, 0);
+    again.memory.save();
+    assert.deepEqual(again.warnings, []);
 });
