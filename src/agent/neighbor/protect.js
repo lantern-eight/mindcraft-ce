@@ -4,7 +4,8 @@
 // A block is someone's unless something says it is free to break. In this order:
 //   1. the bot put it there itself to take down again (a pillar, a bridge; placing.js): free;
 //   2. the bot built it to stay (a wall, a chest): free only to the action that placed it, while it runs (a
-//      build fixing a misplaced block, crafting taking back its table). Otherwise it is someone's: the
+//      build fixing a misplaced block, crafting taking back its table, a walk it set out of the hut it built
+//      round the bot; install.js says which action a walk is for). Otherwise it is someone's: the
 //      player it was built for, or the bot's own build, which it leaves standing like anyone's;
 //   3. it is inside a protected area from the settings: someone's, whatever it is;
 //   4. world memory saw it turn up where there had been empty space, or in place of another block, with

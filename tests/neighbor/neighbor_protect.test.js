@@ -350,6 +350,36 @@ test('the install reads the settings, and judges what the bot placed this sessio
     } finally { on.stop(); }
 });
 
+test('installed, a walk the building action sent the bot on may dig through what that action built, while it runs', () => {
+    const world = plankWallWorld();
+    world.set('air', 8, 1, 0);
+    const bot = walkerBot(world);
+    const build = { id: 'hut', bot, signal: new AbortController().signal, cleanups: new Set() };
+    const agent = { bot, name: 'Bot', actions: { owner: build } };
+    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: true } } });
+    const plank = { name: 'oak_planks', position: new Vec3(8, 1, 0) };
+    try {
+        withAction(build, () => {
+            world.set('oak_planks', 8, 1, 0);
+            bot.emit('blockPlaced', null, { position: new Vec3(8, 1, 0), name: 'oak_planks' });
+        });
+        // The pathfinder asks from its own loop, outside the action: the hut's wall is free to the walk out of it.
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'with no walk under way');
+        withAction(build, () => bot.pathfinder.setGoal(new pf.goals.GoalBlock(20, 1, 0)));
+        assert.equal(on.protector.refusal(plank), null, 'the walk the hut\'s own action set');
+        // Not once that action is over, nor for a walk another action set.
+        agent.actions.owner = null;
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'the action is over');
+        const other = { id: 'other', bot, signal: new AbortController().signal, cleanups: new Set() };
+        agent.actions.owner = other;
+        withAction(other, () => bot.pathfinder.setGoal(new pf.goals.GoalBlock(20, 1, 0)));
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'another action\'s walk');
+        agent.actions.owner = build;
+        bot.pathfinder.setGoal(new pf.goals.GoalBlock(20, 1, 0));
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'a walk set outside any action');
+    } finally { bot.pathfinder.setGoal(null); on.stop(); }
+});
+
 test('installed, a player\'s grant in chat lets the bot break that block, once', async () => {
     const world = plankWallWorld();
     const bot = walkerBot(world);

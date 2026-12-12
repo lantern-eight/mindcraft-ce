@@ -105,12 +105,23 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
     const onDeath = () => queueMicrotask(() => { bot.off?.('diggingCompleted', onDug); bot.on?.('diggingCompleted', onDug); });
     bot.on?.('death', onDeath);
 
+    // The action a walk is for. The pathfinder plans and digs from its own loop, outside every action, so the
+    // action that set its goal is the one a route works for: it may dig through what that action built (a hut
+    // it built round itself, say), as the action itself may, while it still runs.
+    let goalAction = null;
+    const onGoal = goal => { goalAction = goal ? actionContext(bot)?.id ?? null : null; };
+    const onGoalReached = () => { goalAction = null; };
+    bot.on?.('goal_updated', onGoal);
+    bot.on?.('goal_reached', onGoalReached);
+    const stillRunning = id => !agent.actions || agent.actions.owner?.id === id;
+    const currentAction = () => actionContext(bot)?.id ?? (goalAction != null && stillRunning(goalAction) ? goalAction : null);
+
     const protector = createProtector({
         read, javaName, areas, leavesPersist,
         tagOf: (x, y, z) => agent.worldMemory?.memory?.cells?.tagOf(x, y, z) ?? null,
         ownerOf: (x, y, z) => agent.worldMemory?.memory?.cells?.ownerOf?.(x, y, z) ?? null,
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
-        currentAction: () => actionContext(bot)?.id ?? null,
+        currentAction,
         dimension: () => bot.game?.dimension ?? 'overworld',
         grantsAt: (x, y, z) => grants.grantsAt(x, y, z),
     });
@@ -121,6 +132,6 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
     return {
         protector,
         grants,
-        stop() { listener.stop(); unguard(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); },
+        stop() { listener.stop(); unguard(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); bot.off?.('goal_updated', onGoal); bot.off?.('goal_reached', onGoalReached); },
     };
 }

@@ -80,7 +80,8 @@ The bot places blocks for two reasons, and treats them in two ways:
 - **To stay** (kept): every other block it places. A house, a wall, a floor, a chest, a torch. It leaves these
   standing like anyone's build: `!collectBlocks oak_log` takes a tree, not its cabin, and a walk goes round
   its wall. The action that placed a kept block may still rework it while it runs: a build fixes a misplaced
-  block, and crafting picks its crafting table back up. One an action left behind when it stopped stays.
+  block, crafting picks its crafting table back up, and a walk the action sends the bot on may dig through
+  what it built (out of a hut it built round itself). One an action left behind when it stopped stays.
 
 What a block is made of doesn't decide, and neither does the model: why it was placed does, and that shows in
 how. The pathfinder places only to move the bot, and does it from its own loop, outside every action. A block
