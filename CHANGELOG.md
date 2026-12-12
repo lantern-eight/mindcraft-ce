@@ -11,6 +11,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- The bot's per-turn state (stats, inventory, and the map's terrain block when the prompt names it) goes after
+  the conversation for every model, as its latest message, instead of in the system prompt. The system prompt
+  and the conversation then stay the same from one request to the next, and providers that cache a repeated
+  start (OpenAI, DeepSeek, Gemini, local servers) can reuse them. Claude, with prompt caching on, was already
+  sent its state this way, and still is. As Mindcraft-CE merged it.
 - An Ollama thinking model whose answer is still empty after one retry gets the plain "I thought too hard" reply,
   as the other model clients give, instead of having its reasoning taken as the answer: the reasoning can name
   commands the model only weighed, and the bot would run them. Reasoning a model starts with an unfinished or
@@ -26,6 +31,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   asked for after a restart wins.
 - A sleep stopped before the server says the bot is in bed gets the bot up when the answer comes, unless a newer
   sleep has lain down since, and only once.
+- Claude's tool requests send the bot's stats once. A role prompt that names them (the RP agent's) had them
+  twice in the fresh state.
+- A vision request merged with the turn before it keeps its image, where the image became
+  `[object Object]`, and an OpenAI-compatible server reached through `url` gets the message format it
+  takes. From Kizuno18, as Mindcraft-CE merged it.
+- A stopped request to Andy stops at once instead of retrying through its backoff, and Andy's reasoning is
+  stripped from its answer when the reply only closes it or never does. From Kizuno18, as Mindcraft-CE
+  merged it.
 
 ## [1.47.1-bedrock.1.49.1] - 2026-12-12
 
