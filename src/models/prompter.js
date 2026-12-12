@@ -15,23 +15,15 @@ import { getToolDefinitions } from '../agent/commands/tool_registry.js';
 import { responseFormatSchema } from './_response_format.js';
 import { narrationInstructions, narrationConfig } from '../agent/narration.js';
 import { UsageMeter } from './usage.js';
-import { fillTextRequest, cacheLayout } from './prompt_cache.js';
+import { layoutPrompt, freshParts, withFresh as appendFresh } from './prompt_layout.js';
 import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// The blocks that change on every turn: the bot's stats, the land around it, and its inventory. They are
-// kept out of every system prompt and sent after the conversation, as its latest message (withState). The
-// system prompt and the conversation before them then stay the same from one request to the next, and a
-// provider that reuses the unchanged start of a request from its cache can reuse all of it.
-// A request sends the blocks its template names, and no others, so a profile that leaves one out still goes
-// without it. Only where they are sent changes.
-const STATE_BLOCKS = ['$STATS', '$TOPOGRAPHY', '$INVENTORY'];
-// The native tool path has always sent the stats and inventory after the conversation, whatever its
-// template names.
-const TOOL_STATE_BLOCKS = ['$STATS', '$INVENTORY'];
-const STATE_HEADING = 'CURRENT STATE (fresh, takes precedence over older observations):';
+// Every native tool request gets the bot's stats and inventory in its fresh block, whatever its template
+// names, as on Mindcraft-CE.
+const TOOL_STATE = ['$STATS', '$INVENTORY'];
 
 export class Prompter {
     constructor(agent, profile) {
@@ -326,49 +318,18 @@ export class Prompter {
         return prompt;
     }
 
-    // The per-turn blocks a template names: the ones to send with it, after the conversation.
-    stateBlocksIn(template) {
-        return STATE_BLOCKS.filter(block => (template || '').includes(block));
+    // Lays out a request from a template (prompt_layout.js): the system prompt, filled in, and the parts it
+    // sends in the fresh block after the conversation. `keep` leaves changing parts in the system prompt.
+    async layoutRequest(template, messages, examples = null, { keep = [] } = {}) {
+        const { system, fresh } = layoutPrompt(template, { keep });
+        return { system: await this.replaceStrings(system, messages, examples), fresh };
     }
 
-    // Fills a template as a system prompt. The per-turn blocks it names are dropped from it here; withState
-    // sends them after the conversation instead.
-    async renderSystemPrompt(template, messages, examples = null) {
-        let prompt = template || '';
-        for (const block of STATE_BLOCKS) prompt = prompt.replaceAll(block, '');
-        return await this.replaceStrings(prompt, messages, examples);
-    }
-
-    // Returns the messages with the bot's current state added after them, as the latest message. `blocks`
-    // picks which of the per-turn blocks to send. Before the bot is in the world there is no state to send.
-    // `fresh` is more text sent with it, already filled in (prompt caching's parts of a template, for Claude),
-    // and goes whether the bot is in the world or not.
-    async withState(messages, blocks, fresh = '') {
-        const inWorld = this.agent.bot?.entity?.position && this.agent.bot?.inventory;
-        if (!(blocks.length && inWorld) && !fresh) return messages;
-        const parts = [];
-        if (inWorld) {
-            for (const block of blocks) {
-                const text = (await this.replaceStrings(block, [])).trim();
-                if (text) parts.push(text);
-            }
-        }
-        if (fresh) parts.push(fresh);
-        return [...(messages || []), {role: 'user', content: [STATE_HEADING, ...parts].join('\n')}];
-    }
-
-    // A text request: the legacy !command mode's conversation, and coding. The per-turn blocks the template
-    // names go after the conversation (withState). For Claude, prompt caching (prompt_cache.js) lays the
-    // request out itself: those blocks and the other parts that change often go after the conversation, in
-    // the last user turn, and the request is marked for the cache. `logged` and `sent` are what _saveLog keeps.
-    async textRequest(model, template, messages, examples) {
-        if (cacheLayout(model, template)) {
-            const request = await fillTextRequest(model, template, t => this.replaceStrings(t, messages, examples));
-            return { logged: request.logged, sent: messages, send: () => request.send(messages) };
-        }
-        const prompt = await this.renderSystemPrompt(template, messages, examples);
-        const sent = await this.withState(messages, this.stateBlocksIn(template));
-        return { logged: prompt, sent, send: () => model.sendRequest(sent, prompt) };
+    // The messages with the fresh block of `parts` after them, filled in now. The bot's state is read only once
+    // it is in the world.
+    withFresh(messages, parts, examples = null) {
+        const inWorld = Boolean(this.agent.bot?.entity?.position && this.agent.bot?.inventory);
+        return appendFresh(messages, parts, part => this.replaceStrings(part, messages, examples), { inWorld });
     }
 
     async checkCooldown() {
@@ -387,15 +348,9 @@ export class Prompter {
         if (!key) throw new Error(`Unknown request source: ${source}`);
         const examples = this.use_tools ? {createExampleMessage: () => Promise.resolve('Use the native function interface, not inline !commands.')} : this.convo_examples;
         const model = source === 'brain' ? this.brain_model : source === 'rp' ? this.rp_model : this.chat_model;
-        const template = this.profile[key] || '';
-        // The per-turn blocks the template names go after the conversation (withState). For Claude, prompt
-        // caching (prompt_cache.js) sends the other parts that change often there too (the memory summary);
-        // the fixed examples line stays.
-        const stateBlocks = this.stateBlocksIn(template);
-        const layout = cacheLayout(model, template, { keep: this.use_tools ? ['$EXAMPLES'] : [], apart: STATE_BLOCKS });
-        let prompt = layout ? await this.replaceStrings(layout.system, messages, examples)
-            : await this.renderSystemPrompt(template, messages, examples);
-        const fresh = layout?.parts ? await this.replaceStrings(layout.parts, messages, examples) : '';
+        // The tool path's examples line is the same every turn, so it stays in the system prompt.
+        const layout = await this.layoutRequest(this.profile[key], messages, examples, { keep: this.use_tools ? ['$EXAMPLES'] : [] });
+        let prompt = layout.system;
         if (source === 'brain') {
             const taskTools = getToolDefinitions(this.agent);
             prompt += '\nExact Task tool names available for grants (omit tools to grant the normal set): ' + taskTools.map(t => t.function.name).join(', ');
@@ -406,7 +361,7 @@ export class Prompter {
         }
         if (source === 'brain' && this.model_selection.enabled) prompt += '\nTask model choices: ' + JSON.stringify(
             (this.model_selection.models || []).filter(m => m.enabled !== false).map(m => ({id:m.id,notes:m.notes,scores:m.scores})));
-        return await this.requestTools(messages, prompt, tools, response_format, model, source, { stateBlocks, fresh });
+        return await this.requestTools(messages, prompt, tools, response_format, model, source, { fresh: layout.fresh, examples });
     }
 
     selectTaskModel(id) {
@@ -422,14 +377,13 @@ export class Prompter {
         return this.task_models.get(id);
     }
 
-    // `stateBlocks`: the per-turn blocks the prompt's template named, sent with the stats and inventory.
-    // `fresh`: more text to send once with them (prompt caching's parts of the template, above).
+    // `fresh`: the parts of the prompt's template it sends in the fresh block (layoutRequest), with the stats and
+    // inventory; `examples` fills them in.
     async requestTools(messages, prompt, tools = [], response_format = null, model = this.chat_model, role = 'task',
-        { stateBlocks = [], fresh = '' } = {}) {
+        { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
         await this.checkCooldown();
-        const requestMessages = await this.withState(messages,
-            STATE_BLOCKS.filter(block => TOOL_STATE_BLOCKS.includes(block) || stateBlocks.includes(block)), fresh);
+        const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples);
         if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0)) throw new Error('Request cancelled');
         const seconds = this.profile.request_timeout_seconds ?? settings.request_timeout_seconds ?? 120;
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('request_timeout_seconds must be positive');
@@ -442,9 +396,7 @@ export class Prompter {
         const vision = visionSettings(this.profile, settings);
         try {
             [text, calls] = await this.usage.run(role, () => Promise.race([
-                // The fresh state is sent this once; prompt caching leaves it out of what it stores.
                 sendToolRequest(model, requestMessages, prompt, tools, response_format, {signal, role,
-                    uncachedTail: requestMessages.length - messages.length,
                     nativeVision: vision.nativeVision, buildingTools: vision.buildingTools, maxContextImages: vision.maxContextImages,
                     maxContextBuildingInspections: this.profile.max_context_building_inspections ?? settings.max_context_building_inspections ?? 2}),
                 new Promise((_, reject) => {
@@ -522,17 +474,18 @@ export class Prompter {
                 return '';
             }
 
-            const request = await this.textRequest(this.chat_model, this.profile.conversing, messages, this.convo_examples);
+            const { system, fresh } = await this.layoutRequest(this.profile.conversing, messages, this.convo_examples);
+            const request = await this.withFresh(messages, fresh, this.convo_examples);
             let generation;
 
             try {
-                generation = await this.usage.run('conversation', () => request.send());
+                generation = await this.usage.run('conversation', () => this.chat_model.sendRequest(request, system));
                 if (typeof generation !== 'string') {
                     console.error('Error: Generated response is not a string', generation);
                     throw new Error('Generated response is not a string');
                 }
                 console.log("Generated response:", generation);
-                await this._saveLog(request.logged, request.sent, generation, 'conversation');
+                await this._saveLog(system, request, generation, 'conversation');
 
             } catch (error) {
                 console.error('Error during message generation or file writing:', error);
@@ -568,13 +521,15 @@ export class Prompter {
         }
         this.awaiting_coding = true;
         await this.checkCooldown();
-        let request, resp;
+        let system, request, resp;
         try {
-            request = await this.textRequest(this.code_model, this.profile.coding, messages, this.coding_examples);
-            resp = await this.usage.run('coding', () => request.send());
+            const layout = await this.layoutRequest(this.profile.coding, messages, this.coding_examples);
+            system = layout.system;
+            request = await this.withFresh(messages, layout.fresh, this.coding_examples);
+            resp = await this.usage.run('coding', () => this.code_model.sendRequest(request, system));
         }
         finally { this.awaiting_coding = false; }
-        await this._saveLog(request.logged, request.sent, resp, 'coding');
+        await this._saveLog(system, request, resp, 'coding');
         return resp;
     }
 

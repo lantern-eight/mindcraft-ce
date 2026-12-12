@@ -86,7 +86,7 @@ export function compactBuildingInspections(history, limit = 2) {
     return history;
 }
 
-export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, uncachedTail = 0, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
+export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
     const model = provider.model_name || defaults[provider.constructor.prefix];
     if (!model) throw new Error('Select an explicit model for native tool calling');
     const params = { ...(provider.params || {}) };
@@ -143,8 +143,8 @@ export async function sendToolRequest(provider, turns, systemMessage, tools = []
             system: schemaInstructions(systemMessage, responseFormat),
             messages, ...(tools.length ? { tools: tools.map(t => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters })) } : {}),
         };
-        // Cache markers (prompt_cache.js). The closing turn and the fresh state are sent once only.
-        const response = await provider.anthropic.messages.create(markForCache(body, { uncachedTail: uncachedTail + (closed ? 1 : 0) }), {signal});
+        // Cache markers (prompt_cache.js). The closing turn and the fresh block are sent once only.
+        const response = await provider.anthropic.messages.create(markForCache(body, { uncachedTail: closed ? 1 : 0 }), {signal});
         if (response.stop_reason === 'max_tokens') throw new Error('Tool response was truncated; increase the output token limit');
         if (response.stop_reason === 'refusal')
             throw new Error(`Provider declined completion${response.stop_details?.category ? `: ${response.stop_details.category}` : ''}`);

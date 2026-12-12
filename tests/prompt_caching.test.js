@@ -6,6 +6,7 @@ import path from 'node:path';
 import { markForCache, cacheMarker } from '../src/models/prompt_cache.js';
 import { sendToolRequest, toolCallMessage } from '../src/models/_tool_request.js';
 import { Prompter } from '../src/models/prompter.js';
+import { FRESH_HEADING } from '../src/models/prompt_layout.js';
 import { setSettings } from '../src/agent/settings.js';
 
 // Claude's native tool requests carry cache markers at the end of the tools, the system prompt and the
@@ -40,18 +41,23 @@ function unmarked(value) {
     return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'cache_control').map(([k, v]) => [k, unmarked(v)]));
 }
 
-test('markers go on the last tool, the system prompt and the last repeated message', () => {
+test('markers go on the last tool, the system prompt and the last repeated message, not the fresh block', () => {
+    const fresh = `${FRESH_HEADING}\nhp 20`;
     const body = markForCache({
         tools: [{name: 'a'}, {name: 'b'}],
         system: 'SYSTEM',
-        messages: [{role: 'user', content: 'Steve: hi'}, {role: 'user', content: 'CURRENT STATE: hp 20'}],
-    }, {uncachedTail: 1});
+        messages: [{role: 'user', content: 'Steve: hi'}, {role: 'user', content: fresh}],
+    });
     assert.equal(body.tools[0].cache_control, undefined);
     assert.deepEqual(body.tools[1].cache_control, five);
     assert.deepEqual(body.system, [{type: 'text', text: 'SYSTEM', cache_control: five}]);
     assert.deepEqual(body.messages[0].content, [{type: 'text', text: 'Steve: hi', cache_control: five}]);
-    assert.equal(body.messages[1].content, 'CURRENT STATE: hp 20');
+    assert.equal(body.messages[1].content, fresh);
     assert.equal(markers(body), 3);
+    // A closing turn, sent once, is left out too.
+    const closed = markForCache({messages: [{role: 'user', content: 'Steve: hi'}, {role: 'user', content: '_'}]}, {uncachedTail: 1});
+    assert.equal(closed.messages[1].content, '_');
+    assert.equal(markers(closed), 1);
 });
 
 test('a thinking block or an empty text block never carries a marker', () => {
@@ -84,11 +90,11 @@ test('the setting picks the lifetime, and off leaves the request as it was', () 
 test('each step of a tool loop repeats the last one up to its marker, and marks only what is new', async () => {
     const call = {content: [{type: 'tool_use', id: 'tool-1', name: 'stats', input: {}}], stop_reason: 'tool_use'};
     const {provider, packs} = claude([call, {content: [{type: 'text', text: 'Done'}], stop_reason: 'end_turn'}]);
-    const state = n => ({role: 'user', content: `CURRENT STATE: step ${n}`});
+    const state = n => ({role: 'user', content: `${FRESH_HEADING}\nstep ${n}`});
     const history = [{role: 'user', content: 'Steve: how are you?'}];
-    const [text, calls] = await sendToolRequest(provider, [...history, state(1)], 'SYSTEM', tools, null, {uncachedTail: 1});
+    const [text, calls] = await sendToolRequest(provider, [...history, state(1)], 'SYSTEM', tools);
     history.push(toolCallMessage(text, calls), {role: 'tool', name: 'stats', tool_call_id: calls[0].id, content: 'Health 20'});
-    await sendToolRequest(provider, [...history, state(2)], 'SYSTEM', tools, null, {uncachedTail: 1});
+    await sendToolRequest(provider, [...history, state(2)], 'SYSTEM', tools);
 
     for (const pack of packs) {
         assert.equal(markers(pack), 3);
