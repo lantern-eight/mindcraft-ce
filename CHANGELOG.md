@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.47.2-bedrock.1.49.2] - 2026-12-12
+
+Mindcraft-CE's changes through its commit `6cfb4c40`, made to fit this fork: one prompt layout for every model,
+with what changes each turn after the conversation, and the building tools and native vision under fair play.
+Also fixes for the route trips its test rounds missed: a bot that stayed shut in for the rest of a trip, one
+smothered by sand that fell into its head, a climb toward a goal far above taken for a dead end, and climbs out
+of a hollow that stopped partway or went back the wrong way.
+
 ### Changed
 
 - Every model gets the parts of its prompt that change from turn to turn after the conversation, as one last
@@ -3114,7 +3122,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.2-bedrock.1.49.2...HEAD
+[1.47.2-bedrock.1.49.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...v1.47.2-bedrock.1.49.2
 [1.47.1-bedrock.1.49.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.0-bedrock.1.49.0...v1.47.1-bedrock.1.49.1
 [1.47.0-bedrock.1.49.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...v1.47.0-bedrock.1.49.0
 [1.46.1-bedrock.1.48.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.0-bedrock.1.48.0...v1.46.1-bedrock.1.48.1
