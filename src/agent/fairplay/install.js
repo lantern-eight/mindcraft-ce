@@ -52,8 +52,9 @@ import { installFairLegs } from '../legs/fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
 import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
-import { asAction, installWorldMemory } from '../memory/install.js';
-import { scopeOf } from '../memory/scope.js';
+import { asAction, installWorldMemory } from '../memory/index.js';
+import { scopeOf } from '../scope/scope.js';
+import { memoryLinks } from '../library/memory_links.js';
 import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
@@ -225,7 +226,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     let runner = null;
 
     // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
-    const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs });
+    const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs, links: memoryLinks });
 
     // Each spawn may be a new dimension (or a new world identity). With world memory on, memory has opened this
     // one's perception; without it, fair play makes its own.

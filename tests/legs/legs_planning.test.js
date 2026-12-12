@@ -17,7 +17,7 @@ import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { wayPriceAt } from '../../src/agent/memory/install.js';
+import { wayPriceAt } from '../../src/agent/library/memory_links.js';
 import { fairLegsOf, installFairLegs } from '../../src/agent/legs/fair_legs.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { openMemory } from '../../src/agent/memory/store.js';

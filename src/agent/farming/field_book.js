@@ -14,7 +14,7 @@
 // was said or done about the cells found. It holds names, positions and times, never the game's numbers,
 // and never touches the game. The same pattern as the chest book of chest sorting.
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from '../memory/files.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'fields.json';
@@ -35,7 +35,7 @@ export const defaultTending = owner => (sameOwner(owner, ME) || sameOwner(owner,
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension (memory/scope.js `scopeOf`); one book per scope
+ * @param {string} options.scope - which world and dimension (scope/scope.js `scopeOf`); one book per scope
  * @param {() => number} [options.now]
  */
 export function createFieldBook({ scope, now = Date.now } = {}) {

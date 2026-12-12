@@ -23,7 +23,7 @@
 //            a walk, and walked by finding that step
 //   stretch  one unbroken walk. A teleport or a death ends it, and no link joins the two sides
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from './files.js';
+import { readJsonFile, writeFileAtomic } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'trail.json';
@@ -43,7 +43,7 @@ const NONE = [];
 
 /**
  * @param {object} options
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js; one trail per scope
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js; one trail per scope
  * @param {() => number} [options.now]
  * @param {(a, b) => boolean} [options.canWalkStraight] - could the bot walk in a straight line between
  *   these two spots? Asked before reusing an old crumb, so that two tunnels either side of a wall never

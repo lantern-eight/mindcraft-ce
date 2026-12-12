@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createJobs, holdsOnly, leftToLoad, loadJobs, stillInFurnace } from '../../src/agent/smelting/jobs.js';
 import { installSmelting } from '../../src/agent/smelting/install.js';
-import { scopeDir } from '../../src/agent/memory/files.js';
+import { scopeDir } from '../../src/agent/scope/files.js';
 import { existsSync } from 'node:fs';
 
 const SCOPE = 'world/overworld';
