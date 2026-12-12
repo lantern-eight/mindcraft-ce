@@ -50,15 +50,18 @@ export function createExploring({ memoryOf, legsFor = realLegs }) {
     // Each bot's last walk, and the dimension it was in: a walk in the Nether doesn't carry on in the overworld.
     const lastWalks = new WeakMap();
 
-    // World memory's folder is the world and dimension the bot is in now, so a walk saved there is one made here.
-    const savedWalk = memory => {
-        if (!memory?.dir) return null;
-        try { return loadWalk(memory.dir, memory.scope); }
+    // A walk is kept in world memory's folder for the world and dimension it began in, so a walk saved there is one
+    // made there. The folder is taken when the walk starts: the memory handle follows the bot, and a bot that dies
+    // on the way may come back in another dimension.
+    const folderOf = memory => (memory?.dir ? { dir: memory.dir, scope: memory.scope } : null);
+    const savedWalk = folder => {
+        if (!folder) return null;
+        try { return loadWalk(folder.dir, folder.scope); }
         catch { return null; }
     };
-    const keepWalk = (memory, trail) => {
-        if (!memory?.dir) return;
-        try { saveWalk(memory.dir, memory.scope, trail); }
+    const keepWalk = (folder, trail) => {
+        if (!folder) return;
+        try { saveWalk(folder.dir, folder.scope, trail); }
         catch (error) { console.warn('[explore] Could not save the last walk:', error.message); }
     };
 
@@ -76,13 +79,14 @@ export function createExploring({ memoryOf, legsFor = realLegs }) {
         }
         const dimension = bot.game?.dimension ?? null;
         const memory = memoryOf(agent);
+        const folder = folderOf(memory);
         const kept = lastWalks.get(bot);
-        const last = kept?.dimension === dimension ? kept.trail : savedWalk(memory);
+        const last = kept?.dimension === dimension ? kept.trail : savedWalk(folder);
         const legs = legsFor(bot, { targets, memory });
         const result = await explore({ legs, direction, distance, targets: targets?.all ?? null, last });
         if (result.trail) {
             lastWalks.set(bot, { dimension, trail: result.trail });
-            keepWalk(memory, result.trail);
+            keepWalk(folder, result.trail);
         }
         // Exploring for something and not finding it is progress made, not a failure.
         const status = what !== null && result.status === 'explored' ? 'partial' : STATUS[result.status];

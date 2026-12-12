@@ -7,12 +7,12 @@ import { exploreCommands } from '../../src/agent/explore/commands.js';
 import { installExplore } from '../../src/agent/explore/install.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { exploreWayOf } from '../../src/agent/library/explore_way.js';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 /** An agent whose actions run at once, and legs that walk straight and see nothing unless told. */
-function setup({ sees = null, memory = null } = {}) {
+function setup({ sees = null, memory = null, onWalk = () => {} } = {}) {
     const pos = { x: 0, y: 64, z: 0 };
     const calls = [];
     const legsFor = (bot, options) => {
@@ -20,7 +20,7 @@ function setup({ sees = null, memory = null } = {}) {
         return {
             position: () => ({ ...pos }),
             interrupted: () => false,
-            async walk(point) { pos.x = point.x; pos.z = point.z; return 'arrived'; },
+            async walk(point) { pos.x = point.x; pos.z = point.z; onWalk(); return 'arrived'; },
             async lookAround() { return false; },
             newGround: () => null,
             find: () => (sees && Math.hypot(sees.x - pos.x, sees.z - pos.z) < 20 ? sees : null),
@@ -110,6 +110,18 @@ test('with world memory, the last walk is kept in its folder and carried on afte
         await second.explore.perform.structured(second.agent, 'on', 32);
         assert.ok(second.pos.x < before.x - 20 && second.pos.z > before.z + 20, 'went on south-west');
     } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a walk is saved where it began, though the bot died and came back in another dimension on the way', async () => {
+    const nether = mkdtempSync(path.join(tmpdir(), 'explore-walk-')), overworld = mkdtempSync(path.join(tmpdir(), 'explore-walk-'));
+    try {
+        // World memory's handle follows the bot: after the first leg it has respawned, and answers for the overworld.
+        const walking = setup({ memory: { dir: nether, scope: 'world-a/the_nether' },
+            onWalk: () => Object.assign(walking.agent.worldMemory, { dir: overworld, scope: 'world-a/overworld' }) });
+        await walking.explore.perform.structured(walking.agent, 'south-west', 32);
+        assert.equal(JSON.parse(readFileSync(path.join(nether, 'explore.json'), 'utf8')).scope, 'world-a/the_nether');
+        assert.equal(existsSync(path.join(overworld, 'explore.json')), false, 'nothing of the Nether walk in the overworld');
+    } finally { for (const dir of [nether, overworld]) rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('a saved walk of another world, or a damaged one, is not carried on', async () => {
