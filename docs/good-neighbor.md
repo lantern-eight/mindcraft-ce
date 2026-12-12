@@ -50,6 +50,7 @@ A player lets the bot break protected blocks by typing it in chat:
 ```
 !allowBreak 12 64 -3                  the block at 12, 64, -3
 !allowBreak 10 64 -3 12 65 -3         every block in the box between two corners, at most 64
+!allowBreak 0 64 0 15 75 12           a bigger box, at most 32 a side: only what the bot built for you in it
 ```
 
 The bot answers ("Okay, Steve: I may break the block at 12, 64, -3, once each, in the next 10 minutes.") and
@@ -58,6 +59,9 @@ may then break those blocks, whatever protects them, a protected area included. 
 - **Exact blocks.** Never "anything round here".
 - **Once each.** Breaking a block uses its grant up; if someone puts a block back there, it is protected again.
 - **The owner's own say.** A block the bot built for a player can only be let go by that player.
+- **A whole build of yours in one go.** A box over 64 blocks, up to 32 a side, is how a player has the bot take
+  down something it built for them: it lets go only of the blocks the bot built for that player, and everything
+  else in the box (another player's blocks, the bot's own builds, natural ground) stays as the other rules say.
 - **Ten minutes.** A grant not used by then lapses.
 - **From a player only.** The grant is read from the player's own chat message, before any model sees it.
   It is not a command the model has, so the model can't let the bot break someone's build on its own say-so,

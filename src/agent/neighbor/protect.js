@@ -14,7 +14,8 @@
 //      by someone: theirs.
 // Logs and leaves skip rule 4: a sapling grows into a tree where there was air, and that tree is the
 // world's. The tree test judges them instead.
-// A player's grant comes before all of these, except that a block built for a player is let go only by them.
+// A player's grant comes before all of these, except that a block built for a player is let go only by them, and
+// a grant of a big box (grants.js) lets go only of what the bot built for the player who drew it.
 //
 // The rule only ever forbids. It reads the world through the reader it is handed, which under fair play is
 // what the bot sees and remembers, so it can make the bot more careful than a player but never better
@@ -58,14 +59,15 @@ export function compileArea(area) {
  * @param {object[]} [options.areas] - protected areas, from compileArea
  * @param {() => string} [options.dimension] - the dimension the bot is in
  * @param {() => number} [options.now]
- * @param {(x: number, y: number, z: number) => string|null} [options.grantedBy] - the player who let the bot break
- *   this cell (grants.js), or null. A granted cell may be broken, whatever else holds
+ * @param {(x: number, y: number, z: number) => ({by: string, ownOnly: boolean}|null)} [options.grantAt] - a player's
+ *   grant of this cell (grants.js), or null. A granted cell may be broken, whatever else holds; a block built for
+ *   a player only by their grant; and a grant of a big box (`ownOnly`) frees only what was built for its player
  * @returns {{refusal: (block: object) => ({why: string, text: string, hint?: string}|null), isTree: function,
  *   permit: (fn: function) => () => void}} `permit` adds another module's say (see `refusal`), and returns its removal
  */
 export function createProtector({ read, javaName = name => name, tagOf = () => null, ownerOf = () => null,
     placedNow = () => null, currentAction = () => null, leavesPersist = () => false, areas = [],
-    dimension = () => 'overworld', now = Date.now, grantedBy = () => null }) {
+    dimension = () => 'overworld', now = Date.now, grantAt = () => null }) {
     // How the bot's own block in a cell was placed: 'temporary', 'kept', or null when it isn't the bot's. What
     // it placed this session says first; world memory knows the rest, across restarts.
     const ownKind = (x, y, z) => {
@@ -93,9 +95,9 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         const own = ownKind(x, y, z);
         const owner = own === 'kept' ? ownerOf(x, y, z) : null;
         // A player let the bot break this very block: that comes before every other rule, protected areas too.
-        // A block built for a player is theirs to let go.
-        const granted = grantedBy(x, y, z);
-        if (granted && (!owner || granted === owner)) return null;
+        // A block built for a player is theirs to let go, and a big box lets go of nothing else.
+        const grant = grantAt(x, y, z);
+        if (grant && (owner ? grant.by === owner : !grant.ownOnly)) return null;
         if (own === 'temporary') return null;
         if (own === 'kept') {
             const action = placedNow(x, y, z)?.action;

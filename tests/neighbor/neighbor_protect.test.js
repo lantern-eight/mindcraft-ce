@@ -33,7 +33,7 @@ function protectorFor(world, { tags = new Map(), owners = new Map(), session = n
         ownerOf: (x, y, z) => owners.get(`${x},${y},${z}`) ?? null,
         placedNow: (x, y, z) => session.get(`${x},${y},${z}`) ?? null,
         currentAction: action,
-        grantedBy: (x, y, z) => grants.get(`${x},${y},${z}`) ?? null,
+        grantAt: (x, y, z) => (grants.has(`${x},${y},${z}`) ? { by: grants.get(`${x},${y},${z}`), ownOnly: false } : null),
         leavesPersist: id => javaEdition.leavesPersist(world.registry, id),
     });
     const blockAt = (x, y, z) => {

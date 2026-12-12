@@ -4,9 +4,11 @@
 // The rules keep the bot off whatever someone built, and that includes the owner's own wishes: "take that
 // plank out, it's in the way" was refused with no way round it. A grant is how a player says yes. It is kept
 // as narrow as it can be:
-//   - exact cells, a block or a small box of them, never "anything round here";
+//   - exact cells, a block or a small box of them (at most 64), never "anything round here";
 //   - each cell once: breaking it uses the grant up;
 //   - for a while only (ten minutes), so a grant forgotten about doesn't stay open.
+// A bigger box, up to 32 blocks a side, is how a player takes down a whole build the bot made for them: it lets
+// go only of the blocks the bot built for that player (protect.js), and leaves everything else in it as it was.
 //
 // Only a player can grant, by typing it in chat themselves: `!allowBreak x y z`, or two corners for a box.
 // It is read here, from the player's own message, before any model sees it, and it is not a command the
@@ -14,7 +16,8 @@
 // asks it. (The shape is nengoxx's grant, one cell at a time, and luv2crawl's `allow_dig_once`.)
 
 const TTL_MS = 10 * 60 * 1000;
-const MAX_CELLS = 64;
+const MAX_CELLS = 64;      // a box of any protected blocks
+const MAX_OWN_SIDE = 32;   // a side of a bigger box, of the blocks the bot built for the player who drew it
 const WORD = /^\s*!?allowBreak\b/i;
 
 const key = (x, y, z) => `${x},${y},${z}`;
@@ -23,8 +26,9 @@ const key = (x, y, z) => `${x},${y},${z}`;
  * Reads a grant out of a player's message: `!allowBreak x y z` or `!allowBreak x1 y1 z1 x2 y2 z2`, with or
  * without brackets and commas.
  * @param {string} message
- * @returns {null|{error: string}|{min: {x,y,z}, max: {x,y,z}, count: number}} null when the message isn't a
- *   grant at all; `error` when it is one that can't be used, said back to the player
+ * @returns {null|{error: string}|{min: {x,y,z}, max: {x,y,z}, count: number, ownOnly?: true}} null when the
+ *   message isn't a grant at all; `error` when it is one that can't be used, said back to the player. `ownOnly`
+ *   for a box over 64 blocks: it covers only what the bot built for the player who drew it
  */
 export function parseGrant(message) {
     const text = String(message ?? '');
@@ -34,9 +38,12 @@ export function parseGrant(message) {
     const [x1, y1, z1, x2 = x1, y2 = y1, z2 = z1] = numbers;
     const min = { x: Math.min(x1, x2), y: Math.min(y1, y2), z: Math.min(z1, z2) };
     const max = { x: Math.max(x1, x2), y: Math.max(y1, y2), z: Math.max(z1, z2) };
-    const count = (max.x - min.x + 1) * (max.y - min.y + 1) * (max.z - min.z + 1);
-    if (count > MAX_CELLS) return { error: `That is ${count} blocks. I take at most ${MAX_CELLS} at a time: give a smaller box.` };
-    return { min, max, count };
+    const sides = [max.x - min.x + 1, max.y - min.y + 1, max.z - min.z + 1];
+    const count = sides[0] * sides[1] * sides[2];
+    if (count <= MAX_CELLS) return { min, max, count };
+    const widest = Math.max(...sides);
+    if (widest > MAX_OWN_SIDE) return { error: `That box is ${widest} blocks across. A box over ${MAX_CELLS} blocks may be at most ${MAX_OWN_SIDE} a side, and covers only what I built for you: give a smaller box.` };
+    return { min, max, count, ownOnly: true };
 }
 
 /**
@@ -58,13 +65,23 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
     return {
         /**
          * Grants every cell of a box to the bot, once each.
-         * @param {{min: {x,y,z}, max: {x,y,z}}} box - from parseGrant
+         * @param {{min: {x,y,z}, max: {x,y,z}, ownOnly?: boolean}} box - from parseGrant
          * @param {string} by - the player who granted it
          */
-        grant({ min, max }, by) {
-            const until = now() + ttlMs;
-            for (let x = min.x; x <= max.x; x++) for (let y = min.y; y <= max.y; y++) for (let z = min.z; z <= max.z; z++)
-                cells.set(key(x, y, z), { by, until });
+        grant({ min, max, ownOnly = false }, by) {
+            const grant = { by, until: now() + ttlMs, ownOnly };
+            for (let x = min.x; x <= max.x; x++) for (let y = min.y; y <= max.y; y++) for (let z = min.z; z <= max.z; z++) {
+                const cellKey = key(x, y, z);
+                // A big box doesn't narrow a grant of the cell that already holds.
+                if (ownOnly && live(cellKey)?.ownOnly === false) continue;
+                cells.set(cellKey, grant);
+            }
+        },
+
+        /** The grant of this cell while it holds, as {by, ownOnly}, or null. */
+        grantAt(x, y, z) {
+            const grant = live(key(x, y, z));
+            return grant ? { by: grant.by, ownOnly: grant.ownOnly } : null;
         },
 
         /** Who granted this cell, while the grant holds, or null. */
@@ -105,6 +122,7 @@ export function grantListener(agent, { grants, isBot = () => false, say = text =
                     grants.grant(asked, source);
                     const { min, max, count } = asked;
                     const where = count === 1 ? `the block at ${min.x}, ${min.y}, ${min.z}`
+                        : asked.ownOnly ? `what I built for you from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`
                         : `the ${count} blocks from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`;
                     say(`Okay, ${source}: I may break ${where}, once each, in the next 10 minutes.`);
                 }

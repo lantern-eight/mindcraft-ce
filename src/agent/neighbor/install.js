@@ -112,7 +112,7 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
         currentAction: () => actionContext(bot)?.id ?? null,
         dimension: () => bot.game?.dimension ?? 'overworld',
-        grantedBy: (x, y, z) => grants.grantedBy(x, y, z),
+        grantAt: (x, y, z) => grants.grantAt(x, y, z),
     });
     const unguard = guardBot(bot, protector);
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.

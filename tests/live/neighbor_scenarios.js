@@ -241,7 +241,20 @@ try {
         const told = await act('test:break', () => skills.breakBlockAt(bot, -3, 70, 0));
         assert.equal(rawName(-3, 70, 0), 'oak_log', `the wall stands: ${told.text}`);
         assert.match(told.text, /Breaking oak_log at -3, 70, 0 refused: I built it for Steve\. It is Steve's/);
-        return { felled, pillarTags, refused: told.text.trim() };
+        // Steve has it taken down, with one box round the whole wall. A plank someone else set inside the box
+        // is not his to give away.
+        await cmd('setblock -4 70 2 oak_planks');
+        await delay(1500);
+        const said = [];
+        const openChat = agent.openChat;
+        agent.openChat = text => said.push(text);
+        try { await agent.handleMessage('Steve', '!allowBreak -6 69 -4 0 73 3'); } finally { agent.openChat = openChat; }
+        assert.match(said[0] ?? '', /^Okay, Steve: I may break what I built for you from -6, 69, -4 to 0, 73, 3/);
+        const taken = await act('test:break', () => skills.breakBlockAt(bot, -3, 70, 0));
+        assert.equal(rawName(-3, 70, 0), 'air', `his wall comes down: ${taken.text}`);
+        const plank = await act('test:break', () => skills.breakBlockAt(bot, -4, 70, 2));
+        assert.equal(rawName(-4, 70, 2), 'oak_planks', `the plank in the box stands: ${plank.text}`);
+        return { felled, pillarTags, refused: told.text.trim(), granted: said[0] };
     });
 
     await step('a way walked before, walled up with planks as the bot watches, is neither dug through nor round', async () => {

@@ -17,7 +17,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   block put straight under its feet) stay free for it to take down again, so it can still climb back down a
   pillar. The action that placed a block may still rework it while it runs, so a build can fix a misplaced
   block and crafting takes back its table. With world memory on, a block built while a player asked for it is
-  theirs: a refusal says whose it is, and only that player can let the bot break it with `!allowBreak`
+  theirs: a refusal says whose it is, and only that player can let the bot break it with `!allowBreak`. To take
+  down a whole build the bot made for them, a player can give `!allowBreak` a box of up to 32 blocks a side; a
+  box over 64 blocks lets go only of what the bot built for that player
   ([docs/good-neighbor.md](docs/good-neighbor.md#what-is-protected)).
 
 ## [1.47.2-bedrock.1.49.2] - 2026-12-12

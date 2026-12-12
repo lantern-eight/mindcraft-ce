@@ -15,7 +15,34 @@ test('a grant is read as a player types it: one block, or two corners of a small
     assert.equal(parseGrant('can you allowBreak the door?'), null);
     assert.equal(parseGrant('hello'), null);
     assert.match(parseGrant('!allowBreak the plank').error, /Say which block/);
-    assert.match(parseGrant('!allowBreak 0 0 0 10 10 10').error, /That is 1331 blocks\. I take at most 64/);
+});
+
+test('a box over 64 blocks, up to 32 a side, is read as a grant of what the bot built for that player only', () => {
+    assert.deepEqual(parseGrant('!allowBreak 0 0 0 10 10 10'), { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 10, z: 10 }, count: 1331, ownOnly: true });
+    assert.equal(parseGrant('!allowBreak 0 64 0 31 95 31').count, 32 * 32 * 32, 'a whole house, 32 a side');
+    assert.match(parseGrant('!allowBreak 0 64 0 32 70 5').error, /33 blocks across\. A box over 64 blocks may be at most 32 a side/);
+    assert.equal(parseGrant('!allowBreak 0 64 0 3 64 15').ownOnly, undefined, '64 blocks or fewer: any protected block, as before');
+});
+
+test('a big box lets go of the blocks the bot built for the player who drew it, and nothing else in it', () => {
+    const grants = createGrants();
+    const tags = new Map([['1,64,0', 'kept'], ['2,64,0', 'kept'], ['3,64,0', 'kept'], ['4,64,0', 'built']]);
+    const owners = new Map([['1,64,0', 'Steve'], ['2,64,0', 'Alex']]);
+    const protector = createProtector({
+        read: () => null, tagOf: (x, y, z) => tags.get(`${x},${y},${z}`) ?? null, ownerOf: (x, y, z) => owners.get(`${x},${y},${z}`) ?? null,
+        grantAt: (x, y, z) => grants.grantAt(x, y, z),
+    });
+    const plank = x => ({ name: 'oak_planks', position: { x, y: 64, z: 0 } });
+    grants.grant(parseGrant('!allowBreak 0 60 -5 10 70 5'), 'Steve');
+    assert.equal(protector.refusal(plank(1)), null, 'the wall the bot built for Steve');
+    assert.equal(protector.refusal(plank(2))?.why, 'kept', 'not the one it built for Alex');
+    assert.equal(protector.refusal(plank(3))?.why, 'kept', 'not the bot\'s own');
+    assert.equal(protector.refusal(plank(4))?.why, 'built', 'not someone else\'s build');
+    assert.equal(protector.refusal(plank(5))?.why, 'made', 'not planks nobody knows about');
+    // A small box is the grant it always was.
+    grants.grant(parseGrant('!allowBreak 3 64 0 5 64 0'), 'Steve');
+    assert.equal(protector.refusal(plank(3)), null);
+    assert.equal(protector.refusal(plank(5)), null);
 });
 
 test('a granted block may be broken once, and for ten minutes only', () => {
@@ -35,7 +62,7 @@ test('a granted block may be broken once, and for ten minutes only', () => {
 test('a granted block is let through before every other rule, a protected area too', () => {
     const grants = createGrants();
     const area = { name: 'Base', contains: () => true };
-    const protector = createProtector({ read: () => null, tagOf: () => 'built', areas: [area], grantedBy: (x, y, z) => grants.grantedBy(x, y, z) });
+    const protector = createProtector({ read: () => null, tagOf: () => 'built', areas: [area], grantAt: (x, y, z) => grants.grantAt(x, y, z) });
     const plank = { name: 'oak_planks', position: { x: 5, y: 64, z: 5 } };
     assert.equal(protector.refusal(plank).why, 'area');
     grants.grant(parseGrant('!allowBreak 5 64 5'), 'Alex');
@@ -87,4 +114,16 @@ test('a grant that can\'t be used is said back to the player, and grants nothing
 test('the model has no command to grant with', async () => {
     const { getCommand } = await import('../../src/agent/commands/index.js');
     assert.equal(getCommand('!allowBreak'), undefined);
+});
+
+test('a player who draws a big box is told it covers only what the bot built for them; one too big is refused', async () => {
+    const { agent, said } = chatAgent();
+    const grants = createGrants();
+    grantListener(agent, { grants, say: text => said.push(text) });
+    await agent.handleMessage('Steve', '!allowBreak 0 64 0 9 69 9');
+    assert.equal(said[0], 'Okay, Steve: I may break what I built for you from 0, 64, 0 to 9, 69, 9, once each, in the next 10 minutes.');
+    assert.deepEqual(grants.grantAt(4, 66, 4), { by: 'Steve', ownOnly: true });
+    await agent.handleMessage('Steve', '!allowBreak 0 64 0 40 65 0');
+    assert.match(said[1], /That box is 41 blocks across/);
+    assert.equal(grants.grantAt(35, 64, 0), null);
 });
