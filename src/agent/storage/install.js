@@ -10,9 +10,9 @@
 // the chest book, one file per server, world and dimension, under the bot's own folder.
 import settings from '../settings.js';
 import { registerCommand } from '../commands/index.js';
-import { isFormerScope, scopeOf } from '../memory/scope.js';
+import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { log } from '../library/skills.js';
-import { adoptFormerScope, scopeDir } from '../memory/files.js';
+import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { requestWatcher } from './asker.js';
 import { loadChestBook } from './chest_book.js';
 import { storageCommands } from './commands.js';

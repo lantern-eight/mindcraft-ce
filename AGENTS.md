@@ -13,7 +13,9 @@ play**: the bot may only know and do what a human survival player could.
 - New code lives in its own folders: `src/agent/fairplay/`, `src/agent/perception/` (what the bot has seen
   and heard, which fair play, world memory and corridors build on; no setting of its own), `src/agent/legs/`
   (route planning over what the bot has seen, put on by fair play, or by corridors with fair play off), `src/agent/memory/` (world memory, behind
-  the `world_memory` setting), `src/agent/storage/` (chest sorting, behind the `chest_sorting` setting), `src/agent/smelting/` (smelting,
+  the `world_memory` setting; it imports none of this fork's other features and is handed what it uses of them as
+  links, `docs/world-memory.md`), `src/agent/scope/` (which world and dimension the bot is in, and the folder each
+  keeps its files in; no setting of its own), `src/agent/storage/` (chest sorting, behind the `chest_sorting` setting), `src/agent/smelting/` (smelting,
   behind the `smelting` setting), `src/agent/reflexes/` (the threat reflexes, behind the `threat_reflexes` setting), `src/agent/neighbor/`
   (good-neighbor rules, behind the `good_neighbor` setting), `src/agent/explore/` (exploring, behind the `explore` setting), `src/agent/farming/`
   (tending fields, behind the `farming` setting), `src/agent/recovery/` (stuck recovery, behind the `stuck_recovery` setting), `src/agent/toolcare/` (the tools a walk digs with, behind the `tool_care` setting), `src/agent/trips/` (trips that say how they may get there, behind the `trips` setting) and
@@ -283,7 +285,7 @@ declined.
 ## Testing
 
 - **Tests first.** Use Node (see `.nvmrc`), then `npm test`.
-- Fair-play tests are `tests/fairplay/*.test.js`, perception tests are `tests/perception/*.test.js`, route-planning tests are `tests/legs/*.test.js`, world-memory tests are `tests/memory/*.test.js`,
+- Fair-play tests are `tests/fairplay/*.test.js`, perception tests are `tests/perception/*.test.js`, route-planning tests are `tests/legs/*.test.js`, world-memory tests are `tests/memory/*.test.js`, scope tests are `tests/scope/*.test.js`,
   chest-sorting tests are `tests/storage/*.test.js`, smelting tests are `tests/smelting/*.test.js`, threat-reflex tests are `tests/reflexes/*.test.js`,
   good-neighbor tests are `tests/neighbor/*.test.js`, farming tests are `tests/farming/*.test.js`, stuck-recovery tests are `tests/recovery/*.test.js`, tool-care tests are `tests/toolcare/*.test.js`, trip tests are `tests/trips/*.test.js` and corridor tests are `tests/corridor/*.test.js` (the runner globs `tests/**/*.test.js`); helpers go in `tests/helpers/`.
 - **A fork module's unit tests go in a folder named for it** (`tests/fairplay/` for `src/agent/fairplay/`). Tests of

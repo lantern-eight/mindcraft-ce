@@ -18,7 +18,6 @@
 // set of "legs" it is handed, so its tests need no game. `pathfinderLegs` is the real pair of legs.
 import pf from 'mineflayer-pathfinder';
 import { cancellable } from '../action_context.js';
-import { shapeForTrip } from '../library/trip_way.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const NOT_FOLLOWED = reason => ({ followed: false, reason });
@@ -589,8 +588,10 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
  * @param {object} [options]
  * @param {number} [options.hopTimeoutMs] - a hop that takes longer than this is given up. It is a last
  *   resort: a hop that is going nowhere is caught much sooner, by the pathfinder saying it is stuck
+ * @param {(movements: object) => void} [options.shapeMovements] - shapes the movements of a hop that gets past
+ *   a blockage, as the trip in flight may go (on foot only, say)
  */
-export function pathfinderLegs(bot, { hopTimeoutMs = 120000 } = {}) {
+export function pathfinderLegs(bot, { hopTimeoutMs = 120000, shapeMovements = () => {} } = {}) {
     // A hop never plans a slantwise step past a solid corner, which the bot is too wide to cut: Mindcraft-CE's
     // pathfinder patch refuses those steps for every Movements object.
     // For following the trail: no digging and no placing. The trail is ground the bot walked, so a
@@ -613,8 +614,8 @@ export function pathfinderLegs(bot, { hopTimeoutMs = 120000 } = {}) {
         }
         movements.placeCost = 2;
         movements.digCost = 10;
-        // A trip told to only walk, or only dig, or only build (library/trip_way.js) gets past it that way.
-        shapeForTrip(bot, movements);
+        // A trip told to only walk, or only dig, or only build gets past it that way.
+        shapeMovements(movements);
         return movements;
     };
     const near = (point, within = 1) => new pf.goals.GoalNear(point.x, point.y, point.z, within);

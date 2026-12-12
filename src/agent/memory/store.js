@@ -13,7 +13,7 @@
 import path from 'node:path';
 import { createCells, fileStorage } from './cells.js';
 import { createChanges } from './changes.js';
-import { readJsonFile, scopeDir, writeFileAtomic } from './files.js';
+import { readJsonFile, scopeDir, writeFileAtomic } from '../scope/files.js';
 import { loadPlaces } from './places.js';
 import { loadThings } from './things.js';
 import { loadTrail } from './trail.js';
@@ -24,7 +24,7 @@ const CHANGES_FILE = 'changes.json';
  * Opens (or starts) the memory for one scope.
  * @param {object} options
  * @param {string} options.baseDir - the folder holding every scope's memory
- * @param {string} options.scope - which world and dimension, from `scopeOf` in memory/scope.js
+ * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js
  * @param {() => number} [options.now]
  * @param {(a, b) => boolean} [options.canWalkStraight] - the trail's question; see trail.js
  */
