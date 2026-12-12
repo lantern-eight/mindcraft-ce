@@ -5,9 +5,10 @@
 // needs Docker and the `bedrock` branch's libraries (stage.js).
 //
 // The scenes put a player's build in the bot's way (a plank wall, a dirt wall it watched go up, a log cabin
-// beside a tree, planks put across a corridor it walked, a log wall the bot built itself for a player) and check
-// that the bot gets on with its job without breaking any of it. The test peeks at the real blocks to check; the
-// bot never may.
+// beside a tree, planks put across a corridor it walked, walls the bot built itself, for a player or across its
+// own way) and check that the bot gets on with its job without breaking any of it, while what it placed only to
+// get somewhere (a pillar) or to use (a crafting table) it takes back. The test peeks at the real blocks to
+// check; the bot never may.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,29 +45,34 @@ try {
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
 
-    bot = initBot(NAME);
-    bot.on('error', error => console.error('Bot error:', error.message));
-    await stage.join(bot);
     const cmd = stage.cmd;
-
-    // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
-    const agent = {
-        name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
-        prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
-        openChat: () => {}, handleMessage: () => {},
-        clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
-        requestInterrupt: () => {
-            bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
-        },
-        isIdle: () => !agent.actions.executing,
-    };
-    agent.actions = new ActionManager(agent);
-    initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'neighbor-memory-')) });
-    assert.ok(handle, 'fair play installed');
-    const neighbor = installGoodNeighbor(agent, { config });
-    assert.ok(neighbor, 'good-neighbor rules installed');
+    // One folder for world memory, kept across a restart of the bot, as a real bot's is.
+    const memoryDir = mkdtempSync(path.join(tmpdir(), 'neighbor-memory-'));
+    let agent, handle, neighbor;
+    /** Joins the bot and gives it the parts of a CE agent that skills, reflexes and fair play use, without a model. */
+    async function startBot() {
+        bot = initBot(NAME);
+        bot.on('error', error => console.error('Bot error:', error.message));
+        await stage.join(bot);
+        agent = {
+            name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
+            prompter: { profile: {}, getInitModes: () => ({}) },
+            self_prompter: { isActive: () => false, stopLoop: () => {} },
+            openChat: () => {}, handleMessage: () => {},
+            clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
+            requestInterrupt: () => {
+                bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
+            },
+            isIdle: () => !agent.actions.executing,
+        };
+        agent.actions = new ActionManager(agent);
+        initModes(agent);
+        handle = installFairPlay(agent, { memoryDir });
+        assert.ok(handle, 'fair play installed');
+        neighbor = installGoodNeighbor(agent, { config });
+        assert.ok(neighbor, 'good-neighbor rules installed');
+    }
+    await startBot();
     const act = (label, fn, timeout = 3) => agent.actions.runAction(label, fn, { timeout });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek; the bot may not
     /** The cells of a box that no longer hold the block they should. */
@@ -103,6 +109,17 @@ try {
     await cmd(`tp ${NAME} 0.5 ${GROUND_Y} 0.5 0 0`);
     await delay(2500);
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
+    /** How many of an item the bot holds. */
+    const holding = name => bot.inventory.items().filter(item => item.name === name).reduce((n, item) => n + item.count, 0);
+    /** Places blocks as the build a player asked for: one action, with the player behind it. */
+    const buildFor = async (player, name, cells) => {
+        agent.taskAgent = { is_running: true, source: player };
+        try {
+            return await act('test:build', async () => {
+                for (const [x, y, z] of cells) await skills.placeBlock(bot, name, x, y, z);
+            }, 3);
+        } finally { delete agent.taskAgent; }
+    };
 
     await step('a plank wall across the way is never dug through', async () => {
         await reset();
@@ -207,15 +224,9 @@ try {
         assert.ok(treeLogs >= 4, `the tree grew (${treeLogs} logs)`);
         // Steve asks for a wall: three logs wide and two high, to the west, nearer than the tree. A task started
         // by a player keeps who it is for, as the agent's own does.
-        agent.taskAgent = { is_running: true, source: 'Steve' };
         const wall = [];
         for (const y of [70, 71]) for (const z of [-1, 0, 1]) wall.push([-3, y, z]);
-        let built;
-        try {
-            built = await act('test:build', async () => {
-                for (const [x, y, z] of wall) await skills.placeBlock(bot, 'oak_log', x, y, z);
-            }, 3);
-        } finally { delete agent.taskAgent; }
+        const built = await buildFor('Steve', 'oak_log', wall);
         assert.deepEqual(missing('oak_log', [-3, 70, -1], [-3, 71, 1]), [], `the wall was built: ${built.text}`);
         await waitFor(() => wall.every(([x, y, z]) => handle.memory?.cells?.tagOf(x, y, z) === 'kept'), 5000,
             () => `memory has the wall tagged ${wall.map(([x, y, z]) => handle.memory?.cells?.tagOf(x, y, z)).join(',')}`);
@@ -224,11 +235,15 @@ try {
         // Up a pillar of its own to look round, and back down: the pathfinder builds it, so it may take it down.
         await cmd(`tp ${NAME} 0.5 70 4.5 -90 0`);
         await delay(1500);
-        const up = await act('test:up', () => skills.goToPosition(bot, 0, 73, 4, 0), 1);
+        const climbed = [];
+        const onPlaced = (oldBlock, newBlock) => climbed.push((newBlock ?? oldBlock).position.clone());
+        bot.on('blockPlaced', onPlaced);
+        let up;
+        try { up = await act('test:up', () => skills.goToPosition(bot, 0, 73, 4, 0), 1); } finally { bot.off('blockPlaced', onPlaced); }
         assert.ok(bot.entity.position.y >= 72.9, `up the pillar: ${up.text}`);
-        const pillar = [70, 71, 72].map(y => rawName(0, y, 4));
-        assert.ok(pillar.every(name => name && name !== 'air'), `it stands on a pillar it built: ${pillar}`);
-        const pillarTags = [70, 71, 72].map(y => handle.memory?.cells?.tagOf(0, y, 4));
+        assert.ok(climbed.length >= 2, `it built its way up (${climbed.join(' ')}): ${up.text}`);
+        const pillarTags = climbed.map(p => handle.memory?.cells?.tagOf(p.x, p.y, p.z));
+        assert.ok(pillarTags.every(tag => tag === 'placed'), `what it built to climb is its to take down: ${climbed.join(' ')} tagged ${pillarTags}`);
         const down = await act('test:down', () => skills.goToPosition(bot, 0, 70, 4, 0), 1);
         assert.ok(bot.entity.position.y < 70.5, `back down, tagged ${pillarTags}: ${down.text}`);
 
@@ -255,6 +270,71 @@ try {
         const plank = await act('test:break', () => skills.breakBlockAt(bot, -4, 70, 2));
         assert.equal(rawName(-4, 70, 2), 'oak_planks', `the plank in the box stands: ${plank.text}`);
         return { felled, pillarTags, refused: told.text.trim(), granted: said[0] };
+    });
+
+    await step('crafting puts down the bot\'s own table to use, and takes it back up', async () => {
+        await reset();
+        await cmd(`give ${NAME} oak_planks 3`);
+        await cmd(`give ${NAME} stick 2`);
+        await cmd(`give ${NAME} crafting_table 1`);
+        await delay(1500);
+        const result = await act('test:craft', () => skills.craftRecipe(bot, 'wooden_pickaxe', 1), 2);
+        assert.equal(holding('wooden_pickaxe'), 1, `it crafted: ${result.text}`);
+        assert.equal(holding('crafting_table'), 1, `and its table is back in its bag: ${result.text}`);
+        assert.equal(count('crafting_table', [-8, 68, -8], [8, 74, 8]), 0, 'none is left standing');
+        return { text: result.text.trim().slice(-300) };
+    });
+
+    await step('a plank wall the bot built across the way is never dug through, as a player\'s is not', async () => {
+        await reset();
+        // A closed room of bedrock, two high. The bot walls it across with planks of its own, and is then sent
+        // to the far side: the only way is through its own wall, which it leaves standing.
+        await cmd('fill -2 69 -1 2 72 11 bedrock');
+        await cmd('fill -1 70 0 1 71 10 air');
+        await cmd(`tp ${NAME} 0.5 70 1.5 0 0`);
+        await cmd(`give ${NAME} oak_planks 6`);
+        await cmd(`give ${NAME} dirt 16`);
+        await delay(1500);
+        const cells = [];
+        for (const y of [70, 71]) for (const x of [-1, 0, 1]) cells.push([x, y, 5]);
+        const built = await act('test:build', async () => {
+            for (const [x, y, z] of cells) await skills.placeBlock(bot, 'oak_planks', x, y, z);
+        }, 3);
+        assert.deepEqual(missing('oak_planks', [-1, 70, 5], [1, 71, 5]), [], `the wall was built: ${built.text}`);
+        const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 9, 1), 2);
+        assert.deepEqual(missing('oak_planks', [-1, 70, 5], [1, 71, 5]), [], `the wall is whole: ${result.text}`);
+        assert.ok(bot.entity.position.z < 5, 'and the bot is still on its own side of it');
+        return { text: result.text.trim().slice(-300) };
+    });
+
+    await step('a pillar the bot\'s own code builds under its feet, jumping, it may dig back down', async () => {
+        await reset();
+        await cmd(`give ${NAME} dirt 8`);
+        await delay(1500);
+        // As model-written code would pillar up: jump, and place a block where the feet were. No pathfinder.
+        const built = await act('test:pillar', async () => {
+            await bot.equip(bot.inventory.items().find(item => item.name === 'dirt'), 'hand');
+            for (let i = 0; i < 3; i++) {
+                const floor = 70 + i;
+                bot.setControlState('jump', true);
+                await waitFor(() => bot.entity.position.y > floor + 1.05, 3000, () => `the jump from ${floor} reached ${bot.entity.position.y}`);
+                await bot.placeBlock(bot.blockAt(new Vec3(0, floor - 1, 0)), new Vec3(0, 1, 0));
+                bot.setControlState('jump', false);
+                await waitFor(() => bot.entity.onGround && bot.entity.position.y > floor + 0.9, 3000, () => `landing on ${floor}: ${bot.entity.position}`);
+            }
+        }, 1);
+        const pillar = [70, 71, 72].map(y => rawName(0, y, 0));
+        assert.deepEqual(pillar, ['dirt', 'dirt', 'dirt'], `it stands on its pillar: ${built.text}`);
+        const tags = [70, 71, 72].map(y => handle.memory?.cells?.tagOf(0, y, 0));
+        // Back down, a block at a time, each its own action: none of them is the one that built the pillar.
+        const said = [];
+        for (const y of [72, 71, 70]) {
+            const dug = await act('test:down', () => skills.breakBlockAt(bot, 0, y, 0));
+            said.push(dug.text.trim());
+            assert.equal(rawName(0, y, 0), 'air', `the pillar block at ${y} is dug (tagged ${tags}): ${dug.text}`);
+            await waitFor(() => bot.entity.onGround, 3000, () => `falling from ${y}`);
+        }
+        return { tags };
     });
 
     await step('a way walked before, walled up with planks as the bot watches, is neither dug through nor round', async () => {
@@ -293,6 +373,31 @@ try {
         assert.equal(count('oak_planks', [0, 70, 2], [0, 71, 2]), 2, 'the planks are where they were put');
         assert.equal(count('dirt', [-10, 70, -1], [9, 71, 1]), dirt, 'and none of the dirt beside them was dug');
         return { said: result.text.split('\n').filter(line => /blocked|dig/.test(line)) };
+    });
+
+    await step('restarted, the bot still knows the wall it built for a player is theirs', async () => {
+        await reset({ facing: -90 });
+        await cmd(`give ${NAME} oak_log 2`);
+        await delay(1500);
+        const built = await buildFor('Steve', 'oak_log', [[-3, 70, 0], [-3, 70, 1]]);
+        assert.deepEqual(missing('oak_log', [-3, 70, 0], [-3, 70, 1]), [], `the wall was built: ${built.text}`);
+        await waitFor(() => handle.memory?.cells?.ownerOf(-3, 70, 0) === 'Steve', 5000, () => 'memory never tagged the wall Steve\'s');
+        // The bot leaves, as a bot that is stopped saves what it remembers, and comes back with nothing from
+        // before but its memory folder.
+        const left = new Promise(resolve => bot.once('end', resolve));
+        bot.quit();
+        await Promise.race([left, delay(10000)]);
+        await delay(3000);
+        neighbor.stop();
+        await startBot();
+        await cmd(`tp ${NAME} 0.5 70 0.5 -90 0`);
+        await delay(2500);
+        await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);
+        assert.equal(handle.memory.cells.ownerOf(-3, 70, 0), 'Steve', 'read back from disk');
+        const told = await act('test:break', () => skills.breakBlockAt(bot, -3, 70, 0));
+        assert.equal(rawName(-3, 70, 0), 'oak_log', `the wall stands: ${told.text}`);
+        assert.match(told.text, /refused: I built it for Steve\. It is Steve's/);
+        return { refused: told.text.trim() };
     });
 
     await step('after all of that, the bot sent no command', () => {

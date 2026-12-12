@@ -27,7 +27,7 @@ export const VIEWS = ['narrow', 'all'];
 export const TYPICAL_MINUTES = {
     smoke_scenarios: 0.6, fairplay_perception_smoke: 0.5, fairplay_scenarios: 1.4, narrow_view_scenarios: 1.2, look_first_scenarios: 2,
     memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 5.5, hazard_scenarios: 2, travel_scenarios: 1,
-    explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 2.2, storage_scenarios: 2.8,
+    explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 3.5, storage_scenarios: 2.8,
     stow_scenarios: 2.4, storage_agent_scenarios: 0.8, smelting_scenarios: 14, farming_scenarios: 10, danger_scenarios: 1.5,
     mob_scenarios: 6.3, threat_scenarios: 6, survival_scenarios: 5, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
     narration_scenarios: 0.8, crafting_scenarios: 2.5,
