@@ -8,15 +8,29 @@ cache.
 
 ## The Layout
 
-A native tool request (the default, `use_function_calling: true`) goes from what changes least to what changes
-most:
+Every request is laid out the same way, for every model, by `src/models/prompt_layout.js`, from what changes
+least to what changes most:
 
 | Part | Changes when |
 |---|---|
-| The tools | The tool set changes (a blocked action, a new augment), or another role asks (the Brain's tools differ from the Task's) |
-| The system prompt: the profile's instructions, then the current goal and the memory summary at its end | A goal is set or dropped, or the history is summarized (for Claude the summary goes with the fresh state instead; see below) |
+| The tools (native tool requests only) | The tool set changes (a blocked action, a new augment), or another role asks (the Brain's tools differ from the Task's) |
+| The system prompt: the profile's instructions, the command docs, the current goal | A goal is set or dropped |
 | The conversation so far: player messages, the bot's replies and tool calls, tool results, and system notes (deaths, mode changes) where they happened | It only grows during a task; summarizing cuts its start |
-| The fresh state: stats, nearby entities and blocks, inventory, and the map's terrain block (`$TOPOGRAPHY`) when the template names it | Every call. It is sent once and never kept |
+| The fresh block, headed `CURRENT STATE`: the stats, nearby entities and blocks, the map's terrain block, the inventory, the memory summary, the examples and the code docs, as far as the template names them | Every call. It is sent once and never kept |
+
+The template decides what is in the fresh block: a part it doesn't name is not sent (except on the native tool
+path, which always gets the stats and the inventory, as on Mindcraft-CE). Its changing parts (`$STATS`,
+`$TOPOGRAPHY`, `$INVENTORY`, `$MEMORY`, `$EXAMPLES`, `$CODE_DOCS`, `$ACTION`) are taken out of the system
+prompt: a line that held only those goes, and one note takes the first one's place, saying that what changes
+is given at the end of the conversation. This works for any template, a profile's own included; nothing has to
+be marked in it. Before the bot is in the world its state is not read, and the rest still comes.
+
+The changing parts that aren't the bot's state belong there too. The memory summary is rewritten whenever the
+stored history passes `max_messages` turns (15 by default): it cuts the oldest five and summarizes them, and
+during a task that is every two or three steps, since each step stores two turns. In the system prompt, each
+rewrite would hide the whole conversation after it from the cache. A task keeps every turn the new summary
+covers in its own history, so the model loses nothing by reading it at the end. The examples of the legacy
+`!command` mode are picked for each message.
 
 Two things used to break this, for every provider, and are fixed:
 
@@ -27,18 +41,22 @@ Two things used to break this, for every provider, and are fixed:
   marked `SYSTEM:`.
 
 OpenAI, DeepSeek and Gemini 2.5 and later cache a repeated start by themselves, and local servers (Ollama,
-llama.cpp, LM Studio, vLLM) reuse the work they did for one. They need nothing more than the layout.
+llama.cpp, LM Studio, vLLM) reuse the work they did for one. They need nothing more than the layout: each call
+can reuse the system prompt and the whole conversation.
 OpenAI also takes a `prompt_cache_key`, which helps it send requests that share a start to the same
 machine; a profile can set it in its model's `params`, which are passed through to the request.
 
 ## Claude
 
-Claude caches only what a request marks. `src/models/prompt_cache.js` puts three markers (of the four
-allowed) on every native tool request to Claude:
+Claude caches only what a request marks. Marking is the Claude client's business, not the prompter's:
+`src/models/prompt_cache.js`, called by `claude.js` and by the Claude branch of `_tool_request.js`, puts three
+markers (of the four allowed) on every native tool request to Claude:
 
 1. the last tool, so a changed goal still finds the tools in the cache;
 2. the end of the system prompt;
-3. the last block of the conversation that the next call will send again, which leaves the fresh state out.
+3. the last block of the conversation that the next call will send again, which leaves the fresh block out.
+
+The client knows the fresh block by its heading (`isFreshTurn`).
 
 During a task each call is the last one plus a turn or two, so it reads everything up to its newest turn
 from the cache and writes only that turn. Measured on Claude Haiku 5.5, ten calls of one task: the first
@@ -48,37 +66,20 @@ the one-hour lifetime), and a read a tenth or less, so a cached start pays for i
 
 ### The Legacy `!command` Mode
 
-With `use_function_calling: false` the bot answers in text with `!commands`, and the prompt is the system
-prompt: the profile's instructions and the command list, then the goal and the memory summary, then the
-examples of this turn. The per-turn state the template names (`$STATS`, `$TOPOGRAPHY`, `$INVENTORY`) is not
-in it: for every provider it goes after the conversation, as its latest message, headed `CURRENT STATE`, as on
-the tool path (Mindcraft-CE's #186, `withState` in `src/models/prompter.js`). The default prompt keeps the
-fixed parts first, so providers that cache by themselves can reuse everything before the examples.
-
-For Claude, `src/models/prompt_cache.js` goes further. It takes every part that changes each turn (the state,
-`$EXAMPLES`, `$CODE_DOCS`, `$ACTION`) out of the system prompt, leaving a note where the first
-was, and sends them once, as a last block after the conversation, headed `CURRENT STATE`. It marks the end of
-the system prompt and the last turn of the conversation, as on the tool path. This works for any template, a
-profile's own included; nothing has to be marked in it. The coding prompt goes the same way. The model gets
-the same text, the per-turn part after the conversation instead of before it.
+With `use_function_calling: false` the bot answers in text with `!commands`, and Claude's text requests are
+marked the same way, without the tools: the end of the system prompt and the last turn of the conversation, with
+the fresh block in a block of its own after it. Only a request with a fresh block is marked, as only those are
+turns of a conversation; the coding prompt goes the same way.
 
 Measured on Claude Haiku 5.5, six calls of one task in this mode: the first wrote its 3,200-token start, and
 each later call read 93 to 95% of its prompt from the cache, leaving only the 180-token fresh state uncached.
 
 ### The Memory Summary
 
-The stored history keeps `max_messages` turns (15 by default). Past that it cuts the oldest five and rewrites
-the memory summary, and during a task that is every two or three steps, since each step stores two turns.
-With the summary in the system prompt, each rewrite changed the system prompt and lost the cached
-conversation after it. So for Claude the summary, like the stats, leaves the system prompt (a note stays
-where it was) and goes with the fresh state, as `Summarized memory: '...'`, on both paths. A task keeps every
-turn the new summary covers in its own history, so the model loses nothing by reading it at the end. The
-role prompts that hold live stats (the RP agent's) send those the same way.
-
 Measured on Claude Haiku 5.5, one session through the real history (12 earlier turns, a task of eight steps,
 then a second conversation of three): with the summary in the system prompt, 4 of the 11 calls read only the
 tools and rewrote everything after them, and the session read 82% of its prompt tokens from the cache. With
-it in the fresh state, every call after the first read the whole start the call before it marked: 88%,
+it in the fresh block, every call after the first read the whole start the call before it marked: 88%,
 most of the rest being the first call's write. The summary adds about 70 uncached tokens to each call.
 
 `prompt_caching` in `settings.js`:
@@ -87,7 +88,7 @@ most of the rest being the first call's write. The summary adds about 70 uncache
 |---|---|
 | `"5m"` (default) | A cached start lasts 5 minutes from its last use. Each call renews it, so a busy bot keeps it |
 | `"1h"` | An hour, for a bot spoken to with long pauses. Writing costs twice the input price instead of 1.25 times |
-| `"off"` | No markers: the request is sent as it was before prompt caching |
+| `"off"` | No markers. The request is laid out as for any other model |
 
 ## Checking That It Works
 
@@ -100,7 +101,7 @@ several steps, `cached` should soon be most of `input`. If it stays at zero:
 - Something early in the request changes on every call. Set `log_all_prompts` and compare two prompts.
 
 To check against the API itself, after changing how a request is put together (`prompter.js`,
-`_tool_request.js`, `claude.js`, `prompt_cache.js`, the prompt templates), run
+`prompt_layout.js`, `_tool_request.js`, `claude.js`, `prompt_cache.js`, the prompt templates), run
 `node tests/live/prompt_cache_check.js --paid`. It is billed, so it won't start without `--paid`. It plays
 one task of six steps on Claude Haiku 5.5 (`--model=`, `--steps=` to change them) through the real prompt and
 tools, prints what each call read from the cache, wrote and left uncached, and fails unless every call after
@@ -117,9 +118,7 @@ input.
 - Between two conversations the history is stored as text ("Tool call ..." lines and `SYSTEM` results), while
   a task sends tool calls as structured turns. The first call of a new conversation therefore reads only the
   tools and system prompt from the cache, not the turns of the last task.
-- In the legacy `!command` mode, providers other than Claude get this turn's examples at the end of the system
-  prompt, so they reuse only the start of it, not the conversation after it.
-- Other text requests (the memory summary, the bot-to-bot responder, image descriptions) are sent once each
-  and carry no markers.
+- Other text requests (the memory summary, the bot-to-bot responder, image descriptions) are sent once each,
+  with no fresh block and no markers.
 - A cache belongs to one model. Roles set to different models (`brain_model`, `task_model`) each keep their
   own.

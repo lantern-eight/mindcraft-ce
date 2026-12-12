@@ -11,11 +11,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
-- The bot's per-turn state (stats, inventory, and the map's terrain block when the prompt names it) goes after
-  the conversation for every model, as its latest message, instead of in the system prompt. The system prompt
+- Every model gets the parts of its prompt that change from turn to turn after the conversation, as one last
+  message headed `CURRENT STATE`, instead of in the system prompt: the stats, the inventory, the map's terrain
+  block, the memory summary, the examples and the code docs, as far as the prompt names them. The system prompt
   and the conversation then stay the same from one request to the next, and providers that cache a repeated
-  start (OpenAI, DeepSeek, Gemini, local servers) can reuse them. Claude, with prompt caching on, was already
-  sent its state this way, and still is. As Mindcraft-CE merged it.
+  start (OpenAI, DeepSeek, Gemini, local servers) can reuse them, even when the memory summary is rewritten.
+  Claude, with prompt caching on, was already sent them this way. Where they were, the system prompt has one
+  note saying where they went, instead of empty tags. Mindcraft-CE moves the state this way (its #186); this
+  fork does it for every part that changes, with one layout for every model
+  ([docs/prompt-caching.md](docs/prompt-caching.md)).
 - An Ollama thinking model whose answer is still empty after one retry gets the plain "I thought too hard" reply,
   as the other model clients give, instead of having its reasoning taken as the answer: the reasoning can name
   commands the model only weighed, and the bot would run them. Reasoning a model starts with an unfinished or
