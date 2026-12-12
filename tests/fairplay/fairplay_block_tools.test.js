@@ -67,3 +67,16 @@ test('with fair play off, the tools read the world as the server sent it', async
     assert.equal(buried.name, 'oak_stairs');
     assert.equal(buried.seen, undefined);
 });
+
+test('placeBlockAt answers nothing about an unseen spot: no "Already matches" for a buried block', async t => {
+    const s = setup(t);
+    let placing = 0;
+    s.bot.modes = { isOn: () => false };
+    s.agent.actions.runAction = async () => { placing++; return { status: 'placing' }; };
+    const buried = await executeTool(s.agent, 'placeBlockAt', { type: 'oak_stairs', x: 2, y: -3, z: 0 });
+    assert.equal(placing, 1, 'it goes to place, as at any spot it has not seen');
+    assert.doesNotMatch(JSON.stringify(buried), /Already matches/);
+    const open = await executeTool(s.agent, 'placeBlockAt', { type: 'oak_stairs', x: 2, y: 1, z: 0 });
+    assert.match(open.text, /Already matches/, 'a stair in view is still recognised');
+    assert.equal(placing, 1);
+});

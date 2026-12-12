@@ -142,6 +142,14 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   doesn't know the block, it walks within three blocks and looks; one still hidden is reported as "can't
   see the block at …", never by name. `placeBlock` places against a side the bot can see. A stair given a
   facing is clicked looking that way, from a spot where the bot can see the side it clicks.
+- The building tools (`building_tools`, off by default, native function calling only) read what the bot
+  knows, as the searches do: `inspectBlock`, `inspectBlocks` and `inspectBuilding` give a spot it hasn't seen
+  as unseen (`"seen": false`, an `unseen` count, an `unseen` entry in the palette), never as the block the
+  server sent, and apart from unloaded, so the model knows to go and look. From outside, a house shows its
+  outer walls and whatever is in view through the door and the windows; the rooms and the far walls are
+  unseen until the bot walks in. `placeBlockAt` doesn't answer "Already matches" for a spot the bot hasn't
+  seen: it goes to place there, looking first. A `walkToCoordinates` that fails reports only the blocks round
+  the bot that it knows ([block-state-tools.md](block-state-tools.md)).
 - `!digDown` digs a staircase, one block forward for each block down, the way the bot faces. Each block it
   will stand on is in view before it steps onto it. It stops at lava or water it uncovers, a drop of more
   than two blocks, or a block it can't dig, and says which.
