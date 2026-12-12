@@ -33,6 +33,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
   It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
   play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
+- `goToSurface` climbs on out of a pit its climb dug more than a cell across, where it took the pit for the
+  surface: open sky overhead, and at head height open on two sides, though only onto more of the pit. It judged
+  each side alone, so the bot stood two blocks down in a hilltop and said it was out. It now takes the open
+  ground at its height as far as it runs, and a pit is that ground walled in all round.
 - Cutting a tall plant (sugar cane, bamboo, cactus) that gave fewer pieces than fell picks up again once a piece
   is in view, in the all-around view too, and when none is yet, walks round the plant's foot looking from each
   side. Seeing all around, it never looked again: a piece still rolling into the water beside the cane when the
