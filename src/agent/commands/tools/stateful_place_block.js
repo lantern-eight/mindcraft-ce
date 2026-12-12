@@ -39,7 +39,8 @@ class PlaceBlockAtTool extends BaseTool {
         const desired = Object.fromEntries(Object.entries(properties));
         const matches = snapshot => snapshot.loaded && skills.placementMatches(snapshot.name, type) && Object.entries(desired).every(([key,value]) => String(snapshot.properties[key]) === value);
         const before = blockSnapshot(bot, pos);
-        if (!before.loaded) return toolResult('failed', `Chunk not loaded at ${pos}.`, 'unloaded');
+        // Under fair play a spot the bot hasn't seen is placed at as any other, never answered from what the server sent.
+        if (!before.loaded && before.seen !== false) return toolResult('failed', `Chunk not loaded at ${pos}.`, 'unloaded');
         if (matches(before)) return toolResult('ok', `Already matches: ${JSON.stringify(before)}`);
         if (!bot.modes.isOn('cheat') && Object.keys(desired).length && (!type.endsWith('_stairs') || Object.keys(desired).some(k => !['facing', 'half'].includes(k))))
             return toolResult('failed', 'Normal placement supports explicit facing and half only for stairs; other explicit block states are not supported.', 'unsupported_state');
@@ -62,7 +63,7 @@ class PlaceBlockAtTool extends BaseTool {
                 if (matches(actual)) return toolResult('ok', `Placement verified: ${JSON.stringify(actual)}`);
                 await new Promise(resolve => setTimeout(resolve, 100));
             } while (Date.now() < deadline);
-            return toolResult('failed', `Placement not verified. Expected ${JSON.stringify({name:type, properties:desired})}; observed ${JSON.stringify(actual)}.`, actual.loaded ? 'state_mismatch' : 'unloaded');
+            return toolResult('failed', `Placement not verified. Expected ${JSON.stringify({name:type, properties:desired})}; observed ${JSON.stringify(actual)}.`, actual.loaded ? 'state_mismatch' : actual.seen === false ? 'unseen' : 'unloaded');
         };
         const code_return = await agent.actions.runAction('action:placeBlockAt', actionFn);
         return code_return;

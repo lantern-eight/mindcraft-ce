@@ -79,3 +79,16 @@ test('walking progress watchdog ignores jitter and detects a genuine stop',async
         await assert.rejects(monitor.promise,error=>error.code==='stuck');
     } finally {monitor.stop();}
 });
+
+test('under fair play a failed walk reports only the blocks the bot knows round it',async t=>{
+    const { setWorldQueries } = await import('../src/agent/library/world_queries.js');
+    // the bot knows nothing round it: every spot is unseen, whatever the server sent
+    setWorldQueries({ blockAt:()=>null, believedAt:()=>null, whyNoBlock:()=>'unseen' });
+    t.after(()=>setWorldQueries(null));
+    setSettings({building_tools:true});
+    const f=fixture(()=>Promise.reject(new Error('No path to the goal!')));
+    const result=await executeTool(f.agent,'walkToCoordinates',{x:2,y:65,z:3});
+    assert.equal(result.code,'unreachable');
+    assert.doesNotMatch(result.text,/oak_stairs/);
+    assert.match(result.text,/"seen":false/);
+});
