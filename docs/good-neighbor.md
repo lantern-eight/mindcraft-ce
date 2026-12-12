@@ -74,19 +74,20 @@ may then break those blocks, whatever protects them, a protected area included. 
 
 The bot places blocks for two reasons, and treats them in two ways:
 
-- **To get somewhere** (temporary): the pathfinder's pillars, bridges and steps, and any block put straight
-  under the bot while it is over that cell, however it was placed (model-written code pillaring up included).
-  The bot may take these down again, so it can climb back down a pillar it built.
-- **To stay** (kept): every other block it places. A house, a wall, a floor, a chest, a torch. It leaves these
+- **To get somewhere** (temporary): the pathfinder's pillars, bridges and steps. The bot may take these down
+  again, so it can climb back down a pillar it built.
+- **To stay** (kept): every block an action places (a command, model-written code), wherever it goes. A house,
+  a wall, a floor, a chest, a torch, a tower. A tower a player asks for goes up just as a pillar to look round
+  does, a block under the bot's feet at each jump, so code pillaring up builds kept blocks too. It leaves these
   standing like anyone's build: `!collectBlocks oak_log` takes a tree, not its cabin, and a walk goes round
   its wall. The action that placed a kept block may still rework it while it runs: a build fixes a misplaced
   block, crafting picks its crafting table back up, and a walk the action sends the bot on may dig through
   what it built (out of a hut it built round itself). One an action left behind when it stopped stays.
 
 What a block is made of doesn't decide, and neither does the model: why it was placed does, and that shows in
-how. The pathfinder places only to move the bot, and does it from its own loop, outside every action. A block
-right under the bot is holding it up. Everything else is kept; a wrong guess that way leaves a block standing,
-never a build broken.
+how. The pathfinder places only to move the bot, and does it from its own loop, outside every action. Outside
+every action, a block right under the bot is holding it up, and is temporary too. Everything else is kept; a
+wrong guess that way leaves a block standing, never a build broken.
 
 **Whose a kept block is.** With [world memory](world-memory.md#who-changed-a-cell) on, a block built by an
 action a player asked for is that player's: a house built because Steve asked is Steve's, and only Steve can
@@ -159,10 +160,10 @@ it started.
   the bot has looked. A wall of logs is wider than a trunk and stays protected.
 - **Any player can grant, not only the block's owner,** except for a block the bot built for a player. Of
   other players' builds, the bot doesn't know whose a block is, only that it is someone's.
-- **Kept or temporary is judged by how a block was placed.** Model-written code that builds a bridge out ahead
-  of the bot, rather than under its feet, builds kept blocks: the bot won't take them down later unless a player
-  lets it. And an action that builds and then collects in one go can take back what it built in that same
-  action.
+- **Kept or temporary is judged by how a block was placed.** Model-written code that pillars up or bridges out
+  builds kept blocks, as a tower is: the bot may climb back down in that same action, but not in a later one
+  unless a player lets it. And an action that builds and then collects in one go can take back what it built
+  in that same action.
 - **Without world memory, whose a kept block is isn't recorded,** and the bot only knows its own blocks from
   this session. After a restart, a wall it built is judged as anyone's would be: by what it is made of.
 - **A goal a player set with the self-prompter** counts as the bot's own idea: what it builds for that goal is

@@ -36,20 +36,26 @@ test('while the pathfinder places, a block an action places is still kept', asyn
     await inAction(bot, async () => assert.equal(placementKind(bot, block(8, 64, 0, 'oak_planks')), 'kept'));
 });
 
-test('a block placed straight under the bot, in the air, is temporary whoever placed it: a pillar', async () => {
+test('outside any action, a block placed straight under the bot, in the air, is temporary: a pillar', () => {
     const bot = botAt([0.5, 65.2, 0.5]);
     bot.entity.onGround = false;
-    await inAction(bot, async () => {
-        assert.equal(placementKind(bot, block(0, 64, 0)), 'temporary', 'model code pillaring up');
-        assert.equal(placementKind(bot, block(0, 62, 0)), 'kept', 'a block further down is no pillar under it');
-        assert.equal(placementKind(bot, block(1, 64, 0)), 'kept', 'nor is one beside its column');
-    });
+    assert.equal(placementKind(bot, block(0, 64, 0)), 'temporary');
+    assert.equal(placementKind(bot, block(0, 62, 0)), 'kept', 'a block further down is no pillar under it');
+    assert.equal(placementKind(bot, block(1, 64, 0)), 'kept', 'nor is one beside its column');
 });
 
-test('a block under the feet of a bot leaning out over the edge is temporary: a bridge, by any route', async () => {
+test('a block an action places under the bot\'s feet is kept: a tower a player asked for goes up that way', async () => {
+    const bot = botAt([0.5, 65.2, 0.5]);
+    bot.entity.onGround = false;
+    await inAction(bot, async () => assert.equal(placementKind(bot, block(0, 64, 0)), 'kept', 'model code jumping and placing'));
+    const leaning = botAt([3.4, 64, 0.5]);
+    await inAction(leaning, async () => assert.equal(placementKind(leaning, block(3, 63, 0)), 'kept', 'or bridging out over an edge'));
+});
+
+test('a block under the feet of a bot leaning out over the edge, outside any action, is temporary', () => {
     // Sneaking at the edge, the bot's middle is over the empty cell it places into.
     const bot = botAt([3.4, 64, 0.5]);
-    await inAction(bot, async () => assert.equal(placementKind(bot, block(3, 63, 0)), 'temporary'));
+    assert.equal(placementKind(bot, block(3, 63, 0)), 'temporary');
 });
 
 test('without a body or a block to judge, a placement is kept', () => {

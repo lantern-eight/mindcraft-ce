@@ -307,14 +307,15 @@ try {
         return { text: result.text.trim().slice(-300) };
     });
 
-    await step('a pillar the bot\'s own code builds under its feet, jumping, it may dig back down', async () => {
+    await step('a pillar the bot\'s own code builds under its feet is kept: that action climbs back down, a later one leaves it', async () => {
         await reset();
         await cmd(`give ${NAME} dirt 8`);
         await delay(1500);
-        // As model-written code would pillar up: jump, and place a block where the feet were. No pathfinder.
-        const built = await act('test:pillar', async () => {
+        // As model-written code pillars up, and as a tower a player asked for goes up: jump, and place a block
+        // where the feet were. No pathfinder.
+        const pillarUp = async (height) => {
             await bot.equip(bot.inventory.items().find(item => item.name === 'dirt'), 'hand');
-            for (let i = 0; i < 3; i++) {
+            for (let i = 0; i < height; i++) {
                 const floor = 70 + i;
                 bot.setControlState('jump', true);
                 await waitFor(() => bot.entity.position.y > floor + 1.05, 3000, () => `the jump from ${floor} reached ${bot.entity.position.y}`);
@@ -322,19 +323,28 @@ try {
                 bot.setControlState('jump', false);
                 await waitFor(() => bot.entity.onGround && bot.entity.position.y > floor + 0.9, 3000, () => `landing on ${floor}: ${bot.entity.position}`);
             }
+        };
+        // Up and back down in one action: what an action built, it may rework while it runs.
+        let tags = [];
+        const roundTrip = await act('test:pillar', async () => {
+            await pillarUp(3);
+            assert.deepEqual([70, 71, 72].map(y => rawName(0, y, 0)), ['dirt', 'dirt', 'dirt'], 'it stands on its pillar');
+            tags = [70, 71, 72].map(y => handle.memory?.cells?.tagOf(0, y, 0));
+            for (const y of [72, 71, 70]) {
+                await skills.breakBlockAt(bot, 0, y, 0);
+                assert.equal(rawName(0, y, 0), 'air', `the pillar block at ${y} is dug (tagged ${tags})`);
+                await waitFor(() => bot.entity.onGround, 3000, () => `falling from ${y}`);
+            }
         }, 1);
-        const pillar = [70, 71, 72].map(y => rawName(0, y, 0));
-        assert.deepEqual(pillar, ['dirt', 'dirt', 'dirt'], `it stands on its pillar: ${built.text}`);
-        const tags = [70, 71, 72].map(y => handle.memory?.cells?.tagOf(0, y, 0));
-        // Back down, a block at a time, each its own action: none of them is the one that built the pillar.
-        const said = [];
-        for (const y of [72, 71, 70]) {
-            const dug = await act('test:down', () => skills.breakBlockAt(bot, 0, y, 0));
-            said.push(dug.text.trim());
-            assert.equal(rawName(0, y, 0), 'air', `the pillar block at ${y} is dug (tagged ${tags}): ${dug.text}`);
-            await waitFor(() => bot.entity.onGround, 3000, () => `falling from ${y}`);
-        }
-        return { tags };
+        assert.ok(roundTrip.success, `up and back down: ${roundTrip.text}`);
+        assert.ok(tags.every(tag => tag === 'kept'), `code's pillar is kept, as a tower is: ${tags}`);
+        // Up again; a later action leaves it standing, as it would a tower someone asked for.
+        const built = await act('test:pillar', () => pillarUp(2), 1);
+        assert.deepEqual([70, 71].map(y => rawName(0, y, 0)), ['dirt', 'dirt'], `it stands on its pillar: ${built.text}`);
+        const told = await act('test:down', () => skills.breakBlockAt(bot, 0, 71, 0));
+        assert.equal(rawName(0, 71, 0), 'dirt', `the pillar stands: ${told.text}`);
+        assert.match(told.text, /refused: I built it to keep/);
+        return { tags, refused: told.text.trim() };
     });
 
     await step('a way walked before, walled up with planks as the bot watches, is neither dug through nor round', async () => {
