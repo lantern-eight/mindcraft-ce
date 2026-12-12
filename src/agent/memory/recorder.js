@@ -24,7 +24,7 @@ import { boxInView, buildStopsSightTable } from '../perception/sight.js';
 import { scanSection, sectionsInRange } from '../perception/block_scan.js';
 import { editionOf } from '../edition/index.js';
 import { propsOfState } from './block_state.js';
-import { AIR, OTHER_NAME } from './cells.js';
+import { AIR, OTHER_NAME, cubeKey } from './cells.js';
 import { isCrop, isHerdAnimal, isRipe, isShelf, kindOf, moveKindOf, partnerOffset, startsPlace } from './kinds.js';
 import { createNoticing, herdsIn, nearKey } from './noticing.js';
 import { checkTold } from './told.js';
@@ -32,7 +32,6 @@ import { checkTold } from './told.js';
 const TAU = 2 * Math.PI;
 const WATCHING_MS = 60_000; // a cell seen this recently was being watched: a change to it is no surprise
 const containerWatch = new WeakMap(); // bot -> the one wrapper around its openBlock
-const cubeKey = (cx, cy, cz) => `${cx},${cy},${cz}`;
 
 /**
  * @param {object} options
@@ -346,7 +345,7 @@ export function createRecorder({ bot, memory, perception = null, placement = () 
             if (herds.has(key) || !sight.canSeePoint(eye, { x: herd.x + 0.5, y: herd.y + 0.5, z: herd.z + 0.5 }, looking)) continue;
             things.setHerds(herd.x >> 4, herd.y >> 4, herd.z >> 4, [], how);
         }
-        for (const [key, seen] of herds) things.setHerds(...key.split(',').map(Number), seen, how);
+        for (const { cx, cy, cz, herds: seen } of herds.values()) things.setHerds(cx, cy, cz, seen, how);
         forgetOldLooks(now());
         // What this look took in may include the spot of a place a player told the bot of.
         checkTold(memory, bot.entity.position);

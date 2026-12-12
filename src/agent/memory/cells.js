@@ -41,7 +41,8 @@ const TAGS = new Set(['placed', 'kept', 'dug', 'built']);
 /** The tags of a block the bot itself put in a cell (see `tag`). */
 export const OWN_BLOCK_TAGS = new Set(['placed', 'kept']);
 
-const cubeKey = (cx, cy, cz) => `${cx},${cy},${cz}`;
+/** A cube's key in maps of cubes (or of regions), for every part of memory that keeps one. */
+export const cubeKey = (cx, cy, cz) => `${cx},${cy},${cz}`;
 const cellIndex = (x, y, z) => ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
 
 /** Distance from a point to the nearest part of a box that starts at (x, y, z) and is `size` wide. */

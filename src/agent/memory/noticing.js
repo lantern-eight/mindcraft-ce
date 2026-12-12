@@ -10,7 +10,7 @@
 // `pass` is the recorder's look-around in progress, or null for a cell seen outside one: what appeared and was
 // built during it (as runs of x, y, z), the cells first seen in it (`fresh`, by nearKey), the cube being gone over
 // and the feet the look began at.
-import { AIR, OWN_BLOCK_TAGS } from './cells.js';
+import { AIR, OWN_BLOCK_TAGS, cubeKey } from './cells.js';
 import { isCrop, wasBuilt } from './kinds.js';
 
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
@@ -124,20 +124,21 @@ export function createNoticing({ cells, things, changes, places }, kindFor) {
  * Herd animals seen in a look, grouped per cube: for each cube, one herd per kind of animal, at the middle of them
  * (rounded down, so it stays inside their cube).
  * @param {Iterable<{name: string, position: {x, y, z}}>} animals - the herd animals in view
- * @returns {Map<string, {kind, count, x, y, z}[]>} by the cube's "cx,cy,cz"
+ * @returns {Map<string, {cx, cy, cz, herds: {kind, count, x, y, z}[]}>} by the cube's cubeKey, as the recorder looks them up
  */
 export function herdsIn(animals) {
     const groups = new Map();
     for (const { name, position: p } of animals) {
-        const key = `${Math.floor(p.x) >> 4},${Math.floor(p.y) >> 4},${Math.floor(p.z) >> 4}`;
-        const group = groups.get(key) ?? groups.set(key, new Map()).get(key);
-        const herd = group.get(name) ?? group.set(name, { kind: name, count: 0, x: 0, y: 0, z: 0 }).get(name);
+        const cx = Math.floor(p.x) >> 4, cy = Math.floor(p.y) >> 4, cz = Math.floor(p.z) >> 4;
+        const key = cubeKey(cx, cy, cz);
+        const group = groups.get(key) ?? groups.set(key, { cx, cy, cz, kinds: new Map() }).get(key);
+        const herd = group.kinds.get(name) ?? group.kinds.set(name, { kind: name, count: 0, x: 0, y: 0, z: 0 }).get(name);
         herd.count++; herd.x += p.x; herd.y += p.y; herd.z += p.z;
     }
     const herds = new Map();
-    for (const [key, group] of groups) {
-        herds.set(key, [...group.values()].map(h => ({ kind: h.kind, count: h.count,
-            x: Math.floor(h.x / h.count), y: Math.floor(h.y / h.count), z: Math.floor(h.z / h.count) })));
+    for (const [key, { cx, cy, cz, kinds }] of groups) {
+        herds.set(key, { cx, cy, cz, herds: [...kinds.values()].map(h => ({ kind: h.kind, count: h.count,
+            x: Math.floor(h.x / h.count), y: Math.floor(h.y / h.count), z: Math.floor(h.z / h.count) })) });
     }
     return herds;
 }

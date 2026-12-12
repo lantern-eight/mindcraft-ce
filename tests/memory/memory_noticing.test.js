@@ -3,7 +3,7 @@
 // alone. The recorder's own tests cover the same in a world, from the look-around down.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCells, memoryStorage } from '../../src/agent/memory/cells.js';
+import { createCells, cubeKey, memoryStorage } from '../../src/agent/memory/cells.js';
 import { createChanges } from '../../src/agent/memory/changes.js';
 import { kindOf } from '../../src/agent/memory/kinds.js';
 import { createNoticing, herdsIn, nearKey } from '../../src/agent/memory/noticing.js';
@@ -131,13 +131,15 @@ test('a cube\'s crops become fields from what memory holds of them there', () =>
     assert.equal(field.from, 7);
 });
 
-test('animals in view are grouped per cube and kind, at the middle of them', () => {
+test('animals in view are grouped per cube and kind, at the middle of them, keyed as the recorder keys a cube', () => {
     const herds = herdsIn([
         { name: 'cow', position: { x: 1.5, y: 64, z: 1.5 } },
         { name: 'cow', position: { x: 4.5, y: 64, z: 3.5 } },
         { name: 'sheep', position: { x: 2.5, y: 64, z: 2.5 } },
-        { name: 'cow', position: { x: 40.5, y: 64, z: 0.5 } },
+        { name: 'cow', position: { x: 40.5, y: 64, z: -0.5 } },
     ]);
-    assert.deepEqual(herds.get('0,4,0'), [{ kind: 'cow', count: 2, x: 3, y: 64, z: 2 }, { kind: 'sheep', count: 1, x: 2, y: 64, z: 2 }]);
-    assert.deepEqual(herds.get('2,4,0'), [{ kind: 'cow', count: 1, x: 40, y: 64, z: 0 }]);
+    assert.deepEqual([...herds.keys()], [cubeKey(0, 4, 0), cubeKey(2, 4, -1)]);
+    assert.deepEqual(herds.get(cubeKey(0, 4, 0)), { cx: 0, cy: 4, cz: 0,
+        herds: [{ kind: 'cow', count: 2, x: 3, y: 64, z: 2 }, { kind: 'sheep', count: 1, x: 2, y: 64, z: 2 }] });
+    assert.deepEqual(herds.get(cubeKey(2, 4, -1)), { cx: 2, cy: 4, cz: -1, herds: [{ kind: 'cow', count: 1, x: 40, y: 64, z: -1 }] });
 });
