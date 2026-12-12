@@ -180,7 +180,7 @@ The code is in `src/agent/neighbor/`:
 | `natural.js` | Natural ground by name, what a trunk and a canopy are, what grows beside a trunk |
 | `placing.js` | Whether a block the bot just placed is to stay (kept) or only got it somewhere (temporary) |
 | `trees.js` | The natural-tree test, over a reader of what the bot knows |
-| `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops): it can free a block or add advice to its refusal, never protect one, and protected areas come first |
+| `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops): it can free a block (the bot's own kept blocks too) or add advice to its refusal, never protect one, and protected areas come first |
 | `grants.js` | Blocks a player let the bot break: reading `!allowBreak` from a player's own chat message, keeping each grant for one break and ten minutes |
 | `enforce.js` | Puts the rule under the pathfinder's `safeToBreak` and the bot's `dig` |
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |

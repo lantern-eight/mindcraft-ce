@@ -3,10 +3,11 @@
 //
 // A block is someone's unless something says it is free to break. In this order:
 //   1. the bot put it there itself to take down again (a pillar, a bridge; placing.js): free;
-//   2. the bot built it to stay (a wall, a chest): free only to the action that placed it, while it runs (a
+//   2. the bot built it to stay (a wall, a chest): free to the action that placed it, while it runs (a
 //      build fixing a misplaced block, crafting taking back its table, a walk it set out of the hut it built
-//      round the bot; install.js says which action a walk is for). Otherwise it is someone's: the
-//      player it was built for, or the bot's own build, which it leaves standing like anyone's;
+//      round the bot; install.js says which action a walk is for). Otherwise, once a protected area and
+//      other modules' permits (`permit`) have had their say, it is someone's: the player it was built for, or
+//      the bot's own build, which it leaves standing like anyone's;
 //   3. it is inside a protected area from the settings: someone's, whatever it is;
 //   4. world memory saw it turn up where there had been empty space, or in place of another block, with
 //      nobody but someone else to have put it there: someone's, even dirt (a tunnel walled off);
@@ -103,9 +104,6 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         if (own === 'kept') {
             const action = placedNow(x, y, z)?.action;
             if (action != null && action === currentAction()) return null;
-            return owner
-                ? { why: 'kept', owner, text: `I built it for ${owner}` }
-                : { why: 'kept', owner: null, text: 'I built it to keep' };
         }
         const here = String(dimension() ?? 'overworld').replace('minecraft:', '');
         const area = areas.find(a => (!a.dimension || a.dimension === here) && a.contains({ x, y, z }));
@@ -116,7 +114,9 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
             if (say?.ok) return null;
             if (say?.hint) hint ??= say.hint;
         }
-        const reason = rule(x, y, z, name, block);
+        const reason = own === 'kept'
+            ? (owner ? { why: 'kept', owner, text: `I built it for ${owner}` } : { why: 'kept', owner: null, text: 'I built it to keep' })
+            : rule(x, y, z, name, block);
         return reason && hint ? { ...reason, hint } : reason;
     }
 

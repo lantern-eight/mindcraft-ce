@@ -27,7 +27,7 @@ import { farmingCommands } from './commands.js';
 import { fieldOwnerWords, loadFieldBook } from './field_book.js';
 import { setFieldOwners } from '../library/field_owners.js';
 import { storerOf } from '../library/store_way.js';
-import { cropPermits } from './neighborly.js';
+import { cropPermits, soilTiller } from './neighborly.js';
 import { protectorOf } from '../neighbor/enforce.js';
 import { registerMode } from '../modes.js';
 import { fieldTendingMode } from './mode.js';
@@ -69,14 +69,9 @@ export function installFarming(agent, { config = settings, bookDir = null } = {}
     const permits = cropPermits({ book: bookNow, behind: () => watcher.behind() });
     const unpermit = protectorOf(agent.bot)?.permit(permits.permit) ?? (() => {});
 
-    // Soil is free to till unless good-neighbor rules say it is someone's (a protected area, a block seen
-    // built), or, with those rules off, world memory knows it is someone's (seen put there, or built by the
-    // bot to stay).
-    const mayTill = a => (x, y, z, name) => {
-        const protector = protectorOf(a.bot);
-        if (protector) return !protector.refusal({ name, position: { x, y, z } });
-        return !a.worldMemory?.memory?.cells?.belongsToSomeone?.(x, y, z);
-    };
+    // Soil is free to till unless it is someone's (neighborly.js), save what the bot laid for the player asking.
+    const mayTill = (a, behind) => soilTiller({ refusal: protectorOf(a.bot)?.refusal ?? null,
+        cells: a.worldMemory?.memory?.cells ?? null, behind });
 
     const commands = farmingCommands({
         book: bookNow, save, asker: () => watcher.behind(),
