@@ -43,6 +43,48 @@ function nearbyObstacles(bot, target) {
     return result;
 }
 
+/**
+ * Whether a destination is refused as not loaded. Fork hook (docs/core-hooks.md, 58): under fair play a
+ * destination the bot hasn't seen is walked to as any other; only one with no chunk sent, with fair play off,
+ * is refused.
+ */
+export function destinationUnloaded(bot, goalPos) {
+    return worldQueries().whyNoBlock(bot, goalPos) === 'unloaded' && !bot.blockAt(goalPos);
+}
+
+/**
+ * Walks to `goal` the way a route is tested: goToGoal's walk, as every walk in the fork is, held to a careful
+ * trip on foot (no digging, no blocks placed, no sprinting or jumps over gaps; goToGoal opens doors on the
+ * way), ended when it makes no progress or runs out of time. The trip way and movements are put back after.
+ * Fork hook (docs/core-hooks.md, 58).
+ * @returns {Promise<void>} resolves on arriving; rejects with why the walk stopped short
+ */
+export async function walkOnFoot(bot, goal, timeoutMs) {
+    const previous=bot.pathfinder.movements;
+    const way=tripWayOf(bot), wasCareful=tripIsCareful(bot);
+    let cleaned=false, monitor;
+    const cleanup=()=>{
+        if (cleaned) return; cleaned=true;
+        monitor?.stop();
+        bot.pathfinder.setGoal(null);
+        if (previous) bot.pathfinder.setMovements(previous);
+        setTripWay(bot,way,{careful:wasCareful});
+    };
+    const unregister=onActionCleanup(bot,cleanup);
+    try {
+        assertActionOwner(bot);
+        setTripWay(bot,'walk',{careful:true});
+        monitor=watchWalkingProgress(bot);
+        const walk=async()=>{
+            // a walk that stopped short without an error (a long walk handed back) has said why last
+            if (await skills.goToGoal(bot,goal)===false)
+                throw new Error(String(bot.output??'').trim().split('\n').pop()||'The walk stopped before reaching the goal.');
+        };
+        await cancellable(bot,()=>Promise.race([walk(),monitor.promise]),timeoutMs,cleanup);
+        assertActionOwner(bot);
+    } finally { cleanup(); unregister(); }
+}
+
 class WalkToCoordinates extends BaseTool {
     constructor() {
         super('walkToCoordinates', 'Walk to a coordinate using normal collision-aware pathfinding, never teleporting even in cheat mode. Use for physically testing stairs, doors and routes; report a route as passable only after a successful walk. Does not break or place blocks; can open wooden doors. Reports actual position and nearby blocks on failure.',
@@ -56,41 +98,16 @@ class WalkToCoordinates extends BaseTool {
         return await agent.actions.runAction('action:walkToCoordinates',async()=>{
             const bot=agent.bot, target=new Vec3(x,y,z), goalPos=target.floored();
             if (!bot.pathfinder) return toolResult('failed','Walking pathfinder is unavailable.','pathfinder_unavailable');
-            // Fork hook (docs/core-hooks.md, 58): under fair play a destination the bot hasn't seen is walked to as
-            // any other; only one with no chunk sent, with fair play off, is refused.
-            if (worldQueries().whyNoBlock(bot,goalPos)==='unloaded' && !bot.blockAt(goalPos))
+            if (destinationUnloaded(bot,goalPos))
                 return toolResult('failed',`Destination is not loaded: ${JSON.stringify(point(goalPos))}.`,'unloaded');
             if (bot.physics?.gravity === 0) return toolResult('blocked','Bot is flying; land before testing a route on foot.','flying');
             const start=point(bot.entity.position), goal=new pf.goals.GoalNear(goalPos.x,goalPos.y,goalPos.z,closeness);
-            const previous=bot.pathfinder.movements;
-            // Fork hook (docs/core-hooks.md, 58): the walk is goToGoal's, as every walk is, held to a careful trip on
-            // foot: no digging, no blocks placed, no sprinting or jumps over gaps. goToGoal opens doors on the way.
-            const way=tripWayOf(bot), wasCareful=tripIsCareful(bot);
-            let cleaned=false, monitor;
-            const cleanup=()=>{
-                if (cleaned) return; cleaned=true;
-                monitor?.stop();
-                bot.pathfinder.setGoal(null);
-                if (previous) bot.pathfinder.setMovements(previous);
-                setTripWay(bot,way,{careful:wasCareful});
-            };
-            const unregister=onActionCleanup(bot,cleanup);
             let failure;
-            try {
-                assertActionOwner(bot);
-                setTripWay(bot,'walk',{careful:true});
-                monitor=watchWalkingProgress(bot);
-                const walk=async()=>{
-                    // a walk that stopped short without an error (a long walk handed back) has said why last
-                    if (await skills.goToGoal(bot,goal)===false)
-                        throw new Error(String(bot.output??'').trim().split('\n').pop()||'The walk stopped before reaching the goal.');
-                };
-                await cancellable(bot,()=>Promise.race([walk(),monitor.promise]),timeoutMs,cleanup);
-                assertActionOwner(bot);
-            } catch (error) {
+            try { await walkOnFoot(bot,goal,timeoutMs); }
+            catch (error) {
                 assertActionOwner(bot);
                 failure=error;
-            } finally { cleanup(); unregister(); }
+            }
             const actual=point(bot.entity.position), targetBlock=point(goalPos);
             const reached=goal.isEnd(bot.entity.position.floored());
             const evidence={start,actual,target:targetBlock,closeness,reached};

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { strictFormat } from '../utils/text.js';
 import { getKey } from '../utils/keys.js';
 import { markTextRequest } from './prompt_cache.js';
+import { isFreshTurn } from './prompt_layout.js';
 import { defaultClaudeMaxTokens } from './claude_limits.js';
 
 export class Claude {
@@ -19,13 +20,17 @@ export class Claude {
         this.anthropic = new Anthropic(config);
     }
 
-    // `cache`, given only by the prompter's prompt caching (prompt_cache.js): { fresh }, the text sent once after
-    // the conversation. Without it the request is sent as before.
-    async sendRequest(turns, systemMessage, { cache } = {}) {
-        const messages = strictFormat(turns);
+    async sendRequest(turns, systemMessage) {
+        // A request with a fresh block (prompt_layout.js) is a turn of a conversation, sent again with more, so
+        // it is marked for the cache (prompt_cache.js). The fresh block is sent this once: it is kept apart
+        // from the conversation, which is formatted and marked, and goes after it. Requests sent once each
+        // (the memory summary, the bot-to-bot check, image descriptions) carry no fresh block and no markers.
+        const fresh = isFreshTurn(turns.at(-1)) ? turns.at(-1).content : '';
+        const messages = strictFormat(fresh ? turns.slice(0, -1) : turns);
         // Claude 4.6 and later reject a request that ends on an assistant turn (a prefill), so close it with
-        // a user turn. Ported from r77tchan/mindcraft (MIT), as are the retry and refusal handling below.
-        const closed = messages[messages.length - 1].role === 'assistant';
+        // a user turn, unless the fresh block does. Ported from r77tchan/mindcraft (MIT), as are the retry and
+        // refusal handling below.
+        const closed = !fresh && messages[messages.length - 1].role === 'assistant';
         if (closed)
             messages.push({role: 'user', content: '_'});
         // The default goes in a copy: the native tool path reads this.params as well, and a default written
@@ -43,8 +48,7 @@ export class Claude {
             messages: messages,
             ...params
         };
-        // The closing turn is sent once only, so it stays out of the cache.
-        if (cache) request = markTextRequest(request, { ...cache, uncachedTail: closed ? 1 : 0 });
+        if (fresh) request = markTextRequest(request, { fresh });
         let res = null;
         try {
             console.log(`Awaiting anthropic response from ${this.model_name}...`)

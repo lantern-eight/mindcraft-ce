@@ -704,8 +704,19 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             goals: goals.slice(), story });
     };
     let wet = null, breachesSeen = null, wetTicks = 0;
+    // Each place the legs came to go round (a dead end found, or a spot shunned), when it was first seen: a
+    // stall keeps the list only as it stood then, and a trip that drifts after its last stall lost the why.
+    const avoided = [], avoidedSeen = new Set();
+    const noteAvoided = () => {
+        for (const cell of fairLegsOf(bot)?.deadEnds?.() ?? []) {
+            const key = cell.join(',');
+            if (avoidedSeen.has(key) || avoided.length >= 200) continue;
+            avoidedSeen.add(key);
+            avoided.push({ t: Math.round((Date.now() - started) / 1000), at: cell });
+        }
+    };
     const onWetTick = () => {
-        if (wetTicks++ % 20 === 0) watchForRetreat();
+        if (wetTicks++ % 20 === 0) { watchForRetreat(); noteAvoided(); }
         const now = !!bot.entity?.isInWater;
         if (now !== wet) note(`in water ${now}, on ground ${bot.entity?.onGround}`);
         wet = now;
@@ -1064,6 +1075,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         // The planner the trip was asked to walk with, and with corridors, the legs that failed and what is marked.
         planner: plannerAsked(),
         corridor: corridorRecord(bot, started),
+        // What the legs came to go round, and why each route was planned again, over the whole trip.
+        avoided, replanWhy: fairLegsOf(bot)?.replanWhy ?? null,
     };
 }
 

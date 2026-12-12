@@ -16,12 +16,12 @@
 	</constraints>
 	<context>
 		<self_prompt>$SELF_PROMPT</self_prompt>
-		<memory>$MEMORY</memory>
-		<stats>$STATS</stats>
+		$MEMORY
+		$STATS
 		$TOPOGRAPHY
-		<inventory>$INVENTORY</inventory>
-		<documentation>$CODE_DOCS</documentation>
-		<examples>$EXAMPLES</examples>
+		$INVENTORY
+		$CODE_DOCS
+		$EXAMPLES
 	</context>
 	<trigger>Conversation:</trigger>
 </system_prompt>

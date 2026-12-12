@@ -16,10 +16,15 @@ import { NEVER_DUG } from '../library/last_resort.js';
 /** What a route pays for each block of rock dug by hand, on top of the time the digging takes. */
 export const HAND_DIG_PRICE = 20;
 
-/** The rock the land is made of, in Java Edition's names. */
+/**
+ * The rock the land is made of, in Java Edition's names. A game version can bring new rock: left off, a bot
+ * with no pickaxe shut in by it has no way out at all.
+ */
 export const PLAIN_ROCK = new Set([
     'stone', 'deepslate', 'granite', 'diorite', 'andesite', 'tuff', 'calcite', 'dripstone_block',
     'sandstone', 'red_sandstone', 'terracotta',
+    // The sulfur caves.
+    'sulfur', 'potent_sulfur', 'cinnabar',
     'netherrack', 'basalt', 'smooth_basalt', 'blackstone', 'end_stone',
 ]);
 

@@ -50,6 +50,7 @@ import { setDigDownWay } from '../library/dig_down_way.js';
 import { digStairsDown } from '../library/stairs_down.js';
 import { installFairLegs } from '../legs/fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
+import { stuckHolder } from '../recovery/install.js';
 import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
 import { asAction, installWorldMemory } from '../memory/index.js';
@@ -282,6 +283,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
                 config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory?.memory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
                 // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
                 lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
+                holdStuck: stuckHolder(agent),
             });
         }
         checkWiring();

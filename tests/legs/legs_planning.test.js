@@ -1139,6 +1139,24 @@ test('a pocket the bot goes round in for a minute, no nearer the goal, is a dead
     assert.deepEqual(legs.deadEnds(), [], 'walking toward the goal finds no dead end');
 });
 
+test('a shaft dug down to a goal below, or a climb up toward one far off and high, gets nearer it, and is no dead end', () => {
+    // On the flat the bot goes nowhere: only counting up and down shows it getting nearer.
+    const { bot, legs, now, lookAround } = setup();
+    lookAround();
+    bot.pathfinder.setGoal(near(6, -40, 0));
+    for (let s = 0; s <= 90; s += 5) { bot.moveTo(0.5, 1 - s / 5, 0.5); now.advance(5000); legs.check(); }
+    assert.deepEqual(legs.deadEnds(), [], 'no dead end on the way down');
+    // Nor is a climb toward a goal far off and high up, which comes hardly any nearer in 3D.
+    // 18 blocks up, 200 off: about 2 nearer in 3D.
+    bot.pathfinder.setGoal(near(200, 12, 0));
+    for (let s = 0; s <= 90; s += 5) { bot.moveTo(0.5, -18 + s / 5, 0.5); now.advance(5000); legs.check(); }
+    assert.deepEqual(legs.deadEnds(), [], 'no dead end on the way up');
+    // A goal with no height is still measured on the flat: going down under one is going nowhere.
+    bot.pathfinder.setGoal(new pf.goals.GoalXZ(6, 0));
+    for (let s = 0; s <= 60; s += 5) { bot.moveTo(0.5, -18 - s / 5, 0.5); now.advance(5000); legs.check(); }
+    assert.equal(legs.deadEnds().length, 1, 'no nearer a goal on the flat');
+});
+
 test('a minute of short walks that each reach their goal is work in one place, not a dead end', () => {
     // As tending a field goes: a walk of a few blocks, its goal reached, then the next a few blocks off.
     const { bot, legs, now, lookAround } = setup();

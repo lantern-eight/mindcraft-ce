@@ -17,8 +17,8 @@
 		}
 	</response_format>
 	<context>
-		<memory>$MEMORY</memory>
-		<stats>$STATS</stats>
+		$MEMORY
+		$STATS
 		<self_prompt>$SELF_PROMPT</self_prompt>
 	</context>
 </rp_agent_system>

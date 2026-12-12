@@ -30,7 +30,7 @@ function setup(build, { custom = null, entities = [], deciding = true, edition =
     build(world);
     const bot = stubBot(world, { entities });
     const sent = [];
-    for (const name of ['dig', 'placeBlock', 'activateBlock', 'openContainer', 'openFurnace', 'activateEntity', 'useOn'])
+    for (const name of ['dig', 'placeBlock', '_placeBlockWithOptions', 'activateBlock', 'openContainer', 'openFurnace', 'activateEntity', 'useOn'])
         bot[name] = async target => { sent.push([name, target.name ?? target.username]); return name; };
     bot.attack = target => { sent.push(['attack', target.name]); };
     const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: view === 'all' ? 360 : 70, ...custom } });
@@ -81,6 +81,18 @@ both('R2: a block can only be placed against a side the bot can see', async () =
     assert.equal(await bot.placeBlock(stone, new Vec3(-1, 0, 0)), 'placeBlock', 'the side facing the bot');
     assert.equal(await bot.placeBlock(stone, new Vec3(0, 1, 0)), 'placeBlock', 'the top, seen from above');
     await assert.rejects(bot.placeBlock(stone, new Vec3(1, 0, 0)), /can't see the side of the block at 3, 1, 0/);
+});
+
+both('R2b: placing with options (a stair\'s half, a click at the crosshair) is held to the same reach and sight', async () => {
+    const { bot, block, sent } = setup(w => {
+        w.set('stone', 3, 1, 0);
+        w.set('stone', 7, 1, 0); // out of reach
+    });
+    const stone = block(3, 1, 0);
+    assert.equal(await bot._placeBlockWithOptions(stone, new Vec3(-1, 0, 0), { half: 'top' }), '_placeBlockWithOptions');
+    await assert.rejects(bot._placeBlockWithOptions(stone, new Vec3(1, 0, 0), { half: 'top' }), /can't see the side of the block at 3, 1, 0/);
+    await assert.rejects(bot._placeBlockWithOptions(block(7, 1, 0), new Vec3(-1, 0, 0), {}), /can't reach the block at 7, 1, 0/);
+    assert.deepEqual(sent, [['_placeBlockWithOptions', 'stone']]);
 });
 
 both('the block underfoot can be dug and built on, though the bot is standing on it', async () => {

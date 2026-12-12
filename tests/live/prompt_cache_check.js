@@ -7,13 +7,13 @@
 //
 // A cache that stops hitting fails silently: requests still succeed, they only cost more. The unit tests
 // (tests/prompt_caching.test.js) check where the markers go; only a real call shows the API reads them. Run
-// this after changing how a request is put together (src/models/prompter.js, _tool_request.js,
-// prompt_cache.js, claude.js, the prompt templates). It plays one task of a few steps, with the real system
-// prompt, answering each command with a made-up result: through Prompter.requestTools and the real tools
-// (`--path=tools`, the default), or through Prompter.promptConvo and the legacy !command prompt
+// this after changing how a request is put together (src/models/prompter.js, prompt_layout.js,
+// _tool_request.js, prompt_cache.js, claude.js, the prompt templates). It plays one task of a few steps, with
+// the real prompt, answering each command with a made-up result: through Prompter.promptTools and the real
+// tools (`--path=tools`, the default), or through Prompter.promptConvo and the legacy !command prompt
 // (`--path=text`). It checks that:
 //   - every call after the first reads from the cache the whole start the call before it marked;
-//   - the fresh state at the end of each request carries no marker.
+//   - the fresh block comes last in each request and carries no marker.
 // Haiku 5.5 is the cheapest model to run it on; six steps cost a fraction of a cent.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -54,15 +54,11 @@ const replaceStrings = prompter.replaceStrings.bind(prompter);
 // The live stats and inventory need a game; made-up ones change on every step, as real ones do.
 const stats = () => `Health 20/20, food 20/20, position 3,64,${tick++}, time: day.\nNearby entities: Steve (player, 4 blocks).\n` +
     'Nearby blocks: oak_log, oak_leaves, grass_block, dirt, stone.';
-prompter.replaceStrings = (template, ...rest) => template.startsWith('CURRENT STATE') && !textPath
-    ? Promise.resolve(`CURRENT STATE (fresh, takes precedence over older observations):\n${stats()}\n` +
-        `INVENTORY: oak_log x${logs}, wooden_axe x1`)
-    : replaceStrings(template.replaceAll('$STATS', template.includes('$STATS') ? stats() : '')
-        .replaceAll('$INVENTORY', `INVENTORY: oak_log x${logs}, wooden_axe x1`), ...rest);
+prompter.replaceStrings = (template, ...rest) => replaceStrings(template
+    .replaceAll('$STATS', template.includes('$STATS') ? stats() : '')
+    .replaceAll('$INVENTORY', `INVENTORY: oak_log x${logs}, wooden_axe x1`), ...rest);
 prompter.convo_examples = {createExampleMessage: () => Promise.resolve(`Examples of how to respond:\nExample 1:\n` +
     `User: get ${logs + 1} dirt\nYour output: Sure! !collectBlocks("dirt", ${logs + 1})`)};
-const system = await prompter.replaceStrings(prompter.profile.conversing, [],
-    {createExampleMessage: () => Promise.resolve('Use the native function interface, not inline !commands.')});
 const tools = getToolDefinitions(agent);
 
 // Keep each request body and its usage, as sent and as billed.
@@ -86,7 +82,7 @@ for (let step = 0; step < steps && textPath; step++) {
     else history.push({role: 'user', content: 'Steve: keep going'});
 }
 for (let step = 0; step < steps && !textPath; step++) {
-    const [text, toolCalls] = await prompter.requestTools(history, system, tools, null, prompter.chat_model);
+    const [text, toolCalls] = await prompter.promptTools(history, tools);
     history.push(toolCallMessage(text, toolCalls));
     if (!toolCalls.length) { history.push({role: 'user', content: 'Steve: keep going'}); continue; }
     for (const call of toolCalls) {
@@ -104,10 +100,12 @@ const summary = {status: 'failed', model, caching, path: route, calls: calls.len
 try {
     assert.equal(calls.length, steps, 'one API call per step');
     for (const [i, c] of calls.entries()) {
-        // On the text path the fresh state is the last block of the last user turn, after its marked turn.
-        const last = textPath ? c.body.messages.at(-1).content.at(-1) : c.body.messages.at(-1);
-        assert.ok(!JSON.stringify(last).includes('cache_control'), `call ${i + 1}: the fresh state must carry no marker`);
-        if (textPath) assert.match(last.text, /^CURRENT STATE/, `call ${i + 1}: the fresh state comes last`);
+        // The fresh block is a turn of its own, or on the text path the last block of the last user turn, after
+        // its marked turn.
+        const turn = c.body.messages.at(-1);
+        const last = Array.isArray(turn.content) ? turn.content.at(-1) : turn;
+        assert.ok(!JSON.stringify(last).includes('cache_control'), `call ${i + 1}: the fresh block must carry no marker`);
+        assert.match(last.text ?? last.content, /^CURRENT STATE/, `call ${i + 1}: the fresh block comes last`);
         if (i === 0) continue;
         // What the call before marked (it read some and wrote the rest) is the start of this one.
         const marked = calls[i - 1].read + calls[i - 1].written;
