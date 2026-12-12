@@ -33,6 +33,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
   It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
   play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
+- Sand or gravel that falls into the bot's head is dug out before the self-preservation reflex steps away from
+  under it. It only stepped away, and a bot in a shaft it had dug, with no way to step, smothered.
 - A walk to a goal below or above the bot counts getting nearer up and down too, when it watches for a dead end.
   A shaft dug straight down to the goal went nowhere on the flat, so after a minute it was taken for a dead end
   and the bot left it for a longer way round.

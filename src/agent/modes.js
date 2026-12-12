@@ -68,6 +68,17 @@ const modes_list = [
             }
             else if (this.fall_blocks.some(name => blockAbove.name.includes(name))) {
                 execute(this, agent, async () => {
+                    // Sand or gravel in the bot's head smothers it, and stepping away needs a way out it may not
+                    // have. A player digs it out of their face first (by hand it's quick), then steps out from
+                    // under whatever more may fall.
+                    const head = blockAbove.position;
+                    if (head && blockAbove.boundingBox === 'block') {
+                        try {
+                            await skills.breakBlockAt(bot, head.x, head.y, head.z);
+                        } catch (error) {
+                            if (bot.interrupt_code) throw error;
+                        }
+                    }
                     await skills.moveAway(bot, 2);
                 });
             }
