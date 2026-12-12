@@ -44,9 +44,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/corridors.md](docs/corridors.md)).
 - Sand or gravel that falls into the bot's head is dug out before the self-preservation reflex steps away from
   under it. It only stepped away, and a bot in a shaft it had dug, with no way to step, smothered.
-- A walk to a goal below or above the bot counts getting nearer up and down too, when it watches for a dead end.
-  A shaft dug straight down to the goal went nowhere on the flat, so after a minute it was taken for a dead end
-  and the bot left it for a longer way round.
+- A walk watching for a dead end counts getting nearer on the flat, or nearer the goal's height when it has
+  one, each on its own. A shaft dug straight down to the goal went nowhere on the flat, and a climb toward a
+  goal far off and high up gained a block in 3D for every ten climbed: after a minute either was taken for a
+  dead end and the bot left it for a longer way round.
 - A bot with no pickaxe digs its way out of the sulfur caves' rock (sulfur, potent sulfur, cinnabar) by hand,
   as out of stone. Left off the rock it digs, it had no way out of a pocket of them at all.
 - A walk that ends shut in or stuck tells the model a pickaxe would get out only when the bot has none. It said
