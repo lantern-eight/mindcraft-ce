@@ -38,12 +38,15 @@ const cubeKey = (cx, cy, cz) => `${cx},${cy},${cz}`;
  * @param {object} options.memory - from openMemory (store.js)
  * @param {object} [options.perception] - from createPerception; the recorder uses its eyes. It can be
  *   handed over later with attach(), since perception in turn is given the recorder's `view`
+ * @param {(block: object) => {tag: 'placed'|'kept', owner?: string|null}} [options.placement] - how to tag a
+ *   block the bot just placed: 'placed' to take down again, or 'kept' to stay, for `owner` when a player asked.
+ *   Without it, every block the bot places is 'placed'
  * @param {() => number} [options.now] - wall clock in ms
  * @param {() => number} [options.clock] - fine-grained clock in ms, for the time budget
  * @param {number} [options.radius] - how far around the bot it looks
  * @param {number} [options.tickBudgetMs] - most time one tick() may spend
  */
-export function createRecorder({ bot, memory, perception = null, now = Date.now, clock = () => performance.now(),
+export function createRecorder({ bot, memory, perception = null, placement = () => ({ tag: 'placed' }), now = Date.now, clock = () => performance.now(),
     radius = 24, tickBudgetMs = 4 } = {}) {
     const registry = bot.registry;
     const { cells, things, places, trail, changes } = memory;
@@ -590,7 +593,8 @@ export function createRecorder({ bot, memory, perception = null, now = Date.now,
     const onPlaced = (oldBlock, newBlock) => {
         const pos = newBlock?.position ?? oldBlock?.position;
         if (!pos) return;
-        cells.tag(pos.x, pos.y, pos.z, 'placed');
+        const { tag = 'placed', owner = null } = placement(newBlock ?? oldBlock) ?? {};
+        cells.tag(pos.x, pos.y, pos.z, tag, owner);
         placingAt = { x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) };
         try { recordAt(pos); } finally { placingAt = null; }
     };

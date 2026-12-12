@@ -77,6 +77,29 @@ test('memory uses each link it is handed, and does without the ones left out', (
     } finally { agent.bot.emit('end'); }
 });
 
+test('a block the bot places is kept for whoever asked when the link says so, and placed without it', () => {
+    const agent = plainAgent();
+    const handle = install(agent, {
+        placementKind: (bot, block) => (bot === agent.bot && block.position.x === 5 ? 'kept' : 'temporary'),
+        watchRequests: () => ({ behind: () => ({ asked: true, by: 'Alex' }) }),
+    });
+    try {
+        const place = (x, name) => { agent.bot.emit('blockPlaced', null, { name, position: { x, y: 1, z: 0 } }); };
+        place(5, 'oak_planks');
+        place(6, 'cobblestone');
+        assert.equal(handle.memory.cells.tagOf(5, 1, 0), 'kept');
+        assert.equal(handle.memory.cells.ownerOf(5, 1, 0), 'Alex');
+        assert.equal(handle.memory.cells.tagOf(6, 1, 0), 'placed');
+    } finally { agent.bot.emit('end'); }
+
+    const plain = plainAgent();
+    const without = install(plain);
+    try {
+        plain.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x: 5, y: 1, z: 0 } });
+        assert.equal(without.memory.cells.tagOf(5, 1, 0), 'placed', 'without the link, as before');
+    } finally { plain.bot.emit('end'); }
+});
+
 test('a bot without the pathfinder gets no navigator, and travel no guide', () => {
     const agent = plainAgent();
     const guides = [];

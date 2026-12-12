@@ -51,6 +51,10 @@ export const NO_LINKS = Object.freeze({
     /** (agent) => {behind: () => {asked, by}}: who is behind what the bot is doing now, so that only a player
      *  can tell the bot of a place. Without it, who told is not recorded. */
     watchRequests: () => ({ behind: () => ({}) }),
+    /** (bot, block) => 'kept'|'temporary': whether a block the bot just placed is to stay (a wall, a chest),
+     *  or only got it somewhere and may be taken down again (a pillar, a bridge). A kept block is tagged with
+     *  the player who asked for it. Without it, every block the bot places is temporary. */
+    placementKind: () => 'temporary',
     /** (bot, movements) => void: shapes the pathfinder's movements for a hop that gets past a blockage on the
      *  trail, as the trip in flight may go (on foot only, say). Without it, the careful settings alone. */
     shapeMovements: () => {},
@@ -96,15 +100,23 @@ async function guide(bot, goal, log) {
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {object} [options.perceptionOptions] - passed on to createPerception
  * @param {object} [options.links] - what memory is handed of the modules round it (NO_LINKS)
+ * @param {() => {asked?: boolean|null, by?: string|null}} [options.whoAsked] - who is behind what the bot is
+ *   doing now, so that a block built for a player is tagged with their name
  * @returns {{memory: object, recorder: object, perception: object, navigator: object|null}}
  */
-export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {}, links = NO_LINKS }) {
+export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {}, links = NO_LINKS, whoAsked = () => ({}) }) {
     links = withDefaults(links);
     // The recorder and perception need each other: perception answers from what the recorder wrote,
     // and the recorder looks with perception's eyes. The recorder is made first and given its eyes after.
     let recorder = null;
     const memory = openMemory({ baseDir, scope, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
-    recorder = createRecorder({ bot, memory });
+    // A block the bot places to stay is kept for the player who asked for it, or as its own when nobody did.
+    const placement = block => {
+        if (links.placementKind(bot, block) !== 'kept') return { tag: 'placed' };
+        const behind = whoAsked() ?? {};
+        return { tag: 'kept', owner: behind.asked ? behind.by : null };
+    };
+    recorder = createRecorder({ bot, memory, placement });
     const perception = createPerception({ bot, rules, memory: recorder.view, ...perceptionOptions });
     recorder.attach(perception);
     // Travel follows the trail from here on, when memory is handed its hook. A bot without the pathfinder (a
@@ -192,7 +204,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         handle.scope = scope;
         // Memory kept under this world's old name (scopes once included the address) is brought along.
         adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
-        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links }));
+        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links, whoAsked: () => handle.asker() }));
         handle.recorder.start();
         handle.perception.start();
         for (const listener of perceptionListeners) listener(handle.perception);
