@@ -50,8 +50,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   dead end and the bot left it for a longer way round.
 - A bot with no pickaxe digs its way out of the sulfur caves' rock (sulfur, potent sulfur, cinnabar) by hand,
   as out of stone. Left off the rock it digs, it had no way out of a pocket of them at all.
-- A walk that ends shut in or stuck tells the model a pickaxe would get out only when the bot has none. It said
-  so to bots with pickaxes in their packs.
+- A walk that ends shut in or stuck names a pickaxe or blocks to build with as the way out only when the bot
+  holds none. It named both to bots with pickaxes and dirt in their packs.
 - A place where digging by hand found no way out is tried afresh a minute after it was given up on, from the
   bottom of the stuck ladder, as a player would try again once a block has fallen or water has flowed. Every walk
   that ended there at once restarted its five minutes, so a bot shut in there stayed shut in for the rest of

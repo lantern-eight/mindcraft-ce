@@ -95,8 +95,8 @@ The walk's own messages, in the action's output:
   - `stuck at x, y, z: looked round, backed out and tried another way, and dug by hand where that was
     possible. It needs a pickaxe or blocks to build with, or another place to go`
 
-  A bot that holds a pickaxe is told only of blocks to build with: a model told it needs a pickaxe it has
-  goes to make one.
+  Of a pickaxe and blocks to build with, only what the bot doesn't hold is named; holding both, it is told it
+  needs another place to go. A model told it needs what it has goes for the wrong thing.
 - On a trip told not to dig, the walk fails with `shut in at x, y, z: nothing leads out on foot, and this trip was
   told not to dig` or `stuck at x, y, z: looked round, backed out and tried another way, and this trip was told
   not to dig`.

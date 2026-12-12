@@ -35,7 +35,15 @@ export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['dig'] };
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
 const cellText = p => `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
-const holdsPickaxe = bot => Boolean(bot.inventory?.items?.().some(item => item.name.endsWith('_pickaxe')));
+const holds = (bot, test) => Boolean(bot.inventory?.items?.().some(test));
+/** What would get the bot out, of what it doesn't hold: a model told it needs what it has goes for the wrong thing. */
+function wanting(bot) {
+    const building = bot.pathfinder?.movements?.scafoldingBlocks ?? [];
+    return [
+        !holds(bot, item => item.name.endsWith('_pickaxe')) && 'a pickaxe',
+        !holds(bot, item => building.includes(item.type)) && 'blocks to build with',
+    ].filter(Boolean).join(' or ');
+}
 
 /** Turns the bot once round on the spot, a quarter turn at a time, looking a little down, and back to where it faced. */
 async function turnRound(bot) {
@@ -165,12 +173,10 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                     }
                     if (!rung) {
                         if (!place.spent) Object.assign(place, { spent: true, at: now() });
-                        // What would get out, of what the bot doesn't have: a model told it needs a pickaxe it
-                        // holds goes to make one.
-                        const needs = holdsPickaxe(bot) ? 'blocks to build with' : 'a pickaxe or blocks to build with';
+                        const needs = wanting(bot);
                         throw new Error(why === 'shutIn'
-                            ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand found no way either. ${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go`
-                            : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and dug by hand where that was possible. It needs ${needs}, or another place to go`);
+                            ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand found no way either. ${needs ? `${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go` : 'Its pickaxe and blocks found no way: it needs another place to go'}`
+                            : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and dug by hand where that was possible. It needs ${needs ? `${needs}, or ` : ''}another place to go`);
                     }
                     place.taken.add(rung);
                     const release = holdStuck(bot);
