@@ -63,6 +63,9 @@ may then break those blocks, whatever protects them, a protected area included. 
   down something it built for them: it lets go only of the blocks the bot built for that player, and everything
   else in the box (another player's blocks, the bot's own builds, natural ground) stays as the other rules say.
 - **Ten minutes.** A grant not used by then lapses.
+- **Each player's own.** Two players granting the same block each hold their own grant; neither takes the
+  other's place. A player holds at most 256 blocks of small boxes and 4 big boxes at once; past that, their
+  oldest grants lapse first.
 - **From a player only.** The grant is read from the player's own chat message, before any model sees it.
   It is not a command the model has, so the model can't let the bot break someone's build on its own say-so,
   whatever a player asks it, and neither can another bot.

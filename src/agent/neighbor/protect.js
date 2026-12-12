@@ -59,15 +59,16 @@ export function compileArea(area) {
  * @param {object[]} [options.areas] - protected areas, from compileArea
  * @param {() => string} [options.dimension] - the dimension the bot is in
  * @param {() => number} [options.now]
- * @param {(x: number, y: number, z: number) => ({by: string, ownOnly: boolean}|null)} [options.grantAt] - a player's
- *   grant of this cell (grants.js), or null. A granted cell may be broken, whatever else holds; a block built for
- *   a player only by their grant; and a grant of a big box (`ownOnly`) frees only what was built for its player
+ * @param {(x: number, y: number, z: number) => {by: string, ownOnly: boolean}[]} [options.grantsAt] - the players'
+ *   grants of this cell (grants.js), one for each player. A granted cell may be broken, whatever else holds; a
+ *   block built for a player only by their grant; and a grant of a big box (`ownOnly`) frees only what was built
+ *   for its player
  * @returns {{refusal: (block: object) => ({why: string, text: string, hint?: string}|null), isTree: function,
  *   permit: (fn: function) => () => void}} `permit` adds another module's say (see `refusal`), and returns its removal
  */
 export function createProtector({ read, javaName = name => name, tagOf = () => null, ownerOf = () => null,
     placedNow = () => null, currentAction = () => null, leavesPersist = () => false, areas = [],
-    dimension = () => 'overworld', now = Date.now, grantAt = () => null }) {
+    dimension = () => 'overworld', now = Date.now, grantsAt = () => [] }) {
     // How the bot's own block in a cell was placed: 'temporary', 'kept', or null when it isn't the bot's. What
     // it placed this session says first; world memory knows the rest, across restarts.
     const ownKind = (x, y, z) => {
@@ -96,8 +97,7 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         const owner = own === 'kept' ? ownerOf(x, y, z) : null;
         // A player let the bot break this very block: that comes before every other rule, protected areas too.
         // A block built for a player is theirs to let go, and a big box lets go of nothing else.
-        const grant = grantAt(x, y, z);
-        if (grant && (owner ? grant.by === owner : !grant.ownOnly)) return null;
+        if (grantsAt(x, y, z).some(grant => (owner ? grant.by === owner : !grant.ownOnly))) return null;
         if (own === 'temporary') return null;
         if (own === 'kept') {
             const action = placedNow(x, y, z)?.action;

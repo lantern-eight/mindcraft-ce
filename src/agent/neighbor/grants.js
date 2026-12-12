@@ -18,6 +18,8 @@
 const TTL_MS = 10 * 60 * 1000;
 const MAX_CELLS = 64;      // a box of any protected blocks
 const MAX_OWN_SIDE = 32;   // a side of a bigger box, of the blocks the bot built for the player who drew it
+const MAX_HELD_CELLS = 256; // cells of small boxes a player may hold granted at once
+const MAX_BIG_BOXES = 4;   // big boxes a player may hold at once
 const WORD = /^\s*!?allowBreak\b/i;
 
 const key = (x, y, z) => `${x},${y},${z}`;
@@ -47,19 +49,29 @@ export function parseGrant(message) {
 }
 
 /**
- * The grants a bot holds.
+ * The grants a bot holds. Each player's are their own: one player's grant never takes the place of another's,
+ * since a block built for a player is let go only by theirs. What a player may hold at once is bounded, so a
+ * player typing grants over and over costs no more than a few:
+ *   - small boxes, cell by cell: up to MAX_HELD_CELLS cells, the oldest let go first past that;
+ *   - big boxes, as the box itself with the cells broken in it so far, so drawing one costs the same at any size:
+ *     up to MAX_BIG_BOXES, the oldest let go first past that.
  * @param {object} [options]
  * @param {() => number} [options.now]
  * @param {number} [options.ttlMs] - how long a grant lasts unused
  */
 export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
-    const cells = new Map(); // "x,y,z" -> { by, until }
+    const players = new Map(); // player -> { cells: Map("x,y,z" -> until), oldest first; boxes: [{min, max, until, used}] }
 
-    const live = (cellKey) => {
-        const grant = cells.get(cellKey);
-        if (!grant) return null;
-        if (grant.until <= now()) { cells.delete(cellKey); return null; }
-        return grant;
+    const inside = ({ min, max }, x, y, z) => x >= min.x && x <= max.x && y >= min.y && y <= max.y && z >= min.z && z <= max.z;
+    /** A player's grants that still hold, with those that ran out cleared. */
+    const heldBy = (by) => {
+        const held = players.get(by);
+        if (!held) return null;
+        const t = now();
+        for (const [cellKey, until] of held.cells) if (until <= t) held.cells.delete(cellKey);
+        held.boxes = held.boxes.filter(box => box.until > t);
+        if (held.cells.size === 0 && held.boxes.length === 0) { players.delete(by); return null; }
+        return held;
     };
 
     return {
@@ -69,31 +81,55 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
          * @param {string} by - the player who granted it
          */
         grant({ min, max, ownOnly = false }, by) {
-            const grant = { by, until: now() + ttlMs, ownOnly };
+            const held = heldBy(by) ?? { cells: new Map(), boxes: [] };
+            players.set(by, held);
+            const until = now() + ttlMs;
+            if (ownOnly) {
+                held.boxes.push({ min: { ...min }, max: { ...max }, until, used: new Set() });
+                if (held.boxes.length > MAX_BIG_BOXES) held.boxes.shift();
+                return;
+            }
             for (let x = min.x; x <= max.x; x++) for (let y = min.y; y <= max.y; y++) for (let z = min.z; z <= max.z; z++) {
                 const cellKey = key(x, y, z);
-                // A big box doesn't narrow a grant of the cell that already holds.
-                if (ownOnly && live(cellKey)?.ownOnly === false) continue;
-                cells.set(cellKey, grant);
+                held.cells.delete(cellKey); // to the back of the line: granted again, it is the newest
+                held.cells.set(cellKey, until);
+            }
+            for (const cellKey of held.cells.keys()) {
+                if (held.cells.size <= MAX_HELD_CELLS) break;
+                held.cells.delete(cellKey);
             }
         },
 
-        /** The grant of this cell while it holds, as {by, ownOnly}, or null. */
-        grantAt(x, y, z) {
-            const grant = live(key(x, y, z));
-            return grant ? { by: grant.by, ownOnly: grant.ownOnly } : null;
+        /**
+         * Every grant of this cell that holds now, one for each player who granted it: `ownOnly` when only a big
+         * box of theirs covers it, which lets go only of what the bot built for them.
+         * @returns {{by: string, ownOnly: boolean}[]}
+         */
+        grantsAt(x, y, z) {
+            const cellKey = key(x, y, z), found = [];
+            for (const by of [...players.keys()]) {
+                const held = heldBy(by);
+                if (!held) continue;
+                if (held.cells.has(cellKey)) found.push({ by, ownOnly: false });
+                else if (held.boxes.some(box => inside(box, x, y, z) && !box.used.has(cellKey))) found.push({ by, ownOnly: true });
+            }
+            return found;
         },
 
-        /** Who granted this cell, while the grant holds, or null. */
-        grantedBy(x, y, z) { return live(key(x, y, z))?.by ?? null; },
+        /** The cell was broken: every grant of it is used up. */
+        use(x, y, z) {
+            const cellKey = key(x, y, z);
+            for (const held of players.values()) {
+                held.cells.delete(cellKey);
+                for (const box of held.boxes) if (inside(box, x, y, z)) box.used.add(cellKey);
+            }
+        },
 
-        /** The cell was broken: its grant is used up. */
-        use(x, y, z) { cells.delete(key(x, y, z)); },
-
-        /** How many cells are granted now. */
+        /** How many grants hold now: cells granted in small boxes, and big boxes. */
         get size() {
-            for (const cellKey of [...cells.keys()]) live(cellKey);
-            return cells.size;
+            let n = 0;
+            for (const by of [...players.keys()]) { const held = heldBy(by); if (held) n += held.cells.size + held.boxes.length; }
+            return n;
         },
     };
 }
