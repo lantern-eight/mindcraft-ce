@@ -22,7 +22,7 @@
 	<context>
 		<available_tools>$COMMAND_DOCS</available_tools>
 		<self_prompt>$SELF_PROMPT</self_prompt>
-		<memory>$MEMORY</memory>
+		$MEMORY
 		$TOPOGRAPHY
 		$TOPO_GUIDE
 		<examples>$EXAMPLES</examples>

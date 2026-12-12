@@ -12,7 +12,9 @@
 // Each rung is taken once at a place. The ladder remembers the place and its rungs for a few minutes, so a
 // later walk that sticks there carries on up the ladder instead of starting at the bottom again. Where every
 // rung is taken it digs by hand, as the walk before it was doing, and where a walk that was digging found no
-// way either, it ends at once, saying why. A walk that arrives clears the place: what was tried there worked.
+// way either, it ends at once, saying why, for a minute: by then a block may have fallen or been dug, water
+// may have flowed, and the bot tries the place afresh, from the bottom of the ladder, as a player would try
+// again. A walk that arrives clears the place: what was tried there worked.
 // A trip told it may not dig (library/trip_way.js) has no digging rung: it says it is stuck instead.
 
 import pf from 'mineflayer-pathfinder';
@@ -21,6 +23,7 @@ import { mayDig as tripMayDig } from '../library/trip_way.js';
 export const STUCK_LIMIT = 3;       // times the pathfinder gives a step up as stuck, at one place, before the walk is
 export const SAME_PLACE = 6;        // blocks: how near two spots are to count as the one place
 export const REMEMBER_MS = 300_000; // how long a place's rungs stay taken
+export const SPENT_MS = 60_000;     // how long walks at a place where digging found no way end at once
 export const BACK_OFF = 10;         // blocks the bot backs out before it tries another way
 const BACK_OUT_MS = 20_000;         // the most a walk back may take
 const TRAIL_STEP = 2;               // blocks between two points of the trail
@@ -32,6 +35,15 @@ export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['dig'] };
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
 const cellText = p => `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
+const holds = (bot, test) => Boolean(bot.inventory?.items?.().some(test));
+/** What would get the bot out, of what it doesn't hold: a model told it needs what it has goes for the wrong thing. */
+function wanting(bot) {
+    const building = bot.pathfinder?.movements?.scafoldingBlocks ?? [];
+    return [
+        !holds(bot, item => item.name.endsWith('_pickaxe')) && 'a pickaxe',
+        !holds(bot, item => building.includes(item.type)) && 'blocks to build with',
+    ].filter(Boolean).join(' or ');
+}
 
 /** Turns the bot once round on the spot, a quarter turn at a time, looking a little down, and back to where it faced. */
 async function turnRound(bot) {
@@ -74,7 +86,8 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
     /** The place the bot is stuck at now: the one it remembers, when this is it again; a new one otherwise. */
     function placeAt(bot, here) {
         const known = places.get(bot);
-        if (known && now() - known.at < REMEMBER_MS && near(known.spot, here, SAME_PLACE)) return known;
+        const lasts = known?.spent ? SPENT_MS : REMEMBER_MS;
+        if (known && now() - known.at < lasts && near(known.spot, here, SAME_PLACE)) return known;
         const place = { spot: spotOf(here), taken: new Set(), spent: false, at: now() };
         places.set(bot, place);
         return place;
@@ -145,7 +158,8 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                 if (!why) { places.delete(bot); return; }
                 const here = spotOf(bot.entity.position);
                 const place = placeAt(bot, here);
-                place.at = now();
+                // A place given up on lapses on its own clock, however many walks end there meanwhile.
+                if (!place.spent) place.at = now();
                 let moved = false;
                 while (!moved) {
                     const canDig = mayDig(bot);
@@ -158,10 +172,11 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                             : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and this trip was told not to dig`);
                     }
                     if (!rung) {
-                        place.spent = true;
+                        if (!place.spent) Object.assign(place, { spent: true, at: now() });
+                        const needs = wanting(bot);
                         throw new Error(why === 'shutIn'
-                            ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand found no way either. A pickaxe or blocks to build with would get out`
-                            : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and dug by hand where that was possible. It needs a pickaxe, blocks to build with, or another place to go`);
+                            ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand found no way either. ${needs ? `${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go` : 'Its pickaxe and blocks found no way: it needs another place to go'}`
+                            : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and dug by hand where that was possible. It needs ${needs ? `${needs}, or ` : ''}another place to go`);
                     }
                     place.taken.add(rung);
                     const release = holdStuck(bot);

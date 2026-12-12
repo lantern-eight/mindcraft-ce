@@ -182,8 +182,16 @@ into a hollow beside its way. Down there every wall hides ground it has not
 seen, which a route takes for a way up, so it would walk to one after another. Instead it climbs back to where
 the leg began, by the way it came down, which is the one way out it knows, and looks round. The spots it went
 through down there are places its routes go round for three minutes, so the next leg keeps to the high ground.
-The climb back is given 30 seconds; a bot that can't get back up goes on from where it is. A leg going
+The climb back is given 30 seconds; a bot that can't get back up goes on from where it is, and shuns none
+of the spots, which are the one way up it knows. While it climbs, the unstuck reflex stands aside, as it does
+for the stuck ladder's rungs: the bot has stood at the bottom a while by then, and the reflex took it for stuck
+and stopped the climb. A leg going
 downhill on its way comes nearer its aim with every step, and is left alone.
+
+A hollow's floor can be under the ground, under an overhang or in a cave mouth. A leg stopped there for running
+underground is one stopped in a hollow too, and climbs back to where it began, as above; the leg counts as
+failed. Going back out to the daylight along the trail, as from any other way underground, the bot stopped on
+the open ground of the hollow's own side, still in the hollow, and every leg after began down there.
 
 The next plan goes round the mark where another way is cheaper, and comes back to it where none is. Six failed
 legs in a row end the corridor, and the walk is planned to the goal itself, as a walk with no corridor is.

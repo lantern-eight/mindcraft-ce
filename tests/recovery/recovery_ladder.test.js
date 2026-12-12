@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
-import { createLadder, STUCK_LIMIT, REMEMBER_MS } from '../../src/agent/recovery/ladder.js';
+import { createLadder, STUCK_LIMIT, REMEMBER_MS, SPENT_MS } from '../../src/agent/recovery/ladder.js';
 import { createHandDig } from '../../src/agent/recovery/hand_dig.js';
 
 const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
@@ -84,6 +84,42 @@ test('shut in where digging finds no way either, the walk ends saying so, and th
     const again = script(bot, shutIn(bot));
     await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
     assert.equal(again.calls, 1, 'the dig was tried here already');
+});
+
+test('a place given up on is tried afresh a minute after, however many walks end there meanwhile', async () => {
+    const { bot, ladder, log, clock } = standIn();
+    const walk = script(bot, shutIn(bot));
+    await assert.rejects(ladder.walk(bot, walk.goal, log, walk.go), /shut in at .*pickaxe/);
+    // Walks keep ending there at once, every few seconds, as a trip's would.
+    for (let t = 0; t < 10; t++) {
+        clock.t += SPENT_MS / 10 - 1;
+        const again = script(bot, shutIn(bot));
+        await assert.rejects(ladder.walk(bot, again.goal, log, again.go), /shut in at/);
+        assert.equal(again.calls, 1, `still given up on, ${t + 1} walks on`);
+    }
+    // A minute after it was given up on, the next walk there starts at the bottom of the ladder and digs.
+    clock.t += 20;
+    const fresh = script(bot, shutIn(bot), arrives(bot));
+    await ladder.walk(bot, fresh.goal, log, fresh.go);
+    assert.equal(fresh.calls, 2, 'once as it was, once digging');
+});
+
+test('shut in, it names only what it doesn\'t hold of a pickaxe and blocks to build with', async () => {
+    const { bot, ladder, log } = standIn();
+    bot.inventory = { items: () => [{ name: 'iron_pickaxe' }] };
+    const walk = script(bot, shutIn(bot));
+    const error = await ladder.walk(bot, walk.goal, log, walk.go).catch(e => e);
+    assert.match(error.message, /shut in at .*Blocks to build with would get out, or another place to go/);
+    assert.doesNotMatch(error.message, /pickaxe/);
+
+    // With blocks its walks build with too, it names neither.
+    const { bot: other, ladder: otherLadder } = standIn();
+    other.inventory = { items: () => [{ name: 'iron_pickaxe', type: 1 }, { name: 'dirt', type: 9 }] };
+    other.pathfinder.movements = { scafoldingBlocks: [9] };
+    const again = script(other, shutIn(other));
+    const told = await otherLadder.walk(other, again.goal, log, again.go).catch(e => e);
+    assert.match(told.message, /shut in at .*it needs another place to go$/);
+    assert.doesNotMatch(told.message, /would get out/);
 });
 
 test('on a trip told not to dig, a walk shut in says so at once and digs nothing by hand', async () => {

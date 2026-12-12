@@ -17,6 +17,13 @@ For a building containing multiple materials, `inspectBuilding` reads an inclusi
 
 The bot validates the requested properties against the server's block registry and reads the result back after placement. A mismatch or unloaded chunk is a failure, not a confirmed placement. Existing matching blocks need no change. In cheat mode, valid block states use `/setblock`. In normal mode, explicit `facing` and `half` are supported for stairs; other explicit properties are reported as unsupported. Reorienting an existing stair in normal mode may require breaking and replacing it, consuming an item and requiring a suitable support block. Neighboring blocks may affect stair shape.
 
+In this fork a stair is placed as a player places one (`src/agent/library/stair_facing.js`): the game turns it
+to face the way the player looks as they click, so the bot clicks a side it can see, looking at the point it
+clicks, from where that look faces the way asked for. A stair to face north is clicked from the south of its
+spot. When the bot isn't standing where it can, it walks round first; when no side it could click would give
+that facing (a north-facing stair whose only support is the block south of it), the placement fails and says so.
+The click goes through fair play's reach and in-view check like any other placement.
+
 Under fair play (`docs/fair-play.md`), the three inspection tools read what the bot knows, as every search in
 `world.js` does: a block in view, or one it remembers, and open air it has looked through. A spot it hasn't seen
 is reported as `"seen": false` (and in `inspectBuilding`'s palette as `{"unseen": true}`, counted apart as

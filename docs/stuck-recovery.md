@@ -49,8 +49,10 @@ Each rung is tried once, and then the walk is made again.
 
 The bot remembers the place it stuck at and the rungs it took there for five minutes. A later walk that
 sticks within six blocks of that place carries on up the ladder instead of starting over. Where every rung
-is taken, it digs by hand, as the walk before it was doing. Where a walk that was digging got nowhere, it
-ends at once. Somewhere else, or later, or after a walk that arrived, the ladder starts at the bottom.
+is taken, it digs by hand, as the walk before it was doing. Where a walk that was digging got nowhere, a
+walk ends at once for a minute from then, however many end there meanwhile; after that the place is tried
+afresh, since a block may have fallen or water flowed. Somewhere else, or later, or after a walk that
+arrived, the ladder starts at the bottom.
 
 The way back is the bot's own trail: the spots it stood on in the last few hundred blocks of walking, kept
 while it walks.
@@ -89,9 +91,12 @@ The walk's own messages, in the action's output:
   rock by hand where nothing else gets on.`
 - When no rung is left, the walk fails with one of:
   - `shut in at x, y, z: nothing leads out, and digging rock by hand found no way either. A pickaxe or blocks
-    to build with would get out`
+    to build with would get out, or another place to go`
   - `stuck at x, y, z: looked round, backed out and tried another way, and dug by hand where that was
-    possible. It needs a pickaxe, blocks to build with, or another place to go`
+    possible. It needs a pickaxe or blocks to build with, or another place to go`
+
+  Of a pickaxe and blocks to build with, only what the bot doesn't hold is named; holding both, it is told it
+  needs another place to go. A model told it needs what it has goes for the wrong thing.
 - On a trip told not to dig, the walk fails with `shut in at x, y, z: nothing leads out on foot, and this trip was
   told not to dig` or `stuck at x, y, z: looked round, backed out and tried another way, and this trip was told
   not to dig`.

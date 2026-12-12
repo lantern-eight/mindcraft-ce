@@ -27,10 +27,14 @@ import { editionOf } from '../edition/index.js';
 
 // What each guarded bot method does to its target, for the refusal message.
 const BLOCK_ACTIONS = {
-    dig: 'dig it', placeBlock: 'place a block against it', activateBlock: 'use it',
+    dig: 'dig it', placeBlock: 'place a block against it', _placeBlockWithOptions: 'place a block against it',
+    activateBlock: 'use it',
     openContainer: 'open it', openChest: 'open it', openFurnace: 'open it', openBlock: 'open it',
 };
 const ENTITY_ACTIONS = { attack: 'hit it', activateEntity: 'use it', useOn: 'use that on it' };
+// The two ways to place against a block: mineflayer's placeBlock, and the one with options it is built on, which
+// a stair's half and a click at the crosshair (place_clear.js) go through.
+const PLACING = new Set(['placeBlock', '_placeBlockWithOptions']);
 
 const refusal = message => Object.assign(new Error(message), { code: 'fair_play_reach' });
 
@@ -177,7 +181,7 @@ export function installReachGuard(bot, guard, { deciding = () => actionContext(b
         // async, so a refusal arrives as a rejected promise like any other failure of these methods.
         bot[name] = async function (block, ...rest) {
             if (deciding()) {
-                const face = name === 'placeBlock' ? rest[0] : null;
+                const face = PLACING.has(name) ? rest[0] : null;
                 const aim = guard.aimFor?.(block, face);
                 if (aim && typeof bot.lookAt === 'function') await bot.lookAt(aim);
                 guard.checkBlock(block, verb, face);

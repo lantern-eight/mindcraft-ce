@@ -133,7 +133,7 @@ test('with no way of looking installed, gathering is as before: one pickup a blo
     assert.equal(pickups(), 2);
 });
 
-test('looking for scattered pieces, the bot looks every way afresh, and not at all seeing all around', async () => {
+test('looking for scattered pieces, the bot looks every way afresh', async () => {
     const { bot } = seeker();
     const turned = [];
     bot.look = async (yaw, pitch) => { turned.push(yaw); bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
@@ -145,7 +145,28 @@ test('looking for scattered pieces, the bot looks every way afresh, and not at a
     await new Promise(resolve => setTimeout(resolve, 5));
     assert.equal(await lookForMissingDrop(bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), true, 'again, though it has just looked every way');
     assert.ok(turned.length >= 3, 'every way afresh: a piece may have landed since');
+});
+
+test('a piece still not in view is looked for from each side of the stalk\'s foot in turn, seeing all around too', async () => {
+    // The bot stands west of the stalk at x 1. A piece that rolled into the water on the far side of a bank is
+    // hidden from where it stands: from the second side it walks to, it is in view, and the bot stops there.
+    const { bot, walks, movements } = seeker({ narrow: false });
+    bot.pathfinder.goto = goal => { walks.push(goal); bot.entity.position = new Vec3(goal.x + 0.5, goal.y, goal.z + 0.5); return Promise.resolve(); };
+    let seenFrom = null;
+    const sees = () => walks.length === 2 && (seenFrom ??= walks[1]) !== null;
+    assert.equal(await lookForMissingDrop(bot, new Vec3(1, 65, 0), { ...options(sees), scattered: true }), true);
+    assert.equal(walks.length, 2, 'it stopped walking round once a piece was in view');
+    assert.ok(walks.every(goal => Math.abs(goal.x - 1) + Math.abs(goal.z) === 1 && goal.y === 64), `each walk is to a side of the stalk's foot, at its level: ${JSON.stringify(walks)}`);
+    assert.equal(movements.at(-1).name, 'the bot\'s own', 'its own movements back');
+
+    // A piece in view by now, seeing all around (it was still rolling when the first pickup ran): no walk, and
+    // the caller picks up again.
     const wide = seeker({ narrow: false });
-    assert.equal(await lookForMissingDrop(wide.bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), false);
+    assert.equal(await lookForMissingDrop(wide.bot, new Vec3(1, 64, 0), { ...options(() => true), scattered: true }), true);
+    assert.deepEqual(wide.walks, []);
+    // With no way to any side, the bot stays, and says it did nothing.
+    const shut = seeker({ narrow: false });
+    shut.bot.pathfinder.goto = () => Promise.reject(Object.assign(new Error('No path'), { name: 'NoPath' }));
+    assert.equal(await lookForMissingDrop(shut.bot, new Vec3(1, 64, 0), { ...options(), scattered: true }), false);
 });
 
