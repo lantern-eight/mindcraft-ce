@@ -187,11 +187,6 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         return null;
     }
 
-    /**
-     * What blocks a link, in words for the model, and whether it is someone's. Only what the bot remembers
-     * seeing is named: a blocker it never saw is "something I can't see from here".
-     * @returns {{text: string, someones: boolean}}
-     */
     /** Who put up a block memory knows is someone's, in words: the bot itself (for whom), or someone else. */
     function whoBuilt({ x, y, z }) {
         if (memory.cells.tagOf(x, y, z) !== 'kept') return 'someone built';
@@ -199,6 +194,11 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         return owner ? `I built for ${owner}` : 'I built to keep';
     }
 
+    /**
+     * What blocks a link, in words for the model, and whether it is someone's. Only what the bot remembers
+     * seeing is named: a blocker it never saw is "something I can't see from here".
+     * @returns {{text: string, someones: boolean}}
+     */
     function blockerOf(from, to) {
         // Something seen put up there first, then anything remembered in the way.
         const built = wallOnLine(from, to, { solid: builtAt });
