@@ -24,7 +24,9 @@
 // both where the leg began and the ground the map holds for the tile the leg is steered at. The spots it went through
 // down there are places its routes go round for a while (fair legs' `shun`), so the next leg keeps to the high
 // ground. Down there every wall hides ground the bot has not seen, which a route takes for a way up, and the
-// bot walks to one after another; the way it came down is the one way out it knows.
+// bot walks to one after another; the way it came down is the one way out it knows. That goes for a hollow
+// whose floor is under the ground too: the open ground on the way down to it is the hollow's own side, not a
+// way out.
 //
 // The walk ends, and the walk to the goal itself is planned as before, when the goal is near, when a goal
 // lies deep in the ground (a player heads for the way in they know), when the bot is underground with no way
@@ -184,7 +186,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 legOn.markAt = now;
             }
             // A hollow is given as long from when the bot went down into it as from when it last got on.
-            const hollow = down && now - Math.max(legOn.markAt, legOn.downSince) >= hollowMs && !legs.underground?.();
+            const hollow = down && now - Math.max(legOn.markAt, legOn.downSince) >= hollowMs;
             if (hollow || now - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
                 inHollow = hollow;
                 legOn = null;
@@ -269,7 +271,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             walked++;
             const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed }));
             const low = [];
-            legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, start, low,
+            const leg = legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, start, low,
                 aimGround: map.groundOf(aim.tx, aim.tz, { guessed: true }), downSince: null };
             inHollow = false;
             watch.walking(true);
@@ -286,9 +288,14 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
 
             const here = bot.entity.position;
             const at = tileHere(bot), ok = region.isEnd({ x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) });
+            // A leg stopped under the ground down in a hollow (the daylight watch stops one there sooner than the
+            // hollow rule) is one stopped in a hollow: the open ground on its way down was the hollow's own side,
+            // and gone back out along that the bot is still in it. It climbs back to where the leg began.
+            inHollow ||= !ok && leg.downSince !== null && Boolean(legs.underground?.());
             let failed = null;
-            // One stopped underground is no sign that the corridor is wrong: the bot goes back and round.
-            if (!ok && !(legs.underground?.() && wayBack(bot, Date.now()))) {
+            // One stopped underground is no sign that the corridor is wrong: the bot goes back and round. One
+            // stopped in a hollow is: the way led down into it.
+            if (!ok && (inHollow || !(legs.underground?.() && wayBack(bot, Date.now())))) {
                 const gained = field.toGo(from) - field.toGo(at);
                 if (gained < GAINED) {
                     failed = bot.entity.position.distanceTo(start) < MOVED ? 'noWay' : 'stalled';

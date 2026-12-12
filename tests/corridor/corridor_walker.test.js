@@ -309,6 +309,40 @@ test('a leg that stops getting on down in a hollow is stopped soon and climbs ba
     assert.ok(leftOf(bot, 808, 8) <= NEAR, 'and the trip goes on');
 });
 
+test('a leg down a hollow\'s sunlit side to a dark floor climbs back to where it began, not up the side', async () => {
+    // A basin with a long slope in the open and a floor under an overhang: the open ground on the way down was
+    // the basin's own side, and a walk back out to the daylight along it left the bot in the basin.
+    const bot = stoodBot(), legs = fairLegsOf(bot);
+    const from = bot.entity.position.clone(), walks = [];
+    legs.underground = () => (bot.entity.position.y <= from.y - 10 ? 'stone' : null);
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    legs.shun = () => {};
+    const { walk } = land();
+    const intoBasin = async (b, goal) => {
+        walks.push(goal);
+        if (walks.length === 1) {
+            // Down the side, in the open, then out onto the dark floor, where it walks to and fro.
+            for (let z = 3; z <= 45; z += 3) { b.entity.position = from.offset(0, -6, z); await pause(); }
+            let step = 0;
+            const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -12, step % 2 ? 50 : 54); }, 2);
+            await new Promise(resolve => { release = resolve; });
+            clearInterval(pace);
+            throw new Error('The goal was changed before it could be completed!');
+        }
+        if (walks.length === 2) { b.entity.position = from.clone(); return; }
+        return walk(b, goal);
+    };
+    const said = [];
+    await walkCorridor(bot, goalAt(808, 8), (b, text) => said.push(text), { walk: intoBasin, survey: landAt(1), watchMs: 1, underMs: 5, hollowMs: 5000, stillMs: 5000 });
+    assert.ok(walks[1] instanceof pf.goals.GoalNear && walks[1].y === Math.floor(from.y) && walks[1].z === Math.floor(from.z),
+        `the second walk is back up to where the leg began: ${JSON.stringify(walks[1])}`);
+    assert.ok(longWalkEndsOf(bot).some(end => end.why === 'climbedBack'));
+    assert.ok(!longWalkEndsOf(bot).some(end => end.why === 'wentBack'), 'not back along the open ground of the side');
+    assert.equal(corridorLegsOf(bot)[0].why, 'stalled', 'and the way down into it counts as failed');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, 'and the trip goes on');
+});
+
 test('a leg that goes down and keeps getting on, or down to low ground it is steered at, is left alone, and a climb back that takes too long is stopped', async () => {
     // Down a slope on its way: under where it began, and nearer its aim with every step.
     const bot = stoodBot();

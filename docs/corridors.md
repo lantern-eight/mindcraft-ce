@@ -185,6 +185,11 @@ through down there are places its routes go round for three minutes, so the next
 The climb back is given 30 seconds; a bot that can't get back up goes on from where it is. A leg going
 downhill on its way comes nearer its aim with every step, and is left alone.
 
+A hollow's floor can be under the ground, under an overhang or in a cave mouth. A leg stopped there for running
+underground is one stopped in a hollow too, and climbs back to where it began, as above; the leg counts as
+failed. Going back out to the daylight along the trail, as from any other way underground, the bot stopped on
+the open ground of the hollow's own side, still in the hollow, and every leg after began down there.
+
 The next plan goes round the mark where another way is cheaper, and comes back to it where none is. Six failed
 legs in a row end the corridor, and the walk is planned to the goal itself, as a walk with no corridor is.
 
