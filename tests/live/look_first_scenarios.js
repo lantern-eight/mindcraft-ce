@@ -16,7 +16,7 @@ import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { openStage, delay, waitFor } from './stage.js';
+import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55923);
@@ -126,6 +126,25 @@ try {
         assert.equal(rawName(3, 70, 0), 'dirt');
         assert.doesNotMatch(result.text, /Failed to place|can't see/);
         return { text: result.text.trim() };
+    });
+
+    await step('a stair asked to face north, from north of its spot, is placed from the south, looking north', async () => {
+        await reset();
+        await cmd(`give ${NAME} oak_stairs 4`);
+        await delay(800);
+        // The spot is south of the bot, which faces east: it walks round to the far side and looks north as it
+        // clicks the floor, which sets the facing; the floor's top sets a bottom half.
+        const result = await act('test:stair', () => skills.placeBlock(bot, 'oak_stairs', 0, 70, 3, 'bottom', false, { facing: 'north', half: 'bottom' }));
+        assert.equal(result.status, 'ok', result.text);
+        await waitFor(() => rawName(0, 70, 3) === 'oak_stairs', 3000, () => `${rawName(0, 70, 3)} at the spot`);
+        const props = bot.blockAt(new Vec3(0, 70, 3)).getProperties();
+        // Bedrock keeps a stair's facing as a number, and its half as whether it is upside down.
+        const facing = EDITION === 'bedrock' ? ['east', 'west', 'south', 'north'][Number(props.weirdo_direction)] : props.facing;
+        const top = EDITION === 'bedrock' ? Boolean(Number(props.upside_down_bit)) : props.half === 'top';
+        assert.equal(facing, 'north', `the stair faces ${facing}: ${JSON.stringify(props)}`);
+        assert.equal(top, false, 'a bottom half');
+        assert.ok(bot.entity.position.z > 3.5, `it stood south of the spot, at z ${bot.entity.position.z.toFixed(1)}`);
+        return { text: result.text.trim(), props };
     });
 
     await step('tilling a block in view works as it always did', async () => {
