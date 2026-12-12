@@ -89,9 +89,12 @@ The walk's own messages, in the action's output:
   rock by hand where nothing else gets on.`
 - When no rung is left, the walk fails with one of:
   - `shut in at x, y, z: nothing leads out, and digging rock by hand found no way either. A pickaxe or blocks
-    to build with would get out`
+    to build with would get out, or another place to go`
   - `stuck at x, y, z: looked round, backed out and tried another way, and dug by hand where that was
-    possible. It needs a pickaxe, blocks to build with, or another place to go`
+    possible. It needs a pickaxe or blocks to build with, or another place to go`
+
+  A bot that holds a pickaxe is told only of blocks to build with: a model told it needs a pickaxe it has
+  goes to make one.
 - On a trip told not to dig, the walk fails with `shut in at x, y, z: nothing leads out on foot, and this trip was
   told not to dig` or `stuck at x, y, z: looked round, backed out and tried another way, and this trip was told
   not to dig`.

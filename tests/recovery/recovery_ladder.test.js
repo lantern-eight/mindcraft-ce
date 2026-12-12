@@ -104,6 +104,15 @@ test('a place given up on is tried afresh a minute after, however many walks end
     assert.equal(fresh.calls, 2, 'once as it was, once digging');
 });
 
+test('shut in with a pickaxe in hand, it doesn\'t say a pickaxe would get out', async () => {
+    const { bot, ladder, log } = standIn();
+    bot.inventory = { items: () => [{ name: 'iron_pickaxe' }] };
+    const walk = script(bot, shutIn(bot));
+    const error = await ladder.walk(bot, walk.goal, log, walk.go).catch(e => e);
+    assert.match(error.message, /shut in at .*Blocks to build with would get out, or another place to go/);
+    assert.doesNotMatch(error.message, /pickaxe/);
+});
+
 test('on a trip told not to dig, a walk shut in says so at once and digs nothing by hand', async () => {
     const { bot, ladder, handDig, log } = standIn({ mayDig: () => false });
     let allowedOnTheWay = false;
