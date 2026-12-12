@@ -27,6 +27,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A stair placed with a facing (the `placeBlockAt` tool's `properties`) is clicked looking the way it is to face,
+  from where the bot can see the side it clicks, walking round to such a spot first, as a player places one.
+  It was clicked looking nowhere near the side, the bot's head turned to the facing, and the click skipped fair
+  play's reach and in-view check, so a stair could go against a side behind a wall or out of reach.
 - A bot kicked or disconnected while a summary of its oldest turns is being written keeps those turns: the
   saved history has them, where they were lost. A history cleared meanwhile doesn't get the summary written
   back into it.

@@ -347,7 +347,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/path_verdicts.js`, `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`,
   `src/agent/library/fetch_way.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/memory_links.js`, `src/agent/library/store_way.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`,
-  `src/agent/action_hold.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`
 - `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
@@ -367,7 +367,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
   `tests/tool_docs_once.test.js`, `tests/system_notes_in_place.test.js`,
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
-  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/goto_dig_check.test.js`,
+  `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/stair_facing.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
   `tests/round_check.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,

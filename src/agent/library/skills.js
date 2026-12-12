@@ -8,6 +8,7 @@ import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, climbToSurface } from './look_first.js';
+import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { digDownWayOf } from './dig_down_way.js';
 import { smeltWayOf } from './smelt_way.js';
 import { standInViewOf } from './use_on_spot.js';
@@ -943,6 +944,26 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     // From where the bot now stands another side may be the one in view.
     ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, isEmpty, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
+    // A stair faces the way the bot looks as it clicks (stair_facing.js). With a facing asked for, the bot clicks
+    // a side from where that look faces that way, walking round to such a spot when it isn't at one.
+    const facing = item_name.endsWith('_stairs') ? desiredProperties.facing : undefined;
+    if (facing) {
+        const sides = dirs.filter(d => { const block = knownBlockAt(bot, target_dest.plus(d)); return block && !isEmpty(block); })
+            .map(d => { const face = new Vec3(-d.x, -d.y, -d.z); return { d, face, point: clickPoint(target_dest.plus(d), face, desiredProperties.half) }; });
+        const fromHere = () => sides.filter(side => clicksFacing(eyeOf(bot), side.point, side.face, facing)).map(side => side.d);
+        if (sides.length && !fromHere().length) {
+            try { await goToGoal(bot, new GoalStairFacing(target_dest, facing, sides)); }
+            catch (err) { assertActionOwner(bot); log(bot, `Could not walk round to face ${facing}: ${err.message}`); }
+        }
+        assertActionOwner(bot);
+        const usable = fromHere();
+        const side = usable.length ? sideToPlaceAgainst(bot, target_dest, usable, isEmpty, actsWhenClicked) : null;
+        if (!side) {
+            log(bot, `Cannot place ${blockType} facing ${facing} at ${target_dest}: no side to place against can be clicked looking ${facing}.`);
+            return false;
+        }
+        ({ buildOffBlock, faceVec } = side);
+    }
 
     // will throw error if an entity is in the way, and sometimes even if the block was placed
     try {
@@ -951,14 +972,10 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         }
         else {
             await bot.equip(block_item, 'hand');
+            // A stair asked for with a facing or a half is clicked at the point that sets its half, looking at it.
             const explicitStairs = Object.keys(desiredProperties).length && item_name.endsWith('_stairs');
-            if (explicitStairs) {
-                assertActionOwner(bot);
-                const yaw = {north: 0, south: Math.PI, east: -Math.PI / 2, west: Math.PI / 2}[desiredProperties.facing];
-                // Wait for the server-bound rotation before the placement packet.
-                if (yaw !== undefined) await bot.look(yaw, 0, false);
-                else await bot.lookAt(buildOffBlock.position.offset(0.5, 0.5, 0.5));
-            } else await bot.lookAt(buildOffBlock.position.offset(0.5, 0.5, 0.5));
+            const point = explicitStairs ? clickPoint(buildOffBlock.position, faceVec, desiredProperties.half) : null;
+            await bot.lookAt(point ? new Vec3(point.x, point.y, point.z) : buildOffBlock.position.offset(0.5, 0.5, 0.5));
             // A click on a chest, a table, a door or a bed uses it rather than building off it, so the bot
             // sneaks for that click, as a player would. The sneak it had before is put back after: a bot
             // may be sneaking for a reason of its own.
@@ -973,7 +990,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
                 }
                 assertActionOwner(bot);
                 if (explicitStairs)
-                    await bot._placeBlockWithOptions(buildOffBlock, faceVec, {forceLook:'ignore', half:desiredProperties.half, swingArm:'right'});
+                    await bot._placeBlockWithOptions(buildOffBlock, faceVec, {half:desiredProperties.half, swingArm:'right'});
                 else await bot.placeBlock(buildOffBlock, faceVec);
             } finally {
                 if (sneak) bot.setControlState('sneak', false);

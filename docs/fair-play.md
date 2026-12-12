@@ -140,7 +140,8 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
 - A skill given a spot by its coordinates (`!placeHere`, the `placeBlockAt` tool, `breakBlockAt` and
   `tillAndSow` in generated code) looks at the block there before deciding anything from it. When the bot
   doesn't know the block, it walks within three blocks and looks; one still hidden is reported as "can't
-  see the block at …", never by name. `placeBlock` places against a side the bot can see.
+  see the block at …", never by name. `placeBlock` places against a side the bot can see. A stair given a
+  facing is clicked looking that way, from a spot where the bot can see the side it clicks.
 - `!digDown` digs a staircase, one block forward for each block down, the way the bot faces. Each block it
   will stand on is in view before it steps onto it. It stops at lava or water it uncovers, a drop of more
   than two blocks, or a block it can't dig, and says which.
