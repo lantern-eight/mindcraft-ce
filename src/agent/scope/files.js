@@ -75,6 +75,20 @@ export function writeFileAtomic(file, data) {
     renameSync(tmp, file);
 }
 
+/**
+ * Writes what `build` returns as JSON, atomically. With `timing`, also notes on it the milliseconds spent
+ * turning it into text (`buildMs`) and writing that (`writeMs`), and the text's size (`bytes`).
+ * @returns {string} the file
+ */
+export function writeJsonFile(file, build, { timing = null, clock = () => performance.now() } = {}) {
+    const start = timing ? clock() : 0;
+    const text = JSON.stringify(build());
+    const built = timing ? clock() : 0;
+    writeFileAtomic(file, text);
+    if (timing) Object.assign(timing, { buildMs: built - start, writeMs: clock() - built, bytes: Buffer.byteLength(text) });
+    return file;
+}
+
 /** Moves a file that can't be used out of the way, keeping it for inspection. */
 export function setAside(file, reason, warn = console.warn) {
     const aside = `${file}.damaged-${Date.now()}`;

@@ -19,7 +19,7 @@
 // A place stores only its box, its name and where to walk to. What is inside is asked of the things
 // store when needed, so a chest that is gone never lingers in a count here.
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from '../scope/files.js';
+import { readJsonFile, writeJsonFile } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'places.json';
@@ -279,10 +279,9 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
             return { version: FORMAT_VERSION, scope, savedAt: now(), nextId, places: [...places.values()], merged: [...mergedInto] };
         },
 
-        /** Writes the places into their scope folder. */
-        save(dir) {
-            const file = path.join(dir, FILE_NAME);
-            writeFileAtomic(file, JSON.stringify(api.toJSON()));
+        /** Writes the places into their scope folder. `options` as for writeJsonFile, to time it. */
+        save(dir, options = {}) {
+            const file = writeJsonFile(path.join(dir, FILE_NAME), () => api.toJSON(), options);
             dirty = false;
             return file;
         },

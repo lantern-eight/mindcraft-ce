@@ -24,7 +24,7 @@
 // was seen and carries no instruction.
 import path from 'node:path';
 import { changesByItself as defaultChangesByItself, kindOf as defaultKindOf } from './kinds.js';
-import { readJsonFile, writeFileAtomic } from '../scope/files.js';
+import { readJsonFile, writeJsonFile } from '../scope/files.js';
 
 const AIR = 'air';
 const FILE_NAME = 'changes.json';
@@ -184,10 +184,9 @@ export function createChanges({ now = Date.now, placeName = () => null, kindOf =
 
         toJSON() { return { nextId, notes: log }; },
 
-        /** Writes the log into its scope folder. */
-        save(dir) {
-            const file = path.join(dir, FILE_NAME);
-            writeFileAtomic(file, JSON.stringify(api.toJSON()));
+        /** Writes the log into its scope folder. `options` as for writeJsonFile, to time it. */
+        save(dir, options = {}) {
+            const file = writeJsonFile(path.join(dir, FILE_NAME), () => api.toJSON(), options);
             dirty = false;
             return file;
         },

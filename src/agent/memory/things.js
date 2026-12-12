@@ -16,7 +16,7 @@
 // in kinds.js.
 import path from 'node:path';
 import { kindOf as defaultKindOf } from './kinds.js';
-import { readJsonFile, writeFileAtomic } from '../scope/files.js';
+import { readJsonFile, writeJsonFile } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'things.json';
@@ -369,10 +369,9 @@ export function createThings({ scope, now = Date.now, kindOf = defaultKindOf, ma
             };
         },
 
-        /** Writes the store into its scope folder. */
-        save(dir) {
-            const file = path.join(dir, FILE_NAME);
-            writeFileAtomic(file, JSON.stringify(things.toJSON()));
+        /** Writes the store into its scope folder. `options` as for writeJsonFile, to time it. */
+        save(dir, options = {}) {
+            const file = writeJsonFile(path.join(dir, FILE_NAME), () => things.toJSON(), options);
             dirty = false;
             return file;
         },

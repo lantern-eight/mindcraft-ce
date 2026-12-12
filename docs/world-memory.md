@@ -345,7 +345,12 @@ load only when something asks about that part of the world.
   reported only if the bot had seen that cell empty, which covers anything built on ground it has seen.
 - **Memory never fades.** A much-travelled world grows by the sizes above and nothing is thinned out yet.
 - **The trail is saved as one file.** That is quick for a long time (under 3 ms at 40 km walked) and
-  grows with the trail: about 50 ms at 400 km walked, which would be felt once a minute.
+  grows with the trail: about 50 ms at 400 km walked, which would be felt once a minute. Nearly all of it is
+  turning the trail into text; writing it is a small part. Things are saved as one file too, and stay small
+  for much longer: about 3 MB with 4,000 chests and 4,000 doors remembered. A save of a part written whole (the
+  trail, things, places, change notes) that takes over 20 ms is told once in the log, `[world memory] Saving the
+  trail took ...`, with how long building the text and writing it took and how big it was; so is a part that
+  takes over 100 ms to open. Either means the world has outgrown saving that part in one file.
 
 ## For Developers
 
@@ -361,7 +366,7 @@ All of it lives in `src/agent/memory/`:
 | `changes.js` | Which differences are worth a note, and the notes |
 | `kinds.js` | **The one file that knows what a chest, a door or a crop is,** by name pattern |
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |
-| `store.js` | Opens the five layers for one world and saves them together |
+| `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
