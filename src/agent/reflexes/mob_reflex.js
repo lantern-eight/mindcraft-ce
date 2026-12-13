@@ -212,8 +212,12 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
-    /** Listens for hits on the bot and mobs dying, on the bot it acts for. */
-    function watch(bot) {
+    /**
+     * Listens for hits on the bot and mobs dying, on the bot it acts for.
+     * @param {object} bot
+     * @param {(event: string, fn: Function) => void} [listen] - how to listen to the bot, for whoever must stop it
+     */
+    function watch(bot, listen = (event, fn) => bot.on?.(event, fn)) {
         editionOf(bot.registry).onHurt(bot, ({ direction }) => {
             // Whether something in view could have dealt it, as it lands, on the side it came from: a player knows
             // who hit them when a zombie is right there, and remembers it after the zombie falls. One hit from
@@ -223,7 +227,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             hits.push({ at: now(), direction, explained });
             bot.emit?.('threat_reflex', { event: 'felt', at: performance.now(), direction, unseen: !explained, mode: MODE_NAME });
         });
-        bot.on?.('entityDead', entity => {
+        listen('entityDead', entity => {
             // A mob seen falling close by, on the side hits came from, accounts for them: a player who turns on the
             // zombie that hit them from behind and kills it knows who hit them. Left unexplained, the hits
             // would count as something unseen still out there once the mob that dealt them is gone.
@@ -233,7 +237,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
                 for (const hit of hits) if (!hit.explained && explainsHit(mob, hit.direction, here)) hit.explained = true;
             dying.add(entity.id);
         });
-        bot.on?.('entityGone', entity => dying.delete(entity.id));
+        listen('entityGone', entity => dying.delete(entity.id));
     }
 
     return { mode, round, watch, hits, clear: () => { hits.length = 0; told.clear(); dying.clear(); } };

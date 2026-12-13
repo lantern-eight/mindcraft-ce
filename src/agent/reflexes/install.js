@@ -79,6 +79,8 @@ export const installThreatReflexes = (agent, options) => runAlone(threatReflexes
 function setup(ctx) {
     const { agent } = ctx;
     const { ordersDir = null } = ctx.options;
+    // What the reflexes hear of the bot, for as long as they are on it. A stand-in bot may have no events.
+    const listen = (event, fn) => { if (typeof agent.bot.on === 'function') ctx.listen(agent.bot, event, fn); };
     // The reflexes ask whether they can walk to a mob every round; an answer found a moment ago is kept.
     ctx.provide(PATH_VERDICTS, createPathVerdicts());
     const orders = installOrders(agent, ordersDir ?? `./bots/${agent.name}`);
@@ -95,8 +97,8 @@ function setup(ctx) {
     const creeper = createCreeperReflex({ orders, shield });
     registerMode(creeper.mode, { after: 'self_preservation' });
     // A new life, or a new world, starts with nothing known about creepers.
-    agent.bot.on?.('respawn', () => creeper.picture.clear());
-    creeper.watch(agent.bot);
+    listen('respawn', () => creeper.picture.clear());
+    creeper.watch(agent.bot, listen);
     // Under fair play the bot hears, and a hiss reaches the reflex the moment it arrives. Without fair play
     // there is no hearing, and the reflex goes by sight alone.
     const zones = createDangerZones();
@@ -116,16 +118,16 @@ function setup(ctx) {
     // A mob the fight gave up on is the mob reflex's again, whatever the orders said (ordersAfterGivingUp).
     const mob = createMobReflex({ claims, orders, shield, beat, gaveUp: id => fight?.gaveUpOn(id) ?? false });
     registerMode(mob.mode, { after: creeper.mode.name });
-    mob.watch(agent.bot);
+    mob.watch(agent.bot, listen);
     // The fight keeps the stock switch's state: on unless the profile or a command said otherwise.
     fight = createFightReflex({ claims, orders, shield, use });
     fight.mode.on = agent.bot.modes.exists('self_defense') ? agent.bot.modes.isOn('self_defense') : true;
     registerMode(fight.mode, { after: 'cowardice' });
-    fight.watch(agent.bot);
-    agent.bot.on?.('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); });
+    fight.watch(agent.bot, listen);
+    listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); });
     // A hit from the unseen, and the end of a back-off, reach the glance through the reflexes' own reports.
     let ranFromStart = null;
-    agent.bot.on?.('threat_reflex', event => {
+    listen('threat_reflex', event => {
         if (event.event === 'felt' && event.unseen) glance.felt(agent, event.direction);
         // A hit from where a lit creeper was, its fuse run out: the blast. The creeper is gone.
         if (event.event === 'felt' && event.direction && agent.bot?.entity) creeper.picture.felt(event.direction, { position: agent.bot.entity.position });
@@ -133,14 +135,13 @@ function setup(ctx) {
         if (event.event === 'done' && ranFromStart) { glance.ranFrom(agent, ranFromStart); ranFromStart = null; }
     });
     // A glance waiting for a break in the work is looked at a few times a second.
-    const glanceTimer = setInterval(() => { try { glance.tick(agent); } catch (error) { console.warn('[threat reflexes] The glance failed:', error.message); } }, 200);
-    glanceTimer.unref?.();
-    agent.bot.on?.('end', () => clearInterval(glanceTimer));
+    ctx.every(200, () => { try { glance.tick(agent); } catch (error) { console.warn('[threat reflexes] The glance failed:', error.message); } }).unref?.();
     // No look the bot makes, whoever asks for it, meets an enderman's eyes.
     guardGaze(ctx);
     // Where the bot met danger, its routes go round for a while. The zones outlive a respawn: the places
     // are as dangerous as they were. The watch forgets them when the dimension changes.
-    watch.watch(agent);
+    watch.watch(agent, listen);
+    ctx.own(() => watch.stop());
     addPlaceCosts(agent.bot, zones);
     const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
     agent.threatReflexes = handle;

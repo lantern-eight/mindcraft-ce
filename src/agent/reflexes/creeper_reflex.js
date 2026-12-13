@@ -298,10 +298,14 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
             + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
-    /** Listens for mobs dying and going, on the bot it acts for. */
-    function watch(bot) {
-        bot.on?.('entityDead', entity => dying.add(entity.id));
-        bot.on?.('entityGone', entity => dying.delete(entity.id));
+    /**
+     * Listens for mobs dying and going, on the bot it acts for.
+     * @param {object} bot
+     * @param {(event: string, fn: Function) => void} [listen] - how to listen to the bot, for whoever must stop it
+     */
+    function watch(bot, listen = (event, fn) => bot.on?.(event, fn)) {
+        listen('entityDead', entity => dying.add(entity.id));
+        listen('entityGone', entity => dying.delete(entity.id));
     }
 
     return { mode, hear, picture, round, watch };
