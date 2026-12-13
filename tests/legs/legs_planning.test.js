@@ -8,8 +8,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
@@ -25,6 +23,7 @@ import { createRecorder } from '../../src/agent/memory/recorder.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { initModes } from '../../src/agent/modes.js';
 import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world:legs/overworld';
 const near = (x, y, z, range = 1) => new pf.goals.GoalNear(x, y, z, range);
@@ -56,7 +55,7 @@ function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 
     const now = clock();
     let perception, recorder = null, store = null;
     if (memory) {
-        store = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'legs-')), scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
+        store = openMemory({ baseDir: tempDir('legs-'), scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
         recorder = createRecorder({ bot, memory: store, now, tickBudgetMs: Infinity });
         perception = createPerception({ bot, rules: policy, memory: recorder.view, now, ...NO_BUDGETS });
         recorder.attach(perception);
@@ -1415,7 +1414,7 @@ test('installing fair play gives the bot fair legs, unless the policy says route
         bot.chat = () => {};
         const agent = { name: 'Fairy', bot, task: null, openChat: () => {}, prompter: { profile: {}, getInitModes: () => ({}) } };
         initModes(agent);
-        const dir = mkdtempSync(path.join(tmpdir(), 'legs-install-'));
+        const dir = tempDir('legs-install-');
         const handle = installFairPlay(agent, { config: { host: 'localhost', port: 1, ...config }, memoryDir: dir, perceptionOptions: NO_BUDGETS });
         return { bot, handle };
     };

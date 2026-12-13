@@ -10,12 +10,11 @@
 //   theirs     fair play off, with the map fed every chunk the server sends, and the map's routing for far trips
 //   together   fair play on, with the map fed only what world memory holds, the map's routing for far trips,
 //              and fair legs walking each of its legs
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { existsSync } from 'node:fs';
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { faceExactly } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // The harness also measures a plain Mindcraft-CE checkout (fleet.js --code-java=), which has none of this fork's
 // modules. Each of them is loaded only where the checkout has it; what it measures is left out of a trip where not.
@@ -193,7 +192,7 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     const { bot } = agent;
     const fair = contender === 'ours' || contender === 'together';
     modules.initModes(agent);
-    const memoryDir = mkdtempSync(path.join(tmpdir(), 'h2h-memory-'));
+    const memoryDir = tempDir('h2h-memory-');
     // With fair play off, world memory on its own, where the checkout has it, as the agent installs it.
     const memory = fair ? null : await forkModule('../../src/agent/memory/install.js');
     const links = fair ? null : (await forkModule('../../src/agent/library/memory_links.js'))?.memoryLinks;

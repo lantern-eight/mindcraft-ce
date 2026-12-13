@@ -4,14 +4,12 @@
 // farmland, and the field book's word on whose a field is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { CROPS, bestHoe, cellPlan, cropOf, cropOfBlock, cropOfFruit, cropOfSeed, keepHarvesting, seedToSow, seedsOwed } from '../../src/agent/farming/crops.js';
 import { visitOrder } from '../../src/agent/farming/visit_order.js';
 import { NO_STEP, fieldBox, findField, stepCost } from '../../src/agent/farming/field.js';
 import { ME, SHARED, createFieldBook, loadFieldBook, mayTend } from '../../src/agent/farming/field_book.js';
 import { isCrop, isRipe } from '../../src/agent/memory/kinds.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // ---- The crops ----
 
@@ -180,7 +178,7 @@ test('the field book goes by the latest word, keeps a permission per owner, and 
     assert.equal(book.whose([{ x: 3, y: 0, z: 0 }]).owner, null, 'unknown again');
     assert.throws(() => book.mark(field, { tending: 'never' }), /always, asked/);
 
-    const dir = mkdtempSync(path.join(tmpdir(), 'field-book-'));
+    const dir = tempDir('field-book-');
     book.save(dir);
     const again = loadFieldBook(dir, { scope: 'world:test/overworld' });
     assert.deepEqual(again.whose(field), book.whose(field));

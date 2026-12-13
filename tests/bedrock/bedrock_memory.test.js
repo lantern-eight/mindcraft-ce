@@ -9,9 +9,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
 import chunkFactory from 'prismarine-chunk';
@@ -24,6 +21,7 @@ import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const BEDROCK_VERSION = '1.26.60';
 
@@ -180,7 +178,7 @@ test('the recorder keeps a Bedrock door, bed, chest, sign and field as the thing
         let t = 1_000_000;
         const now = () => t;
         let recorder = null;
-        const memory = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'bedrock-memory-')), scope: 'test/overworld', now,
+        const memory = openMemory({ baseDir: tempDir('bedrock-memory-'), scope: 'test/overworld', now,
             canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
         recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity });
         // Seeing all around: the things are on every side of the bot.

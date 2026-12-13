@@ -19,14 +19,12 @@
 // in, take from and put into one container named by where it is: a chest, then a barrel.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55928);
 const NAME = 'Sorter';
@@ -84,11 +82,11 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'storage-live-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('storage-live-') });
     assert.ok(storeOf(agent), 'fair play and world memory are on');
     // Good-neighbor rules, as fair play turns them on for a real bot: a chest the bot places for a player is theirs.
     assert.ok(installGoodNeighbor(agent), 'good-neighbor rules installed');
-    const bookDir = mkdtempSync(path.join(tmpdir(), 'storage-live-book-'));
+    const bookDir = tempDir('storage-live-book-');
     const storage = installStorage(agent, { bookDir });
     assert.deepEqual(storage?.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt'], 'chest sorting is on');
     // The last few things the bot did with a chest, kept so that a run that goes wrong can say where.

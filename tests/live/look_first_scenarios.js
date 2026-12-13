@@ -10,14 +10,12 @@
 // each block it will stand on before stepping onto it (stairs_down.js), and goToSurface climbs by what
 // the bot knows of the column above it. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55923);
 const NAME = 'LookFirst';
@@ -61,7 +59,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'look-first-memory-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('look-first-memory-') });
     assert.ok(handle, 'fair play installed');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek; the bot may not

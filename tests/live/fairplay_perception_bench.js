@@ -17,14 +17,14 @@
 // so compare releases measured on the same one; the mineflayer searches (the raw_ timings) are measured
 // alongside as a yardstick for that. If they moved as much as the fair ones, the computer is the likely cause.
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { baselineOf, isReleased, recordRefusal } from '../helpers/release_baseline.js';
 import { vanillaFixture, delay } from './vanilla_fixture.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // The world every recorded run is measured in. Changing it starts a new line of results, like a new game
 // version does, so change it only when its land stops being a fair test (no trees or stone near spawn).
@@ -90,7 +90,7 @@ const logs = bot.registry.blocksArray.filter(b => b.name.endsWith('_log')).map(b
 // Perception with world memory, as the shipped settings run it. Memory goes to a throwaway folder.
 const withMemory = (scope, recorderOptions = {}, policy = ALL_AROUND) => {
     let recorder = null;
-    const memory = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'fair-bench-')), scope,
+    const memory = openMemory({ baseDir: tempDir('fair-bench-'), scope,
         canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
     recorder = createRecorder({ bot, memory, ...recorderOptions });
     const eyes = createPerception({ bot, rules: policy, memory: recorder.view, searchBudgetMs: Infinity });
