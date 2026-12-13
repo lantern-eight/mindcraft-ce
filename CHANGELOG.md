@@ -12,6 +12,13 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Fixed
+
+- World memory writes its list of which saved regions hold which blocks whenever it changes, not only once every
+  region is written. A timed save that left a region for later kept the old list on disk, so after a restart a
+  search by name never opened that region: blocks it remembered, such as sand, that `!recall` and fair play's
+  searches couldn't find.
+
 ## [1.4.0-bedrock.1.4.0] - 2026-12-17
 
 The fixes from a review of 1.3.1. A swing refused for reach no longer uses up a player's leave to hunt, and a click
