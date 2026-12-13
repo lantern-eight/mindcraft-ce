@@ -2,7 +2,7 @@
 // Runs the routing head-to-head and the live scenes across several machines at once, and gathers the results
 // into one table. No model calls, free to run.
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
-//        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--name=round] [--code-java=ref] [--no-sync] [--any-land] [--only=pc-1,pc-2] [--dry-run]
+//        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--no-reflexes] [--name=round] [--code-java=ref] [--no-sync] [--any-land] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--routes=java,bedrock] [--route-runs=2]
@@ -114,6 +114,7 @@ if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONT
 const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${process.pid}`);
 const passOn = ['kit', 'view', 'planner', 'model'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
 if (flag('night')) passOn.push('--night');
+if (flag('no-reflexes')) passOn.push('--no-reflexes');
 const only = option('only', null)?.split(',');
 const fleetFile = path.resolve(option('machines', 'fleet.json'));
 if (option('machines', null) && !existsSync(fleetFile)) throw new Error(`No fleet file at ${fleetFile}`);

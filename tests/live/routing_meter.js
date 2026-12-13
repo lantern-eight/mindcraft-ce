@@ -185,10 +185,10 @@ export function standInAgent(name, bot, { ActionManager, MemoryBank }) {
  * Installs a contender on a joined bot, and starts its update loop (the modes, and the map's position updates).
  * "Together" feeds the map from world memory, with the agent's own feed (src/agent/memory/map_feed.js). On Bedrock
  * (`bedrock` true) "theirs" is fed by a stand-in: Mindcraft-CE's chunk feed reads Java's chunks only
- * (tests/helpers/loaded_feed.js says why).
+ * (tests/helpers/loaded_feed.js says why). `reflexes` false leaves this fork's threat reflexes out.
  * @returns {{ handle, feedStats: () => object|undefined, travelOnce: (to: number[]) => Promise, mapCaughtUp: () => Promise, stop: () => void }}
  */
-export async function setUpContender({ contender, agent, modules, client, mapUrl, bedrock = false }) {
+export async function setUpContender({ contender, agent, modules, client, mapUrl, bedrock = false, reflexes = !process.argv.includes('--no-reflexes') }) {
     const { bot } = agent;
     const fair = contender === 'ours' || contender === 'together';
     modules.initModes(agent);
@@ -204,6 +204,9 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     const lastResort = await forkModule('../../src/agent/library/last_resort.js');
     lastResort?.setLastResorts(null);
     recovery?.installStuckRecovery(agent, { config: { stuck_recovery: true } });
+    // And with its threat reflexes, as its settings have them: among them swimming for air and climbing out of
+    // lava, which a trip meets. `--no-reflexes` leaves them out, to measure a trip without them.
+    if (reflexes) (await forkModule('../../src/agent/reflexes/install.js'))?.installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir: tempDir('h2h-orders-') });
     if (!fair) (await forkModule('../../src/agent/corridor/install.js'))?.installRouting?.(agent);
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
