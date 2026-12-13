@@ -50,7 +50,11 @@ assume I can walk there, and look when I get to it."
   down from the ground over it, into its roof, and fell forty blocks to their death. It digs its way down by
   steps instead, as a player does: underground, or heading for a goal deep in the ground (under height 40 and
   24 or more below it), a step down a block to the side that digs out the cell it goes into may land on ground
-  not yet seen. Once that block is gone the floor under it is in view, and the walk looks at the step again the
+  not yet seen. A staircase begun that way is gone on with when the goal comes nearer than that (while the bot is
+  over the goal, within 24 blocks across of where it last stood that far above it): the stair is open to the
+  sky behind it, so the bot in it is not underground, and a bot that dug down from thirty blocks over a room was
+  offered no step down once it was twenty-three over it. Once that block is gone the floor under it is in view,
+  and the walk looks at the step again the
   moment the dig ends, before the bot steps down: a step that opened onto a cave, or onto lava, is planned
   again. Only down as far as the goal: a player digs down to get lower, and coming up out of a cave, bots whose
   routes dug down through unseen rock below the goal spent their trips there instead of going back the way they
