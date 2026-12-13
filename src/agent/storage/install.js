@@ -15,7 +15,9 @@ import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { requestWatcher } from './asker.js';
 import { loadChestBook } from './chest_book.js';
-import { storageCommands } from './commands.js';
+import { chestUseRefusal, storageCommands } from './commands.js';
+import { goodNeighborRules } from '../neighbor/rules.js';
+import { setChestRule } from '../library/chest_rule.js';
 import { setRoomMaker } from '../library/bag_room.js';
 import { setFetcher } from '../library/fetch_way.js';
 import { setStorer } from '../library/store_way.js';
@@ -122,6 +124,16 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
         });
     }
     for (const { command, action } of commands) registerCommand(command, { action });
+
+    // Good-neighbor rules over chests (good_neighbor.protect_chests): the chest skills the bot came with use the
+    // nearest chest, whoever's it is, and generated code calls them directly. They ask this first, and it answers
+    // from the chest book as !takeFromChestAt does. It lives here because the book does: with chest sorting off
+    // nobody can say whose a chest is, and those skills stay as they came.
+    if (goodNeighborRules(config).protect_chests) {
+        setChestRule(agent.bot, {
+            refusal: (block, way) => chestUseRefusal(agent.bot, block.position, way, { ...deps, book: bookNow(), name: agent.name, ...watcher.behind() }),
+        });
+    }
 
     // A chest the bot places itself needs nobody to say whose it is: that follows from who it was
     // placed for. What was noted goes into the result of whatever the bot is doing, so the model can

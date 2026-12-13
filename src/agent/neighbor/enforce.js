@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where the rules are enforced: the pathfinder's "may I break this?", the bot's own dig, its attacks, and
-// its use of lava, fire and TNT.
+// Where the rules are enforced: the pathfinder's "may I break this?", the bot's own dig, its attacks, its
+// use of lava, fire and TNT, and what it moves in and out of chests.
 //
 // Rules in code can't be talked out of in chat, so the rule sits under everything that breaks a block,
 // not in the prompt:
@@ -18,7 +18,11 @@
 //     mobs (mobs.js): every swing by a skill, a reflex or generated code goes through one of the two.
 //   - `bot.placeBlock`, `bot.activateBlock` and `bot.activateItem` are wrapped for the rule about lava, fire
 //     and TNT (hazards.js): each asks only when one of those is in the bot's hand, about the spot it would land.
+//   - `bot.openBlock` is wrapped for the rule about chests (the chest book's, asked through
+//     library/chest_rule.js): every way of opening a container goes through it, and the window it hands back
+//     asks before items go out or in. Opening and looking are never refused.
 import pf from 'mineflayer-pathfinder';
+import { takeTrust } from '../library/chest_rule.js';
 import { hazardOf } from './hazards.js';
 
 const guarded = new WeakMap(); // bot -> protector
@@ -195,5 +199,50 @@ export function guardHazards(bot, rule) {
         cancel();
         hazardRules.delete(bot);
         for (const restore of undo) restore();
+    };
+}
+
+/**
+ * Puts what one bot moves in and out of chests under the chest rule: taking from or putting into a chest that
+ * isn't the bot's to use is refused, whatever opened it. An opening chest sorting says is its own
+ * (library/chest_rule.js) is not asked about: it goes by the chest book already.
+ * @param {object} bot - the mineflayer bot
+ * @param {{refusal: (block: object, way: 'take'|'put') => string|null}} rule - why the bot may not use this
+ *   chest now, as a sentence, or null when it may, or the block is no chest
+ * @returns {() => void} undoes it
+ */
+export function guardChests(bot, rule) {
+    // The chest each window stands open on, or null when nothing is asked about it. A window is wrapped once,
+    // and follows whichever chest it was last handed out for.
+    const windows = new WeakMap();
+    const refused = (way, text) => Object.assign(
+        new Error(`${way === 'take' ? 'Taking from' : 'Putting into'} the chest refused: ${text}`), { code: 'good_neighbor', reason: 'chest' });
+    let openBlock = null, guardedOpen = null;
+    const cancel = oncePluginsLoad(bot, () => {
+        if (typeof bot.openBlock !== 'function') return;
+        openBlock = bot.openBlock;
+        guardedOpen = bot.openBlock = async function (block, ...rest) {
+            const own = takeTrust(block);
+            const window = await openBlock.call(this, block, ...rest);
+            if (!window || typeof window !== 'object') return window;
+            const wrapped = windows.has(window);
+            windows.set(window, own ? null : block);
+            if (wrapped) return window;
+            for (const [method, way] of [['withdraw', 'take'], ['deposit', 'put']]) {
+                const move = window[method];
+                if (typeof move !== 'function') continue;
+                window[method] = async function (...args) {
+                    const chest = windows.get(window);
+                    const text = chest ? rule.refusal(chest, way) : null;
+                    if (text) throw refused(way, text);
+                    return move.apply(this, args);
+                };
+            }
+            return window;
+        };
+    }, () => typeof bot.openBlock === 'function');
+    return () => {
+        cancel();
+        if (openBlock && bot.openBlock === guardedOpen) bot.openBlock = openBlock;
     };
 }

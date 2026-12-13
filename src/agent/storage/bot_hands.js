@@ -17,6 +17,7 @@
 import { createHash } from 'node:crypto';
 import { onActionCleanup } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
+import { trustOpen } from '../library/chest_rule.js';
 
 // The bot's main inventory, in its own slot numbers. The nine hotbar slots follow it.
 const MAIN_START = 9, MAIN_END = 36;
@@ -113,6 +114,8 @@ export function botHands(bot, { goTo, blockAt, isChest = () => true, reach = ARM
                 problem ??= new Error(`there is no chest at ${where(pos)} any more`);
                 continue;
             }
+            // Whose chests are opened here was decided by the chest book: good-neighbor rules need not ask again.
+            trustOpen(block);
             const opening = bot.openContainer(block);
             try {
                 const window = await within(opening, openTimeoutMs, 'it did not open');

@@ -25,6 +25,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   (`!markChest(x, y, z, "loot", "same")`). The bot fetches from loot chests freely, on its own idea too, and
   never puts things away into one. Only a player can say so: the bot on its own idea is refused
   ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+- Good-neighbor rules cover chests (`good_neighbor.protect_chests`, which was reserved; it needs `chest_sorting`).
+  On its own idea the bot takes from and puts into only the chests that are its to use: its own, shared ones,
+  and loot to take from. A player's chest and one nobody has spoken for stay shut, with what to ask. This holds
+  for `!takeFromChest`, `!putInChest` and for code the model writes, at the chest skills and at the window of
+  any chest the bot opens. A player who asks is not refused
+  ([docs/good-neighbor.md](docs/good-neighbor.md#chests)).
 - `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
   the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
   from a hostile mob it may not fight (a named zombie) when it comes.
