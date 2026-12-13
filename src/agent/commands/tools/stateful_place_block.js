@@ -6,6 +6,7 @@ import { blockSnapshot } from './block_state.js';
 import { assertActionOwner } from '../../action_context.js';
 import { toolResult } from '../../tool_result.js';
 import { normalizeMinecraftName, placedBlockName, placingItemName } from '../../../utils/mcdata.js';
+import { editionOf } from '../../edition/index.js';
 
 const offsets = {north: [0, 0, -1], south: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0]};
 // A door or bed is two blocks. The skill's /setblock path sets both, so the
@@ -50,9 +51,9 @@ class PlaceBlockAtTool extends BaseTool {
         if (!definition) throw new Error(`Unknown block type: ${type}.`);
         if (!properties || typeof properties !== 'object' || Array.isArray(properties)) throw new Error('properties must be an object.');
         for (const [key, value] of Object.entries(properties)) {
-            const state = definition.states?.find(s => s.name === key);
-            const allowed = state?.values || (state?.type === 'bool' ? ['true', 'false'] : state?.type === 'int' ? Array.from({length: state.num_values}, (_, i) => String(i)) : []);
-            if (typeof value !== 'string' || !state || !allowed.includes(value)) throw new Error(`Invalid state ${key}=${value} for ${block}.`);
+            // Fork hook (docs/core-hooks.md, 71): the values a property may take are asked of the edition seam.
+            const allowed = editionOf(bot.registry).builderValues(bot.registry, block, key);
+            if (typeof value !== 'string' || !allowed?.includes(value)) throw new Error(`Invalid state ${key}=${value} for ${block}.`);
         }
         const desired = Object.fromEntries(Object.entries(properties));
         const statesMatch = (snapshot, states) => snapshot.loaded && skills.placementMatches(snapshot.name, block) && Object.entries(states).every(([key,value]) => String(snapshot.properties[key]) === String(value));

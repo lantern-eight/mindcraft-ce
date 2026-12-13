@@ -33,6 +33,7 @@ import { registerEdition } from '../edition/index.js';
 import { javaEdition as java, composterLevel, isShelfBlock, shelfClickAt, shelfSlots } from '../edition/java.js';
 import { moveStack } from './window_moves.js';
 import { bedrockNamesFor } from './names.js';
+import { javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
 
 // The food table for each game data, read once (see foodsOf).
@@ -481,6 +482,29 @@ export const bedrockEdition = Object.freeze({
         const keys = Object.keys(states);
         if (!keys.length) return null;
         return Object.fromEntries(keys.map(key => [key, propText(states[key]?.value ?? states[key])]));
+    },
+
+    /**
+     * A block's state as the building tools show it and are asked for it, under Java's names: Bedrock's own
+     * names and numbers are turned into them where building is about them (builder_props.js), and kept
+     * where there is no sure name for them.
+     */
+    builderProps(block) {
+        return javaProps(block?.name ?? '', typeof block?.getProperties === 'function' ? block.getProperties() : {});
+    },
+
+    /**
+     * The values a property of a block may take, under Java's name for it, as on Java: gathered from every
+     * state the game data lists for the block.
+     */
+    builderValues(registry, name, key) {
+        const values = new Set();
+        for (const state of registry.blockStates ?? []) {
+            if (state.name !== name) continue;
+            const value = javaProps(name, bedrockEdition.propsOfState(registry, state.stateId) ?? {})[key];
+            if (value !== undefined) values.add(value);
+        }
+        return values.size ? [...values] : null;
     },
 
     /**

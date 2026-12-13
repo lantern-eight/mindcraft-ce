@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: CC0-1.0
+// A Bedrock block's state under the names a builder uses (src/agent/bedrock/builder_props.js), and the two
+// questions the building tools ask the edition seam with it: a block's properties, and the values one may take.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import registryFactory from 'prismarine-registry';
+import mcData from 'minecraft-data';
+import { javaProp, javaProps } from '../../src/agent/bedrock/builder_props.js';
+import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
+import { javaEdition } from '../../src/agent/edition/java.js';
+import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
+import { GAME_VERSION } from '../helpers/game_version.js';
+
+test('a stair, a door, a slab and a log read as Java names them', () => {
+    assert.deepEqual(javaProps('oak_stairs', { weirdo_direction: 3, upside_down_bit: 0, 'minecraft:corner': 'none' }),
+        { facing: 'north', half: 'bottom', 'minecraft:corner': 'none' });
+    assert.deepEqual(javaProps('oak_stairs', { weirdo_direction: 0, upside_down_bit: true }), { facing: 'east', half: 'top' });
+    assert.deepEqual(javaProps('oak_slab', { 'minecraft:vertical_half': 'top' }), { type: 'top' });
+    assert.deepEqual(javaProps('oak_log', { pillar_axis: 'x' }), { axis: 'x' });
+    assert.deepEqual(javaProps('furnace', { 'minecraft:cardinal_direction': 'west' }), { facing: 'west' });
+    assert.deepEqual(javaProps('barrel', { facing_direction: 1, open_bit: 0 }), { facing: 'up', open: 'false' });
+    assert.deepEqual(javaProps('wooden_door', { upper_block_bit: 1, open_bit: 1, door_hinge_bit: 0, 'minecraft:cardinal_direction': 'east' }),
+        { half: 'upper', open: 'true', hinge: 'left', 'minecraft:cardinal_direction': 'east' }, 'a door keeps Bedrock\'s direction, which is turned otherwise than Java\'s facing');
+});
+
+test('what has no Java name here, or a value the table does not know, stays as Bedrock has it', () => {
+    assert.deepEqual(javaProp('wheat', 'growth', 5), ['growth', '5']);
+    assert.deepEqual(javaProp('oak_stairs', 'weirdo_direction', 9), ['weirdo_direction', '9']);
+    assert.deepEqual(javaProps('stone', undefined), {});
+});
+
+test('on Java the seam hands the block\'s own properties on, and lists a property\'s values from the game data', () => {
+    const registry = mcData(GAME_VERSION);
+    assert.deepEqual(javaEdition.builderProps({ getProperties: () => ({ facing: 'north', half: 'top' }) }), { facing: 'north', half: 'top' });
+    assert.deepEqual(javaEdition.builderProps({ name: 'stone' }), {});
+    assert.deepEqual(javaEdition.builderValues(registry, 'oak_stairs', 'facing'), ['north', 'south', 'west', 'east']);
+    assert.deepEqual(javaEdition.builderValues(registry, 'oak_stairs', 'waterlogged'), ['true', 'false']);
+    assert.equal(javaEdition.builderValues(registry, 'oak_stairs', 'colour'), null);
+    assert.equal(javaEdition.builderValues(registry, 'stone', 'facing'), null);
+});
+
+test('on Bedrock a stair may be asked to face any of the four ways, top or bottom, in Java\'s words', { skip: needsBedrockLibraries }, () => {
+    // Game data as a bot has it once the server has said hello, with state numbers as hashes.
+    const registry = registryFactory('bedrock_1.26.60');
+    registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
+    assert.deepEqual(bedrockEdition.builderValues(registry, 'oak_stairs', 'facing').sort(), ['east', 'north', 'south', 'west']);
+    assert.deepEqual(bedrockEdition.builderValues(registry, 'oak_stairs', 'half').sort(), ['bottom', 'top']);
+    assert.equal(bedrockEdition.builderValues(registry, 'oak_stairs', 'weirdo_direction'), null, 'not under Bedrock\'s name');
+    assert.equal(bedrockEdition.builderValues(registry, 'stone', 'facing'), null);
+    const north = { name: 'oak_stairs', getProperties: () => ({ weirdo_direction: 3, upside_down_bit: 0, 'minecraft:corner': 'none' }) };
+    assert.deepEqual(bedrockEdition.builderProps(north), { facing: 'north', half: 'bottom', 'minecraft:corner': 'none' });
+});

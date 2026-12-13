@@ -14,6 +14,10 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- On Bedrock Edition the building tools (`building_tools`) speak Java's block states, as on Java: `placeBlockAt`
+  takes a stair's `facing` and `half`, which it refused as invalid states, and `inspectBlock`, `inspectBlocks` and
+  `inspectBuilding` give `facing`, `half`, `type`, `axis` and `open` where they gave Bedrock's `weirdo_direction` and
+  `upside_down_bit` ([docs/edition-seam.md](docs/edition-seam.md)).
 - Gathering while seeing all around (`fov_degrees` off) no longer leaves a block's drop behind when the drop shows
   up just after the pickup has looked: when a break gave nothing, the bot waits a moment and picks up again if an
   item has come into view where the block was. Through a player's screen it already looked there
