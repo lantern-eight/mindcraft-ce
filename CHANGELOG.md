@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- World memory writes its list of which saved regions hold which blocks whenever it changes, not only once every
+  region is written. A timed save that left a region for later kept the old list on disk, so after a restart a
+  search by name never opened that region: blocks it remembered, such as sand, that `!recall` and fair play's
+  searches couldn't find.
+
 ## [1.52.1-bedrock.1.54.1] - 2026-12-15
 
 Fixes from the review of 1.52.0. Good neighbor's gate closing keeps to the walk's own click, the bot's real reach and
