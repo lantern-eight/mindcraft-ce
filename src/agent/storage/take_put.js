@@ -22,7 +22,19 @@
 // from like the bot's own, after the asker's chests and before other players'. It is never put away
 // into: "put your things away" must not fill a shipwreck's chest with cobblestone.
 //
-// This is a pure function: the chests, the book and the request in, a decision out.
+// One chest a request names by where it is follows the same rule, read for that chest alone (useOne):
+//
+//   | Chest                  | A player asked (or nobody can tell)      | The bot's own idea              |
+//   |------------------------|------------------------------------------|---------------------------------|
+//   | The bot's own, shared  | Taking and putting                       | Taking and putting              |
+//   | Loot                   | Taking and putting: the player named it  | Taking only                     |
+//   | A player's             | Taking and putting, saying whose it is   | No: ask that player             |
+//   | Nobody has said        | This once, with a word about it          | No: ask whether it may          |
+//
+// A player who names a chest has said which chest they mean, so the bot uses it and says what it knows of
+// it. Using an unclaimed chest once does not make it loot: only a player saying so does.
+//
+// These are pure functions: the chests, the book and the request in, a decision out.
 import { LOOT, ME, SHARED, sameOwner } from './chest_book.js';
 
 /** The word for "the bot's own chests, then the shared ones". */
@@ -80,4 +92,22 @@ export function putInto(chests, book, { whose = ANY, asked = null } = {}) {
         else usable.push({ chest, owner, rank: owner === ME ? 0 : owner === SHARED ? 1 : 2 });
     }
     return { usable, left };
+}
+
+/**
+ * Whether the bot may use one chest that a request names by where it is.
+ * @param {string|null} owner - what the chest book says of the chest: ME, SHARED, LOOT, a player's name, or
+ *   null when nobody has said
+ * @param {object} [request]
+ * @param {boolean|null} [request.asked] - false when the bot knows no player is behind it; null when it cannot tell
+ * @param {'take'|'put'} [way]
+ * @returns {{ok: true, note: 'players'|'unclaimed'|null}|{ok: false, why: 'not_asked'|'unknown'|'loot'}}
+ *   `note` is what to say with the result: the chest is another player's, or nobody has said whose it is.
+ *   `why` is as for takeFrom and putInto
+ */
+export function useOne(owner, { asked = null } = {}, way = 'take') {
+    if (owner === ME || owner === SHARED) return { ok: true, note: null };
+    if (owner === LOOT) return way === 'take' || asked !== false ? { ok: true, note: null } : { ok: false, why: 'loot' };
+    if (asked === false) return { ok: false, why: owner === null ? 'unknown' : 'not_asked' };
+    return { ok: true, note: owner === null ? 'unclaimed' : 'players' };
 }

@@ -152,7 +152,7 @@ own setting; it needs chest sorting on, which keeps whose each chest is:
 A chest nobody has spoken for may be loot out in the world, or it may be in someone's base, and the bot
 doesn't tell the two apart by itself. So both commands leave it alone and name it, and the model can ask
 whose it is: a player who says it is a found chest makes it `loot`. `!takeFromChestAt` and `!putInChestAt`
-still work on one chest a player names.
+still work on one chest a player names (see [What the Model Can Ask](#what-the-model-can-ask)).
 
 **What the bot keeps** when it puts away `all`, as a player clearing their bag into a chest would: the best
 pickaxe, axe, shovel, hoe and sword (an enchanted or named one first, then the least worn), one spare
@@ -421,8 +421,28 @@ Took 10 sand from the chest at 41, 70, 4, which is Bob's.
 - **What moved is counted from the chest afterwards.** With no room in the bot's inventory, or in the
   chest, what fits is moved and the result says how much that was.
 - **A number larger than what is there moves all of it.**
-- **They say whose the chest is and refuse nothing.** Whose chests the bot may take from is not decided
-  yet (see [Known Limits](#known-limits)).
+- **Looking in is never refused,** and the result says whose the chest is.
+- **Taking out and putting in follow whose the chest is.** A player who names a chest has said which one
+  they mean, so the bot uses it. On its own idea the bot uses only what is its to use:
+
+  | Chest | A player asked | The bot's own idea |
+  |---|---|---|
+  | The bot's own, or shared | Yes | Yes |
+  | `loot` | Yes, putting in too: the player named it | Taking only |
+  | A player's | Yes, and the result says whose it is | No: the result says to ask that player |
+  | Nobody has said whose | Yes, this once, and the result says nobody has said whose it is | No: the result says to ask a player whether it may |
+
+  Using a chest nobody has spoken for once does not make it `loot`: the request may have been for a friend's
+  chest. Only a player saying it is loot does. When the bot can't tell who is behind a request, it counts as
+  asked: a player is never refused on a guess.
+
+```
+Took 2 iron_ingot from the chest at 12, 40, -30, which has no known owner. Nobody has said whose this chest is: if it is a found chest and you may use it again, a player can say it is loot (!markChest(12, 40, -30, "loot", "same")).
+```
+
+```
+Nobody has said whose the chest at 12, 40, -30 is, so it may be someone's: you may not take from it on your own idea. Ask a player whether you may. If they say it is a found chest that is nobody's, mark it with !markChest(12, 40, -30, "loot", "same") and it is yours to take from.
+```
 
 How a conversation goes:
 
@@ -494,8 +514,8 @@ Nothing is lost in any of these.
 
 - **The bot believes what it is told.** Any player can say whose a chest is, and can ask for any chest
   to be sorted. Refusing a player is not built.
-- **Owners limit sorting, putting away and fetching,** not the single-chest commands: `!takeFromChestAt` and
-  `!putInChestAt` refuse nothing.
+- **A player who asks is believed.** `!takeFromChestAt` and `!putInChestAt` use any chest a player names,
+  another player's too, and say whose it was. Only the bot acting on its own idea is refused.
 - **A chest nobody has spoken for is never used to put away or fetch,** even loot out in the world, until a
   player says it is loot. The bot doesn't tell a found chest from one in someone's base by itself.
 - **There is no list of what to keep** beyond the built-in one; a player can ask to put one item away.

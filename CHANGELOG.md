@@ -29,6 +29,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
   from a hostile mob it may not fight (a named zombie) when it comes.
 
+### Changed
+
+- `!takeFromChestAt` and `!putInChestAt` follow whose the chest is. A chest a player names is used, with a word
+  about it when it is another player's or nobody has said whose it is. On its own idea the bot takes from and
+  puts into only its own and shared chests, takes from loot, and is refused at a player's chest or one nobody
+  has spoken for, with what to ask ([docs/chest-sorting.md](docs/chest-sorting.md#what-the-model-can-ask)).
+  They refused nothing before.
+
 ### Fixed
 
 - Good-neighbor rules refuse a dig of someone's block on a bot started the usual way. The refusal was put on the
