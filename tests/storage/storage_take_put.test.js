@@ -23,7 +23,7 @@ const why = result => Object.fromEntries(result.left.map(({ chest: c, why: reaso
 test('taking, when a player asks: own and shared first, then the asker\'s, then other players\'; never an unknown chest', () => {
     const { chests, book } = room();
     const result = takeFrom(chests, book, { asked: true, by: 'alice' });
-    assert.deepEqual(used(result), ['0:1', '2:2', '4:0', '6:0']);
+    assert.deepEqual(used(result), ['0:1', '2:3', '4:0', '6:0']);
     assert.deepEqual(why(result), { 8: 'unknown' });
 });
 
@@ -36,7 +36,7 @@ test('taking on the bot\'s own idea: only its own and the shared chests', () => 
 
 test('taking when nobody can tell who asked: a player is never refused on a guess', () => {
     const { chests, book } = room();
-    assert.deepEqual(used(takeFrom(chests, book, {})), ['0:2', '2:2', '4:0', '6:0']);
+    assert.deepEqual(used(takeFrom(chests, book, {})), ['0:3', '2:3', '4:0', '6:0']);
 });
 
 test('putting away by default fills the bot\'s own chests, then the shared ones, and nobody else\'s', () => {
@@ -58,4 +58,23 @@ test('putting into the shared chests alone, or the bot\'s own alone', () => {
     const { chests, book } = room();
     assert.deepEqual(used(putInto(chests, book, { whose: 'shared', asked: false })), ['4:1']);
     assert.deepEqual(used(putInto(chests, book, { whose: 'me', asked: false })), ['6:0']);
+});
+
+test('a loot chest is taken from freely, whoever is behind it, after the asker\'s own and before other players\'', () => {
+    const { chests, book } = room();
+    book.mark(chests[4], { owner: 'loot' });
+    assert.deepEqual(used(takeFrom(chests, book, { asked: true, by: 'alice' })), ['0:1', '2:3', '4:0', '6:0', '8:2']);
+    assert.deepEqual(used(takeFrom(chests, book, { asked: false })), ['4:0', '6:0', '8:2'], 'the bot on its own idea too');
+    assert.deepEqual(used(takeFrom(chests, book, {})), ['0:3', '2:3', '4:0', '6:0', '8:2']);
+});
+
+test('a loot chest is never filled by putting away, whatever is asked for', () => {
+    const { chests, book } = room();
+    book.mark(chests[4], { owner: 'loot' });
+    for (const whose of [ANY, 'loot', 'shared', 'me', 'Alice']) for (const asked of [true, false, null]) {
+        const result = putInto(chests, book, { whose, asked });
+        assert.ok(!result.usable.some(({ chest: c }) => c.x === 8), `${whose}, asked ${asked}`);
+    }
+    assert.equal(why(putInto(chests, book, { whose: ANY, asked: true }))[8], 'loot');
+    assert.equal(why(putInto(chests, book, { whose: 'loot', asked: true }))[8], 'loot');
 });
