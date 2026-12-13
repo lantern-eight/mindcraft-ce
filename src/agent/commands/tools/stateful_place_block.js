@@ -86,8 +86,10 @@ class PlaceBlockAtTool extends BaseTool {
                     return toolResult('blocked', `Cannot place ${type}: restricted to current inventory.`, 'missing_item');
                 const stateList = states => Object.entries(states).map(([key, value]) => `${key}=${value}`).join(',');
                 const partner = otherHalf(block, desired, x, y, z);
-                // One half set without the other would leave a broken door.
-                if (partner && !blockSnapshot(bot, partner.pos).loaded)
+                // One half set without the other would leave a broken door. A spot
+                // the bot hasn't seen is set as any other, as the target is.
+                const partnerSnapshot = partner && blockSnapshot(bot, partner.pos);
+                if (partnerSnapshot && !partnerSnapshot.loaded && partnerSnapshot.seen !== false)
                     return toolResult('failed', `Chunk not loaded at ${partner.pos}, where the other half goes.`, 'unloaded');
                 bot.chat(`/setblock ${x} ${y} ${z} ${block}[${stateList(partner?.ownStates ?? desired)}]`);
                 if (partner) bot.chat(`/setblock ${partner.pos.x} ${partner.pos.y} ${partner.pos.z} ${block}[${stateList(partner.states)}]`);
