@@ -260,7 +260,7 @@ try {
             await cmd(`fill 7 ${G} ${Z - 13} 13 ${G + 2} ${Z + 13} dirt`);
             await delay(800);
             const stockSolid = plan(goal);
-            handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
+            installFairLegs(bot, { getPerception: () => handle.perception });
             assert.notDeepEqual(stockHollow.cells, stockSolid.cells, 'stock planning knows which bank is hollow');
             return {
                 fair: { cost: solid.cost, steps: solid.cells.length, dug: solid.dug },
@@ -369,7 +369,7 @@ try {
             handle.legs.stop();
             await placeAt(START_X, Z + 60);
             const trip = await walk({ x: goal.x, y: G, z: Z + 60 }, { deadlineMs: 120000 });
-            handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
+            installFairLegs(bot, { getPerception: () => handle.perception });
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute?.length ?? 0 };
         });

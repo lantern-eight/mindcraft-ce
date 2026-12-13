@@ -214,12 +214,14 @@ part that reads the loaded world, to tell what is in view; it lives with fair pl
 
 ## With Fair Play Off
 
-Corridors don't need fair play. With it off, `installRouting` (`install.js`, core hook 47) gives the bot fair legs
-itself, with a view that sees every block the server has sent: the legs plan over all of it, as the stock
-pathfinder does, and add what they bring to it (the look at the way ahead, going round a step that failed,
-knowing when the bot is underground). The tile map is the same as under fair play: the ground from world memory
-(when `world_memory` is on), the skyline, the bot's trail and what failed. With fair play on, fair play's own
-install does all of this, over what the bot has seen.
+Corridors don't need fair play. The routing module (`install.js`) gives the bot its fair legs and the corridors
+on them in both cases, and asks for the rules of sight in force to know which it is in
+(`src/agent/perception/points.js`). With fair play off nobody answers, and the legs get a view that sees every
+block the server has sent: they plan over all of it, as the stock pathfinder does, and add what they bring to it
+(the look at the way ahead, going round a step that failed, knowing when the bot is underground). The tile map is
+the same as under fair play: the ground from world memory (when `world_memory` is on), the skyline, the bot's
+trail and what failed. With fair play on, fair play answers with its rules and with what the bot perceives, and
+all of this goes over what the bot has seen.
 
 ## With the Map
 

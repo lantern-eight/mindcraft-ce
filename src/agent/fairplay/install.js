@@ -19,8 +19,9 @@
 //   7. World memory, when `world_memory` is on, opened first so that it records with fair play's eyes
 //      (src/agent/memory/install.js, which also runs with fair play off). With it off, the bot knows only
 //      what it touches and sees now.
-//   8. Fair legs, on the first spawn: the pathfinder plans its routes over what the bot has seen, not
-//      over every loaded block (legs/fair_legs.js).
+//   8. Its rules of sight and what the bot perceives, answered to whoever asks (perception/points.js). The
+//      routing module asks, and has the pathfinder plan its routes over what the bot has seen, not over
+//      every loaded block (corridor/install.js).
 //   9. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (stairs_down.js).
 //  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
@@ -41,20 +42,18 @@ import { paceLooks } from './turn_speed.js';
 import { aimDigs } from './dig_aim.js';
 import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
 import { ACTION } from '../action/points.js';
-import { lookAround, lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
+import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
 import { registerMode } from '../modes.js';
 import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { digStairsDown } from '../library/stairs_down.js';
-import { installFairLegs, lookOnWalks } from '../legs/fair_legs.js';
-import { installCorridors } from '../corridor/install.js';
-import { stuckHolder } from '../recovery/install.js';
-import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
 import worldMemory, { asAction } from '../memory/index.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
+import { routing } from '../corridor/install.js';
 import { scopeOf } from '../scope/scope.js';
 import { memoryLinks } from '../library/memory_links.js';
 import { registerCommand } from '../commands/index.js';
@@ -121,13 +120,14 @@ export const fairPlay = defineModule({
 });
 
 /**
- * Sets fair play up on an agent by hand: a test, a live scene, a host of its own. World memory is set up with
- * it when its setting is on, as at a start, since the two share one perception.
+ * Sets fair play up on an agent by hand: a test, a live scene, a host of its own. Set up with it, as at a
+ * start: world memory, when its setting is on, since the two share one perception; and routing, which walks the
+ * bot over what it has seen.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export const installFairPlay = (agent, options) => runTogether([fairPlay, worldMemory], agent, { links: memoryLinks, ...options })[0];
+export const installFairPlay = (agent, options) => runTogether([fairPlay, worldMemory, routing], agent, { links: memoryLinks, ...options })[0];
 
 /**
  * @param {object} ctx - the module's context, after initModes. Its options: `perceptionOptions`; `wiringWorld`,
@@ -175,7 +175,8 @@ function setup(ctx) {
         // World memory, when `world_memory` is on: its own handle is agent.worldMemory (memory/install.js).
         get navigator() { return agent.worldMemory?.navigator ?? null; },
         get waypoints() { return agent.worldMemory?.waypoints ?? null; },
-        legs: null, // route planning over what the bot has seen, unless the policy says `route_planning: "all"`
+        /** The legs the routing module walks the bot on: null when the policy says `route_planning: "all"`. */
+        get legs() { return fairLegsOf(bot); },
         get violation() { return violation ?? wiringBroken; },
         wiring: null, // the last wiring check's result: { status: 'ok' | 'broken' | 'skipped', reason }
         // The reach guard stands in the bot's own methods (see reach_guard.js), so it covers skills and
@@ -247,9 +248,6 @@ function setup(ctx) {
     // a move that walks as it turns can ask for the keys that take it the way it means to go.
     ctx.provide(KEY_WALK, paceLooks(ctx, { getSpeed: () => policy.turn_speed }).walkToward);
 
-    // A walk by the pathfinder's goto goes by the legs, once the bot has them (at its spawn, below).
-    if (policy.route_planning === 'seen') lookOnWalks(ctx);
-
     // The rules of sight in force, for whoever looks on the bot's behalf: world memory records under them.
     ctx.provide(SIGHT_RULES, policy);
 
@@ -297,18 +295,6 @@ function setup(ctx) {
         // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
         handle.looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
         answerSkills();
-        // And the pathfinder is there to be told what the bot has seen. The legs ask for perception each
-        // time they need it, so they keep working when a new dimension brings a new one.
-        if (policy.route_planning === 'seen' && bot.pathfinder) {
-            handle.legs ??= installFairLegs(bot, { getPerception: () => handle.perception, getEntities: () => fairQueries.entities(bot) });
-            // A long walk on those legs is planned along a corridor, when `corridors` is on.
-            handle.corridors ??= installCorridors(bot, {
-                config, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory ?? null, farView: farView(bot, { getPerception: () => handle.perception }),
-                // Every way afresh: a way the bot faced a moment ago was not looked at for the land far off.
-                lookRound: (b, each) => lookAround(b, { since: Date.now(), each }),
-                holdStuck: stuckHolder(agent),
-            });
-        }
         checkWiring();
     };
 
@@ -333,8 +319,6 @@ function setup(ctx) {
         }
     };
     ctx.at('spawn', onSpawn);
-
-    ctx.listen(bot, 'end', () => handle.legs?.stop());
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
     if (narrowView) registerCommand(lookAroundCommandSpec, { action: true });

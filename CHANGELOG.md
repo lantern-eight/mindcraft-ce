@@ -20,6 +20,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   module whose setting is on and that fails to set up now stops the agent with its name in the error.
 - **A stopped agent gives its modules a moment to save.** Every exit, a stop asked by the MindServer or Ctrl-C
   included, first waits up to 3 seconds for the modules to finish.
+- **`corridors` in a profile counts with fair play on too.** It did with fair play off; with it on, only the
+  setting in `settings.js` was read.
 
 ### Fixed
 
