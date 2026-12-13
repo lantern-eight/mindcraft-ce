@@ -18,6 +18,7 @@ import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { worldQueries } from './world_queries.js';
 import { assertActionOwner } from '../action_context.js';
+import { isAir } from '../../utils/mcdata.js';
 
 // How close to walk to a cell the bot can't see yet. Close enough to look into a hollow or round a corner,
 // and well within reach even of a block below the feet, so the skill can act from there without moving
@@ -112,7 +113,6 @@ export function sideToPlaceAgainst(bot, target, dirs, isEmpty, actsWhenClicked =
 
 // ---- Going up to the surface ----
 
-const OPEN = new Set(['air', 'cave_air', 'void_air']);
 // One round goes up to the highest ground the bot knows of; from there it looks again. Underground with
 // nothing remembered that is only the ceiling, so the climb goes a few blocks at a time.
 const MAX_ROUNDS = 16;
@@ -129,7 +129,7 @@ function columnAbove(bot) {
     for (let y = feet.y + 2; y <= top; y++) {
         const block = knownBlockAt(bot, new Vec3(feet.x, y, feet.z));
         if (!block) { open = false; continue; }
-        if (OPEN.has(block.name)) continue;
+        if (isAir(block.name)) continue;
         highest = block;
         open = false;
     }
@@ -137,7 +137,7 @@ function columnAbove(bot) {
 }
 
 const SIDEWAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const solid = block => Boolean(block) && !OPEN.has(block.name) && block.boundingBox === 'block';
+const solid = block => Boolean(block) && !isAir(block.name) && block.boundingBox === 'block';
 
 /**
  * Under open sky, the bot may still stand at the bottom of a pit: the shaft it dug its way up, say, with

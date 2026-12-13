@@ -1,4 +1,5 @@
 import settings from '../settings.js';
+import { isAir, normalizeMinecraftName } from '../../utils/mcdata.js';
 
 const DEFAULT_SERVICE_URL = 'http://127.0.0.1:8090';
 const DEFAULT_SIZE_CHUNKS = 16;
@@ -56,8 +57,6 @@ export function resetPushState() {
     lastPushKey = null;
     lastPushAt = 0;
 }
-
-const AIR_NAMES = new Set(['air', 'cave_air', 'void_air']);
 
 /** Normalise `overworld`, `minecraft:overworld`, `the_nether`, ... to `minecraft:<name>`. */
 export function normalizeDimension(value) {
@@ -188,7 +187,7 @@ function formatLevelLabel(level, index) {
 }
 
 function isAirName(name) {
-    return AIR_NAMES.has(String(name).replace(/^minecraft:/, ''));
+    return isAir(normalizeMinecraftName(String(name)));
 }
 
 function largestRemainderPercents(values, total) {
