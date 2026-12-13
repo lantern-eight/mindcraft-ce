@@ -51,7 +51,7 @@ import { digStairsDown } from '../library/stairs_down.js';
 import { withSearchHint } from './commands.js';
 import worldMemory, { asAction } from '../memory/index.js';
 import { WORLD_MEMORY } from '../memory/points.js';
-import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
 import { routing } from '../corridor/install.js';
 import { scopeOf } from '../scope/scope.js';
@@ -172,9 +172,9 @@ function setup(ctx) {
     const handle = {
         policy, chatGuard,
         perception: null, scope: null,
-        // World memory, when `world_memory` is on: its own handle is agent.worldMemory (memory/install.js).
-        get navigator() { return agent.worldMemory?.navigator ?? null; },
-        get waypoints() { return agent.worldMemory?.waypoints ?? null; },
+        // World memory's, when `world_memory` is on (memory/install.js).
+        get navigator() { return ask(bot, WORLD_MEMORY)?.navigator ?? null; },
+        get waypoints() { return ask(bot, WORLD_MEMORY)?.waypoints ?? null; },
         /** The legs the routing module walks the bot on: null when the policy says `route_planning: "all"`. */
         get legs() { return fairLegsOf(bot); },
         get violation() { return violation ?? wiringBroken; },
@@ -250,6 +250,8 @@ function setup(ctx) {
 
     // The rules of sight in force, for whoever looks on the bot's behalf: world memory records under them.
     ctx.provide(SIGHT_RULES, policy);
+    // And what the bot hears, for the reflexes and for what the model is told of its surroundings.
+    ctx.provide(HEARING, { onHeard: handle.onHeard, lines: handle.heardLines });
 
     // What the stock skills and world.js ask of fair play (library/points.js), answered once, at the first spawn.
     let answered = false;

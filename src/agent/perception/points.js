@@ -16,3 +16,11 @@ export const SIGHT_RULES = defineSlot({ name: 'sight_rules', about: 'The rules o
  * what memory holds too; otherwise whoever answers the rules does.
  */
 export const PERCEPTION = defineSlot({ name: 'perception', about: 'What the bot perceives, under the rules of sight, where it is now' });
+
+/**
+ * What the bot hears, where sounds are part of what it perceives: `onHeard(listener)` calls `listener(sound)` for
+ * each sound from now on (a direction and a rough distance, never a position) and returns what stops it, and
+ * `lines()` are the sounds heard lately whose source is not in view, worded for the model. It stays the same
+ * through every world and dimension. With no answer the bot goes by sight alone.
+ */
+export const HEARING = defineSlot({ name: 'hearing', about: 'What the bot hears: each sound as it comes, and the sounds heard lately in words' });

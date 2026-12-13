@@ -234,6 +234,8 @@ there that you would run yourself.
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides |
+| `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
+| `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `tests/framework/` | The tests of all of the above |
 | `tests/body/`, `tests/action/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner |
 | `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot, sets one piece of a module up, or stands in for the action runner |

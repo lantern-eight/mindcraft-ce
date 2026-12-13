@@ -34,8 +34,10 @@ import { holdActions, holdKind } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
+import { looksOf } from '../perception/look_around.js';
 import { say } from './mobs.js';
-import { fairPlayOf } from '../fairplay/fair_queries.js';
+import { ask } from '../framework/index.js';
+import { PERCEPTION } from '../perception/points.js';
 import { createThreatPicture } from './picture.js';
 import { bestWeapon, blockTheBlast, decideThreat, fitToHit, hitsNeeded } from './decide.js';
 import { backOffFrom, hitAndStepBack } from './moves.js';
@@ -127,8 +129,8 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         // Whether the bot can see where a creeper stood, by the middle of its body, within the distance it
         // follows creepers at: one lit there that isn't there any more went off. Sight, not touch: a cell the
         // bot touches tells it about the block there, not whether a creeper it just ran past stands in it.
-        // Fair play's eyes only; without them, the picture never guesses.
-        const perception = fairPlayOf(bot)?.perception;
+        // Under rules of sight only; without them, the picture never guesses.
+        const perception = ask(bot, PERCEPTION);
         const spotInView = perception?.seesPoint ? spot => Math.hypot(spot.x - self.position.x, spot.y - self.position.y, spot.z - self.position.z) <= LOOK_WITHIN
             && perception.seesPoint({ x: spot.x, y: spot.y + 0.85, z: spot.z }) : undefined;
         picture.see(inView, self, { spotInView });
@@ -276,7 +278,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
     }
 
     // Whether the bot sees through a player's screen (fair play's look memory knows).
-    const narrowView = agent => Boolean(agent.fairPlay?.looks?.getScreen?.());
+    const narrowView = agent => Boolean(looksOf(agent.bot)?.getScreen());
 
     // Out of view for a while: the creeper no longer sees the bot either, and loses it.
     function outOfSight(bot, key) {

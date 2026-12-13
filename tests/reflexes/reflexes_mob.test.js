@@ -15,6 +15,7 @@ import { initModes } from '../../src/agent/modes.js';
 import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
 import { followedTo, FOLLOW_PER_S } from '../../src/agent/reflexes/mob_reflex.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { watchLooks } from '../../src/agent/perception/look_around.js';
 
 const registry = minecraftData(GAME_VERSION);
 const MOB_FLAGS = registry.entitiesByName.zombie.metadataKeys.indexOf('mob_flags');
@@ -185,7 +186,7 @@ test('a zombie out of view is taken to keep coming: toward the bot at its pace, 
 
 test('backing away through a player\'s screen from zombies left behind out of view: it goes on until they would be far enough, coming on', async () => {
     const { agent, bot, installed } = makeAgent();
-    agent.fairPlay = { looks: { getScreen: () => ({}) } };
+    watchLooks(bot, { getScreen: () => ({}) });
     const mobs = put(bot, zombie(-4.5, 0.5), zombie(0.5, -5.5));
     const started = Date.now();
     try {
@@ -209,7 +210,7 @@ for (const view of ['all around', 'through a player\'s screen']) {
         const { agent, bot, installed } = makeAgent(null, { stride: 0.25 });
         // Through a player's screen the bot backs away facing the way out, so the zombies leave its view at
         // once: that says nothing about whether they have lost it, and it goes on to its distance.
-        if (view !== 'all around') agent.fairPlay = { looks: { getScreen: () => ({}) } };
+        if (view !== 'all around') watchLooks(bot, { getScreen: () => ({}) });
         const events = [];
         bot.on('threat_reflex', event => events.push(event));
         const mobs = put(bot, zombie(-4.5, 0.5), zombie(0.5, -5.5));

@@ -25,6 +25,7 @@ import { holdActions } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
+import { looksOf } from '../perception/look_around.js';
 import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp } from './mob_decide.js';
 import { backAwayFacing, retreatFrom, takeCover } from './moves.js';
 import { mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
@@ -176,7 +177,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
     }
 
     // Whether the bot sees through a player's screen (fair play's narrow view), not all around.
-    const narrowView = agent => Boolean(agent.fairPlay?.looks?.getScreen?.());
+    const narrowView = agent => Boolean(looksOf(agent.bot)?.getScreen());
 
     // Backing out of range with no cover near: the shield up toward an archer while it draws, and until its
     // arrow lands, when every archer aiming is on one side (shield.js).

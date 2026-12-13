@@ -23,6 +23,7 @@
 // doesn't wait. Only through a player's screen: seeing all around, there is nothing to turn for.
 import { describeDirection } from '../perception/perception.js';
 import * as world from '../library/world.js';
+import { looksOf } from '../perception/look_around.js';
 
 const HOLD_MS = 1000;            // how long a glance holds the head
 const NOTE_MS = 90_000;          // how long "looked, saw nothing" is trusted
@@ -46,8 +47,8 @@ export function createGlance({ now = Date.now } = {}) {
     const notes = [];      // { kind, direction, band, at, from: {x, z} }
     let pending = null;    // { yaw, at, urgent, note } waiting for a break in the work
 
-    // Through a player's screen? Fair play's look memory knows (perception/look_around.js).
-    const narrow = agent => Boolean(agent.fairPlay?.looks?.getScreen?.());
+    // Through a player's screen? The bot's look memory knows (perception/look_around.js).
+    const narrow = agent => Boolean(looksOf(agent.bot)?.getScreen());
 
     function noted(kind, direction, band, here) {
         const t = now();
@@ -90,7 +91,7 @@ export function createGlance({ now = Date.now } = {}) {
             && bot.registry?.entitiesByName?.[e.name]?.type === 'hostile')) return false;
         const glance = pending;
         pending = null;
-        const looks = agent.fairPlay.looks;
+        const looks = looksOf(bot);
         looks.holdUntil = t + HOLD_MS;
         bot.look(glance.yaw, -0.1, false).catch?.(() => {});
         if (glance.note) {

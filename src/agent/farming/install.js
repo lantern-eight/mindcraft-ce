@@ -27,6 +27,7 @@ import { farmingCommands } from './commands.js';
 import { fieldOwnerWords, loadFieldBook } from './field_book.js';
 import { STORER } from '../storage/points.js';
 import { FIELD_OWNERS } from './points.js';
+import { WORLD_MEMORY } from '../memory/points.js';
 import { cropPermits, soilTiller } from './neighborly.js';
 import { protectorOf } from '../neighbor/enforce.js';
 import { registerMode } from '../modes.js';
@@ -85,10 +86,10 @@ function setup(ctx) {
 
     // Soil is free to till unless it is someone's (neighborly.js), save what the bot laid for the player asking.
     const mayTill = (a, behind) => soilTiller({ refusal: protectorOf(a.bot)?.refusal ?? null,
-        memory: a.worldMemory ?? null, behind });
+        memory: ask(a, WORLD_MEMORY) ?? null, behind });
 
     // World memory, while a world is open: the rounds ask it for fields the bot remembers.
-    const memory = a => (a.worldMemory?.isOpen ? a.worldMemory : null);
+    const memory = a => { const held = ask(a, WORLD_MEMORY); return held?.isOpen ? held : null; };
     const commands = farmingCommands({
         book: bookNow, save, asker: () => watcher.behind(),
         memory, tending: permits.tending, mayTill,

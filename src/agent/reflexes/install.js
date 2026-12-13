@@ -38,6 +38,7 @@ import { createStandingOrders } from './orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js';
 import { createPathVerdicts } from '../library/path_verdicts.js';
 import { PATH_VERDICTS } from '../library/points.js';
+import { HEARING } from '../perception/points.js';
 import { createCreeperReflex } from './creeper_reflex.js';
 import { createMobReflex } from './mob_reflex.js';
 import { createFightReflex } from './fight_reflex.js';
@@ -106,12 +107,17 @@ function setup(ctx) {
     const beat = createShotBeat();
     // Through a player's screen, a sound or a hit from what the bot can't see turns its head (glance.js).
     const glance = createGlance();
-    agent.fairPlay?.onHeard?.(sound => {
+    const hear = sound => {
         creeper.hear(agent, sound);
         glance.hear(agent, sound);
         watch.hear(agent, sound);
         // A shot heard, matched to the archer seen on that side (only shots: the rest pass at once).
         if (/ \(shooting\)$/.test(sound.subject) && agent.bot?.entity) beat.hear(sound, mobsAround(agent.bot), agent.bot.entity.position);
+    };
+    // Asked once the bot is in the world, when every module has been set up, whichever comes first in the list.
+    ctx.at('firstSpawn', life => {
+        const stop = ctx.ask(HEARING)?.onHeard(hear);
+        if (stop) life.own(stop);
     });
     const claims = createClaims();
     let fight = null;

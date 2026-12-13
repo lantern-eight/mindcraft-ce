@@ -375,7 +375,8 @@ All of it lives in `src/agent/memory/`:
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `index.js` | **What code outside the folder may use:** installing it, its links, and the pieces a host can put together its own way |
-| `handle.js` | **What code outside the folder may ask at run time:** the questions on `agent.worldMemory` |
+| `handle.js` | **What code outside the folder may ask at run time:** the questions on world memory's handle |
+| `points.js` | The slot the handle is answered at (`WORLD_MEMORY`), for the other modules to ask |
 | `install.js` | Starts it for one agent, fair play on or off, takes its links, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
@@ -431,13 +432,15 @@ without one it isn't given:
 `block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
 sides of this.
 
-At run time a module asks the agent's handle, `agent.worldMemory`, which is null with world memory off. The store
+At run time a module asks for memory's handle at its slot, `ask(agent, WORLD_MEMORY)` (`points.js`,
+[framework.md](framework.md)), which has no answer with world memory off. A host or a test can read the same
+handle as `agent.worldMemory`. The store
 and the recorder behind it are kept under keys only memory's own files hold (`handle.js`), so their insides can
 change without breaking anyone. While no world is open (before the first spawn), each question answers as if
 nothing were remembered. The table is everything on the handle; `tests/memory/memory_commands.test.js` checks it
 holds nothing else:
 
-| Asked of `agent.worldMemory` | Answer |
+| Asked of the handle | Answer |
 |---|---|
 | `isOpen`, `dir` | Whether a world's memory is open, and the folder it is kept in (for a module's own file beside it) |
 | `blockAt(x, y, z)` | The block remembered at a cell: a name, `'air'`, or null for never seen |

@@ -14,6 +14,8 @@ import { heldFrom } from '../../src/agent/action_hold.js';
 import { initModes } from '../../src/agent/modes.js';
 import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { answer } from '../helpers/slots.js';
+import { HEARING } from '../../src/agent/perception/points.js';
 
 const registry = minecraftData(GAME_VERSION);
 const SWELL = registry.entitiesByName.creeper.metadataKeys.indexOf('swell_dir');
@@ -64,8 +66,6 @@ function makeAgent(profileModes = null) {
     const messages = [];
     const hearing = new Set();
     const agent = {
-        // Fair play's hearing, as its handle offers it: a listener told of each sound as it arrives.
-        fairPlay: { onHeard: fn => { hearing.add(fn); return () => hearing.delete(fn); } },
         hear: sound => { for (const fn of hearing) fn(sound); },
         name: 'Bot', bot, task: null, shut_up: true, last_sender: null,
         prompter: { getInitModes: () => profileModes },
@@ -77,6 +77,8 @@ function makeAgent(profileModes = null) {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // The bot's hearing, as fair play answers it: a listener told of each sound as it arrives.
+    answer(agent, HEARING, { onHeard: fn => { hearing.add(fn); return () => hearing.delete(fn); }, lines: () => [] });
     const ordersDir = mkdtempSync(path.join(tmpdir(), 'threat-rules-'));
     const installed = installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir });
     return { agent, bot, messages, installed };

@@ -15,6 +15,7 @@ import { worldQueries } from '../library/world_queries.js';
 import { SMELT_WAY } from '../library/points.js';
 import { ACTION } from '../action/points.js';
 import { FETCHER } from '../storage/points.js';
+import { WORLD_MEMORY } from '../memory/points.js';
 import { editionOf } from '../edition/index.js';
 import { lookBeforeSearch } from '../library/search_look.js';
 import { scopeOf } from '../scope/scope.js';
@@ -78,7 +79,7 @@ function setup(ctx) {
         // where the bot can get a bucket for a lava farm. Only furnaces here: chests and shelves are fetched
         // from by chest storage, below, by its rules of whose.
         knownBuckets: bot => {
-            const memory = agent.worldMemory;
+            const memory = ctx.ask(WORLD_MEMORY);
             if (!memory || !bot.entity?.position) return [];
             const furnace = name => editionOf(bot.registry).furnaceOf({ name }) !== null;
             // An empty bucket only: with none remembered anywhere, "bucket" also finds lava and water buckets.

@@ -4,6 +4,8 @@ import { getCommandDocs } from './index.js';
 import convoManager from '../conversation.js';
 import { checkLevelBlueprint, checkBlueprint } from '../tasks/construction_tasks.js';
 import { load } from 'cheerio';
+import { ask } from '../framework/index.js';
+import { HEARING } from '../perception/points.js';
 
 const pad = (str) => {
     return '\n' + str + '\n';
@@ -210,7 +212,7 @@ export const queryList = [
             }
             
             // Fair play: sounds the bot heard whose source it can't see (direction and rough distance only).
-            for (const line of agent.fairPlay?.heardLines?.() ?? []) {
+            for (const line of ask(agent, HEARING)?.lines() ?? []) {
                 res += `\n- ${line}`;
             }
 

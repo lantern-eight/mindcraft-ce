@@ -18,6 +18,7 @@ import { loadChestBook } from './chest_book.js';
 import { storageCommands } from './commands.js';
 import { ROOM_MAKER } from '../library/points.js';
 import { FETCHER, STORER } from './points.js';
+import { WORLD_MEMORY } from '../memory/points.js';
 import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
 
@@ -71,7 +72,7 @@ function setup(ctx) {
     // to a chest says (world memory keeps that), the list of chests shows it. Only shows: the bot
     // never takes an owner from a sign.
     const signNear = (bot, chest) => {
-        const memory = agent.worldMemory;
+        const memory = ctx.ask(WORLD_MEMORY);
         if (!memory) return null;
         const cells = [chest, chest.also].filter(Boolean);
         const edge = (axis, pick, by) => pick(...cells.map(cell => cell[axis])) + by;
@@ -87,12 +88,12 @@ function setup(ctx) {
     // What the bot believes is in a chest: what world memory saw the last time it looked. Without
     // memory, or for a chest it never opened, nothing is believed and putting away opens it to see.
     const contentsOf = chest => {
-        const seen = agent.worldMemory?.contentsAt(chest.x, chest.y, chest.z);
+        const seen = ctx.ask(WORLD_MEMORY)?.contentsAt(chest.x, chest.y, chest.z);
         return seen && Number.isFinite(seen.freeSlots) ? { items: seen.items ?? {}, free: seen.freeSlots } : null;
     };
     // Items with a name like this one that the bot remembers in chests ("iron" finds iron_ingot and raw_iron).
     const similar = name => {
-        const memory = agent.worldMemory;
+        const memory = ctx.ask(WORLD_MEMORY);
         if (!memory) return [];
         const feet = agent.bot.entity?.position ?? { x: 0, y: 0, z: 0 };
         const words = [name, ...name.split('_').filter(word => word.length > 3)];

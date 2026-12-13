@@ -12,6 +12,7 @@ import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { fairQueries, registerFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { answer } from '../helpers/slots.js';
+import { PERCEPTION } from '../../src/agent/perception/points.js';
 
 const eye = { x: 0, y: 65.62, z: 0 };
 // An enderman 20 blocks north (-z), its eyes 2.55 above its feet at y 64.
@@ -86,6 +87,7 @@ test('a narrow view: an enderman behind the bot counts for the look that turns t
     const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
     answer(bot, WORLD_QUERIES, fairQueries);
     registerFairPlay(bot, { perception, policy });
+    answer(bot, PERCEPTION, perception);
     assert.deepEqual(perception.entities(), [], 'neither is on screen before the turn');
     const looks = [];
     bot.look = async (yaw, pitch) => { looks.push(pitch); bot.entity.yaw = yaw; bot.entity.pitch = pitch; };

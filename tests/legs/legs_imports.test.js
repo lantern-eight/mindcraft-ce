@@ -14,8 +14,6 @@ const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/bod
 // The files outside fair play that import from it, each with its reason.
 const IMPORTS_FAIR_PLAY = {
     'src/agent/modules.js': 'Lists fair play among the agent\'s modules.',
-    'src/agent/reflexes/gaze.js': 'Asks for the bot\'s fair-play handle, for the endermen its perception has in sight.',
-    'src/agent/reflexes/creeper_reflex.js': 'Asks for the bot\'s fair-play handle, to tell whether a spot is in view.',
     'src/agent/vision/vision_settings.js': 'Asks fair play\'s rules whether native vision\'s camera shows more than the bot may see (core hook 59).',
     'src/agent/commands/index.js': 'Asks fair play\'s rules whether the camera\'s commands show more than the bot may see (core hook 60).',
 };

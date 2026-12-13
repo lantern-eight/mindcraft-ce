@@ -12,6 +12,9 @@
 //     it, only what it placed this session is its own, and its kept blocks are its own build.
 import Vec3 from 'vec3';
 import { defineModule, runAlone } from '../framework/index.js';
+import { WORLD_MEMORY } from '../memory/points.js';
+import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
 import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
@@ -55,19 +58,19 @@ function setup(ctx) {
 
     // What the bot knows at a cell. Under fair play it is what it sees or remembers; a cell it knows
     // nothing of is unknown, never read from the world.
-    const fair = () => agent.fairPlay && agent.fairPlay.policy?.sight !== 'all' ? agent.fairPlay : null;
+    const sightLimited = () => { const rules = ctx.ask(SIGHT_RULES); return Boolean(rules) && rules.sight !== 'all'; };
     const blockAt = (x, y, z) => {
-        const fp = fair();
-        if (!fp) return bot.blockAt?.(new Vec3(x, y, z)) ?? null;
-        if (fp.legs) {
+        if (!sightLimited()) return bot.blockAt?.(new Vec3(x, y, z)) ?? null;
+        const legs = fairLegsOf(bot);
+        if (legs) {
             // Not what fair legs only take a cell to be for planning (ground guessed to go on behind a face the
             // bot saw, kept until the cell is seen): that is a guess, not something the bot knows is there. Ground
             // guessed behind the wall of a room the bot had looked at stayed bedrock after the room was gone, under
             // the leaves of a tree that grew there, and the tree, touching bedrock, was taken for someone's build.
-            const block = fp.legs.believed(x, y, z);
+            const block = legs.believed(x, y, z);
             return block?.unseen || block?.inferred ? null : block;
         }
-        return fp.perception?.believedAt(x, y, z, SIGHT_RANGE) ?? null;
+        return ctx.ask(PERCEPTION)?.believedAt(x, y, z, SIGHT_RANGE) ?? null;
     };
     const leavesPersist = stateId => Boolean(bot.registry) && edition().leavesPersist(bot.registry, stateId);
     const read = (x, y, z) => {
@@ -130,8 +133,8 @@ function setup(ctx) {
 
     const protector = createProtector({
         read, javaName, areas, leavesPersist,
-        tagOf: (x, y, z) => agent.worldMemory?.tagOf(x, y, z) ?? null,
-        ownerOf: (x, y, z) => agent.worldMemory?.ownerOf(x, y, z) ?? null,
+        tagOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.tagOf(x, y, z) ?? null,
+        ownerOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.ownerOf(x, y, z) ?? null,
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
         currentAction,
         dimension: () => bot.game?.dimension ?? 'overworld',
@@ -140,7 +143,7 @@ function setup(ctx) {
     guardBot(ctx, protector);
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
     ctx.own(grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
-        ownersKnown: () => Boolean(agent.worldMemory) }));
+        ownersKnown: () => Boolean(ctx.ask(WORLD_MEMORY)) }));
     console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.length ? `, and ${areas.length} protected area(s)` : ''}.`);
     return {
         protector,

@@ -19,7 +19,7 @@
 // already. One behind a wall can't see the bot's stare, and doesn't. Without fair play, world.js hands out
 // every enderman near, walls or not.
 import * as world from '../library/world.js';
-import { fairPlayOf } from '../fairplay/fair_queries.js';
+import { PERCEPTION } from '../perception/points.js';
 import { LOOK } from '../body/points.js';
 
 const ENDERMAN_EYE = 2.55;
@@ -69,7 +69,7 @@ export function guardGaze(ctx) {
         if (Date.now() - askedAt >= EYES_KEPT_MS) {
             askedAt = Date.now();
             const found = new Map(world.getNearbyEntities(bot, NOTICE_WITHIN).filter(isEnderman).map(e => [e.id, e]));
-            for (const entity of fairPlayOf(bot)?.perception?.entitiesInSightAnyWay?.(NOTICE_WITHIN, isEnderman) ?? [])
+            for (const entity of ctx.ask(PERCEPTION)?.entitiesInSightAnyWay?.(NOTICE_WITHIN, isEnderman) ?? [])
                 found.set(entity.id, entity);
             endermen = [...found.values()];
         }
