@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Answers a slot by hand, for a test that stands in for the module that would (docs/framework.md).
-import { kernelFor, kernelOf } from '../../src/agent/framework/index.js';
+import { kernelFor } from '../../src/agent/framework/index.js';
 
 const answers = new WeakMap(); // kernel -> Map(slot -> takes the answer back)
 
@@ -12,7 +12,7 @@ const answers = new WeakMap(); // kernel -> Map(slot -> takes the answer back)
  * @param {any} value
  */
 export function answer(agentOrBot, slot, value) {
-    const kernel = kernelOf(agentOrBot) ?? kernelFor(agentOrBot.bot ? agentOrBot : { bot: agentOrBot });
+    const kernel = kernelFor(agentOrBot.bot ? agentOrBot : { bot: agentOrBot });
     if (!answers.has(kernel)) answers.set(kernel, new Map());
     const given = answers.get(kernel);
     given.get(slot)?.();

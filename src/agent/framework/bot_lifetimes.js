@@ -13,12 +13,13 @@ const pluginsLoaded = bot => typeof bot.chat === 'function' || !!bot.entity;
 
 /**
  * Enters the kernel's lifetimes as the bot reaches them, from now on. A bot that is already past one (plugins
- * in, or standing in the world: a test's, or a module added late) enters it at once.
+ * in, or standing in the world: a test's, or a module added late) enters it at once. So does a bot that has no
+ * events to tell of its life by (a test's stand-in): it is taken as it stands, in the world.
  *
  * At a spawn the order is: "firstSpawn" (the first time only), "scope" (when the world or dimension is not the
  * one of the spawn before), then "spawn".
  * @param {object} kernel
- * @param {object} bot - a mineflayer bot, or anything with its `on` that emits its events
+ * @param {object} bot - a mineflayer bot, or a stand-in for one
  * @param {object} [options]
  * @param {(bot: object) => string} [options.scope] - names the world and dimension the bot is in
  * @returns {() => void} stops telling the kernel
@@ -37,9 +38,12 @@ export function followBot(kernel, bot, { scope = scopeOf } = {}) {
         }
         kernel.enter('spawn');
     };
-    bot.on('inject_allowed', onPlugins);
-    bot.on('spawn', onSpawn);
-    if (bot.entity) onSpawn();
+    const tells = typeof bot.on === 'function';
+    if (tells) {
+        bot.on('inject_allowed', onPlugins);
+        bot.on('spawn', onSpawn);
+    }
+    if (bot.entity || !tells) onSpawn();
     else if (pluginsLoaded(bot)) onPlugins();
     return () => {
         bot.removeListener?.('inject_allowed', onPlugins);

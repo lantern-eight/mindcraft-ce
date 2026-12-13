@@ -21,7 +21,7 @@ export function kernelFor(agent) {
     const bot = agent.bot;
     if (bot && typeof bot === 'object') {
         kernel.bind(bot);
-        if (typeof bot.on === 'function') followBot(kernel, bot);
+        followBot(kernel, bot);
     }
     return kernel;
 }

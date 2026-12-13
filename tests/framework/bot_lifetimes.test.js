@@ -56,6 +56,13 @@ test('a bot handed over with its plugins in, or already in the world, is past th
     assert.equal(spawned.seen.length, 4);
 });
 
+test('a stand-in with no events to tell of its life by is taken as it stands, in the world', () => {
+    const { kernel, seen } = watching();
+    const stop = followBot(kernel, { game: { dimension: 'overworld' } }, { scope });
+    assert.deepEqual(seen, ['plugins', 'firstSpawn', 'scope overworld', 'spawn']);
+    stop();
+});
+
 test('a spawn with no word of the plugins before it still brings them first', () => {
     const { kernel, seen } = watching();
     const bot = Object.assign(new EventEmitter(), { game: { dimension: 'overworld' } });
