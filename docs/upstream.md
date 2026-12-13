@@ -9,7 +9,7 @@ How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.46.0-bedrock.1.48.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.50.0-bedrock.1.52.0`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -33,6 +33,13 @@ fork keeps its own:
 `develop`, where this fork says how far up that spot is ("unknown (2 blocks up)"). Under fair play that spot
 is one the bot hasn't seen, not a scan that failed, and its height is what tells the model how much open space
 there is.
+
+Two of this fork's own features are in `develop` too, as reviewed there, and this fork has taken their reviewed
+form: fair play's searches ([#190](https://github.com/mindcraft-ce/mindcraft-ce/pull/190)), and the prompt
+layout with Claude's cache markers ([#221](https://github.com/mindcraft-ce/mindcraft-ce/pull/221)). Fair play
+here goes further than the searches ([fair-play.md](fair-play.md)). And this fork's default prompts give each part
+that changes from turn to turn a line of its own: `develop`'s still wrap some in labels, such as
+`Summarized memory:'$MEMORY'`, which stay in the system prompt round the layout's note.
 
 ## Libraries
 
