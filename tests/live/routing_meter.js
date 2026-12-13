@@ -15,6 +15,7 @@ import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { faceExactly } from '../helpers/live_view.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { noteFirstText } from '../helpers/first_texts.js';
 
 // The harness also measures a plain Mindcraft-CE checkout (fleet.js --code-java=), which has none of this fork's
 // modules. Each of them is loaded only where the checkout has it; what it measures is left out of a trip where not.
@@ -1027,6 +1028,10 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     bot.on('blockUpdate', onBlockNear); bot.on('diggingStarted', onDigStart); bot.on('physicsTick', onWetTick);
     bot.on('diggingCompleted', onDig); bot.on('diggingAborted', onDigAborted); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
     const texts = [];
+    // What the first walk to end at each new place said, with when and where: a trip of hundreds of walks keeps only
+    // its last six texts, and what the bot tried when it first got somewhere (looked round, backed out, dug by hand)
+    // is said by the first walk there, not the last.
+    const firstTexts = [];
     let attempts = 0;
     // Whether the bot was there when the trip ended: it can move on a little afterwards (a fall finishing, the walk
     // letting go of its keys), and a trip that got there is not missed for that.
@@ -1040,6 +1045,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             const result = await Promise.race([agent.actions.runAction('h2h:travel', () => travelOnce(to), { timeout: Math.ceil(remaining / 60000) }), deadline]);
             clearTimeout(timer);
             texts.push(String(result?.text ?? result?.message ?? '').trim().slice(0, 300));
+            noteFirstText(firstTexts, bot.entity.position, texts.at(-1), Math.round((Date.now() - started) / 1000));
             if (!there()) await delay(1000);
             // A reflex that took the walk over (a mode's own action, such as stepping out from under falling gravel)
             // finishes before the trip is taken up again, as an agent is asked what to do next only once it has.
@@ -1074,7 +1080,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
-        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, retreats, track,
+        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), firstTexts, stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
         stretchEnds: (stretches?.stretchEndsOf(bot) ?? []).filter(end => end.at >= started)
