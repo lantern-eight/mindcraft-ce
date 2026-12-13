@@ -61,3 +61,31 @@ export function cropPermits({ book, behind = () => ({}) }) {
 
     return { permit, tending };
 }
+
+/**
+ * Whether the bot may till a block of soil, for a field a player asked for. Soil is free to till unless it is
+ * someone's: what good-neighbor rules refuse to break when they are on, or, with them off, what world memory
+ * knows was built. Soil the bot laid to keep for the very player who asked for this field is theirs to have
+ * tilled: they asked for the dirt, and now for the field on it. The bot's own kept soil (a floor) and another
+ * player's stay as they are, and a protected area still wins.
+ * @param {object} options
+ * @param {((block: {name, position}) => ({why: string}|null))|null} options.refusal - the protector's, or null
+ *   when good-neighbor rules are off
+ * @param {object|null} options.cells - world memory's cells, or null
+ * @param {{asked?: boolean|null, by?: string|null}} [options.behind] - who asked for the field
+ * @returns {(x: number, y: number, z: number, name: string) => boolean}
+ */
+export function soilTiller({ refusal, cells, behind = {} }) {
+    const forAsker = (x, y, z) => {
+        if (cells?.tagOf?.(x, y, z) !== 'kept' || behind.asked !== true || !behind.by) return false;
+        const owner = cells.ownerOf?.(x, y, z);
+        return Boolean(owner) && sameOwner(owner, behind.by);
+    };
+    return (x, y, z, name) => {
+        if (refusal) {
+            const refused = refusal({ name, position: { x, y, z } });
+            return !refused || (refused.why === 'kept' && forAsker(x, y, z));
+        }
+        return !cells?.belongsToSomeone?.(x, y, z) || forAsker(x, y, z);
+    };
+}

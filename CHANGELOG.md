@@ -9,6 +9,24 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.48.0-bedrock.1.50.0] - 2026-12-13
+
+The bot leaves what it built to stay standing, as it does other players' builds, and a build it made for a
+player is theirs: only they can let the bot take it down, a whole build at once with one `!allowBreak` box.
+
+### Changed
+
+- With good-neighbor rules on, the bot leaves what it built to stay alone, as it does other players' builds: a
+  house, a wall, a chest it placed. It no longer chops logs out of its own cabin or digs through its own wall
+  on a walk. The blocks the pathfinder places only to get somewhere (pillars, bridges and steps) stay free for
+  it to take down again, so it can still climb back down a pillar. The action that placed a block may still
+  rework it while it runs, so a build can fix a misplaced block, crafting takes back its table, and a walk it
+  sends the bot on may dig out of a hut it built round itself. With world memory on, a block built by an action
+  a player asked for is theirs: a refusal says whose it is, and only that player can let the bot break it with `!allowBreak`. To take
+  down a whole build the bot made for them, a player can give `!allowBreak` a box of up to 32 blocks a side; a
+  box over 64 blocks lets go only of what the bot built for that player
+  ([docs/good-neighbor.md](docs/good-neighbor.md#what-is-protected)).
+
 ## [1.47.2-bedrock.1.49.2] - 2026-12-12
 
 Mindcraft-CE's changes through its commit `6cfb4c40`, made to fit this fork: one prompt layout for every model,
@@ -3122,7 +3140,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.2-bedrock.1.49.2...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.48.0-bedrock.1.50.0...HEAD
+[1.48.0-bedrock.1.50.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.2-bedrock.1.49.2...v1.48.0-bedrock.1.50.0
 [1.47.2-bedrock.1.49.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...v1.47.2-bedrock.1.49.2
 [1.47.1-bedrock.1.49.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.0-bedrock.1.49.0...v1.47.1-bedrock.1.49.1
 [1.47.0-bedrock.1.49.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.46.1-bedrock.1.48.1...v1.47.0-bedrock.1.49.0

@@ -32,7 +32,7 @@ function clock(start = 1_000_000) {
 }
 
 /** A flat stone floor at y 0, the bot standing on it at the origin, and whatever `build` adds. */
-function setup(build = () => {}, { baseDir = mkdtempSync(path.join(tmpdir(), 'memory-')), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock } = {}) {
+function setup(build = () => {}, { baseDir = mkdtempSync(path.join(tmpdir(), 'memory-')), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock, placement } = {}) {
     const world = fixtureWorld({ min: [-40, -4, -40], max: [40, 24, 40] });
     world.fill('stone', [-40, 0, -40], [40, 0, 40]);
     build(world);
@@ -41,7 +41,7 @@ function setup(build = () => {}, { baseDir = mkdtempSync(path.join(tmpdir(), 'me
     prepare(bot);
     let recorder = null;
     const memory = openMemory({ baseDir, scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
-    recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity, ...(tickClock ? { clock: tickClock } : {}) });
+    recorder = createRecorder({ bot, memory, now, tickBudgetMs: Infinity, ...(tickClock ? { clock: tickClock } : {}), ...(placement ? { placement } : {}) });
     // Perception is handed world memory as its memory, and leaves the looking around to the recorder.
     const perception = createPerception({ bot, rules: policy, memory: recorder.view, now, ...NO_BUDGETS });
     recorder.attach(perception);
@@ -633,4 +633,42 @@ test('a block the bot placed is its own only while it stands: someone else\'s bl
     world.set('oak_planks', -3, 1, 0);
     lookAround();
     assert.equal(memory.cells.tagOf(-3, 1, 0), 'built', 'and so is one set where its block was');
+});
+
+test('a kept block is the bot\'s own work while it stands, and someone else\'s block in its place is built', () => {
+    const { world, bot, memory, lookAround, notes } = setup();
+    lookAround();
+    // The bot builds two planks to stay (for Steve) and comes back to them: its own work is no news.
+    for (const x of [-3, -2]) {
+        world.set('oak_planks', x, 1, 0);
+        bot.emit('blockPlaced', null, { position: new Vec3(x, 1, 0) });
+        memory.cells.tag(x, 1, 0, 'kept', 'Steve');
+    }
+    lookAround();
+    assert.equal(memory.cells.tagOf(-3, 1, 0), 'kept');
+    assert.equal(memory.cells.ownerOf(-3, 1, 0), 'Steve');
+    assert.deepEqual(notes(), [], 'nothing new: it built them');
+    // Someone swaps one for glass, and takes the other away.
+    world.set('glass', -3, 1, 0);
+    world.set('air', -2, 1, 0);
+    lookAround();
+    assert.equal(memory.cells.tagOf(-3, 1, 0), 'built', 'glass in place of its plank is someone else\'s');
+    assert.equal(memory.cells.ownerOf(-3, 1, 0), null);
+    assert.equal(memory.cells.tagOf(-2, 1, 0), null, 'the plank is gone, and so is what the bot knew of it');
+});
+
+test('a block the bot places is tagged as the placement is judged: kept for whoever asked, or placed', () => {
+    // A wall block for Steve at x -3; anything else is a pillar's.
+    const placement = block => (block.position.x === -3 ? { tag: 'kept', owner: 'Steve' } : { tag: 'placed' });
+    const { world, bot, memory, lookAround } = setup(() => {}, { placement });
+    lookAround();
+    world.set('oak_planks', -3, 1, 0);
+    bot.emit('blockPlaced', null, { name: 'oak_planks', position: new Vec3(-3, 1, 0) });
+    world.set('cobblestone', 0, 1, 3);
+    bot.emit('blockPlaced', null, { name: 'cobblestone', position: new Vec3(0, 1, 3) });
+    lookAround();
+    assert.equal(memory.cells.tagOf(-3, 1, 0), 'kept');
+    assert.equal(memory.cells.ownerOf(-3, 1, 0), 'Steve');
+    assert.equal(memory.cells.tagOf(0, 1, 3), 'placed');
+    assert.equal(memory.cells.ownerOf(0, 1, 3), null);
 });

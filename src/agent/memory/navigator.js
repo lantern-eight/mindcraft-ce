@@ -164,11 +164,11 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         const name = memory.cells.read(x, y, z);
         return name != null && blocksWay(name);
     }
-    // A remembered block in the way that the bot saw someone put up: it appeared where the bot had seen
-    // something else (world memory's 'built' tag). Across a link the bot walked, that is a way walled up
-    // since. Any other remembered block is no such sign: a straight line between two spots on the trail can
-    // clip a corner the bot really walked round.
-    const builtAt = (x, y, z) => solidAt(x, y, z) && memory.cells.tagOf?.(x, y, z) === 'built';
+    // A remembered block in the way that someone put up since: the bot saw it appear where it had seen
+    // something else (world memory's 'built' tag), or built it itself to stay ('kept'). Across a link the bot
+    // walked, that is a way walled up since. Any other remembered block is no such sign: a straight line
+    // between two spots on the trail can clip a corner the bot really walked round.
+    const builtAt = (x, y, z) => solidAt(x, y, z) && Boolean(memory.cells.belongsToSomeone?.(x, y, z));
 
     // A door or gate on the straight line between two spots, as {x, y, z, name}, or null: when a hop fails
     // there and no wall is remembered, it is most likely shut.
@@ -187,6 +187,13 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
         return null;
     }
 
+    /** Who put up a block memory knows is someone's, in words: the bot itself (for whom), or someone else. */
+    function whoBuilt({ x, y, z }) {
+        if (memory.cells.tagOf(x, y, z) !== 'kept') return 'someone built';
+        const owner = memory.cells.ownerOf?.(x, y, z);
+        return owner ? `I built for ${owner}` : 'I built to keep';
+    }
+
     /**
      * What blocks a link, in words for the model, and whether it is someone's. Only what the bot remembers
      * seeing is named: a blocker it never saw is "something I can't see from here".
@@ -195,7 +202,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
     function blockerOf(from, to) {
         // Something seen put up there first, then anything remembered in the way.
         const built = wallOnLine(from, to, { solid: builtAt });
-        if (built) return { text: `${built.name} someone built`, someones: Boolean(ownerOf(built)) };
+        if (built) return { text: `${built.name} ${whoBuilt(built)}`, someones: Boolean(ownerOf(built)) };
         const wall = wallOnLine(from, to);
         if (wall) {
             const owner = ownerOf(wall);

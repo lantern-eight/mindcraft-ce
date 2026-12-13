@@ -14,11 +14,12 @@ import { compileArea, createProtector } from '../../src/agent/neighbor/protect.j
 import { guardBot, protectorOf } from '../../src/agent/neighbor/enforce.js';
 import { isNaturalTerrain, isTrunk } from '../../src/agent/neighbor/natural.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
+import { withAction } from '../../src/agent/action_context.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { translateNamesWith, wasBuilt } from '../../src/agent/memory/kinds.js';
 
 /** A protector over a fixture world, reading every cell (as with fair play off), with memory's tags in `tags`. */
-function protectorFor(world, { tags = new Map(), areas = [], hidden = () => false, now = () => 0 } = {}) {
+function protectorFor(world, { tags = new Map(), owners = new Map(), session = new Map(), action = () => null, grants = new Map(), areas = [], hidden = () => false, now = () => 0 } = {}) {
     const read = (x, y, z) => {
         if (hidden(x, y, z)) return null;
         const id = world.getStateId(x, y, z);
@@ -29,6 +30,10 @@ function protectorFor(world, { tags = new Map(), areas = [], hidden = () => fals
     const protector = createProtector({
         read, areas, now,
         tagOf: (x, y, z) => tags.get(`${x},${y},${z}`) ?? null,
+        ownerOf: (x, y, z) => owners.get(`${x},${y},${z}`) ?? null,
+        placedNow: (x, y, z) => session.get(`${x},${y},${z}`) ?? null,
+        currentAction: action,
+        grantsAt: (x, y, z) => (grants.has(`${x},${y},${z}`) ? [{ by: grants.get(`${x},${y},${z}`), ownOnly: false }] : []),
         leavesPersist: id => javaEdition.leavesPersist(world.registry, id),
     });
     const blockAt = (x, y, z) => {
@@ -103,6 +108,70 @@ test('the rule: own blocks free, built and made blocks protected, natural ground
     assert.equal(refusal(3, 1, 0), null, 'cobblestone the bot placed itself');
     assert.equal(refusal(4, 1, 0)?.why, 'built', 'dirt the bot saw someone put there');
     assert.equal(refusal(5, 1, 0), null, 'dirt it knows nothing about');
+});
+
+test('the bot\'s own blocks: one to take down again is free, one built to stay is someone\'s', () => {
+    const world = fixtureWorld();
+    world.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    for (const x of [2, 3, 4, 5, 6]) world.set('cobblestone', x, 1, 0);
+    world.set('dirt', 7, 1, 0);
+    const tags = new Map([['2,1,0', 'placed'], ['3,1,0', 'kept'], ['4,1,0', 'kept'], ['7,1,0', 'kept']]);
+    const owners = new Map([['4,1,0', 'Steve']]);
+    // Placed since the bot started: a pillar block, and a wall block (world memory may be off, or behind).
+    const session = new Map([['5,1,0', { kind: 'temporary' }], ['6,1,0', { kind: 'kept' }]]);
+    const { refusal } = protectorFor(world, { tags, owners, session });
+    assert.equal(refusal(2, 1, 0), null, 'a pillar block it placed');
+    assert.equal(refusal(3, 1, 0)?.why, 'kept', 'a wall block it built on its own idea');
+    assert.match(refusal(3, 1, 0).text, /I built it to keep/);
+    assert.equal(refusal(4, 1, 0)?.owner, 'Steve', 'one built for a player is theirs');
+    assert.match(refusal(4, 1, 0).text, /I built it for Steve/);
+    assert.equal(refusal(5, 1, 0), null, 'a pillar block placed this session');
+    assert.equal(refusal(6, 1, 0)?.why, 'kept', 'a wall block placed this session');
+    assert.equal(refusal(7, 1, 0)?.why, 'kept', 'kept dirt too: what it is made of doesn\'t matter');
+});
+
+test('the action that built a block may rework it while it runs; nothing else may', () => {
+    const world = fixtureWorld();
+    world.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    world.set('oak_planks', 2, 1, 0);
+    world.set('crafting_table', 3, 1, 0);
+    const session = new Map([['2,1,0', { kind: 'kept', action: 7 }], ['3,1,0', { kind: 'kept', action: 7 }]]);
+    let running = 7;
+    const { refusal } = protectorFor(world, { session, action: () => running });
+    assert.equal(refusal(2, 1, 0), null, 'the build fixes its own misplaced plank');
+    assert.equal(refusal(3, 1, 0), null, 'crafting takes back the table it put down');
+    running = 8;
+    assert.equal(refusal(2, 1, 0)?.why, 'kept', 'the next action leaves it alone');
+    running = null;
+    assert.equal(refusal(3, 1, 0)?.why, 'kept', 'and so does the pathfinder, outside every action');
+});
+
+test('a block built for a player is let go only by that player; the bot\'s own by any player', () => {
+    const world = fixtureWorld();
+    world.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    world.set('oak_planks', 2, 1, 0);
+    world.set('oak_planks', 3, 1, 0);
+    const tags = new Map([['2,1,0', 'kept'], ['3,1,0', 'kept']]);
+    const owners = new Map([['2,1,0', 'Steve']]);
+    const grants = new Map([['2,1,0', 'Alex'], ['3,1,0', 'Alex']]);
+    const { refusal } = protectorFor(world, { tags, owners, grants });
+    assert.equal(refusal(2, 1, 0)?.why, 'kept', 'Alex can\'t give away Steve\'s wall');
+    assert.equal(refusal(3, 1, 0), null, 'the bot\'s own wall, Alex may');
+    grants.set('2,1,0', 'Steve');
+    assert.equal(refusal(2, 1, 0), null, 'Steve may');
+});
+
+test('logs the bot built to keep are no tree; its own block beside a tree doesn\'t make the tree a cabin', () => {
+    const world = fixtureWorld();
+    world.fill('stone', [-8, -1, -8], [8, -1, 8]);
+    oak(world, 0, 0);
+    world.set('crafting_table', 1, 1, 0);             // the bot's, put down beside the trunk
+    oak(world, 5, 5);                                 // and a tree's shape whose logs the bot set itself
+    const tags = new Map([['1,1,0', 'kept']]);
+    for (let y = 1; y <= 5; y++) tags.set(`5,${y},5`, 'kept');
+    const { refusal } = protectorFor(world, { tags });
+    assert.equal(refusal(0, 1, 0), null, 'the tree beside its table is still a tree');
+    assert.equal(refusal(5, 1, 5)?.why, 'kept', 'its own logs stay, however much like a tree they look');
 });
 
 test('a protected area from the settings covers everything in it, natural or not', () => {
@@ -238,7 +307,19 @@ test('digging a protected block is refused with words the model can act on', asy
     } finally { unguard(); }
 });
 
-test('the install reads the settings, and counts what the bot placed this session as its own while it stands', async () => {
+test('a refused dig of a block built for a player says whose it is, and who can let it go', async () => {
+    const world = plankWallWorld();
+    const bot = walkerBot(world);
+    bot.dig = async () => {};
+    const { protector } = protectorFor(world, { tags: new Map([['8,1,0', 'kept']]), owners: new Map([['8,1,0', 'Steve']]) });
+    const unguard = guardBot(bot, protector);
+    try {
+        await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))), error => error.reason === 'kept'
+            && /refused: I built it for Steve\. It is Steve's: leave it standing, or ask them \(they can let you break it by typing !allowBreak 8, 1, 0\)/.test(error.message));
+    } finally { unguard(); }
+});
+
+test('the install reads the settings, and judges what the bot placed this session while it stands', async () => {
     const world = plankWallWorld();
     const bot = walkerBot(world);
     bot.dig = async () => {};
@@ -247,13 +328,56 @@ test('the install reads the settings, and counts what the bot placed this sessio
     const on = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: true, protected_areas: [{ name: 'x' }] } } });
     try {
         await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))));
+        // The pathfinder puts the plank down to get somewhere: the bot may take it down again.
+        bot.pathfinder.isBuilding = () => true;
         bot.emit('blockPlaced', null, { position: new Vec3(8, 1, 0), name: 'oak_planks' });
+        bot.pathfinder.isBuilding = () => false;
         await bot.dig(bot.blockAt(new Vec3(8, 1, 0)));
         // Someone else puts their own block where the bot's was: that one is theirs.
         bot.emit('blockUpdate', null, { position: new Vec3(8, 1, 0), name: 'air' });
         bot.emit('blockUpdate', null, { position: new Vec3(8, 1, 0), name: 'oak_planks' });
         await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))));
+        // A plank the bot builds to stay is left alone once the action that built it is over.
+        bot.emit('diggingCompleted', bot.blockAt(new Vec3(8, 1, 0)));
+        const build = { id: 'build', bot, signal: new AbortController().signal, cleanups: new Set() };
+        await withAction(build, async () => {
+            bot.emit('blockPlaced', null, { position: new Vec3(8, 1, 0), name: 'oak_planks' });
+            await bot.dig(bot.blockAt(new Vec3(8, 1, 0)));
+            bot.emit('blockPlaced', null, { position: new Vec3(8, 1, 0), name: 'oak_planks' });
+        });
+        await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))),
+            /refused: I built it to keep\. Leave what you built standing: a player can let you break it by typing !allowBreak 8, 1, 0/);
     } finally { on.stop(); }
+});
+
+test('installed, a walk the building action sent the bot on may dig through what that action built, while it runs', () => {
+    const world = plankWallWorld();
+    world.set('air', 8, 1, 0);
+    const bot = walkerBot(world);
+    const build = { id: 'hut', bot, signal: new AbortController().signal, cleanups: new Set() };
+    const agent = { bot, name: 'Bot', actions: { owner: build } };
+    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: true } } });
+    const plank = { name: 'oak_planks', position: new Vec3(8, 1, 0) };
+    try {
+        withAction(build, () => {
+            world.set('oak_planks', 8, 1, 0);
+            bot.emit('blockPlaced', null, { position: new Vec3(8, 1, 0), name: 'oak_planks' });
+        });
+        // The pathfinder asks from its own loop, outside the action: the hut's wall is free to the walk out of it.
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'with no walk under way');
+        withAction(build, () => bot.pathfinder.setGoal(new pf.goals.GoalBlock(20, 1, 0)));
+        assert.equal(on.protector.refusal(plank), null, 'the walk the hut\'s own action set');
+        // Not once that action is over, nor for a walk another action set.
+        agent.actions.owner = null;
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'the action is over');
+        const other = { id: 'other', bot, signal: new AbortController().signal, cleanups: new Set() };
+        agent.actions.owner = other;
+        withAction(other, () => bot.pathfinder.setGoal(new pf.goals.GoalBlock(20, 1, 0)));
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'another action\'s walk');
+        agent.actions.owner = build;
+        bot.pathfinder.setGoal(new pf.goals.GoalBlock(20, 1, 0));
+        assert.equal(on.protector.refusal(plank)?.why, 'kept', 'a walk set outside any action');
+    } finally { bot.pathfinder.setGoal(null); on.stop(); }
 });
 
 test('installed, a player\'s grant in chat lets the bot break that block, once', async () => {

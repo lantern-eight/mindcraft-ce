@@ -112,7 +112,7 @@ function asAction(label, fn) {
  * @param {(agent: object) => object|null} [context.memory] - world memory, when on
  * @param {(cells: object[]) => () => void} [context.tending] - opens the field a round tends to good-neighbor
  *   rules, and returns its close (neighborly.js)
- * @param {(agent: object) => (x: number, y: number, z: number, name: string) => boolean} [context.mayTill] -
+ * @param {(agent: object, behind: object) => (x: number, y: number, z: number, name: string) => boolean} [context.mayTill] -
  *   whether soil is free to till (not someone's), for a bot
  * @param {(agent: object) => Function|null} [context.store] - puts things away in the chests meant for them
  *   (library/store_way.js), when chest storage installed that for the bot
@@ -154,9 +154,10 @@ export function farmingCommands({ book, save = () => {}, asker = () => ({}), mem
             perform: asAction('sowField', async (agent, seed, size) => {
                 try {
                     const wanted = unquote(seed).toLowerCase();
+                    const behind = asker();
                     const result = await sowField(agent.bot, {
-                        seed: wanted && wanted !== 'any' ? wanted : null, size, book: book(), behind: asker(),
-                        name: agent.name, mayTill: mayTill(agent),
+                        seed: wanted && wanted !== 'any' ? wanted : null, size, book: book(), behind,
+                        name: agent.name, mayTill: mayTill(agent, behind),
                     });
                     assertActionOwner(agent.bot);
                     // The result itself, not its text: the action runner reads a result's status and text, and
