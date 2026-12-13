@@ -132,7 +132,8 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   block the bot stands on, or below the screen, and it was left on the ground. The drop of a block broken
   above the feet, such as the top log of a tree, falls and spreads as it does: the bot looks for it on the
   ground under where the block was, a few blocks round. The bot never knows where the drop is, only where
-  the block was.
+  the block was. Seeing all around there is nowhere to turn to, so it waits a moment and picks up again if a
+  drop has come into view there: one can show up, or come to rest in sight, after the first pickup looked.
 - With world memory on, `!recall("sand")` lists the nearest sand the bot remembers seeing: where, how far,
   which way, how long ago. Searches like `!searchForBlock` use the same memory.
 - "Could not find any sand" now means "haven't seen any". An empty-handed search says so, so the model

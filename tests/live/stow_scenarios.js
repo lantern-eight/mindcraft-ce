@@ -271,7 +271,14 @@ try {
         const ownBefore = countIn(await read(OWN), 'dirt');
         const result = await run('Alice', '!collectBlocks', ['oak_log', 3], 240);
         assert.equal(result.status, 'ok', result.text);
-        assert.equal(carried('oak_log'), 3, result.text);
+        // Where a log that didn't reach the bag went: what lies about, as the bot's client has it, and what Alice holds.
+        const scene = () => {
+            const at = p => [p.x, p.y, p.z].map(n => Number(n.toFixed(2)));
+            const lying = Object.values(bot.entities).filter(e => e.name === 'item').map(e => ({ at: at(e.position), from: Number(e.position.distanceTo(bot.entity.position).toFixed(2)) }));
+            const held = who => who.inventory.items().map(item => `${item.name} ${item.count}`);
+            return JSON.stringify({ bot: at(bot.entity.position), alice: at(alice.entity.position), lying, aliceHolds: held(alice), freeSlots: bot.inventory.emptySlotCount() });
+        };
+        assert.equal(carried('oak_log'), 3, `${result.text} ${carried('oak_log') === 3 ? '' : scene()}`);
         assert.ok(countIn(await read(OWN), 'dirt') > ownBefore, 'the dirt went into the bot\'s own chest');
         // What the model reads back says why the bot went to its chests.
         assert.match(result.text, /\nYour bag was full\. Put away .*dirt/, result.text);

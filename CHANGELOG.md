@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- Gathering while seeing all around (`fov_degrees` off) no longer leaves a block's drop behind when the drop shows
+  up just after the pickup has looked: when a break gave nothing, the bot waits a moment and picks up again if an
+  item has come into view where the block was. Through a player's screen it already looked there
+  ([docs/fair-play.md](docs/fair-play.md)).
+
 ## [1.50.1-bedrock.1.52.1] - 2026-12-13
 
 A test 1.50.0 brought from Mindcraft-CE, of placing with a bucket, failed on `bedrock`: it asked for a Java version

@@ -31,11 +31,22 @@ function seeker({ at = new Vec3(0.5, 64, 0.5), narrow = true, walkTo = null } = 
 }
 const options = (sees = () => false) => ({ seesItemNear: sees, holdMs: 0, walkingMoves: () => ({ name: 'walking' }) });
 
-test('seeing all around, every drop in sight is seen already: nothing is done', async () => {
+test('seeing all around, the bot neither turns nor walks: it picks up again only when a drop has come into view', async () => {
     const { bot, looks, walks } = seeker({ narrow: false });
-    assert.equal(await lookForMissingDrop(bot, new Vec3(1, 63, 0), options()), false);
+    assert.equal(await lookForMissingDrop(bot, new Vec3(1, 63, 0), options()), false, 'nothing in view: nothing to pick up');
+    const asked = [];
+    assert.equal(await lookForMissingDrop(bot, new Vec3(2, 66, 1), options((b, cell) => { asked.push(cell); return true; })), true,
+        'a drop that showed after the first pickup is picked up');
+    assert.deepEqual(asked.map(c => [c.x, c.y, c.z]), [[2, 64, 1]], 'looked for on the ground under a block broken overhead');
     assert.deepEqual(looks, []);
     assert.deepEqual(walks, []);
+});
+
+test('seeing all around, the bot gives a late drop a moment to show before it decides', async () => {
+    const { bot } = seeker({ narrow: false });
+    let shown = false;
+    setTimeout(() => { shown = true; }, 5);
+    assert.equal(await lookForMissingDrop(bot, new Vec3(1, 64, 0), { ...options(() => shown), holdMs: 40 }), true);
 });
 
 test('the bot looks at the floor where the block was, and stops there when an item is in view', async () => {
