@@ -15,13 +15,17 @@ import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { askerOf } from '../turn/asker.js';
 import { loadChestBook } from './chest_book.js';
-import { chestUseRefusal, storageCommands } from './commands.js';
+import { chestUseRefusal, ownerLabel, storageCommands } from './commands.js';
+import { isSortable } from './chests.js';
 import { goodNeighborRules } from '../neighbor/rules.js';
 import { CHEST_RULE, ROOM_MAKER } from '../library/points.js';
 import { FETCHER, STORER } from './points.js';
-import { WORLD_MEMORY } from '../memory/points.js';
+import { CHEST_OWNERS, WORLD_MEMORY } from '../memory/points.js';
 import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
+
+/** Whose a chest is, in a word or two for a list: "unclaimed" when nobody has said. */
+const ownerWord = owner => (owner === null ? 'unclaimed' : ownerLabel(owner));
 
 /** Chest sorting, as a module of the agent (docs/framework.md). */
 export const chestSorting = defineModule({
@@ -104,11 +108,21 @@ function setup(ctx) {
         return [...names];
     };
 
+    // The chests the bot remembers holding exactly this item, nearest first, however far: a fetch that comes up
+    // short names the ones beyond its walk.
+    const remembered = name => {
+        const memory = ctx.ask(WORLD_MEMORY);
+        const feet = agent.bot.entity?.position;
+        return memory && feet ? memory.findItem(name, feet, { limit: 12 }).filter(hit => hit.items?.[name] > 0) : [];
+    };
+    // Whose a remembered chest is, for !recall (the CHEST_OWNERS slot): what the book was told, or "unclaimed".
+    ctx.provide(CHEST_OWNERS, thing => (isSortable(thing?.name) ? ownerWord(bookNow().at(thing.x, thing.y, thing.z)?.owner ?? null) : null));
+
     // !chests lists shelves with what the bot saw on them, so it is told what memory believes too.
     const commands = storageCommands({ book: bookNow, save, asker: behind, deps: { contentsOf, signNear, ...deps } });
     // Putting away and fetching have their own setting, and use the same chest book.
     if (config.store_and_fetch === true) {
-        commands.push(...stowCommands({ book: bookNow, save, asker: behind, deps: { contentsOf, similar, signNear, ...deps } }));
+        commands.push(...stowCommands({ book: bookNow, save, asker: behind, deps: { contentsOf, similar, remembered, signNear, ...deps } }));
         // A gathering job that fills the bag (library/bag_room.js, the ROOM_MAKER slot): with the bot's own or shared chests within
         // reach of a walk, it empties its bag into them the way !putAway does, keeping what it needs, and goes
         // on. With none near, the job stops and says the bag is full: a long trip home is the model's call.
@@ -122,7 +136,7 @@ function setup(ctx) {
         // Another module short of something (smelting, an empty bucket for a lava farm: the FETCHER slot)
         // fetches it the way !fetchItem does: the same chests and shelves, by the same rules of whose.
         ctx.provide(FETCHER, async (name, count) => {
-            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...behind() };
+            const env = { contentsOf, similar, remembered, signNear, ...deps, book: bookNow(agent), name: agent.name, ...behind() };
             try { return await fetchHere(agent.bot, name, count, env); }
             finally { save(agent); }
         });
