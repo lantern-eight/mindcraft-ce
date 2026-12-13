@@ -455,6 +455,18 @@ test('a Bedrock mob is a baby by its flags, not by Java\'s numbered entry', () =
     assert.equal(bedrockEdition.isBaby({ name: 'cow' }), false, 'no metadata yet');
 });
 
+test('a tamed mob and one on a lead are flags of the mob on Bedrock', () => {
+    assert.equal(bedrockEdition.isTamed(null, { name: 'wolf', metadata: { flags: { tamed: true } } }), true);
+    assert.equal(bedrockEdition.isTamed(null, { name: 'horse', metadata: { flags: { tamed: true, saddled: true } } }), true);
+    assert.equal(bedrockEdition.isTamed(null, { name: 'wolf', metadata: { flags: { tamed: false, angry: true } } }), false);
+    assert.equal(bedrockEdition.isTamed(null, { name: 'wolf' }), false, 'no metadata yet');
+    const watch = bedrockEdition.leadWatch(new EventEmitter());
+    assert.equal(watch.held({ id: 7, metadata: { flags: { leashed: true } } }), true);
+    assert.equal(watch.held({ id: 7, metadata: { flags: { leashed: false } } }), false);
+    assert.equal(watch.held({ id: 7 }), false);
+    watch.stop();
+});
+
 test('a Bedrock creeper\'s lit fuse is its ignited flag', () => {
     assert.equal(bedrockEdition.isFusing(null, { name: 'creeper', metadata: { flags: { ignited: true } } }), true);
     assert.equal(bedrockEdition.isFusing(null, { name: 'creeper', metadata: { flags: { ignited: false } } }), false);

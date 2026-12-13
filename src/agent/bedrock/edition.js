@@ -21,6 +21,7 @@
 //   - **A double chest,** whose two halves name each other in their block entities, not their states.
 //   - **What a sign says,** which a Bedrock sign keeps per side in its block entity, in fields of its own.
 //   - **Whether a mob is a baby,** one of the entity's named flags on Bedrock, not a numbered entry.
+//   - **Whether a mob is tamed or on a lead,** two more of those named flags.
 //   - **Moving a stack in an open chest,** which Bedrock does with one item stack request, not clicks
 //     on a cursor (window_moves.js).
 //
@@ -697,6 +698,22 @@ export const bedrockEdition = Object.freeze({
      */
     isBaby(entity) {
         return Boolean(entity?.metadata?.flags?.baby);
+    },
+
+    /**
+     * Has a player tamed this animal? One of the mob's named flags on Bedrock (`flags.tamed`), for every
+     * animal that can be tamed, a horse included.
+     */
+    isTamed(registry, entity) {
+        return Boolean(entity?.metadata?.flags?.tamed);
+    },
+
+    /**
+     * Which mobs are on a lead? Another of the mob's named flags on Bedrock (`flags.leashed`), which the server
+     * sets and clears with the lead, so there is nothing to listen for or to keep.
+     */
+    leadWatch() {
+        return { held: entity => Boolean(entity?.metadata?.flags?.leashed), stop() {} };
     },
 
     /**
