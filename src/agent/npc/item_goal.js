@@ -2,7 +2,8 @@ import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import * as mc from '../../utils/mcdata.js';
 import { itemSatisfied, ownedCounts } from './utils.js';
-import { exploreWayOf } from '../library/explore_way.js';
+import { ask } from '../framework/index.js';
+import { EXPLORE_WAY } from '../library/points.js';
 
 
 const blacklist = [
@@ -325,7 +326,7 @@ export class ItemGoal {
             if (this.failed.includes(next.name)) {
                 this.failed = this.failed.filter((item) => item !== next.name);
                 await this.agent.actions.runAction('itemGoal:explore', async () => {
-                    const explore = exploreWayOf(this.agent.bot);
+                    const explore = ask(this.agent.bot, EXPLORE_WAY);
                     if (explore) await explore(next.source);
                     else await skills.moveAway(this.agent.bot, 8);
                 });

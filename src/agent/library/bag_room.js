@@ -6,19 +6,13 @@
 // it a success. A player whose bag is full stops, and empties it into their chests if those are near.
 //
 // So before each break the job asks `makeRoomFor`: is there an empty slot, or a stack of what the block
-// drops with room on it? If not, and a way of making room is installed for the bot (chest storage puts
-// things away when its chests are near: src/agent/storage/install.js), it is tried once; otherwise, or if
-// that freed nothing, the job stops and says the bag is full. The setter lives here, not in skills.js,
-// because that file is handed to generated code.
+// drops with room on it? If not, and a module has a way of making room (the ROOM_MAKER slot, points.js: chest
+// storage puts things away when its chests are near), it is tried once; otherwise, or if that freed nothing,
+// the job stops and says the bag is full.
+import { ask } from '../framework/index.js';
+import { ROOM_MAKER } from './points.js';
 
-const makers = new WeakMap(); // bot -> async () => string|null
 const notes = new WeakMap();  // bot -> what making room did, for the job's result
-
-/** Installs how a bot makes room in its bag (null removes it). It returns what it did, for the bot's log. */
-export function setRoomMaker(bot, maker) {
-    if (maker) makers.set(bot, maker);
-    else makers.delete(bot);
-}
 
 /** The items a block drops, by name, as the game data lists them. Empty when it doesn't say. */
 function dropsOf(bot, block) {
@@ -51,7 +45,7 @@ export const FULL_TEXT = 'Inventory full: nothing more fits in your bag. Put thi
  */
 export async function makeRoomFor(bot, block) {
     if (hasRoomFor(bot, block)) return { stop: null, moved: false };
-    const maker = makers.get(bot);
+    const maker = ask(bot, ROOM_MAKER);
     if (!maker) return { stop: FULL_TEXT, moved: false };
     const said = await maker();
     if (said) notes.set(bot, [...(notes.get(bot) ?? []), said]);

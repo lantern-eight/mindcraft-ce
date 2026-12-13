@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Putting things away for another module (library/store_way.js): only into the chests near that are for
+// Putting things away for another module (the STORER slot): only into the chests near that are for
 // them, by the same rules of whose as !putAway. Farming stores a round's harvest this way.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,8 +9,9 @@ import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
-import { storerOf } from '../../src/agent/library/store_way.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { STORER } from '../../src/agent/storage/points.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -40,7 +41,7 @@ installStorage(agent, {
     },
 });
 const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
-const store = (...args) => storerOf(bot)(...args);
+const store = (...args) => ask(bot, STORER)(...args);
 
 test('with no chest near that is for it, nothing is opened and nothing is said', async () => {
     await during('Alice', '!markChest', 0, 64, 0, 'Keeper', 'same');

@@ -10,9 +10,11 @@ import { parseCommandMessage, registerCommand } from '../../src/agent/commands/i
 import { farmingCommands } from '../../src/agent/farming/commands.js';
 import { ME, SHARED, createFieldBook, fieldOwnerWords } from '../../src/agent/farming/field_book.js';
 import { sowField } from '../../src/agent/farming/sow.js';
-import { fieldOwnersOf, setFieldOwners } from '../../src/agent/library/field_owners.js';
 import { recallText } from '../../src/agent/memory/commands.js';
 import { openMemory } from '../../src/agent/memory/store.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { FIELD_OWNERS } from '../../src/agent/farming/points.js';
+import { answer } from '../helpers/slots.js';
 
 // A bot holding these, in slots after the armor (where world.getInventoryCounts looks).
 const holding = (...items) => {
@@ -69,11 +71,11 @@ test('!recall names whose a field is when something knows, and nothing otherwise
     assert.match(broken, /\(5 ripe when last seen\) near/, 'a failing owner lookup says nothing');
 
     const bot = {};
-    assert.equal(fieldOwnersOf(bot)({}), null, 'nothing installed');
-    setFieldOwners(bot, () => 'your field');
-    assert.equal(fieldOwnersOf(bot)({}), 'your field');
-    setFieldOwners(bot, null);
-    assert.equal(fieldOwnersOf(bot)({}), null);
+    assert.equal(ask(bot, FIELD_OWNERS)({}), null, 'nothing installed');
+    answer(bot, FIELD_OWNERS, () => 'your field');
+    assert.equal(ask(bot, FIELD_OWNERS)({}), 'your field');
+    answer(bot, FIELD_OWNERS, null);
+    assert.equal(ask(bot, FIELD_OWNERS)({}), null);
 });
 
 test('a field command\'s answer reaches the model through the action runner, not only the log', async () => {

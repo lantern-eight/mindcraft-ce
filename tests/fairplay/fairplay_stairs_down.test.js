@@ -7,9 +7,10 @@ import Vec3 from 'vec3';
 import { setWorldQueries } from '../../src/agent/library/world_queries.js';
 import { knownBlockAt } from '../../src/agent/library/look_first.js';
 import { digStairsDown, headingOf } from '../../src/agent/library/stairs_down.js';
-import { setDigDownWay } from '../../src/agent/library/dig_down_way.js';
 import { digDown, log } from '../../src/agent/library/skills.js';
 import { namedCells, key, EMPTY, plainMovements } from '../helpers/named_cells.js';
+import { DIG_DOWN_WAY } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 let restoreMovements;
 test.beforeEach(() => { restoreMovements = plainMovements(); });
@@ -122,9 +123,9 @@ test('a block it fails to dig stops it, and it says which', async () => {
 test('digDown uses the installed way, and the stock one without', async () => {
     const { bot } = namedCells();
     const calls = [];
-    setDigDownWay(bot, async (_bot, distance) => { calls.push(distance); return true; });
+    answer(bot, DIG_DOWN_WAY, async (_bot, distance) => { calls.push(distance); return true; });
     assert.equal(await digDown(bot, 5), true);
     assert.deepEqual(calls, [5]);
-    setDigDownWay(bot, null);
+    answer(bot, DIG_DOWN_WAY, null);
     assert.equal(knownBlockAt(bot, new Vec3(0, 63, 0)).name, 'air'); // the stock one would read this raw
 });

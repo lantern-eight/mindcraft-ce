@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns the threat reflexes on for an agent. Called once from agent.js, after fair play and chest sorting.
+// The threat reflexes as a module of the agent: when they are on, and what they set up.
 //
 // The threat reflexes are their own feature behind their own setting (`threat_reflexes`). They need
 // nothing else from this fork: with fair play off they see the way every stock reflex does, and with it on
@@ -31,12 +31,13 @@
 // And standing orders (orders.js): what a player told the bot to do about a kind of mob, fight, flee or
 // ignore, which all three reflexes apply. They start from the profile's `threat_rules`, and the model adds
 // to them by command (order_commands.js), kept in the bot's own folder.
-import settings from '../settings.js';
+import { defineModule, runAlone } from '../framework/index.js';
 import { registerMode } from '../modes.js';
 import { registerCommand } from '../commands/index.js';
 import { createStandingOrders } from './orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js';
-import { keepPathVerdicts } from '../library/path_verdicts.js';
+import { createPathVerdicts } from '../library/path_verdicts.js';
+import { PATH_VERDICTS } from '../library/points.js';
 import { createCreeperReflex } from './creeper_reflex.js';
 import { createMobReflex } from './mob_reflex.js';
 import { createFightReflex } from './fight_reflex.js';
@@ -53,19 +54,33 @@ import { createDangerZones } from './danger_zones.js';
 import { createDangerWatch } from './danger_watch.js';
 import { addPlaceCosts } from '../library/place_costs.js';
 
+/** Threat reflexes, as a module of the agent (docs/framework.md). */
+export const threatReflexes = defineModule({
+    name: 'threat_reflexes',
+    about: 'Reflexes for what kills fast: creepers, lava, drowning, and the shield',
+    enabled: config => config.threat_reflexes === true,
+    setup,
+});
+
 /**
- * @param {object} agent - the agent, once its modes are set up
- * @param {object} [options]
- * @param {object} [options.config] - the settings to go by
- * @param {string} [options.ordersDir] - the folder the standing orders set by command are kept in
- * @returns {{lava: object, breath: object, creeper: object, mob: object, fight: object, zones: object, orders: object}|null} what was
- *     installed, or null when the setting is off
+ * Sets threat reflexes up on an agent by hand: a test, a live scene, a host of its own.
+ * @param {object} agent
+ * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
+ * @returns {object|null} what `setup` returns, or null when the settings leave it off
  */
-export function installThreatReflexes(agent, { config = settings, ordersDir = null } = {}) {
-    // Only an outright `true` turns it on, so a config that leaves the key out gets stock behavior.
-    if (config.threat_reflexes !== true) return null;
+export const installThreatReflexes = (agent, options) => runAlone(threatReflexes, agent, options);
+
+/**
+ * @param {object} ctx - the module's context, once the agent's modes are set up. Its options: `ordersDir`, the
+ *   folder the standing orders set by command are kept in
+ * @returns {{lava: object, breath: object, creeper: object, mob: object, fight: object, zones: object, orders: object}} what was
+ *     set up
+ */
+function setup(ctx) {
+    const { agent } = ctx;
+    const { ordersDir = null } = ctx.options;
     // The reflexes ask whether they can walk to a mob every round; an answer found a moment ago is kept.
-    keepPathVerdicts(agent.bot);
+    ctx.provide(PATH_VERDICTS, createPathVerdicts());
     const orders = installOrders(agent, ordersDir ?? `./bots/${agent.name}`);
     // The use-item channel, shared with the eating plugin, which may come only as the bot joins.
     const use = createItemUse();

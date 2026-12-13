@@ -13,8 +13,8 @@
 // and says why. Every block it reads comes through world.js's provider (look_first.js), so it decides from
 // what the bot sees, never from the raw world.
 //
-// Fair play installs it as digDown's way of digging down (dig_down_way.js). It takes the stock skills it
-// uses as arguments, so this module and skills.js don't import each other.
+// Fair play answers with it as digDown's way of digging down (the DIG_DOWN_WAY slot, points.js). It takes the
+// stock skills it uses as arguments, so this module and skills.js don't import each other.
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as mc from '../../utils/mcdata.js';

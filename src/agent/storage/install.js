@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns chest sorting on for an agent. Called once from agent.js.
+// Chest sorting as a module of the agent: when it is on, and what it sets up.
 //
 // Chest sorting is its own feature behind its own setting (`chest_sorting`). It needs nothing else from
 // this fork to be on: with fair play off it finds and opens chests the way stock Mindcraft does, and
@@ -8,7 +8,7 @@
 //
 // What the bot was told about chests (whose each is, and whether it may be sorted unasked) is kept in
 // the chest book, one file per server, world and dimension, under the bot's own folder.
-import settings from '../settings.js';
+import { defineModule, runAlone } from '../framework/index.js';
 import { registerCommand } from '../commands/index.js';
 import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { log } from '../library/skills.js';
@@ -16,24 +16,35 @@ import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { requestWatcher } from './asker.js';
 import { loadChestBook } from './chest_book.js';
 import { storageCommands } from './commands.js';
-import { setRoomMaker } from '../library/bag_room.js';
-import { setFetcher } from '../library/fetch_way.js';
-import { setStorer } from '../library/store_way.js';
+import { ROOM_MAKER } from '../library/points.js';
+import { FETCHER, STORER } from './points.js';
 import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
 
+/** Chest sorting, as a module of the agent (docs/framework.md). */
+export const chestSorting = defineModule({
+    name: 'chest_sorting',
+    about: 'Puts things away in chests by kind, and remembers whose each chest is',
+    enabled: config => config.chest_sorting === true,
+    setup,
+});
+
 /**
- * @param {object} agent - the agent, once it has a bot
- * @param {object} [options]
- * @param {object} [options.config] - the settings to go by
- * @param {object} [options.deps] - stand-ins for finding and reaching chests, for tests
- * @param {string} [options.bookDir] - the folder the chest books are kept in
- * @returns {{commands: string[], book: () => object, save: () => void, behind: () => object}|null} what
- *   was added, or null when the setting is off
+ * Sets chest sorting up on an agent by hand: a test, a live scene, a host of its own.
+ * @param {object} agent
+ * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
+ * @returns {object|null} what `setup` returns, or null when the settings leave it off
  */
-export function installStorage(agent, { config = settings, deps = {}, bookDir = null } = {}) {
-    // Only an outright `true` turns it on, so a config that leaves the key out gets stock behavior.
-    if (config.chest_sorting !== true) return null;
+export const installStorage = (agent, options) => runAlone(chestSorting, agent, options);
+
+/**
+ * @param {object} ctx - the module's context. Its options: `deps`, stand-ins for finding and reaching chests, for
+ *   tests; `bookDir`, the folder the chest books are kept in
+ * @returns {{commands: string[], book: () => object, save: () => void, behind: () => object}} what was added
+ */
+function setup(ctx) {
+    const { agent, config } = ctx;
+    const { deps = {}, bookDir = null } = ctx.options;
     const baseDir = bookDir ?? `./bots/${agent.name}/storage`;
 
     // The book for the world the bot is in now. It is opened when first asked for, and again when the
@@ -95,26 +106,26 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
     // Putting away and fetching have their own setting, and use the same chest book.
     if (config.store_and_fetch === true) {
         commands.push(...stowCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, similar, signNear, ...deps } }));
-        // A gathering job that fills the bag (library/bag_room.js): with the bot's own or shared chests within
+        // A gathering job that fills the bag (library/bag_room.js, the ROOM_MAKER slot): with the bot's own or shared chests within
         // reach of a walk, it empties its bag into them the way !putAway does, keeping what it needs, and goes
         // on. With none near, the job stops and says the bag is full: a long trip home is the model's call.
-        setRoomMaker(agent.bot, async () => {
+        ctx.provide(ROOM_MAKER, async () => {
             const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
             try {
                 const result = await putAwayHere(agent.bot, 'all', 'any', PUT_RANGE, env);
                 return `Your bag was full. ${result.text}`;
             } finally { save(agent); }
         });
-        // Another module short of something (smelting, an empty bucket for a lava farm: library/fetch_way.js)
+        // Another module short of something (smelting, an empty bucket for a lava farm: the FETCHER slot)
         // fetches it the way !fetchItem does: the same chests and shelves, by the same rules of whose.
-        setFetcher(agent.bot, async (name, count) => {
+        ctx.provide(FETCHER, async (name, count) => {
             const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
             try { return await fetchHere(agent.bot, name, count, env); }
             finally { save(agent); }
         });
-        // And puts things away in the chests meant for them (farming, a round's harvest: library/store_way.js),
+        // And puts things away in the chests meant for them (farming, a round's harvest: the STORER slot),
         // by the same rules of whose. Who is behind it comes from the asking module, which knows its request.
-        setStorer(agent.bot, async (items, { whose = 'any', distance = 16, asked = null } = {}) => {
+        ctx.provide(STORER, async (items, { whose = 'any', distance = 16, asked = null } = {}) => {
             const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
             if (asked !== null) env.asked = asked;
             try { return await storeHere(agent.bot, items, { whose, distance }, env); }

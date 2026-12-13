@@ -678,11 +678,12 @@ try {
         // The test's own way to open a chest, as it was before chest storage took the bot's over.
         const rawOpen = bot.openContainer;
         const { installStorage } = await import('../../src/agent/storage/install.js');
-        const { storerOf } = await import('../../src/agent/library/store_way.js');
+        const { ask } = await import('../../src/agent/framework/index.js');
+        const { STORER } = await import('../../src/agent/storage/points.js');
         const { getCommand } = await import('../../src/agent/commands/index.js');
         const storage = installStorage(agent, { config: { ...rootSettings, ...stage.settings, chest_sorting: true, store_and_fetch: true },
             bookDir: mkdtempSync(path.join(tmpdir(), 'farming-chests-')) });
-        assert.ok(storage && storerOf(bot), 'chest storage is on, with putting away');
+        assert.ok(storage && ask(bot, STORER), 'chest storage is on, with putting away');
         // A player puts the chests by the field and says what they are for. The bot has looked at them.
         await bot.lookAt(new Vec3(6.5, Y + 1.5, 4.5), true);
         await delay(1500);
@@ -701,7 +702,7 @@ try {
         const consume = bot.consume.bind(bot);
         bot.consume = (...args) => { meals.push(`${bot.heldItem?.name} at food ${bot.food}`); return consume(...args); };
         bot.output = '';
-        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: agent.worldMemory, store: storerOf(bot) }));
+        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: agent.worldMemory, store: ask(bot, STORER) }));
         bot.consume = consume;
         // The report on one line: a failure message keeps only its first. A failure also says what the bag held
         // at the start, what dropped and what still lies about, and the bot's own log of the round.

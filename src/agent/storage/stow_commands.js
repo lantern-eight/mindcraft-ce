@@ -179,7 +179,7 @@ export async function putAwayHere(bot, whatText, whoseText, distance, deps = {})
 
 /**
  * Puts the given items into the chests within `distance` that are for them: another module's question
- * (farming stores a round's harvest in the field's chest: library/store_way.js). Only a chest a player has
+ * (farming stores a round's harvest in the field's chest: the STORER slot). Only a chest a player has
  * said is for one of them, by its name or its group (a player's word or a sign), is used; one for anything
  * is not, since nobody said the harvest goes there.
  * @param {object} bot

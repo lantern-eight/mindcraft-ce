@@ -115,7 +115,7 @@ function asAction(label, fn) {
  * @param {(agent: object, behind: object) => (x: number, y: number, z: number, name: string) => boolean} [context.mayTill] -
  *   whether soil is free to till (not someone's), for a bot
  * @param {(agent: object) => Function|null} [context.store] - puts things away in the chests meant for them
- *   (library/store_way.js), when chest storage installed that for the bot
+ *   (chest storage's STORER slot), when chest storage answers it for the bot
  * @returns {{command: object, action: boolean}[]}
  */
 export function farmingCommands({ book, save = () => {}, asker = () => ({}), memory = () => null, tending = () => () => {},

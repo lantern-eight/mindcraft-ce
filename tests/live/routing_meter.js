@@ -202,8 +202,6 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     // This fork's bot walks with stuck recovery, as its settings have it, and with fair play off on this fork's
     // routing (corridor/install.js), as the agent installs it. A Mindcraft-CE checkout has neither.
     const recovery = await forkModule('../../src/agent/recovery/install.js');
-    const lastResort = await forkModule('../../src/agent/library/last_resort.js');
-    lastResort?.setLastResorts(null);
     recovery?.installStuckRecovery(agent, { config: { stuck_recovery: true } });
     if (!fair) (await forkModule('../../src/agent/corridor/install.js'))?.installRouting?.(agent);
     const routing = client ? await import(client.routeTravel) : null;

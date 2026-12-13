@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import { exploreCommands } from '../../src/agent/explore/commands.js';
 import { installExplore } from '../../src/agent/explore/install.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { exploreWayOf } from '../../src/agent/library/explore_way.js';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { ask } from '../../src/agent/framework/index.js';
+import { EXPLORE_WAY } from '../../src/agent/library/points.js';
 
 /** An agent whose actions run at once, and legs that walk straight and see nothing unless told. */
 function setup({ sees = null, memory = null, onWalk = () => {} } = {}) {
@@ -168,7 +169,7 @@ test('installed, it gives the NPC\'s item goals a way of exploring for what they
         recall: () => null,
     });
     installExplore(agent, { config: { explore: true }, deps: { legsFor } });
-    const way = exploreWayOf(agent.bot);
+    const way = ask(agent.bot, EXPLORE_WAY);
     assert.ok(way, 'installed for the bot');
     const result = await way('sand');
     assert.equal(result.status, 'ok');

@@ -9,8 +9,9 @@ import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
-import { fetcherOf } from '../../src/agent/library/fetch_way.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { FETCHER } from '../../src/agent/storage/points.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -114,7 +115,7 @@ test('the setting is on by default, listed for MindServer, and off leaves the co
     const off = installStorage(other, { config: { chest_sorting: true, store_and_fetch: false, host: 'h', port: 1, world_id: 'w2' },
         bookDir: mkdtempSync(path.join(tmpdir(), 'stow-off-')) });
     assert.ok(!off.commands.includes('!putAway'));
-    assert.equal(fetcherOf(other.bot), null, 'and no fetcher for other modules');
+    assert.equal(ask(other.bot, FETCHER), null, 'and no fetcher for other modules');
 });
 
 test('putting away keeps out of a chest that is for something else, and out of the inbox', async () => {
@@ -172,7 +173,7 @@ test('bringing: to itself is refused, and a hand-over nobody takes says what the
 });
 
 test('another module fetches through the fetcher storage installs: the same rules, and where it took from', async () => {
-    const fetch = fetcherOf(bot);
+    const fetch = ask(bot, FETCHER);
     assert.ok(fetch, 'installed with putting away and fetching');
     // On the bot's own errand: a player's chest is left, as for !fetchItem.
     const own = await agent.handleMessage('system', () => fetch('iron_ingot', 2));

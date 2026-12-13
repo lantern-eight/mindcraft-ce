@@ -748,8 +748,8 @@ try {
         // build with, and a walk digs no stone without a pickaxe. With stuck recovery on, a walk that finds no
         // route at all digs plain rock by hand: two blocks of wall, twice over, and it is out.
         const Z = 1000;
-        const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
         const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+        const { kernelOf } = await import('../../src/agent/framework/index.js');
         const inBlock = (x, y, z) => x >= 12 && x <= 16 && z >= Z - 2 && z <= Z + 2 && y >= G && y <= G + 4;
         const inShaft = (x, y, z) => x === 14 && z === Z && y >= G + 1 && y <= G + 4;
         await build(4, Z - 10, 30, Z + 10, [
@@ -782,7 +782,7 @@ try {
                 const { story: last, ...rest } = trip;
                 return { ...rest, trips, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), dug };
             } finally {
-                setLastResorts(null);
+                kernelOf(agent)?.remove('stuck_recovery');
             }
         });
     }

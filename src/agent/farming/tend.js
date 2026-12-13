@@ -295,7 +295,7 @@ export function ownerText(owner, botName) {
  * @param {object|null} [options.memory] - world memory, to find a remembered field
  * @param {(cells: object[]) => () => void} [options.tending] - opens the field to good-neighbor rules for the
  *   round (neighborly.js), and returns its close
- * @param {Function|null} [options.store] - puts things away in the chests meant for them (library/store_way.js):
+ * @param {Function|null} [options.store] - puts things away in the chests meant for them (chest storage's STORER slot):
  *   with it, the round ends by taking the harvest to the field's chest
  * @returns {Promise<{status: string, text: string}>}
  */

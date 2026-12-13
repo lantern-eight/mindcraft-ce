@@ -7,7 +7,7 @@
 // on the cauldron. For the bucket: one it carries, else an empty bucket it knows is lying in a furnace's
 // fuel slot (lava leaves its bucket there when it catches), which it takes out, else one fetched from the
 // chests and shelves it remembers holding one. Which of those it may take from is for the chest rules to
-// say, so that last step is chest storage's fetch (library/fetch_way.js), the same as `!fetchItem`.
+// say, so that last step is chest storage's fetch (its FETCHER slot), the same as `!fetchItem`.
 //
 // The cauldron is found through world.js like any block (under fair play: one the bot has seen or
 // remembers), and asked of the edition seam (`cauldronOf`), since Bedrock's cauldron is one block with the
@@ -33,7 +33,7 @@ const where = pos => `${pos.x}, ${pos.y}, ${pos.z}`;
  * @param {(bot: object) => {x: number, y: number, z: number}[]} [deps.knownBuckets] - furnaces the bot
  *   remembers holding an empty bucket, nearest first (world memory)
  * @param {(bot: object, name: string, count: number) => Promise<{text: string, taken?: object[]}|null>} [deps.fetchItem] -
- *   fetches an item from the chests and shelves the bot may take from (library/fetch_way.js), or gives null
+ *   fetches an item from the chests and shelves the bot may take from (chest storage's FETCHER slot), or gives null
  *   when chest storage isn't there to ask
  * @param {(ms: number) => Promise<void>} [deps.sleep]
  */

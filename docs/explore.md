@@ -124,7 +124,7 @@ All of it lives in `src/agent/explore/`:
 | `legs.js` | The real legs: the pathfinder with exploring's own movements, a watch for a stretch that is stuck, swimming or going the long way round, `world.js` for finding and for what it came across, world memory for new ground, for what lies at a stretch's end, and for where there is room underground |
 | `commands.js` | `!explore` and `!exploreFor`, and each bot's last walk |
 | `saved.js` | The last walk, saved with world memory (`explore.json` in the memory folder of the world and dimension) |
-| `install.js` | Adds the commands when `explore` is on, and gives the NPC's item goals their way of exploring (`library/explore_way.js`, core hook 36) |
+| `install.js` | Adds the commands when `explore` is on, and gives the NPC's item goals their way of exploring (the `EXPLORE_WAY` slot, core hook 36) |
 
 `agent.js` calls `installExplore(this)` once (core hook 35 in [`core-hooks.md`](core-hooks.md)).
 

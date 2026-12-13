@@ -9,8 +9,8 @@ import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 import { lookBeforeSearch } from './search_look.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, climbToSurface } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
-import { digDownWayOf } from './dig_down_way.js';
-import { smeltWayOf } from './smelt_way.js';
+import { ask } from '../framework/index.js';
+import { DIG_DOWN_WAY, SMELT_WAY } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { assertActionOwner, actionContext, onActionCleanup, cancellable } from '../action_context.js';
 import pf from 'mineflayer-pathfinder';
@@ -199,8 +199,8 @@ export async function smeltItem(bot, itemName, num=1) {
      * await skills.smeltItem(bot, "raw_iron");
      * await skills.smeltItem(bot, "beef");
      **/
-    // An installed way of smelting takes over: the smelting module's (smelt_way.js).
-    const smeltWay = smeltWayOf(bot);
+    // A module's way of smelting takes over: the smelting module's (the SMELT_WAY slot).
+    const smeltWay = ask(bot, SMELT_WAY);
     if (smeltWay) return await smeltWay.smeltItem(bot, itemName, num);
 
     if (!mc.isSmeltable(itemName)) {
@@ -348,8 +348,8 @@ export async function clearNearestFurnace(bot) {
      * @example
      * await skills.clearNearestFurnace(bot);
      **/
-    // An installed way of smelting takes over: the smelting module's (smelt_way.js).
-    const smeltWay = smeltWayOf(bot);
+    // A module's way of smelting takes over: the smelting module's (the SMELT_WAY slot).
+    const smeltWay = ask(bot, SMELT_WAY);
     if (smeltWay) return await smeltWay.clearFurnace(bot);
     let furnaceBlock = world.getNearestBlock(bot, 'furnace', 32);
     if (!furnaceBlock) {
@@ -2476,8 +2476,8 @@ export async function digDown(bot, distance = 10) {
      * @example
      * await skills.digDown(bot, 10);
      **/
-    // An installed way of digging down takes over: under fair play, a staircase (dig_down_way.js).
-    const way = digDownWayOf(bot);
+    // A module's way of digging down takes over: under fair play, a staircase (the DIG_DOWN_WAY slot).
+    const way = ask(bot, DIG_DOWN_WAY);
     if (way) return await way(bot, distance);
 
     let start_block_pos = bot.blockAt(bot.entity.position).position;

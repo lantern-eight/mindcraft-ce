@@ -3,9 +3,10 @@
 // and asking what is smelting where. `!smeltItem` and `!clearFurnace` are Mindcraft's own, and go through
 // the same module by its hook in skills.js.
 //
-// Each command finds the bot's smelting through library/smelt_way.js, so it always uses the way installed
-// for the bot it is run for.
-import { smeltWayOf } from '../library/smelt_way.js';
+// Each command finds the bot's smelting through the SMELT_WAY slot (library/points.js), so it always uses the
+// way set up for the bot it is run for.
+import { ask } from '../framework/index.js';
+import { SMELT_WAY } from '../library/points.js';
 
 const OFF = 'Smelting is off (set smelting to true in settings.js).';
 
@@ -28,7 +29,7 @@ function asAction(label, fn) {
 
 /** The commands, as `{action, command}` for registerCommand. */
 export function smeltingCommands() {
-    const way = agent => smeltWayOf(agent.bot);
+    const way = agent => ask(agent.bot, SMELT_WAY);
     return [
         { action: true, command: {
             name: '!loadFurnace',

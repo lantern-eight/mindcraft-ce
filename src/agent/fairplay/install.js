@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns fair play on for one agent. Called once from agent.js, right after the modes are set up.
+// Fair play as a module of the agent: when it is on, and what it sets up, right after the modes are.
 //
 // What it installs, in order:
 //   1. Mode lock: cheat mode can't be switched on by the model (!setMode), a player in chat, a profile,
@@ -26,7 +26,7 @@
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import settings from '../settings.js';
+import { defineModule, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
@@ -40,13 +40,10 @@ import { installWalkingGaze } from './walking_gaze.js';
 import { installTurnSpeed } from './turn_speed.js';
 import { installDigAim } from './dig_aim.js';
 import { lookAround, lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
-import { setSearchLook } from '../library/search_look.js';
-import { setDropLook } from '../library/drop_look.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
 import { registerMode } from '../modes.js';
-import { setAttackReach, setFaceBeforeHit } from '../library/attack_reach.js';
-import { setDigDownWay } from '../library/dig_down_way.js';
+import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { digStairsDown } from '../library/stairs_down.js';
 import { installFairLegs } from '../legs/fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
@@ -109,16 +106,33 @@ export function watchPermissions(bot, { onViolation, onClear }) {
     return { check, get violation() { return current; } };
 }
 
+/** Fair play, as a module of the agent (docs/framework.md). */
+export const fairPlay = defineModule({
+    name: 'fair_play',
+    about: 'The bot plays by the rules a player has: it knows only what it has seen, and reaches, turns and digs as a player can',
+    enabled: (config, profile) => resolvePolicy({ ...config, ...profile }).mode !== 'off',
+    setup,
+});
+
 /**
+ * Sets fair play up on an agent by hand: a test, a live scene, a host of its own.
  * @param {object} agent - the CE Agent, after initModes
- * @param {object} [options.wiringWorld] - what the wiring check asks; world.js, or a stand-in in tests
+ * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000, memoryDir = null, perceptionOptions = {},
-    wiringWorld = worldModule } = {}) {
-    const policy = resolvePolicy({ ...config, ...(agent.prompter?.profile ?? {}) });
+export const installFairPlay = (agent, options) => runAlone(fairPlay, agent, options);
+
+/**
+ * @param {object} ctx - the module's context, after initModes. Its options: `saveEveryMs` and `memoryDir`, for
+ *   world memory; `perceptionOptions`; `wiringWorld`, what the wiring check asks (world.js, or a stand-in in
+ *   tests)
+ * @returns {object} the fair-play handle (also stored on agent.fairPlay)
+ */
+function setup(ctx) {
+    const { agent, config } = ctx;
+    const { saveEveryMs = 60_000, memoryDir = null, perceptionOptions = {}, wiringWorld = worldModule } = ctx.options;
+    const policy = resolvePolicy({ ...config, ...ctx.profile });
     const narrowView = (policy.fov_degrees ?? 360) < 360 && policy.sight !== 'all';
-    if (policy.mode === 'off') return null;
     const bot = agent.bot;
     const chatGuard = makeChatGuard(policy);
     const say = message => { try { agent.openChat?.(message); } catch { /* chat may not be ready yet */ } };
@@ -227,6 +241,26 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
     const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs, links: memoryLinks });
 
+    // What the stock skills ask of fair play (library/points.js), answered once, at the first spawn.
+    let answered = false;
+    const answerSkills = () => {
+        if (answered) return;
+        answered = true;
+        // A skill that searches looks round before it gives up, or walks off to a far find.
+        ctx.provide(SEARCH_LOOK, lookBeforeSearching);
+        // And gathering looks where a block was when its drop didn't come, stepping over to the hole if need be:
+        // a drop out of view is never picked up.
+        ctx.provide(DROP_LOOK, lookForMissingDrop);
+        // A single hit walks within the reach the guard allows first, instead of swinging from where the
+        // stock skill would and being refused.
+        ctx.provide(ATTACK_REACH, entity => handle.reach.withinReach(entity));
+        // And faces the mob before it swings, as a player does: the hit needs it in view.
+        ctx.provide(FACE_BEFORE_HIT, entity => bot.lookAt(entity.position.offset(0, (entity.height ?? 1) * 0.6, 0), true));
+        // Digging down goes as a staircase, so each block the bot stands on next is in view first. The
+        // stock way reads the blocks under the floor, which only a bot that sees everything could.
+        if (policy.sight !== 'all') ctx.provide(DIG_DOWN_WAY, (b, distance) => digStairsDown(b, distance, { breakBlockAt: skills.breakBlockAt, log: skills.log }));
+    };
+
     // Each spawn may be a new dimension (or a new world identity). With world memory on, memory has opened this
     // one's perception; without it, fair play makes its own.
     const onSpawn = () => {
@@ -259,19 +293,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
         installTurnSpeed(bot, { getSpeed: () => policy.turn_speed });
         // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
         handle.looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
-        // And a skill that searches looks round before it gives up, or walks off to a far find.
-        setSearchLook(bot, lookBeforeSearching);
-        // And gathering looks where a block was when its drop didn't come, stepping over to the hole if need be:
-        // a drop out of view is never picked up.
-        setDropLook(bot, lookForMissingDrop);
-        // A single hit walks within the reach the guard allows first, instead of swinging from where the
-        // stock skill would and being refused.
-        setAttackReach(bot, entity => handle.reach.withinReach(entity));
-        // And faces the mob before it swings, as a player does: the hit needs it in view.
-        setFaceBeforeHit(bot, entity => bot.lookAt(entity.position.offset(0, (entity.height ?? 1) * 0.6, 0), true));
-        // Digging down goes as a staircase, so each block the bot stands on next is in view first. The
-        // stock way reads the blocks under the floor, which only a bot that sees everything could.
-        if (policy.sight !== 'all') setDigDownWay(bot, (b, distance) => digStairsDown(b, distance, { breakBlockAt: skills.breakBlockAt, log: skills.log }));
+        answerSkills();
         // And the pathfinder is there to be told what the bot has seen. The legs ask for perception each
         // time they need it, so they keep working when a new dimension brings a new one.
         if (policy.route_planning === 'seen' && bot.pathfinder) {
