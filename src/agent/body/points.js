@@ -65,10 +65,23 @@ export const OPEN_BLOCK = ofBot('open_block', 'openBlock', 'Opens a block that h
 
 /**
  * `bot.attack(entity)`. Not async in mineflayer, and the combat plugin calls it on its own timer.
+ * - `protect`: whether the bot may hit this player or mob at all (good-neighbor rules). It is the outermost
+ *   band: a hit that is refused is not weighed for reach.
  * - `reach`: whether a player could land the hit. A swing that may not be made is refused to an action, and
  *   just not made for the plugin.
  */
-export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['reach'], { sync: true });
+export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['protect', 'reach'], { sync: true });
+/**
+ * `bot.pvp.attack(entity)`: the combat plugin (mineflayer-pvp) set on a mob, which it then chases and hits on
+ * its own timer, each hit through `ATTACK`.
+ * - `protect`: whether the bot may go after this player or mob at all, refused before the chase starts.
+ * It answers at once, as the plugin's own method is called: a refusal is thrown at the call, never left as a
+ * promise that nobody awaits.
+ */
+export const CHASE = definePipeline({
+    name: 'chase', about: 'Sets the combat plugin on a mob', bands: ['protect'], sync: true,
+    method: { of: agent => agent.bot?.pvp, name: 'attack', at: 'firstSpawn' },
+});
 /** `bot.activateEntity(entity)`. `reach`: as for a hit. */
 export const ACTIVATE_ENTITY = ofBot('activate_entity', 'activateEntity', 'Uses a mob', ['reach']);
 /** `bot.useOn(entity)`. `reach`: as for a hit. */

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where the protection rule is enforced: the pathfinder's "may I break this?" and the bot's own dig.
+// Where the rules are enforced: the pathfinder's "may I break this?", the bot's own dig, and its attacks.
 //
 // Rules in code can't be talked out of in chat, so the rule sits under everything that breaks a block,
 // not in the prompt:
@@ -14,8 +14,11 @@
 //     code, or the pathfinder digging on a plan made before the bot saw what it was digging, is refused with
 //     words the model can act on. It is the outermost band: a dig that is refused turns no head and is not
 //     weighed for reach.
+//   - The bot's attacks are stood in the same way (the `protect` band of `ATTACK`, and of `CHASE` for the combat
+//     plugin), for the rule about players and mobs (mobs.js): every swing by a skill, a reflex or generated code
+//     goes through one of the two.
 import pf from 'mineflayer-pathfinder';
-import { DIG } from '../body/points.js';
+import { ATTACK, CHASE, DIG } from '../body/points.js';
 
 const guarded = new WeakMap(); // bot -> protector
 let patched = false;
@@ -69,3 +72,39 @@ export function guardBot(ctx, protector) {
 
 /** The protector guarding a bot, or null. */
 export const protectorOf = bot => guarded.get(bot) ?? null;
+
+const mobRules = new WeakMap(); // bot -> the rule for players and mobs (mobs.js)
+
+/** The error a refused attack throws, worded for the model. */
+function attackRefusal(reason) {
+    return Object.assign(new Error(`Attacking ${reason.who} refused: ${reason.text}. ${reason.hint}`), { code: 'good_neighbor', reason: reason.why });
+}
+
+/**
+ * Puts a module's bot's attacks under the rule for players and mobs, for as long as the module is on: a hit on
+ * one it must leave alone is refused, and the combat plugin is never set on one. A target the plugin is already
+ * chasing that turns out to be spared (a cow that walked into a pen) is dropped without a word: its swings come
+ * from the game tick, where nothing could read a refusal.
+ * @param {object} ctx - the module's context
+ * @param {{refusal: (entity: object) => object|null, struck: (entity: object) => void}} rule - from mobs.js
+ */
+export function guardAttacks(ctx, rule) {
+    const { bot } = ctx;
+    mobRules.set(bot, rule);
+    ctx.own(() => { if (mobRules.get(bot) === rule) mobRules.delete(bot); });
+    ctx.intercept(ATTACK, 'protect', (next, entity, ...rest) => {
+        const reason = rule.refusal(entity);
+        if (reason && bot.pvp?.target === entity) { bot.pvp.forceStop?.(); return undefined; }
+        if (reason) throw attackRefusal(reason);
+        rule.struck(entity);
+        return next(entity, ...rest);
+    });
+    ctx.intercept(CHASE, 'protect', (next, entity, ...rest) => {
+        const reason = rule.refusal(entity);
+        if (reason) throw attackRefusal(reason);
+        return next(entity, ...rest);
+    });
+}
+
+/** The rule guarding a bot's attacks, or null. */
+export const mobRuleOf = bot => mobRules.get(bot) ?? null;
