@@ -56,7 +56,6 @@ try {
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
-    const { guardBot } = await import('../../src/agent/neighbor/enforce.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
@@ -304,12 +303,14 @@ try {
         return `[trip ${JSON.stringify(trips.at(-1))}; at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}; changed ${JSON.stringify(changedAt(Z0))}; holds ${JSON.stringify(bag)}; digs ${JSON.stringify(digs.slice(-6))}]`;
     };
     /** Turns the bot to face down arm B from its west end, towards x = 20, as a player watching it would. */
+    let neighbor = null;
     const faceEast = async () => { await bot.look(-Math.PI / 2, 0, true); await delay(300); await settled(); };
 
     await step('someone walls up the way back with planks as the bot watches: it digs neither through nor round, and says so', async () => {
         const Z0 = 20, START3 = { x: 0, y: 70, z: Z0 };
         const config = { good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
-        assert.ok(installGoodNeighbor(agent, { config }), 'good-neighbor rules installed');
+        neighbor = installGoodNeighbor(agent, { config });
+        assert.ok(neighbor, 'good-neighbor rules installed');
         await layCorridor(Z0);
         await faceEast();
         await cmd(`fill 20 70 ${Z0 + 2} 20 71 ${Z0 + 2} oak_planks`);
@@ -327,7 +328,7 @@ try {
     });
 
     await step('gravel fallen across the way is named, and the bot gets past it as before', async () => {
-        guardBot(bot, null); // good-neighbor rules off again for the rest
+        neighbor.stop(); // good-neighbor rules off again for the rest
         const Z0 = 40, START4 = { x: 0, y: 70, z: Z0 };
         await layCorridor(Z0);
         await faceEast();

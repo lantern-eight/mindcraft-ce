@@ -17,6 +17,7 @@ import { withAction } from '../../src/agent/action_context.js';
 import { guardBot } from '../../src/agent/neighbor/enforce.js';
 import { createProtector } from '../../src/agent/neighbor/protect.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { attach } from '../helpers/attach.js';
 
 /** An agent on a small stone floor with a chest and a wheat field in view, ready for memory to be installed. */
 function plainAgent({ pathfinder = false } = {}) {
@@ -155,7 +156,7 @@ test('this fork keeps what the bot builds only while good-neighbor rules are on'
     const wall = { name: 'oak_planks', position: { x: 5, y: 1, z: 0 } };
     const action = { id: 1, bot: agent.bot, signal: new AbortController().signal, cleanups: new Set() };
     withAction(action, () => assert.equal(memoryLinks.placementKind(agent.bot, wall), 'temporary', 'rules off: nothing is kept'));
-    const unguard = guardBot(agent.bot, createProtector({ read: () => null }));
+    const unguard = attach(agent.bot, ctx => { guardBot(ctx, createProtector({ read: () => null })); return ctx.stop; });
     try {
         withAction(action, () => assert.equal(memoryLinks.placementKind(agent.bot, wall), 'kept', 'rules on'));
     } finally { unguard(); }

@@ -12,6 +12,7 @@ import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.
 import { CROP_HINT, cropPermits, soilTiller } from '../../src/agent/farming/neighborly.js';
 import { installFarming } from '../../src/agent/farming/install.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
+import { attach } from '../helpers/attach.js';
 
 // Three rows of farmland at y 0, wheat on each: x 0 is the bot's, x 2 is Alice's, x 4 nobody has said.
 const crop = (x, z, name = 'wheat') => ({ name, position: { x, y: 1, z } });
@@ -78,7 +79,7 @@ test('a round of tending frees its own field until it ends, and rounds over the 
 test('a refused crop says how to tend a field instead; other refusals keep their words', async () => {
     const { protector } = setup();
     const bot = { dig: async () => 'dug' };
-    const unguard = guardBot(bot, protector);
+    const unguard = attach(bot, ctx => { guardBot(ctx, protector); return ctx.stop; });
     try {
         await assert.rejects(bot.dig(crop(2, 0)), error => error.code === 'good_neighbor'
             && /Breaking wheat at 2, 1, 0 refused: .*!tendField harvests a field and replants it/.test(error.message));
@@ -91,7 +92,7 @@ test('installed farming answers the good-neighbor protector of its bot, and stop
     const world = fixtureWorld({ min: [-4, -2, -4], max: [8, 4, 4] });
     const bot = stubBot(world);
     const protector = createProtector({ read: () => null });
-    const unguard = guardBot(bot, protector);
+    const unguard = attach(bot, ctx => { guardBot(ctx, protector); return ctx.stop; });
     try {
         const agent = { name: 'Andy', bot, handleMessage: async () => {} };
         const bookDir = mkdtempSync(path.join(tmpdir(), 'farming-neighbor-'));

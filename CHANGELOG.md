@@ -23,6 +23,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **A dig of a protected block is refused, as the good-neighbor rules say.** Routes and block collecting already
+  left other players' builds alone, but the refusal of the dig itself was put on before the bot had its `dig`,
+  and so never was: code the model wrote, or a walk digging on a plan made before the bot saw whose block it was,
+  could break one.
 - **The bot no longer looks an enderman in the eye.** The guard on its looks was put on before the bot had its
   `look`, and so never was.
 

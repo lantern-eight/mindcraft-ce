@@ -10,9 +10,12 @@
 //     guarded gets the library's own answer. (The same arrangement as legs/fair_legs.js; patching
 //     the class rather than one Movements object is nengoxx's, and it reaches the Movements objects that
 //     skills make for themselves.)
-//   - `bot.dig` is wrapped, so a skill, generated code, or the pathfinder digging on a plan made before the
-//     bot saw what it was digging, is refused with words the model can act on.
+//   - The bot's dig is stood in (the `protect` band of the dig, src/agent/body/points.js), so a skill, generated
+//     code, or the pathfinder digging on a plan made before the bot saw what it was digging, is refused with
+//     words the model can act on. It is the outermost band: a dig that is refused turns no head and is not
+//     weighed for reach.
 import pf from 'mineflayer-pathfinder';
+import { DIG } from '../body/points.js';
 
 const guarded = new WeakMap(); // bot -> protector
 let patched = false;
@@ -47,27 +50,21 @@ function adviceFor(reason, where) {
 }
 
 /**
- * Puts one bot under the protection rule: route planning and block collecting leave protected blocks alone,
- * and digging one is refused.
- * @param {object} bot - the mineflayer bot
+ * Puts a module's bot under the protection rule, for as long as the module is on: route planning and block
+ * collecting leave protected blocks alone, and digging one is refused.
+ * @param {object} ctx - the module's context
  * @param {{refusal: (block: object) => object|null}} protector - from protect.js
- * @returns {() => void} undoes it
  */
-export function guardBot(bot, protector) {
+export function guardBot(ctx, protector) {
+    const bot = ctx.bot;
     patchSafeToBreak();
     guarded.set(bot, protector);
-    const dig = bot.dig;
-    if (typeof dig === 'function') {
-        bot.dig = async function (block, ...rest) {
-            const reason = guarded.get(bot)?.refusal(block);
-            if (reason) throw refusalError(block, reason);
-            return dig.call(this, block, ...rest);
-        };
-    }
-    return () => {
-        guarded.delete(bot);
-        if (typeof dig === 'function') bot.dig = dig;
-    };
+    ctx.own(() => { if (guarded.get(bot) === protector) guarded.delete(bot); });
+    ctx.intercept(DIG, 'protect', async (next, block, ...rest) => {
+        const reason = protector.refusal(block);
+        if (reason) throw refusalError(block, reason);
+        return next(block, ...rest);
+    });
 }
 
 /** The protector guarding a bot, or null. */
