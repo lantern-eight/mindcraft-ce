@@ -4,6 +4,6 @@ export { defineModule } from './module.js';
 export { defineSlot, definePipeline, Refusal } from './points.js';
 export { createKernel, kernelOf, ask, run, LIFETIMES } from './kernel.js';
 export { followBot } from './bot_lifetimes.js';
-export { kernelFor, runAlone } from './alone.js';
+export { kernelFor, runAlone, runTogether } from './alone.js';
 export { loadExtraModules, EXTRA_MODULES_DIR } from './extra_modules.js';
 export { createScope } from './scope.js';

@@ -80,6 +80,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     const handlers = Object.fromEntries(Object.keys(LIFETIMES).map(name => [name, []]));
     /** Lifetime name -> what it was last entered with. A handler attached after that is called at once. */
     const entered = new Map();
+    /** While modules are loaded together: the handlers of lifetimes that had come already, to call once all are set up. */
+    let caughtUpLater = null;
     /** Slot -> who provides it, and the answer. */
     const provided = new Map();
     /** Point name -> the point of that name this kernel has met: two points may not share one. */
@@ -232,7 +234,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
                 const handler = { record, sequence: sequence++, fn, owner: scope, life: null };
                 handlers[lifetime].push(handler);
                 scope.own(() => { handlers[lifetime] = handlers[lifetime].filter(held => held !== handler); });
-                if (lifetime !== 'end' && entered.has(lifetime)) call(handler, lifetime, entered.get(lifetime));
+                if (lifetime === 'end' || !entered.has(lifetime)) return;
+                if (caughtUpLater) caughtUpLater.push({ handler, lifetime });
+                else call(handler, lifetime, entered.get(lifetime));
             },
         };
     }
@@ -299,7 +303,18 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
          * @param {Object<string, object>} [options.options] - `ctx.options` for the modules named
          */
         load(manifests, { options = {} } = {}) {
-            for (const manifest of manifests) kernel.add(manifest, options[manifest?.name]);
+            // On a bot whose lifetimes have come already, every module is set up before any is told of them, as
+            // at a real start: the handlers for what has come are called after the last setup, lifetime by
+            // lifetime, in the modules' order.
+            const waiting = caughtUpLater = [];
+            try {
+                for (const manifest of manifests) kernel.add(manifest, options[manifest?.name]);
+            } finally { caughtUpLater = null; }
+            for (const lifetime of Object.keys(LIFETIMES)) {
+                for (const handler of inOrder(waiting.filter(due => due.lifetime === lifetime).map(due => due.handler))) {
+                    if (handlers[lifetime].includes(handler) && entered.has(lifetime)) call(handler, lifetime, entered.get(lifetime));
+                }
+            }
             return kernel;
         },
 

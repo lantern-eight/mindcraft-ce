@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createKernel, kernelOf, defineModule, LIFETIMES } from '../../src/agent/framework/index.js';
+import { createKernel, kernelOf, defineModule, defineSlot, LIFETIMES } from '../../src/agent/framework/index.js';
 
 const quiet = { log() {}, warn() {}, error() {} };
 /** A module that writes what happens to it into `seen`. */
@@ -147,6 +147,36 @@ test('a handler attached after its lifetime came is called at once, with what th
     assert.deepEqual(seen, ['world:1/overworld']);
     kernel.enter('scope', 'world:1/the_nether');
     assert.deepEqual(seen, ['world:1/overworld', 'world:1/the_nether']);
+});
+
+test('modules loaded together on a bot already in the world are all set up before any is told of it', () => {
+    const kernel = createKernel();
+    kernel.enter('firstSpawn');
+    kernel.enter('scope', 'overworld');
+    kernel.enter('spawn');
+    const seen = [];
+    const told = name => ({ name, setup: ctx => {
+        seen.push(`${name} set up`);
+        // Attached out of order: the lifetimes' own order, then the modules', says when each is called.
+        ctx.at('spawn', () => seen.push(`${name} spawn`));
+        ctx.at('scope', (life, scope) => seen.push(`${name} scope ${scope}`));
+    } });
+    kernel.load([told('first'), told('second')]);
+    assert.deepEqual(seen, ['first set up', 'second set up', 'first scope overworld', 'second scope overworld', 'first spawn', 'second spawn']);
+    // One added alone afterwards is told at once, as before.
+    kernel.add(told('late'));
+    assert.deepEqual(seen.slice(6), ['late set up', 'late spawn', 'late scope overworld']);
+});
+
+test('a slot answered inside a lifetime is answered for that stretch, and the next round answers afresh', () => {
+    const NOW = defineSlot({ name: 'now_in_view', about: 'What the stretch holds' });
+    const kernel = createKernel();
+    kernel.add({ name: 'eyes', setup: ctx => { ctx.at('scope', (life, scope) => life.provide(NOW, `eyes on ${scope}`)); } });
+    assert.equal(kernel.ask(NOW), null);
+    kernel.enter('scope', 'overworld');
+    assert.equal(kernel.ask(NOW), 'eyes on overworld');
+    kernel.enter('scope', 'the_nether');
+    assert.equal(kernel.ask(NOW), 'eyes on the_nether');
 });
 
 test('what is attached inside a lifetime lives as long as that stretch: handlers, timers and listeners', t => {

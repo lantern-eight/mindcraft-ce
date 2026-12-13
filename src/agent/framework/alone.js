@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Running one module by hand: a test, a live scene, or a host that puts modules together its own way.
+// Running modules by hand: a test, a live scene, or a host that puts modules together its own way.
 //
 // An agent started the usual way gets all its modules from the list (src/agent/modules.js). Here one module is
 // set up on whatever agent it is handed, which gets a kernel if it has none yet, so modules set up one after
@@ -39,4 +39,20 @@ export function runAlone(manifest, agent, options = {}) {
     const kernel = kernelFor(agent);
     if (!kernel.enables(manifest, options)) return null;
     return kernel.add(manifest, options).handle;
+}
+
+/**
+ * Sets several modules up on an agent together, in the order given, as a start sets up the whole list: on a bot
+ * already in the world, each is told of the lifetimes that have come only once all are set up. A module the
+ * agent has already is left as it is.
+ * @param {import('./module.js').Manifest[]} manifests
+ * @param {object} agent
+ * @param {object} [options] - every module's `ctx.options`; its `config` is their settings, in place of settings.js
+ * @returns {any[]} each module's handle, in the order given: null for one its settings leave off
+ */
+export function runTogether(manifests, agent, options = {}) {
+    const kernel = kernelFor(agent);
+    const fresh = manifests.filter(manifest => !kernel.module(manifest.name));
+    kernel.load(fresh, { options: Object.fromEntries(fresh.map(manifest => [manifest.name, options])) });
+    return manifests.map(manifest => kernel.module(manifest.name)?.handle ?? null);
 }

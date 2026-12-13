@@ -86,6 +86,8 @@ own: what it attaches through that one lasts until the lifetime comes again.
 - **Handlers run in the modules' order** in `modules.js`, whenever they were attached.
 - **A lifetime that has already come is handled at once.** A module set up on a bot that is already in
   the world gets its `plugins`, `firstSpawn`, `scope` and `spawn` handlers called as it attaches them.
+  Modules set up together on such a bot (`runTogether`, for a test or a live scene) are told only once all
+  are set up, lifetime by lifetime in the modules' order, as a real start tells them.
 - **A handler that throws stops the agent,** like a failed setup.
 - **`end` is waited for.** Every handler is called at once, in order; the promises they return are waited
   for, up to 3 seconds, and the process exits after. The agent goes through it on every exit: a kick, a
@@ -226,7 +228,7 @@ there that you would run yourself.
 | `src/agent/framework/points.js` | `defineSlot`, `definePipeline`, `Refusal`: the kinds of point modules meet at |
 | `src/agent/framework/kernel.js` | The kernel: setup, lifetimes, slots, pipelines, the end, the listing, `kernelOf`, `ask`, `run` |
 | `src/agent/framework/pipeline.js` | One pipeline's interceptors put together into one function |
-| `src/agent/framework/alone.js` | `runAlone`: one module set up by hand on an agent, for a test or a live scene |
+| `src/agent/framework/alone.js` | `runAlone` and `runTogether`: one module, or several together, set up by hand on an agent, for a test or a live scene |
 | `src/agent/framework/scope.js` | Scopes: what is attached for a stretch, undone when it ends |
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
