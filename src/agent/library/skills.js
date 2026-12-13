@@ -7,6 +7,7 @@ import { walkWith, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
+import { sparedBy } from './mob_rule.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, climbToSurface } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
@@ -403,9 +404,15 @@ export async function attackNearest(bot, mobType, kill=true) {
         bot.modes.pause('self_preservation'); // so it can go underwater. TODO: have an drowning mode so we don't turn off all self_preservation
     // Fork hook (docs/core-hooks.md, 27): look around first when nothing is near.
     await lookBeforeSearch(bot, world.getNearbyEntities(bot, 24).find(entity => entity.name === mobType)?.position);
-    const mob = world.getNearbyEntities(bot, 24).find(entity => entity.name === mobType);
+    // Fork hook (docs/core-hooks.md, 63): the nearest one the bot may attack, past those that are someone's.
+    const mobs = world.getNearbyEntities(bot, 24).filter(entity => entity.name === mobType);
+    const mob = mobs.find(entity => !sparedBy(bot, entity));
     if (mob) {
         return await attackEntity(bot, mob, kill);
+    }
+    if (mobs.length) {
+        log(bot, sparedBy(bot, mobs[0]));
+        return false;
     }
     log(bot, 'Could not find any '+mobType+' to attack.');
     return false;
@@ -423,6 +430,12 @@ export async function attackEntity(bot, entity, kill=true) {
      * await skills.attackEntity(bot, entity);
      **/
 
+    // Fork hook (docs/core-hooks.md, 63): a player or a mob the bot leaves alone is not attacked.
+    const spared = sparedBy(bot, entity);
+    if (spared) {
+        log(bot, spared);
+        return false;
+    }
     let pos = entity.position;
     await equipHighestAttack(bot)
 
@@ -481,7 +494,8 @@ export async function defendSelf(bot, range=9) {
     bot.modes.pause('self_defense');
     bot.modes.pause('cowardice');
     let attacked = false;
-    const shouldFight = entity => mc.isHostile(entity) && entity.name !== 'creeper';
+    // Fork hook (docs/core-hooks.md, 63): not one the bot leaves alone.
+    const shouldFight = entity => mc.isHostile(entity) && entity.name !== 'creeper' && !sparedBy(bot, entity);
     let enemy = world.getNearestEntityWhere(bot, shouldFight, range);
     while (enemy) {
         await equipHighestAttack(bot);

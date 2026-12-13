@@ -131,7 +131,9 @@ player sees of it:
 The last two rows of "no" are for animals, which leave a player alone: a zombie shut in a pit, or a baby zombie,
 is fought like any other.
 
-A hit on one of these is refused with the reason, whatever tries it:
+Asked to attack a kind of mob, the bot takes the nearest one it may: the wild cow, not the calf beside it.
+Its hunting passes over the ones that are someone's, and its self-defense backs away from a hostile mob that is.
+When every one in sight is someone's, or a hit is tried some other way, it is refused with the reason:
 
 > Attacking the cow at 12, 64, -3 refused: it is fenced in, so it is someone's. Find one in the wild, or ask
 > its owner: a player can let you hunt by typing !allowHunt cow.
@@ -175,6 +177,7 @@ young ones I still leave alone.") and may then take that many. Leave is narrow, 
 | A remembered way that is blocked | With [world memory](world-memory.md) on: when someone's block stands across a way the bot walked before, the bot neither digs past it nor round it, and the rest of that trip digs nothing at all, so it can't tunnel through the natural ground beside a wall into someone's base. It says what blocks the way and goes by another way it knows, or stops |
 | The bot's own dig | Commands, skills and model-written code, and the pathfinder's digging when its plan was made before the bot could see what it was digging |
 | The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. With `protect_players` on, the model has no `!attackPlayer` command either |
+| Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 63), so the bot goes for one it may attack, and backs away from a hostile mob it may not |
 
 ## Is It Fair?
 
@@ -266,5 +269,6 @@ The code is in `src/agent/neighbor/`:
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting |
 
-It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). Its tests are
+It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). The skills and modes that
+pick a target ask it through `src/agent/library/mob_rule.js` (core hook 64). Its tests are
 `tests/neighbor/*.test.js`, and `tests/live/neighbor_scenarios.js` checks it on a real server.
