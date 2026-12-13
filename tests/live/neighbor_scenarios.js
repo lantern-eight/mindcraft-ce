@@ -10,7 +10,8 @@
 // own way) and check that the bot gets on with its job without breaking any of it, while what it placed only to
 // get somewhere (a pillar) or to use (a crafting table) it takes back. Then mobs that are someone's (named,
 // tamed, young, on a lead, fenced in) beside wild ones, a second player, and fire, lava and TNT beside a build
-// and out in the open. The test peeks at the real blocks and mobs to check; the bot never may.
+// and out in the open, and a garden a player marks as a protected area in chat. The test peeks at the real blocks
+// and mobs to check; the bot never may.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -45,11 +46,13 @@ try {
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
+    const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
     const world = await import('../../src/agent/library/world.js');
 
     const cmd = stage.cmd;
     // One folder for world memory, kept across a restart of the bot, as a real bot's is.
     const memoryDir = tempDir('neighbor-memory-');
+    const areasDir = tempDir('neighbor-areas-');
     let agent, handle, neighbor;
     /** Joins the bot and gives it the parts of a CE agent that skills, reflexes and fair play use, without a model. */
     async function startBot() {
@@ -70,7 +73,7 @@ try {
         initModes(agent);
         handle = installFairPlay(agent, { memoryDir });
         assert.ok(handle, 'fair play installed');
-        neighbor = installGoodNeighbor(agent, { config });
+        neighbor = installGoodNeighbor(agent, { config, areasDir });
         assert.ok(neighbor, 'good-neighbor rules installed');
     }
     await startBot();
@@ -524,6 +527,45 @@ try {
         assert.doesNotMatch(fire.text, /refused/, fire.text);
         await waitFor(() => rawName(-13, 70, -13) === 'fire', 5000, () => `no fire: ${fire.text}`);
         return { fire: lit.text.trim().slice(-220), tnt: bomb.text.trim().slice(-220), lava: poured.text.trim().slice(-220) };
+    });
+
+    await step('a player marks a garden in chat: the bot breaks no ground in it and walks round it', async () => {
+        await reset({ facing: -90 });
+        await stage.clearEntities();
+        // As a player's chat lines come in. Each is taken before any model, and answered.
+        const said = [];
+        const tell = async (player, text) => {
+            const openChat = agent.openChat;
+            agent.openChat = line => said.push(line);
+            try { await agent.handleMessage(player, text); } finally { agent.openChat = openChat; }
+            return said.at(-1) ?? '';
+        };
+        const ground = () => bot.blockAt(new Vec3(4, 69, 0));
+        assert.notEqual(neighbor.protector.refusal(ground())?.why, 'area');
+        assert.match(await tell('Alice', '!protectArea Garden 3 60 -2 7 80 2'), /^Okay, Alice: "Garden" is protected from 3, 60, -2 to 7, 80, 2\./);
+        // Plain stone, which is anyone's to dig elsewhere.
+        const dug = await act('test:break', () => skills.breakBlockAt(bot, 4, 69, 0));
+        assert.equal(rawName(4, 69, 0), 'stone', `the ground stands: ${dug.text}`);
+        assert.match(dug.text, /Breaking stone at 4, 69, 0 refused: it is inside the protected area "Garden"/);
+        assert.ok(placeCostAt(bot, 5, 70, 0) > 0, 'a step into it is priced');
+        // The straight way east goes through the garden; the way round is a few blocks longer.
+        const inside = [];
+        const onMove = () => {
+            const p = bot.entity.position;
+            if (p.x > 3.3 && p.x < 7.7 && p.z > -1.7 && p.z < 2.7) inside.push(`${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+        };
+        bot.on('move', onMove);
+        let walked;
+        try { walked = await act('test:go', () => skills.goToPosition(bot, 10, 70, 0, 1), 2); } finally { bot.off('move', onMove); }
+        assert.ok(bot.entity.position.distanceTo(new Vec3(10.5, 70, 0.5)) < 3, `the bot got there: ${walked.text} (at ${bot.entity.position})`);
+        assert.deepEqual(inside, [], 'and never set foot in the garden');
+        // Another player can't take it away; the one who marked it can.
+        assert.match(await tell('Steve', '!unprotectArea Garden'), /^"Garden" was marked by Alice: only Alice can change it\.$/);
+        assert.equal(neighbor.protector.refusal(ground())?.why, 'area');
+        assert.match(await tell('Alice', '!unprotectArea Garden'), /^Okay, Alice: "Garden" is no longer protected\.$/);
+        assert.notEqual(neighbor.protector.refusal(ground())?.why, 'area');
+        assert.equal(placeCostAt(bot, 5, 70, 0), 0);
+        return { said, refused: dug.text.trim().slice(-160) };
     });
 
     // The scene with a second player comes last: joining makes the second bot the one the game data is read from.

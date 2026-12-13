@@ -27,6 +27,8 @@ import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
+import { installAreas } from './areas.js';
+import { scopeOf } from '../scope/scope.js';
 import { guardAttacks, guardBot, guardChests, guardHazards } from './enforce.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
@@ -60,6 +62,7 @@ export const goodNeighbor = defineModule({
  * @param {object} agent - the agent, once it has a bot
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
+ * @param {string} [options.areasDir] - where the protected areas players mark are kept
  * @returns {{protector: object|null, grants: object|null, mobRule: object|null, stop: () => void}|null} null
  *   when every rule is off
  */
@@ -172,12 +175,18 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     const { agent, bot } = ctx;
 
     // The areas from the settings. One that can't be read is said once and left out, not guessed at.
-    const areas = [];
+    const fixed = [];
     for (const area of rules.protected_areas ?? []) {
         const compiled = compileArea(area);
-        if (compiled) areas.push(compiled);
+        if (compiled) fixed.push(compiled);
         else console.warn(`[good neighbor] A protected area needs a name and either min and max corners or x, z and radius: ${JSON.stringify(area)}`);
     }
+    // With those, the areas players mark in chat (`!protectArea`), kept per world; routes go round both kinds.
+    const areas = installAreas(ctx, {
+        fixed, baseDir: ctx.options.areasDir ?? `./bots/${agent.name}/neighbor`,
+        scope: () => scopeOf(bot, ctx.config),
+    });
+
     const leavesPersist = stateId => Boolean(bot.registry) && edition().leavesPersist(bot.registry, stateId);
     const read = (x, y, z) => {
         const block = blockAt(x, y, z);
@@ -238,7 +247,7 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     const currentAction = () => actionContext(bot)?.id ?? (goalAction != null && stillRunning(goalAction) ? goalAction : null);
 
     const protector = createProtector({
-        read, javaName, areas, leavesPersist,
+        read, javaName, areas: areas.all, leavesPersist,
         tagOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.tagOf(x, y, z) ?? null,
         ownerOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.ownerOf(x, y, z) ?? null,
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
@@ -253,6 +262,6 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     ctx.provide(PLACEMENT_KIND, block => placementKind(bot, block));
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
     takeGrants(ctx, { grants, ownersKnown: () => Boolean(ctx.ask(WORLD_MEMORY)) });
-    console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.length ? `, and ${areas.length} protected area(s)` : ''}.`);
+    console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.all().length ? `, and ${areas.all().length} protected area(s)` : ''}.`);
     return { protector, grants };
 }
