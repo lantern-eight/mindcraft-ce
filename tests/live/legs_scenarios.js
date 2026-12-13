@@ -6,7 +6,7 @@
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would
-// call, and the pathfinder actually walking. Eight scenes on the flat ground of a fresh world, each in a
+// call, and the pathfinder actually walking. Scenes on the flat ground of a fresh world, each in a
 // place of its own so that what the bot remembers of one says nothing about the next:
 //
 //   1. A bank of dirt across the way, hollow or solid, which look alike from outside. The route the bot
@@ -30,6 +30,8 @@
 //      up to the bend and on round it.
 //  12. The bot on a pillar it stands on beside a mass of stone, with the goal on top of the mass. It bridges or
 //      builds a little higher, never on up into the sky.
+//  13. A staircase the bot climbed, up to just under a frozen pond, and then the pond let down it. From the ice
+//      the bot gets back down to where it started, its own way under water and shut at the top.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -852,6 +854,57 @@ try {
             assert.ok(highest <= G + 10, `it stood ${highest - G - 9} blocks over the goal at the most`);
             const { story, ...rest } = trip;
             return { ...rest, highest: highest - G };
+        });
+    }
+
+    // ---- 13. Back down a staircase the pond came down ----
+    {
+        // A mass of stone with a pond on its top, frozen over, a room at its foot, and a staircase from the room
+        // up to just under the pond's bed. The bot climbs the stair, so it is a way it knows. Then it is set on
+        // the ice, the block of the bed over the top of the stair is taken out, as if the bot had dug on up through
+        // it and swum out, and the pond comes down the stair. The ice is whole again. Sent back to the room, the bot
+        // finds the way it knows under water, and shut at the top. A bot that came up through a pond this way dug a
+        // new shaft so slowly on the way back that it never got down.
+        // The room is eleven blocks in from the side of the mass and thirty under its top: every other way to it is
+        // dug, and a long way.
+        const Z = 1400, H = 24;
+        const room = { x: 18, y: G + 1, z: Z + 3 };
+        const top = { x: 19 + H - 1, y: G + H - 1, z: Z };
+        const steps = Array.from({ length: H }, (_, i) => i);
+        await build(2, Z - 13, 54, Z + 13, [
+            `fill 6 ${G} ${Z - 9} 50 ${G + H + 5} ${Z + 9} stone`,
+            `fill ${top.x - 2} ${G + H + 3} ${Z - 3} ${top.x + 4} ${G + H + 4} ${Z + 3} water`,
+            `fill ${top.x - 2} ${G + H + 5} ${Z - 3} ${top.x + 4} ${G + H + 5} ${Z + 3} ice`,
+            // The room, its far end a block higher than the foot of the stair, so that it stays dry.
+            `fill 17 ${G} ${Z} 19 ${G + 2} ${Z + 1} air`,
+            `fill 17 ${G + 1} ${Z + 2} 19 ${G + 3} ${Z + 3} air`,
+            ...steps.map(i => `fill ${19 + i} ${G + i} ${Z} ${19 + i} ${Math.min(G + i + 2, G + H + 1)} ${Z} air`),
+        ]);
+        await step('13: back down a staircase the pond came down, its hole frozen over, the bot gets down again', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 16`);
+            await stage.clearEffects(NAME);
+            await placeAt(0, Z);
+            await stage.dropIn(bot, room.x + 0.5, room.y, room.z + 0.5);
+            await settled();
+            const up = await walkAlive(top, { deadlineMs: 90000 });
+            if (STORY || up.left > 1.5) console.log(`scene 13, up the stair (G ${G}):\n  ${up.story.join('\n  ')}`);
+            assert.ok(up.left <= 1.5, `it climbed the stair (${up.left} blocks short: ${up.text})`);
+            await settled();
+            await stage.dropIn(bot, top.x + 1.5, G + H + 6, Z + 0.5);
+            await cmd(`setblock ${top.x} ${G + H + 2} ${Z} air`);
+            await waitFor(() => /water/.test(rawName(19, G, Z) ?? ''), 90000, () => 'the pond never came down the stair');
+            assert.ok(steps.every(i => /water/.test(rawName(19 + i, G + i, Z) ?? '')), 'every step of the stair is under water');
+            assert.equal(rawName(top.x, G + H + 5, Z), 'ice', 'and the ice over it is whole');
+            await settled();
+            const down = await walkAlive(room, { deadlineMs: 300000 });
+            if (STORY || down.died || down.lowestAir <= 0 || down.left > 2) console.log(`scene 13, the way back (G ${G}):\n  ${down.story.join('\n  ')}`);
+            assert.equal(down.died, false, `the bot did not die on the way back (${down.text})`);
+            assert.ok(down.lowestAir > 0, `it never ran out of air (lowest ${down.lowestAir})`);
+            assert.ok(down.left <= 2, `on the way back it stopped ${down.left} blocks short: ${down.text}`);
+            const { story, ...rest } = down;
+            return rest;
         });
     }
 
