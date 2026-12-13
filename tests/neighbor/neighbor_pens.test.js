@@ -109,6 +109,17 @@ test('what the bot has not seen is no way out, and no fence either', () => {
     assert.equal(isPenned(() => null, { x: 0, y: 1, z: 0 }), false);
 });
 
+test('an animal in view stands somewhere, whether or not the bot has seen the cell it stands in', () => {
+    // The bot sees the cow over the fence, and the fence, but no ray of its sight ended in the cow's own cell.
+    const world = field();
+    ring(world, 'oak_fence', [0, 0], [8, 6]);
+    const read = readerOf(world, { hidden: (x, y, z) => x === 4 && y === 1 && z === 3 });
+    assert.equal(isPenned(read, { x: 4.5, y: 1, z: 3.5 }), true);
+    // The floor under it unseen as well: the cells beside it still say what holds it in.
+    const more = readerOf(world, { hidden: (x, y, z) => x === 4 && z === 3 });
+    assert.equal(isPenned(more, { x: 4.5, y: 1, z: 3.5 }), true);
+});
+
 test('the judge keeps an answer for a mob for a few seconds, while it stays in its cell', () => {
     const world = field();
     ring(world, 'oak_fence', [0, 0], [8, 6]);

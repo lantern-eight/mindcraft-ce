@@ -38,8 +38,8 @@ const isMade = name => !isEmpty(name) && !WATER.has(name) && !isNaturalTerrain(n
  * @returns {boolean} true when the animal can't walk out, and something built is what holds it in
  */
 export function isPenned(read, position) {
+    // The animal stands in its cell whether or not the bot has seen into that cell: the walk starts there.
     const start = [Math.floor(position.x), Math.floor(position.y + 0.01), Math.floor(position.z)];
-    if (!read(...start)) return false;
     const key = (x, y, z) => `${x},${y},${z}`;
     const seen = new Set([key(...start)]);
     const queue = [start];
