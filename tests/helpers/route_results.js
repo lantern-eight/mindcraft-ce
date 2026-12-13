@@ -11,6 +11,7 @@
 // A record is a yardstick, not a check: a trip over natural land can miss, and the times depend on the machines
 // and how busy they were. It names no machine, only how many there were: the file is public.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { baselineOf } from './release_baseline.js';
 import { summarize } from './round_check.js';
 
 export const RESULTS_FILE = 'tests/live/route_results.json';
@@ -72,9 +73,12 @@ export function addResult(record, file = RESULTS_FILE) {
     return releases;
 }
 
-/** The last release recorded before `release` with this view, or null. */
-export function lastRecorded(releases, { release = null, view = 'narrow' } = {}) {
-    return releases.filter(r => r.release !== release && r.view === view).at(-1) ?? null;
+/**
+ * The release recorded with this view to compare a round with, or null: `release`'s own record once it is
+ * released, the last one before it while it is being made (release_baseline.js).
+ */
+export function lastRecorded(releases, { release = null, view = 'narrow', released = false } = {}) {
+    return baselineOf(releases.filter(r => r.view === view), release, { released });
 }
 
 /** A record's groups in the shape summarize gives, keyed "edition route leg" and "edition all", to compare with. */

@@ -4,14 +4,15 @@
 //   node tests/live/round_check.js <round> [--against=<round>|release] [--routes=highland,canyon] [--trips] [--record]
 // A round is a fleet round's name (server_data/fleet-rounds/<name>/<name>.json) or the path of such a file, or
 // of a routing head-to-head's --out file. --against flags the groups (edition, route, leg) where the round did
-// worse; --against=release compares with the last release recorded in tests/live/route_results.json, with the
-// same view. --trips lists every trip that stood trapped or died in a loop, with where and its log.
+// worse; --against=release compares with a release recorded in tests/live/route_results.json, with the same view:
+// the one this checkout is built on, or, on the "Release X" commit, the one before X (release_baseline.js). --trips lists every trip that stood trapped or died in a loop, with where and its log.
 // --record keeps the round in tests/live/route_results.json as this release's (the version in package.json):
 // run on the release's full route round, for the "Release X" commit (tests/helpers/route_results.js).
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkTrip, summarize, worseThan, COUNTS, TRAPPED_S, LOOP_S } from '../helpers/round_check.js';
 import { recordOf, readResults, addResult, lastRecorded, groupsOf, RESULTS_FILE } from '../helpers/route_results.js';
+import { isReleased, recordRefusal } from '../helpers/release_baseline.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
 const args = process.argv.slice(2);
@@ -35,6 +36,7 @@ function load(name) {
 }
 
 const release = JSON.parse(readFileSync('package.json', 'utf8')).version;
+const released = isReleased(release);
 
 // The Bedrock server names its version as the bot connects, in each trip's log; Java's is the one the tests play.
 function bedrockVersion(trips) {
@@ -47,6 +49,8 @@ function bedrockVersion(trips) {
 }
 
 if (args.includes('--record')) {
+    const refused = recordRefusal(release, { released });
+    if (refused) throw new Error(refused);
     const round = readRound(named[0]);
     const record = recordOf(round, { release, date: new Date().toISOString().slice(0, 10),
         gameVersions: { java: GAME_VERSION, bedrock: bedrockVersion(round.trips ?? []) } });
@@ -60,10 +64,10 @@ const groupOf = trip => `${trip.edition} ${trip.route} ${trip.leg}`;
 let trips = load(named[0]);
 let against = null, againstName = option('against');
 if (againstName === 'release') {
-    // The last release recorded, with the round's own view: its groups for the routes and legs both have, and
+    // The release to compare with, recorded with the round's own view: its groups for the routes and legs both have, and
     // their counts summed for each edition (the times of a group don't add up, so an edition's are left out).
     const view = trips[0]?.view ?? 'narrow';
-    const last = lastRecorded(readResults(), { release, view });
+    const last = lastRecorded(readResults(), { release, view, released });
     if (!last) throw new Error(`no release recorded with the ${view} view in ${RESULTS_FILE}`);
     againstName = `release ${last.release}`;
     const recorded = groupsOf(last);
