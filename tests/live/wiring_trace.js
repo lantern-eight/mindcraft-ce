@@ -12,7 +12,9 @@
 //      in the order the replacements were made (the last one is the outermost), with the file that made each
 //      and the moment of the start it came after;
 //   2. every other property those files set on them (the handles modules leave on the agent and the bot);
-//   3. which files listen to which of the bot's events.
+//   3. which files listen to which of the bot's events;
+//   4. the kernel's own listing (docs/framework.md): the modules in order, and who stands where at each
+//      lifetime, slot and pipeline, after the first spawn and again after the second when it differs.
 //
 // Nothing is checked: it is a measure, to read when changing how modules attach. The watching is done by
 // tests/helpers/wiring_trace_preload.mjs, loaded into the agent's process.
@@ -103,6 +105,10 @@ for (const record of records.filter(r => r.what === 'listener' && ours(r.by))) {
 for (const [event, list] of [...listeners].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(event);
     for (const by of list) lines.push(`    ${by}`);
+}
+for (const [index, record] of records.filter(r => r.what === 'kernel').entries()) {
+    lines.push('', `# The kernel's listing${index ? ', where a later spawn changed it' : ''} (after: ${record.after})`, '');
+    lines.push(...record.text.trimEnd().split('\n').map(line => (line.startsWith('# ') ? `## ${line.slice(2)}` : line)));
 }
 
 const text = lines.join('\n') + '\n';

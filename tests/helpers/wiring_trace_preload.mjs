@@ -9,7 +9,8 @@
 //   - property set on them, with the file and line that set it, and whether a function took a function's place
 //     (a method wrapped or replaced);
 //   - listener added to the bot, with the file that added it;
-//   - moment in the bot's start (plugins loaded, login, each spawn), so a set can be placed against them.
+//   - moment in the bot's start (plugins loaded, login, each spawn), so a set can be placed against them;
+//   - listing of the agent's kernel a few seconds after a spawn, when it differs from the one before.
 //
 // The same set from the same line is written once, with a count kept in memory only. Nothing here changes what
 // the agent does: every watched property reads and writes as it did.
@@ -125,9 +126,20 @@ function watchBot(bot) {
     plainOn.call(bot, 'inject_allowed', () => mark('plugins loaded'));
     plainOn.call(bot, 'login', () => mark('login'));
     let spawns = 0;
-    plainOn.call(bot, 'spawn', () => mark(`spawn ${++spawns}`));
+    plainOn.call(bot, 'spawn', () => {
+        mark(`spawn ${++spawns}`);
+        // What the kernel holds once this spawn's handlers have run (docs/framework.md): the modules, and who
+        // stands where at each point. The same listing as the spawn before is written once.
+        setTimeout(() => {
+            const kernel = kernelOf()?.(bot);
+            if (kernel) write({ what: 'kernel', text: kernel.describe() });
+        }, 3000).unref();
+    });
     mark('bot created');
 }
+
+/** The framework's `kernelOf`, reached for only once the agent's own code has long been loaded. */
+let kernelOf = () => null;
 
 if (out && inAgentProcess) {
     // The bot: mineflayer's createBot is swapped for one that watches what it returns. It is swapped through
@@ -151,6 +163,8 @@ if (out && inAgentProcess) {
         if (agent.actions) watchObject(agent.actions, 'agent.actions');
     };
 
+
+    kernelOf = () => require('../../src/agent/framework/kernel.js').kernelOf;
 
     // The pathfinder's Movements class, which route planning is changed through.
     watchObject(require('mineflayer-pathfinder').Movements.prototype, 'Movements.prototype');
