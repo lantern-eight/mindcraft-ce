@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A route that digs a staircase down to a goal deep in the ground goes on digging it once the goal is less than
+  24 blocks below: the rule that allows such a stair went by how far below the goal still was, so partway down
+  no step down was offered, and the bot stood in its own stair until the walk gave up
+  ([docs/route-planning.md](docs/route-planning.md)).
 - On Bedrock Edition the building tools (`building_tools`) speak Java's block states, as on Java: `placeBlockAt`
   takes a stair's `facing` and `half`, which it refused as invalid states, and `inspectBlock`, `inspectBlocks` and
   `inspectBuilding` give `facing`, `half`, `type`, `axis` and `open` where they gave Bedrock's `weirdo_direction` and
