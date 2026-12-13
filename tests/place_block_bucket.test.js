@@ -4,20 +4,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import registryFactory from 'prismarine-registry';
-import rootSettings from '../settings.js';
-import { setSettings } from '../src/agent/settings.js';
+import settings from '../src/agent/settings.js';
+import { loadGameData as loadJavaData } from './helpers/game_data.js';
+import { GAME_VERSION as VERSION } from './helpers/game_version.js';
 
-const VERSION = '1.21.11';
-
-// skills.js reads block names from mcdata.js, which loads its game data when a bot logs in. A bot pointed
-// at a closed port never connects; telling it that it logged in loads the data all the same.
+// skills.js reads block names from Java's game data, on either branch; the tool is offered with building_tools.
 async function loadGameData() {
-    setSettings({ ...rootSettings, minecraft_version: VERSION, building_tools: true, host: '127.0.0.1', port: 1, auth: 'offline' });
-    const mc = await import('../src/utils/mcdata.js');
-    const bot = mc.initBot('GameData');
-    bot.on('error', () => {});
-    bot.emit('login');
-    bot.end();
+    await loadJavaData();
+    settings.building_tools = true;
 }
 
 // A survival bot three blocks from (1, 64, 2), which is air over stone, holding `item`. Emptying the bucket
