@@ -9,6 +9,50 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.50.1-bedrock.1.52.1] - 2026-12-13
+
+A test 1.50.0 brought from Mindcraft-CE, of placing with a bucket, failed on `bedrock`: it asked for a Java version
+with that branch's Bedrock settings. It now loads Java's game data on either branch, as the other tests do. The
+bot does nothing differently.
+
+## [1.50.0-bedrock.1.52.0] - 2026-12-13
+
+Mindcraft-CE's changes through its commit `4b19b552`, made to fit this fork: its review of this fork's fair play
+and prompt layout, which this fork takes back, its fixes to the building tools and native vision, skill docs
+picked without embeddings, and a self-prompt loop that stops cleanly.
+
+### Changed
+
+- The message after the conversation that holds what changes from turn to turn is in sections, each under its own
+  heading: the examples, the code docs, the memory summary, then the live state last. Only the live state says it
+  takes precedence: the summary is older than the conversation before it, and the examples are made up, so the
+  model no longer reads either as the newest news, and the message never ends on an example's answer. As
+  Mindcraft-CE took this fork's layout (its #221) ([docs/prompt-caching.md](docs/prompt-caching.md)).
+- `mobs_through_walls` in a custom fair play makes only living mobs known through walls, not dropped items,
+  arrows, boats or armor stands ([docs/fair-play.md](docs/fair-play.md)). As Mindcraft-CE merged fair play (its
+  #190).
+- A bot whose model can't make embeddings picks the skill docs it is shown by the words they share with the
+  request. It was shown none: the word match ran over the list of embedded docs, which stayed empty. Gemini's
+  embeddings work too. From Mindcraft-CE (its #220).
+- A self-prompt loop that is stopped or paused finishes its turn before another starts, and an interrupt meant
+  for a loop that has already ended no longer cuts short the action after it. From Mindcraft-CE (its #219).
+
+### Fixed
+
+From Mindcraft-CE's fixes to the building tools and native vision (its #216):
+
+- `walkToCoordinates` counts a walk onto a block a little lower than full (a dirt path, farmland, soul sand, mud,
+  a chest) as reaching the floor above it, instead of reporting the way as blocked.
+- `placeBlockAt` takes a wall sign, torch, banner, head or coral fan as the block asked for, takes items that
+  place a block of another name (redstone), sets and checks both halves of a door or bed, and reports a bucket of
+  water or lava it emptied as placed. Under fair play, a door or bed half in place whose other half's spot the bot
+  hasn't seen is answered as unseen, and cheat mode sets that half as it sets the target.
+- Turning on `native_vision` on a server version the camera can't draw no longer leaves the bot with no vision:
+  the older look commands work as before. A screenshot a model can't take as an image is described in text by the
+  same vision model the look commands use, the main model unless the profile names one.
+- `inspectBlocks` takes a `minecraft:` name, `inspectBuilding` the 128 block states it documents, and the vision
+  limits are checked once, out-of-range numbers clamped.
+
 ## [1.49.0-bedrock.1.51.0] - 2026-12-13
 
 World memory tells in the log when a world has grown big enough that saving or opening it can be felt, and
@@ -3152,7 +3196,9 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...HEAD
+[1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1
+[1.50.0-bedrock.1.52.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...v1.50.0-bedrock.1.52.0
 [1.49.0-bedrock.1.51.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.48.0-bedrock.1.50.0...v1.49.0-bedrock.1.51.0
 [1.48.0-bedrock.1.50.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.2-bedrock.1.49.2...v1.48.0-bedrock.1.50.0
 [1.47.2-bedrock.1.49.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...v1.47.2-bedrock.1.49.2
