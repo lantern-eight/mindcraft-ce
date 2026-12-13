@@ -9,6 +9,8 @@ import minecraftData from 'minecraft-data';
 import * as skills from '../../src/agent/library/skills.js';
 import { initModes } from '../../src/agent/modes.js';
 import { setMobRule } from '../../src/agent/library/mob_rule.js';
+import { SEARCH_LOOK } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 import { mobsAround, ordersFor } from '../../src/agent/reflexes/mobs.js';
 import { chooseFight, decideMobThreat, joinsFight } from '../../src/agent/reflexes/mob_decide.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
@@ -55,6 +57,21 @@ test('attackNearest with only mobs that are left alone says why, and attacks not
     assert.deepEqual(attacked, []);
     assert.match(bot.output, /The cow is left alone: it is fenced in, so it is someone's\. Leave it be\./);
     assert.doesNotMatch(bot.output, /Could not find any cow/);
+});
+
+test('with only mobs that are left alone in view, attackNearest looks around for one it may attack', async t => {
+    const { bot, attacked } = botAmong([mob(1, 'cow', 2, { kept: 'it has a name tag' })]);
+    const asked = [];
+    // Looking around as fair play does: told the nearest find, it turns and a wild cow comes into view.
+    answer(bot, SEARCH_LOOK, async (_bot, nearest) => {
+        asked.push(nearest);
+        if (!nearest) bot.entities[2] = mob(2, 'cow', -4);
+        return !nearest;
+    });
+    t.after(() => answer(bot, SEARCH_LOOK, null));
+    assert.equal(await skills.attackNearest(bot, 'cow'), true);
+    assert.deepEqual(asked, [null], 'a mob it may not attack is no find');
+    assert.deepEqual(attacked, [2]);
 });
 
 test('attackEntity refuses a mob that is left alone before it arms or moves', async () => {

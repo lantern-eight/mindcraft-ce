@@ -402,9 +402,9 @@ export async function attackNearest(bot, mobType, kill=true) {
     bot.modes.pause('cowardice');
     if (mobType === 'drowned' || mobType === 'cod' || mobType === 'salmon' || mobType === 'tropical_fish' || mobType === 'squid')
         bot.modes.pause('self_preservation'); // so it can go underwater. TODO: have an drowning mode so we don't turn off all self_preservation
-    // Fork hook (docs/core-hooks.md, 27): look around first when nothing is near.
-    await lookBeforeSearch(bot, world.getNearbyEntities(bot, 24).find(entity => entity.name === mobType)?.position);
-    // Fork hook (docs/core-hooks.md, 63): the nearest one the bot may attack, past those that are someone's.
+    // Fork hooks (docs/core-hooks.md, 27 and 63): look around first when nothing the bot may attack is near, and
+    // take the nearest one it may, past those that are someone's.
+    await lookBeforeSearch(bot, world.getNearbyEntities(bot, 24).find(entity => entity.name === mobType && !sparedBy(bot, entity))?.position);
     const mobs = world.getNearbyEntities(bot, 24).filter(entity => entity.name === mobType);
     const mob = mobs.find(entity => !sparedBy(bot, entity));
     if (mob) {
