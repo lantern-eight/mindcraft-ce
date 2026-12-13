@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: CC0-1.0
+// Tells a kernel when a bot's lifetimes come.
+//
+// The kernel knows the lifetimes' names and nothing about the game; this file reads them off a mineflayer bot's
+// events. "end" is not here: it is called by whoever ends the process (the agent), before it does.
+import { scopeOf } from '../scope/scope.js';
+
+/**
+ * Whether the bot's plugins are in: its own methods (`chat`, `dig`, `look`) exist only from then on. mineflayer
+ * loads them a tick after it makes the bot.
+ */
+const pluginsLoaded = bot => typeof bot.chat === 'function' || !!bot.entity;
+
+/**
+ * Enters the kernel's lifetimes as the bot reaches them, from now on. A bot that is already past one (plugins
+ * in, or standing in the world: a test's, or a module added late) enters it at once.
+ *
+ * At a spawn the order is: "firstSpawn" (the first time only), "scope" (when the world or dimension is not the
+ * one of the spawn before), then "spawn".
+ * @param {object} kernel
+ * @param {object} bot - a mineflayer bot, or anything that emits its events
+ * @param {object} [options]
+ * @param {(bot: object) => string} [options.scope] - names the world and dimension the bot is in
+ * @returns {() => void} stops telling the kernel
+ */
+export function followBot(kernel, bot, { scope = scopeOf } = {}) {
+    let lastScope = null;
+    const onPlugins = () => kernel.enter('plugins');
+    const onSpawn = () => {
+        // A bot whose plugins were never announced (it was handed over already spawned) has them by now.
+        kernel.enter('plugins');
+        kernel.enter('firstSpawn');
+        const now = scope(bot);
+        if (now !== lastScope) {
+            lastScope = now;
+            kernel.enter('scope', now);
+        }
+        kernel.enter('spawn');
+    };
+    bot.once('inject_allowed', onPlugins);
+    bot.on('spawn', onSpawn);
+    if (bot.entity) onSpawn();
+    else if (pluginsLoaded(bot)) onPlugins();
+    return () => {
+        bot.removeListener('inject_allowed', onPlugins);
+        bot.removeListener('spawn', onSpawn);
+    };
+}
