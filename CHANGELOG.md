@@ -12,6 +12,13 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Fixed
+
+- Gathering while seeing all around (`fov_degrees` off) no longer leaves a block's drop behind when the drop shows
+  up just after the pickup has looked: when a break gave nothing, the bot waits a moment and picks up again if an
+  item has come into view where the block was. Through a player's screen it already looked there
+  ([docs/fair-play.md](docs/fair-play.md)).
+
 ## [1.1.0-bedrock.1.1.0] - 2026-12-14
 
 Mindcraft-CE's own parts stand where the fork's do. Self-prompting, the camera and NPC goals are modules now,
