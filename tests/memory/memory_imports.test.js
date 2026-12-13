@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: CC0-1.0
 // Keeps world memory a module that stands by itself, both ways.
 //
-// Memory imports its own files, the modules it is built on (perception, the edition seam, the per-world scope) and
-// Mindcraft-CE's own files it plugs into, and nothing else of this fork: what it uses of other modules it is handed
-// as links (memory/install.js, NO_LINKS). Code outside it uses it only through its public files, so that the rest of
-// the folder can change without breaking anyone.
+// Memory imports its own files, what it is built on (perception, the edition seam, the per-world scope, the
+// framework) and Mindcraft-CE's own files it plugs into, and nothing else of this fork: what it uses of other
+// modules it is handed as links (memory/install.js, NO_LINKS). Code outside it uses it only through its public
+// files, so that the rest of the folder can change without breaking anyone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { localImportsOf } from '../helpers/local_imports.js';
 const DIR = 'src/agent/memory/';
 
 // What memory is built on, by folder.
-const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/'];
+const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/'];
 // Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands and chunk feed,
 // the skills, the action context, and the game data.
 const CE_FILES = ['src/agent/settings.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',

@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: CC0-1.0
+// The agent's modules: the one file that names them all.
+//
+// The order of this list is the order: of setup, and of everything the modules attach to the same point. Nothing
+// is sorted and no order is worked out from what a module needs, so a change of order is a change to this list.
+// Modules named in the `extra_modules` setting come after these, in the order named.
+import settings from './settings.js';
+import { createKernel, followBot, kernelOf, loadExtraModules } from './framework/index.js';
+import { memoryLinks } from './library/memory_links.js';
+import { scopeOf } from './scope/scope.js';
+import fairPlay from './fairplay/index.js';
+import worldMemory from './memory/index.js';
+import routing from './corridor/index.js';
+import chestSorting from './storage/index.js';
+import threatReflexes from './reflexes/index.js';
+import smelting from './smelting/index.js';
+import goodNeighbor from './neighbor/index.js';
+import explore from './explore/index.js';
+import farming from './farming/index.js';
+import stuckRecovery from './recovery/index.js';
+import toolCare from './toolcare/index.js';
+import trips from './trips/index.js';
+
+/** The built-in modules, in order. Each is off unless its setting turns it on. */
+export const MODULES = Object.freeze([
+    // First: it locks cheat mode and opens world memory, fair legs and corridors itself when it is on.
+    fairPlay,
+    // Opens world memory when fair play is off.
+    worldMemory,
+    // Routes long walks over the map, and over corridors when fair play is off.
+    routing,
+    chestSorting,
+    threatReflexes,
+    smelting,
+    goodNeighbor,
+    explore,
+    farming,
+    stuckRecovery,
+    toolCare,
+    trips,
+]);
+
+// How long the modules have to finish at the end. The MindServer kills a process it asked to stop after 5 s.
+const END_DEADLINE_MS = 3000;
+
+/**
+ * The modules an agent with these settings runs: the built-in ones, then its `extra_modules`. Read before the
+ * bot is made, because loading a file takes a moment and the modules must be set up in the same tick as the bot.
+ * @param {object} [config] - the settings
+ * @returns {Promise<object[]>} the manifests, in order
+ */
+export async function listModules(config = settings) {
+    return [...MODULES, ...await loadExtraModules(config.extra_modules ?? [])];
+}
+
+/**
+ * Sets up an agent's modules, once it has its bot, and has the bot's lifetimes told to them. A module that fails
+ * to set up throws from here, which stops the agent.
+ * @param {object} agent - the agent, with `bot` and `prompter`
+ * @param {object[]} manifests - from `listModules`
+ * @param {object} [options]
+ * @param {object} [options.config] - the settings
+ * @returns {object} the agent's kernel
+ */
+export function startModules(agent, manifests, { config = settings } = {}) {
+    const kernel = createKernel({ agent, config, profile: agent.prompter?.profile ?? {} });
+    kernel.bind(agent.bot);
+    kernel.load(manifests, { options: { world_memory: { links: memoryLinks } } });
+    followBot(kernel, agent.bot, { scope: bot => scopeOf(bot, config) });
+    return kernel;
+}
+
+/**
+ * What the modules must do before the process exits (save their files), waited for up to a deadline. An agent
+ * that never got its modules has nothing to wait for.
+ * @param {object} agent
+ * @returns {Promise<void>}
+ */
+export async function endModules(agent) {
+    await kernelOf(agent)?.end({ deadlineMs: END_DEADLINE_MS });
+}

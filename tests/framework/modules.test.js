@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: CC0-1.0
+// The agent's list of modules, and how the agent starts and ends them.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Agent } from '../../src/agent/agent.js';
+import { MODULES, listModules, startModules, endModules } from '../../src/agent/modules.js';
+import { createKernel, kernelOf } from '../../src/agent/framework/index.js';
+
+const quiet = { log() {}, warn() {}, error() {} };
+/** Settings with every module off. */
+const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest_sorting: false, threat_reflexes: false, smelting: false,
+    good_neighbor: { protect_builds: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false };
+
+test('the modules are listed in the order they are set up in', () => {
+    assert.deepEqual(MODULES.map(module => module.name), ['fair_play', 'world_memory', 'routing', 'chest_sorting', 'threat_reflexes',
+        'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips']);
+    for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
+});
+
+test('each module is off until its setting turns it on', () => {
+    const on = config => MODULES.filter(module => !module.enabled || module.enabled(config, {})).map(module => module.name);
+    // Routing is always set up: it routes long walks over the map whenever the map is on.
+    assert.deepEqual(on(ALL_OFF), ['routing']);
+    assert.deepEqual(on({}), ['routing']);
+    for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips'])
+        assert.deepEqual(on({ ...ALL_OFF, [key]: true }), ['routing', key].sort((a, b) => MODULES.findIndex(m => m.name === a) - MODULES.findIndex(m => m.name === b)));
+    assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), ['fair_play', 'routing']);
+    assert.deepEqual(on({ ...ALL_OFF, good_neighbor: { protect_builds: true } }), ['routing', 'good_neighbor']);
+    // A profile can turn fair play on or off for its own agent.
+    assert.equal(MODULES[0].enabled({ fair_play: 'off' }, { fair_play: 'strict' }), true);
+    assert.equal(MODULES[0].enabled({ fair_play: 'strict' }, { fair_play: 'off' }), false);
+});
+
+test('the list an agent runs is the built-in modules, then its extra modules', async () => {
+    assert.deepEqual(await listModules({}), [...MODULES]);
+    await assert.rejects(listModules({ extra_modules: ['../settings'] }), /is not a module's name/);
+});
+
+test('starting the modules gives the agent a kernel, found from the agent and its bot, that follows the bot', () => {
+    const seen = [];
+    const bot = Object.assign(new EventEmitter(), { game: { dimension: 'overworld' } });
+    const agent = { name: 'andy', bot, prompter: { profile: { name: 'andy' } } };
+    const kernel = startModules(agent, [...MODULES, { name: 'watch', setup: ctx => {
+        seen.push(['setup', ctx.profile.name]);
+        ctx.at('plugins', () => seen.push('plugins'));
+        ctx.at('scope', (life, scope) => seen.push(scope));
+    } }], { config: { ...ALL_OFF, world_id: 'home' } });
+    assert.equal(kernelOf(agent), kernel);
+    assert.equal(kernelOf(bot), kernel);
+    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['routing', 'watch']);
+    bot.emit('inject_allowed');
+    bot.emit('spawn');
+    assert.deepEqual(seen, [['setup', 'andy'], 'plugins', 'world:home/overworld']);
+    kernel.dispose();
+});
+
+test('a module that fails to set up stops the start', () => {
+    const agent = { name: 'andy', bot: new EventEmitter(), prompter: { profile: {} } };
+    assert.throws(() => startModules(agent, [{ name: 'broken', setup() { throw new Error('no book'); } }], { config: ALL_OFF }),
+        /Module "broken" failed to set up: no book/);
+});
+
+test('the agent exits only once its modules have ended, with the first exit code asked for', async t => {
+    const events = [];
+    const agent = new Agent();
+    agent.name = 'Andy';
+    createKernel({ agent, log: quiet }).add({ name: 'saver', setup: ctx => ctx.at('end', async () => {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        events.push('saved');
+    }) });
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+    const exiting = agent.exit(0);
+    agent.exit(1);
+    assert.deepEqual(events, []);
+    await exiting;
+    assert.deepEqual(events, ['saved', ['exit', 0]]);
+});
+
+test('an agent with no modules has nothing to wait for at the end', async () => {
+    await endModules({ name: 'andy' });
+    await endModules(new Agent());
+});

@@ -101,7 +101,7 @@ test('a legacy stop ends the command chain and suppresses an already pending tur
     assert.ok(!replies.includes('Starting the earlier task.'));
 });
 
-test('cleanKill saves history and exits even when chat throws on a closed connection', t => {
+test('cleanKill saves history and exits even when chat throws on a closed connection', async t => {
     const agent = new Agent();
     const events = [];
     Object.assign(agent, {
@@ -115,7 +115,10 @@ test('cleanKill saves history and exits even when chat throws on a closed connec
     t.mock.method(console, 'error', () => {});
     t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
 
-    agent.cleanKill('Disconnected', 1);
+    const exiting = agent.cleanKill('Disconnected', 1);
+    // The history is saved at once; the exit follows when the modules have ended.
+    assert.deepEqual(events, [['add', 'system', 'Disconnected'], 'save']);
+    await exiting;
 
     assert.deepEqual(events, [['add', 'system', 'Disconnected'], 'save', ['exit', 1]]);
 });
@@ -137,21 +140,21 @@ function disconnectingAgent(t, spawned) {
     return { agent, events };
 }
 
-test('a kick after spawning saves the history before the process exits', t => {
+test('a kick after spawning saves the history before the process exits', async t => {
     const { agent, events } = disconnectingAgent(t, true);
 
     agent.onDisconnect('Kicked', 'You logged in from another location');
-    agent.onDisconnect('Disconnected', 'socketClosed');
+    await agent.onDisconnect('Disconnected', 'socketClosed');
 
     assert.deepEqual(events.filter(e => e === 'save'), ['save']);
     assert.ok(events.indexOf('save') < events.findIndex(e => e[0] === 'exit'));
-    assert.deepEqual(events.at(-1), ['exit', 1]);
+    assert.deepEqual(events.filter(e => e[0] === 'exit'), [['exit', 1]]);
 });
 
-test('a failed login exits without writing over the saved history', t => {
+test('a failed login exits without writing over the saved history', async t => {
     const { agent, events } = disconnectingAgent(t, false);
 
-    agent.onDisconnect('Kicked', 'You are not white-listed on this server!');
+    await agent.onDisconnect('Kicked', 'You are not white-listed on this server!');
 
     assert.deepEqual(events, [['exit', 1]]);
 });
@@ -181,12 +184,13 @@ test('a kick at the summary threshold saves the turns still waiting to be summar
     t.mock.method(console, 'error', () => {});
     t.mock.method(process, 'exit', () => {});
 
-    agent.onDisconnect('Kicked', 'You logged in from another location');
+    const exiting = agent.onDisconnect('Kicked', 'You logged in from another location');
 
     const saved = JSON.parse(readFileSync(agent.history.memory_fp, 'utf8'));
     assert.deepEqual(saved.turns.slice(0, -1), before);
     assert.equal(saved.turns.at(-1).role, 'system');
     assert.match(saved.turns.at(-1).content, /another location/);
+    await exiting;
 });
 
 test('clearing chat discards pending summaries without dropping newly added turns', async t => {

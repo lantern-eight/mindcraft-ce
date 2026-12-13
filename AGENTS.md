@@ -34,6 +34,9 @@ play**: the bot may only know and do what a human survival player could.
   `src/agent/memory/`, `docs/chest-sorting.md` for `src/agent/storage/`, `docs/smelting.md` for `src/agent/smelting/`, `docs/threat-reflexes.md` for
   `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, `docs/farming.md` for
   `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, `docs/trips.md` for `src/agent/trips/`, and `docs/corridors.md` for `src/agent/corridor/`.
+- `docs/framework.md` is how a module attaches to an agent: the manifest in its `index.js`, the kernel in
+  `src/agent/framework/`, lifetimes, and the list in `src/agent/modules.js` whose order is the order. Read it
+  before adding a module or changing when one attaches.
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` records what its
   library pins changed.

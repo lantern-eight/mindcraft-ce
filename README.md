@@ -252,6 +252,7 @@ all, to look into a world after a run.
 | [docs/stuck-recovery.md](docs/stuck-recovery.md) | Stuck recovery: what a walk tries when it is stuck or shut in, digging rock by hand, and what the model is told |
 | [docs/corridors.md](docs/corridors.md) | Corridors: the map a long walk is planned on, what a crossing costs, how a leg is walked and what a failed one marks, the far view, and why it is fair |
 | [docs/explore.md](docs/explore.md) | Exploring: the two commands, how the bot keeps its heading and gets round what is in the way, and why it is fair |
+| [docs/framework.md](docs/framework.md) | How a feature attaches to an agent: modules and their manifests, the kernel, lifetimes, the order everything runs in, and modules of your own |
 | [docs/prompt-caching.md](docs/prompt-caching.md) | How a model request is laid out so its start repeats, and the cache markers Claude gets |
 | [docs/edition-seam.md](docs/edition-seam.md) | What differs between Java and Bedrock below mineflayer, the one place this fork asks about it, and how to add a question |
 | [docs/setup.md](docs/setup.md) | Setup and configuration: providers, profiles, servers, Docker (inherited from Mindcraft-CE) |

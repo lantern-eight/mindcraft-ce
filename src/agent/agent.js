@@ -20,19 +20,7 @@ import { speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
-import { installFairPlay } from './fairplay/install.js';
-import { installStorage } from './storage/install.js';
-import { installThreatReflexes } from './reflexes/install.js';
-import { installGoodNeighbor } from './neighbor/install.js';
-import { installSmelting } from './smelting/install.js';
-import { installExplore } from './explore/install.js';
-import { installFarming } from './farming/install.js';
-import { installStuckRecovery } from './recovery/install.js';
-import { installToolCare } from './toolcare/install.js';
-import { installTrips } from './trips/install.js';
-import { installWorldMemory } from './memory/index.js';
-import { memoryLinks } from './library/memory_links.js';
-import { installRouting } from './corridor/install.js';
+import { listModules, startModules, endModules } from './modules.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { mapSourceFor } from './memory/index.js';
@@ -94,6 +82,9 @@ export class Agent {
         this.blocked_actions = settings.blocked_actions.concat(this.task.blocked_actions || []);
         blacklistCommands(this.blocked_actions);
 
+        // The modules are read before the bot is made: they are set up in the same tick as it, before its plugins load.
+        const modules = await listModules();
+
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
@@ -116,36 +107,9 @@ export class Agent {
         });
 
         initModes(this);
-        // Fair play (off unless settings.fair_play says otherwise): locks cheat mode, guards slash
-        // commands, and on spawn makes every world search answer only from what the bot has seen.
-        installFairPlay(this);
-        // World memory (settings.world_memory): the bot remembers what it has seen. Fair play opens it itself
-        // when it is on; this opens it when fair play is off. The links hand it what it uses of this fork's other modules.
-        installWorldMemory(this, { links: memoryLinks });
-        // This fork's routing (settings.corridors) with fair play off. Fair play installs its own when it is on.
-        installRouting(this);
-        // Chest sorting (off unless settings.chest_sorting is true): adds the chest commands.
-        installStorage(this);
-        // Threat reflexes (off unless settings.threat_reflexes is true): the creeper reflex.
-        installThreatReflexes(this);
-        // Smelting (off unless settings.smelting is true): smeltItem and clearNearestFurnace load a free
-        // furnace, shut it and come back, instead of standing at it.
-        installSmelting(this);
-        // Good-neighbor rules (settings.good_neighbor): the bot doesn't break what other players built.
-        installGoodNeighbor(this);
-        // Exploring (off unless settings.explore is true): adds !explore and !exploreFor.
-        installExplore(this);
-        // Farming (off unless settings.farming is true): adds the field commands.
-        installFarming(this);
-        // Stuck recovery (off unless settings.stuck_recovery is true): a walk that is stuck or shut in
-        // tries the next thing: looks round, backs out, digs plain rock by hand, and then says so.
-        installStuckRecovery(this);
-        // Tool care (off unless settings.tool_care is true): a walk's digs use a plain tool before an
-        // enchanted one, and never a tool's last few uses.
-        installToolCare(this);
-        // Trips (off unless settings.trips is true): adds !goToXZ and !goToXYZ, which say how a trip may get
-        // there: on foot only, digging, building, or any.
-        installTrips(this);
+        // This fork's modules (src/agent/modules.js), each off unless its setting turns it on. One that fails to
+        // set up throws, and the agent does not start without it.
+        startModules(this, modules);
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
@@ -161,7 +125,7 @@ export class Agent {
         const spawnTimeout = setTimeout(() => {
             const msg = `Bot has not spawned after ${spawnTimeoutDuration} seconds. Exiting.`;
             log(this.name, msg);
-            process.exit(1);
+            this.exit(1);
         }, spawnTimeoutDuration * 1000);
         this.bot.once('spawn', async () => {
             try {
@@ -198,7 +162,7 @@ export class Agent {
 
             } catch (error) {
                 console.error('Error in spawn event:', error);
-                process.exit(0);
+                this.exit(0);
             }
         });
     }
@@ -621,9 +585,9 @@ export class Agent {
     // Ends the process when the bot is kicked, its connection ends, or it can't connect. Handled once, for
     // whichever of those comes first. A bot that has spawned exits through cleanKill, which saves the
     // session's history first; one that never spawned has nothing new to save, and leaves the history
-    // file as it was.
+    // file as it was. Returns when the process has been told to exit.
     onDisconnect(event, reason) {
-        if (this._disconnectHandled) return;
+        if (this._disconnectHandled) return this._exiting;
         this._disconnectHandled = true;
 
         // handleDisconnection logs the reason to the console and the MindServer.
@@ -635,7 +599,16 @@ export class Agent {
                 console.error(`[onDisconnect] ${this.name}: failed to save before exiting`, error?.message || error);
             }
         }
-        process.exit(1);
+        return this.exit(1);
+    }
+
+    // Ends the process, once the modules have done what they must first (saving their files), which is waited
+    // for up to a deadline. The first call decides the exit code; a later one waits for the same exit.
+    exit(code = 1) {
+        this._exiting ??= endModules(this)
+            .catch(error => console.error(`[exit] ${this.name}: the modules did not end cleanly`, error?.message || error))
+            .then(() => process.exit(code));
+        return this._exiting;
     }
 
     cleanKill(msg='Killing agent process...', code=1) {
@@ -653,7 +626,7 @@ export class Agent {
             console.error(`[cleanKill] ${this.name}: failed to send exit message`, error?.message || error);
         }
         this.history.save();
-        process.exit(code);
+        return this.exit(code);
     }
     async checkTaskDone() {
         if (this.task.data) {

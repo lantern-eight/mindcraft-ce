@@ -137,6 +137,11 @@
         "description": "Screenshot JPEG quality (1-100); profiles can override this.",
         "default": 85
     },
+    "extra_modules": {
+        "type": "array",
+        "description": "Modules of your own, by name, from the extra_modules folder (names only, never paths; see docs/framework.md)",
+        "default": []
+    },
     "blocked_actions": {
         "type": "array",
         "description": "List of actions that are blocked",

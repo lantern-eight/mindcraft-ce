@@ -9,7 +9,19 @@
 // At run time, the memory open for an agent is its handle, `agent.worldMemory` (see installWorldMemory): ask its
 // questions (handle.js) rather than importing anything, so that a module works the same with world memory off.
 
-// Turning it on for an agent, and what it can be handed of the modules round it.
+import { defineModule } from '../framework/index.js';
+import { installWorldMemory } from './install.js';
+
+// World memory as a module of the agent (src/agent/modules.js). What it is handed of the modules round it comes
+// as its `links` option.
+export default defineModule({
+    name: 'world_memory',
+    about: 'The bot remembers what it has seen: chests, places, the ground it walked',
+    enabled: config => config.world_memory === true,
+    setup: ctx => installWorldMemory(ctx.agent, { config: ctx.config, ...ctx.options }),
+});
+
+// Turning it on for an agent by hand, and what it can be handed of the modules round it.
 export { installWorldMemory, attachWorldMemory, NO_LINKS, RECORDING_RULES, placeBank, asAction } from './install.js';
 // The pieces, for a host that puts them together its own way: the store, the recorder that fills it from what the
 // bot sees, and the navigator that walks the trail it keeps.

@@ -9,6 +9,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Modules of your own.** The new `extra_modules` setting names modules in an `extra_modules/` folder, which are
+  set up with the built-in ones when an agent starts. `docs/framework.md` says how to write one.
+
+### Changed
+
+- **An agent's modules are set up through one list** (`src/agent/modules.js`), in the order they always were. A
+  module whose setting is on and that fails to set up now stops the agent with its name in the error.
+- **A stopped agent gives its modules a moment to save.** Every exit, a stop asked by the MindServer or Ctrl-C
+  included, first waits up to 3 seconds for the modules to finish.
+
 ## [1.50.1-bedrock.1.52.1] - 2026-12-13
 
 A test 1.50.0 brought from Mindcraft-CE, of placing with a bucket, failed on `bedrock`: it asked for a Java version

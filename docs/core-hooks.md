@@ -11,6 +11,12 @@ list keeps that a small job instead of a hunt.
 `git log --grep "core hook 3"` finds it, and `git log --oneline -- <file>` lists everything that touched a
 file.
 
+**The modules' calls in `agent.js` are one call.** The rows that say "one import and one call:
+`installX(this)`" (2, 12, 24, 29, 30, 35, 37, 39, 40, 43, 45 and 47) say what each module needs when the agent
+starts. The call that sets them all up is `startModules(this, modules)`, the list it runs is
+`src/agent/modules.js`, in the order those rows give, and every exit of the agent goes through `this.exit`, which
+waits for the modules to end. See [framework.md](framework.md).
+
 | # | File | What the hook does | Why it can't live in a new module |
 |---|---|---|---|
 | 1 | `src/agent/library/world.js` (plus the new `world_queries.js` beside it) | Every block and entity search in world.js (`findBlocks`, `blockAt`, `entities`, `nearestEntity`) goes through a swappable provider. The default is the raw bot, so stock behavior is unchanged. `getNearestBlocksWhere` also drops positions that come back without a block | All of CE's commands, skills, reflexes and prompts search through world.js, so one provider changes them all at once. The setter lives in `world_queries.js`, not world.js, because world.js is handed to generated code |
