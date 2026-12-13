@@ -369,7 +369,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
   `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/stair_facing.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
-  `tests/round_check.test.js`, `tests/temp_dir_lint.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
+  `tests/round_check.test.js`, `tests/temp_dir_lint.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
   `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
