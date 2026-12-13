@@ -238,4 +238,4 @@ there that you would run yourself.
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `tests/framework/` | The tests of all of the above |
 | `tests/body/`, `tests/action/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner |
-| `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot, sets one piece of a module up, or stands in for the action runner |
+| `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, or stands in for the action runner |

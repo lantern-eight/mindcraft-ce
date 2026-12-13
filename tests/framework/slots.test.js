@@ -84,6 +84,21 @@ test('code handed only the bot asks by it; a bot no kernel knows gets the fallba
     assert.equal(ask(null, slot), 5);
 });
 
+test('a host can stand in for a slot\'s provider, or leave its answer out, and take that back', () => {
+    const slot = defineSlot({ name: 'reach', about: 'How far the bot hits', fallback: 5 });
+    const kernel = createKernel();
+    const putBack = kernel.standIn(slot, slot.fallback);
+    kernel.add({ name: 'fair_play', setup: ctx => { ctx.provide(slot, 3); } });
+    assert.equal(kernel.ask(slot), 5, 'the module\'s answer is left out, though it came later');
+    assert.match(kernel.describe(), /reach  fair_play \(a host stands in\)/);
+    putBack();
+    assert.equal(kernel.ask(slot), 3);
+    const stop = kernel.standIn(slot, 4);
+    assert.equal(kernel.ask(slot), 4);
+    stop();
+    assert.equal(kernel.ask(slot), 3);
+});
+
 test('the listing names each answered slot and who answers it', () => {
     const kernel = createKernel();
     kernel.add({ name: 'storage', setup: ctx => { ctx.provide(storer(), 'a'); } });

@@ -84,6 +84,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     let caughtUpLater = null;
     /** Slot -> who provides it, and the answer. */
     const provided = new Map();
+    /** Slot -> what a host has answering in place of its provider (`standIn`). */
+    const standIns = new Map();
     /** Point name -> the point of that name this kernel has met: two points may not share one. */
     const named = new Map();
     /** Pipeline -> its chain: the interceptors and observers attached here. */
@@ -117,9 +119,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         scope.own(() => { if (provided.get(slot) === entry) provided.delete(slot); });
     }
 
-    /** A slot's answer: what its provider gave, or its fallback. */
+    /** A slot's answer: what its provider gave, or its fallback; or what a host has standing in for either. */
     function ask(slot) {
-        const entry = provided.get(slot);
+        const entry = standIns.get(slot) ?? provided.get(slot);
         return entry ? entry.value : known(slot, 'slot').fallback;
     }
 
@@ -335,6 +337,20 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         ask,
 
         /**
+         * Has a slot answer `value` in place of whoever provides it, now or later, from outside any module: a test
+         * or a live scene that stands in for a module, or leaves one module's answer out (with the slot's fallback
+         * as the value).
+         * @param {object} slot
+         * @param {any} value
+         * @returns {() => void} takes the stand-in away, and the provider's answer is back
+         */
+        standIn(slot, value) {
+            const entry = { value };
+            standIns.set(known(slot, 'slot'), entry);
+            return () => { if (standIns.get(slot) === entry) standIns.delete(slot); };
+        },
+
+        /**
          * Intercepts a pipeline from outside any module (a host, or a test standing in for a module): before
          * every module's interceptor of the same band.
          * @param {object} pipeline
@@ -463,7 +479,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             lines.push('', '# Slots, by name, with who provides each');
             const answered = [...provided].map(([slot, entry]) => [slot.name, entry.by]).sort(([a], [b]) => a.localeCompare(b));
             const slotWidth = Math.max(0, ...answered.map(([name]) => name.length));
-            for (const [name, by] of answered) lines.push(`${name.padEnd(slotWidth)}  ${by}`);
+            const stoodInFor = new Set([...standIns.keys()].map(slot => slot.name));
+            for (const [name, by] of answered) lines.push(`${name.padEnd(slotWidth)}  ${by}${stoodInFor.has(name) ? ' (a host stands in)' : ''}`);
             if (!answered.length) lines.push('-');
             lines.push('', '# Pipelines, by name: who intercepts each, outermost first, then who observes it');
             const run = [...chains].map(([point, chain]) => {

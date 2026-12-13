@@ -231,7 +231,7 @@ and walks to each in turn (`src/agent/library/route_travel.js`). With the map of
 that runs, and a far walk is planned on the tile map as above.
 
 With the map on (and `topography_routing` left on), the route goes first for every long walk, not only for the
-two commands Mindcraft-CE routes: `map_route.js` takes the long-walk slot in `travel_guide.js` (`setMapRoute`), which
+two commands Mindcraft-CE routes: `map_route.js` answers travel's `MAP_ROUTE` slot (`src/agent/library/points.js`), which
 every walk in `skills.js` reaches through `goToGoal`. Each waypoint is walked by `goToGoal` again, so fair legs,
 the trail, tool care and stuck recovery all walk it; a long walk inside a route is the one this fork would have
 made. Where the map can't help, that walk takes over:
@@ -280,8 +280,8 @@ out by walking.
 | `src/agent/perception/skyline.js` | The far view |
 | `src/agent/legs/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
 
-It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`, and the map route through
-`setMapRoute` beside it. The one edit to a file
+It is hooked into travel by answering the `LONG_WALK` slot that `src/agent/library/travel_guide.js` asks, and the
+map route by answering `MAP_ROUTE` beside it (`src/agent/library/points.js`), each for its own bot. The one edit to a file
 of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed back (core hook 41 in
 [core-hooks.md](core-hooks.md)).
 

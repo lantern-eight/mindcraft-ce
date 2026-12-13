@@ -13,7 +13,6 @@ import { requestWatcher } from '../storage/asker.js';
 import { ask } from '../framework/index.js';
 import { FIELD_OWNERS } from '../farming/points.js';
 import { placeCostAt } from './place_costs.js';
-import { setTravelGuide } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 
 // What a spot in a place the bot's legs turned back from costs a remembered way: enough that no way is followed
@@ -50,6 +49,4 @@ export const memoryLinks = Object.freeze({
     placementKind: (bot, block) => (protectorOf(bot) ? placementKind(bot, block) : 'temporary'),
     // A trip told to only walk, or only dig, or only build gets past a blockage on the trail that way.
     shapeMovements: (bot, movements) => shapeForTrip(bot, movements),
-    // Travel asks memory's navigator for a known way before it plans a walk.
-    useTravelGuide: guide => setTravelGuide(guide),
 });

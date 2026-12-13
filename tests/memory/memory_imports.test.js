@@ -14,7 +14,9 @@ import { localImportsOf } from '../helpers/local_imports.js';
 const DIR = 'src/agent/memory/';
 
 // What memory is built on, by folder.
-const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/', 'src/agent/body/', 'src/agent/action/'];
+const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/', 'src/agent/body/', 'src/agent/action/',
+    // What the skills ask of the modules, where memory answers for travel.
+    'src/agent/library/points.js'];
 // Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands and chunk feed,
 // the skills, the action context, and the game data.
 const CE_FILES = ['src/agent/settings.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',

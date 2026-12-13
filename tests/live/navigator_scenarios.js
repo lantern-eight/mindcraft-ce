@@ -54,7 +54,8 @@ try {
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
-    const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
+    const { TRAVEL_GUIDE } = await import('../../src/agent/library/points.js');
+    const { silence } = await import('../helpers/slots.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -347,7 +348,7 @@ try {
     await step('for comparison: the same trip with no known way goes straight through the wall', async () => {
         // The scene is rebuilt and the guide taken away, so this is travel as it is without the trail.
         // What it does is reported, not asserted: it is here to show what the known way changes.
-        setTravelGuide(null);
+        silence(bot, TRAVEL_GUIDE);
         await build();
         await cmd(`tp ${NAME} ${START.x + 0.5} ${START.y} ${START.z + 0.5} -90 0`);
         await delay(1500);

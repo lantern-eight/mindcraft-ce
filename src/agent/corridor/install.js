@@ -14,7 +14,7 @@
 // list a route over Cartography's map goes by.
 import settings from '../settings.js';
 import { defineModule, runAlone } from '../framework/index.js';
-import { setLongWalk } from '../library/travel_guide.js';
+import { LONG_WALK, MAP_ROUTE } from '../library/points.js';
 import { walkCorridor, takeHandBack } from './walker.js';
 import { memorySurvey } from './survey.js';
 import { handBackLimits } from './hand_back.js';
@@ -26,7 +26,7 @@ import { farView } from '../perception/skyline.js';
 import { lookAround } from '../perception/look_around.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { WORLD_MEMORY } from '../memory/points.js';
-import { installMapRouting } from './map_route.js';
+import { mapRouteFor } from './map_route.js';
 import { stuckHolder } from '../recovery/install.js';
 
 /**
@@ -55,23 +55,25 @@ function selfAndOthers(limits) {
  *   ways it hasn't looked lately, calling `each` at every look; used with the far view, which sees the way faced
  * @param {(bot: object) => () => void} [options.holdStuck] - holds the agent's stuck handling while the walk
  *   climbs out of a hollow (recovery/install.js's stuckHolder)
- * @returns {{heights: boolean, farView: boolean, handBack: boolean}|null} what was installed, or null when the setting is off
+ * @returns {{walk: Function, parts: {heights: boolean, farView: boolean, handBack: boolean}}|null} the long walk
+ *   along a corridor (the answer to travel's `LONG_WALK`, library/points.js) and which parts of the map it goes
+ *   by, or null when the setting is off
  */
-export function installCorridors(bot, { config = settings, profile = null, getMemory = () => null, farView = null, lookRound = null, holdStuck = null } = {}) {
+export function corridorWalk(bot, { config = settings, profile = null, getMemory = () => null, farView = null, lookRound = null, holdStuck = null } = {}) {
     // Only an outright `true` turns it on, so a config that leaves the key out walks in stretches.
-    if (config.corridors !== true) { setLongWalk(null); return null; }
+    if (config.corridors !== true) return null;
     const custom = config.corridors_custom ?? {};
     const isSolid = name => bot.registry?.blocksByName?.[name]?.boundingBox === 'block';
     const heights = custom.heights !== false ? memorySurvey({ getMemory, isSolid }) : null;
     const far = custom.far_view !== false ? farView : null;
     const survey = heights || far ? (b, map) => { heights?.(b, map); far?.(b, map); } : null;
     const handBack = custom.hand_back !== false ? selfAndOthers(handBackLimits(settings.topography_handback, config.topography_handback, profile?.topography_handback)) : null;
-    setLongWalk(async (b, goal, log, options) => {
+    const walk = async (b, goal, log, options) => {
         await walkCorridor(b, goal, log, { ...options, survey, glance: far, lookRound: far ? lookRound : null, handBack, holdStuck });
         const handedBack = takeHandBack(b);
         return handedBack ? { handBack: handedBack } : null;
-    });
-    return { heights: Boolean(heights), farView: Boolean(far), handBack: Boolean(handBack) };
+    };
+    return { walk, parts: { heights: Boolean(heights), farView: Boolean(far), handBack: Boolean(handBack) } };
 }
 
 export const routing = defineModule({
@@ -107,7 +109,7 @@ const WHOLE_VIEW = sightRules({ sight: 'all', fov_degrees: 360 });
 function setup(ctx) {
     const { agent, bot, config, profile } = ctx;
     // A long walk is routed over Cartography's map first, when the map is on, whatever the bot walks on.
-    installMapRouting(agent);
+    ctx.provide(MAP_ROUTE, mapRouteFor(agent));
     const merged = { ...config, ...profile };
     const rules = ctx.ask(SIGHT_RULES);
     if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return null;
@@ -144,15 +146,17 @@ function setup(ctx) {
                 getEntities: rules ? () => worldQueries(bot).entities(bot) : undefined,
             });
         }
-        // A long walk on those legs is planned along a corridor, when `corridors` is on.
-        handle.corridors ??= installCorridors(bot, {
-            config: merged, profile, getMemory: () => ctx.ask(WORLD_MEMORY) ?? null, farView: farView(bot, { getPerception }),
-            // A bot that sees only the way it faces turns to look before it plans, every way afresh: a way it
-            // faced a moment ago was not looked at for the land far off. One that sees all round never turns.
-            lookRound: rules ? (b, each) => lookAround(b, { since: Date.now(), each }) : null,
-            holdStuck: stuckHolder(agent),
-        });
     });
+    // A long walk on those legs is planned along a corridor, when `corridors` is on.
+    const corridors = corridorWalk(bot, {
+        config: merged, profile, getMemory: () => ctx.ask(WORLD_MEMORY) ?? null, farView: farView(bot, { getPerception }),
+        // A bot that sees only the way it faces turns to look before it plans, every way afresh: a way it
+        // faced a moment ago was not looked at for the land far off. One that sees all round never turns.
+        lookRound: rules ? (b, each) => lookAround(b, { since: Date.now(), each }) : null,
+        holdStuck: stuckHolder(agent),
+    });
+    if (corridors) ctx.provide(LONG_WALK, corridors.walk);
+    handle.corridors = corridors?.parts ?? null;
     ctx.listen(bot, 'end', () => fairLegsOf(bot)?.stop());
 
     agent.routing = handle;

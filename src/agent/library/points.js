@@ -108,3 +108,36 @@ export const LAST_RESORTS = defineSlot({ name: 'last_resorts', about: 'What a wa
  * Mindcraft. The threat reflexes, which ask every round, keep one.
  */
 export const PATH_VERDICTS = defineSlot({ name: 'path_verdicts', about: 'Recent answers to whether the bot can walk to a mob, kept between asks' });
+
+/**
+ * A way toward a goal that the bot already knows, walked before a walk is planned:
+ * `(bot, goal, log) => Promise<{followed?: boolean, noDigging?: boolean}|null>`.
+ *
+ * Every walk in skills.js ends in goToGoal, which asks here first (`followKnownWay`, travel_guide.js). A guide
+ * only ever has to get the bot closer: goToGoal plans the rest from wherever it left the bot. It may find the
+ * way blocked by someone's build (`noDigging`), and the rest of the trip then digs nothing. It rejects only for
+ * a trip that was interrupted. World memory answers with the bot's trail. With no answer nothing is walked
+ * first, as in Mindcraft.
+ */
+export const TRAVEL_GUIDE = defineSlot({ name: 'travel_guide', about: 'Walks the bot along a way it already knows, before a walk is planned' });
+
+/**
+ * How a long walk is made before goToGoal plans to the goal itself:
+ * `(bot, goal, log, { between }) => Promise<{handBack?: string}|null>`.
+ *
+ * A bot with fair legs makes a long walk a stretch at a time (legs/stretches.js), which is what is done with no
+ * answer; a bot without them makes none. An answer is called in place of stretches and like them only ever has
+ * to get the bot closer; `between` asks the travel guide again on the way. It may stop short to hand the trip
+ * back to whoever sent the bot, having said why (`handBack`). Routing answers with a walk along a corridor.
+ */
+export const LONG_WALK = defineSlot({ name: 'long_walk', about: 'Another way of making a long walk than a stretch at a time' });
+
+/**
+ * A long walk routed over a map, which goes before the long walk above:
+ * `(bot, goal, log, { between, longWalk }) => Promise<{handBack?: string}|null>`.
+ *
+ * It is handed the long walk that would have been made (`longWalk`, to call with the same arguments), and makes
+ * that one where the map can't help. Routing answers with a route over Cartography's map. With no answer the
+ * long walk is made as it is.
+ */
+export const MAP_ROUTE = defineSlot({ name: 'map_route', about: 'Routes a long walk over a map first' });

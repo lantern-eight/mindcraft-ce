@@ -19,3 +19,14 @@ export function answer(agentOrBot, slot, value) {
     given.delete(slot);
     if (value !== null) given.set(slot, kernel.provide(slot, value, 'test'));
 }
+
+/**
+ * Has a slot answer as if no module provided it, whoever does: for a scene that wants one module's part left
+ * out (the trail a walk would follow, say).
+ * @param {object} agentOrBot - an agent (it has a `bot`), or a bot by itself
+ * @param {object} slot - from a points.js
+ * @returns {() => void} puts the module's answer back
+ */
+export function silence(agentOrBot, slot) {
+    return kernelFor(agentOrBot.bot ? agentOrBot : { bot: agentOrBot }).standIn(slot, slot.fallback);
+}

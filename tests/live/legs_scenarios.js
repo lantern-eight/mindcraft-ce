@@ -72,7 +72,8 @@ try {
     const { installFairLegs, fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { STRETCH_FROM } = await import('../../src/agent/legs/stretches.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
-    const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
+    const { TRAVEL_GUIDE } = await import('../../src/agent/library/points.js');
+    const { silence } = await import('../helpers/slots.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
@@ -96,7 +97,7 @@ try {
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'legs-live-')) });
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
-    setTravelGuide(null); // the legs alone: no walk here follows the trail
+    silence(bot, TRAVEL_GUIDE); // the legs alone: no walk here follows the trail
 
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth

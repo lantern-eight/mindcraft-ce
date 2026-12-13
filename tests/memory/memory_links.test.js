@@ -18,6 +18,8 @@ import { guardBot } from '../../src/agent/neighbor/enforce.js';
 import { createProtector } from '../../src/agent/neighbor/protect.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { attach } from '../helpers/attach.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { TRAVEL_GUIDE } from '../../src/agent/library/points.js';
 
 /** An agent on a small stone floor with a chest and a wheat field in view, ready for memory to be installed. */
 function plainAgent({ pathfinder = false } = {}) {
@@ -61,18 +63,15 @@ test('with no links, memory records and recalls, names no field owner, and hands
 
 test('memory uses each link it is handed, and does without the ones left out', () => {
     const agent = plainAgent({ pathfinder: true });
-    const guides = [];
     const watched = [];
     const links = {
         fieldOwnerOf: (bot, field) => (bot === agent.bot && field.min.x === 6 ? "Alex's field" : null),
         watchRequests: who => { watched.push(who); return { behind: () => ({ asked: true, by: 'Alex' }) }; },
-        useTravelGuide: guide => guides.push(guide),
         priceAt: null,
     };
     const handle = install(agent, links);
     try {
-        assert.equal(guides.length, 1, 'travel is handed the guide once the navigator is made');
-        assert.equal(typeof guides[0], 'function');
+        assert.equal(typeof ask(agent, TRAVEL_GUIDE), 'function', 'travel has memory\'s guide to ask');
         assert.deepEqual(watched, [agent], 'the watcher is started for this agent');
         assert.deepEqual(handle.asker(), { asked: true, by: 'Alex' });
         assert.equal(handle.links.priceAt, NO_LINKS.priceAt, 'a link given as null is done without');
@@ -136,13 +135,12 @@ test('a kept block is for whoever plainly asked for the action as it started, no
     } finally { agent.bot.emit('end'); }
 });
 
-test('a bot without the pathfinder gets no navigator, and travel no guide', () => {
+test('a bot without the pathfinder gets no navigator, and travel\'s guide finds nothing', async () => {
     const agent = plainAgent();
-    const guides = [];
-    const handle = install(agent, { useTravelGuide: guide => guides.push(guide) });
+    const handle = install(agent, {});
     try {
         assert.equal(handle.navigator, null);
-        assert.deepEqual(guides, []);
+        assert.equal(await ask(agent, TRAVEL_GUIDE)(agent.bot, { x: 40, y: 1, z: 0 }, () => {}), null);
     } finally { agent.bot.emit('end'); }
 });
 

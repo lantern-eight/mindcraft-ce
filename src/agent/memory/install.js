@@ -13,8 +13,8 @@
 //
 // Memory imports only what it is built on (perception, the edition seam, the per-world scope) and Mindcraft-CE's
 // files, none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block
-// is, who asked for what the bot is doing, how a trip may get past a blockage, the hook travel asks before it
-// plans a walk) it is handed as links when it is installed; NO_LINKS says what each is for, and what memory does
+// is, who asked for what the bot is doing, how a trip may get past a blockage) it is handed as links when it is
+// installed; NO_LINKS says what each is for, and what memory does
 // without it. library/memory_links.js fills them in for this fork.
 import { routeMemory } from './route_memory.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
@@ -22,6 +22,7 @@ import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { WORLD_MEMORY } from './points.js';
 import { OPEN_BLOCK } from '../body/points.js';
 import { ACTION } from '../action/points.js';
+import { TRAVEL_GUIDE } from '../library/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { registerCommand } from '../commands/index.js';
@@ -67,20 +68,16 @@ export const NO_LINKS = Object.freeze({
     /** (bot, movements) => void: shapes the pathfinder's movements for a hop that gets past a blockage on the
      *  trail, as the trip in flight may go (on foot only, say). Without it, the careful settings alone. */
     shapeMovements: () => {},
-    /** (guide) => void: hands travel the guide it asks before it plans a walk, (bot, goal, log) => found.
-     *  Without it, travel never follows the trail, and only !goToPlace and the commands use memory. */
-    useTravelGuide: () => {},
 });
 
 /** The links given, with NO_LINKS standing in for any left out. */
 const withDefaults = links => ({ ...NO_LINKS, ...Object.fromEntries(Object.entries(links ?? {}).filter(([, way]) => way)) });
 
-// One navigator per bot, for the world it is in now. Travel has a single hook for every bot in the
-// process, so the guide installed there looks the bot's own navigator up here.
+// One navigator per bot, for the world it is in now: the guide travel asks looks the bot's up here.
 const navigators = new WeakMap();
 
 /**
- * The guide travel calls before it plans a walk: follows the trail when this bot knows a way, and says
+ * The guide travel asks before it plans a walk (`TRAVEL_GUIDE`, library/points.js): follows the trail when this bot knows a way, and says
  * what it found: `followed` when it walked part of the way, `noDigging` when the way was blocked by someone's
  * build.
  * Anything that goes wrong is logged and left to ordinary travel, except an interrupt, which has to
@@ -128,8 +125,7 @@ export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOption
     recorder = createRecorder({ bot, memory, placement });
     const perception = createPerception({ bot, rules, memory: recorder.view, ...perceptionOptions });
     recorder.attach(perception);
-    // Travel follows the trail from here on, when memory is handed its hook. A bot without the pathfinder (a
-    // test stub) simply has none.
+    // Travel follows the trail through the navigator. A bot without the pathfinder (a test stub) has none.
     // A remembered block stands in the way when it is solid and is not a door or gate, which opens.
     const blocksWay = name => bot.registry.blocksByName[name]?.boundingBox === 'block' && moveKindOf(name) !== 'door';
     // A way that leads deeper into a place that costs more to walk, or into one the bot's legs turned back from,
@@ -141,10 +137,8 @@ export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOption
     const ownerOf = cell => links.ownerOf(bot, cell);
     const legs = pathfinderLegs(bot, { shapeMovements: movements => links.shapeMovements(bot, movements) });
     const navigator = bot.pathfinder ? createNavigator({ memory, legs, blocksWay, isDoor, ownerOf, priceAt, givenUpAt }) : null;
-    if (navigator) {
-        navigators.set(bot, navigator);
-        links.useTravelGuide(guide);
-    } else navigators.delete(bot);
+    if (navigator) navigators.set(bot, navigator);
+    else navigators.delete(bot);
     return { memory, recorder, perception, navigator };
 }
 
@@ -304,6 +298,8 @@ function setup(ctx) {
     agent.worldMemory = handle;
     ctx.own(() => { if (agent.worldMemory === handle) delete agent.worldMemory; });
     ctx.provide(WORLD_MEMORY, handle);
+    // Travel asks for a way the bot knows before it plans a walk: its trail, once a world is open.
+    ctx.provide(TRAVEL_GUIDE, guide);
     console.log('[world memory] On.');
     return handle;
 }

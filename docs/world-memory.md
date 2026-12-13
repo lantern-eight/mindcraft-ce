@@ -407,7 +407,7 @@ looked down on, up to the height its eye was at, and under a roof it looked up a
 far as the eye: in a tunnel the bot sees the floor and the roof from the height it stands at, and the rock
 over and under the tunnel is no more open for that. Saved places are swapped in through a stand-in with the same
 calls as the place bank. Travel has one line added: before it plans a walk, it asks a guide whether the
-bot knows a way, and the navigator is that guide, handed to travel through memory's `useTravelGuide` link. See
+bot knows a way, and the navigator is that guide: memory answers travel's `TRAVEL_GUIDE` slot with it. See
 [`core-hooks.md`](core-hooks.md).
 
 **Standing by itself.** World memory imports its own files, what it is built on (perception, the edition seam,
@@ -425,7 +425,6 @@ without one it isn't given:
 | `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place; and who plainly asked for each action as it starts, whom the blocks it builds to keep are for | Who told is not recorded, and what the bot builds is its own |
 | `placementKind(bot, block)` | Whether a block the bot just placed is to stay or to take down again (good-neighbor rules, and only while they are on), so a kept one is tagged `kept`, with the player who asked for it | Every block the bot places is `placed` |
 | `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |
-| `useTravelGuide(guide)` | Hands travel the navigator as the guide it asks before it plans a walk | Travel never follows the trail; `!goToPlace` and the commands still use it |
 
 `src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` and fair play's installer pass them.
 `NO_LINKS` in `install.js` is the list. Code outside the folder imports only `index.js`, and `kinds.js` and
