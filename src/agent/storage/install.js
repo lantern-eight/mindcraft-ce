@@ -16,7 +16,7 @@ import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { requestWatcher } from './asker.js';
 import { loadChestBook } from './chest_book.js';
 import { chestUseRefusal, ownerLabel, storageCommands } from './commands.js';
-import { isSortable } from './chests.js';
+import { isSortable, SORTABLE } from './chests.js';
 import { setChestOwners } from '../library/chest_owners.js';
 import { goodNeighborRules } from '../neighbor/rules.js';
 import { setChestRule } from '../library/chest_rule.js';
@@ -25,6 +25,9 @@ import { setFetcher } from '../library/fetch_way.js';
 import { setStorer } from '../library/store_way.js';
 import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
+
+// A box over the whole of a world, for asking memory about everything it knows.
+const WORLD_MIN = Object.freeze({ x: -3e7, y: -2048, z: -3e7 }), WORLD_MAX = Object.freeze({ x: 3e7, y: 2048, z: 3e7 });
 
 /** Whose a chest is, in a word or two for a list: "unclaimed" when nobody has said. */
 const ownerWord = owner => (owner === null ? 'unclaimed' : ownerLabel(owner));
@@ -104,11 +107,15 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
         const feet = agent.bot.entity?.position;
         return memory && feet ? memory.findItem(name, feet, { limit: 12 }).filter(hit => hit.items?.[name] > 0) : [];
     };
+    // Every chest block the bot remembers in this world, and a place it knows by name, for marking many chests
+    // at once (!markRememberedChests). Null with world memory off: then it knows only the chests it sees.
+    const rememberedChests = () => (agent.worldMemory?.isOpen ? agent.worldMemory.thingsWithin(WORLD_MIN, WORLD_MAX, { names: SORTABLE }) : null);
+    const placeNamed = name => agent.worldMemory?.placeNamed?.(name) ?? null;
     // Whose a remembered chest is, for !recall (library/chest_owners.js): what the book was told, or "unclaimed".
     setChestOwners(agent.bot, thing => (isSortable(thing?.name) ? ownerWord(bookNow().at(thing.x, thing.y, thing.z)?.owner ?? null) : null));
 
     // !chests lists shelves with what the bot saw on them, so it is told what memory believes too.
-    const commands = storageCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, signNear, ...deps } });
+    const commands = storageCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, signNear, rememberedChests, placeNamed, ...deps } });
     // Putting away and fetching have their own setting, and use the same chest book.
     if (config.store_and_fetch === true) {
         commands.push(...stowCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, similar, remembered, signNear, ...deps } }));

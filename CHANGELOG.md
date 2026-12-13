@@ -37,6 +37,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the bot may take from that is too far for a fetch is named as one to go to. `!recall` says whose each
   remembered chest is, `unclaimed` when nobody has said
   ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
+- `!markRememberedChests(place, beyond, owner)` says whose many chests are at once, from what the bot remembers:
+  the chests inside a place it knows by name, the ones more than so many blocks away, or both. "Anything past
+  100 blocks from here is loot" is one command. Only chests nobody has spoken for are marked, only a player can
+  say they are loot, and it needs world memory
+  ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
 - `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
   the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
   from a hostile mob it may not fight (a named zombie) when it comes.

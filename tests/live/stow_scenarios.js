@@ -474,6 +474,43 @@ try {
         return { refused: refused.named, skill: refused.skill, asked: asked.text };
     });
 
+    const FAR = [120, GROUND_Y, -10];
+    await step('a chest far away that nobody has spoken for: a short fetch asks about it, a player says all out there is loot, and the bot takes from it', async () => {
+        const [x, y, z] = FAR;
+        // The bot walks far out, finds a chest and looks in it, as a player exploring would.
+        await cmd(`tp ${NAME} ${x + 0.5} ${y} ${z + 3.5} 180 10`);
+        await delay(2500);
+        await cmd(`setblock ${x} ${y} ${z} ${stage.block('chest', { facing: 'south' })}`);
+        await fill(FAR, { 0: 'emerald x5' });
+        await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5), true);
+        await settled();
+        const looked = await run('Alice', '!viewChestAt', FAR, 60);
+        assert.match(looked.text, /emerald 5/, looked.text);
+        await cmd(`tp ${NAME} 0.5 70 -6.5 180 10`);
+        await delay(2500);
+        await settled();
+
+        const short = await run('system', '!fetchItem', ['emerald', 2], 60);
+        assert.equal(short.status, 'failed', short.text);
+        assert.match(short.text, /Farther away, you remember 5 emerald in an unclaimed chest at 120, -?\d+, -10 \(\d+ blocks away\): ask a player whether you may take from it/, short.text);
+        const recalled = await agent.handleMessage('system', () => getCommand('!recall').perform(agent, 'emerald'));
+        assert.match(recalled, /- chest at 120, -?\d+, -10 \(unclaimed\): emerald 5/, recalled);
+
+        const marked = await agent.handleMessage('Alice', () => getCommand('!markRememberedChests').perform(agent, 'anywhere', 64, 'loot'));
+        assert.match(marked, /^Marked 1 chest you remember, more than 64 blocks from here, as loot .*: 120, -?\d+, -10\.$/, marked);
+        const told = await run('system', '!fetchItem', ['emerald', 2], 60);
+        assert.match(told.text, /Farther away, you remember 5 emerald in the chest at 120, -?\d+, -10 \(loot\), \d+ blocks away: go there and fetch again/, told.text);
+
+        await cmd(`tp ${NAME} ${x + 0.5} ${y} ${z + 3.5} 180 10`);
+        await delay(2500);
+        await settled();
+        const fetched = await run('system', '!fetchItem', ['emerald', 2], 60);
+        assert.equal(fetched.status, 'ok', fetched.text);
+        assert.equal(carried('emerald'), 2);
+        assert.equal(countIn(await read(FAR), 'emerald'), 3);
+        return { short: short.text, recalled, marked, told: told.text, fetched: fetched.text };
+    });
+
     await step('after all of that, the bot sent no command', () => {
         stage.sentNoCommand(bot);
     });

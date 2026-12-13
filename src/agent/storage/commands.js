@@ -267,6 +267,58 @@ function chestAt(bot, pos, env, { shelves = false } = {}) {
     return chestsFrom([{ name: block.name, position: cell, entity: block.entity, getProperties: () => block.getProperties?.() ?? null }], { ...halvesOn(bot), shelves })[0];
 }
 
+const LISTED = 8;   // how many of the chests marked a result names
+const NOWHERE = new Set(['', 'anywhere', 'any', 'everywhere', 'all']);
+
+/**
+ * !markRememberedChests: says whose the chests the bot remembers are, many at once: those inside a place it
+ * knows by name, those more than so many blocks from where it stands, or both. For "anything out past my base
+ * is loot" and "the chests in the mineshaft are loot". Only chests nobody has spoken for are marked: an owner
+ * a player gave is never overwritten here.
+ * @param {object} bot
+ * @param {string} placeText - a place's name, or "anywhere"
+ * @param {number} beyond - only chests more than this many blocks from the bot; 0 for no such limit
+ * @param {string} whoseText - whose they are, as !markChest takes it
+ * @param {object} deps - as the other commands take them, plus `rememberedChests()` (every chest block world
+ *   memory knows of here as `{x, y, z, name}`, or null with memory off) and `placeNamed(name)` (a place by
+ *   name, with its `min` and `max` once the bot has seen it)
+ */
+export function markRemembered(bot, placeText, beyond, whoseText, deps = {}) {
+    const env = { ...real, ...deps };
+    const placeName = String(placeText ?? '').trim().replace(/^["']|["']$/g, '');
+    const far = Number.isFinite(beyond) && beyond > 0 ? beyond : 0;
+    const anywhere = NOWHERE.has(placeName.toLowerCase());
+    if (anywhere && !far) {
+        return toolResult('failed', 'Say where: a place you know by name, or how far from here (more than 0 blocks). Every chest you remember is never marked at once.');
+    }
+    const marking = readMarking(bot, whoseText, 'same', env);
+    if (marking.error) return toolResult('failed', marking.error);
+    const remembered = env.rememberedChests?.() ?? null;
+    if (!remembered) return toolResult('failed', 'You remember no chests: world memory is off. Mark the chests you can see with !markChests.');
+    let place = null;
+    if (!anywhere) {
+        place = env.placeNamed?.(placeName) ?? null;
+        if (!place) return toolResult('failed', `You know no place called "${placeName}". !places lists the places you know, and !namePlace names the one you stand in.`);
+        if (!place.min || !place.max) return toolResult('failed', `You have not seen "${place.name}" yet, so you know of no chest in it.`);
+    }
+    const feet = bot.entity?.position ?? { x: 0, y: 0, z: 0 };
+    const inPlace = c => !place || (c.x >= place.min.x && c.x <= place.max.x && c.y >= place.min.y && c.y <= place.max.y && c.z >= place.min.z && c.z <= place.max.z);
+    const farEnough = c => !far || Math.hypot(c.x + 0.5 - feet.x, c.y + 0.5 - feet.y, c.z + 0.5 - feet.z) > far;
+    const there = remembered.filter(c => isSortable(c.name) && inPlace(c) && farEnough(c));
+    const free = there.filter(c => (env.book.at(c.x, c.y, c.z)?.owner ?? null) === null);
+    const taken = there.length - free.length;
+    const where = [place ? `in "${place.name}"` : null, far ? `more than ${far} blocks from here` : null].filter(Boolean);
+    if (!free.length) {
+        return toolResult('failed', `You remember no chest with no owner yet ${where.join(' and ')}.${taken ? ` ${taken} there already ${taken === 1 ? 'has' : 'have'} one.` : ''}`);
+    }
+    for (const c of free) env.book.mark({ x: c.x, y: c.y, z: c.z, also: null, name: c.name }, marking.word);
+    const listed = free.slice(0, LISTED).map(at).join('; ');
+    const more = free.length > LISTED ? `; and ${free.length - LISTED} more` : '';
+    const left = taken ? ` ${taken} ${plural(taken, 'chest')} there already had an owner and ${taken === 1 ? 'was' : 'were'} left as ${taken === 1 ? 'it is' : 'they are'}.` : '';
+    return toolResult('ok', `Marked ${free.length} ${plural(free.length, 'chest')} you remember, ${where.join(' and ')}, as ${ownerText(marking.word.owner)}: ${listed}${more}.${left}`
+        + newNameNote(marking.word.owner ?? null, marking.wasKnown, env, bot));
+}
+
 /**
  * Forgets what was said about chests the bot can see are gone. An entry stays while its spot is out
  * of sight: the bot cannot know, and a chest it merely cannot see is still someone's.
@@ -761,6 +813,17 @@ export function storageCommands({ book, save = () => {}, asker = () => ({}), dep
                 'sorting': { type: 'string', description: SORTING_PARAM },
             },
             perform: quick((agent, which, distance, owner, sorting) => markChests(agent.bot, which, distance, owner, sorting, env(agent))),
+        } },
+        { command: {
+            name: '!markRememberedChests',
+            description: 'Record the owner of many chests you remember at once, however far away, when a player says "anything out past my base is loot" or "the chests in the mineshaft are loot". '
+                + 'Only chests with no owner yet are marked. Needs world memory.',
+            params: {
+                'place': { type: 'string', description: 'A place you know by name (see !places): only chests inside it. "anywhere" for no place.' },
+                'beyond': { type: 'int', description: 'Only chests more than this many blocks from where you stand. 0 for no such limit.', domain: [0, 100000, '[]'] },
+                'owner': { type: 'string', description: OWNER_PARAM },
+            },
+            perform: quick((agent, place, beyond, owner) => markRemembered(agent.bot, place, beyond, owner, env(agent))),
         } },
         { action: true, command: {
             name: '!sortChest',

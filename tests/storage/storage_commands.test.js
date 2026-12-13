@@ -506,10 +506,10 @@ test('the setting turns the chest commands on, and what the bot is told about ch
     const config = { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'test' };
     const { book: _, name: __, ...finding } = deps(room);
     const installed = installStorage(agent, { config, deps: finding, bookDir });
-    assert.deepEqual(installed.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt']);
+    assert.deepEqual(installed.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!markRememberedChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt']);
     for (const name of installed.commands) assert.ok(getCommands().includes(getCommand(name)), name);
     // Sorting takes over from what the bot is doing; listing and marking answer at once.
-    assert.deepEqual(installed.commands.map(isAction), [false, false, false, false, true, true, true, true, true]);
+    assert.deepEqual(installed.commands.map(isAction), [false, false, false, false, false, true, true, true, true, true]);
     assert.deepEqual(parseCommandMessage('!sortChests("Alice", 8)'), { commandName: '!sortChests', args: ['Alice', 8] });
     assert.match(parseCommandMessage('!sortChests("Alice", 200)'), /must be an element of/);
     assert.deepEqual(parseCommandMessage('!markChest(0, 64, 0, "Alice", "always")'), { commandName: '!markChest', args: [0, 64, 0, 'Alice', 'always'] });
