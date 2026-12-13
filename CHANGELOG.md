@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- Good-neighbor rules refuse a dig of someone's block on a bot started the usual way. The refusal was put on the
+  bot before it had its `dig`, so it never took: routes left builds alone, but a command or model-written code
+  that dug one was not refused ([docs/good-neighbor.md](docs/good-neighbor.md)).
+
 ## [1.50.2-bedrock.1.52.2] - 2026-12-14
 
 Fixes to building and to routes on both editions. The building tools speak Java's block states on Bedrock, beds and

@@ -11,7 +11,8 @@
 //     the class rather than one Movements object is nengoxx's, and it reaches the Movements objects that
 //     skills make for themselves.)
 //   - `bot.dig` is wrapped, so a skill, generated code, or the pathfinder digging on a plan made before the
-//     bot saw what it was digging, is refused with words the model can act on.
+//     bot saw what it was digging, is refused with words the model can act on. The bot gets its `dig` when
+//     mineflayer's plugins load, a moment after it is made, so the wrap goes on then.
 import pf from 'mineflayer-pathfinder';
 
 const guarded = new WeakMap(); // bot -> protector
@@ -47,6 +48,20 @@ function adviceFor(reason, where) {
 }
 
 /**
+ * Runs `attach` once the bot has the methods mineflayer's plugins give it (`dig`, `attack`, `placeBlock`): at once
+ * when they are loaded, else as soon as they are. A bot is made a moment before its plugins load, and the
+ * rules are installed on it in between.
+ * @param {object} bot - the mineflayer bot
+ * @param {() => void} attach
+ * @returns {() => void} calls it off, when it hasn't run yet
+ */
+export function oncePluginsLoad(bot, attach) {
+    if (typeof bot.dig === 'function' || typeof bot.once !== 'function') { attach(); return () => {}; }
+    bot.once('inject_allowed', attach);
+    return () => bot.off?.('inject_allowed', attach);
+}
+
+/**
  * Puts one bot under the protection rule: route planning and block collecting leave protected blocks alone,
  * and digging one is refused.
  * @param {object} bot - the mineflayer bot
@@ -56,17 +71,20 @@ function adviceFor(reason, where) {
 export function guardBot(bot, protector) {
     patchSafeToBreak();
     guarded.set(bot, protector);
-    const dig = bot.dig;
-    if (typeof dig === 'function') {
-        bot.dig = async function (block, ...rest) {
+    let dig = null, guardedDig = null;
+    const cancel = oncePluginsLoad(bot, () => {
+        if (typeof bot.dig !== 'function') return;
+        dig = bot.dig;
+        guardedDig = bot.dig = async function (block, ...rest) {
             const reason = guarded.get(bot)?.refusal(block);
             if (reason) throw refusalError(block, reason);
             return dig.call(this, block, ...rest);
         };
-    }
+    });
     return () => {
+        cancel();
         guarded.delete(bot);
-        if (typeof dig === 'function') bot.dig = dig;
+        if (dig && bot.dig === guardedDig) bot.dig = dig;
     };
 }
 
