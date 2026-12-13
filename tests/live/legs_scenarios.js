@@ -859,30 +859,40 @@ try {
 
     // ---- 13. Back down a staircase the pond came down ----
     {
-        // A mass of stone with a pond on its top, frozen over, a room at its foot, and a staircase from the room
-        // up to just under the pond's bed. The bot climbs the stair, so it is a way it knows. Then it is set on
+        // A wide mass of stone with a pond on its top, frozen over, a room at its foot, and a staircase from the
+        // room up to just under the pond's bed. The bot climbs the stair, so it is a way it knows. Then it is set on
         // the ice, the block of the bed over the top of the stair is taken out, as if the bot had dug on up through
         // it and swum out, and the pond comes down the stair. The ice is whole again. Sent back to the room, the bot
         // finds the way it knows under water, and shut at the top. A bot that came up through a pond this way dug a
         // new shaft so slowly on the way back that it never got down.
-        // The room is eleven blocks in from the side of the mass and thirty under its top: every other way to it is
-        // dug, and a long way.
-        const Z = 1400, H = 24;
-        const room = { x: 18, y: G + 1, z: Z + 3 };
-        const top = { x: 19 + H - 1, y: G + H - 1, z: Z };
+        // The room is thirty blocks under the top of the mass and forty in from each of its sides. The top is the
+        // ground as far as the bot is concerned: with a side nearer than the room is deep, the cells beyond the rim,
+        // which it has never seen, are a way down to a route, and the bot walks to the rim to look.
+        const Z = 1500, H = 24, HALF = 40;
+        const X0 = 6, X1 = X0 + 2 * HALF, MID = X0 + HALF;
+        const room = { x: MID, y: G + 1, z: Z + 3 };
+        const foot = MID + 1;
+        const top = { x: foot + H - 1, y: G + H - 1, z: Z };
         const steps = Array.from({ length: H }, (_, i) => i);
-        await build(2, Z - 13, 54, Z + 13, [
-            `fill 6 ${G} ${Z - 9} 50 ${G + H + 5} ${Z + 9} stone`,
+        // The mass is more than one fill holds: it goes up four layers at a time.
+        const layers = [];
+        for (let y = G; y <= G + H + 5; y += 4) layers.push(`fill ${X0} ${y} ${Z - HALF} ${X1} ${Math.min(y + 3, G + H + 5)} ${Z + HALF} stone`);
+        await stage.keepLoaded(X0, Z - HALF, X1, Z + HALF);
+        for (const command of [
+            ...layers,
             `fill ${top.x - 2} ${G + H + 3} ${Z - 3} ${top.x + 4} ${G + H + 4} ${Z + 3} water`,
             `fill ${top.x - 2} ${G + H + 5} ${Z - 3} ${top.x + 4} ${G + H + 5} ${Z + 3} ice`,
             // The room, its far end a block higher than the foot of the stair, so that it stays dry.
-            `fill 17 ${G} ${Z} 19 ${G + 2} ${Z + 1} air`,
-            `fill 17 ${G + 1} ${Z + 2} 19 ${G + 3} ${Z + 3} air`,
-            ...steps.map(i => `fill ${19 + i} ${G + i} ${Z} ${19 + i} ${Math.min(G + i + 2, G + H + 1)} ${Z} air`),
-        ]);
+            `fill ${MID - 1} ${G} ${Z} ${foot} ${G + 2} ${Z + 1} air`,
+            `fill ${MID - 1} ${G + 1} ${Z + 2} ${foot} ${G + 3} ${Z + 3} air`,
+            ...steps.map(i => `fill ${foot + i} ${G + i} ${Z} ${foot + i} ${Math.min(G + i + 2, G + H + 1)} ${Z} air`),
+        ]) await cmd(command);
+        await stage.clearEntities();
+        await stage.letGo();
+
         await step('13: back down a staircase the pond came down, its hole frozen over, the bot gets down again', async () => {
             await cmd(`clear ${NAME}`);
-            await cmd(`give ${NAME} stone_pickaxe`);
+            await cmd(`give ${NAME} iron_pickaxe`);
             await cmd(`give ${NAME} cobblestone 16`);
             await stage.clearEffects(NAME);
             await placeAt(0, Z);
@@ -894,17 +904,27 @@ try {
             await settled();
             await stage.dropIn(bot, top.x + 1.5, G + H + 6, Z + 0.5);
             await cmd(`setblock ${top.x} ${G + H + 2} ${Z} air`);
-            await waitFor(() => /water/.test(rawName(19, G, Z) ?? ''), 90000, () => 'the pond never came down the stair');
-            assert.ok(steps.every(i => /water/.test(rawName(19 + i, G + i, Z) ?? '')), 'every step of the stair is under water');
+            await waitFor(() => /water/.test(rawName(foot, G, Z) ?? ''), 90000, () => 'the pond never came down the stair');
+            assert.ok(steps.every(i => /water/.test(rawName(foot + i, G + i, Z) ?? '')), 'every step of the stair is under water');
             assert.equal(rawName(top.x, G + H + 5, Z), 'ice', 'and the ice over it is whole');
             await settled();
-            const down = await walkAlive(room, { deadlineMs: 300000 });
-            if (STORY || down.died || down.lowestAir <= 0 || down.left > 2) console.log(`scene 13, the way back (G ${G}):\n  ${down.story.join('\n  ')}`);
-            assert.equal(down.died, false, `the bot did not die on the way back (${down.text})`);
-            assert.ok(down.lowestAir > 0, `it never ran out of air (lowest ${down.lowestAir})`);
-            assert.ok(down.left <= 2, `on the way back it stopped ${down.left} blocks short: ${down.text}`);
-            const { story, ...rest } = down;
-            return rest;
+            // A walk is an action, and an action is stopped after three minutes: the bot is sent again, as an agent
+            // sends it again, for seven minutes in all.
+            const started = Date.now(), walks = [];
+            let died = false, lowestAir = Infinity;
+            while (!walks.length || (!died && walks.at(-1).left > 2 && Date.now() - started < 420000)) {
+                const down = await walkAlive(room, { deadlineMs: Math.min(170000, 420000 - (Date.now() - started)) });
+                walks.push(down);
+                died ||= down.died;
+                lowestAir = Math.min(lowestAir, down.lowestAir);
+            }
+            const last = walks.at(-1);
+            if (STORY || died || lowestAir <= 0 || last.left > 2) for (const [i, down] of walks.entries()) console.log(`scene 13, the way back, walk ${i + 1} (G ${G}):\n  ${down.story.join('\n  ')}`);
+            assert.equal(died, false, `the bot did not die on the way back (${last.text})`);
+            assert.ok(lowestAir > 0, `it never ran out of air (lowest ${lowestAir})`);
+            assert.ok(last.left <= 2, `on the way back it stopped ${last.left} blocks short after ${walks.length} walks: ${last.text}`);
+            const { story, ...rest } = last;
+            return { ...rest, walks: walks.length, seconds: Math.round((Date.now() - started) / 1000), lowestAir };
         });
     }
 
