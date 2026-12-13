@@ -180,6 +180,10 @@ const fieldOf = (registry, entity, name) => {
     const at = entryOf(registry, entity?.name, name);
     return at >= 0 ? entity.metadata?.[at] : undefined;
 };
+const TAMED = 0x04;         // an animal with an owner (a wolf, a cat, a parrot), in its own `flags`: tamed
+const HORSE_TAMED = 0x02;   // a horse and its kin, in their own `flags`: tamed
+// The animals that are tamed as a horse is: by riding, with no owner the game shows.
+const HORSE_KIN = new Set(['horse', 'donkey', 'mule', 'llama', 'trader_llama', 'camel', 'skeleton_horse', 'zombie_horse']);
 const HAND_ACTIVE = 0x01;   // living_entity_flags: the mob is using what it holds (drawing a bow)
 const AGGRESSIVE = 0x04;    // mob_flags: the mob has a target, and raises its arms or its weapon at it
 const BLAZE_CHARGED = 0x01; // a blaze's own flags: it glows and smokes before it fires
@@ -495,6 +499,43 @@ export const javaEdition = Object.freeze({
      */
     isBaby(entity) {
         return isBaby(entity);
+    },
+
+    /**
+     * Has a player tamed this animal? A player sees it: a tamed wolf wears a collar, a tamed cat too, a tamed
+     * horse takes a saddle. Java keeps it as a bit of the animal's own `flags` entry, found by name: one bit
+     * for the animals that have an owner (their metadata also has an `owneruuid` entry), another for a horse
+     * and its kin.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {object} entity - a mob the bot can see
+     * @returns {boolean} false for a mob that can't be tamed
+     */
+    isTamed(registry, entity) {
+        const kind = entity?.name;
+        if (entryOf(registry, kind, 'owneruuid') >= 0) return flagOf(registry, entity, 'flags', TAMED);
+        return HORSE_KIN.has(kind) && flagOf(registry, entity, 'flags', HORSE_TAMED);
+    },
+
+    /**
+     * Which mobs are on a lead? A player sees the rope, to a fence post or to a hand. Java sends a packet when
+     * a mob is tied to its holder, and again with no holder when it is let off (`attach_entity`: it is sent
+     * for a mob already on a lead as the mob comes into range, too). The mobs held are kept here by their
+     * number, and one the server stops telling the bot about is forgotten.
+     *
+     * @param {object} bot - the mineflayer bot
+     * @returns {{held: (entity: object) => boolean, stop: () => void}} `held`: is this mob on a lead now
+     */
+    leadWatch(bot) {
+        const held = new Set();
+        const onAttach = packet => { if (packet.vehicleId === -1) held.delete(packet.entityId); else held.add(packet.entityId); };
+        const onGone = entity => held.delete(entity?.id);
+        bot._client?.on?.('attach_entity', onAttach);
+        bot.on?.('entityGone', onGone);
+        return {
+            held: entity => held.has(entity?.id),
+            stop() { bot._client?.off?.('attach_entity', onAttach); bot.off?.('entityGone', onGone); held.clear(); },
+        };
     },
 
     /**

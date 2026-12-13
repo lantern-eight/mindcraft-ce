@@ -240,6 +240,52 @@ test('Java keeps a mob\'s age in its metadata, at index 16', () => {
     assert.equal(javaEdition.isBaby({ name: 'cow' }), false, 'no metadata at all');
 });
 
+test('Java reads a tamed animal from its flags, found by the entry\'s name', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const mob = (name, values = {}) => {
+        const keys = registry.entitiesByName[name].metadataKeys, metadata = {};
+        for (const [key, value] of Object.entries(values)) metadata[keys.indexOf(key)] = value;
+        return { name, metadata };
+    };
+    assert.equal(javaEdition.isTamed(registry, mob('wolf', { flags: 0x04 })), true);
+    assert.equal(javaEdition.isTamed(registry, mob('cat', { flags: 0x05 })), true, 'tamed and sitting');
+    assert.equal(javaEdition.isTamed(registry, mob('parrot', { flags: 0x04 })), true);
+    assert.equal(javaEdition.isTamed(registry, mob('wolf', { flags: 0x01 })), false, 'another bit of the same flags');
+    assert.equal(javaEdition.isTamed(registry, mob('wolf')), false, 'nothing said: wild');
+    // A horse keeps it in another bit of its own flags.
+    assert.equal(javaEdition.isTamed(registry, mob('horse', { flags: 0x02 })), true);
+    assert.equal(javaEdition.isTamed(registry, mob('donkey', { flags: 0x02 })), true);
+    assert.equal(javaEdition.isTamed(registry, mob('llama', { flags: 0x02 })), true);
+    assert.equal(javaEdition.isTamed(registry, mob('horse', { flags: 0x04 })), false, 'a wild horse\'s other bits');
+    // A mob that can't be tamed has no such flags, whatever sits at that place in its metadata.
+    const wolfFlags = registry.entitiesByName.wolf.metadataKeys.indexOf('flags');
+    assert.equal(javaEdition.isTamed(registry, { name: 'cow', metadata: { [wolfFlags]: 0x04 } }), false);
+    assert.equal(javaEdition.isTamed(registry, mob('iron_golem', { flags: 0x04 })), false);
+    assert.equal(javaEdition.isTamed(registry, { name: 'wolf' }), false, 'no metadata at all');
+    assert.equal(javaEdition.isTamed(registry, null), false);
+});
+
+test('Java learns of a lead from the packet that ties a mob to its holder', () => {
+    const client = new EventEmitter(), bot = new EventEmitter();
+    bot._client = client;
+    const watch = javaEdition.leadWatch(bot);
+    assert.equal(watch.held({ id: 7 }), false);
+    client.emit('attach_entity', { entityId: 7, vehicleId: 3 });
+    assert.equal(watch.held({ id: 7 }), true);
+    assert.equal(watch.held({ id: 3 }), false, 'the holder is not the one held');
+    client.emit('attach_entity', { entityId: 7, vehicleId: -1 });
+    assert.equal(watch.held({ id: 7 }), false, 'let off the lead');
+    // A mob the server stops telling the bot about is forgotten: its number may be given to another.
+    client.emit('attach_entity', { entityId: 7, vehicleId: 3 });
+    bot.emit('entityGone', { id: 7 });
+    assert.equal(watch.held({ id: 7 }), false);
+    watch.stop();
+    client.emit('attach_entity', { entityId: 8, vehicleId: 3 });
+    assert.equal(watch.held({ id: 8 }), false);
+    assert.equal(client.listenerCount('attach_entity') + bot.listenerCount('entityGone'), 0);
+    assert.equal(javaEdition.leadWatch({}).held({ id: 1 }), false, 'a bot with no connection knows of no lead');
+});
+
 test('Java reads a creeper\'s lit fuse from its metadata, found by the entry\'s name', () => {
     const registry = minecraftData(GAME_VERSION);
     const keys = registry.entitiesByName.creeper.metadataKeys;
