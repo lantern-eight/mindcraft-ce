@@ -28,7 +28,7 @@ import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { ago, pathfinderLegs } from '../memory/index.js';
 import { botHands } from './bot_hands.js';
-import { ME, SHARED, SORTING, sameOwner } from './chest_book.js';
+import { LOOT, ME, SHARED, SORTING, isOwnerWord, sameOwner } from './chest_book.js';
 import { chestsFrom, isShelf, isSortable, SORTABLE } from './chests.js';
 import { GROUPS, groupOf as groupByName, grouper } from './item_groups.js';
 import { APPROVED, poolsFor } from './permit.js';
@@ -52,12 +52,16 @@ const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 
 // ---- Words ----
 
-/** "Alice's", "shared", "your own", "owner unknown": whose a chest is, as the model reads it. */
-export const ownerLabel = owner => (owner === ME ? 'your own' : owner === SHARED ? 'shared' : owner === null ? 'owner unknown' : `${owner}'s`);
-/** "2 chests of Alice's", "1 shared chest", "3 chests with no known owner". */
+/** "Alice's", "shared", "loot", "your own", "owner unknown": whose a chest is, as the model reads it. */
+export const ownerLabel = owner => (owner === ME ? 'your own' : owner === SHARED ? 'shared' : owner === LOOT ? 'loot' : owner === null ? 'owner unknown' : `${owner}'s`);
+/** What loot means, said where a chest is marked or listed, so the model need not remember. */
+const LOOT_MEANS = 'a found chest: you may take from it freely, and never put things in it';
+const ownerText = owner => (owner === LOOT ? `loot (${LOOT_MEANS})` : ownerLabel(owner));
+/** "2 chests of Alice's", "1 shared chest", "2 loot chests", "3 chests with no known owner". */
 function countOf(n, owner) {
-    const chests = `${n} ${owner === SHARED ? 'shared ' : ''}${plural(n, 'chest')}`;
-    return owner === SHARED ? chests : `${chests} ${owner === ME ? 'of your own' : owner === null ? 'with no known owner' : `of ${owner}'s`}`;
+    const word = owner === SHARED ? 'shared ' : owner === LOOT ? 'loot ' : '';
+    const chests = `${n} ${word}${plural(n, 'chest')}`;
+    return word ? chests : `${chests} ${owner === ME ? 'of your own' : owner === null ? 'with no known owner' : `of ${owner}'s`}`;
 }
 export const SORTING_TEXT = { always: 'may always be sorted', asked: 'sorted only when asked', never: 'never sorted' };
 
@@ -66,12 +70,12 @@ export const SORTING_TEXT = { always: 'may always be sorted', asked: 'sorted onl
 const AMBIGUOUS = new Set(['me', 'mine', 'my', 'i', 'myself']);
 const OWN = new Set(['self', 'yourself', 'own', 'bot']);
 const NOBODY = new Set(['unknown', 'nobody', 'none', 'no one', 'noone']);
-const whoseHelp = name => `Give a player's name, "shared", or your own name (${name}) for your own chests.`;
+const whoseHelp = name => `Give a player's name, "shared", "loot" for a found chest a player said is free to take from, or your own name (${name}) for your own chests.`;
 
 /**
  * Reads an owner as the model gives it.
  * @returns {{owner?: string|null, same?: boolean, error?: string}} `owner` is a player's name, SHARED,
- *   ME, or null for unknown
+ *   LOOT, ME, or null for unknown
  */
 export function readOwner(text, { name = '', book = null, players = [] } = {}) {
     const said = String(text ?? '').trim().replace(/^["']|["']$/g, '');
@@ -81,6 +85,7 @@ export function readOwner(text, { name = '', book = null, players = [] } = {}) {
     if (AMBIGUOUS.has(word)) return { error: `"${said}" could be you or the player you are talking to. ${whoseHelp(name)}` };
     if (OWN.has(word) || word === String(name).toLowerCase()) return { owner: ME };
     if (word === SHARED || word === 'everyone') return { owner: SHARED };
+    if (word === LOOT) return { owner: LOOT };
     if (NOBODY.has(word)) return { owner: null };
     // A name is spelled the way the book or the player list already has it, so two spellings are one owner.
     const known = book?.spell(said);
@@ -314,7 +319,7 @@ export function chestsText(bot, distance, deps = {}) {
     const lines = chests.map(chest => {
         const entry = env.book.of(chest);
         const owner = entry?.owner ?? null;
-        const parts = [`${owner === null ? 'owner unknown' : ownerLabel(owner)}${entry?.madeBy === ME ? ' (you placed it)' : ''}`];
+        const parts = [`${ownerText(owner)}${entry?.madeBy === ME ? ' (you placed it)' : ''}`];
         // A shelf is arranged by hand and never sorted. What is on it is what the bot saw on its front.
         if (chest.shelf) parts.push('A shelf: never sorted', shelfContentsText(env.contentsOf?.(chest) ?? null));
         else parts.push(capital(SORTING_TEXT[env.book.sortingOf(chest)]));
@@ -331,7 +336,7 @@ export function chestsText(bot, distance, deps = {}) {
 
 /** What marking says about a new name: an owner may be offline, but a slip of the pen should be noticed. */
 function newNameNote(owner, wasKnown, env, bot) {
-    if (owner === null || owner === ME || owner === SHARED || wasKnown) return '';
+    if (owner === null || isOwnerWord(owner) || wasKnown) return '';
     const online = Object.keys(bot.players ?? {}).some(player => player.toLowerCase() === owner.toLowerCase());
     return online ? '' : ` Nobody called "${owner}" is online or owns another chest you know of: check the name.`;
 }
@@ -342,6 +347,8 @@ function readMarking(bot, ownerText, sortingText, env) {
     const sorting = readSorting(sortingText);
     if (owner.error || sorting.error) return { error: owner.error ?? sorting.error };
     if (owner.same && sorting.same) return { error: 'Nothing to change: both the owner and the sorting were "same".' };
+    // Whether a chest is loot or somebody's is a player's to say: guessed wrong, the bot would loot a base.
+    if (owner.owner === LOOT && env.asked === false) return { error: 'Only a player can say a chest is loot. Ask one whether it is a found chest, free to take from.' };
     const word = { by: env.by ?? null };
     if (!owner.same) word.owner = owner.owner;
     if (!sorting.same) word.sorting = sorting.sorting;
@@ -349,7 +356,7 @@ function readMarking(bot, ownerText, sortingText, env) {
     return { word, wasKnown };
 }
 
-const nowText = (book, chest) => `${ownerLabel(book.ownerOf(chest))}, ${chest.shelf ? 'a shelf, never sorted' : SORTING_TEXT[book.sortingOf(chest)]}`;
+const nowText = (book, chest) => `${ownerText(book.ownerOf(chest))}, ${chest.shelf ? 'a shelf, never sorted' : SORTING_TEXT[book.sortingOf(chest)]}`;
 
 /**
  * What each chest is for, as this bot knows it: what a player said, else a sign on it the bot has seen
@@ -636,7 +643,8 @@ const COORDS = {
     'y': { type: 'int', description: 'The y coordinate of the chest.', domain: [-64, 320] },
     'z': { type: 'int', description: 'The z coordinate of the chest.', domain: [-Infinity, Infinity] },
 };
-const OWNER_PARAM = 'A player\'s name, "shared" (everyone\'s, yours too), your own name for a chest of your own, "unknown", or "same" to leave the owner as it is.';
+const OWNER_PARAM = 'A player\'s name, "shared" (everyone\'s, yours too), your own name for a chest of your own, '
+    + '"loot" when a player says it is a found chest that is nobody\'s (you may then take from it freely, and never put things in it), "unknown", or "same" to leave the owner as it is.';
 const SORTING_PARAM = '"always" (you may tidy it whenever), "asked" (only when a player asks), "never" (leave it as it is), or "same".';
 
 /**

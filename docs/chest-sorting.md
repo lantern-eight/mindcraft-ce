@@ -43,9 +43,13 @@ keeps a small "chest book" of what it was told: for each chest, whose it is and 
 | A player's name | That player's chest | Someone says so |
 | `shared` | Everyone's, the bot included | Someone says so |
 | The bot | The bot's own | The bot placed it on its own idea, or someone says so |
+| `loot` | A chest found out in the world, which is nobody's: a shipwreck's, a mineshaft's. The bot takes from it freely and never puts things in it | A player says so. The bot on its own idea can't |
 | Unknown | Nobody has said | The default |
 
 - **The bot never guesses an owner** from who stands near a chest or what is in it. It asks.
+- **Nor does it guess that a chest is loot.** A chest out in the world and a chest in someone's base look
+  the same, and a wrong guess would loot the base. So a player says which chests are loot, and until then a
+  found chest is left alone like any other nobody has spoken for.
 - **The latest word wins,** whoever says it. No player is refused.
 - **A new owner starts with that owner's default permission.** "Always sort it" was the old owner's word.
 - **Names** are matched without regard to capitals. An owner may be offline. A name the bot has not met
@@ -142,11 +146,13 @@ own setting; it needs chest sorting on, which keeps whose each chest is:
 |---|---|---|
 | The bot's own, or shared | Yes (own first) | Yes |
 | A player's | Only when the request names that player, and a player asked | When a player asks: the asker's own first, then other players'. Never on the bot's own idea |
+| `loot` | No, whatever is asked for: "put your things away" must not fill a shipwreck's chest with cobblestone | Yes, on the bot's own idea too: after the asker's own chests, before other players' |
 | Nobody has said whose | No | No |
 
 A chest nobody has spoken for may be loot out in the world, or it may be in someone's base, and the bot
-can't tell the two apart yet. So both commands leave it alone and name it, and the model can ask whose it
-is. `!takeFromChestAt` and `!putInChestAt` still work on one chest a player names.
+doesn't tell the two apart by itself. So both commands leave it alone and name it, and the model can ask
+whose it is: a player who says it is a found chest makes it `loot`. `!takeFromChestAt` and `!putInChestAt`
+still work on one chest a player names.
 
 **What the bot keeps** when it puts away `all`, as a player clearing their bag into a chest would: the best
 pickaxe, axe, shovel, hoe and sword (an enchanted or named one first, then the least worn), one spare
@@ -362,7 +368,8 @@ A list with a shelf in it:
 | `!takeFromChestAt(x, y, z, item_name, num)` | Takes up to `num` of an item out of one chest |
 | `!putInChestAt(x, y, z, item_name, num)` | Puts up to `num` of an item the bot carries into one chest |
 
-- **`owner`** is a player's name, `shared`, the bot's own name, `unknown`, or `same` to leave it as it is.
+- **`owner`** is a player's name, `shared`, the bot's own name, `loot` (when a player says a chest is a found
+  one), `unknown`, or `same` to leave it as it is.
 - **`sorting`** is `always`, `asked`, `never`, or `same`.
 - **The bot's own chests go by the bot's name.** "Mine" and "me" are refused: the model speaks for
   several people, and the word could mean the player or the bot.
@@ -489,8 +496,8 @@ Nothing is lost in any of these.
   to be sorted. Refusing a player is not built.
 - **Owners limit sorting, putting away and fetching,** not the single-chest commands: `!takeFromChestAt` and
   `!putInChestAt` refuse nothing.
-- **A chest nobody has spoken for is never used to put away or fetch,** even loot out in the world. Telling
-  that from a chest in someone's base is not built.
+- **A chest nobody has spoken for is never used to put away or fetch,** even loot out in the world, until a
+  player says it is loot. The bot doesn't tell a found chest from one in someone's base by itself.
 - **There is no list of what to keep** beyond the built-in one; a player can ask to put one item away.
 - **Fetching does not craft** what no chest holds; only `!getTool` crafts, and only tools. It does not
   smelt, so iron that is still ore doesn't count, and it never mines what is missing.

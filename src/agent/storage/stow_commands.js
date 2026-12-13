@@ -23,7 +23,7 @@ import { craftRecipe } from '../library/skills.js';
 import * as world from '../library/world.js';
 import { carriedTool, craftOrder, craftPlan, fetchOrder, isLog, isPlanks, planksOf, readKind, readMaterial, SHAPES } from './tool_kit.js';
 import { chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
-import { ME, SHARED } from './chest_book.js';
+import { LOOT, ME, SHARED } from './chest_book.js';
 import { isSortable } from './chests.js';
 import { grouper } from './item_groups.js';
 import { cleanName, keepPlan } from './keep_plan.js';
@@ -77,11 +77,13 @@ function chestsWithBeliefs(bot, distance, env, { shelves = false } = {}) {
 /** One line per kind of chest left out, so the model learns to ask whose a chest is. */
 function leftOutText(left) {
     const unknown = left.filter(entry => entry.why === 'unknown').map(entry => entry.chest);
+    const loot = left.filter(entry => entry.why === 'loot').map(entry => entry.chest);
     const others = new Map();
-    for (const entry of left.filter(e => e.why !== 'unknown')) others.set(entry.owner, (others.get(entry.owner) ?? 0) + 1);
+    for (const entry of left.filter(e => e.why !== 'unknown' && e.why !== 'loot')) others.set(entry.owner, (others.get(entry.owner) ?? 0) + 1);
     const lines = [];
     if (unknown.length) lines.push(`- ${unknown.length} ${plural(unknown.length, 'chest')} with no known owner, not used: ${unknown.map(at).join('; ')}. `
         + `Ask whose ${unknown.length === 1 ? 'it is' : 'they are'} (then !markChest).`);
+    if (loot.length) lines.push(`- ${loot.length} loot ${plural(loot.length, 'chest')}, not used: ${loot.map(at).join('; ')}. Found chests are taken from, never filled.`);
     for (const [owner, n] of others) lines.push(`- ${n} ${plural(n, 'chest')} ${owner === SHARED ? 'shared' : `of ${ownerLabel(owner)}`}, not used`);
     return lines.join('\n');
 }
@@ -90,7 +92,7 @@ function leftOutText(left) {
 function readWhose(whoseText, env) {
     const word = String(whoseText ?? ANY).trim().replace(/^["']|["']$/g, '').toLowerCase();
     return !word || word === ANY ? ANY : word === String(env.name).toLowerCase() || ['self', 'own', 'yourself'].includes(word) ? ME
-        : word === SHARED ? SHARED : env.book.spell?.(String(whoseText).trim()) ?? String(whoseText).trim();
+        : word === SHARED ? SHARED : word === LOOT ? LOOT : env.book.spell?.(String(whoseText).trim()) ?? String(whoseText).trim();
 }
 
 /**

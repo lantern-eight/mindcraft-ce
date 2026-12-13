@@ -24,6 +24,10 @@ the Mindcraft-CE commit it is built on.
   6 blocks of a block the bot may not break, of another player or of an animal it leaves alone, flint and steel
   or a fire charge not used within 4 blocks (of blocks, only those that burn), and TNT not placed within 8
   ([docs/good-neighbor.md](docs/good-neighbor.md#lava-fire-and-tnt)).
+- A chest can be marked `loot`: a chest found out in the world that a player says is nobody's
+  (`!markChest(x, y, z, "loot", "same")`). The bot fetches from loot chests freely, on its own idea too, and
+  never puts things away into one. Only a player can say so: the bot on its own idea is refused
+  ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
 - `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
   the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
   from a hostile mob it may not fight (a named zombie) when it comes.

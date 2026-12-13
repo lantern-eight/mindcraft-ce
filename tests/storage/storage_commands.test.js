@@ -139,6 +139,7 @@ test('an owner is read as the model gives it, and "mine" is never guessed at', (
     assert.deepEqual(read('Sorter'), { owner: 'me' }, 'the bot\'s own chests go by its own name');
     assert.deepEqual(read('yourself'), { owner: 'me' });
     assert.deepEqual(read('unknown'), { owner: null });
+    assert.deepEqual(read('Loot'), { owner: 'loot' }, 'a found chest');
     assert.deepEqual(read('same'), { same: true });
     // The model speaks for several people: "mine" could be the player talking, or the bot.
     for (const word of ['me', 'mine', 'my']) assert.match(read(word).error, /could be you or the player/);
@@ -326,6 +327,28 @@ test('a player says whose a chest is and how it may be sorted; the latest word w
         assert.match(refused.text, problem);
     }
     assert.match(markChest(bot, { x: 99, y: 64, z: 0 }, 'Alice', 'same', d).text, /don't know of a chest or barrel at 99, 64, 0/);
+});
+
+test('a player says a chest is loot; the bot on its own idea can\'t', () => {
+    const { bot, room, book } = sharedRoom();
+    bot.players = { Alice: {} };
+    const spot = { x: 6, y: 64, z: 0 };
+    // The bot prompting itself: nobody said so.
+    const alone = markChest(bot, spot, 'loot', 'same', deps(room, { book, asked: false }));
+    assert.equal(alone.status, 'failed');
+    assert.match(alone.text, /Only a player can say a chest is loot/);
+    assert.equal(book.ownerOf(found('6,64,0')), null);
+    assert.equal(markChests(bot, 'unknown', 8, 'loot', 'same', deps(room, { book, asked: false })).status, 'failed');
+    assert.equal(book.ownerOf(found('6,64,0')), null);
+    // A player asked, or nobody can tell: a player is never refused on a guess.
+    const said = markChest(bot, spot, 'loot', 'same', deps(room, { book, asked: true, by: 'Alice' }));
+    assert.equal(said.text, 'The chest at 6, 64, 0 is now loot (a found chest: you may take from it freely, and never put things in it), sorted only when asked. It was owner unknown, sorted only when asked.');
+    assert.equal(book.ownerOf(found('6,64,0')), 'loot');
+    book.mark(found('6,64,0'), { owner: null });
+    assert.equal(markChest(bot, spot, 'loot', 'same', deps(room, { book })).status, 'ok');
+    // Loot is nobody's name: no "check the name", and it is listed as what it is.
+    assert.doesNotMatch(said.text, /check the name/);
+    assert.match(chestsText(bot, 8, deps(room, { book })), /chest at 6, 64, 0: loot \(a found chest/);
 });
 
 test('"these are all mine": every chest in view with no owner yet is marked, and no known owner is overwritten', () => {
