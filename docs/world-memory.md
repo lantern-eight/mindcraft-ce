@@ -452,7 +452,7 @@ holds nothing else:
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
 | `perception`, `navigator`, `scope`, `waypoints` | Memory's perception, the navigator (null without the pathfinder), the world and dimension, and the map-mod waypoint listener |
 | `rules`, `links`, `asker()` | The rules of sight memory records under, the links it was handed (`NO_LINKS` for any left out), and who is behind what the bot is doing now |
-| `withNotes(result)` | An action's result with any change the bot noticed along the way added, once each (fair play wraps its actions with it) |
+| `withNotes(result)` | An action's result with any change the bot noticed along the way added, once each (fair play adds them to each action's result itself, with its own, so that the two come in one order) |
 | `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
