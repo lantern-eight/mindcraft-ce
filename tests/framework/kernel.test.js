@@ -277,5 +277,8 @@ test('the listing reads the same for the same setup', () => {
         '# Slots, by name, with who provides each',
         '-',
         '',
+        '# Pipelines, by name: who intercepts each, outermost first, then who observes it',
+        '-',
+        '',
     ].join('\n'));
 });

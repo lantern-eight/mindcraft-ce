@@ -88,7 +88,7 @@ test('the listing names each answered slot and who answers it', () => {
     const kernel = createKernel();
     kernel.add({ name: 'storage', setup: ctx => { ctx.provide(storer(), 'a'); } });
     kernel.provide(defineSlot({ name: 'fetcher', about: 'How the bot takes things out of chests' }), 'b', 'test');
-    assert.match(kernel.describe(), /# Slots, by name, with who provides each\nfetcher  test\nstorer   storage\n$/);
+    assert.match(kernel.describe(), /# Slots, by name, with who provides each\nfetcher  test\nstorer   storage\n\n# Pipelines/);
 });
 
 test('a module run by hand gets the agent a kernel, and the next one run on it shares that kernel', () => {

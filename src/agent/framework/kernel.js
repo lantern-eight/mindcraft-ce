@@ -7,6 +7,7 @@
 // (bot_lifetimes.js for a bot).
 import { createScope } from './scope.js';
 import { defineModule } from './module.js';
+import { createChain } from './pipeline.js';
 
 /**
  * The moments of an agent's life a module can attach at, besides its own setup (which runs once, when the agent
@@ -48,6 +49,20 @@ export function ask(agentOrBot, slot) {
 }
 
 /**
+ * Runs a call through a pipeline, for the code that owns the call: every interceptor the agent's modules
+ * attached, then `base`. With no kernel (a test's bot, or stock code run by itself) it is `base` alone.
+ * @param {object} agentOrBot
+ * @param {import('./points.js').Pipeline} pipeline - one without a `method`
+ * @param {Function} base - what is done when every interceptor has passed the call on. The same function at
+ *   every call, so that the kernel puts the interceptors over it once
+ * @param {...any} args
+ */
+export function run(agentOrBot, pipeline, base, ...args) {
+    const kernel = kernelOf(agentOrBot);
+    return kernel ? kernel.run(pipeline, base, ...args) : base(...args);
+}
+
+/**
  * A kernel for one agent.
  * @param {object} [options]
  * @param {object} [options.agent] - the agent the modules are for; `ctx.agent`
@@ -69,10 +84,16 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     const provided = new Map();
     /** Point name -> the point of that name this kernel has met: two points may not share one. */
     const named = new Map();
+    /** Pipeline -> its chain: the interceptors and observers attached here. */
+    const chains = new Map();
+    /** Lifetime name -> the method wrappers to put on when it comes. */
+    const wrapsDue = new Map();
     let sequence = 0;
     let ending = null;
 
-    const inOrder = list => [...list].sort((a, b) => records.indexOf(a.record) - records.indexOf(b.record) || a.sequence - b.sequence);
+    // The modules' order, then the order things were attached in. What the host attached comes before any module's.
+    const byModule = (a, b) => records.indexOf(a.record) - records.indexOf(b.record) || a.sequence - b.sequence;
+    const inOrder = list => [...list].sort(byModule);
     const failure = (record, doing, error) =>
         Object.assign(new Error(`Module "${record.name}" failed ${doing}: ${error?.message ?? error}`, { cause: error }), { module: record.name });
 
@@ -98,6 +119,51 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     function ask(slot) {
         const entry = provided.get(slot);
         return entry ? entry.value : known(slot, 'slot').fallback;
+    }
+
+    /** The chain of a pipeline, made when the pipeline is first met. */
+    function chainOf(point) {
+        known(point, 'pipeline');
+        let chain = chains.get(point);
+        if (!chain) {
+            chains.set(point, chain = createChain(point, { compare: byModule, log }));
+            if (point.method) wrap(point, chain);
+        }
+        return chain;
+    }
+
+    /**
+     * Has a pipeline run whenever its method is called: one wrapper, put on at the lifetime the method is there
+     * from, over whatever the method is then. An object without the method is left alone.
+     */
+    function wrap(point, chain) {
+        const { of, name, at } = point.method;
+        if (at && (!LIFETIMES[at] || LIFETIMES[at].repeats || at === 'end')) throw new Error(`Pipeline "${point.name}": a method is wrapped once, so not at "${at}"`);
+        const put = () => {
+            const object = agent ? of(agent) : null;
+            const original = object?.[name];
+            if (typeof original !== 'function') return;
+            const runner = chain.over((...args) => original.apply(object, args));
+            object[name] = runner;
+            root.own(() => { if (object[name] === runner) object[name] = original; });
+        };
+        if (!at || entered.has(at)) put();
+        else wrapsDue.set(at, [...(wrapsDue.get(at) ?? []), put]);
+    }
+
+    /** Stands `fn` in a band of a pipeline until `scope` ends. `record` is who attaches it. */
+    function intercept(record, scope, point, band, fn) {
+        const chain = chainOf(point);
+        const at = point.bands.indexOf(band);
+        if (at < 0) throw new Error(`"${record.name}": pipeline "${point.name}" has no band "${band}" (it has: ${point.bands.join(', ')})`);
+        if (typeof fn !== 'function') throw new TypeError(`"${record.name}": an interceptor of "${point.name}" is a function (next, ...args)`);
+        scope.own(chain.intercept({ record, by: record.name, sequence: sequence++, band: at, fn }));
+    }
+
+    /** Has `fn` told how each call through a pipeline ended, until `scope` ends. */
+    function observe(record, scope, point, fn) {
+        if (typeof fn !== 'function') throw new TypeError(`"${record.name}": an observer of "${point.name}" is a function`);
+        scope.own(chainOf(point).observe({ record, by: record.name, sequence: sequence++, fn }));
     }
 
     /** Calls one handler for a lifetime that has come, in a scope of its own. */
@@ -143,6 +209,16 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             provide: (slot, value) => provide(record.name, scope, slot, value),
             /** A slot's answer: what a module provided, or the slot's fallback. Ask when the answer is needed, not at setup. */
             ask,
+            /**
+             * Stands `fn(next, ...args)` in a band of a pipeline, until this stretch ends. `next(...args)` is the
+             * rest of the pipeline; throw a `Refusal` to refuse the call.
+             */
+            intercept: (pipeline, band, fn) => intercept(record, scope, pipeline, band, fn),
+            /**
+             * Has `fn({ outcome, args, result, error })` told of each call through a pipeline after it ends,
+             * until this stretch ends. It cannot change the call: for that, intercept.
+             */
+            observe: (pipeline, fn) => observe(record, scope, pipeline, fn),
             /** Takes this module off the agent: everything it attached is undone. For a handle that offers a `stop`. */
             stop: () => kernel.remove(record.name),
             /**
@@ -243,6 +319,34 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         /** A slot's answer: what was provided, or the slot's fallback. */
         ask,
 
+        /**
+         * Intercepts a pipeline from outside any module (a host, or a test standing in for a module): before
+         * every module's interceptor of the same band.
+         * @param {object} pipeline
+         * @param {string} band
+         * @param {(next: Function, ...args: any[]) => any} fn
+         * @param {string} [by] - who attaches it, for the listing and for errors
+         * @returns {() => void} takes it off again
+         */
+        intercept(pipeline, band, fn, by = 'host') {
+            const scope = root.child();
+            intercept({ name: by }, scope, pipeline, band, fn);
+            return () => scope.end();
+        },
+
+        /** Observes a pipeline from outside any module. Returns what stops it. */
+        observe(pipeline, fn, by = 'host') {
+            const scope = root.child();
+            observe({ name: by }, scope, pipeline, fn);
+            return () => scope.end();
+        },
+
+        /** Runs one call through a pipeline over `base`: see the exported `run`. */
+        run(pipeline, base, ...args) {
+            if (pipeline?.method) throw new Error(`Pipeline "${pipeline.name}" runs as a method (${pipeline.method.name}): call the method`);
+            return chainOf(pipeline).run(base, args);
+        },
+
         /** Makes `kernelOf(target)` answer this kernel: called with the bot once the agent has one. */
         bind(target) {
             kernels.set(target, kernel);
@@ -263,6 +367,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             entered.set(lifetime, args);
             // A handler attached in the new stretch for the lifetime it holds waits for that one to come.
             if (LIFETIMES[lifetime].holds) entered.delete(LIFETIMES[lifetime].holds);
+            // The methods that are there from now on are wrapped before any module is told.
+            for (const put of wrapsDue.get(lifetime) ?? []) put();
+            wrapsDue.delete(lifetime);
             const due = inOrder(handlers[lifetime]);
             for (let i = due.length - 1; i >= 0; i--) due[i].life?.end();
             for (const handler of due) {
@@ -326,7 +433,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
 
         /**
          * Everything the kernel holds, as text that reads the same for the same setup: the modules in order with
-         * whether each is on, each lifetime with the modules attached at it, then each slot that has a provider.
+         * whether each is on, each lifetime with the modules attached at it, each slot that has a provider, then
+         * each pipeline something is attached to.
          */
         describe() {
             const width = Math.max(0, ...records.map(record => record.name.length), ...Object.keys(LIFETIMES).map(name => name.length));
@@ -342,6 +450,16 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             const slotWidth = Math.max(0, ...answered.map(([name]) => name.length));
             for (const [name, by] of answered) lines.push(`${name.padEnd(slotWidth)}  ${by}`);
             if (!answered.length) lines.push('-');
+            lines.push('', '# Pipelines, by name: who intercepts each, outermost first, then who observes it');
+            const run = [...chains].map(([point, chain]) => {
+                const bands = point.bands.map(band => [band, chain.interceptors.filter(held => held.band === band).map(held => held.by)])
+                    .filter(([, names]) => names.length).map(([band, names]) => `${band}: ${names.join(', ')}`);
+                const watched = chain.observers.length ? [`observed by: ${chain.observers.join(', ')}`] : [];
+                return [point.name, [...bands, ...watched].join('; ')];
+            }).filter(([, text]) => text).sort(([a], [b]) => a.localeCompare(b));
+            const runWidth = Math.max(0, ...run.map(([name]) => name.length));
+            for (const [name, text] of run) lines.push(`${name.padEnd(runWidth)}  ${text}`);
+            if (!run.length) lines.push('-');
             return lines.join('\n') + '\n';
         },
     };

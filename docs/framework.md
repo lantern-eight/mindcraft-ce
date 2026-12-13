@@ -56,6 +56,7 @@ The rules:
 | `options` | What the host handed this one module (a test's folders, say). Empty in a normal start |
 | `at(lifetime, fn)` | Calls `fn(ctx, ...)` when a lifetime comes |
 | `provide(slot, value)`, `ask(slot)` | Answers a slot, and reads one: see "Slots" |
+| `intercept(pipeline, band, fn)`, `observe(pipeline, fn)` | Stands in the way of something done, and watches how it ended: see "Pipelines" |
 | `own(disposable)` | Has the kernel undo something of the module's own: a function, or an object with `dispose`, `stop` or `close` |
 | `every(ms, fn)`, `after(ms, fn)` | A repeating timer and a single one, cleared by the kernel |
 | `listen(emitter, event, fn)` | A listener on the bot or any emitter, removed by the kernel |
@@ -124,11 +125,58 @@ ones the inherited skills ask ("is there another way to smelt?"); a module's own
 offers the others ("how do I put things away?"). `points.js` and `index.js` are the two files of a module
 that code outside it may import.
 
+## Pipelines
+
+A pipeline is **something done, that modules stand in the way of**: a dig, a look, a chat message. Each
+interceptor is handed the rest of the pipeline as `next`, and decides what becomes of the call.
+
+```js
+// The code that owns what is done defines the pipeline, in its points.js:
+export const DIG = definePipeline({
+    name: 'dig', about: 'Breaks a block', bands: ['guard', 'aim'],
+    method: { of: agent => agent.bot, name: 'dig', at: 'firstSpawn' },
+});
+
+// A module stands in a band:
+ctx.intercept(DIG, 'guard', async (next, block, ...rest) => {
+    if (tooFar(block)) throw new Refusal(`${block.name} is out of reach`);
+    return await next(block, ...rest);
+});
+
+// And another only watches:
+ctx.observe(DIG, ({ outcome, args, result, error }) => { /* 'done', 'refused' or 'threw' */ });
+```
+
+- **An interceptor may** pass the call on, change what goes in or what comes out, call `next` more than
+  once (a turn of the head made in steps), or not call it at all.
+- **The bands decide the order,** outermost first, and the pipeline's owner names them. A module attaches
+  to a band and never names another module. Inside a band the order is the modules' order in `modules.js`.
+- **Order never depends on when something was attached.** An interceptor taken off at a respawn and put on
+  again is back where it was.
+- **To refuse, throw a `Refusal`.** The pipeline's owner says what a refused call gives (`refused`): for a
+  dig the refusal is thrown on, a chat message is dropped, turning on a locked mode answers `false`. Where
+  refusals have such a shape, the interceptors outside the one that refused see the shape too, as the
+  caller does.
+- **A pipeline is sync or async,** as its owner says. An async one always answers with a promise, so an
+  interceptor that throws before it waits for anything still arrives as a rejection.
+- **A pipeline with a `method` runs whenever that method is called,** by anyone: the pathfinder and
+  mineflayer's own code call `bot.dig` and `bot.look` too. The kernel puts **one** wrapper on the method, at
+  the lifetime the method is there from, the first time a module intercepts it. An agent whose modules
+  intercept nothing has an untouched bot.
+- **A pipeline without one is run by the code that owns the call:** `run(agent, PIPELINE, base, ...args)`.
+  With no kernel that is `base` alone.
+- **Watch with `observe`, not with an interceptor that passes everything on.** An observer is told after
+  the call has ended, with what the caller got, cannot change it, and one that throws is reported and stops
+  nothing.
+- **Nothing is put together at a call.** The interceptors become one function when they change.
+
 ## The Order
 
 `src/agent/modules.js` lists the built-in modules. That order is the order of setup, of lifetime handlers,
 and of everything two modules attach to the same place. Nothing is sorted and nothing is worked out from
 what a module needs, so changing an order means changing that list.
+
+In a pipeline the band comes first, and the list orders the modules inside a band.
 
 Modules named in `extra_modules` come after the built-in ones, in the order named.
 
@@ -165,8 +213,9 @@ there that you would run yourself.
 | `src/agent/modules.js` | The list, and how the agent starts and ends its modules |
 | `src/agent/framework/index.js` | The framework's public face: what modules and hosts import |
 | `src/agent/framework/module.js` | `defineModule`: the manifest and its checks |
-| `src/agent/framework/points.js` | `defineSlot`: the kinds of point modules meet at |
-| `src/agent/framework/kernel.js` | The kernel: setup, lifetimes, slots, the end, the listing, `kernelOf`, `ask` |
+| `src/agent/framework/points.js` | `defineSlot`, `definePipeline`, `Refusal`: the kinds of point modules meet at |
+| `src/agent/framework/kernel.js` | The kernel: setup, lifetimes, slots, pipelines, the end, the listing, `kernelOf`, `ask`, `run` |
+| `src/agent/framework/pipeline.js` | One pipeline's interceptors put together into one function |
 | `src/agent/framework/alone.js` | `runAlone`: one module set up by hand on an agent, for a test or a live scene |
 | `src/agent/framework/scope.js` | Scopes: what is attached for a stretch, undone when it ends |
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
