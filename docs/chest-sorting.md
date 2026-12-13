@@ -50,6 +50,11 @@ keeps a small "chest book" of what it was told: for each chest, whose it is and 
 - **Nor does it guess that a chest is loot.** A chest out in the world and a chest in someone's base look
   the same, and a wrong guess would loot the base. So a player says which chests are loot, and until then a
   found chest is left alone like any other nobody has spoken for.
+- **Many chests are unlocked with one sentence.** With [world memory](world-memory.md) on, the bot remembers
+  chests it saw far away. "Anything more than 100 blocks out is loot" is
+  `!markRememberedChests("anywhere", 100, "loot")`, and "the chests in the mineshaft are loot" is
+  `!markRememberedChests("mineshaft", 0, "loot")` for a place it knows by name. Only chests nobody has spoken
+  for are marked, and only the ones it remembers now: a chest it finds later it asks about again.
 - **The latest word wins,** whoever says it. No player is refused.
 - **A new owner starts with that owner's default permission.** "Always sort it" was the old owner's word.
 - **Names** are matched without regard to capitals. An owner may be offline. A name the bot has not met
@@ -375,6 +380,7 @@ A list with a shelf in it:
 | `!markChest(x, y, z, owner, sorting)` | Says whose one chest is, how it may be sorted, or both. On a shelf, whose it is |
 | `!chestFor(x, y, z, what)` | Says what one chest is for: a group, items, `inbox`, `anything`, or `unknown` to forget it. See [What a Chest Is For](#what-a-chest-is-for) |
 | `!markChests(which, distance, owner, sorting)` | The same for several chests in view at once. `which` is `unknown` for the ones with no owner yet, or a current owner. It never changes another owner's chests |
+| `!markRememberedChests(place, beyond, owner)` | Says whose the chests the bot remembers are, however far away: those inside a place it knows by name (`"anywhere"` for none), more than `beyond` blocks from where it stands (0 for no limit), or both. It has to be told one of the two, marks only chests with no owner yet, and needs world memory |
 | `!sortChest(x, y, z)` | Sorts one chest by itself |
 | `!sortChests(whose, distance)` | Sorts one owner's chests in view within `distance` blocks (1 to 32), together. `whose` is a player's name, `shared`, the bot's own name, or `approved` for every chest marked `always` |
 | `!viewChestAt(x, y, z)` | Says what one chest holds, added up by kind, and whose it is |
@@ -464,6 +470,7 @@ How a conversation goes:
 | "Sort my chests" (Alice) | `!sortChests("Alice", 16)` | Hers are sorted. The result names three chests with no owner, and the bot asks whose they are |
 | "They're mine too" | `!markChests("unknown", 16, "Alice", "same")`, then the sort again | All of hers are sorted |
 | "Keep them tidy from now on" | `!markChests("Alice", 16, "same", "always")` | Later, on its own, `!sortChests("approved", 16)` includes them |
+| "Anything past 100 blocks from here is fair game" | `!markRememberedChests("anywhere", 100, "loot")` | The chests it remembers out there are loot: it fetches from them on its own idea, and never fills them |
 
 The model only decides to ask. Which chests a request may touch, and which stack goes where, are worked
 out in code, so the same mess is always sorted the same way, and a sort can be tested without a model.

@@ -25,7 +25,7 @@ import { tempDir } from '../helpers/temp_dir.js';
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'onPerception', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'eachCell',
-    'contentsAt', 'thingsWithin', 'findItem', 'fieldsNear', 'viewTakenIn'];
+    'contentsAt', 'thingsWithin', 'findItem', 'placeNamed', 'fieldsNear', 'viewTakenIn'];
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
