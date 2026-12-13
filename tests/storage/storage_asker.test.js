@@ -100,3 +100,26 @@ test('a message whose handling fails is no longer being answered, and stopping p
     watcher.stop();
     assert.equal(agent.handleMessage, original);
 });
+
+test('who plainly asked: one player, or the bot alone; anyone else in the picture too makes it unknown', async () => {
+    const { agent, finish } = agentWith();
+    const watcher = requestWatcher(agent);
+    assert.deepEqual(watcher.soleAsker(), UNKNOWN);
+    const alice = agent.handleMessage('Alice', 'build me a wall');
+    assert.deepEqual(watcher.soleAsker(), { asked: true, by: 'Alice' });
+    const bob = agent.handleMessage('Bob', 'nice');
+    assert.deepEqual(watcher.behind(), { asked: true, by: 'Bob' }, 'behind() takes the latest player, as chest sorting wants');
+    assert.deepEqual(watcher.soleAsker(), UNKNOWN, 'two players: nobody plainly');
+    finish(); await alice;
+    assert.deepEqual(watcher.soleAsker(), { asked: true, by: 'Bob' });
+    const self = agent.handleMessage('system', 'keep going');
+    assert.deepEqual(watcher.soleAsker(), UNKNOWN, 'the bot prompting itself beside a player: nobody plainly');
+    finish(); await bob;
+    assert.deepEqual(watcher.soleAsker(), OWN_IDEA);
+    finish(); await self;
+    agent.taskAgent = { is_running: true, source: 'Alice' };
+    assert.deepEqual(watcher.soleAsker(), { asked: true, by: 'Alice' }, 'a task still running for a player');
+    const chat = agent.handleMessage('Bob', 'hi');
+    assert.deepEqual(watcher.soleAsker(), UNKNOWN, 'with another player chatting beside it');
+    finish(); await chat;
+});

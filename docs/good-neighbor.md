@@ -1,10 +1,11 @@
 # Good-Neighbor Rules
 
 A bot that shares a world with people should treat their things the way a decent player does. The first of
-these rules is built: **the bot doesn't break what other players built.** It is enforced in code, under every
-skill, so a message in chat can't talk the model out of it.
+these rules is built: **the bot doesn't break what other players built, nor what it built itself to stay.** It
+is enforced in code, under every skill, so a message in chat can't talk the model out of it.
 
 - [What Is Protected](#what-is-protected)
+- [The Bot's Own Blocks](#the-bots-own-blocks)
 - [Trees](#trees)
 - [Where It Is Enforced](#where-it-is-enforced)
 - [Is It Fair?](#is-it-fair)
@@ -18,8 +19,9 @@ A block is someone's unless something says it is free to break. In this order:
 
 | Block | May the bot break it? |
 |---|---|
-| One a player let it break ([below](#letting-the-bot-break-a-block)) | Yes, once |
-| One the bot placed itself (its scaffolding, its crafting table) | Yes |
+| One a player let it break ([below](#letting-the-bot-break-a-block)) | Yes, once (one built for a player: only by that player) |
+| One the bot placed only to get somewhere: a pillar, a bridge, a step ([below](#the-bots-own-blocks)) | Yes |
+| One the bot built to stay: a wall, a floor, a chest | Only in the action that placed it, while it runs. After that, no: it is the bot's own build, or the build of the player who asked for it |
 | Inside a protected area from the settings | No, whatever it is |
 | One the bot saw turn up where there had been empty space, or in place of another block, with nobody but a person to have put it there ([world memory](world-memory.md#who-changed-a-cell)) | No, even dirt or stone |
 | A log | Only as part of a natural tree ([below](#trees)) |
@@ -38,6 +40,9 @@ model-written code tries to dig one, the bot is refused with a message that says
 > other players' builds alone: ask them (a player can let you break it by typing !allowBreak 12, 64, -3), or
 > go another way.
 
+> Breaking oak_log at 4, 65, 9 refused: I built it for Steve. It is Steve's: leave it standing, or ask them
+> (they can let you break it by typing !allowBreak 4, 65, 9), or go another way.
+
 ## Letting the Bot Break a Block
 
 A player lets the bot break protected blocks by typing it in chat:
@@ -45,6 +50,7 @@ A player lets the bot break protected blocks by typing it in chat:
 ```
 !allowBreak 12 64 -3                  the block at 12, 64, -3
 !allowBreak 10 64 -3 12 65 -3         every block in the box between two corners, at most 64
+!allowBreak 0 64 0 15 75 12           a bigger box, at most 32 a side: only what the bot built for you in it
 ```
 
 The bot answers ("Okay, Steve: I may break the block at 12, 64, -3, once each, in the next 10 minutes.") and
@@ -52,10 +58,44 @@ may then break those blocks, whatever protects them, a protected area included. 
 
 - **Exact blocks.** Never "anything round here".
 - **Once each.** Breaking a block uses its grant up; if someone puts a block back there, it is protected again.
+- **The owner's own say.** A block the bot built for a player can only be let go by that player.
+- **A whole build of yours in one go.** A box over 64 blocks, up to 32 a side, is how a player has the bot take
+  down something it built for them: it lets go only of the blocks the bot built for that player, and everything
+  else in the box (another player's blocks, the bot's own builds, natural ground) stays as the other rules say.
+  It needs world memory, which keeps whom each block was built for; without it, the bot turns a big box down.
 - **Ten minutes.** A grant not used by then lapses.
+- **Each player's own.** Two players granting the same block each hold their own grant; neither takes the
+  other's place. A player holds at most 256 blocks of small boxes and 4 big boxes at once; past that, their
+  oldest grants lapse first.
 - **From a player only.** The grant is read from the player's own chat message, before any model sees it.
   It is not a command the model has, so the model can't let the bot break someone's build on its own say-so,
   whatever a player asks it, and neither can another bot.
+
+## The Bot's Own Blocks
+
+The bot places blocks for two reasons, and treats them in two ways:
+
+- **To get somewhere** (temporary): the pathfinder's pillars, bridges and steps. The bot may take these down
+  again, so it can climb back down a pillar it built.
+- **To stay** (kept): every block an action places (a command, model-written code), wherever it goes. A house,
+  a wall, a floor, a chest, a torch, a tower. A tower a player asks for goes up just as a pillar to look round
+  does, a block under the bot's feet at each jump, so code pillaring up builds kept blocks too. It leaves these
+  standing like anyone's build: `!collectBlocks oak_log` takes a tree, not its cabin, and a walk goes round
+  its wall. The action that placed a kept block may still rework it while it runs: a build fixes a misplaced
+  block, crafting picks its crafting table back up, and a walk the action sends the bot on may dig through
+  what it built (out of a hut it built round itself). One an action left behind when it stopped stays.
+
+What a block is made of doesn't decide, and neither does the model: why it was placed does, and that shows in
+how. The pathfinder places only to move the bot, and does it from its own loop, outside every action. Outside
+every action, a block right under the bot is holding it up, and is temporary too. Everything else is kept; a
+wrong guess that way leaves a block standing, never a build broken.
+
+**Whose a kept block is.** With [world memory](world-memory.md#who-changed-a-cell) on, a block built by an
+action a player asked for is that player's: a house built because Steve asked is Steve's, and only Steve can
+let the bot break it. Who asked is taken as the action starts, so another player chatting while it runs
+doesn't change whose it is. Only a plain answer counts: an action started with two players in the picture, or
+with the bot prompting itself beside a player, builds the bot's own, as does one started on its own idea or by
+a mode. Any player can let the bot's own go.
 
 ## Trees
 
@@ -119,8 +159,16 @@ it started.
   where the bot had seen air.
 - **A post of logs whose top the bot hasn't seen is taken for a tree** when nothing built touches it where
   the bot has looked. A wall of logs is wider than a trunk and stays protected.
-- **Any player can grant, not only the block's owner.** The bot doesn't know whose a block is, only that it
-  is someone's.
+- **Any player can grant, not only the block's owner,** except for a block the bot built for a player. Of
+  other players' builds, the bot doesn't know whose a block is, only that it is someone's.
+- **Kept or temporary is judged by how a block was placed.** Model-written code that pillars up or bridges out
+  builds kept blocks, as a tower is: the bot may climb back down in that same action, but not in a later one
+  unless a player lets it. And an action that builds and then collects in one go can take back what it built
+  in that same action.
+- **Without world memory, whose a kept block is isn't recorded,** and the bot only knows its own blocks from
+  this session. After a restart, a wall it built is judged as anyone's would be: by what it is made of.
+- **A goal a player set with the self-prompter** counts as the bot's own idea: what it builds for that goal is
+  the bot's own build, not the player's.
 - **Leaves the bot only remembers count as grown.** Memory keeps blocks by name, not by state, so leaves out of
   view are taken for a tree's.
 - **Chests and animals are not covered yet:** `protect_chests` and `protect_animals` are reserved for them.
@@ -132,8 +180,9 @@ The code is in `src/agent/neighbor/`:
 | File | What it does |
 |---|---|
 | `natural.js` | Natural ground by name, what a trunk and a canopy are, what grows beside a trunk |
+| `placing.js` | Whether a block the bot just placed is to stay (kept) or only got it somewhere (temporary) |
 | `trees.js` | The natural-tree test, over a reader of what the bot knows |
-| `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops): it can free a block or add advice to its refusal, never protect one, and protected areas come first |
+| `protect.js` | The rule: why a block may not be broken, or nothing. Other modules may add a permit for blocks they know more about (farming, for crops): it can free a block (the bot's own kept blocks too) or add advice to its refusal, never protect one, and protected areas come first |
 | `grants.js` | Blocks a player let the bot break: reading `!allowBreak` from a player's own chat message, keeping each grant for one break and ten minutes |
 | `enforce.js` | Puts the rule under the pathfinder's `safeToBreak` and the bot's `dig` |
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |

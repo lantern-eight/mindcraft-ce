@@ -33,9 +33,17 @@ function patchSafeToBreak() {
 export function refusalError(block, reason) {
     const p = block.position;
     const where = `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
-    return Object.assign(new Error(`Breaking ${block.name} at ${where} refused: ${reason.text}. ${reason.hint
-        ?? `Leave other players' builds alone: ask them (a player can let you break it by typing !allowBreak ${where}), or go another way.`}`),
+    return Object.assign(new Error(`Breaking ${block.name} at ${where} refused: ${reason.text}. ${reason.hint ?? adviceFor(reason, where)}`),
         { code: 'good_neighbor', reason: reason.why });
+}
+
+/** What the model can do about a refusal: whose word lets the bot break the block, or another way. */
+function adviceFor(reason, where) {
+    if (reason.why === 'kept' && reason.owner)
+        return `It is ${reason.owner}'s: leave it standing, or ask them (they can let you break it by typing !allowBreak ${where}), or go another way.`;
+    if (reason.why === 'kept')
+        return `Leave what you built standing: a player can let you break it by typing !allowBreak ${where}, or go another way.`;
+    return `Leave other players' builds alone: ask them (a player can let you break it by typing !allowBreak ${where}), or go another way.`;
 }
 
 /**

@@ -199,8 +199,9 @@ or growing a field does:
   that water is gone it plans again from what is there. With no water in view, it looks round once, then
   says to go near water.
 - **Free soil only:** grass, dirt, coarse dirt (two strokes) or rooted dirt, with room above it. Wild grass
-  and ferns on top are cut first. Never a path, never a block it saw someone put there, and, with
-  [good-neighbor rules](good-neighbor.md) on, nothing they protect.
+  and ferns on top are cut first. Never a path, never a block it saw someone put there, nor one it laid
+  itself to keep, and, with [good-neighbor rules](good-neighbor.md) on, nothing they protect. Dirt it laid for
+  the player now asking for the field is the exception: they asked for the dirt, and now for a field on it.
 - **Bigger, not beside.** When a field the bot may tend (above) is near, it grows that field from its own
   edge. A field it may not tend is kept clear of: new farmland next to it would join it, and then nobody
   could say whose each part is. Otherwise it starts a new, flat field from the free ground nearest it.
