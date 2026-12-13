@@ -13,7 +13,8 @@
 // for the shield to come down. Pure: no game, no timers.
 //
 //   createItemUse()          the channel, one per bot
-//   shareEating(bot, use)    makes the bot's eating plugin take the channel for each meal
+//   shareEating(ctx, use)    makes the bot's eating plugin take the channel for each meal
+import { EAT } from '../body/points.js';
 
 /** @returns {{take: (owner: string) => boolean, release: (owner: string) => void, owner: () => string|null}} */
 export function createItemUse() {
@@ -37,28 +38,22 @@ export const EATING = 'eating';
 /**
  * Makes the bot's eating plugin take the channel for each meal, and pass up a meal while something else has
  * it. Both editions' plugins sit at `bot.autoEat` and start every meal through its `eat` (the Java plugin's
- * look at hunger calls `this.eat()`, Bedrock's calls `eat` on the object it handed out), so wrapping that one
- * call covers every meal they start. A meal passed up is no error: the plugin looks at hunger again in a tick
- * or a second, and eats once the channel is free.
+ * look at hunger calls `this.eat()`, Bedrock's calls `eat` on the object it handed out), so standing in that
+ * one call (the `share` band of a meal, body/points.js) covers every meal they start. A meal passed up is no
+ * error: the plugin looks at hunger again in a tick or a second, and eats once the channel is free.
  * The model's own `!consume` command runs as an action, and every use of the shield runs inside a reflex's
  * action too, so the two never overlap: starting one action stops the other.
- * @param {object} bot
+ * A bot with no eating plugin has nothing to share, and nothing happens.
+ * @param {object} ctx - the module's context
  * @param {object} use - the channel (createItemUse)
- * @returns {boolean} whether there was a plugin to share with
  */
-export function shareEating(bot, use) {
-    const eater = bot.autoEat;
-    if (!eater || typeof eater.eat !== 'function' || eater.eat.sharesItemUse) return Boolean(eater?.eat?.sharesItemUse);
-    const eat = eater.eat;
-    const shared = async function (...args) {
+export function shareEating(ctx, use) {
+    ctx.intercept(EAT, 'share', async (next, ...args) => {
         if (!use.take(EATING)) return false;
         try {
-            return await eat.apply(this, args);
+            return await next(...args);
         } finally {
             use.release(EATING);
         }
-    };
-    shared.sharesItemUse = true;
-    eater.eat = shared;
-    return true;
+    });
 }

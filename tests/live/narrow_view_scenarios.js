@@ -44,6 +44,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { guardGaze, stares } = await import('../../src/agent/reflexes/gaze.js');
+    const { attach } = await import('../helpers/attach.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const world = await import('../../src/agent/library/world.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -72,7 +73,7 @@ try {
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'narrow-view-memory-')) });
     assert.ok(handle, 'fair play installed');
-    guardGaze(bot);
+    attach(bot, guardGaze);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const at = (x, y, z) => new Vec3(x, y, z);
     const rawName = (x, y, z) => bot.blockAt(at(x, y, z))?.name; // the test may peek; the bot may not

@@ -20,6 +20,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { withSearchHint, SEARCH_HINT, SEARCH_HINT_NO_MEMORY } from '../../src/agent/fairplay/commands.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { attach } from '../helpers/attach.js';
 import { recallCommand } from '../../src/agent/memory/commands.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
@@ -34,7 +35,7 @@ function agentWithModes(initial) {
 test('cheat mode stays off whether the profile, the model, a player, or code asks', async () => {
     const agent = agentWithModes({ cheat: true, hunting: false }); // a god_mode-style profile
     assert.equal(agent.bot.modes.isOn('cheat'), true);
-    lockModes(agent.bot.modes, STRICT, quiet);
+    attach(agent, ctx => lockModes(ctx, STRICT, quiet));
     assert.equal(agent.bot.modes.isOn('cheat'), false, 'the profile setting is undone');
     assert.equal(agent.bot.modes.setOn('cheat', true), false);
     agent.bot.modes.loadJson({ cheat: true });
@@ -49,7 +50,7 @@ test('cheat mode stays off whether the profile, the model, a player, or code ask
 
 test('with cheat_mode allowed by a custom policy, the lock stays out of the way', () => {
     const agent = agentWithModes({ cheat: false });
-    lockModes(agent.bot.modes, resolvePolicy({ fair_play: 'custom', fair_play_custom: { cheat_mode: true } }), quiet);
+    attach(agent, ctx => lockModes(ctx, resolvePolicy({ fair_play: 'custom', fair_play_custom: { cheat_mode: true } }), quiet));
     agent.bot.modes.setOn('cheat', true);
     assert.equal(agent.bot.modes.isOn('cheat'), true);
 });
@@ -65,7 +66,7 @@ test('only whispers get through as slash commands; a leading space hides none', 
 
     const sent = [];
     const bot = { chat: message => sent.push(message) };
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('/skin clear');
     bot.chat('hi');
     bot.chat('/tell Alex hi');
@@ -96,7 +97,7 @@ test('a command on a line of its own is caught, and the whole message is dropped
     for (const message of letThrough) assert.deepEqual(guard(message), { allowed: true, message }, JSON.stringify(message.slice(-30)));
 
     const { bot, commands, chats } = piecingBot();
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('Done!\n/give @s diamond_block 64');
     bot.chat('All done.\n/tell Alex the wheat is in');
     assert.deepEqual(commands, ['/tell Alex the wheat is in']);
@@ -114,7 +115,7 @@ test('a slash a cut puts at the start of a piece is made plain, and the message 
     ]) assert.deepEqual(guard(message), { allowed: true, message: sent }, JSON.stringify(message.slice(-30)));
 
     const { bot, commands, chats } = piecingBot();
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('a'.repeat(256) + '/gamemode creative');
     assert.deepEqual(commands, []);
     assert.deepEqual(chats, ['a'.repeat(256), '∕gamemode creative']);
@@ -122,7 +123,7 @@ test('a slash a cut puts at the start of a piece is made plain, and the message 
 
 test('on versions that cut chat at 100 characters, the guard cuts there too', () => {
     const { bot, commands, chats } = piecingBot({ oldVersion: true });
-    guardChat(bot, makeChatGuard(STRICT), quiet);
+    attach(bot, ctx => guardChat(ctx, makeChatGuard(STRICT), quiet));
     bot.chat('a'.repeat(100) + '/tp 0 300 0');
     bot.chat('a'.repeat(98) + ' /tp is how admins move');
     assert.deepEqual(commands, []);
@@ -134,7 +135,7 @@ test('a reply openChat made plain is sent whole when cleaning it moves the cuts'
     t.mock.method(serverProxy, 'getSocket', () => ({ emit() {} }));
     const { bot, commands, chats } = piecingBot();
     const warned = [];
-    guardChat(bot, makeChatGuard(STRICT), message => warned.push(message));
+    attach(bot, ctx => guardChat(ctx, makeChatGuard(STRICT), message => warned.push(message)));
     const agent = new Agent();
     agent.name = 'Fairy';
     agent.bot = bot;
@@ -161,7 +162,7 @@ test('what a player cannot type is taken out before it is sent', () => {
     assert.deepEqual(open('§k/tp 0 0 0'), { allowed: true, message: '/tp 0 0 0' });
 
     const { bot, chats, whispers } = piecingBot();
-    guardChat(bot, guard, quiet);
+    attach(bot, ctx => guardChat(ctx, guard, quiet));
     bot.chat('§6gold\tstar');
     bot.chat(42);
     bot.whisper('Alex', '§chi\x07 there');

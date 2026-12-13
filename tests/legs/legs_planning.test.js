@@ -18,7 +18,8 @@ import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { wayPriceAt } from '../../src/agent/library/memory_links.js';
-import { fairLegsOf, installFairLegs } from '../../src/agent/legs/fair_legs.js';
+import { fairLegsOf, installFairLegs, lookOnWalks } from '../../src/agent/legs/fair_legs.js';
+import { attach } from '../helpers/attach.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
@@ -65,6 +66,8 @@ function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 
     }
     // The tests call check() themselves, and time stands still unless a test moves it.
     const handle = legs ? installFairLegs(bot, { getPerception: () => perception, clock: now, checkEveryMs: 0, ...(edition ? { edition } : {}) }) : null;
+    // A walk by the pathfinder's goto goes by the legs, as it does for whichever module puts them on a bot.
+    if (handle) attach(bot, lookOnWalks);
     /** The bot looks over everything around it, as the recorder does a few times a second in the game. */
     const lookAround = () => { bot.emit('blockUpdate', null, { position: bot.entity.position }); recorder?.tick(); };
     /** Puts the bot somewhere else and lets a moment pass, so nothing it believed a moment ago is reused. */

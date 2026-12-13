@@ -26,7 +26,7 @@
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import { defineModule, runAlone } from '../framework/index.js';
+import { defineModule, Refusal, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
@@ -35,17 +35,18 @@ import { fairQueries, registerFairPlay } from './fair_queries.js';
 import { WORLD_QUERIES, worldQueries } from '../library/world_queries.js';
 import { checkFairWiring } from './wiring_check.js';
 import { createCodeRunner } from './code_runner.js';
-import { createReachGuard, installReachGuard } from './reach_guard.js';
-import { installWalkingGaze } from './walking_gaze.js';
-import { installTurnSpeed } from './turn_speed.js';
-import { installDigAim } from './dig_aim.js';
+import { createReachGuard, guardReach } from './reach_guard.js';
+import { tiltWalkingLook } from './walking_gaze.js';
+import { paceLooks } from './turn_speed.js';
+import { aimDigs } from './dig_aim.js';
+import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
 import { lookAround, lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
 import { registerMode } from '../modes.js';
 import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { digStairsDown } from '../library/stairs_down.js';
-import { installFairLegs } from '../legs/fair_legs.js';
+import { installFairLegs, lookOnWalks } from '../legs/fair_legs.js';
 import { installCorridors } from '../corridor/install.js';
 import { stuckHolder } from '../recovery/install.js';
 import { farView } from '../perception/skyline.js';
@@ -59,24 +60,26 @@ import * as worldModule from '../library/world.js';
 import Vec3 from 'vec3';
 
 /**
- * Locks cheat mode off on a ModeController instance (bot.modes). Returns false from setOn when it
- * refuses, so callers like !setMode can say so honestly.
+ * Locks cheat mode off: whoever asks for it (the profile, the model, a player, code) is turned down, and
+ * `setOn` answers false, so callers like !setMode can say so honestly.
+ * @param {object} ctx - the module's context, after initModes
+ * @param {object} policy
+ * @param {(text: string) => void} [warn]
  */
-export function lockModes(modes, policy, warn = console.warn) {
+export function lockModes(ctx, policy, warn = console.warn) {
     if (policy.cheat_mode === true) return;
-    const setOn = modes.setOn.bind(modes);
-    const loadJson = modes.loadJson.bind(modes);
-    modes.setOn = (name, on) => {
+    const modes = ctx.bot.modes;
+    ctx.intercept(MODE_SWITCH, 'lock', (next, name, on) => {
         if (name === 'cheat' && on) {
             warn('[fair play] Refused to turn on cheat mode.');
-            return false;
+            throw new Refusal('cheat mode is locked off by fair play');
         }
-        return setOn(name, on);
-    };
-    modes.loadJson = json => loadJson(json?.cheat ? { ...json, cheat: false } : json);
+        return next(name, on);
+    });
+    ctx.intercept(MODE_LOAD, 'lock', (next, json) => next(json?.cheat ? { ...json, cheat: false } : json));
     if (modes.isOn('cheat')) {
         warn('[fair play] The profile turned cheat mode on; fair play turned it back off.');
-        setOn('cheat', false);
+        modes.setOn('cheat', false);
     }
 }
 
@@ -137,12 +140,8 @@ function setup(ctx) {
     const chatGuard = makeChatGuard(policy);
     const say = message => { try { agent.openChat?.(message); } catch { /* chat may not be ready yet */ } };
 
-    lockModes(bot.modes, policy);
-    // mineflayer injects its plugins (bot.chat included) on 'inject_allowed', a tick after createBot
-    // returns, and that injection would overwrite a wrapper installed earlier. So guard chat once the
-    // plugins are in; our listener runs after mineflayer's own because it was registered later.
-    if (typeof bot.chat === 'function') guardChat(bot, chatGuard);
-    else bot.once('inject_allowed', () => guardChat(bot, chatGuard));
+    lockModes(ctx, policy);
+    guardChat(ctx, chatGuard);
 
     // While fair play is broken (operator, creative, or a task harness that needs operator rights),
     // every action is refused with a reason the model can read.
@@ -183,7 +182,7 @@ function setup(ctx) {
         legs: null, // route planning over what the bot has seen, unless the policy says `route_planning: "all"`
         get violation() { return violation ?? wiringBroken; },
         wiring: null, // the last wiring check's result: { status: 'ok' | 'broken' | 'skipped', reason }
-        // The reach guard wraps the bot's own methods (see reach_guard.js), so it covers skills and
+        // The reach guard stands in the bot's own methods (see reach_guard.js), so it covers skills and
         // generated code alike. This hook is where good-neighbor rules will plug in; the code runner calls it.
         guard: () => {},
         reach: null,
@@ -238,6 +237,23 @@ function setup(ctx) {
     };
     let runner = null;
 
+    // What the bot's body does goes through fair play (body/points.js). The bot's own methods are there from
+    // its first spawn; these stand in their pipelines from the start.
+    // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
+    aimDigs(ctx);
+    // The bot clicks, digs, places against and hits only what a player standing in its place could.
+    handle.reach = createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry });
+    guardReach(ctx, handle.reach);
+    // Through a player's screen the bot looks a little down as it walks, at the ground it is about to step on,
+    // instead of level over it.
+    tiltWalkingLook(ctx, { getScreen: () => handle.perception?.screenNow?.() ?? null });
+    // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round. And
+    // a move that walks as it turns can ask for the keys that take it the way it means to go.
+    ctx.provide(KEY_WALK, paceLooks(ctx, { getSpeed: () => policy.turn_speed }).walkToward);
+
+    // A walk by the pathfinder's goto goes by the legs, once the bot has them (at its spawn, below).
+    if (policy.route_planning === 'seen') lookOnWalks(ctx);
+
     // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
     const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs, links: memoryLinks });
 
@@ -281,17 +297,6 @@ function setup(ctx) {
         }
         handle.perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
         registerFairPlay(bot, { perception: handle.perception, policy });
-        // By the first spawn the bot's plugins are loaded, so its methods exist to be wrapped.
-        // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
-        // Before the reach guard wraps dig, so the guard's checks come first.
-        installDigAim(bot);
-        handle.reach ??= createReachGuard({ policy, getPerception: () => handle.perception, getRegistry: () => bot.registry });
-        installReachGuard(bot, handle.reach);
-        // Through a player's screen the bot looks a little down as it walks, at the ground it is about to
-        // step on, instead of level over it.
-        installWalkingGaze(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
-        // Every turn of the head at the policy's speed, a step each game tick, so no look is a free look round.
-        installTurnSpeed(bot, { getSpeed: () => policy.turn_speed });
         // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
         handle.looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
         answerSkills();

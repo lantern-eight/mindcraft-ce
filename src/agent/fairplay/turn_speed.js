@@ -10,11 +10,13 @@
 // So every look goes through here: the facing moves toward the one asked for a step each game tick, at a
 // speed a player can match, and the look resolves when it gets there. A player on a controller takes about a
 // second to turn round (timed on Bedrock); a mouse player can be faster, but every player can be this fast.
-// The steps go through whatever guards bot.look (the enderman gaze guard sees each one), and the newest look
-// asked for wins: the pathfinder, which asks every tick, simply steers the turn as it goes.
+// Each step runs the rest of the look (the `pace` band of body/points.js; the enderman gaze guard, inside it,
+// sees each one), and the newest look asked for wins: the pathfinder, which asks every tick, simply steers the
+// turn as it goes.
 //
 // `turn_speed` (in the fair-play policy) is degrees a second, or "instant" for mineflayer's own way. The
-// module is installed either way; at "instant" it passes every look straight on.
+// pacer is put on either way; at "instant" it passes every look straight on.
+import { CONTROL, LOOK } from '../body/points.js';
 
 export const CONTROLLER_DEGREES_PER_SECOND = 180;
 const TICK_MS = 50;
@@ -64,31 +66,28 @@ export function stepToward(yaw, pitch, toYaw, toPitch, maxStep) {
 }
 
 /**
- * Paces every look the bot makes. Once per bot. Whatever wraps bot.look before this is what each step goes
- * through; a guard put on afterwards (reflexes/gaze.js) takes its place in the steps by `stepThrough`.
+ * Paces every look the bot makes, and steers its walk by the keys while the head turns.
  *
- * @param {object} bot - after its plugins are loaded
+ * @param {object} ctx - the module's context
  * @param {object} options
  * @param {() => number|'instant'} options.getSpeed - degrees a second, or 'instant'
  * @param {(ms: number) => Promise<void>} [options.wait] - waits a game tick; tests pass their own
- * @returns {{stop: function}|null}
+ * @returns {{walkToward: function, stop: function}}
  */
-export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
-    if (!bot || typeof bot.look !== 'function' || bot.lookPacer) return bot?.lookPacer ?? null;
-    let step = bot.look;              // one step of a turn: the look as it was before this, guards and all
+export function paceLooks(ctx, { getSpeed, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+    const bot = ctx.bot;
+    const ticks = typeof bot.on === 'function';
     let turn = 0;                     // the number of the newest turn; an older one stops when it sees a newer
     let stopped = false;
     let heading = null;               // where the walk is going: the newest unforced look, {yaw, at}
 
-    async function paced(yaw, pitch, force) {
+    // `step` is one step of a turn: the rest of the look, guards and all.
+    async function paced(step, yaw, pitch, force) {
         const speed = getSpeed();
         const entity = bot.entity;
         // The pathfinder alone looks unforced, every tick it walks, along the way it is going.
         if (!force) heading = { yaw, at: Date.now() };
         if (stopped || speed === 'instant' || !(speed > 0) || !entity || !Number.isFinite(entity.yaw)) return step(yaw, pitch, force);
-        // The steps are sent forced, so the walking gaze (walking_gaze.js), which tilts only the pathfinder's
-        // unforced level look, is asked here for the pitch the turn is really headed for.
-        pitch = bot.lookWalkingGaze?.(yaw, pitch, force) ?? pitch;
         const mine = ++turn;
         const maxStep = (speed * Math.PI / 180) * (TICK_MS / 1000);
         for (;;) {
@@ -106,10 +105,11 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
             if (entity !== bot.entity || entity.yaw !== leftYaw || entity.pitch !== leftPitch) return;
         }
     }
+    ctx.intercept(LOOK, 'pace', paced);
 
     // The pathfinder builds a pillar by holding jump while it waits for the bot to rise, and places when it
     // is high enough. It sets jump each game tick, after the physics has moved the bot; this runs after it
-    // (it was put on later) and before the next move. So, until the bot looks down, it takes the jump back
+    // (it listens later) and before the next move. So, until the bot looks down, it takes the jump back
     // and turns the head down instead: the jump starts once the look is there, as a player's would.
     let lookingDown = false;
     const holdTowerJump = () => {
@@ -124,7 +124,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         lookingDown = true;
         Promise.resolve(bot.look(entity.yaw, -Math.PI / 2, true)).catch(() => {}).finally(() => { lookingDown = false; });
     };
-    bot.on?.('physicsTick', holdTowerJump);
+    if (ticks) ctx.listen(bot, 'physicsTick', holdTowerJump);
 
     // The pathfinder walks by looking the way it is going and holding forward. At a player's turning speed
     // the facing lags behind that look, and forward then carries the bot the way it faces: round a corner it
@@ -138,27 +138,32 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     // for from the ground while the facing is still off its heading waits, the bot standing, for the few ticks
     // the turn takes: a player stops, turns and jumps.
     const asked = {};
-    const setControl = typeof bot.setControlState === 'function' ? bot.setControlState : null;
     let steering = false;
     let jumpWaits = false;
-    if (setControl) {
-        bot.setControlState = function (control, state) {
-            asked[control] = state;
-            // While it steers, a movement key asked for between ticks (a reflex's walk sets its keys on its
-            // own clock) is steered at once too, or it would hold forward and back together until the tick.
-            if (steering && MOVES.includes(control)) return steer();
-            return setControl.call(this, control, state);
-        };
-    }
+    // The keys the pacer presses itself are not what was asked for: they go straight on.
+    let own = false;
+    const canPress = () => typeof bot.setControlState === 'function';
+    const press = (control, state) => {
+        own = true;
+        try { bot.setControlState(control, state); } finally { own = false; }
+    };
+    ctx.intercept(CONTROL, 'steer', (next, control, state) => {
+        if (own) return next(control, state);
+        asked[control] = state;
+        // While it steers, a movement key asked for between ticks (a reflex's walk sets its keys on its
+        // own clock) is steered at once too, or it would hold forward and back together until the tick.
+        if (steering && MOVES.includes(control)) return steer();
+        return next(control, state);
+    });
     const putBack = () => {
         if (!steering) return;
         steering = false;
-        for (const control of MOVES) setControl.call(bot, control, Boolean(asked[control]));
-        if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump));
+        for (const control of MOVES) press(control, Boolean(asked[control]));
+        if (jumpWaits) press('jump', Boolean(asked.jump));
         jumpWaits = false;
     };
     const steer = () => {
-        if (!setControl) return;
+        if (!canPress()) return;
         const entity = bot.entity;
         const speed = getSpeed();
         const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || Date.now() - heading.at <= HEADING_FRESH_MS);
@@ -167,39 +172,28 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         if (keys.forward && !keys.left && !keys.right) return putBack();
         steering = true;
         const wait = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
-        for (const control of ['forward', 'back', 'left', 'right']) setControl.call(bot, control, !wait && keys[control]);
-        setControl.call(bot, 'sprint', !wait && Boolean(asked.sprint) && keys.forward);
+        for (const control of ['forward', 'back', 'left', 'right']) press(control, !wait && keys[control]);
+        press('sprint', !wait && Boolean(asked.sprint) && keys.forward);
         if (wait) {
             // Asking for the jump also queued one, so both are taken back.
-            setControl.call(bot, 'jump', false);
+            press('jump', false);
             bot.jumpQueued = false;
-        } else if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump));
+        } else if (jumpWaits) press('jump', Boolean(asked.jump));
         jumpWaits = wait;
     };
-    bot.on?.('physicsTick', steer);
+    if (ticks) ctx.listen(bot, 'physicsTick', steer);
 
-    const pacer = {
+    return {
         /**
          * Walks toward a heading (a yaw) on the keys, while forward is held, whichever way the bot faces:
          * for a move that walks without the pathfinder, as a reflex backing away while it turns to run does.
          * Held until called with null, or until the pathfinder walks somewhere and looks its own way.
          */
         walkToward(yaw) { heading = Number.isFinite(yaw) ? { yaw, at: Date.now(), held: true } : null; },
-        /** A guard put on bot.look after this wraps each step instead of the whole turn. */
-        stepThrough(wrap) { step = wrap(step); },
-        /** Every look goes straight through from now on. */
+        /** Every look goes straight through from now on, and the keys are as they were asked for. */
         stop() {
             stopped = true;
-            bot.off?.('physicsTick', holdTowerJump);
-            bot.off?.('physicsTick', steer);
-            if (setControl) putBack();
+            if (canPress()) putBack();
         },
     };
-    const look = (yaw, pitch, force) => paced(yaw, pitch, force);
-    // Kept on the function too, so that a wrapper that copies the marks of what it wraps keeps them.
-    look.lookPacer = pacer;
-    if (bot.look.gazeGuarded) look.gazeGuarded = true;
-    bot.lookPacer = pacer;
-    bot.look = look;
-    return pacer;
 }

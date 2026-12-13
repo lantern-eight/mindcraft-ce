@@ -10,6 +10,7 @@
 // back when something changes on the way (hand_back.js). When it stops is `topography_handback`, the same list a
 // route over Cartography's map goes by.
 import settings from '../settings.js';
+import { defineModule, runAlone } from '../framework/index.js';
 import { setLongWalk } from '../library/travel_guide.js';
 import { walkCorridor, takeHandBack } from './walker.js';
 import { memorySurvey } from './survey.js';
@@ -17,7 +18,7 @@ import { handBackLimits } from './hand_back.js';
 import { worldQueries } from '../library/world_queries.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { installFairLegs } from '../legs/fair_legs.js';
+import { installFairLegs, lookOnWalks } from '../legs/fair_legs.js';
 import { farView } from '../perception/skyline.js';
 import { installMapRouting } from './map_route.js';
 import { stuckHolder } from '../recovery/install.js';
@@ -67,6 +68,12 @@ export function installCorridors(bot, { config = settings, profile = null, getMe
     return { heights: Boolean(heights), farView: Boolean(far), handBack: Boolean(handBack) };
 }
 
+export const routing = defineModule({
+    name: 'routing',
+    about: 'Long walks routed over the map, and over corridors of ground the bot knows when fair play is off',
+    setup,
+});
+
 /**
  * This fork's routing for a bot with fair play off: corridors over the land, and fair legs walking each leg. And for
  * every bot, with fair play on or off: a long walk routed over Cartography's map first, when the map is on.
@@ -75,17 +82,21 @@ export function installCorridors(bot, { config = settings, profile = null, getMe
  * bring what they add to it (the look at the way ahead, going round what failed, knowing when the bot is
  * underground). The corridor map is the same as under fair play: the ground world memory holds, when it is on,
  * the skyline, the trail and what failed. Only with `corridors` on: off, travel is stock Mindcraft-CE's.
- * @param {object} agent - the CE Agent, after fair play and world memory are installed
+ * @param {object} agent - the CE Agent, after fair play and world memory are set up
  * @param {object} [options]
- * @param {object} [options.config] - the settings
+ * @param {object} [options.config] - the settings to go by
  * @returns {object|null} the routing handle (also on agent.routing), or null when fair play is on or corridors off
  */
-export function installRouting(agent, { config = settings } = {}) {
+export const installRouting = (agent, options) => runAlone(routing, agent, options);
+
+function setup(ctx) {
+    const { agent, bot, config } = ctx;
     // A long walk is routed over Cartography's map first, when the map is on, with fair play on or off.
     installMapRouting(agent);
     const merged = { ...config, ...(agent.prompter?.profile ?? {}) };
     if ((merged.fair_play ?? 'off') !== 'off' || merged.corridors !== true) return null;
-    const bot = agent.bot;
+    // A walk by the pathfinder's goto goes by the legs, once the bot has them.
+    lookOnWalks(ctx);
     // Every loaded block counts as seen, all round.
     const rules = sightRules({ sight: 'all', fov_degrees: 360 });
     const handle = { perception: null, legs: null, corridors: null };

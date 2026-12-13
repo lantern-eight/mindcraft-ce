@@ -21,6 +21,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A stopped agent gives its modules a moment to save.** Every exit, a stop asked by the MindServer or Ctrl-C
   included, first waits up to 3 seconds for the modules to finish.
 
+### Fixed
+
+- **The bot no longer looks an enderman in the eye.** The guard on its looks was put on before the bot had its
+  `look`, and so never was.
+
 ## [1.50.1-bedrock.1.52.1] - 2026-12-13
 
 A test 1.50.0 brought from Mindcraft-CE, of placing with a bucket, failed on `bedrock`: it asked for a Java version

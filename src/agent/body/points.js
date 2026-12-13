@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// The bot's body: what its hands, eyes, legs and voice do, each as a pipeline (docs/framework.md).
+// The bot's body: what its hands, eyes, legs and voice do, each as a pipeline, and what is asked of it, each as
+// a slot (docs/framework.md).
 //
 // These are mineflayer's own methods, and the pathfinder's. Everything calls them through the bot (the skills,
 // the pathfinder, mineflayer's plugins, code the model writes), so a module that stands in a band here stands in
@@ -8,7 +9,7 @@
 // Each band says what is decided there, outermost first. Below every band is the method as the bot had it at its
 // first spawn: mineflayer's, in the edition's shape (src/agent/bedrock/java_shapes.js), under Mindcraft's check
 // that the action calling it has not been cancelled (src/agent/action_context.js).
-import { definePipeline } from '../framework/index.js';
+import { definePipeline, defineSlot } from '../framework/index.js';
 
 const bot = agent => agent.bot;
 const pathfinder = agent => agent.bot?.pathfinder;
@@ -82,6 +83,17 @@ export const USE_ON = ofBot('use_on', 'useOn', 'Uses the held item on a mob', ['
  * - `steer`: which keys take the bot the way it means to go, from the way it faces.
  */
 export const CONTROL = ofBot('control', 'setControlState', 'Presses a movement key, or lets it go', ['hold', 'steer'], { sync: true });
+
+/**
+ * Walks toward a heading on the movement keys, whichever way the bot faces: `(yaw|null) => void`.
+ *
+ * With the head turning at a player's speed, a move that walks without the pathfinder (a reflex backing away
+ * while it turns to run) would go the way the bot faces, not the way it means to go. Called with a yaw, the
+ * bot's forward key is traded each tick for the keys that go that way, until it is called with null, or until
+ * the pathfinder walks somewhere and looks its own way. With no answer the head turns at once, and forward is
+ * the way the bot means to go already.
+ */
+export const KEY_WALK = defineSlot({ name: 'key_walk', about: 'Walks toward a heading on the keys while the head turns at a player\'s speed' });
 
 /**
  * `bot.pathfinder.goto(goal)`: a walk to a goal, to its end.

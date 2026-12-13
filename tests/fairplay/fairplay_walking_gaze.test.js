@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { installWalkingGaze, WALKING_PITCH, DESCENT_PITCH } from '../../src/agent/fairplay/walking_gaze.js';
+import { tiltWalkingLook, WALKING_PITCH, DESCENT_PITCH } from '../../src/agent/fairplay/walking_gaze.js';
+import { attach } from '../helpers/attach.js';
 import { guardGaze } from '../../src/agent/reflexes/gaze.js';
 
 function walker({ screen = {}, moving = true } = {}) {
@@ -16,7 +17,7 @@ function walker({ screen = {}, moving = true } = {}) {
         pathfinder: { isMoving: () => moving },
         look: async (yaw, pitch, force) => { looks.push(pitch); },
     };
-    installWalkingGaze(bot, { getScreen: () => screen });
+    attach(bot, ctx => tiltWalkingLook(ctx, { getScreen: () => screen }));
     return { bot, looks, setMoving: value => { moving = value; } };
 }
 
@@ -40,10 +41,10 @@ test('the pathfinder\'s level look while walking is tilted down under a narrow v
 test('on a step up the look stays level, so the cell the head goes into is in view; on a step down it looks at the floor below', async () => {
     const { bot, looks } = walker();
     const handlers = {};
-    // The walker's bot has no events: give it some, then put the gaze on again over a fresh look.
-    const events = { ...bot, look: async (yaw, pitch) => { looks.push(pitch); }, lookWalkingGaze: undefined,
+    // The walker's bot has no events: another like it that has, with the gaze put on over its own look.
+    const events = { ...bot, look: async (yaw, pitch) => { looks.push(pitch); },
         on: (event, fn) => { (handlers[event] ??= []).push(fn); } };
-    installWalkingGaze(events, { getScreen: () => ({}) });
+    attach(events, ctx => tiltWalkingLook(ctx, { getScreen: () => ({}) }));
     const emit = (event, value) => handlers[event]?.forEach(fn => fn(value));
     emit('path_update', { path: [{ x: 1.5, y: 65, z: 0.5 }, { x: 2.5, y: 66, z: 0.5 }] });
     await events.look(1, 0);
@@ -73,9 +74,9 @@ test('the gaze guard judges the tilted look, in whichever order the two were put
             pathfinder: { isMoving: () => true },
             look: async (yaw, pitch) => { looks.push(pitch); },
         };
-        if (guardFirst) guardGaze(bot);
-        installWalkingGaze(bot, { getScreen: () => ({}) });
-        if (!guardFirst) guardGaze(bot);
+        if (guardFirst) attach(bot, guardGaze);
+        attach(bot, ctx => tiltWalkingLook(ctx, { getScreen: () => ({}) }));
+        if (!guardFirst) attach(bot, guardGaze);
         await bot.look(0, 0);
         assert.ok(looks[0] < WALKING_PITCH - 0.01, `lowered past the enderman's eyes (${guardFirst ? 'guard first' : 'guard last'}): ${looks[0]}`);
     }

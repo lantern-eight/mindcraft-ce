@@ -82,9 +82,9 @@ function setup(ctx) {
     // The reflexes ask whether they can walk to a mob every round; an answer found a moment ago is kept.
     ctx.provide(PATH_VERDICTS, createPathVerdicts());
     const orders = installOrders(agent, ordersDir ?? `./bots/${agent.name}`);
-    // The use-item channel, shared with the eating plugin, which may come only as the bot joins.
+    // The use-item channel, shared with the eating plugin.
     const use = createItemUse();
-    if (!shareEating(agent.bot, use)) agent.bot.once?.('spawn', () => shareEating(agent.bot, use));
+    shareEating(ctx, use);
     const shield = createShield(agent.bot, { use });
     // Lava and water first: they kill sooner than any mob, and self_preservation keeps its turn for a water
     // bucket and for what these leave to it.
@@ -137,7 +137,7 @@ function setup(ctx) {
     glanceTimer.unref?.();
     agent.bot.on?.('end', () => clearInterval(glanceTimer));
     // No look the bot makes, whoever asks for it, meets an enderman's eyes.
-    guardGaze(agent.bot);
+    guardGaze(ctx);
     // Where the bot met danger, its routes go round for a while. The zones outlive a respawn: the places
     // are as dangerous as they were. The watch forgets them when the dimension changes.
     watch.watch(agent);

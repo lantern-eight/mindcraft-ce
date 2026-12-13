@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createItemUse, shareEating, EATING } from '../../src/agent/reflexes/item_use.js';
 import { bedrockEater } from '../../src/agent/bedrock/eating.js';
+import { attach } from '../helpers/attach.js';
 
 test('the channel has one owner at a time, and nobody takes it from another', () => {
     const use = createItemUse();
@@ -30,8 +31,7 @@ test('a meal by the Java plugin takes the channel, and is passed up while the sh
     };
     const bot = { autoEat: plugin };
     const use = createItemUse();
-    assert.equal(shareEating(bot, use), true);
-    assert.equal(shareEating(bot, use), true, 'shared once, however often asked');
+    attach(bot, ctx => shareEating(ctx, use));
 
     use.take('shield');
     await plugin.statusCheck();
@@ -59,7 +59,8 @@ test('a meal by the Bedrock eater goes through the same channel', async () => {
     bot.consume = async () => { owner = use.owner(); bot.food = 20; };
     bot.autoEat = bedrockEater(bot, { log: () => {} });
     const use = createItemUse();
-    shareEating(bot, use);
+    attach(bot, ctx => shareEating(ctx, use));
+    bot.emit('spawn'); // the plugin's `eat` is there by the first spawn
 
     use.take('shield');
     await bot.autoEat.check();
@@ -72,5 +73,7 @@ test('a meal by the Bedrock eater goes through the same channel', async () => {
 });
 
 test('a bot with no eating plugin has nothing to share', () => {
-    assert.equal(shareEating({}, createItemUse()), false);
+    const bot = {};
+    attach(bot, ctx => shareEating(ctx, createItemUse()));
+    assert.deepEqual(bot, {});
 });

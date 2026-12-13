@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { stares, safePitch, guardGaze } from '../../src/agent/reflexes/gaze.js';
+import { attach } from '../helpers/attach.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
@@ -32,7 +33,7 @@ test('the safe pitch is lowered just enough, and left alone when nothing is star
     assert.equal(safePitch(eye, Math.PI, 0, [enderman]), 0);
 });
 
-test('the guard sits on bot.look, which lookAt goes through', async () => {
+test('the guard stands in every look, which lookAt goes through', async () => {
     const looks = [];
     const bot = {
         entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62 },
@@ -41,8 +42,7 @@ test('the guard sits on bot.look, which lookAt goes through', async () => {
         look: async (yaw, pitch) => { looks.push(pitch); },
     };
     bot.lookAt = async point => { await bot.look(0, Math.atan2(point.y - 65.62, 20)); };
-    guardGaze(bot);
-    guardGaze(bot); // once is enough
+    attach(bot, guardGaze);
     await bot.lookAt(new Vec3(0, 66.55, -20));
     assert.ok(looks[0] < atHead - 0.01, 'lowered');
     await bot.look(Math.PI, 0.1);
@@ -58,7 +58,7 @@ test('an enderman that has just come, or just moved, counts for the very next lo
         nearestEntity: () => null,
         look: async (yaw, pitch) => { looks.push(pitch); },
     });
-    guardGaze(bot);
+    attach(bot, guardGaze);
     await bot.look(0, atHead); // nothing about yet
     assert.equal(looks[0], atHead);
     const comer = { id: 3, name: 'enderman', type: 'hostile', position: new Vec3(0, 64, -20) };
@@ -89,7 +89,7 @@ test('a narrow view: an enderman behind the bot counts for the look that turns t
     assert.deepEqual(perception.entities(), [], 'neither is on screen before the turn');
     const looks = [];
     bot.look = async (yaw, pitch) => { looks.push(pitch); bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
-    guardGaze(bot);
+    attach(bot, guardGaze);
     const atEyes = target => Math.atan2(target.position.y + 2.55 - 2.62, 20);
     await bot.look(Math.PI, atEyes(south)); // turn round, level with its eyes
     assert.ok(looks[0] < atEyes(south) - 0.01, `lowered: ${looks[0]}`);
