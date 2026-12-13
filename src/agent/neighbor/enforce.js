@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where the rules are enforced: the pathfinder's "may I break this?", the bot's own dig, and its attacks.
+// Where the rules are enforced: the pathfinder's "may I break this?", the bot's own dig, its attacks, and
+// its use of lava, fire and TNT.
 //
 // Rules in code can't be talked out of in chat, so the rule sits under everything that breaks a block,
 // not in the prompt:
@@ -17,8 +18,12 @@
 //   - The bot's attacks are stood in the same way (the `protect` band of `ATTACK`, and of `CHASE` for the combat
 //     plugin), for the rule about players and mobs (mobs.js): every swing by a skill, a reflex or generated code
 //     goes through one of the two.
+//   - Placing a block, clicking one, and using the item in the hand are stood in the same way (the `protect`
+//     band of each), for the rule about lava, fire and TNT (hazards.js): each asks only when one of those is in
+//     the bot's hand, about the spot it would land.
 import pf from 'mineflayer-pathfinder';
-import { ATTACK, CHASE, DIG } from '../body/points.js';
+import { ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, DIG, PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS } from '../body/points.js';
+import { hazardOf } from './hazards.js';
 
 const guarded = new WeakMap(); // bot -> protector
 let patched = false;
@@ -108,3 +113,39 @@ export function guardAttacks(ctx, rule) {
 
 /** The rule guarding a bot's attacks, or null. */
 export const mobRuleOf = bot => mobRules.get(bot) ?? null;
+
+const hazardRules = new WeakMap(); // bot -> the rule for lava, fire and TNT (hazards.js)
+
+/**
+ * Puts one bot's use of lava, fire and TNT under the rule: placing or using one where it would endanger what
+ * is someone's is refused. Nothing is asked while the bot holds anything else.
+ * @param {object} ctx - the module's context: the guard is on until it stops
+ * @param {{refusal: (itemName: string, position: object) => object|null}} rule - from hazards.js
+ */
+export function guardHazards(ctx, rule) {
+    const { bot } = ctx;
+    hazardRules.set(bot, rule);
+    ctx.own(() => { if (hazardRules.get(bot) === rule) hazardRules.delete(bot); });
+    const check = (item, position) => {
+        if (!hazardOf(item) || !position) return;
+        const reason = rule.refusal(item, position);
+        if (!reason) return;
+        const where = `${Math.floor(position.x)}, ${Math.floor(position.y)}, ${Math.floor(position.z)}`;
+        throw Object.assign(new Error(`Using ${item} at ${where} refused: ${reason.text}. ${reason.hint}`), { code: 'good_neighbor', reason: reason.why });
+    };
+    // Stands in one of the bot's methods: `spot` says, from its arguments, which item is used and where it would land.
+    const guard = (point, spot) => ctx.intercept(point, 'protect', (next, ...args) => {
+        check(...(spot(...args) ?? []));
+        return next(...args);
+    });
+    const held = () => bot.heldItem?.name;
+    // A block goes in the cell beside the one it is placed against.
+    const beside = (reference, face) => (reference?.position && face
+        ? { x: reference.position.x + face.x, y: reference.position.y + face.y, z: reference.position.z + face.z } : reference?.position);
+    guard(PLACE_BLOCK, (reference, face) => [held(), beside(reference, face)]);
+    guard(PLACE_BLOCK_WITH_OPTIONS, (reference, face) => [held(), beside(reference, face)]);
+    guard(ACTIVATE_BLOCK, block => [held(), block?.position]);
+    // A bucket is emptied where the bot looks, or where it stands when it looks at nothing.
+    guard(ACTIVATE_ITEM, offHand => [offHand ? bot.inventory?.slots?.[bot.getEquipmentDestSlot?.('off-hand')]?.name : held(),
+        bot.blockAtCursor?.(5)?.position ?? bot.entity?.position]);
+}

@@ -6,6 +6,7 @@
 //     (protect.js says what counts, placing.js which of its own blocks are to stay);
 //   - `protect_players` and `protect_animals`: the bot doesn't attack other players, nor mobs that are
 //     plainly someone's (mobs.js; pens.js says which animals are fenced in).
+// With any of them on, lava, fire and TNT are kept away from what that rule protects (hazards.js).
 // Where each is enforced is enforce.js.
 //
 // What the rules read of the world:
@@ -23,13 +24,15 @@ import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
-import { guardAttacks, guardBot } from './enforce.js';
+import { guardAttacks, guardBot, guardHazards } from './enforce.js';
+import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
 import { createPenJudge } from './pens.js';
 import { createHuntLeave, takeHuntLeave } from './hunt_leave.js';
 import { setMobRule } from '../library/mob_rule.js';
 import { COMMANDS } from '../commands/points.js';
 import * as mc from '../../utils/mcdata.js';
+import * as world from '../library/world.js';
 import { placementKind } from './placing.js';
 import { actionContext } from '../action_context.js';
 
@@ -83,6 +86,18 @@ function setup(ctx) {
     const buildRule = rules.protect_builds === true ? setupBuildRule(ctx, rules, { blockAt, javaName, edition }) : null;
     const mobRule = rules.protect_players === true || rules.protect_animals === true
         ? setupMobRule(ctx, rules, { blockAt, javaName, edition }) : null;
+
+    // Lava, fire and TNT, kept from the blocks the build rule protects and the players and mobs the other does.
+    const reach = 32; // past the farthest any hazard is kept from someone
+    const spared = () => world.getNearbyEntities(bot, reach)
+        .filter(entity => entity !== bot.entity && entity.id !== bot.entity?.id)
+        .map(entity => ({ position: entity.position, who: mobRule.refusal(entity)?.who }))
+        .filter(other => other.who);
+    guardHazards(ctx, createHazardRule({
+        blockAt, javaName,
+        refusalOf: buildRule ? block => buildRule.protector.refusal(block) : null,
+        others: mobRule ? spared : () => [],
+    }));
     return {
         protector: buildRule?.protector ?? null,
         grants: buildRule?.grants ?? null,

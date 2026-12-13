@@ -9,6 +9,7 @@ every skill, so a message in chat can't talk the model out of them.
 - [The Bot's Own Blocks](#the-bots-own-blocks)
 - [Trees](#trees)
 - [Players and Animals](#players-and-animals)
+- [Lava, Fire and TNT](#lava-fire-and-tnt)
 - [Where It Is Enforced](#where-it-is-enforced)
 - [Is It Fair?](#is-it-fair)
 - [Settings](#settings)
@@ -169,6 +170,26 @@ young ones I still leave alone.") and may then take that many. Leave is narrow, 
 - **From a player only.** It is read from the player's own chat message, before any model sees it, and is not
   a command the model has.
 
+## Lava, Fire and TNT
+
+A bot that may not break a wall could still pour lava over it, set it alight or blow it up. So three things
+are kept at a distance from every block the bot may not break, and from every player and animal it leaves
+alone:
+
+| In the bot's hand | Kept this far from someone's things | What counts |
+|---|---|---|
+| A lava bucket | 6 blocks | Any protected block, any player, any animal that is left alone |
+| Flint and steel, a fire charge | 4 blocks | The same, but of blocks only those that burn: wood, wool, leaves, bookshelves, hay. A portal's obsidian frame or a stone wall holds no fire back |
+| TNT, placed | 8 blocks | Any protected block, any player, any animal that is left alone |
+
+Farther away than that, each is used as freely as ever. Nearer, it is refused with what is at risk:
+
+> Using flint_and_steel at 2, 64, 4 refused: fire this close to oak_planks at 4, 65, 4 could set it alight. Use
+> it at least 5 blocks from anything built that burns.
+
+The blocks count under `protect_builds`, players under `protect_players` and animals under `protect_animals`.
+What the bot built to stay counts as a build too: it doesn't burn its own house down.
+
 ## Where It Is Enforced
 
 | Where | What it covers |
@@ -177,6 +198,7 @@ young ones I still leave alone.") and may then take that many. Leave is narrow, 
 | A remembered way that is blocked | With [world memory](world-memory.md) on: when someone's block stands across a way the bot walked before, the bot neither digs past it nor round it, and the rest of that trip digs nothing at all, so it can't tunnel through the natural ground beside a wall into someone's base. It says what blocks the way and goes by another way it knows, or stops |
 | The bot's own dig | Commands, skills and model-written code, and the pathfinder's digging when its plan was made before the bot could see what it was digging |
 | The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. With `protect_players` on, the model has no `!attackPlayer` command either |
+| The bot's own placing and using | A lava bucket emptied, flint and steel or a fire charge used on a block, TNT placed: by a command, a skill or model-written code. It is asked only with one of those in the bot's hand |
 | Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 63), so the bot goes for one it may attack, and backs away from a hostile mob it may not |
 
 ## Is It Fair?
@@ -248,6 +270,9 @@ memory.
 - **Only mobs are covered.** Armor stands, item frames, boats and minecarts are not, nor a villager with no
   name tag outside a pen.
 - **The bot doesn't hit back at a player,** nor at a tamed wolf set on it. All it can do is get away.
+- **Lava, fire and TNT are stopped at the bot's hand only.** Lava the bot lets loose by digging out what held
+  it back, a block set with `/setblock` in cheat mode, a dispenser the bot loads and a creeper it leads to a
+  wall are not. And the distances are rules of thumb: lava runs farther down a slope, and fire climbs.
 - **Chests are not covered yet:** `protect_chests` is reserved for them.
 
 ## For Developers
@@ -264,8 +289,9 @@ The code is in `src/agent/neighbor/`:
 | `mobs.js` | The rule for players and mobs: why one may not be attacked, or nothing. It is handed everything it reads of a mob |
 | `pens.js` | Whether an animal is fenced in, over a reader of what the bot knows |
 | `hunt_leave.js` | Animals a player let the bot hunt in a pen: reading `!allowHunt` from a player's own chat message, keeping each leave for its number of animals and ten minutes |
+| `hazards.js` | The rule for lava, fire and TNT: why one may not be used at a spot, or nothing |
 | `player_words.js` | Hears what players type before any model does, for the words only a player can say (`!allowBreak`, `!allowHunt`) |
-| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, and the bot's and the combat plugin's `attack` |
+| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, and the bot's `placeBlock`, `activateBlock` and `activateItem` |
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting |
 

@@ -470,7 +470,7 @@
             "protect_players": true,
             "protected_areas": []
         },
-        "description": "Good-neighbor rules. protect_builds: the bot doesn't break what other players built (anything that isn't natural ground, what it saw someone put up, logs that aren't part of a tree). protected_areas: places where nothing is broken, each { name, min, max } or { name, x, z, radius }. protect_players: the bot never attacks another player, and has no !attackPlayer command. protect_animals: the bot doesn't attack a mob with a name tag, a tamed one, one on a lead, an animal that is fenced in, or a young one; a player lets it hunt in a pen by typing !allowHunt <kind> [count]. protect_chests is reserved, not built yet. Works with fair play on or off. See docs/good-neighbor.md."
+        "description": "Good-neighbor rules. protect_builds: the bot doesn't break what other players built (anything that isn't natural ground, what it saw someone put up, logs that aren't part of a tree). protected_areas: places where nothing is broken, each { name, min, max } or { name, x, z, radius }. protect_players: the bot never attacks another player, and has no !attackPlayer command. protect_animals: the bot doesn't attack a mob with a name tag, a tamed one, one on a lead, an animal that is fenced in, or a young one; a player lets it hunt in a pen by typing !allowHunt <kind> [count]. Lava, fire and TNT are kept away from whatever those protect. protect_chests is reserved, not built yet. Works with fair play on or off. See docs/good-neighbor.md."
     },
     "cartography_enabled": {
         "type": "boolean",

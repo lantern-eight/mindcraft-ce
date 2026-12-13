@@ -204,8 +204,8 @@ const settings = {
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
     // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_players
     // keeps it from attacking other players; protect_animals from attacking mobs that are plainly someone's (with
-    // a name tag, tamed, on a lead, fenced in) and young animals. protect_chests is reserved. Works with fair
-    // play on or off. See docs/good-neighbor.md.
+    // a name tag, tamed, on a lead, fenced in) and young animals. Lava, fire and TNT are kept away from whatever
+    // those protect. protect_chests is reserved. Works with fair play on or off. See docs/good-neighbor.md.
     "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protect_players": true, "protected_areas": [] },
 
     // Modules of your own, by name, set up after the built-in ones in the order listed. Each name is looked for

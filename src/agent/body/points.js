@@ -43,12 +43,30 @@ export const LOOK_AT = ofBot('look_at', 'lookAt', 'Turns the head to a spot', ['
  */
 export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'aim']);
 
-/** `bot.placeBlock(referenceBlock, faceVector)`. `reach`: as for a dig. */
-export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['reach']);
-/** `bot._placeBlockWithOptions(referenceBlock, faceVector, options)`: what placeBlock is built on. `reach`: as for a dig. */
-export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['reach']);
-/** `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). `reach`: as for a dig. */
-export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['reach']);
+/**
+ * `bot.placeBlock(referenceBlock, faceVector)`.
+ * - `protect`: whether what the bot holds may go there: lava, fire and TNT are kept from what is someone's
+ *   (good-neighbor rules). It is the outermost band, and answers at once: a refusal is thrown at the call, before
+ *   anything is weighed or done.
+ * - `reach`: as for a dig.
+ *
+ * This and the two below answer at once (they are sync pipelines over mineflayer's async methods: a call hands
+ * back the method's own promise). mineflayer clicks a block without waiting when it opens it, crafts at a table
+ * or goes to bed, so a refusal handed back as a rejected promise would be caught by nobody; thrown at the call,
+ * it ends the caller there, with the reason. A band that waits on something (fair play's look before a click)
+ * answers with a promise, as the method does.
+ */
+export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['protect', 'reach'], { sync: true });
+/** `bot._placeBlockWithOptions(referenceBlock, faceVector, options)`: what placeBlock is built on. Bands as for placeBlock. */
+export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['protect', 'reach'], { sync: true });
+/** `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). Bands as for placeBlock. */
+export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'reach'], { sync: true });
+/**
+ * `bot.activateItem(offHand)`: the item in the hand used where the bot looks (a bucket emptied, a flint and steel
+ * struck at nothing in reach). Not async in mineflayer, and it stays a plain call.
+ * - `protect`: as for placeBlock.
+ */
+export const ACTIVATE_ITEM = ofBot('activate_item', 'activateItem', 'Uses the held item', ['protect'], { sync: true });
 /** `bot.openContainer(block)`. `reach`: as for a dig. */
 export const OPEN_CONTAINER = ofBot('open_container', 'openContainer', 'Opens a container', ['reach']);
 /** `bot.openChest(block)`. `reach`: as for a dig. */
