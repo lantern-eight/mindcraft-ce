@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: CC0-1.0
+// Running one module by hand: a test, a live scene, or a host that puts modules together its own way.
+//
+// An agent started the usual way gets all its modules from the list (src/agent/modules.js). Here one module is
+// set up on whatever agent it is handed, which gets a kernel if it has none yet, so modules set up one after
+// another on the same agent meet at the same points.
+import settings from '../settings.js';
+import { createKernel, kernelOf } from './kernel.js';
+import { followBot } from './bot_lifetimes.js';
+
+/**
+ * The agent's kernel, made if it has none: bound to its bot and following the bot's lifetimes.
+ * @param {object} agent - the agent, or anything with a `bot` (and a `prompter.profile`, when it has a profile)
+ * @returns {object}
+ */
+export function kernelFor(agent) {
+    const held = kernelOf(agent);
+    if (held) return held;
+    const kernel = createKernel({ agent, config: settings, profile: agent.prompter?.profile ?? {} });
+    const bot = agent.bot;
+    if (bot && typeof bot === 'object') {
+        kernel.bind(bot);
+        if (typeof bot.on === 'function') followBot(kernel, bot);
+    }
+    return kernel;
+}
+
+/**
+ * Sets one module up on an agent. A module already set up on it is an error: take it off first (`ctx.stop`, or
+ * the kernel's `remove`).
+ * @param {import('./module.js').Manifest} manifest
+ * @param {object} agent
+ * @param {object} [options] - the module's `ctx.options`; its `config` is the module's settings, in place of
+ *   settings.js
+ * @returns {any} the module's handle (what its setup returned), or null when its settings leave it off
+ */
+export function runAlone(manifest, agent, options = {}) {
+    const kernel = kernelFor(agent);
+    if (!kernel.enables(manifest, options)) return null;
+    return kernel.add(manifest, options).handle;
+}

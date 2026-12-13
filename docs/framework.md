@@ -55,6 +55,7 @@ The rules:
 | `config`, `profile` | The settings and the agent's profile |
 | `options` | What the host handed this one module (a test's folders, say). Empty in a normal start |
 | `at(lifetime, fn)` | Calls `fn(ctx, ...)` when a lifetime comes |
+| `provide(slot, value)`, `ask(slot)` | Answers a slot, and reads one: see "Slots" |
 | `own(disposable)` | Has the kernel undo something of the module's own: a function, or an object with `dispose`, `stop` or `close` |
 | `every(ms, fn)`, `after(ms, fn)` | A repeating timer and a single one, cleared by the kernel |
 | `listen(emitter, event, fn)` | A listener on the bot or any emitter, removed by the kernel |
@@ -89,6 +90,40 @@ own: what it attaches through that one lasts until the lifetime comes again.
   for, up to 3 seconds, and the process exits after. The agent goes through it on every exit: a kick, a
   lost connection, `!restart`, a spawn that never came, and a stop asked by the MindServer or Ctrl-C.
 
+## Slots
+
+A slot is **a question with one answer**. It is how one piece of code uses what another offers without
+importing it, and how a module changes what stock code does.
+
+```js
+// The code that owns the question defines it, in its points.js:
+export const STORER = defineSlot({ name: 'storer', about: 'Puts items away in the chests meant for them' });
+
+// One module answers it:
+ctx.provide(STORER, async (items, request) => { /* ... */ });
+
+// Whoever needs the answer asks, with the bot or through its own ctx:
+const storer = ask(bot, STORER);
+if (storer) await storer(items, request);
+```
+
+- **A slot is an object,** made once with `defineSlot` and imported by both sides. A mistyped slot fails
+  where it is imported. Two slots with the same name in one agent are an error.
+- **The fallback is stock behavior.** With no provider, `ask` gives the slot's `fallback` (null unless the
+  slot says otherwise), and so does a bot no kernel knows. The asker decides what the fallback means.
+- **One provider.** A second module providing the same slot is an error that names both.
+- **Ask when the answer is needed, not at setup.** Then the order modules are set up in never decides who
+  sees whom.
+- **A provider may answer part,** where the slot has a `merge`: the answer is made whole from the fallback.
+  The world queries work this way: fair play overrides what the bot may know and leaves the rest raw.
+- **An answer lasts as long as the stretch it was given in.** Provided at setup, for the agent's life;
+  provided at `scope`, until the bot changes world.
+
+A slot belongs in the `points.js` of whoever owns the question. `src/agent/library/points.js` holds the
+ones the inherited skills ask ("is there another way to smelt?"); a module's own `points.js` holds what it
+offers the others ("how do I put things away?"). `points.js` and `index.js` are the two files of a module
+that code outside it may import.
+
 ## The Order
 
 `src/agent/modules.js` lists the built-in modules. That order is the order of setup, of lifetime handlers,
@@ -105,7 +140,7 @@ by walking properties from the bot or the agent leads to it.** Code the model wr
 must not be able to reach the kernel and detach a guard.
 
 `kernel.describe()` lists what the kernel holds as plain text: the modules in order with whether each is
-on, and each lifetime with the modules attached at it. The same setup always gives the same text, so two
+on, each lifetime with the modules attached at it, and each slot with the module that answers it. The same setup always gives the same text, so two
 listings can be compared line by line.
 
 ## Your Own Modules
@@ -130,7 +165,9 @@ there that you would run yourself.
 | `src/agent/modules.js` | The list, and how the agent starts and ends its modules |
 | `src/agent/framework/index.js` | The framework's public face: what modules and hosts import |
 | `src/agent/framework/module.js` | `defineModule`: the manifest and its checks |
-| `src/agent/framework/kernel.js` | The kernel: setup, lifetimes, the end, the listing, `kernelOf` |
+| `src/agent/framework/points.js` | `defineSlot`: the kinds of point modules meet at |
+| `src/agent/framework/kernel.js` | The kernel: setup, lifetimes, slots, the end, the listing, `kernelOf`, `ask` |
+| `src/agent/framework/alone.js` | `runAlone`: one module set up by hand on an agent, for a test or a live scene |
 | `src/agent/framework/scope.js` | Scopes: what is attached for a stretch, undone when it ends |
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |

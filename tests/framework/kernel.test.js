@@ -38,6 +38,17 @@ test('a module is handed the agent, its bot, the settings, the profile and its o
     assert.equal(kernel.module('none'), null);
 });
 
+test('a module handed settings of its own is enabled by them and sees them, and the others do not', () => {
+    const seen = {};
+    const kernel = createKernel({ config: { greeter: false } });
+    const greeter = name => ({ name, enabled: config => config.greeter, setup: ctx => { seen[name] = ctx.config; } });
+    const own = { greeter: true };
+    kernel.add(greeter('first'), { config: own, dir: '/tmp/x' });
+    kernel.add(greeter('second'));
+    assert.deepEqual(seen, { first: own });
+    assert.equal(kernel.module('second').on, false);
+});
+
 test('a setup that throws stops the load, names the module, and undoes what it had attached', () => {
     const seen = [];
     const kernel = createKernel();
@@ -54,6 +65,28 @@ test('a setup that throws stops the load, names the module, and undoes what it h
     assert.deepEqual(seen, ['first setup', 'broken undone']);
     assert.equal(kernel.module('broken').on, false);
     assert.equal(kernel.module('never'), null);
+});
+
+test('a module taken off the agent has everything of its own undone, and can be added again', () => {
+    const seen = [];
+    const kernel = createKernel();
+    let stop = null;
+    const guard = { name: 'guard', setup: ctx => {
+        ctx.own(() => seen.push('guard undone'));
+        ctx.at('spawn', () => seen.push('guard spawn'));
+        stop = ctx.stop;
+    } };
+    kernel.load([{ name: 'first', setup: ctx => ctx.at('spawn', () => seen.push('first spawn')) }, guard,
+        { name: 'last', setup: ctx => ctx.at('spawn', () => seen.push('last spawn')) }]);
+    assert.equal(stop(), true);
+    assert.equal(kernel.remove('guard'), false);
+    assert.equal(kernel.module('guard'), null);
+    kernel.enter('spawn');
+    assert.deepEqual(seen, ['guard undone', 'first spawn', 'last spawn']);
+    // Added again it comes last: the order is the order modules were added in.
+    kernel.add(guard);
+    assert.deepEqual(seen.slice(3), ['guard spawn']);
+    assert.deepEqual(kernel.modules.map(module => module.name), ['first', 'last', 'guard']);
 });
 
 test('a setup may not be async, and two modules may not share a name', () => {
@@ -240,6 +273,9 @@ test('the listing reads the same for the same setup', () => {
         'scope       -',
         'spawn       guard, memory',
         'end         memory',
+        '',
+        '# Slots, by name, with who provides each',
+        '-',
         '',
     ].join('\n'));
 });

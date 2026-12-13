@@ -18,7 +18,7 @@ const pluginsLoaded = bot => typeof bot.chat === 'function' || !!bot.entity;
  * At a spawn the order is: "firstSpawn" (the first time only), "scope" (when the world or dimension is not the
  * one of the spawn before), then "spawn".
  * @param {object} kernel
- * @param {object} bot - a mineflayer bot, or anything that emits its events
+ * @param {object} bot - a mineflayer bot, or anything with its `on` that emits its events
  * @param {object} [options]
  * @param {(bot: object) => string} [options.scope] - names the world and dimension the bot is in
  * @returns {() => void} stops telling the kernel
@@ -37,12 +37,12 @@ export function followBot(kernel, bot, { scope = scopeOf } = {}) {
         }
         kernel.enter('spawn');
     };
-    bot.once('inject_allowed', onPlugins);
+    bot.on('inject_allowed', onPlugins);
     bot.on('spawn', onSpawn);
     if (bot.entity) onSpawn();
     else if (pluginsLoaded(bot)) onPlugins();
     return () => {
-        bot.removeListener('inject_allowed', onPlugins);
-        bot.removeListener('spawn', onSpawn);
+        bot.removeListener?.('inject_allowed', onPlugins);
+        bot.removeListener?.('spawn', onSpawn);
     };
 }

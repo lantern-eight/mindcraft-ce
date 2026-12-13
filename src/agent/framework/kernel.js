@@ -35,6 +35,19 @@ export function kernelOf(agentOrBot) {
 }
 
 /**
+ * A slot's answer for an agent or its bot: what a module provided, or the slot's fallback. A bot no kernel
+ * knows (a test's, or stock code run by itself) gets the fallback.
+ * @template T
+ * @param {object} agentOrBot
+ * @param {import('./points.js').Slot<T>} slot
+ * @returns {T}
+ */
+export function ask(agentOrBot, slot) {
+    const kernel = kernelOf(agentOrBot);
+    return kernel ? kernel.ask(slot) : slot.fallback;
+}
+
+/**
  * A kernel for one agent.
  * @param {object} [options]
  * @param {object} [options.agent] - the agent the modules are for; `ctx.agent`
@@ -52,12 +65,40 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     const handlers = Object.fromEntries(Object.keys(LIFETIMES).map(name => [name, []]));
     /** Lifetime name -> what it was last entered with. A handler attached after that is called at once. */
     const entered = new Map();
+    /** Slot -> who provides it, and the answer. */
+    const provided = new Map();
+    /** Point name -> the point of that name this kernel has met: two points may not share one. */
+    const named = new Map();
     let sequence = 0;
     let ending = null;
 
-    const inOrder = list => [...list].sort((a, b) => a.record.index - b.record.index || a.sequence - b.sequence);
+    const inOrder = list => [...list].sort((a, b) => records.indexOf(a.record) - records.indexOf(b.record) || a.sequence - b.sequence);
     const failure = (record, doing, error) =>
         Object.assign(new Error(`Module "${record.name}" failed ${doing}: ${error?.message ?? error}`, { cause: error }), { module: record.name });
+
+    /** Checks a point is of the kind asked for, and the only one of its name here. */
+    function known(point, kind) {
+        if (point?.kind !== kind) throw new TypeError(`expected a ${kind} (made with define${kind[0].toUpperCase()}${kind.slice(1)}), got ${point?.kind ? `a ${point.kind}` : typeof point}`);
+        const first = named.get(point.name);
+        if (!first) named.set(point.name, point);
+        else if (first !== point) throw new Error(`Two points are called "${point.name}"`);
+        return point;
+    }
+
+    /** Makes `value` the answer of a slot until `scope` ends. `by` names who provides it. */
+    function provide(by, scope, slot, value) {
+        known(slot, 'slot');
+        if (provided.has(slot)) throw new Error(`"${by}" cannot provide "${slot.name}": "${provided.get(slot).by}" already does`);
+        const entry = { by, value: slot.merge ? slot.merge(slot.fallback, value) : value };
+        provided.set(slot, entry);
+        scope.own(() => { if (provided.get(slot) === entry) provided.delete(slot); });
+    }
+
+    /** A slot's answer: what its provider gave, or its fallback. */
+    function ask(slot) {
+        const entry = provided.get(slot);
+        return entry ? entry.value : known(slot, 'slot').fallback;
+    }
 
     /** Calls one handler for a lifetime that has come, in a scope of its own. */
     function call(handler, lifetime, args) {
@@ -72,7 +113,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     function makeCtx(record, scope) {
         return {
             name: record.name,
-            agent, config, profile,
+            agent, profile,
+            config: record.config,
             options: record.options,
             get bot() { return agent?.bot ?? null; },
             /** Has the kernel undo `disposable` when this stretch ends: a function, or an object with dispose, stop or close. */
@@ -95,6 +137,15 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
                 scope.own(() => emitter.removeListener(event, fn));
             },
             /**
+             * Answers a slot for the agent, until this stretch ends. One module at most answers a slot: a second
+             * is an error, with both named.
+             */
+            provide: (slot, value) => provide(record.name, scope, slot, value),
+            /** A slot's answer: what a module provided, or the slot's fallback. Ask when the answer is needed, not at setup. */
+            ask,
+            /** Takes this module off the agent: everything it attached is undone. For a handle that offers a `stop`. */
+            stop: () => kernel.remove(record.name),
+            /**
              * Calls `fn(ctx, ...args)` when a lifetime comes, with a `ctx` of that stretch: what it attaches is
              * undone when the lifetime comes again, or when the stretch `at` was called in ends. A lifetime that
              * has already come is handled at once.
@@ -115,16 +166,17 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
          * Adds one module and, when it is enabled for this agent, sets it up. A setup that throws stops here, with
          * the module's name in the error and whatever it had attached undone.
          * @param {import('./module.js').Manifest} manifest
-         * @param {object} [options] - handed to the module as `ctx.options` (a test's folders, say)
+         * @param {object} [options] - handed to the module as `ctx.options` (a test's folders, say). Its `config`,
+         *   when it has one, is this module's settings in place of the agent's
          * @returns {{name: string, on: boolean, handle: any}}
          */
-        add(manifest, options = {}) {
+        add(manifest, { config: ownConfig = config, ...options } = {}) {
             manifest = defineModule(manifest);
             if (ending) throw new Error(`Module "${manifest.name}" cannot be added to an agent that is ending`);
             if (records.some(record => record.name === manifest.name)) throw new Error(`Two modules are called "${manifest.name}"`);
-            const record = { name: manifest.name, manifest, index: records.length, options, on: false, handle: null, scope: null };
+            const record = { name: manifest.name, manifest, config: ownConfig, options, on: false, handle: null, scope: null };
             records.push(record);
-            record.on = manifest.enabled ? !!manifest.enabled(config, profile) : true;
+            record.on = kernel.enables(manifest, { config: ownConfig });
             if (!record.on) return kernel.module(record.name);
             record.scope = root.child();
             try {
@@ -139,6 +191,32 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         },
 
         /**
+         * Whether a module would run for this agent: what its `enabled` says of the settings and the profile.
+         * @param {import('./module.js').Manifest} manifest
+         * @param {object} [options]
+         * @param {object} [options.config] - settings to ask with, in place of the agent's
+         * @returns {boolean}
+         */
+        enables(manifest, { config: ownConfig = config } = {}) {
+            return manifest.enabled ? !!manifest.enabled(ownConfig, profile) : true;
+        },
+
+        /**
+         * Takes one module off the agent: everything it attached is undone, and the kernel forgets it, so it can
+         * be added again. A module the kernel does not have is left alone.
+         * @param {string} name
+         * @returns {boolean} whether there was such a module
+         */
+        remove(name) {
+            const at = records.findIndex(record => record.name === name);
+            if (at < 0) return false;
+            const [record] = records.splice(at, 1);
+            record.on = false;
+            record.scope?.end();
+            return true;
+        },
+
+        /**
          * Adds the modules in the order given, which is the order everything of theirs runs in.
          * @param {import('./module.js').Manifest[]} manifests
          * @param {object} [options]
@@ -148,6 +226,22 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             for (const manifest of manifests) kernel.add(manifest, options[manifest?.name]);
             return kernel;
         },
+
+        /**
+         * Answers a slot from outside any module (a host, or a test standing in for a module).
+         * @param {object} slot
+         * @param {any} value
+         * @param {string} [by] - who provides it, for the listing and for errors
+         * @returns {() => void} takes the answer back
+         */
+        provide(slot, value, by = 'host') {
+            const scope = root.child();
+            provide(by, scope, slot, value);
+            return () => scope.end();
+        },
+
+        /** A slot's answer: what was provided, or the slot's fallback. */
+        ask,
 
         /** Makes `kernelOf(target)` answer this kernel: called with the bot once the agent has one. */
         bind(target) {
@@ -232,7 +326,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
 
         /**
          * Everything the kernel holds, as text that reads the same for the same setup: the modules in order with
-         * whether each is on, then each lifetime with the modules attached at it.
+         * whether each is on, each lifetime with the modules attached at it, then each slot that has a provider.
          */
         describe() {
             const width = Math.max(0, ...records.map(record => record.name.length), ...Object.keys(LIFETIMES).map(name => name.length));
@@ -243,6 +337,11 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
                 const names = [...new Set(inOrder(handlers[lifetime]).map(handler => handler.record.name))];
                 lines.push(`${lifetime.padEnd(width)}  ${names.join(', ') || '-'}`);
             }
+            lines.push('', '# Slots, by name, with who provides each');
+            const answered = [...provided].map(([slot, entry]) => [slot.name, entry.by]).sort(([a], [b]) => a.localeCompare(b));
+            const slotWidth = Math.max(0, ...answered.map(([name]) => name.length));
+            for (const [name, by] of answered) lines.push(`${name.padEnd(slotWidth)}  ${by}`);
+            if (!answered.length) lines.push('-');
             return lines.join('\n') + '\n';
         },
     };
