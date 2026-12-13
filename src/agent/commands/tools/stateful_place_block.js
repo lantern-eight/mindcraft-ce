@@ -70,6 +70,9 @@ class PlaceBlockAtTool extends BaseTool {
         const before = blockSnapshot(bot, pos);
         // Fork hook (docs/core-hooks.md, 57): a spot the bot hasn't seen is placed at as any other; placeBlock looks first.
         if (!before.loaded && before.seen !== false) return toolResult('failed', `Chunk not loaded at ${pos}.`, 'unloaded');
+        // Fork hook (docs/core-hooks.md, 71): the right block stands there, remembered by name alone: its state is not known.
+        if (before.stateSeen === false && Object.keys(desired).length && skills.placementMatches(before.name, block))
+            return toolResult('failed', `A ${before.name} is remembered at ${pos}, but not which way it is set; look at it, then try again.`, 'unseen');
         if (matches(before)) {
             const half = otherHalfOf(before);
             const other = half && blockSnapshot(bot, half.pos);

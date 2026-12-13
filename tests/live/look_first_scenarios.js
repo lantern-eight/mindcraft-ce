@@ -152,7 +152,7 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.match(result.text, /Placement verified/);
         const placed = blockSnapshot(bot, new Vec3(-3, 70, 0));
-        // The first stair is read with the bot looking at it.
+        // The first stair is read with the bot looking at it: out of view it is remembered as a stair, not by its facing.
         await bot.lookAt(new Vec3(0.5, 70.3, 3.5), true);
         await delay(600);
         const first = blockSnapshot(bot, new Vec3(0, 70, 3));
