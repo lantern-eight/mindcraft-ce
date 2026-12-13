@@ -31,6 +31,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   for `!takeFromChest`, `!putInChest` and for code the model writes, at the chest skills and at the window of
   any chest the bot opens. A player who asks is not refused
   ([docs/good-neighbor.md](docs/good-neighbor.md#chests)).
+- A fetch that comes up short asks about chests nobody has spoken for. One that held the item comes with the
+  question for a player and how a yes is recorded, and with world memory on that covers every chest the bot ever
+  opened, however far: "you remember 12 iron_ingot in an unclaimed chest at 120, 40, -300". A remembered chest
+  the bot may take from that is too far for a fetch is named as one to go to. `!recall` says whose each
+  remembered chest is, `unclaimed` when nobody has said
+  ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
 - `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
   the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
   from a hostile mob it may not fight (a named zombie) when it comes.

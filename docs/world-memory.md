@@ -47,7 +47,7 @@ forget.
 |---|---|---|
 | **Cells** | Every block the bot has seen, exactly, in 16-block cubes | "sand, 30 blocks north" |
 | **Things** | Single objects a player uses, with their state and when they were last seen: containers, workstations, doors, beds, signs, portals, spawners, ores | "an oak door, open, seen an hour ago" |
-| **Contents** | What was in a container, taken when the bot opens it and again when it closes it. A shelf has no lid: what stands on it is taken whenever its front is in view, and a shelf seen only from behind, beside or above is one of unknown contents | "chest: iron_ingot 30, bread 6" |
+| **Contents** | What was in a container, taken when the bot opens it and again when it closes it. A shelf has no lid: what stands on it is taken whenever its front is in view, and a shelf seen only from behind, beside or above is one of unknown contents | "chest: iron_ingot 30, bread 6". With chest sorting on, `!recall` adds whose a chest is, from its chest book: a player's, the bot's own, shared, loot, or `unclaimed` |
 | **Fields and herds** | Per area: how many plants of a crop and how many were ripe; which animals and how many | "wheat x12, 5 ripe", "cow x4". With farming on, `!recall` adds whose a field is, from its field book |
 | **Trail** | Where the bot has walked, as spots joined by links it can route over and walk again | "about 40 seconds on foot by a way you know" |
 | **Places** | Sites it found (things a player uses, close together), spots it was told the name of, and places a player told it the position of | "the base: chest 4, furnace 2, red_bed 1" |
@@ -421,6 +421,7 @@ without one it isn't given:
 | `givenUpAt(bot, point)` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | None |
 | `ownerOf(bot, cell)` | Why a remembered block is someone's (good-neighbor rules). A way blocked by one makes the rest of the trip dig nothing | No block is anyone's |
 | `fieldOwnerOf(bot, field)` | Whose a remembered field is, for `!recall` (farming's field book) | `!recall` names no owners |
+| `chestOwnerOf(bot, thing)` | Whose a remembered chest is, for `!recall` (chest sorting's chest book) | `!recall` names no owners |
 | `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place; and who plainly asked for each action as it starts, whom the blocks it builds to keep are for | Who told is not recorded, and what the bot builds is its own |
 | `placementKind(bot, block)` | Whether a block the bot just placed is to stay or to take down again (good-neighbor rules, and only while they are on), so a kept one is tagged `kept`, with the player who asked for it | Every block the bot places is `placed` |
 | `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |

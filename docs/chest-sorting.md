@@ -173,8 +173,21 @@ Among equals the bot's own chests come before shared ones, then the nearest. A k
 goes on into the next by the same rules. Room is counted in slots with each item's real stack size.
 
 **Fetching** takes from one chest that has all of it when there is one, else from the nearest first. When
-no chest it may take from has the item, the result says which chests it was left out of and why, or names
-items with a like name that the bot remembers ("iron" finds `iron_ingot` and `raw_iron`). `!fetchItem` only
+it comes up short, the result says which chests the item was left in and why, or names items with a like
+name that the bot remembers ("iron" finds `iron_ingot` and `raw_iron`).
+
+**It asks when it matters.** A chest nobody has spoken for that held the item comes with the question for a
+player, and with [world memory](world-memory.md) on that reaches past the 64 blocks a fetch walks: the bot
+remembers what was in every chest it opened, however far away.
+
+```
+You know of no iron_ingot in a chest you may take from within 64 blocks.
+- Farther away, you remember 12 iron_ingot in an unclaimed chest at 120, 40, -300 (323 blocks away): ask a player whether you may take from it. If they say it is a found chest, mark it with !markChest(120, 40, -300, "loot", "same"); for this once, a player can have you use !takeFromChestAt.
+- Farther away, you remember 7 iron_ingot in the chest at 300, 40, 0 (loot), 300 blocks away: go there and fetch again.
+```
+
+So the model asks "there's a chest at 120, 40, -300 with iron in it, may I take from it?", and a yes makes it
+`loot`. `!recall chest` shows whose each remembered chest is, `unclaimed` for one nobody has spoken for. `!fetchItem` only
 puts it in the bot's bag; `!bringItem` also hands it over. Other modules fetch the same way, by these rules:
 smelting fetches an empty bucket for a lava farm ([smelting.md](smelting.md#lava-from-a-lava-farm)), asking
 through `src/agent/library/fetch_way.js`, which chest storage fills in for the bot. And they put things away
@@ -568,7 +581,7 @@ The code is in `src/agent/storage/`.
 | `hand_over.js` | Hands an item to a player: walks up close, throws it chest high, sees it taken. Used by `!bringItem`; `!givePlayer` keeps Mindcraft's own |
 | `tool_kit.js` | What a tool takes to craft, what the bag and the chests are short of, and which material "any" tries first. A pure function |
 | `stow_commands.js` | `!putAway`, `!fetchItem`, `!bringItem`, `!getTool` and `!fileInbox`, and the text of their results |
-| `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book |
+| `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book, hands good-neighbor rules the rule for one chest (`library/chest_rule.js`), and tells `!recall` whose a chest is (`library/chest_owners.js`) |
 
 The chest book is saved under `bots/<name>/storage/`, one `chests.json` per world and dimension, so a world
 opened to LAN keeps whose chests are whose from one session to the next. A world is known the same way as

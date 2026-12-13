@@ -10,6 +10,7 @@ import { fairLegsOf } from '../legs/fair_legs.js';
 import { protectorOf } from '../neighbor/enforce.js';
 import { placementKind } from '../neighbor/placing.js';
 import { requestWatcher } from '../storage/asker.js';
+import { chestOwnersOf } from './chest_owners.js';
 import { fieldOwnersOf } from './field_owners.js';
 import { placeCostAt } from './place_costs.js';
 import { setTravelGuide } from './travel_guide.js';
@@ -42,6 +43,8 @@ export const memoryLinks = Object.freeze({
     ownerOf: (bot, cell) => protectorOf(bot)?.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null,
     // Whose a remembered field is, as farming's field book was told.
     fieldOwnerOf: (bot, field) => fieldOwnersOf(bot)(field),
+    // Whose a remembered chest is, as chest sorting's chest book was told.
+    chestOwnerOf: (bot, thing) => chestOwnersOf(bot)(thing),
     // Who is behind each request: chest sorting's watcher of the messages the agent is answering.
     watchRequests: agent => requestWatcher(agent),
     // Whether a block the bot just placed is to stay or to take down again, as good-neighbor rules judge it.

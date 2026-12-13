@@ -30,7 +30,7 @@ import { cleanName, keepPlan } from './keep_plan.js';
 import { fileInbox } from './inbox.js';
 import { fitFor, isInbox } from './purposes.js';
 import { fetchItem, lookInto, putAway } from './stow.js';
-import { ANY, putInto, takeFrom } from './take_put.js';
+import { ANY, putInto, takeFrom, useOne } from './take_put.js';
 
 /** How far away chests may be to put things away in them, at most. A storage room, not the whole base. */
 export const PUT_RANGE = 32;
@@ -244,15 +244,18 @@ export async function fetchHere(bot, itemText, num, deps = {}) {
         lines.push(report.bagFull ? `Could not take any ${name}: your inventory has no room for it.`
             : `You know of no ${name} in a chest you may take from within ${FETCH_RANGE} blocks.`);
     }
-    // Chests left out that held it when last seen: the model can ask whose they are.
-    const held = allowed.left.filter(({ chest }) => (chest.items?.[name] ?? 0) > 0);
+    // Short of what was asked for: the chests left out that held it when last seen, and the ones remembered
+    // farther away than a fetch walks. A chest nobody has spoken for comes with the question to ask a player.
+    const short = report.total < num;
+    const held = short ? allowed.left.filter(({ chest }) => (chest.items?.[name] ?? 0) > 0) : [];
     for (const { chest, owner, why } of held) {
         lines.push(`- The ${labelOf(chest)} held ${chest.items[name]} ${name} when you last looked, but ${why === 'unknown'
-            ? 'nobody has said whose it is: ask, or take from that one chest with !takeFromChestAt if a player says so'
-            : `it is ${ownerLabel(owner)} and no player asked`}.`);
+            ? `nobody has said whose it is: ${askToUse(chest)}` : `it is ${ownerLabel(owner)} and no player asked.`}`);
     }
+    const distant = short ? farHolders(name, env) : [];
+    lines.push(...distant);
     for (const { chest, reason } of report.skipped) lines.push(`- ${labelOf(chest)} was left out: ${reason}`);
-    if (!report.total && !held.length) {
+    if (!report.total && !held.length && !distant.length) {
         const like = (env.similar?.(name) ?? []).filter(other => other !== name);
         if (like.length) lines.push(`Chests you remember hold: ${like.slice(0, 6).join(', ')}. Did you mean one of those?`);
     }
@@ -260,6 +263,31 @@ export async function fetchHere(bot, itemText, num, deps = {}) {
     // Where it took from, for a module that fetched on its own errand and says so in its own words.
     const taken = report.taken.map(({ chest, count }) => ({ label: labelOf(chest), owner: ownerLabel(chest.owner), count }));
     return toolResult(status, lines.join('\n'), null, { taken });
+}
+
+/** What to do about a chest nobody has spoken for that holds what the bot is after. */
+const askToUse = spot => `ask a player whether you may take from it. If they say it is a found chest, mark it with `
+    + `!markChest(${at(spot)}, "loot", "same"); for this once, a player can have you use !takeFromChestAt.`;
+const FAR_LINES = 3;
+
+/**
+ * Lines for the chests the bot remembers holding an item that are farther away than a fetch walks: one nobody
+ * has spoken for, with the question to ask, and one the bot may take from, to go to. Nearest first.
+ * `env.remembered(name)` is what world memory saw in the chests the bot opened; without it there are none.
+ */
+function farHolders(name, env) {
+    const lines = [];
+    for (const hit of env.remembered?.(name) ?? []) {
+        const count = hit.items?.[name] ?? 0;
+        if (lines.length >= FAR_LINES || !(hit.distance > FETCH_RANGE) || !count || !isSortable(hit.name)) continue;
+        const owner = env.book.at(hit.x, hit.y, hit.z)?.owner ?? null;
+        const away = `${Math.round(hit.distance)} blocks away`;
+        if (owner === null) lines.push(`- Farther away, you remember ${count} ${name} in an unclaimed ${hit.name} at ${at(hit)} (${away}): ${askToUse(hit)}`);
+        else if (useOne(owner, { asked: env.asked ?? null }, 'take').ok) {
+            lines.push(`- Farther away, you remember ${count} ${name} in the ${hit.name} at ${at(hit)} (${ownerLabel(owner)}), ${away}: go there and fetch again.`);
+        }
+    }
+    return lines;
 }
 
 /** How many of an item the bot carries. */
