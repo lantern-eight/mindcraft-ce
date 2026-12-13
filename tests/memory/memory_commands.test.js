@@ -19,6 +19,7 @@ import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
 import { namePlace, placesText, recallCommand, recallText, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { actionsOver } from '../helpers/actions.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'waypoints', 'asker', 'links', 'withNotes', 'onPerception', 'save',
@@ -208,7 +209,7 @@ test('with fair play off, world_memory still records only what was in view, and 
     const agent = {
         name: 'Plain', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+        actions: actionsOver(() => agent, async () => ({ success: true, text: 'done', message: 'done' })),
     };
     initModes(agent);
     const memoryDir = mkdtempSync(path.join(tmpdir(), 'plain-memory-'));
@@ -246,6 +247,12 @@ test('with fair play off, world_memory still records only what was in view, and 
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
+        // What memory has to add to a result (withNotes) is added to every action's, as the runner ends it.
+        const withNotes = handle.withNotes;
+        handle.withNotes = result => ({ ...result, message: `${result.message} (noted)` });
+        try {
+            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done (noted)');
+        } finally { handle.withNotes = withNotes; }
     } finally {
         bot.emit('end');
     }

@@ -40,6 +40,7 @@ import { tiltWalkingLook } from './walking_gaze.js';
 import { paceLooks } from './turn_speed.js';
 import { aimDigs } from './dig_aim.js';
 import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
+import { ACTION } from '../action/points.js';
 import { lookAround, lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
@@ -149,20 +150,17 @@ function setup(ctx) {
     // Kept apart from `violation`, which the permission watch clears when the bot is deopped: a broken
     // wiring stays broken until a spawn's check passes.
     let wiringBroken = null;
-    if (agent.actions?.runAction) {
-        const runAction = agent.actions.runAction.bind(agent.actions);
-        agent.actions.runAction = async (label, fn, options) => {
-            // An empty-handed search gets one sentence explaining what "not found" means under fair play.
-            // And, with world memory on, any change the bot noticed along the way, once.
-            const reason = violation ?? wiringBroken;
-            if (!reason) {
-                const result = withSearchHint(await runAction(label, fn, options), { remembers: !!agent.worldMemory });
-                return agent.worldMemory ? agent.worldMemory.withNotes(result) : result;
-            }
-            const text = `Refused: fair play is on, but ${reason}.`;
-            return { status: 'blocked', text, code: 'fair_play', success: false, message: text, interrupted: false, timedout: false };
-        };
-    }
+    ctx.intercept(ACTION, 'guard', (next, ...args) => {
+        const reason = violation ?? wiringBroken;
+        if (reason) throw new Refusal(`Refused: fair play is on, but ${reason}.`, { code: 'fair_play' });
+        return next(...args);
+    });
+    // An empty-handed search gets one sentence explaining what "not found" means under fair play.
+    // And, with world memory on, any change the bot noticed along the way, once.
+    ctx.intercept(ACTION, 'notes', async (next, ...args) => {
+        const result = withSearchHint(await next(...args), { remembers: !!agent.worldMemory });
+        return agent.worldMemory ? agent.worldMemory.withNotes(result) : result;
+    });
     const permissions = watchPermissions(bot, {
         onViolation: reason => {
             violation = reason;

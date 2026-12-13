@@ -2,6 +2,8 @@ import { withAction, withoutAction, releaseAction } from './action_context.js';
 import { ProgressTracker } from './progress.js';
 import { toolResult } from './tool_result.js';
 import { heldFrom, refusedByHold, waitOutHold } from './action_hold.js'; // fork hook (docs/core-hooks.md)
+import { run } from './framework/index.js'; // fork hook (docs/core-hooks.md)
+import { ACTION } from './action/points.js';
 
 export class ActionManager {
     constructor(agent) {
@@ -31,7 +33,11 @@ export class ActionManager {
         if (!this.resume_func || this.executing || this.agent.self_prompter?.isActive()) return Promise.resolve({success: false});
         return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true});
     }
-    async runAction(label, fn, {timeout = 10, resume = false} = {}) {
+    // Fork hook: every action runs through the action pipeline, where the agent's modules stand (action/points.js).
+    runAction(label, fn, options) {
+        return run(this.agent, ACTION, (...args) => this._runAction(...args), label, fn, options);
+    }
+    async _runAction(label, fn, {timeout = 10, resume = false} = {}) {
         if (resume) {
             this.resume_func = fn;
             this.resume_name = label;

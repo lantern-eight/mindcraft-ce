@@ -9,6 +9,7 @@ import { createJobs, holdsOnly, leftToLoad, loadJobs, stillInFurnace } from '../
 import { installSmelting } from '../../src/agent/smelting/install.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { existsSync } from 'node:fs';
+import { actionsOver } from '../helpers/actions.js';
 
 const SCOPE = 'world/overworld';
 
@@ -101,7 +102,7 @@ test('jobs are saved per world and loaded back; a file for another world is set 
 test('installed, it adds its commands, and a furnace that should be done is said once on the next result', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'smelting-install-'));
     const bot = { game: { dimension: 'overworld' }, worldIdentity: 'seed2', entity: { position: { x: 0, y: 64, z: 0 } } };
-    const agent = { name: 'Smelter', bot, actions: { runAction: async () => ({ status: 'ok', text: 'Done.', message: 'Done.' }) } };
+    const agent = { name: 'Smelter', bot, actions: actionsOver(() => agent, async () => ({ status: 'ok', text: 'Done.', message: 'Done.' })) };
     const way = installSmelting(agent, { config: { smelting: true }, jobsDir: dir });
     assert.deepEqual(way.commands, ['!loadFurnace', '!collectFurnace', '!furnaces']);
     const { commandExists } = await import('../../src/agent/commands/index.js');

@@ -15,6 +15,7 @@ import { checkFairWiring } from '../../src/agent/fairplay/wiring_check.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { answer } from '../helpers/slots.js';
+import { actionsOver } from '../helpers/actions.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 
@@ -76,7 +77,7 @@ function installedOn(wiringWorld) {
     Object.assign(bot, { _client: new EventEmitter(), game: { gameMode: 'survival', dimension: 'overworld' }, worldIdentity: 'w1', chat: () => {} });
     const ran = [];
     const agent = { name: 'Fairy', bot, task: null, openChat: () => {}, prompter: { profile: {}, getInitModes: () => ({}) },
-        actions: { runAction: async label => { ran.push(label); return { success: true, message: 'done' }; } } };
+        actions: actionsOver(() => agent, async label => { ran.push(label); return { success: true, message: 'done' }; }) };
     initModes(agent);
     const handle = installFairPlay(agent, { config: { fair_play: 'strict', host: 'h', port: 1 },
         perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS }, wiringWorld });

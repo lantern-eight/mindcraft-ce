@@ -13,6 +13,7 @@ import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { SMELT_WAY } from '../library/points.js';
+import { ACTION } from '../action/points.js';
 import { FETCHER } from '../storage/points.js';
 import { editionOf } from '../edition/index.js';
 import { lookBeforeSearch } from '../library/search_look.js';
@@ -95,15 +96,12 @@ function setup(ctx) {
 
     // A furnace left working should be done by now: said once, on the next result the model reads, as a
     // player glances at the time while doing something else.
-    if (agent.actions?.runAction) {
-        const runAction = agent.actions.runAction.bind(agent.actions);
-        agent.actions.runAction = async (label, fn, options) => {
-            const result = await runAction(label, fn, options);
-            let notes = [];
-            try { notes = way.readyNotes(agent.bot); }
-            catch (error) { console.warn('[smelting] Could not check the furnaces left working:', error.message); }
-            return withReadyNotes(result, notes);
-        };
-    }
+    ctx.intercept(ACTION, 'news', async (next, ...args) => {
+        const result = await next(...args);
+        let notes = [];
+        try { notes = way.readyNotes(agent.bot); }
+        catch (error) { console.warn('[smelting] Could not check the furnaces left working:', error.message); }
+        return withReadyNotes(result, notes);
+    });
     return { ...way, jobs, commands: commands.map(({ command }) => command.name) };
 }

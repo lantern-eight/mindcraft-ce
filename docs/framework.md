@@ -170,6 +170,11 @@ ctx.observe(DIG, ({ outcome, args, result, error }) => { /* 'done', 'refused' or
   nothing.
 - **Nothing is put together at a call.** The interceptors become one function when they change.
 
+**Every action is a pipeline too:** `ACTION` in `src/agent/action/points.js`, run by the agent's action runner
+round each action, whoever starts it (a command, a mode, a reflex, an action resumed). A module that must
+refuse the bot's acting stands in its `guard` band, and a refused action answers a `blocked` result with the
+reason.
+
 **What the bot's body does is in `src/agent/body/points.js`:** its looks, digs, placing, clicks, hits,
 movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's own method, with a line on
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
@@ -226,6 +231,7 @@ there that you would run yourself.
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
+| `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides |
 | `tests/framework/` | The tests of all of the above |
-| `tests/body/` | The order of the modules' pieces in the body's pipelines, together on one bot |
-| `tests/helpers/slots.js`, `tests/helpers/attach.js` | For a test: answers a slot, or sets one piece of a module up, on a bot |
+| `tests/body/`, `tests/action/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner |
+| `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot, sets one piece of a module up, or stands in for the action runner |

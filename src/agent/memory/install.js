@@ -19,6 +19,7 @@ import { routeMemory } from './route_memory.js';
 import settings from '../settings.js';
 import { kernelFor } from '../framework/index.js';
 import { OPEN_BLOCK } from '../body/points.js';
+import { ACTION } from '../action/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
@@ -253,10 +254,8 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         if (outcome === 'done') handle[RECORDER]?.opened(args[0], result);
     }, 'world_memory');
 
-    if (wrapActions && agent.actions?.runAction) {
-        const runAction = agent.actions.runAction.bind(agent.actions);
-        agent.actions.runAction = async (label, fn, options) => handle.withNotes(await runAction(label, fn, options));
-    }
+    // Any change the bot noticed along the way is added to an action's result, once.
+    if (wrapActions) kernelFor(agent).intercept(ACTION, 'notes', async (next, ...args) => handle.withNotes(await next(...args)), 'world_memory');
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
     // the map's !mapRecall.

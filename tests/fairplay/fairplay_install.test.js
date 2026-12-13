@@ -22,6 +22,7 @@ import { withSearchHint, SEARCH_HINT, SEARCH_HINT_NO_MEMORY } from '../../src/ag
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { attach } from '../helpers/attach.js';
 import { recallCommand } from '../../src/agent/memory/commands.js';
+import { actionsOver } from '../helpers/actions.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 const quiet = () => {};
@@ -226,11 +227,11 @@ function fairAgent(build, config = { ...ALL_AROUND, host: 'localhost', port: 1 }
         name: 'Fairy', bot, task: null, openChat: () => {},
         prompter: { profile: {}, getInitModes: () => ({}) },
         // Stands in for CE's action runner: records the label; a label starting "search:" comes back empty-handed.
-        actions: { runAction: async (label) => {
+        actions: actionsOver(() => agent, async label => {
             ran.push(label);
             return label.startsWith('search:') ? { success: false, text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }
                 : { success: true, message: 'done' };
-        } },
+        }),
     };
     initModes(agent);
     const handle = installFairPlay(agent, { config, perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS } });
