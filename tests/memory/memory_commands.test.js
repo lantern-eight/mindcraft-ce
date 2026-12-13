@@ -203,6 +203,8 @@ test('with fair play off, world_memory still records only what was in view, and 
     const said = [];
     bot.chat = message => said.push(message);
     bot.entity.onGround = true;
+    // Mineflayer's own open, and the window it gives back.
+    bot.openBlock = async () => ({ inventoryStart: 27, containerItems: () => [{ name: 'bread', count: 5 }] });
     const agent = {
         name: 'Plain', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
@@ -223,6 +225,9 @@ test('with fair play off, world_memory still records only what was in view, and 
         assert.equal(storeOf(agent).cells.read(-3, 1, -3), 'chest');
         assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
         assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
+        // Whatever opens a container, memory hears of it and notes what is inside.
+        await bot.openBlock(bot.blockAt(new Vec3(3, 1, 3)));
+        assert.deepEqual(storeOf(agent).things.get(3, 1, 3).contents.items, { bread: 5 });
 
         // Code outside memory asks the handle's questions, and finds no store or recorder to reach into.
         assert.deepEqual(Object.keys(handle).sort(), [...HANDLE_KEYS].sort(), 'the handle holds the documented keys and no others');

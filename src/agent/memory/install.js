@@ -17,6 +17,8 @@
 // without it. library/memory_links.js fills them in for this fork.
 import { routeMemory } from './route_memory.js';
 import settings from '../settings.js';
+import { kernelFor } from '../framework/index.js';
+import { OPEN_BLOCK } from '../body/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
 import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
@@ -244,6 +246,12 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         handle.perception?.stop();
         handle.save({ budgetMs: Infinity });
     });
+
+    // Every way of opening a container block goes through the bot's openBlock, so one observer of it sees them
+    // all, and tells whichever recorder is open now.
+    kernelFor(agent).observe(OPEN_BLOCK, ({ outcome, args, result }) => {
+        if (outcome === 'done') handle[RECORDER]?.opened(args[0], result);
+    }, 'world_memory');
 
     if (wrapActions && agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
