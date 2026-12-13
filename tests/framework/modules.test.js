@@ -10,7 +10,7 @@ import { createKernel, kernelOf } from '../../src/agent/framework/index.js';
 const quiet = { log() {}, warn() {}, error() {} };
 /** Settings with every module off. */
 const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest_sorting: false, threat_reflexes: false, smelting: false,
-    good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false };
+    good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false };
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'npc_goals', 'fair_play', 'world_memory', 'routing',
@@ -29,7 +29,7 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips'])
         assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
     assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
-    for (const rule of ['protect_builds', 'protect_players', 'protect_animals'])
+    for (const rule of ['protect_builds', 'protect_players', 'protect_animals', 'protect_chests'])
         assert.deepEqual(on({ ...ALL_OFF, good_neighbor: { ...ALL_OFF.good_neighbor, [rule]: true } }), inOrder([...always, 'good_neighbor']));
     // A profile can turn fair play on or off for its own agent.
     const fairPlay = MODULES.find(module => module.name === 'fair_play');

@@ -15,8 +15,9 @@ import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { askerOf } from '../turn/asker.js';
 import { loadChestBook } from './chest_book.js';
-import { storageCommands } from './commands.js';
-import { ROOM_MAKER } from '../library/points.js';
+import { chestUseRefusal, storageCommands } from './commands.js';
+import { goodNeighborRules } from '../neighbor/rules.js';
+import { CHEST_RULE, ROOM_MAKER } from '../library/points.js';
 import { FETCHER, STORER } from './points.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
@@ -135,6 +136,16 @@ function setup(ctx) {
         });
     }
     for (const { command, action } of commands) ctx.register(COMMANDS, command, { action });
+
+    // Good-neighbor rules over chests (good_neighbor.protect_chests): the chest skills the bot came with use the
+    // nearest chest, whoever's it is, and generated code calls them directly. They ask this first, and it answers
+    // from the chest book as !takeFromChestAt does. It lives here because the book does: with chest sorting off
+    // nobody can say whose a chest is, and those skills stay as they came.
+    if (goodNeighborRules(config).protect_chests) {
+        ctx.provide(CHEST_RULE, {
+            refusal: (block, way) => chestUseRefusal(agent.bot, block.position, way, { ...deps, book: bookNow(), name: agent.name, ...behind() }),
+        });
+    }
 
     // A chest the bot places itself needs nobody to say whose it is: that follows from who it was
     // placed for. What was noted goes into the result of whatever the bot is doing, so the model can

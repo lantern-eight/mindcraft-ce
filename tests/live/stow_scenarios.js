@@ -10,6 +10,12 @@
 // stage reads them back for it (stage.js, `contents`), so nothing the bot believes is taken on trust. The
 // checks: things land where they belong, what the bot keeps stays in its bag, the chests it may not use are
 // slot for slot as they were, and a fetch takes from the chests in the order the take/put rule gives.
+//
+// Good-neighbor rules over chests are on too (`good_neighbor.protect_chests`): the last scenes try every way
+// into a found chest and into Alice's on the bot's own idea (the command that names a chest, the chest skill
+// that takes the nearest, and the bot's own `openContainer` as model-written code would use it), then have a
+// player say the found chest is loot.
+//   --only=<regex> runs the steps whose names match; most steps build on the ones before them.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -22,8 +28,10 @@ import { tempDir } from '../helpers/temp_dir.js';
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55948);
 const NAME = 'Stower';
 const results = [];
+const ONLY = process.argv.find(a => a.startsWith('--only='))?.split('=')[1];
 // Each step builds on the ones before it, so the first that fails ends the run.
 const step = async (name, fn) => {
+    if (ONLY && !new RegExp(ONLY).test(name)) return;
     const started = Date.now();
     try {
         const details = await fn();
@@ -40,12 +48,16 @@ const stage = await openStage({ port });
 let bot, alice;
 try {
     setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(),
-        world_memory: true, chest_sorting: true, store_and_fetch: true });
+        world_memory: true, chest_sorting: true, store_and_fetch: true,
+        // Only the chest rule: the steps below collect a bare pillar of logs, which the rule for builds would keep.
+        good_neighbor: { protect_builds: false, protect_animals: false, protect_players: false, protect_chests: true } });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installStorage } = await import('../../src/agent/storage/install.js');
+    const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
+    const skills = await import('../../src/agent/library/skills.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
@@ -74,6 +86,7 @@ try {
     assert.ok(storeOf(agent), 'fair play and world memory are on');
     const storage = installStorage(agent, { bookDir: tempDir('stow-live-book-') });
     assert.ok(storage?.commands.includes('!putAway') && storage.commands.includes('!fetchItem'), 'putting away and fetching are on');
+    assert.ok(installGoodNeighbor(agent), 'the chest rule is on');
 
     /** Runs a command as a model would, while a message from `source` is handled; fails instead of hanging. */
     const run = async (source, command, args, seconds = 120) => {
@@ -84,6 +97,8 @@ try {
         try { return await Promise.race([agent.handleMessage(source, () => getCommand(command, agent).perform.structured(agent, ...args)), stuck]); }
         finally { clearTimeout(timer); }
     };
+    /** Runs a skill as one of the bot's actions, while a message from `source` is handled: what the model reads back. */
+    const act = (source, fn) => agent.handleMessage(source, async () => (await agent.actions.runAction('action:test', fn, { timeout: 1 })).message ?? '');
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
 
     // ---- The director's side ----
@@ -367,6 +382,95 @@ try {
         assert.deepEqual(await read(POWERED, 3), [null, 'feather x5', null], 'the powered shelf is as it was');
         assert.equal(carried('feather'), 0);
         return { text: `${fetched.text}\n${put.text}\n${feather.text}` };
+    });
+
+    // ---- Good-neighbor rules over chests ----
+    /** Every way into a chest on the bot's own idea: the command that names it, the nearest-chest skill, the window. */
+    const triesOnItsOwn = async (chest, item, refusal) => {
+        const named = await run('system', '!takeFromChestAt', [...chest, item, 1], 60);
+        assert.equal(named.status, 'failed', named.text);
+        assert.match(named.text, refusal, named.text);
+        const skill = await act('system', () => skills.takeFromChest(bot, item, 1));
+        assert.match(skill, refusal, skill);
+        await agent.handleMessage('system', async () => {
+            const window = await bot.openContainer(bot.blockAt(new Vec3(...chest)));
+            try {
+                await assert.rejects(() => window.withdraw(bot.registry.itemsByName[item].id, null, 1), /Taking from the chest refused/);
+                await assert.rejects(() => window.deposit(bot.registry.itemsByName.cobblestone.id, null, 1), /Putting into the chest refused/);
+            } finally { await window.close(); }
+        });
+        await delay(600);
+        return { named: named.text, skill };
+    };
+
+    const FOUND = [10, 70, -10];
+    await step('a chest nobody has spoken for stays shut on the bot\'s own idea; a player says it is loot, and it is taken from and never filled', async () => {
+        const [x, y, z] = FOUND;
+        await cmd(`setblock ${x} ${y} ${z} ${stage.block('chest', { facing: 'south' })}`);
+        await fill(FOUND, { 0: 'iron_ingot x16', 1: 'diamond x2' });
+        await cmd(`clear ${NAME} diamond`);
+        await cmd(`clear ${NAME} iron_ingot`);
+        await cmd(`give ${NAME} cobblestone 8`);
+        await cmd(`tp ${NAME} ${x + 0.5} 70 -7.5 180 10`);
+        await delay(1200);
+        await bot.lookAt(new Vec3(x + 0.5, y + 0.5, z + 0.5), true);
+        await settled();
+        const was = await read(FOUND);
+        const cobble = carried('cobblestone');
+
+        const refused = await triesOnItsOwn(FOUND, 'diamond', /Nobody has said whose the chest at 10, 70, -10 is/);
+        assert.deepEqual(await read(FOUND), was, 'the chest is slot for slot as it was');
+        assert.equal(carried('diamond'), 0);
+        // The bot can't say it is loot by itself.
+        const self = await agent.handleMessage('system', () => getCommand('!markChest').perform(agent, ...FOUND, 'loot', 'same'));
+        assert.match(self, /Only a player can say a chest is loot/, self);
+
+        const marked = await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...FOUND, 'loot', 'same'));
+        assert.match(marked, /loot/, marked);
+        // Now it is the bot's to take from, on its own idea, by every way in.
+        const fetched = await run('system', '!fetchItem', ['diamond', 1], 60);
+        assert.equal(fetched.status, 'ok', fetched.text);
+        assert.match(fetched.text, /from the chest at 10, 70, -10 \(loot\)/, fetched.text);
+        const skill = await act('system', () => skills.takeFromChest(bot, 'iron_ingot', 4));
+        assert.match(skill, /Successfully took 4 iron_ingot/, skill);
+        await delay(600);   // the skill hands back as it clicks: the server has the last click a moment later
+        assert.deepEqual([carried('diamond'), carried('iron_ingot')], [1, 4]);
+        // And never to fill.
+        const named = await run('system', '!putInChestAt', [...FOUND, 'cobblestone', 5], 60);
+        assert.equal(named.status, 'failed', named.text);
+        assert.match(named.text, /The chest at 10, 70, -10 is loot/, named.text);
+        const put = await act('system', () => skills.putInChest(bot, 'cobblestone', 5));
+        assert.match(put, /The chest at 10, 70, -10 is loot/, put);
+        const away = await run('system', '!putAway', ['cobblestone', 'any', 24], 120);
+        assert.equal(away.status, 'ok', away.text);
+        assert.match(away.text, /1 loot chest, not used: 10, 70, -10/, away.text);
+        const now = await read(FOUND);
+        assert.deepEqual([countIn(now, 'diamond'), countIn(now, 'iron_ingot'), countIn(now, 'cobblestone')], [1, 12, 0], 'taken from, and nothing put in');
+        assert.ok(carried('cobblestone') < cobble, 'the cobblestone went to a chest that is the bot\'s to fill');
+        return { refused: refused.named, skill: refused.skill, marked, fetched: fetched.text, put: named.text };
+    });
+
+    await step('Alice\'s chest stays shut on the bot\'s own idea by every way in, and opens when she asks', async () => {
+        assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...ALICE, 'Alice', 'same')), /is now|was already/);
+        await cmd(`tp ${NAME} 0.5 70 -7.5 180 10`);
+        await delay(1200);
+        await bot.lookAt(new Vec3(0.5, 70.5, -9.5), true);
+        await settled();
+        const was = await read(ALICE);
+        const gold = carried('gold_ingot');
+        const refused = await triesOnItsOwn(ALICE, 'gold_ingot', /The chest at 0, 70, -10 is Alice's, and no player asked you to take from it/);
+        assert.deepEqual(await read(ALICE), was, 'her chest is slot for slot as it was');
+        assert.equal(carried('gold_ingot'), gold);
+
+        const asked = await run('Alice', '!takeFromChestAt', [...ALICE, 'gold_ingot', 1], 60);
+        assert.equal(asked.status, 'ok', asked.text);
+        assert.match(asked.text, /Took 1 gold_ingot from the chest at 0, 70, -10, which is Alice's\./, asked.text);
+        const skill = await act('Alice', () => skills.takeFromChest(bot, 'gold_ingot', 1));
+        assert.match(skill, /Successfully took 1 gold_ingot/, skill);
+        await delay(600);   // the skill hands back as it clicks: the server has the last click a moment later
+        assert.equal(carried('gold_ingot'), gold + 2);
+        assert.equal(countIn(await read(ALICE), 'gold_ingot'), countIn(was, 'gold_ingot') - 2);
+        return { refused: refused.named, skill: refused.skill, asked: asked.text };
     });
 
     await step('after all of that, the bot sent no command', () => {

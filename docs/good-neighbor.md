@@ -1,15 +1,17 @@
 # Good-Neighbor Rules
 
-A bot that shares a world with people should treat their things the way a decent player does. Two of these
-rules are built: **the bot doesn't break what other players built, nor what it built itself to stay,** and
-**it doesn't attack other players, nor animals that are plainly someone's.** They are enforced in code, under
-every skill, so a message in chat can't talk the model out of them.
+A bot that shares a world with people should treat their things the way a decent player does. Three of these
+rules are built: **the bot doesn't break what other players built, nor what it built itself to stay,**
+**it doesn't attack other players, nor animals that are plainly someone's,** and **on its own idea it doesn't
+take from or fill other players' chests.** They are enforced in code, under every skill, so a message in chat
+can't talk the model out of them.
 
 - [What Is Protected](#what-is-protected)
 - [The Bot's Own Blocks](#the-bots-own-blocks)
 - [Trees](#trees)
 - [Players and Animals](#players-and-animals)
 - [Lava, Fire and TNT](#lava-fire-and-tnt)
+- [Chests](#chests)
 - [Where It Is Enforced](#where-it-is-enforced)
 - [Is It Fair?](#is-it-fair)
 - [Settings](#settings)
@@ -190,6 +192,36 @@ Farther away than that, each is used as freely as ever. Nearer, it is refused wi
 The blocks count under `protect_builds`, players under `protect_players` and animals under `protect_animals`.
 What the bot built to stay counts as a build too: it doesn't burn its own house down.
 
+## Chests
+
+With [chest sorting](chest-sorting.md) on, the bot keeps a chest book of whose each chest is, from what players
+tell it. Chest sorting's own commands follow the book. `protect_chests` holds everything else to it: the chest
+commands Mindcraft-CE comes with (`!takeFromChest`, `!putInChest`), which use whichever chest is nearest, and
+code the model writes.
+
+| Chest | A player asked | The bot's own idea |
+|---|---|---|
+| The bot's own, or shared | Taken from and put into | Taken from and put into |
+| `loot` (a player said it is a found chest) | Taken from and put into | Taken from only |
+| A player's | Taken from and put into | Left shut: the result says to ask that player |
+| Nobody has said whose | Taken from and put into | Left shut: the result says to ask a player whether it may |
+
+- **Only the bot plainly on its own idea is refused:** prompting itself, or working through a goal with no
+  player in the conversation. When it can't tell who is behind a request, it counts as asked, so a player is
+  never refused on a guess.
+- **Looking in is never refused.** The bot opens a chest to see what is in it, remembers that, and can then ask
+  a player about it.
+- **A chest nobody has spoken for stays shut until a player speaks.** It may be loot out in the world or it may
+  be in someone's base, and a wrong guess would loot the base. A player says "that's a found chest" and the
+  model marks it `loot`; the bot can't mark one loot by itself.
+
+> Nobody has said whose the chest at 12, 40, -30 is, so it may be someone's: you may not take from it on your
+> own idea. Ask a player whether you may. If they say it is a found chest that is nobody's, mark it with
+> !markChest(12, 40, -30, "loot", "same") and it is yours to take from.
+
+With chest sorting off there is no chest book, so nobody can say whose a chest is and this rule does nothing:
+chests are used as in stock Mindcraft.
+
 ## Where It Is Enforced
 
 | Where | What it covers |
@@ -199,7 +231,9 @@ What the bot built to stay counts as a build too: it doesn't burn its own house 
 | The bot's own dig | Commands, skills and model-written code, and the pathfinder's digging when its plan was made before the bot could see what it was digging |
 | The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. With `protect_players` on, the model has no `!attackPlayer` command either |
 | The bot's own placing and using | A lava bucket emptied, flint and steel or a fire charge used on a block, TNT placed: by a command, a skill or model-written code. It is asked only with one of those in the bot's hand |
-| Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 63), so the bot goes for one it may attack, and backs away from a hostile mob it may not |
+| Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 64), so the bot goes for one it may attack, and backs away from a hostile mob it may not |
+| The chest skills | `takeFromChest` and `putInChest` ask before they walk to the nearest chest ([core hook](core-hooks.md) 65), so `!takeFromChest`, `!putInChest` and model-written code that calls them get the reason as their result |
+| The window of an opened chest | Every way of opening a container hands back a window whose `withdraw` and `deposit` ask first, so model-written code that opens a chest with the bot's own `openContainer` is refused as it takes or puts. Chest sorting's own openings go by the chest book already and are not asked about again |
 
 ## Is It Fair?
 
@@ -220,7 +254,7 @@ In `settings.js`:
 ```javascript
 "good_neighbor": {
     "protect_builds": true,       // the protection rule above; false turns it off
-    "protect_chests": true,       // reserved, not built yet
+    "protect_chests": true,       // on its own idea, no taking from or filling others' chests (needs chest_sorting); false turns it off
     "protect_animals": true,      // no attacking mobs that are someone's, or young animals; false turns it off
     "protect_players": true,      // no attacking other players; false turns it off
     "protected_areas": [          // places where nothing is broken, natural or not
@@ -273,7 +307,14 @@ memory.
 - **Lava, fire and TNT are stopped at the bot's hand only.** Lava the bot lets loose by digging out what held
   it back, a block set with `/setblock` in cheat mode, a dispenser the bot loads and a creeper it leads to a
   wall are not. And the distances are rules of thumb: lava runs farther down a slope, and fire climbs.
-- **Chests are not covered yet:** `protect_chests` is reserved for them.
+- **The chest rule needs chest sorting.** Whose a chest is comes from its chest book. With `chest_sorting` off,
+  `protect_chests` does nothing.
+- **A player who asks is believed.** Any player can have the bot take from any chest, another player's too.
+  Refusing a player is not built.
+- **Raw window clicks are not held.** The rule sits on the chest skills and on a chest window's `withdraw` and
+  `deposit`. Model-written code that clicks the slots of a window itself (`bot.clickWindow`, `bot.transfer`)
+  gets past it. Breaking a chest to spill it is the build rule's to stop: a chest is not natural ground, so
+  with `protect_builds` on the bot breaks none but its own.
 
 ## For Developers
 
@@ -291,10 +332,13 @@ The code is in `src/agent/neighbor/`:
 | `hunt_leave.js` | Animals a player let the bot hunt in a pen: reading `!allowHunt` from a player's own chat message, keeping each leave for its number of animals and ten minutes |
 | `hazards.js` | The rule for lava, fire and TNT: why one may not be used at a spot, or nothing |
 | `player_words.js` | Hears what players type before any model does, for the words only a player can say (`!allowBreak`, `!allowHunt`) |
-| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, and the bot's `placeBlock`, `activateBlock` and `activateItem` |
+| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, the bot's `placeBlock`, `activateBlock` and `activateItem`, and the bot's `openBlock` (the windows it hands back) |
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting |
 
 It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). The skills and modes that
-pick a target ask it through `src/agent/library/mob_rule.js` (core hook 64). Its tests are
+pick a target ask it through `src/agent/library/mob_rule.js` (core hook 64). The chest rule itself is chest
+sorting's (`useOne` in `src/agent/storage/take_put.js`, read from the chest book): `src/agent/storage/install.js`
+answers the `CHEST_RULE` slot with it (`src/agent/library/points.js`, asked through `chest_rule.js`), where the chest skills ask it (core hook 65) and
+`enforce.js` asks it for a chest window. Its tests are
 `tests/neighbor/*.test.js`, and `tests/live/neighbor_scenarios.js` checks it on a real server.

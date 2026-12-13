@@ -75,9 +75,12 @@ export const OPEN_CHEST = ofBot('open_chest', 'openChest', 'Opens a chest', ['re
 export const OPEN_FURNACE = ofBot('open_furnace', 'openFurnace', 'Opens a furnace', ['reach']);
 /**
  * `bot.openBlock(block)`: what every way of opening a container block goes through, so one observer of it sees
- * every container the bot opens. `reach`: as for a dig.
+ * every container the bot opens.
+ * - `protect`: whose the chest is (good-neighbor rules). Opening is never refused here: the window handed back
+ *   is held to whether the bot may take from or put into it.
+ * - `reach`: as for a dig.
  */
-export const OPEN_BLOCK = ofBot('open_block', 'openBlock', 'Opens a block that has a window', ['reach']);
+export const OPEN_BLOCK = ofBot('open_block', 'openBlock', 'Opens a block that has a window', ['protect', 'reach']);
 
 // ---- Hands, on mobs ----
 

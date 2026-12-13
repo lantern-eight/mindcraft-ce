@@ -65,6 +65,17 @@ export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the d
 export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
 
 /**
+ * The rule for which chests are the bot's to use: `{ refusal(block, way) }`, where `way` is `'take'` or `'put'`,
+ * answering why the bot may not use that chest now as a sentence for the model, or null when it may.
+ *
+ * The chest skills the bot came with (takeFromChest, putInChest) use whichever chest is nearest and know nothing
+ * of owners, and generated code calls them directly. Under good-neighbor rules (`protect_chests`) chest sorting
+ * answers from its chest book, which knows whose each chest is; the good-neighbor module holds every opening's
+ * window to the same answer. Stock behavior uses every chest. Asked through `chestRefusal` (chest_rule.js).
+ */
+export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
+
+/**
  * A way of going to look for something that isn't near: `async (what) => unknown`, with a block's or a mob's
  * name.
  *

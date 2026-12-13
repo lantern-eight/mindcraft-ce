@@ -8,6 +8,7 @@ import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
+import { chestRefusal } from './chest_rule.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, climbToSurface } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
@@ -1139,6 +1140,12 @@ export async function putInChest(bot, itemName, num=-1) {
         return false;
     }
     let to_put = num === -1 ? item.count : Math.min(num, item.count);
+    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to put things in.
+    const refused = chestRefusal(bot, chest, 'put');
+    if (refused) {
+        log(bot, refused);
+        return false;
+    }
     await goToPosition(bot, chest.position.x, chest.position.y, chest.position.z, 2);
     const chestContainer = await bot.openContainer(chest);
     await chestContainer.deposit(item.type, null, to_put);
@@ -1161,6 +1168,12 @@ export async function takeFromChest(bot, itemName, num=-1) {
     let chest = nearestChest(bot);
     if (!chest) {
         log(bot, `Could not find a chest or barrel nearby.`);
+        return false;
+    }
+    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to take from.
+    const refused = chestRefusal(bot, chest, 'take');
+    if (refused) {
+        log(bot, refused);
         return false;
     }
     await goToPosition(bot, chest.position.x, chest.position.y, chest.position.z, 2);

@@ -5,8 +5,11 @@
 //   - `protect_builds`: the bot doesn't break what other players built, nor what it built itself to stay
 //     (protect.js says what counts, placing.js which of its own blocks are to stay);
 //   - `protect_players` and `protect_animals`: the bot doesn't attack other players, nor mobs that are
-//     plainly someone's (mobs.js; pens.js says which animals are fenced in).
-// With any of them on, lava, fire and TNT are kept away from what that rule protects (hazards.js).
+//     plainly someone's (mobs.js; pens.js says which animals are fenced in);
+//   - `protect_chests`: on its own idea the bot takes from and puts into only the chests that are its to use.
+//     Whose a chest is comes from chest sorting's chest book (src/agent/storage/), so this one does nothing
+//     with chest sorting off.
+// With any of the first three on, lava, fire and TNT are kept away from what that rule protects (hazards.js).
 // Where each is enforced is enforce.js.
 //
 // What the rules read of the world:
@@ -24,12 +27,13 @@ import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
-import { guardAttacks, guardBot, guardHazards } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardHazards } from './enforce.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
 import { createPenJudge } from './pens.js';
 import { createHuntLeave, takeHuntLeave } from './hunt_leave.js';
 import { setMobRule } from '../library/mob_rule.js';
+import { chestRefusal } from '../library/chest_rule.js';
 import { COMMANDS } from '../commands/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
@@ -43,7 +47,8 @@ export const goodNeighbor = defineModule({
     about: 'The bot does not break what other players built, nor attack them or their animals',
     enabled: config => {
         const rules = goodNeighborRules(config);
-        return rules.protect_builds === true || rules.protect_players === true || rules.protect_animals === true;
+        return rules.protect_builds === true || rules.protect_players === true || rules.protect_animals === true
+            || rules.protect_chests === true;
     },
     // What the settings mean as rules, which fair play's policy reads too.
     shares: ['rules.js'],
@@ -83,9 +88,15 @@ function setup(ctx) {
         return ctx.ask(PERCEPTION)?.believedAt(x, y, z, SIGHT_RANGE) ?? null;
     };
 
-    const buildRule = rules.protect_builds === true ? setupBuildRule(ctx, rules, { blockAt, javaName, edition }) : null;
-    const mobRule = rules.protect_players === true || rules.protect_animals === true
-        ? setupMobRule(ctx, rules, { blockAt, javaName, edition }) : null;
+    const builds = rules.protect_builds === true, mobs = rules.protect_players === true || rules.protect_animals === true;
+    const buildRule = builds ? setupBuildRule(ctx, rules, { blockAt, javaName, edition }) : null;
+    const mobRule = mobs ? setupMobRule(ctx, rules, { blockAt, javaName, edition }) : null;
+
+    // Chests: what the bot moves in and out of one follows whose it is. Chest sorting knows whose (its chest
+    // book) and answers the CHEST_RULE slot (library/chest_rule.js); with it off there is no rule, and nothing is
+    // refused.
+    if (rules.protect_chests === true) guardChests(ctx, { refusal: (block, way) => chestRefusal(bot, block, way) });
+    if (!builds && !mobs) return { protector: null, grants: null, mobRule: null, stop: ctx.stop };
 
     // Lava, fire and TNT, kept from the blocks the build rule protects and the players and mobs the other does.
     const reach = 32; // past the farthest any hazard is kept from someone
