@@ -145,6 +145,29 @@ try {
         return { text: result.text.trim(), props };
     });
 
+    await step('the building tool places a stair facing east and reads it back in the same words, reads the one facing north, and turns it', async () => {
+        // No reset: the stair facing north still stands at 0, 70, 3, and the bot holds the other three.
+        const { default: PlaceBlockAtTool } = await import('../../src/agent/commands/tools/stateful_place_block.js');
+        const { blockSnapshot } = await import('../../src/agent/commands/tools/block_state.js');
+        const result = await new PlaceBlockAtTool().execute(agent, 'oak_stairs', -3, 70, 0, 'bottom', { facing: 'east', half: 'bottom' });
+        assert.equal(result.status, 'ok', result.text);
+        assert.match(result.text, /Placement verified/);
+        const placed = blockSnapshot(bot, new Vec3(-3, 70, 0));
+        // The first stair is read with the bot looking at it.
+        await bot.lookAt(new Vec3(0.5, 70.3, 3.5), true);
+        await delay(600);
+        const first = blockSnapshot(bot, new Vec3(0, 70, 3));
+        assert.deepEqual([placed.name, placed.properties.facing, placed.properties.half], ['oak_stairs', 'east', 'bottom'], JSON.stringify(placed));
+        assert.deepEqual([first.name, first.properties.facing, first.properties.half], ['oak_stairs', 'north', 'bottom'], JSON.stringify(first));
+        // Asked for the first stair to face east, the tool doesn't take the one facing north for it: it sets it again.
+        const turned = await new PlaceBlockAtTool().execute(agent, 'oak_stairs', 0, 70, 3, 'bottom', { facing: 'east', half: 'bottom' });
+        assert.equal(turned.status, 'ok', turned.text);
+        assert.doesNotMatch(turned.text, /Already matches/);
+        const raw = bot.blockAt(new Vec3(0, 70, 3)).getProperties();
+        assert.equal(EDITION === 'bedrock' ? ['east', 'west', 'south', 'north'][Number(raw.weirdo_direction)] : raw.facing, 'east', JSON.stringify(raw));
+        return { text: result.text.trim() };
+    });
+
     await step('tilling a block in view works as it always did', async () => {
         await reset();
         await cmd('fill 2 69 -1 2 69 1 grass_block');

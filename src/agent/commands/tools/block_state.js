@@ -3,6 +3,7 @@ import BaseTool from '../base_tool.js';
 import Property from '../property.js';
 import { worldQueries } from '../../library/world_queries.js';
 import { isAir, normalizeMinecraftName } from '../../../utils/mcdata.js';
+import { editionOf } from '../../edition/index.js';
 
 const coordinate = name => new Property(name, `Block ${name.toUpperCase()} coordinate.`, 'integer', true);
 
@@ -13,8 +14,9 @@ export function blockSnapshot(bot, pos) {
     const block = worldQueries().believedAt(bot, pos);
     const position = {x: pos.x, y: pos.y, z: pos.z};
     if (!block) return worldQueries().whyNoBlock(bot, pos) === 'unseen' ? {position, loaded: false, seen: false} : {position, loaded: false};
-    return {position, loaded: true, name: block.name,
-        properties: typeof block.getProperties === 'function' ? block.getProperties() : {}};
+    // Fork hook (docs/core-hooks.md, 63): the state's properties come from the edition seam, under the names a
+    // builder uses on either edition of the game.
+    return {position, loaded: true, name: block.name, properties: editionOf(bot.registry).builderProps(block)};
 }
 
 class InspectBlock extends BaseTool {
