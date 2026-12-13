@@ -53,6 +53,7 @@ try {
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installStorage } = await import('../../src/agent/storage/install.js');
+    const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { planSort } = await import('../../src/agent/storage/sort_plan.js');
@@ -84,6 +85,8 @@ try {
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'storage-live-')) });
     assert.ok(handle?.memory, 'fair play and world memory are on');
+    // Good-neighbor rules, as fair play turns them on for a real bot: a chest the bot places for a player is theirs.
+    assert.ok(installGoodNeighbor(agent), 'good-neighbor rules installed');
     const bookDir = mkdtempSync(path.join(tmpdir(), 'storage-live-book-'));
     const storage = installStorage(agent, { bookDir });
     assert.deepEqual(storage?.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt'], 'chest sorting is on');
@@ -399,6 +402,11 @@ try {
         assert.equal(storage.book().at(...OWN)?.owner, 'Alice');
         assert.equal(storage.book().at(...OWN)?.madeBy, 'me');
 
+        // It is Alice's: asked by her in words, the bot still leaves it, until she lets it go herself.
+        const kept = await during('Alice', () => acting('breakChest', () => skills.breakBlockAt(bot, ...OWN)));
+        assert.match(said(kept), /refused: I built it for Alice/, said(kept));
+        assert.equal(storage.book().at(...OWN)?.owner, 'Alice', 'still in the book');
+        await agent.handleMessage('Alice', `!allowBreak ${OWN.join(' ')}`);
         const dug = await during('Alice', () => acting('breakChest', () => skills.breakBlockAt(bot, ...OWN)));
         await delay(500);
         assert.equal(storage.book().at(...OWN), null, `a chest the bot dug up is forgotten: ${said(dug)}`);

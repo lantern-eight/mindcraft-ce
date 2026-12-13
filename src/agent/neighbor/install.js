@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
 // Turns good-neighbor rules on for an agent. Called once from agent.js.
 //
-// Today that is the protection rule: the bot doesn't break what other players built (protect.js says
-// what counts, enforce.js where it is enforced). It is its own feature behind `good_neighbor.protect_builds`,
+// Today that is the protection rule: the bot doesn't break what other players built, nor what it built itself
+// to stay (protect.js says what counts, placing.js which of its own blocks are to stay, enforce.js where it is
+// enforced). It is its own feature behind `good_neighbor.protect_builds`,
 // and needs nothing else from this fork to be on:
 //   - with fair play on, it reads the world as the bot knows it (what it sees and remembers); with fair
 //     play off, or seeing all around, it reads the world as stock Mindcraft does;
 //   - with world memory on, a block the bot saw someone put up is protected whatever it is made of, and
-//     the bot's own blocks are known across restarts; without it, only what it placed this session is its own.
+//     the bot's own blocks are known across restarts, with the player each kept block was built for; without
+//     it, only what it placed this session is its own, and its kept blocks are its own build.
 import Vec3 from 'vec3';
 import settings from '../settings.js';
 import { goodNeighborRules } from './rules.js';
@@ -16,6 +18,8 @@ import { compileArea, createProtector } from './protect.js';
 import { createGrants, grantListener } from './grants.js';
 import convoManager from '../conversation.js';
 import { guardBot } from './enforce.js';
+import { placementKind } from './placing.js';
+import { actionContext } from '../action_context.js';
 
 const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now; farther ones come from memory
 
@@ -65,14 +69,20 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
         return { name, placedLeaves: name.endsWith('_leaves') && live ? leavesPersist(block.stateId) : null };
     };
 
-    // What the bot placed this session, for when world memory is off (or hasn't caught up yet): the cell,
-    // and what it put there. A block it placed is its own only while that block is still there; once the
-    // cell holds something else, someone else put it there, and it isn't the bot's to break.
+    // What the bot placed this session, for when world memory is off (or hasn't caught up yet): the cell, what
+    // it put there, whether to keep it (placing.js), and the action that placed it, which may rework it while
+    // it runs. A block it placed is its own only while that block is still there; once the cell holds
+    // something else, someone else put it there, and it isn't the bot's to break.
     const placed = new Map();
     const cellKey = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
     const onPlaced = (oldBlock, newBlock) => {
         const p = (newBlock ?? oldBlock)?.position;
-        if (p) placed.set(cellKey(p), newBlock?.name ? javaName(newBlock.name) : null);
+        if (!p) return;
+        placed.set(cellKey(p), {
+            name: newBlock?.name ? javaName(newBlock.name) : null,
+            kind: placementKind(bot, newBlock ?? oldBlock),
+            action: actionContext(bot)?.id ?? null,
+        });
     };
     // Blocks a player let the bot break (grants.js): a grant is used up once its block is broken.
     const grants = createGrants();
@@ -86,7 +96,7 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
         if (!p || placed.size === 0) return;
         const key = cellKey(p);
         // By Java's names, so a Bedrock furnace the bot placed is still its own while it burns (`lit_furnace`).
-        if (placed.has(key) && placed.get(key) !== javaName(newBlock.name)) placed.delete(key);
+        if (placed.has(key) && placed.get(key).name !== javaName(newBlock.name)) placed.delete(key);
     };
     bot.on?.('blockPlaced', onPlaced);
     bot.on?.('diggingCompleted', onDug);
@@ -95,20 +105,34 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
     const onDeath = () => queueMicrotask(() => { bot.off?.('diggingCompleted', onDug); bot.on?.('diggingCompleted', onDug); });
     bot.on?.('death', onDeath);
 
+    // The action a walk is for. The pathfinder plans and digs from its own loop, outside every action, so the
+    // action that set its goal is the one a route works for: it may dig through what that action built (a hut
+    // it built round itself, say), as the action itself may, while it still runs.
+    let goalAction = null;
+    const onGoal = goal => { goalAction = goal ? actionContext(bot)?.id ?? null : null; };
+    const onGoalReached = () => { goalAction = null; };
+    bot.on?.('goal_updated', onGoal);
+    bot.on?.('goal_reached', onGoalReached);
+    const stillRunning = id => !agent.actions || agent.actions.owner?.id === id;
+    const currentAction = () => actionContext(bot)?.id ?? (goalAction != null && stillRunning(goalAction) ? goalAction : null);
+
     const protector = createProtector({
         read, javaName, areas, leavesPersist,
         tagOf: (x, y, z) => agent.worldMemory?.memory?.cells?.tagOf(x, y, z) ?? null,
-        placedNow: (x, y, z) => placed.has(`${x},${y},${z}`),
+        ownerOf: (x, y, z) => agent.worldMemory?.memory?.cells?.ownerOf?.(x, y, z) ?? null,
+        placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
+        currentAction,
         dimension: () => bot.game?.dimension ?? 'overworld',
-        grantedBy: (x, y, z) => grants.grantedBy(x, y, z),
+        grantsAt: (x, y, z) => grants.grantsAt(x, y, z),
     });
     const unguard = guardBot(bot, protector);
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
-    const listener = grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name) });
-    console.log(`[good neighbor] Protecting other players' builds${areas.length ? `, and ${areas.length} protected area(s)` : ''}.`);
+    const listener = grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
+        ownersKnown: () => Boolean(agent.worldMemory) });
+    console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.length ? `, and ${areas.length} protected area(s)` : ''}.`);
     return {
         protector,
         grants,
-        stop() { listener.stop(); unguard(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); },
+        stop() { listener.stop(); unguard(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); bot.off?.('goal_updated', onGoal); bot.off?.('goal_reached', onGoalReached); },
     };
 }

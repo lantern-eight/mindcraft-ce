@@ -21,9 +21,12 @@
 /**
  * Starts keeping track of who the agent is answering.
  * @param {object} agent - the agent; its `handleMessage` is wrapped when it has one
- * @returns {{behind: () => {asked: boolean|null, by: string|null}, stop: () => void}}
+ * @returns {{behind: () => {asked: boolean|null, by: string|null}, soleAsker: () => {asked: boolean|null, by: string|null},
+ *   stop: () => void}}
  *   `behind()` says who is behind what the bot is doing now: `asked` is true with the player's name
- *   in `by`, false when the bot is prompting itself, or null when that cannot be told
+ *   in `by`, false when the bot is prompting itself, or null when that cannot be told. `soleAsker()` says
+ *   the same only when it is plain: one player, or the bot alone. With anyone else in the picture too
+ *   (another player chatting, the bot prompting itself), it is unknown
  */
 export function requestWatcher(agent) {
     const answering = [];       // the messages being handled now, oldest first
@@ -53,6 +56,16 @@ export function requestWatcher(agent) {
             if (task?.is_running && isName(task.source)) return isSelf(task.source) ? { asked: false, by: null } : { asked: true, by: task.source };
             // Only the bot's own prompting.
             if (answering.some(entry => isSelf(entry.source))) return { asked: false, by: null };
+            return { asked: null, by: null };
+        },
+        soleAsker() {
+            // Everyone in the picture: each message being handled, and a task still running.
+            const sources = new Set(answering.map(entry => entry.source).filter(isName));
+            const task = agent.taskAgent;
+            if (task?.is_running && isName(task.source)) sources.add(task.source);
+            const players = [...sources].filter(source => !isSelf(source));
+            if (players.length === 1 && players.length === sources.size) return { asked: true, by: players[0] };
+            if (sources.size > 0 && players.length === 0) return { asked: false, by: null };
             return { asked: null, by: null };
         },
         /** Puts the agent's own `handleMessage` back. */

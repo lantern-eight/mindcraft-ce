@@ -13,6 +13,9 @@ import { getCommand } from '../../src/agent/commands/index.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { installWorldMemory, NO_LINKS } from '../../src/agent/memory/install.js';
 import { memoryLinks } from '../../src/agent/library/memory_links.js';
+import { withAction } from '../../src/agent/action_context.js';
+import { guardBot } from '../../src/agent/neighbor/enforce.js';
+import { createProtector } from '../../src/agent/neighbor/protect.js';
 
 /** An agent on a small stone floor with a chest and a wheat field in view, ready for memory to be installed. */
 function plainAgent({ pathfinder = false } = {}) {
@@ -77,6 +80,61 @@ test('memory uses each link it is handed, and does without the ones left out', (
     } finally { agent.bot.emit('end'); }
 });
 
+test('a block the bot places is kept for whoever asked when the link says so, and placed without it', () => {
+    const agent = plainAgent();
+    const handle = install(agent, {
+        placementKind: (bot, block) => (bot === agent.bot && block.position.x === 5 ? 'kept' : 'temporary'),
+        watchRequests: () => ({ behind: () => ({ asked: true, by: 'Alex' }) }),
+    });
+    try {
+        const place = (x, name) => { agent.bot.emit('blockPlaced', null, { name, position: { x, y: 1, z: 0 } }); };
+        agent.bot.emit('action_start', { action: 'action:build', id: 1 });
+        withAction({ id: 1, bot: agent.bot }, () => { place(5, 'oak_planks'); place(6, 'cobblestone'); });
+        assert.equal(handle.memory.cells.tagOf(5, 1, 0), 'kept');
+        assert.equal(handle.memory.cells.ownerOf(5, 1, 0), 'Alex');
+        assert.equal(handle.memory.cells.tagOf(6, 1, 0), 'placed');
+    } finally { agent.bot.emit('end'); }
+
+    const plain = plainAgent();
+    const without = install(plain);
+    try {
+        plain.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x: 5, y: 1, z: 0 } });
+        assert.equal(without.memory.cells.tagOf(5, 1, 0), 'placed', 'without the link, as before');
+    } finally { plain.bot.emit('end'); }
+});
+
+test('a kept block is for whoever plainly asked for the action as it started, not whoever chats while it runs', () => {
+    const agent = plainAgent();
+    let now = { asked: true, by: 'Alice' };
+    const handle = install(agent, {
+        placementKind: () => 'kept',
+        watchRequests: () => ({ behind: () => ({ asked: true, by: 'Bob' }), soleAsker: () => now }),
+    });
+    const cells = handle.memory.cells;
+    const place = (id, x) => withAction({ id, bot: agent.bot }, () => agent.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x, y: 1, z: 0 } }));
+    try {
+        agent.bot.emit('action_start', { action: 'action:newAction', id: 1 });
+        place(1, 5);
+        now = { asked: null, by: null }; // Bob says "nice" while Alice's wall goes up
+        place(1, 6);
+        assert.equal(cells.ownerOf(5, 1, 0), 'Alice');
+        assert.equal(cells.ownerOf(6, 1, 0), 'Alice', 'still Alice\'s: the action is hers');
+        agent.bot.emit('action_complete', { id: 1 });
+        // An action started with two players in the picture is nobody's but the bot's.
+        agent.bot.emit('action_start', { action: 'action:newAction', id: 2 });
+        place(2, 7);
+        assert.equal(cells.tagOf(7, 1, 0), 'kept');
+        assert.equal(cells.ownerOf(7, 1, 0), null);
+        // A mode's action, and a block placed outside any action, are the bot's own whoever is asking.
+        now = { asked: true, by: 'Alice' };
+        agent.bot.emit('action_start', { action: 'mode:torch_placing', id: 3 });
+        place(3, 8);
+        agent.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x: 9, y: 1, z: 0 } });
+        assert.equal(cells.ownerOf(8, 1, 0), null);
+        assert.equal(cells.ownerOf(9, 1, 0), null);
+    } finally { agent.bot.emit('end'); }
+});
+
 test('a bot without the pathfinder gets no navigator, and travel no guide', () => {
     const agent = plainAgent();
     const guides = [];
@@ -90,4 +148,15 @@ test('a bot without the pathfinder gets no navigator, and travel no guide', () =
 test('this fork hands memory every link there is', () => {
     assert.deepEqual(Object.keys(memoryLinks).sort(), Object.keys(NO_LINKS).sort());
     for (const [name, way] of Object.entries(memoryLinks)) assert.equal(typeof way, 'function', name);
+});
+
+test('this fork keeps what the bot builds only while good-neighbor rules are on', () => {
+    const agent = plainAgent();
+    const wall = { name: 'oak_planks', position: { x: 5, y: 1, z: 0 } };
+    const action = { id: 1, bot: agent.bot, signal: new AbortController().signal, cleanups: new Set() };
+    withAction(action, () => assert.equal(memoryLinks.placementKind(agent.bot, wall), 'temporary', 'rules off: nothing is kept'));
+    const unguard = guardBot(agent.bot, createProtector({ read: () => null }));
+    try {
+        withAction(action, () => assert.equal(memoryLinks.placementKind(agent.bot, wall), 'kept', 'rules on'));
+    } finally { unguard(); }
 });

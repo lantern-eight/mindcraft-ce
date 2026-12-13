@@ -288,6 +288,40 @@ test('cells survive a save and a load, and a damaged region file is set aside', 
     assert.equal(open().read(9, 63, 4), 'sand');
 });
 
+test('a kept block is the bot\'s own work and someone\'s; its owner is saved with it', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'cells-kept-'));
+    const cells = createCells({ storage: fileStorage(dir), now: clock() });
+    cells.tag(1, 64, 1, 'kept', 'Steve');      // built because a player asked
+    cells.tag(2, 64, 1, 'kept');               // built on the bot's own idea
+    cells.tag(3, 64, 1, 'placed');             // a pillar block, to take down again
+    cells.tag(4, 64, 1, 'built');              // someone else's
+    assert.equal(cells.tagOf(1, 64, 1), 'kept');
+    assert.equal(cells.ownerOf(1, 64, 1), 'Steve');
+    assert.equal(cells.ownerOf(2, 64, 1), null, 'the bot\'s own has no owner stored');
+    assert.deepEqual([1, 2, 3, 4, 5].map(x => cells.belongsToSomeone(x, 64, 1)), [true, true, false, true, false]);
+
+    // A tag of another kind takes the owner with it, and so does forgetting the tag.
+    cells.tag(5, 64, 1, 'kept', 'Alex');
+    cells.tag(5, 64, 1, 'built');
+    assert.equal(cells.ownerOf(5, 64, 1), null);
+    cells.tag(6, 64, 1, 'kept', 'Alex');
+    cells.untag(6, 64, 1);
+    assert.equal(cells.ownerOf(6, 64, 1), null);
+    assert.equal(cells.belongsToSomeone(6, 64, 1), false);
+    // Only a kept block has an owner.
+    cells.tag(7, 64, 1, 'placed', 'Alex');
+    assert.equal(cells.ownerOf(7, 64, 1), null);
+
+    cells.save();
+    const loaded = createCells({ storage: fileStorage(dir), now: clock() });
+    assert.equal(loaded.tagOf(1, 64, 1), 'kept');
+    assert.equal(loaded.ownerOf(1, 64, 1), 'Steve');
+    assert.equal(loaded.tagOf(2, 64, 1), 'kept');
+    assert.equal(loaded.ownerOf(2, 64, 1), null);
+    assert.equal(loaded.belongsToSomeone(3, 64, 1), false);
+    assert.throws(() => loaded.tag(1, 64, 1, 'mine'), /Unknown tag/);
+});
+
 test('only names are saved, so a file loads under a game version whose numbers differ', () => {
     // Two game versions number the same blocks differently. The recorder turns numbers into names
     // before they reach the store, so the store never sees a number.

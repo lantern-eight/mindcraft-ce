@@ -30,6 +30,7 @@ import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
 import { createRecorder } from './recorder.js';
 import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { openMemory } from './store.js';
+import { actionContext } from '../action_context.js';
 
 /**
  * What memory can be handed of the modules round it, each with what memory does when it isn't. A link left out
@@ -48,9 +49,15 @@ export const NO_LINKS = Object.freeze({
     /** (bot, field) => string|null: whose a remembered field is, for !recall. Without it, !recall names no
      *  owners. */
     fieldOwnerOf: () => null,
-    /** (agent) => {behind: () => {asked, by}}: who is behind what the bot is doing now, so that only a player
-     *  can tell the bot of a place. Without it, who told is not recorded. */
+    /** (agent) => {behind: () => {asked, by}, soleAsker?: () => {asked, by}}: who is behind what the bot is
+     *  doing now, so that only a player can tell the bot of a place; and, when it is plain, who is behind an
+     *  action as it starts, whom what it builds to keep is for. Without it, who told is not recorded, and what
+     *  the bot builds is its own. */
     watchRequests: () => ({ behind: () => ({}) }),
+    /** (bot, block) => 'kept'|'temporary': whether a block the bot just placed is to stay (a wall, a chest),
+     *  or only got it somewhere and may be taken down again (a pillar, a bridge). A kept block is tagged with
+     *  the player who asked for it. Without it, every block the bot places is temporary. */
+    placementKind: () => 'temporary',
     /** (bot, movements) => void: shapes the pathfinder's movements for a hop that gets past a blockage on the
      *  trail, as the trip in flight may go (on foot only, say). Without it, the careful settings alone. */
     shapeMovements: () => {},
@@ -96,15 +103,23 @@ async function guide(bot, goal, log) {
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {object} [options.perceptionOptions] - passed on to createPerception
  * @param {object} [options.links] - what memory is handed of the modules round it (NO_LINKS)
+ * @param {() => {asked?: boolean|null, by?: string|null}} [options.whoAsked] - who is behind the action placing a
+ *   block now, so that a block built for a player is tagged with their name
  * @returns {{memory: object, recorder: object, perception: object, navigator: object|null}}
  */
-export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {}, links = NO_LINKS }) {
+export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {}, links = NO_LINKS, whoAsked = () => ({}) }) {
     links = withDefaults(links);
     // The recorder and perception need each other: perception answers from what the recorder wrote,
     // and the recorder looks with perception's eyes. The recorder is made first and given its eyes after.
     let recorder = null;
     const memory = openMemory({ baseDir, scope, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
-    recorder = createRecorder({ bot, memory });
+    // A block the bot places to stay is kept for the player who asked for it, or as its own when nobody did.
+    const placement = block => {
+        if (links.placementKind(bot, block) !== 'kept') return { tag: 'placed' };
+        const behind = whoAsked() ?? {};
+        return { tag: 'kept', owner: behind.asked ? behind.by : null };
+    };
+    recorder = createRecorder({ bot, memory, placement });
     const perception = createPerception({ bot, rules, memory: recorder.view, ...perceptionOptions });
     recorder.attach(perception);
     // Travel follows the trail from here on, when memory is handed its hook. A bot without the pathfinder (a
@@ -159,6 +174,20 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
     const perceptionListeners = new Set();
     links = withDefaults(links);
+    // Who asked for each action, taken as it starts. What it builds to keep is theirs, whoever chats while it
+    // runs. Only one player plainly behind it counts: with two in the picture, or the bot's own prompting beside
+    // a player's, what it builds is its own. A mode's action (a torch, say) is always the bot's own, as is
+    // whatever it places outside any action.
+    const actionAskers = new Map();
+    let watcher = null;
+    const onActionStart = ({ action, id } = {}) => {
+        if (id == null) return;
+        const own = String(action ?? '').startsWith('mode:') || !watcher;
+        actionAskers.set(id, own ? {} : (watcher.soleAsker?.() ?? watcher.behind()));
+    };
+    const onActionEnd = ({ id } = {}) => actionAskers.delete(id);
+    bot.on('action_start', onActionStart);
+    bot.on('action_complete', onActionEnd);
     const handle = {
         memory: null, recorder: null, perception: null, navigator: null, scope: null, rules: sight,
         waypoints: null, asker: () => ({}), links,
@@ -192,7 +221,8 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         handle.scope = scope;
         // Memory kept under this world's old name (scopes once included the address) is brought along.
         adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
-        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links }));
+        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links,
+            whoAsked: () => actionAskers.get(actionContext(bot)?.id) ?? {} }));
         handle.recorder.start();
         handle.perception.start();
         for (const listener of perceptionListeners) listener(handle.perception);
@@ -222,7 +252,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     registerCommand(namePlaceCommand);
     // Places a player told the bot of. Who is behind each request is kept, so only a player can tell (the model
     // acting on its own idea can't make one up) and the place records who said so.
-    const watcher = links.watchRequests(agent);
+    watcher = links.watchRequests(agent);
     handle.asker = () => watcher.behind();
     registerCommand(rememberToldPlaceCommand);
     registerCommand(forgetPlaceCommand);

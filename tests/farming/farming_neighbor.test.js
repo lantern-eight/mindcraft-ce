@@ -9,7 +9,7 @@ import path from 'node:path';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { guardBot } from '../../src/agent/neighbor/enforce.js';
 import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.js';
-import { CROP_HINT, cropPermits } from '../../src/agent/farming/neighborly.js';
+import { CROP_HINT, cropPermits, soilTiller } from '../../src/agent/farming/neighborly.js';
 import { installFarming } from '../../src/agent/farming/install.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
 
@@ -114,4 +114,32 @@ test('a melon or pumpkin beside a stem is freed while the round that picks it ho
     assert.ok(protector.refusal({ name: 'carved_pumpkin', position: { x: 9, y: 1, z: 9 } }), 'a carved pumpkin is never fruit');
     close();
     assert.ok(protector.refusal(melon), 'refused again once the round is over');
+});
+
+test('a block the bot built to keep is asked of permits like any other, after a protected area', () => {
+    const area = compileArea({ name: 'Base', min: { x: 10, y: 0, z: 0 }, max: { x: 12, y: 4, z: 0 } });
+    const protector = createProtector({ read: () => null, areas: [area], tagOf: () => 'kept', ownerOf: () => 'Alice' });
+    protector.permit(({ x }) => (x === 0 ? { ok: true } : { hint: 'ask nicely' }));
+    assert.equal(protector.refusal({ name: 'oak_planks', position: { x: 0, y: 1, z: 0 } }), null, 'a permit frees it');
+    assert.deepEqual(protector.refusal({ name: 'oak_planks', position: { x: 1, y: 1, z: 0 } }),
+        { why: 'kept', owner: 'Alice', text: 'I built it for Alice', hint: 'ask nicely' });
+    assert.equal(protector.refusal({ name: 'oak_planks', position: { x: 11, y: 1, z: 0 } })?.why, 'area', 'the area says first');
+});
+
+test('soil the bot laid for a player may be tilled when that player asks for the field; nobody else\'s', () => {
+    const tags = new Map([['0,0,0', 'kept'], ['1,0,0', 'kept'], ['2,0,0', 'built'], ['11,0,0', 'kept']]);
+    const owners = new Map([['0,0,0', 'Alice'], ['11,0,0', 'Alice']]);
+    const cells = {
+        tagOf: (x, y, z) => tags.get(`${x},${y},${z}`) ?? null, ownerOf: (x, y, z) => owners.get(`${x},${y},${z}`) ?? null,
+        belongsToSomeone: (x, y, z) => ['kept', 'built'].includes(tags.get(`${x},${y},${z}`)),
+    };
+    const area = compileArea({ name: 'Base', min: { x: 10, y: 0, z: 0 }, max: { x: 12, y: 4, z: 0 } });
+    const protector = createProtector({ read: () => null, areas: [area], tagOf: cells.tagOf, ownerOf: cells.ownerOf });
+    const till = (behind, refusal = protector.refusal) => [0, 1, 2, 3, 11].map(x => soilTiller({ refusal, cells, behind })(x, 0, 0, 'dirt'));
+    // Alice's dirt, the bot's own floor, someone's built dirt, plain dirt, Alice's dirt in a protected area.
+    assert.deepEqual(till({ asked: true, by: 'alice' }), [true, false, false, true, false]);
+    assert.deepEqual(till({ asked: true, by: 'Bob' }), [false, false, false, true, false]);
+    assert.deepEqual(till({ asked: false, by: null }), [false, false, false, true, false]);
+    // With good-neighbor rules off, world memory alone says.
+    assert.deepEqual(till({ asked: true, by: 'Alice' }, null), [true, false, false, true, true]);
 });

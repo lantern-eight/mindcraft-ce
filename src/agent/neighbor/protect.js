@@ -2,15 +2,22 @@
 // The protection rule: may the bot break this block, or is it someone's?
 //
 // A block is someone's unless something says it is free to break. In this order:
-//   1. the bot put it there itself: free (its scaffolding, its crafting table);
-//   2. it is inside a protected area from the settings: someone's, whatever it is;
-//   3. world memory saw it turn up where there had been empty space, or in place of another block, with
+//   1. the bot put it there itself to take down again (a pillar, a bridge; placing.js): free;
+//   2. the bot built it to stay (a wall, a chest): free to the action that placed it, while it runs (a
+//      build fixing a misplaced block, crafting taking back its table, a walk it set out of the hut it built
+//      round the bot; install.js says which action a walk is for). Otherwise, once a protected area and
+//      other modules' permits (`permit`) have had their say, it is someone's: the player it was built for, or
+//      the bot's own build, which it leaves standing like anyone's;
+//   3. it is inside a protected area from the settings: someone's, whatever it is;
+//   4. world memory saw it turn up where there had been empty space, or in place of another block, with
 //      nobody but someone else to have put it there: someone's, even dirt (a tunnel walled off);
-//   4. a log: free only as part of a natural tree (trees.js); leaves: free unless placed by hand;
-//   5. natural terrain by name (natural.js): free. Anything else (planks, glass, cobblestone, a rail) was made
+//   5. a log: free only as part of a natural tree (trees.js); leaves: free unless placed by hand;
+//   6. natural terrain by name (natural.js): free. Anything else (planks, glass, cobblestone, a rail) was made
 //      by someone: theirs.
-// Logs and leaves skip rule 3: a sapling grows into a tree where there was air, and that tree is the
+// Logs and leaves skip rule 4: a sapling grows into a tree where there was air, and that tree is the
 // world's. The tree test judges them instead.
+// A player's grant comes before all of these, except that a block built for a player is let go only by them, and
+// a grant of a big box (grants.js) lets go only of what the bot built for the player who drew it.
 //
 // The rule only ever forbids. It reads the world through the reader it is handed, which under fair play is
 // what the bot sees and remembers, so it can make the bot more careful than a player but never better
@@ -44,21 +51,36 @@ export function compileArea(area) {
  *   what the bot knows at a cell, by Java name (see trees.js)
  * @param {(name: string) => string} [options.javaName] - a block's name in Java's terms
  * @param {(x: number, y: number, z: number) => string|null} [options.tagOf] - world memory's tag for a cell:
- *   'placed', 'dug', 'built' or null. Without world memory, nothing is known built
- * @param {(x: number, y: number, z: number) => boolean} [options.placedNow] - placed by the bot this session
+ *   'placed', 'kept', 'dug', 'built' or null. Without world memory, nothing is known built
+ * @param {(x: number, y: number, z: number) => string|null} [options.ownerOf] - world memory's owner of a kept
+ *   cell: the player it was built for, or null
+ * @param {(x: number, y: number, z: number) => ({kind: 'kept'|'temporary', action?: *}|null)} [options.placedNow] -
+ *   a block the bot placed this session that still stands: whether it was to keep, and the action that placed it
+ * @param {() => *} [options.currentAction] - the action running now, as placedNow names them, or null
  * @param {(stateId: number) => boolean} [options.leavesPersist] - were these leaves placed by hand (the edition seam)
  * @param {object[]} [options.areas] - protected areas, from compileArea
  * @param {() => string} [options.dimension] - the dimension the bot is in
  * @param {() => number} [options.now]
- * @param {(x: number, y: number, z: number) => string|null} [options.grantedBy] - the player who let the bot break
- *   this cell (grants.js), or null. A granted cell may be broken, whatever else holds
+ * @param {(x: number, y: number, z: number) => {by: string, ownOnly: boolean}[]} [options.grantsAt] - the players'
+ *   grants of this cell (grants.js), one for each player. A granted cell may be broken, whatever else holds; a
+ *   block built for a player only by their grant; and a grant of a big box (`ownOnly`) frees only what was built
+ *   for its player
  * @returns {{refusal: (block: object) => ({why: string, text: string, hint?: string}|null), isTree: function,
  *   permit: (fn: function) => () => void}} `permit` adds another module's say (see `refusal`), and returns its removal
  */
-export function createProtector({ read, javaName = name => name, tagOf = () => null, placedNow = () => false,
-    leavesPersist = () => false, areas = [], dimension = () => 'overworld', now = Date.now, grantedBy = () => null }) {
-    const mine = (x, y, z) => placedNow(x, y, z) || tagOf(x, y, z) === 'placed';
-    const trees = createTreeJudge({ read, own: mine, now });
+export function createProtector({ read, javaName = name => name, tagOf = () => null, ownerOf = () => null,
+    placedNow = () => null, currentAction = () => null, leavesPersist = () => false, areas = [],
+    dimension = () => 'overworld', now = Date.now, grantsAt = () => [] }) {
+    // How the bot's own block in a cell was placed: 'temporary', 'kept', or null when it isn't the bot's. What
+    // it placed this session says first; world memory knows the rest, across restarts.
+    const ownKind = (x, y, z) => {
+        const session = placedNow(x, y, z);
+        if (session) return session.kind === 'temporary' ? 'temporary' : 'kept';
+        const tag = tagOf(x, y, z);
+        return tag === 'placed' ? 'temporary' : tag === 'kept' ? 'kept' : null;
+    };
+    // The bot's own doing, whichever kind: its table beside a trunk doesn't make the tree a cabin.
+    const trees = createTreeJudge({ read, own: (x, y, z) => ownKind(x, y, z) !== null, now });
     // Other modules' say over blocks they know more about (farming, over the crops of fields the bot may tend).
     // Each is asked `{x, y, z, name}` and answers `{ok: true}` to let the bot break it, `{hint}` to add advice to
     // a refusal, or null. A permit can only free a block: it is asked after protected areas, which stay absolute.
@@ -73,9 +95,16 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
         const name = javaName(block.name);
         if (isEmpty(name) || FLUIDS.has(name)) return null;
         const x = Math.floor(block.position.x), y = Math.floor(block.position.y), z = Math.floor(block.position.z);
+        const own = ownKind(x, y, z);
+        const owner = own === 'kept' ? ownerOf(x, y, z) : null;
         // A player let the bot break this very block: that comes before every other rule, protected areas too.
-        if (grantedBy(x, y, z)) return null;
-        if (mine(x, y, z)) return null;
+        // A block built for a player is theirs to let go, and a big box lets go of nothing else.
+        if (grantsAt(x, y, z).some(grant => (owner ? grant.by === owner : !grant.ownOnly))) return null;
+        if (own === 'temporary') return null;
+        if (own === 'kept') {
+            const action = placedNow(x, y, z)?.action;
+            if (action != null && action === currentAction()) return null;
+        }
         const here = String(dimension() ?? 'overworld').replace('minecraft:', '');
         const area = areas.find(a => (!a.dimension || a.dimension === here) && a.contains({ x, y, z }));
         if (area) return { why: 'area', text: `it is inside the protected area "${area.name}"` };
@@ -85,7 +114,9 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
             if (say?.ok) return null;
             if (say?.hint) hint ??= say.hint;
         }
-        const reason = rule(x, y, z, name, block);
+        const reason = own === 'kept'
+            ? (owner ? { why: 'kept', owner, text: `I built it for ${owner}` } : { why: 'kept', owner: null, text: 'I built it to keep' })
+            : rule(x, y, z, name, block);
         return reason && hint ? { ...reason, hint } : reason;
     }
 
