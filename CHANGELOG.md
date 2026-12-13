@@ -19,6 +19,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   memory keeps a plain block's name, not its state, so a stair out of view read as facing north (east on Bedrock)
   whichever way it faced; it is now given with `"stateSeen": false` and no properties, and `placeBlockAt` asks the
   model to look at it instead of answering "Already matches" ([docs/fair-play.md](docs/fair-play.md)).
+- Travel along a remembered way no longer gives the way up with an error ("Could not follow the trail") when the
+  last hop brings the bot to the end and then fails: the way counts as walked.
 - Gathering while seeing all around (`fov_degrees` off) no longer leaves a block's drop behind when the drop shows
   up just after the pickup has looked: when a break gave nothing, the bot waits a moment and picks up again if an
   item has come into view where the block was. Through a player's screen it already looked there
