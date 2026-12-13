@@ -34,9 +34,6 @@
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
@@ -44,6 +41,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55932);
 const NAME = 'Strider';
@@ -94,7 +92,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'legs-live-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('legs-live-') });
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
     silence(bot, TRAVEL_GUIDE); // the legs alone: no walk here follows the trail
 

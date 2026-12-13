@@ -3,11 +3,11 @@
 // plus the crops and animals it has seen per area. Also kinds.js, which decides what is a thing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createThings, loadThings } from '../../src/agent/memory/things.js';
 import { changesByItself, isCrop, isHerdAnimal, isRipe, kindOf, moveKindOf, partnerOffset, startsPlace, translateNamesWith } from '../../src/agent/memory/kinds.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0, y: 64, z: 0 };
@@ -126,7 +126,7 @@ test('box queries work across negative coordinates, and caps drop the oldest fir
 });
 
 test('things save and load per scope, a different world starts empty, and a damaged file is set aside', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'things-'));
+    const dir = tempDir('things-');
     const now = clock();
     const things = createThings({ scope: SCOPE, now });
     things.see({ x: 10, y: 63, z: -4 }, 'oak_door', { state: { half: 'lower', open: 'true' }, from: 4 });
@@ -151,7 +151,7 @@ test('things save and load per scope, a different world starts empty, and a dama
     assert.equal(loaded.fieldsNear(HERE)[0].ripe, 5);
     assert.equal(loaded.herdsNear(HERE)[0].count, 4);
 
-    assert.equal(loadThings(mkdtempSync(path.join(tmpdir(), 'things-')), { scope: SCOPE, now }).size, 0);
+    assert.equal(loadThings(tempDir('things-'), { scope: SCOPE, now }).size, 0);
 
     // The same folder read for another world: the file is not this world's, so it is not used.
     const warnings = [];

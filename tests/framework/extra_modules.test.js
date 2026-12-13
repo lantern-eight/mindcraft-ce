@@ -2,14 +2,14 @@
 // The extra_modules setting: names looked up in one folder, never paths.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadExtraModules, EXTRA_MODULES_DIR } from '../../src/agent/framework/index.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 /** A folder of extra modules: `files` maps a path under it to the file's text. */
 function folderWith(files) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'extra-modules-'));
+    const dir = tempDir('extra-modules-');
     for (const [name, text] of Object.entries(files)) {
         mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
         writeFileSync(path.join(dir, name), text);

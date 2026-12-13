@@ -2,10 +2,8 @@
 // Places: clusters of things a player uses, found by the bot or named by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { createPlaces, loadPlaces } from '../../src/agent/memory/places.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 
@@ -72,7 +70,7 @@ test('a thing built between two places joins them, and the older id and name sur
 });
 
 test('a named place keeps its name through save, load and growth', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'places-'));
+    const dir = tempDir('places-');
     const now = clock();
     const places = createPlaces({ scope: SCOPE, now });
     places.noteThing({ x: 0, y: 64, z: 0 });
@@ -94,7 +92,7 @@ test('a named place keeps its name through save, load and growth', () => {
     assert.equal(cave.kind, 'named');
     assert.deepEqual(cave.spot, { x: -120.5, y: 12, z: 300.5 });
     assert.equal(cave.crumb, 77);
-    assert.equal(loadPlaces(mkdtempSync(path.join(tmpdir(), 'places-')), { scope: SCOPE, now }).size, 0);
+    assert.equal(loadPlaces(tempDir('places-'), { scope: SCOPE, now }).size, 0);
 });
 
 test('naming the spot the bot stands on: inside a place it names the place, elsewhere it makes one', () => {

@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 import { exploreCommands } from '../../src/agent/explore/commands.js';
 import { installExplore } from '../../src/agent/explore/install.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ask } from '../../src/agent/framework/index.js';
 import { EXPLORE_WAY } from '../../src/agent/library/points.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 /** An agent whose actions run at once, and legs that walk straight and see nothing unless told. */
 function setup({ sees = null, memory = null, onWalk = () => {} } = {}) {
@@ -95,7 +95,7 @@ test('"on" carries the last walk on, in the same dimension only', async () => {
 });
 
 test('with world memory, the last walk is kept in its folder and carried on after a restart', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'explore-walk-'));
+    const dir = tempDir('explore-walk-');
     try {
         const memory = { dir, scope: 'world-a/overworld' };
         const first = setup({ memory });
@@ -114,7 +114,7 @@ test('with world memory, the last walk is kept in its folder and carried on afte
 });
 
 test('a walk is saved where it began, though the bot died and came back in another dimension on the way', async () => {
-    const nether = mkdtempSync(path.join(tmpdir(), 'explore-walk-')), overworld = mkdtempSync(path.join(tmpdir(), 'explore-walk-'));
+    const nether = tempDir('explore-walk-'), overworld = tempDir('explore-walk-');
     try {
         // World memory's handle follows the bot: after the first leg it has respawned, and answers for the overworld.
         const walking = setup({ memory: { dir: nether, scope: 'world-a/the_nether' },
@@ -126,7 +126,7 @@ test('a walk is saved where it began, though the bot died and came back in anoth
 });
 
 test('a saved walk of another world, or a damaged one, is not carried on', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'explore-walk-'));
+    const dir = tempDir('explore-walk-');
     const quiet = console.warn;
     console.warn = () => {};
     try {

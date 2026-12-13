@@ -14,13 +14,12 @@
 //   - the lines the model gets: none from a zone. The behavior log says once that the bot saw illagers.
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, faceExactly } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55933);
@@ -74,10 +73,10 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'danger-memory-')) });
+    const fair = installFairPlay(agent, { memoryDir: tempDir('danger-memory-') });
     assert.ok(fair, 'fair play installed');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
-    const reflexes = installThreatReflexes(agent, { ordersDir: mkdtempSync(path.join(tmpdir(), 'danger-orders-')) });
+    const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('danger-orders-') });
     assert.ok(reflexes?.zones, 'threat reflexes installed, with danger zones');
     const zones = reflexes.zones;
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });

@@ -98,8 +98,9 @@
 // day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
+import { tempDir } from '../helpers/temp_dir.js';
 import path from 'node:path';
 import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
@@ -328,7 +329,7 @@ for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
         java: onBedrockBranch ? `origin/${branches.branch}` : '.', bedrock: onBedrockBranch ? '.' : `origin/${branches.bedrockBranch}`,
     }[edition]);
     const files = readLibraries(source);
-    const folder = mkdtempSync(path.join(tmpdir(), 'fleet-libs-'));
+    const folder = tempDir('fleet-libs-');
     for (const [file, text] of files) {
         mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
         writeFileSync(path.join(folder, file), text);
@@ -341,7 +342,7 @@ const codeSources = {};
 for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
     const ref = option(`code-${edition}`, null);
     if (!ref) continue;
-    const folder = mkdtempSync(path.join(tmpdir(), 'fleet-code-'));
+    const folder = tempDir('fleet-code-');
     const archive = spawnSync('git', ['archive', '--format=tar', ref, 'src', 'profiles', 'main.js', 'settings.js'], { maxBuffer: 256 * 1024 * 1024 });
     if (archive.status !== 0) throw new Error(`Code from ${ref}: git says ${String(archive.stderr).trim()}`);
     const unpacked = spawnSync('tar', ['-x', '-C', folder], { input: archive.stdout });

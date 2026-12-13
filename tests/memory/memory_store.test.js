@@ -2,10 +2,8 @@
 // The store: its layers opened and saved together, and how long that takes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { openMemory } from '../../src/agent/memory/store.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world:w1/overworld';
 
@@ -16,7 +14,7 @@ const steppingClock = step => {
 };
 
 /** Opens memory in a fresh folder, with its warnings kept in a list. */
-function open({ step, slowMs = 20, baseDir = mkdtempSync(path.join(tmpdir(), 'store-')), scope = SCOPE } = {}) {
+function open({ step, slowMs = 20, baseDir = tempDir('store-'), scope = SCOPE } = {}) {
     const warnings = [];
     const memory = openMemory({
         baseDir, scope,
@@ -62,7 +60,7 @@ test('opening a world warns when a layer is slow to load', () => {
 });
 
 test('a world opened again, as after a trip through a portal and back, does not repeat what was told', () => {
-    const baseDir = mkdtempSync(path.join(tmpdir(), 'store-'));
+    const baseDir = tempDir('store-');
     const first = open({ step: 150, baseDir });
     walk(first.memory, 0);
     first.memory.save();
