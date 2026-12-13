@@ -561,7 +561,8 @@ async function bedrockStage() {
         },
         async growOak(x, y, z) { await cmd(`place feature minecraft:oak_tree_feature ${x} ${y} ${z}`); },
         sentNoCommand(bot) {
-            assert.ok(!sent.get(bot)?.has('command_request'), 'the bot sent the server no command');
+            assert.ok(sent.get(bot)?.has('player_auth_input'), 'what the bot sends was watched: its own movement is among it');
+            assert.ok(!sent.get(bot).has('command_request'), 'the bot sent the server no command');
         },
         said: bot => chats.get(bot),
         async stop() {

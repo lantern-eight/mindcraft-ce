@@ -43,6 +43,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55932);
 const NAME = 'Strider';
@@ -99,7 +100,7 @@ try {
 
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
-    const settled = async () => { await delay(400); await waitFor(() => !handle.recorder.busy, 20000, () => 'the look-around never finished'); await delay(300); };
+    const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
     const distanceTo = spot => bot.entity.position.distanceTo(new Vec3(spot.x + 0.5, spot.y, spot.z + 0.5));
 
     // The flat world's ground: the bot stands on grass, with two blocks of dirt and then bedrock under it.
@@ -241,7 +242,7 @@ try {
                 assert.deepEqual(hollow.cells, solid.cells, 'the same route');
             }
             assert.equal(hollow.cost, solid.cost);
-            assert.equal(handle.memory.cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
+            assert.equal(storeOf(agent).cells.read(10, G, Z), null, 'the inside of the bank is not in memory');
             // Behind the face it sees, the bot takes the bank to go on (a player can't see into it either), so a
             // route through it digs its way; it never walks through the hollow as though it knew. The bank is taken
             // to go on only so deep behind its face (eight blocks), and past that it is open ground the bot has
@@ -282,7 +283,7 @@ try {
         await step('2: a wall too far off to see is planned straight through, then seen, and walked round', async () => {
             await sent(-6, Z - 16, 48, Z + 16);
             assert.deepEqual(changed(-6, Z - 16, 48, Z + 16, expected), [], 'the scene is as built');
-            assert.equal(handle.memory.cells.read(30, G, Z), null, 'the bot has not seen the wall');
+            assert.equal(storeOf(agent).cells.read(30, G, Z), null, 'the bot has not seen the wall');
             const trip = await walk(goal);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             // Through the wall anywhere along it: a route that steps a cell aside and back costs the same as one
@@ -295,7 +296,7 @@ try {
             const resets = Object.values(trip.resets ?? {}).reduce((a, b) => a + b, 0);
             assert.ok(trip.replans + resets >= 1, `and planned again when it saw the wall: ${JSON.stringify({ ...trip, firstRoute: trip.firstRoute.length, why: handle.legs?.replanWhy })}`);
             assert.deepEqual(changed(-6, Z - 16, 48, Z + 16, expected), [], 'nothing was dug or placed');
-            assert.equal(handle.memory.cells.read(30, G, Z), 'stone', 'the wall is in memory now');
+            assert.equal(storeOf(agent).cells.read(30, G, Z), 'stone', 'the wall is in memory now');
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute.length };
         });
@@ -449,7 +450,7 @@ try {
             await placeAt(15, Z);
             await settled();
             assert.equal(rawName(15, G + 6, Z), 'water', 'the pond is there');
-            assert.equal(handle.memory.cells.read(15, G + 6, Z), null, 'and the bot has not seen it');
+            assert.equal(storeOf(agent).cells.read(15, G + 6, Z), null, 'and the bot has not seen it');
             let died = false, lowestAir = Infinity;
             const onDeath = () => { died = true; };
             const onAir = () => { if (Number.isFinite(bot.oxygenLevel)) lowestAir = Math.min(lowestAir, bot.oxygenLevel); };
@@ -812,7 +813,7 @@ try {
             assert.deepEqual(changed(4, Z - 10, 30, Z + 10, expected), [], 'the scene is as built');
             // The first cell of floor round the bend shows past the corner, at a slant, to a bot that sees all around;
             // the one after it is behind the corner from here whichever way the bot looks.
-            assert.equal(handle.memory.cells.read(16, G - 1, Z), null, 'the bot has not seen the floor round the bend');
+            assert.equal(storeOf(agent).cells.read(16, G - 1, Z), null, 'the bot has not seen the floor round the bend');
             const trip = await walkAlive(goal, { deadlineMs: 60000 });
             if (STORY || trip.left > 2) console.log(`scene 11 story (G ${G}):\n  ${trip.story.join('\n  ')}`);
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);

@@ -129,13 +129,13 @@ test('a block the bot built to keep is asked of permits like any other, after a 
 test('soil the bot laid for a player may be tilled when that player asks for the field; nobody else\'s', () => {
     const tags = new Map([['0,0,0', 'kept'], ['1,0,0', 'kept'], ['2,0,0', 'built'], ['11,0,0', 'kept']]);
     const owners = new Map([['0,0,0', 'Alice'], ['11,0,0', 'Alice']]);
-    const cells = {
+    const memory = {
         tagOf: (x, y, z) => tags.get(`${x},${y},${z}`) ?? null, ownerOf: (x, y, z) => owners.get(`${x},${y},${z}`) ?? null,
         belongsToSomeone: (x, y, z) => ['kept', 'built'].includes(tags.get(`${x},${y},${z}`)),
     };
     const area = compileArea({ name: 'Base', min: { x: 10, y: 0, z: 0 }, max: { x: 12, y: 4, z: 0 } });
-    const protector = createProtector({ read: () => null, areas: [area], tagOf: cells.tagOf, ownerOf: cells.ownerOf });
-    const till = (behind, refusal = protector.refusal) => [0, 1, 2, 3, 11].map(x => soilTiller({ refusal, cells, behind })(x, 0, 0, 'dirt'));
+    const protector = createProtector({ read: () => null, areas: [area], tagOf: memory.tagOf, ownerOf: memory.ownerOf });
+    const till = (behind, refusal = protector.refusal) => [0, 1, 2, 3, 11].map(x => soilTiller({ refusal, memory, behind })(x, 0, 0, 'dirt'));
     // Alice's dirt, the bot's own floor, someone's built dirt, plain dirt, Alice's dirt in a protected area.
     assert.deepEqual(till({ asked: true, by: 'alice' }), [true, false, false, true, false]);
     assert.deepEqual(till({ asked: true, by: 'Bob' }), [false, false, false, true, false]);

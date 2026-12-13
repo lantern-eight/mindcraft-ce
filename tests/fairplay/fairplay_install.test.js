@@ -249,7 +249,7 @@ test('installing fair play on a spawned bot makes world.js fair', () => {
         w.set('diamond_ore', -6, 1, 0); // in the open
     });
     assert.ok(handle.perception);
-    assert.equal(handle.memory, null, 'world memory is off unless the setting says so');
+    assert.equal(agent.worldMemory ?? null, null, 'world memory is off unless the setting says so');
     assert.equal(agent.fairPlay, handle);
     assert.equal(handle.scope, 'world:w1/overworld');
     const found = world.getNearestBlocksWhere(bot, b => b.name === 'diamond_ore', 32, 5);

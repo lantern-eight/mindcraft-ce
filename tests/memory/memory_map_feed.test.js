@@ -12,6 +12,7 @@ import { SeenReporter } from '../../src/agent/topography/seen.js';
 import { LoadedColumns } from '../../src/agent/topography/loaded_columns.js';
 import { MemoryColumns, feedFor } from '../../src/agent/memory/map_feed.js';
 import { openMemory } from '../../src/agent/memory/store.js';
+import { STORE } from '../../src/agent/memory/handle.js';
 
 const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
 async function drain(feed) {
@@ -49,7 +50,7 @@ function setUp({ memory = true } = {}) {
     const clock = { now: 100_000 };
     const agent = { name: 'Mapper', prompter: { profile: { cartography_enabled: true, fair_play: 'strict' } } };
     const opened = memory ? openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'map-feed-')), scope: 'world:m/overworld' }) : null;
-    agent.worldMemory = { memory: opened };
+    agent.worldMemory = { [STORE]: opened };
     const seen = new SeenReporter(agent, { intervalMs: 600000, resyncMs: 0, fetchImpl });
     const feed = feedFor(agent, { fetchImpl, now: () => clock.now, seen });
     const bot = makeBot();
@@ -187,7 +188,7 @@ test('a new memory, as in another dimension, is sent round the bot afresh', asyn
     assert.equal(chunkPosts(calls).length, 1);
     const nether = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'map-feed-')), scope: 'world:m/the_nether' });
     nether.cells.write(5, 64, 5, 'netherrack');
-    agent.worldMemory.memory = nether;
+    agent.worldMemory[STORE] = nether;
     bot.game.dimension = 'the_nether';
     bot.emit('respawn');
     clock.now += 6000;

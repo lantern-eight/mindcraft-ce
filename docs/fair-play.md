@@ -301,5 +301,6 @@ The live tests need Node 22, Java 25, and `MC_TEST_SERVER_JAR` pointing at a Min
 (`MC_TEST_VERSION` names another version, for a jar of that version).
 They start their own throwaway server, build each scene from the server console, and make no model calls.
 `tests/live/fairplay_perception_bench.js` times perception on a world of normal terrain from a fixed seed, and
-compares the timings with the last release's in `tests/live/perception_bench_results.json`. It is run once per
-release, with `--record` to save the new result; `--port=N` times against a server already running instead.
+compares the timings with those of the release the checkout is built on (on the "Release X" commit, the one
+before X) in `tests/live/perception_bench_results.json`. It is run once per release, with `--record` to save the
+new result, which it refuses once X's tag is on the branch; `--port=N` times against a server already running instead.

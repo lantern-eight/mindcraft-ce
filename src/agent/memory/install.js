@@ -30,6 +30,7 @@ import { createNavigator, pathfinderLegs, targetOf } from './navigator.js';
 import { createRecorder } from './recorder.js';
 import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { openMemory } from './store.js';
+import { RECORDER, STORE, memoryQuestions, recorderOf } from './handle.js';
 import { actionContext } from '../action_context.js';
 
 /**
@@ -188,11 +189,14 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     const onActionEnd = ({ id } = {}) => actionAskers.delete(id);
     bot.on('action_start', onActionStart);
     bot.on('action_complete', onActionEnd);
+    // The store and the recorder are memory's own, under keys only its files hold (handle.js); code elsewhere
+    // asks the handle's questions instead.
     const handle = {
-        memory: null, recorder: null, perception: null, navigator: null, scope: null, rules: sight,
+        [STORE]: null, [RECORDER]: null,
+        perception: null, navigator: null, scope: null, rules: sight,
         waypoints: null, asker: () => ({}), links,
         /** The action result with any change the bot noticed along the way added, once each. */
-        withNotes: result => withNotes(result, handle.memory),
+        withNotes: result => withNotes(result, handle[STORE]),
         /**
          * Calls `listener(perception)` with each new perception memory opens (one per world and dimension),
          * and with the one open now. Fair play hangs its own wiring on it.
@@ -206,24 +210,26 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         /** Saves what the bot remembers. The timer's saves get a few milliseconds and carry on next time. */
         save({ budgetMs = 8 } = {}) {
             try {
-                handle.memory?.save({ budgetMs });
+                handle[STORE]?.save({ budgetMs });
             } catch (error) { console.warn('[world memory] Could not save what the bot remembers:', error.message); }
         },
     };
+    Object.defineProperties(handle, Object.getOwnPropertyDescriptors(memoryQuestions(handle)));
 
     // Each spawn may be a new dimension (or a new world identity), and each scope has its own memory.
     const onSpawn = () => {
         const scope = scopeOf(bot, config);
         if (handle.scope === scope && handle.perception) return;
         handle.save({ budgetMs: Infinity });
-        handle.recorder?.stop();
+        handle[RECORDER]?.stop();
         handle.perception?.stop();
         handle.scope = scope;
         // Memory kept under this world's old name (scopes once included the address) is brought along.
         adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
-        Object.assign(handle, attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links,
-            whoAsked: () => actionAskers.get(actionContext(bot)?.id) ?? {} }));
-        handle.recorder.start();
+        const { memory, recorder, perception, navigator } = attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links,
+            whoAsked: () => actionAskers.get(actionContext(bot)?.id) ?? {} });
+        Object.assign(handle, { [STORE]: memory, [RECORDER]: recorder, perception, navigator });
+        recorder.start();
         handle.perception.start();
         for (const listener of perceptionListeners) listener(handle.perception);
     };
@@ -234,7 +240,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     saveTimer.unref?.();
     bot.on('end', () => {
         clearInterval(saveTimer);
-        handle.recorder?.stop();
+        handle[RECORDER]?.stop();
         handle.perception?.stop();
         handle.save({ budgetMs: Infinity });
     });
@@ -260,16 +266,16 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
     // line of chat, and noted for the model, with no model call to read it.
     handle.waypoints = waypointListener(agent, (player, waypoint) => {
-        const reply = tellWaypoint({ memory: handle.memory, here: agent.bot?.entity?.position, scope: handle.scope,
+        const reply = tellWaypoint({ memory: handle[STORE], here: agent.bot?.entity?.position, scope: handle.scope,
             baseDir: worldDir, player, waypoint });
         if (!reply) return false;
         try { agent.openChat?.(reply); } catch { /* chat may not be ready yet */ }
         return true;
     });
     // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places.
-    if (agent.memory_bank) agent.memory_bank = placeBank(() => handle.memory, agent.memory_bank);
+    if (agent.memory_bank) agent.memory_bank = placeBank(() => handle[STORE], agent.memory_bank);
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
-    agent.memory ??= routeMemory(() => handle.memory);
+    agent.memory ??= routeMemory(() => handle[STORE]);
 
     agent.worldMemory = handle;
     console.log('[world memory] On.');
@@ -316,7 +322,7 @@ const goToPlaceCommandSpec = {
         settle: async () => {
             // The look-around starts on the recorder's next slice after the bot stops; give it that, then let it finish.
             await new Promise(r => setTimeout(r, 400));
-            const recorder = agent.worldMemory?.recorder;
+            const recorder = recorderOf(agent);
             for (let waited = 0; recorder?.busy && waited < 5000 && !agent.bot.interrupt_code; waited += 100) await new Promise(r => setTimeout(r, 100));
         },
     }))),

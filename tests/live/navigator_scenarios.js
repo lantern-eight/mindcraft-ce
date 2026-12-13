@@ -23,6 +23,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55926);
 const NAME = 'Wayfinder';
@@ -79,7 +80,7 @@ try {
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'navigator-live-')) });
     assert.ok(handle?.navigator, 'world memory is on, with a navigator');
-    const trail = () => handle.memory.trail;
+    const trail = () => storeOf(agent).trail;
     // What the navigator did on each trip, for the checks below and for the record.
     const trips = [];
     const follow = handle.navigator.follow;
@@ -109,7 +110,7 @@ try {
     };
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 2 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
-    const settled = async () => { await delay(400); await waitFor(() => !handle.recorder.busy, 20000, () => 'the look-around never finished'); await delay(300); };
+    const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
     // Waits for blocks the console just put across the way to have reached the bot. A busy server can take
     // seconds over a command, and a bot sent off before the blocks came would be past them when they did.
     const arrived = (name, x, z) => waitFor(() => rawName(x, 70, z) === name && rawName(x, 71, z) === name, 30000, () => `the ${name} at ${x}, 70, ${z} never came`);

@@ -60,13 +60,13 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
     // to a chest says (world memory keeps that), the list of chests shows it. Only shows: the bot
     // never takes an owner from a sign.
     const signNear = (bot, chest) => {
-        const things = agent.worldMemory?.memory?.things;
-        if (!things) return null;
+        const memory = agent.worldMemory;
+        if (!memory) return null;
         const cells = [chest, chest.also].filter(Boolean);
         const edge = (axis, pick, by) => pick(...cells.map(cell => cell[axis])) + by;
         const min = { x: edge('x', Math.min, -1), y: edge('y', Math.min, -1), z: edge('z', Math.min, -1) };
         const max = { x: edge('x', Math.max, 1), y: edge('y', Math.max, 1), z: edge('z', Math.max, 1) };
-        return things.within(min, max, { kinds: ['sign'] }).find(sign => sign.text)?.text ?? null;
+        return memory.thingsWithin(min, max, { kinds: ['sign'] }).find(sign => sign.text)?.text ?? null;
     };
 
     // Who is behind what the bot is doing: a chest that is not the bot's own and not marked "always"
@@ -76,17 +76,17 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
     // What the bot believes is in a chest: what world memory saw the last time it looked. Without
     // memory, or for a chest it never opened, nothing is believed and putting away opens it to see.
     const contentsOf = chest => {
-        const seen = agent.worldMemory?.memory?.things?.get(chest.x, chest.y, chest.z)?.contents;
+        const seen = agent.worldMemory?.contentsAt(chest.x, chest.y, chest.z);
         return seen && Number.isFinite(seen.freeSlots) ? { items: seen.items ?? {}, free: seen.freeSlots } : null;
     };
     // Items with a name like this one that the bot remembers in chests ("iron" finds iron_ingot and raw_iron).
     const similar = name => {
-        const things = agent.worldMemory?.memory?.things;
-        if (!things) return [];
+        const memory = agent.worldMemory;
+        if (!memory) return [];
         const feet = agent.bot.entity?.position ?? { x: 0, y: 0, z: 0 };
         const words = [name, ...name.split('_').filter(word => word.length > 3)];
         const names = new Set();
-        for (const word of words) for (const hit of things.findItem(word, feet, { limit: 10 })) Object.keys(hit.items).forEach(item => names.add(item));
+        for (const word of words) for (const hit of memory.findItem(word, feet, { limit: 10 })) Object.keys(hit.items).forEach(item => names.add(item));
         return [...names];
     };
 
