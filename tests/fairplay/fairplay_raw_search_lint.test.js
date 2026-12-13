@@ -139,7 +139,7 @@ test('nothing outside the fair-play boundary searches the raw world', () => {
         readFileSync(file, 'utf8').split('\n').forEach((text, index) => {
             const line = text.trim();
             if (line.startsWith('//') || line.startsWith('*')) return; // comments and doc examples
-            if (line.includes('worldQueries()')) return; // world.js asking the provider: the fair route
+            if (line.includes('worldQueries(bot)')) return; // world.js asking the bot's world queries: the fair route
             for (const [pattern, what] of file.startsWith(TOOLS) ? [...RAW_SEARCH, ...RAW_IN_TOOLS] : RAW_SEARCH) {
                 if (!pattern.test(line)) continue;
                 const allowed = ALLOWED.find(a => a.file === file && a.line === line);

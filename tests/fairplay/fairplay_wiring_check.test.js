@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import * as world from '../../src/agent/library/world.js';
-import { setWorldQueries, worldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES, worldQueries } from '../../src/agent/library/world_queries.js';
 import { initModes } from '../../src/agent/modes.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
@@ -14,6 +14,7 @@ import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { checkFairWiring } from '../../src/agent/fairplay/wiring_check.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { answer } from '../helpers/slots.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 
@@ -30,36 +31,33 @@ function ground(build = () => {}) {
 test('wired in, a buried block is unknown to world.js and the check passes', () => {
     const { bot, perception } = ground();
     registerFairPlay(bot, { perception, policy: STRICT });
-    setWorldQueries(fairQueries);
-    const result = checkFairWiring({ bot, perception, world, queries: worldQueries() });
+    answer(bot, WORLD_QUERIES, fairQueries);
+    const result = checkFairWiring({ bot, perception, world, queries: worldQueries(bot) });
     assert.equal(result.status, 'ok', result.reason);
-    setWorldQueries(null);
     unregisterFairPlay(bot);
 });
 
-test('with the provider left out of world.js, or the bot never registered, the check fails', () => {
+test('with nothing answering world.js for the bot, or the bot never registered, the check fails', () => {
     const { bot, perception } = ground();
     registerFairPlay(bot, { perception, policy: STRICT });
-    setWorldQueries(null); // world.js asks the raw bot
-    const raw = checkFairWiring({ bot, perception, world, queries: worldQueries() });
+    // Nothing answers for this bot: world.js asks the raw bot.
+    const raw = checkFairWiring({ bot, perception, world, queries: worldQueries(bot) });
     assert.equal(raw.status, 'broken');
     assert.match(raw.reason, /world\.js named the buried stone/);
 
     unregisterFairPlay(bot);
-    setWorldQueries(fairQueries); // installed, but this bot was never registered
-    const unregistered = checkFairWiring({ bot, perception, world, queries: worldQueries() });
+    answer(bot, WORLD_QUERIES, fairQueries); // answered, but this bot was never registered
+    const unregistered = checkFairWiring({ bot, perception, world, queries: worldQueries(bot) });
     assert.equal(unregistered.status, 'broken');
-    setWorldQueries(null);
 });
 
 test('a search that finds the buried block fails the check, even when blockAt is fair', () => {
     const { bot, perception } = ground();
     registerFairPlay(bot, { perception, policy: STRICT });
-    setWorldQueries({ ...fairQueries, findBlocks: (b, options) => b.findBlocks(options) }); // a half-wired provider
-    const result = checkFairWiring({ bot, perception, world, queries: worldQueries() });
+    answer(bot, WORLD_QUERIES, { ...fairQueries, findBlocks: (b, options) => b.findBlocks(options) }); // half wired
+    const result = checkFairWiring({ bot, perception, world, queries: worldQueries(bot) });
     assert.equal(result.status, 'broken');
     assert.match(result.reason, /block search found/);
-    setWorldQueries(null);
     unregisterFairPlay(bot);
 });
 
@@ -68,7 +66,7 @@ test('with no buried block under the bot to test with, the check is skipped, not
     w.fill('stone', [-8, 0, -8], [8, 0, 8]); // one layer of floor over nothing loaded
     const bot = stubBot(w);
     const perception = createPerception({ bot, rules: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
-    assert.equal(checkFairWiring({ bot, perception, world, queries: worldQueries() }).status, 'skipped');
+    assert.equal(checkFairWiring({ bot, perception, world, queries: worldQueries(bot) }).status, 'skipped');
 });
 
 function installedOn(wiringWorld) {
@@ -91,11 +89,10 @@ test('installed on an agent, the check passes and actions run', async () => {
     await agent.actions.runAction('action:test', async () => {});
     assert.deepEqual(ran, ['action:test']);
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('installed on an agent whose world.js reads the raw bot, every action is refused and says why', async () => {
-    // A world.js that lost its hook to the provider, as an upstream merge could leave it.
+    // A world.js that lost its hook to the world queries, as an upstream merge could leave it.
     const rawWorld = { getBlockAtPosition: (b, x, y, z) => b.blockAt(b.entity.position.offset(x, y, z)) ?? { name: 'unknown' } };
     const errors = [];
     const error = console.error;
@@ -111,6 +108,5 @@ test('installed on an agent whose world.js reads the raw bot, every action is re
         bot.emit('end');
     } finally {
         console.error = error;
-        setWorldQueries(null);
     }
 });

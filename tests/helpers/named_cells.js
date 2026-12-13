@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: CC0-1.0
-// A small world of named cells, and a provider for world.js that knows only some of them.
+// A small world of named cells, and world queries that know only some of them.
 //
 // For tests of skills that read the world through world.js (look_first.js, stairs_down.js). The raw bot
-// knows every cell, the provider only the ones the test says the bot perceives, the way fair play's
+// knows every cell, the queries only the ones the test says the bot perceives, the way fair play's
 // perception does. So a test can tell when a skill reads past what the bot perceives: its words or its
 // choices would name a block it couldn't know.
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from './slots.js';
 import { GAME_VERSION } from './game_version.js';
 
 export const key = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
@@ -17,9 +18,9 @@ export const key = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)
 export const EMPTY = new Set(['air', 'cave_air', 'water', 'lava', 'torch', 'short_grass']);
 
 /**
- * A world of named cells, everything else air, and a provider that answers only for cells in `known`
+ * A world of named cells, everything else air, and a bot whose world queries answer only for cells in `known`
  * (a Set of keys, or 'all'). Cells in `remembered` come back marked as memory. `faces` lists the sides
- * in view, as "x,y,z|dx,dy,dz"; with no list, every side is. Call `setWorldQueries(null)` after the test.
+ * in view, as "x,y,z|dx,dy,dz"; with no list, every side is.
  */
 export function namedCells({ cells = {}, known = 'all', remembered = new Set(), faces = null, at = new Vec3(0.5, 64, 0.5) } = {}) {
     const names = new Map(Object.entries(cells));
@@ -36,7 +37,7 @@ export function namedCells({ cells = {}, known = 'all', remembered = new Set(), 
         lookAt: async () => {},
     };
     const knows = pos => known === 'all' || known.has(key(pos));
-    setWorldQueries({
+    answer(bot, WORLD_QUERIES, {
         blockAt: (_bot, pos) => {
             if (!knows(pos)) return null;
             const block = blockAt(pos);

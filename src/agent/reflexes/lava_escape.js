@@ -192,7 +192,7 @@ export function createLavaEscape({ now = Date.now, climb = climbOutOfLava } = {}
         const bot = agent.bot;
         if (!mode.on || mode.active || !bot?.entity) return;
         if (bot.game?.gameMode === 'creative' || bot.game?.gameMode === 'spectator') return;
-        const blockAt = pos => worldQueries().believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
+        const blockAt = pos => worldQueries(bot).believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
         if (!inLava(blockAt, bot.entity.position)) return;
         // A water bucket puts it out where the bot stands: self_preservation's way, and the better one.
         if (bot.inventory?.items?.().some(item => item.name === 'water_bucket')) return;

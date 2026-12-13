@@ -32,7 +32,7 @@ import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
 import { editionOf } from '../edition/index.js';
 import { fairQueries, registerFairPlay } from './fair_queries.js';
-import { setWorldQueries, worldQueries } from '../library/world_queries.js';
+import { WORLD_QUERIES, worldQueries } from '../library/world_queries.js';
 import { checkFairWiring } from './wiring_check.js';
 import { createCodeRunner } from './code_runner.js';
 import { createReachGuard, installReachGuard } from './reach_guard.js';
@@ -241,11 +241,13 @@ function setup(ctx) {
     // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
     const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs, links: memoryLinks });
 
-    // What the stock skills ask of fair play (library/points.js), answered once, at the first spawn.
+    // What the stock skills and world.js ask of fair play (library/points.js), answered once, at the first spawn.
     let answered = false;
     const answerSkills = () => {
         if (answered) return;
         answered = true;
+        // Every search behind world.js answers from what the bot has seen.
+        ctx.provide(WORLD_QUERIES, fairQueries);
         // A skill that searches looks round before it gives up, or walks off to a far find.
         ctx.provide(SEARCH_LOOK, lookBeforeSearching);
         // And gathering looks where a block was when its drop didn't come, stepping over to the hole if need be:
@@ -279,7 +281,6 @@ function setup(ctx) {
         }
         handle.perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
         registerFairPlay(bot, { perception: handle.perception, policy });
-        setWorldQueries(fairQueries);
         // By the first spawn the bot's plugins are loaded, so its methods exist to be wrapped.
         // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
         // Before the reach guard wraps dig, so the guard's checks come first.
@@ -315,7 +316,7 @@ function setup(ctx) {
     const checkWiring = (triesLeft = 6) => {
         if (policy.sight === 'all') return;
         const perception = handle.perception;
-        const result = checkFairWiring({ bot, perception, world: wiringWorld, queries: worldQueries() });
+        const result = checkFairWiring({ bot, perception, world: wiringWorld, queries: worldQueries(bot) });
         handle.wiring = result;
         if (result.status === 'broken') {
             wiringBroken = `its wiring is broken: ${result.reason}`;

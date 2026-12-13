@@ -93,14 +93,14 @@ test('walking progress watchdog ignores jitter and detects a genuine stop',async
     } finally {monitor.stop();}
 });
 
-test('under fair play a destination the bot has not seen is walked to, and the clues are only what it knows',async t=>{
-    const { setWorldQueries } = await import('../src/agent/library/world_queries.js');
-    // the bot knows nothing round it: every spot is unseen, whatever the server sent
-    setWorldQueries({ blockAt:()=>null, believedAt:()=>null, whyNoBlock:()=>'unseen' });
-    t.after(()=>setWorldQueries(null));
+test('under fair play a destination the bot has not seen is walked to, and the clues are only what it knows',async()=>{
+    const { WORLD_QUERIES } = await import('../src/agent/library/world_queries.js');
+    const { answer } = await import('./helpers/slots.js');
     setSettings({building_tools:true});
     let walked=0;
     const f=fixture(()=>{walked++;return Promise.reject(new Error('No path to the goal!'));});
+    // the bot knows nothing round it: every spot is unseen, whatever the server sent
+    answer(f.agent, WORLD_QUERIES, { blockAt:()=>null, believedAt:()=>null, whyNoBlock:()=>'unseen' });
     f.bot.blockAt=()=>null;
     const result=await executeTool(f.agent,'walkToCoordinates',{x:2,y:65,z:3});
     assert.equal(walked,1,'not refused as unloaded');

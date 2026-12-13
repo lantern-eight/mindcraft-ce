@@ -275,7 +275,7 @@ and chest sorting. [`edition-seam.md`](edition-seam.md) lists every question wit
 answers, and says when new code has to ask it.
 
 **How it hooks into Mindcraft.** Nearly every search in Mindcraft goes through `src/agent/library/world.js`.
-Those calls now pass through one swappable provider (`world_queries.js`), and fair play installs its own.
+Those calls pass through the bot's world queries (`world_queries.js`), a slot that fair play answers for its bot.
 That is why commands, skills, reflexes and prompts all became fair without being edited one by one. Every
 edit to a Mindcraft file is listed in [`core-hooks.md`](core-hooks.md).
 

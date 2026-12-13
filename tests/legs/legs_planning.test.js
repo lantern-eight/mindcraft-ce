@@ -24,7 +24,6 @@ import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { initModes } from '../../src/agent/modes.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
 
 const SCOPE = 'world:legs/overworld';
 const near = (x, y, z, range = 1) => new pf.goals.GoalNear(x, y, z, range);
@@ -1419,22 +1418,20 @@ test('installing fair play gives the bot fair legs, unless the policy says route
         const handle = installFairPlay(agent, { config: { host: 'localhost', port: 1, ...config }, memoryDir: dir, perceptionOptions: NO_BUDGETS });
         return { bot, handle };
     };
-    try {
-        for (const world_memory of [true, false]) {
-            const strict = install({ fair_play: 'strict', world_memory });
-            assert.ok(strict.handle.legs, `strict fair play, world memory ${world_memory ? 'on' : 'off'}`);
-            assert.equal(fairLegsOf(strict.bot), strict.handle.legs);
-            // Inside stone it has only seen the outside of, the bot plans as over open ground.
-            assert.deepEqual(movesFrom(new pf.Movements(strict.bot), 30, 6, 30)['31,6,30'], { cost: 1, dig: 0, place: 0 });
-            strict.bot.emit('end');
-            assert.equal(fairLegsOf(strict.bot), null, 'they come off when the bot leaves');
-        }
-        const loose = install({ fair_play: 'custom', fair_play_custom: { route_planning: 'all' } });
-        assert.equal(loose.handle.legs, null);
-        assert.equal(fairLegsOf(loose.bot), null);
-        assert.equal(movesFrom(new pf.Movements(loose.bot), 30, 6, 30)['31,6,30'].dig, 2, 'stock planning: it knows the stone is there');
-        loose.bot.emit('end');
-    } finally { setWorldQueries(null); }
+    for (const world_memory of [true, false]) {
+        const strict = install({ fair_play: 'strict', world_memory });
+        assert.ok(strict.handle.legs, `strict fair play, world memory ${world_memory ? 'on' : 'off'}`);
+        assert.equal(fairLegsOf(strict.bot), strict.handle.legs);
+        // Inside stone it has only seen the outside of, the bot plans as over open ground.
+        assert.deepEqual(movesFrom(new pf.Movements(strict.bot), 30, 6, 30)['31,6,30'], { cost: 1, dig: 0, place: 0 });
+        strict.bot.emit('end');
+        assert.equal(fairLegsOf(strict.bot), null, 'they come off when the bot leaves');
+    }
+    const loose = install({ fair_play: 'custom', fair_play_custom: { route_planning: 'all' } });
+    assert.equal(loose.handle.legs, null);
+    assert.equal(fairLegsOf(loose.bot), null);
+    assert.equal(movesFrom(new pf.Movements(loose.bot), 30, 6, 30)['31,6,30'].dig, 2, 'stock planning: it knows the stone is there');
+    loose.bot.emit('end');
 });
 
 test('a drop of two blocks is a way that can\'t be climbed back: a one-block step near by is taken instead', () => {

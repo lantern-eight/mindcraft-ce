@@ -47,7 +47,8 @@ try {
     const { createPerception } = await import('../../src/agent/perception/perception.js');
     const { resolvePolicy } = await import('../../src/agent/fairplay/policy.js');
     const { fairQueries, registerFairPlay } = await import('../../src/agent/fairplay/fair_queries.js');
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
+    const { WORLD_QUERIES } = await import('../../src/agent/library/world_queries.js');
+    const { answer } = await import('../helpers/slots.js');
     const world = await import('../../src/agent/library/world.js');
 
     bot = initBot(NAME);
@@ -125,10 +126,10 @@ try {
         assert.ok(seen[0].position.x < -5, 'the one perceived is the one behind glass');
     });
 
-    await step('world.js answers fairly once the provider is installed', async () => {
+    await step('world.js answers fairly once the fair queries answer for the bot', async () => {
         await face(-8, 70, -2); // west, with the diamond and the glass pen on screen
         registerFairPlay(bot, { perception, policy });
-        setWorldQueries(fairQueries);
+        answer(bot, WORLD_QUERIES, fairQueries);
         try {
             const diamonds = world.getNearestBlocksWhere(bot, b => b.name === 'diamond_ore', 32, 10);
             assert.deepEqual(diamonds.map(b => b.position.x), [IN_VIEW[0]]);
@@ -139,7 +140,7 @@ try {
             for (const name of ['dirt', 'chest']) assert.ok(!types.includes(name), `does not name ${name}: ${types}`);
             return { nearbyBlocks: types };
         } finally {
-            setWorldQueries(null);
+            answer(bot, WORLD_QUERIES, null);
         }
     });
 

@@ -11,7 +11,7 @@ import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { setWorldQueries, worldQueries } from '../../src/agent/library/world_queries.js';
+import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { openMemory } from '../../src/agent/memory/store.js';
@@ -186,7 +186,6 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
         assert.equal(openMemory({ baseDir: memoryDir, scope: 'world:w1/overworld' }).places.byName('hut').id, 1);
     } finally {
         bot.emit('end');
-        setWorldQueries(null);
     }
 });
 
@@ -238,13 +237,12 @@ test('with fair play off, world_memory still records only what was in view, and 
         // Nothing else of fair play: world.js answers as the stock bot does, slash commands go out, and a
         // creative bot is not stopped.
         assert.equal(agent.fairPlay, undefined);
-        assert.equal(worldQueries().blockAt(bot, new Vec3(8, 1, 0))?.name, 'sand', 'world.js still sees the sand');
+        assert.equal(worldQueries(bot).blockAt(bot, new Vec3(8, 1, 0))?.name, 'sand', 'world.js still sees the sand');
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
     } finally {
         bot.emit('end');
-        setWorldQueries(null);
     }
 });
 

@@ -68,7 +68,7 @@ function setup(ctx) {
     const way = smeltingSkills({
         world,
         skills,
-        blockAt: (bot, pos) => worldQueries().blockAt(bot, pos),
+        blockAt: (bot, pos) => worldQueries(bot).blockAt(bot, pos),
         editionOf,
         lookAround: lookBeforeSearch,
         jobs,

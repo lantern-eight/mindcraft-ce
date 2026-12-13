@@ -98,7 +98,7 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
         const position = bot.entity.position;
         let underground = false;
         for (let dy = 2; dy <= ROOF_CHECK + 1 && !underground; dy++) {
-            const block = worldQueries().blockAt(bot, position.offset(0, dy, 0));
+            const block = worldQueries(bot).blockAt(bot, position.offset(0, dy, 0));
             underground = Boolean(block) && block.boundingBox !== 'empty';
         }
         const carried = bot.inventory?.items?.().map(item => item.name) ?? [];

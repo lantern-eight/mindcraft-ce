@@ -245,7 +245,7 @@ async function backWhileTurning(bot, { turning, away, blockAt, finished, blocked
  */
 export async function retreatFrom(bot, { from, to = 16, maxMs = 6000, done = () => false, report = () => {}, guard = null }) {
     const started = Date.now();
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let threats = from();
     const distance = () => (threats?.length ? Math.min(...threats.map(point => flat(bot.entity.position, point))) : null);
     const finished = () => {
@@ -352,7 +352,7 @@ const BEAT_GRACE_MS = 4500;    // ...or at most this long after its time, a litt
  */
 export async function backAwayFacing(bot, { from, face, to = 16, maxMs = 8000, done = () => false, report = () => {}, guard = null }) {
     const started = Date.now();
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let threats = from();
     const distance = () => (threats?.length ? Math.min(...threats.map(point => flat(bot.entity.position, point))) : null);
     const finished = () => {
@@ -548,7 +548,7 @@ export function coverSpots(blockAt, position, eye, { radius = 6, limit = 5 } = {
  */
 export async function takeCover(bot, { eye, maxMs = 6000, done = () => false, report = () => {} }) {
     const started = Date.now();
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     let from = eye();
     const finished = () => {
         if (bot.interrupt_code) return 'stopped';

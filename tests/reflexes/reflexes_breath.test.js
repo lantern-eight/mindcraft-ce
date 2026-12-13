@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
 // The drowning reflex: where the bot can breathe, from the blocks it knows, and when it swims for it.
-// Blocks come from a map, as they would from world.js's provider.
+// Blocks come from a map, as they would from the bot's world queries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { breathable, airCells, needsAir, roofOver, roofToBreak, swimLineClear, swimTo, createBreath } from '../../src/agent/reflexes/breath.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from '../helpers/slots.js';
 
 // Stone everywhere, and whatever `cells` changes. "x,y,z" -> name; null means the bot doesn't know that cell.
 function world(cells = {}) {
@@ -92,115 +94,99 @@ test('idle, it swims for air once a few bubbles are gone; busy, only when the ac
 });
 
 test('under a lid, the idle mode swims at the first bubble lost, and not on a full breath', async () => {
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
     const cells = pond({ '0,63,0': 'air' });
-    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
-    try {
-        let t = 0;
-        const walks = [], swims = [];
-        const breath = createBreath({
-            now: () => t, walk: async (_bot, goal) => { walks.push(goal); return true; },
-            swim: async (_bot, cell) => { swims.push(cell); return true; },
-        });
-        const bot = {
-            oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
-            blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
-            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
-        };
-        const ran = [];
-        const agent = {
-            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
-            actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
-        };
-        breath.round(agent);
-        t += 750; breath.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.equal(swims.length + walks.length, 0, 'not on a full breath');
-        // Under the lid: it goes at the first bubble lost.
-        t += 750; bot.oxygenLevel = 19; breath.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'straight to the hole, through open water');
-        assert.equal(walks.length, 0);
-        assert.deepEqual(ran, ['mode:drowning_safety']);
-    } finally {
-        setWorldQueries(null);
-    }
+    let t = 0;
+    const walks = [], swims = [];
+    const breath = createBreath({
+        now: () => t, walk: async (_bot, goal) => { walks.push(goal); return true; },
+        swim: async (_bot, cell) => { swims.push(cell); return true; },
+    });
+    const bot = {
+        oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
+        blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
+        modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+    };
+    answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
+    const ran = [];
+    const agent = {
+        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
+    };
+    breath.round(agent);
+    t += 750; breath.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(swims.length + walks.length, 0, 'not on a full breath');
+    // Under the lid: it goes at the first bubble lost.
+    t += 750; bot.oxygenLevel = 19; breath.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'straight to the hole, through open water');
+    assert.equal(walks.length, 0);
+    assert.deepEqual(ran, ['mode:drowning_safety']);
 });
 
 test('in open water, the idle mode leaves the first bubbles to jumping and swims at 16', async () => {
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
     const lidless = {};
     for (let x = 0; x <= 2; x++) for (let z = 0; z <= 2; z++) lidless[`${x},63,${z}`] = 'air';
     const cells = pond(lidless);
-    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
-    try {
-        let t = 0;
-        const swims = [];
-        const breath = createBreath({ now: () => t, walk: async () => true, swim: async (_bot, cell) => { swims.push(cell); return true; } });
-        const bot = {
-            oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
-            blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
-            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
-        };
-        const agent = {
-            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
-            actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
-        };
-        breath.round(agent);
-        for (const air of [19, 18, 17]) { t += 750; bot.oxygenLevel = air; breath.round(agent); }
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.equal(swims.length, 0, 'not yet');
-        t += 750; bot.oxygenLevel = 16; breath.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.equal(swims.length, 1);
-    } finally {
-        setWorldQueries(null);
-    }
+    let t = 0;
+    const swims = [];
+    const breath = createBreath({ now: () => t, walk: async () => true, swim: async (_bot, cell) => { swims.push(cell); return true; } });
+    const bot = {
+        oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
+        blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
+        modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+    };
+    answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
+    const agent = {
+        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
+    };
+    breath.round(agent);
+    for (const air of [19, 18, 17]) { t += 750; bot.oxygenLevel = air; breath.round(agent); }
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(swims.length, 0, 'not yet');
+    t += 750; bot.oxygenLevel = 16; breath.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(swims.length, 1);
 });
 
 test('with its air coming back, the mode starts no new swim, though the air is still low; under water again, it does', async () => {
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
     const lidless = {};
     for (let x = 0; x <= 2; x++) for (let z = 0; z <= 2; z++) lidless[`${x},63,${z}`] = 'air';
     const cells = pond(lidless);
-    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
-    try {
-        let t = 0;
-        const swims = [];
-        // The way up costs air, read by the mode as the bot swims: the lowest it gets is read during the swim.
-        const breath = createBreath({ now: () => t, walk: async () => true, swim: async (_bot, cell) => {
-            swims.push(cell);
-            t += 750; bot.oxygenLevel -= 9; breath.round(agent);
-            return true;
-        } });
-        const bot = {
-            oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
-            blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
-            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
-        };
-        const agent = {
-            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
-            actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
-        };
-        const settle = () => new Promise(resolve => setTimeout(resolve, 10));
-        breath.round(agent);
-        for (const air of [19, 18, 17, 16]) { t += 750; bot.oxygenLevel = air; breath.round(agent); }
-        await settle();
-        assert.equal(swims.length, 1, 'it swam up once');
-        // Its head is out: the air comes back a little at a time, still under 16 for a while.
-        for (const air of [8, 10, 12, 14]) { t += 300; bot.oxygenLevel = air; breath.round(agent); await settle(); }
-        assert.equal(swims.length, 1, 'and does not swim again while it breathes');
-        // Back under water, the air falls again: the mode swims.
-        t += 750; bot.oxygenLevel = 13; breath.round(agent);
-        await settle();
-        assert.equal(swims.length, 2);
-    } finally {
-        setWorldQueries(null);
-    }
+    let t = 0;
+    const swims = [];
+    // The way up costs air, read by the mode as the bot swims: the lowest it gets is read during the swim.
+    const breath = createBreath({ now: () => t, walk: async () => true, swim: async (_bot, cell) => {
+        swims.push(cell);
+        t += 750; bot.oxygenLevel -= 9; breath.round(agent);
+        return true;
+    } });
+    const bot = {
+        oxygenLevel: 20, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
+        blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
+        modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+    };
+    answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
+    const agent = {
+        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
+    };
+    const settle = () => new Promise(resolve => setTimeout(resolve, 10));
+    breath.round(agent);
+    for (const air of [19, 18, 17, 16]) { t += 750; bot.oxygenLevel = air; breath.round(agent); }
+    await settle();
+    assert.equal(swims.length, 1, 'it swam up once');
+    // Its head is out: the air comes back a little at a time, still under 16 for a while.
+    for (const air of [8, 10, 12, 14]) { t += 300; bot.oxygenLevel = air; breath.round(agent); await settle(); }
+    assert.equal(swims.length, 1, 'and does not swim again while it breathes');
+    // Back under water, the air falls again: the mode swims.
+    t += 750; bot.oxygenLevel = 13; breath.round(agent);
+    await settle();
+    assert.equal(swims.length, 2);
 });
 
 test('dry ground past walls the bot hasn\'t seen is left to the walk: the straight swim goes to the surface', async () => {
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
     // Dry ground beside the pool at the bot's own level, nearer than the hole, with the pool's east and south walls
     // never seen.
     const more = { '0,63,0': 'air' };
@@ -208,29 +194,25 @@ test('dry ground past walls the bot hasn\'t seen is left to the walk: the straig
     for (let y = 60; y <= 61; y++) { more[`4,${y},2`] = 'air'; more[`2,${y},4`] = 'air'; }
     more['4,59,2'] = 'stone'; more['2,59,4'] = 'stone';
     const cells = pond(more);
-    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
-    try {
-        assert.ok(airCells(cells, bottom).some(cell => cell.y === 60), 'the dry ground is known');
-        const swims = [], walks = [];
-        const breath = createBreath({ now: () => 0, walk: async goal => { walks.push(goal); return true; },
-            swim: async (_bot, cell) => { swims.push(cell); return true; } });
-        const bot = {
-            oxygenLevel: 15, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
-            blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
-            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
-        };
-        const agent = {
-            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
-            actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
-        };
-        breath.round(agent);
-        bot.oxygenLevel = 14; breath.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'to the hole');
-        assert.equal(walks.length, 0);
-    } finally {
-        setWorldQueries(null);
-    }
+    assert.ok(airCells(cells, bottom).some(cell => cell.y === 60), 'the dry ground is known');
+    const swims = [], walks = [];
+    const breath = createBreath({ now: () => 0, walk: async goal => { walks.push(goal); return true; },
+        swim: async (_bot, cell) => { swims.push(cell); return true; } });
+    const bot = {
+        oxygenLevel: 15, entity: { position: { ...bottom, offset() { return this; } }, yaw: 0 }, game: { gameMode: 'survival' },
+        blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
+        modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+    };
+    answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
+    const agent = {
+        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
+    };
+    breath.round(agent);
+    bot.oxygenLevel = 14; breath.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'to the hole');
+    assert.equal(walks.length, 0);
 });
 
 test('a swim goes straight only through water the bot knows is open; anything solid in the way and it walks round', () => {
@@ -296,37 +278,32 @@ test('up a hole, a straight swim pushes toward the middle until its body is clea
 });
 
 test('with its eyes pushed up into the roof, it sinks them out of it before looking round for the hole', async () => {
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
     // A stone lid with a hole in the far corner, and the bot floating with its eyes in the lid at 63: from there the
     // hole can't be seen. From under the lid it can.
     const position = { x: 2.5, y: 61.6, z: 2.5, offset(dx, dy, dz) { return { x: this.x + dx, y: this.y + dy, z: this.z + dz }; } };
     const eyesUnder = () => position.y + 1.62 < 63;
     const cells = pond({ '0,63,0': 'air' });
     const believed = pos => (pos.x === 0 && pos.y === 63 && pos.z === 0 && !eyesUnder() ? null : cells(pos));
-    setWorldQueries({ believedAt: (_bot, pos) => believed(pos) });
-    try {
-        const swims = [], walks = [], keys = {};
-        const breath = createBreath({ now: () => 0, walk: async goal => { walks.push(goal); return false; },
-            swim: async (_bot, cell) => { swims.push(cell); return true; } });
-        const bot = {
-            oxygenLevel: 15, entity: { position, yaw: 0, onGround: false }, game: { gameMode: 'survival' },
-            blockAt: pos => cells({ x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) }),
-            // Sneaking sinks it.
-            setControlState(key, on) { keys[key] = on; if (key === 'sneak' && on) position.y = 61; },
-            look: async () => {},
-            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
-        };
-        const agent = {
-            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
-            actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
-        };
-        breath.round(agent);
-        bot.oxygenLevel = 14; breath.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 600));
-        assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'to the hole');
-        assert.equal(walks.length, 0);
-        assert.equal(keys.sneak, false, 'it lets go of sneak again');
-    } finally {
-        setWorldQueries(null);
-    }
+    const swims = [], walks = [], keys = {};
+    const breath = createBreath({ now: () => 0, walk: async goal => { walks.push(goal); return false; },
+        swim: async (_bot, cell) => { swims.push(cell); return true; } });
+    const bot = {
+        oxygenLevel: 15, entity: { position, yaw: 0, onGround: false }, game: { gameMode: 'survival' },
+        blockAt: pos => cells({ x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) }),
+        // Sneaking sinks it.
+        setControlState(key, on) { keys[key] = on; if (key === 'sneak' && on) position.y = 61; },
+        look: async () => {},
+        modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+    };
+    answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => believed(pos) });
+    const agent = {
+        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
+    };
+    breath.round(agent);
+    bot.oxygenLevel = 14; breath.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 600));
+    assert.deepEqual(swims, [{ x: 0, y: 62, z: 0 }], 'to the hole');
+    assert.equal(walks.length, 0);
+    assert.equal(keys.sneak, false, 'it lets go of sneak again');
 });

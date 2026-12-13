@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // The fair query provider for world.js: searches answer from what the bot has seen, not from chunk data.
 //
-// Installed with setWorldQueries(fairQueries). From then on every caller of world.js (the prompt's
+// Fair play answers the WORLD_QUERIES slot with it. From then on every caller of world.js (the prompt's
 // "current state", !nearbyBlocks, !entities, !collectBlocks, chests, furnaces, beds, reflexes, NPC code,
 // and generated code through the code runner) gets fair answers without being edited.
 //

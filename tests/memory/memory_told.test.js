@@ -9,7 +9,6 @@ import path from 'node:path';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { createPlaces, loadPlaces } from '../../src/agent/memory/places.js';
@@ -242,6 +241,5 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
         assert.deepEqual(storeOf(agent).changes.fresh().map(n => n.text), ['Seen "camp", which Steve told you of, at 3, 2, 3. It is the site where you saw chest 1.']);
     } finally {
         bot.emit('end');
-        setWorldQueries(null);
     }
 });

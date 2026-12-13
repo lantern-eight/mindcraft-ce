@@ -335,7 +335,7 @@ try {
     // ~ the liquid, . open, ? unknown), and which cells of the pool the doorway and the corridor beside it count
     // as a place to use the bucket from.
     async function believedRound(Z) {
-        const believed = pos => worldQueries().believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
+        const believed = pos => worldQueries(bot).believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
         const lines = [];
         for (let y = G - 1; y <= G + 2; y++) {
             lines.push(`y ${y}:`);
@@ -401,7 +401,7 @@ try {
         await faceToward(bot, { x: 11.5, y: G - 1, z: Z + 1.5 });
         await delay(2000);
         // The scene needs the bot to know of the pool: wait until it has really seen it from the doorway.
-        const knowsPool = () => new RegExp(liquid).test(worldQueries().believedAt(bot, new Vec3(11, G - 1, Z + 1))?.name ?? '');
+        const knowsPool = () => new RegExp(liquid).test(worldQueries(bot).believedAt(bot, new Vec3(11, G - 1, Z + 1))?.name ?? '');
         await waitFor(knowsPool, 8000, () => 'the bot never saw the pool from the doorway').catch(async error => {
             await faceToward(bot, { x: 11.5, y: G - 1, z: Z + 1.5 });
             await waitFor(knowsPool, 4000, () => error.message);

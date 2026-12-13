@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: CC0-1.0
-// The world.js choke point: with the fair query provider installed, every search in world.js answers
+// The world.js choke point: with the fair queries answering for a bot, every search in world.js answers
 // from perception, and each through-walls switch loosens exactly one category.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import * as world from '../../src/agent/library/world.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { fairQueries, registerFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy, blockCategory, allowsRawBlock } from '../../src/agent/fairplay/policy.js';
+import { answer } from '../helpers/slots.js';
 
 // A raw world with things the bot can see (a log in the open) and things it can't (a buried diamond,
 // a chest in a sealed room, a zombie and a player behind a wall).
@@ -104,23 +105,31 @@ test('policy: block categories decide which through-walls switch applies', () =>
     assert.equal(allowsRawBlock(oresOnly, 'sand'), false);
 });
 
-test('without a provider, world.js behaves exactly as stock Mindcraft', () => {
-    setWorldQueries(null);
+test('with nothing answering for the bot, world.js behaves exactly as stock Mindcraft', () => {
     const { bot, rawCalls } = scene();
     assert.deepEqual(names(world.getNearestBlocksWhere(bot, all, 64, 10)), ['chest', 'diamond_ore', 'oak_log', 'stone']);
     assert.ok(rawCalls.includes('findBlocks'));
 });
 
-test('a bot that is not registered keeps raw behavior even with the fair provider installed', () => {
-    setWorldQueries(fairQueries);
+test('a bot that is not registered keeps raw behavior even with the fair queries answering for it', () => {
     const { bot } = scene();
+    answer(bot, WORLD_QUERIES, fairQueries);
     assert.deepEqual(names(world.getNearestBlocksWhere(bot, all, 64, 10)), ['chest', 'diamond_ore', 'oak_log', 'stone']);
-    setWorldQueries(null);
+});
+
+test('the fair queries answering for one bot leave another bot reading its raw world', () => {
+    const fair = scene();
+    const stock = scene();
+    answer(fair.bot, WORLD_QUERIES, fairQueries);
+    registerFairPlay(fair.bot, { perception: fair.perception, policy: resolvePolicy({ fair_play: 'strict' }) });
+    assert.deepEqual(names(world.getNearestBlocksWhere(fair.bot, all, 64, 10)), ['oak_log', 'stone']);
+    assert.deepEqual(names(world.getNearestBlocksWhere(stock.bot, all, 64, 10)), ['chest', 'diamond_ore', 'oak_log', 'stone']);
+    assert.deepEqual(fair.rawCalls, [], 'the fair bot was never read raw');
 });
 
 test('under strict fair play, world.js searches never touch raw blocks or entities', () => {
-    setWorldQueries(fairQueries);
     const { bot, perception, rawCalls, cow } = scene();
+    answer(bot, WORLD_QUERIES, fairQueries);
     registerFairPlay(bot, { perception, policy: resolvePolicy({ fair_play: 'strict' }) });
 
     assert.deepEqual(names(world.getNearestBlocksWhere(bot, all, 64, 10)), ['oak_log', 'stone']);
@@ -131,11 +140,9 @@ test('under strict fair play, world.js searches never touch raw blocks or entiti
     assert.deepEqual(world.getNearbyPlayers(bot, 64), [], 'Alex is behind a wall');
     assert.equal(world.getBlockAtPosition(bot, 0.5, -1, -0.5).name, 'stone', 'a seen block next to the bot reads normally');
     assert.deepEqual(rawCalls, [], 'no raw search, block read, or entity read happened');
-    setWorldQueries(null);
 });
 
 test('each through-walls switch loosens exactly its own category', () => {
-    setWorldQueries(fairQueries);
     const cases = [
         [{ ores_through_walls: true }, ['diamond_ore', 'oak_log', 'stone'], [1, 2]],
         [{ containers_through_walls: true }, ['chest', 'oak_log', 'stone'], [1, 2]],
@@ -146,20 +153,19 @@ test('each through-walls switch loosens exactly its own category', () => {
     ];
     for (const [custom, blocks, entityIds] of cases) {
         const { bot, perception } = scene();
+        answer(bot, WORLD_QUERIES, fairQueries);
         registerFairPlay(bot, { perception, policy: resolvePolicy({ fair_play: 'custom', fair_play_custom: custom }) });
         const label = JSON.stringify(custom);
         assert.deepEqual(names(world.getNearestBlocksWhere(bot, all, 64, 10)), blocks, label);
         assert.deepEqual(world.getNearbyEntities(bot, 64).map(e => e.id).sort(), entityIds, label);
     }
-    setWorldQueries(null);
 });
 
 test('raw entities allowed by a switch still respect the entity distance', () => {
-    setWorldQueries(fairQueries);
     const { bot, perception } = scene();
+    answer(bot, WORLD_QUERIES, fairQueries);
     registerFairPlay(bot, { perception, policy: resolvePolicy({ fair_play: 'custom', fair_play_custom: { mobs_through_walls: true, entity_distance: 3 } }) });
     assert.deepEqual(world.getNearbyEntities(bot, 64).map(e => e.id).sort(), [1, 2], 'the zombie is 5 blocks away');
-    setWorldQueries(null);
 });
 
 test('a bot not yet in the world knows of no mobs, even with a switch that lets them through walls', () => {

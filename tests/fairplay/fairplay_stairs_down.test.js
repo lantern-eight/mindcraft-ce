@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { knownBlockAt } from '../../src/agent/library/look_first.js';
 import { digStairsDown, headingOf } from '../../src/agent/library/stairs_down.js';
 import { digDown, log } from '../../src/agent/library/skills.js';
@@ -14,7 +14,7 @@ import { answer } from '../helpers/slots.js';
 
 let restoreMovements;
 test.beforeEach(() => { restoreMovements = plainMovements(); });
-test.afterEach(() => { restoreMovements(); setWorldQueries(null); });
+test.afterEach(() => restoreMovements());
 
 test('the heading follows the way the bot faces', () => {
     assert.equal(headingOf(0), 'north');
@@ -24,7 +24,7 @@ test('the heading follows the way the bot faces', () => {
 });
 
 /**
- * Solid stone from y 63 down, the bot standing on it at 0, 64, 0 facing north. The provider knows a cell
+ * Solid stone from y 63 down, the bot standing on it at 0, 64, 0 facing north. The bot's queries know a cell
  * when it is touched or has an open side facing an open cell the bot knows: a rough stand-in for sight
  * that is enough to tell a staircase from a probe. Digging and stepping change the world.
  */
@@ -61,7 +61,7 @@ function stoneScene(extra = {}) {
         }
     };
     look();
-    setWorldQueries({
+    answer(bot, WORLD_QUERIES, {
         blockAt: (_bot, pos) => (seeable.has(key(pos)) ? bot.blockAt(pos) : null),
     });
     const dug = [];

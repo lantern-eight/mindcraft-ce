@@ -3,7 +3,7 @@
 //
 // The fair query provider answers raw for a bot it doesn't know (fair_queries.js), on purpose: tests and
 // other bots in the same process keep stock behavior. The cost is that a wiring mistake fails open. If
-// the provider were never installed in world.js, or the bot never registered with it, everything would
+// fair play never answered the bot's world queries, or the bot never registered with it, everything would
 // still work, and the bot would quietly see through walls. Nothing else would notice.
 //
 // So the check asks a question only a cheating bot could answer: it picks a block buried in the ground
@@ -23,7 +23,7 @@ const NEIGHBOURS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0,
  * @param {object} options.bot - the mineflayer bot
  * @param {object} options.perception - the bot's perception (perception.js)
  * @param {object} options.world - world.js, or a stand-in with getBlockAtPosition
- * @param {object} options.queries - the provider world.js asks (world_queries.js `worldQueries()`)
+ * @param {object} options.queries - what world.js asks for this bot (world_queries.js `worldQueries(bot)`)
  * @returns {{status: 'ok'|'broken'|'skipped', reason: string}}
  */
 export function checkFairWiring({ bot, perception, world, queries }) {

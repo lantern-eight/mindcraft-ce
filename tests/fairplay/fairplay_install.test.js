@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Installing fair play on an agent: the cheat-mode lock, the slash-command guard, the operator and
-// game-mode watch, and the spawn-time wiring of perception and the world.js provider.
+// game-mode watch, and the spawn-time wiring of perception and the world queries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -8,10 +8,11 @@ import Vec3 from 'vec3';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import * as world from '../../src/agent/library/world.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { withinAttackReach } from '../../src/agent/library/attack_reach.js';
 import { installFairPlay, lockModes, watchPermissions } from '../../src/agent/fairplay/install.js';
+import { fairQueries } from '../../src/agent/fairplay/fair_queries.js';
 import { makeChatGuard, guardChat, chatPieces, cleanChat, runsAsCommand } from '../../src/agent/fairplay/chat_guard.js';
 import { Agent } from '../../src/agent/agent.js';
 import { serverProxy } from '../../src/agent/mindserver_proxy.js';
@@ -254,8 +255,10 @@ test('installing fair play on a spawned bot makes world.js fair', () => {
     assert.equal(handle.scope, 'world:w1/overworld');
     const found = world.getNearestBlocksWhere(bot, b => b.name === 'diamond_ore', 32, 5);
     assert.deepEqual(found.map(b => b.position.x), [-6]);
+    assert.equal(worldQueries(bot).findBlocks, fairQueries.findBlocks, 'its world queries are the fair ones');
+    assert.notEqual(worldQueries({}).findBlocks, fairQueries.findBlocks,
+        'and a bot fair play was not installed on keeps the raw ones');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('!entities lists what the bot heard but cannot see, without coordinates', () => {
@@ -272,7 +275,6 @@ test('!entities lists what the bot heard but cannot see, without coordinates', (
     assert.doesNotMatch(report, /heard: cow/, 'something in view is not also reported as heard');
     assert.doesNotMatch(report, /8\.5/, 'no coordinates');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('end to end: once installed, a skill cannot open a chest it cannot see, but the pathfinder is left alone', async () => {
@@ -288,7 +290,6 @@ test('end to end: once installed, a skill cannot open a chest it cannot see, but
     assert.deepEqual(opened, []);
     assert.equal(await bot.openContainer(chest), 'window', 'a call from outside any action passes through');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('with world memory off the bot knows what is in view, nothing beyond it, and has no memory !recall', () => {
@@ -302,7 +303,6 @@ test('with world memory off the bot knows what is in view, nothing beyond it, an
     assert.equal(handle.perception.blockAt(chest), null, 'out of view, it is not remembered');
     assert.notEqual(getCommand('!recall'), recallCommand, 'nothing to recall, so no memory command for it');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('an empty-handed search is explained once: not found means not seen', async () => {
@@ -325,7 +325,6 @@ test('an empty-handed search is explained once: not found means not seen', async
     const once = withSearchHint(withSearchHint({ text: 'Could not find a chest nearby.' }));
     assert.equal(once.text.split(SEARCH_HINT).length, 2, 'the sentence is not added twice');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('installed, a single hit walks within a survival player\'s reach first, not the stock five blocks', () => {
@@ -334,7 +333,6 @@ test('installed, a single hit walks within a survival player\'s reach first, not
     assert.equal(withinAttackReach(bot, mob(3.4)), true, 'eye to hitbox within 3');
     assert.equal(withinAttackReach(bot, mob(4.5)), false, 'four blocks off: walk closer first');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('a new dimension gets its own perception on respawn', () => {
@@ -345,7 +343,6 @@ test('a new dimension gets its own perception on respawn', () => {
     assert.notEqual(handle.perception, first);
     assert.equal(handle.scope, 'world:w1/the_nether');
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test('while the bot is an operator, every action is refused with a reason', async () => {
@@ -359,7 +356,6 @@ test('while the bot is an operator, every action is refused with a reason', asyn
     await agent.actions.runAction('action:collectBlocks', async () => {});
     assert.deepEqual(ran, ['action:collectBlocks']);
     bot.emit('end');
-    setWorldQueries(null);
 });
 
 test("strict refuses CE's task harness, which needs an operator bot", async () => {
@@ -367,5 +363,4 @@ test("strict refuses CE's task harness, which needs an operator bot", async () =
     const result = await agent.actions.runAction('action:anything', async () => {});
     assert.match(result.message, /task harness/);
     bot.emit('end');
-    setWorldQueries(null);
 });

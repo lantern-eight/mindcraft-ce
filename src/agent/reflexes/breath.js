@@ -235,7 +235,7 @@ export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } 
 
 /** What the bot believes fills a cell: what it touches, sees and remembers. */
 function fairReader(bot) {
-    return pos => worldQueries().believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
+    return pos => worldQueries(bot).believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
 }
 
 /**

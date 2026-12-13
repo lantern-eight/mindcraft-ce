@@ -4,12 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
 import { climbToSurface } from '../../src/agent/library/look_first.js';
 import { log } from '../../src/agent/library/skills.js';
 import { namedCells } from '../helpers/named_cells.js';
-
-test.afterEach(() => setWorldQueries(null));
 
 test('under a ceiling the bot goes up to the highest block it knows of, never naming the surface it can\'t see', async () => {
     // A cave: ceiling at 70 (in view), rock above to the surface at 80, open sky above that.

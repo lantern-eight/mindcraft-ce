@@ -198,7 +198,7 @@ export const real = {
         if (shelves) ids.push(...(bot.registry.blocksArray ?? []).filter(block => isShelf(block.name)).map(block => block.id));
         return world.getNearestBlocksWhere(bot, ids, distance);
     },
-    blockAt: (bot, pos) => worldQueries().blockAt(bot, new Vec3(pos.x, pos.y, pos.z)),
+    blockAt: (bot, pos) => worldQueries(bot).blockAt(bot, new Vec3(pos.x, pos.y, pos.z)),
     /**
      * Could the bot see this chest by looking around from where it stands? A straight line from its
      * eyes to some face of either half, with nothing solid in between. This only ever narrows the

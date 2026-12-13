@@ -8,7 +8,7 @@
 // different objects:
 //   bot     the fair facade (fair_bot.js), not mineflayer's bot
 //   skills  CE's skills, re-bound so each call swaps the facade for the real bot inside
-//   world   CE's world queries, re-bound the same way (fair once world.js uses the fair provider)
+//   world   CE's world queries, re-bound the same way (fair, since fair play answers the bot's world queries)
 //   Vec3    the vector factory, hardened so code can't rewrite vector math the guards rely on
 //   log, console.log   write to the real bot's action output
 // No agent, no process, no require/import, no timers. Every snippet gets a fresh compartment, so code

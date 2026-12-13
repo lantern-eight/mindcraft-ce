@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
+import { answer } from './helpers/slots.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 
 // The item goal reads recipes and drops from mcdata.js, which loads its game data when a bot logs in. A bot
@@ -28,7 +29,6 @@ test('a hunting item goal runs its loop, and stops when no animal is left to att
     // The pig is seen when the goal picks how to get porkchop, and has wandered off by the time the bot
     // looks for one to attack: the attack finds nothing and says so.
     let looks = 0;
-    setWorldQueries({ entities: () => (looks++ === 0 ? [pig] : []) });
     const bot = {
         entity: { position: new Vec3(0, 64, 0) },
         inventory: { slots: [], items: () => [] },
@@ -37,17 +37,14 @@ test('a hunting item goal runs its loop, and stops when no animal is left to att
         interrupt_code: false,
         emit: () => {},
     };
+    answer(bot, WORLD_QUERIES, { entities: () => (looks++ === 0 ? [pig] : []) });
     const agent = {
         bot,
         isIdle: () => true,
         actions: { runAction: async (_label, fn) => { await fn(); } },
     };
-    try {
-        const obtained = await new ItemGoal(agent).executeNext('raw_porkchop', 2);
-        assert.equal(obtained, false, 'nothing was hunted');
-        assert.match(bot.output, /Could not find any pig to attack\./, 'the attack ran and found nothing');
-        assert.equal(bot.output.match(/Could not find any pig/g).length, 1, 'and the loop stopped after the first miss');
-    } finally {
-        setWorldQueries(null);
-    }
+    const obtained = await new ItemGoal(agent).executeNext('raw_porkchop', 2);
+    assert.equal(obtained, false, 'nothing was hunted');
+    assert.match(bot.output, /Could not find any pig to attack\./, 'the attack ran and found nothing');
+    assert.equal(bot.output.match(/Could not find any pig/g).length, 1, 'and the loop stopped after the first miss');
 });

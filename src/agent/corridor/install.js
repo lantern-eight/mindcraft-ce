@@ -29,7 +29,7 @@ import { stuckHolder } from '../recovery/install.js';
 function selfAndOthers(limits) {
     return bot => {
         const here = bot.entity?.position;
-        const players = here && limits.playerNear !== null ? worldQueries().entities(bot)
+        const players = here && limits.playerNear !== null ? worldQueries(bot).entities(bot)
             .filter(entity => entity.type === 'player' && entity.username && entity.username !== bot.username
                 && entity.position?.distanceTo(here) <= limits.playerNear)
             .map(entity => entity.username) : [];

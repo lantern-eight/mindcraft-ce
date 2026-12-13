@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
+import { answer } from './helpers/slots.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 
 // craftRecipe reads recipes from mcdata.js, which loads its game data when a bot logs in. A bot pointed at
@@ -43,7 +44,7 @@ function tableCrafter(mc, { freeSpot }) {
     };
     const air = position => ({ name: 'air', position, drops: [], diggable: false });
     const ground = position => ({ name: 'stone', position, drops: [1], diggable: true });
-    setWorldQueries({
+    answer(bot, WORLD_QUERIES, {
         // Searches for air (a free spot) find the spot; a search for a crafting table finds none.
         findBlocks: (_bot, { matching }) => (typeof matching === 'function' && freeSpot ? [freeSpot] : []),
         blockAt: (_bot, position) => (freeSpot && position.y < freeSpot.y ? ground(position) : air(position)),
@@ -55,24 +56,16 @@ test('with no free spot for its crafting table, craftRecipe says so and crafts n
     const mc = await loadGameData();
     const { craftRecipe } = await import('../src/agent/library/skills.js');
     const { bot, crafted } = tableCrafter(mc, { freeSpot: null });
-    try {
-        assert.equal(await craftRecipe(bot, 'chest', 1), false);
-        assert.match(bot.output, /Could not find a free space to place a crafting table for chest\./);
-        assert.deepEqual(crafted, []);
-    } finally {
-        setWorldQueries(null);
-    }
+    assert.equal(await craftRecipe(bot, 'chest', 1), false);
+    assert.match(bot.output, /Could not find a free space to place a crafting table for chest\./);
+    assert.deepEqual(crafted, []);
 });
 
 test('when its crafting table can\'t be placed, craftRecipe says so and crafts nothing', async () => {
     const mc = await loadGameData();
     const { craftRecipe } = await import('../src/agent/library/skills.js');
     const { bot, crafted } = tableCrafter(mc, { freeSpot: new Vec3(2, 64, 0) });
-    try {
-        assert.equal(await craftRecipe(bot, 'chest', 1), false);
-        assert.match(bot.output, /Could not place a crafting table for chest\./);
-        assert.deepEqual(crafted, [], 'no table recipe was tried without a table');
-    } finally {
-        setWorldQueries(null);
-    }
+    assert.equal(await craftRecipe(bot, 'chest', 1), false);
+    assert.match(bot.output, /Could not place a crafting table for chest\./);
+    assert.deepEqual(crafted, [], 'no table recipe was tried without a table');
 });

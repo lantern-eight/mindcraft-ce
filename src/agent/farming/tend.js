@@ -7,7 +7,7 @@
 // player does, never jumping or dropping onto farmland, which would trample it back to dirt.
 //
 // Everything it knows of the world comes through world.js (perception, with fair play on): blocks by
-// `worldQueries().blockAt`, dropped items by `world.getNearbyEntities`. Every walk is planned by the
+// `worldQueries(bot).blockAt`, dropped items by `world.getNearbyEntities`. Every walk is planned by the
 // pathfinder, so fair play's route planning covers it, and every break and click goes through the reach
 // guard like any other. The work loop follows akarkin1/mindcraft-fk's `harvestWork` (MIT, see
 // ATTRIBUTION.md): visit the ripe cells in a plough's order, break, wait for the seeds, replant.
@@ -55,7 +55,7 @@ const posKey = p => `${p.x},${p.y},${p.z}`;
 export function blockReader(bot) {
     const edition = editionOf(bot.registry);
     return (x, y, z) => {
-        const block = worldQueries().blockAt(bot, new Vec3(x, y, z));
+        const block = worldQueries(bot).blockAt(bot, new Vec3(x, y, z));
         if (!block || block.name === 'unknown') return null;
         const name = edition.javaNameOf(bot.registry, block.name);
         const seenNow = block.rememberedAt === undefined;

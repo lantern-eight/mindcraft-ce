@@ -8,6 +8,9 @@
 // the model writes, so a setter beside them would let that code change an answer back.
 import { defineSlot } from '../framework/index.js';
 
+// What world.js asks: defined beside the raw queries that are its fallback.
+export { WORLD_QUERIES } from './world_queries.js';
+
 /**
  * Whether a mob is close enough to hit without walking to it first: `(entity) => boolean`.
  *

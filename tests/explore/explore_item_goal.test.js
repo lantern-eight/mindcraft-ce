@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { EXPLORE_WAY } from '../../src/agent/library/points.js';
@@ -26,7 +26,6 @@ async function loadGameData() {
 test('an item goal that can\'t see what it needs twice explores for that thing', async () => {
     await loadGameData();
     const { ItemGoal } = await import('../../src/agent/npc/item_goal.js');
-    setWorldQueries({ entities: () => [] });   // no pig anywhere in sight
     const bot = {
         entity: { position: new Vec3(0, 64, 0) },
         inventory: { slots: [], items: () => [] },
@@ -37,6 +36,7 @@ test('an item goal that can\'t see what it needs twice explores for that thing',
     };
     const labels = [];
     const agent = { bot, isIdle: () => true, actions: { runAction: async (label, fn) => { labels.push(label); await fn(); } } };
+    answer(bot, WORLD_QUERIES, { entities: () => [] });   // no pig anywhere in sight
     const asked = [];
     answer(bot, EXPLORE_WAY, async what => { asked.push(what); });
     try {
@@ -47,7 +47,6 @@ test('an item goal that can\'t see what it needs twice explores for that thing',
         assert.deepEqual(asked, ['pig'], 'the second explores for a pig');
         assert.deepEqual(labels, ['itemGoal:explore'], 'as an action, as before');
     } finally {
-        setWorldQueries(null);
         answer(bot, EXPLORE_WAY, null);
     }
     assert.equal(ask(bot, EXPLORE_WAY), null);

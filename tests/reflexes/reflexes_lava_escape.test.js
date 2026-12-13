@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
 // The lava reflex: which way out of a pool it picks, from the blocks the bot knows, and when the mode acts.
-// Blocks come from a map, as they would from world.js's provider.
+// Blocks come from a map, as they would from the bot's world queries.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lavaExit, inLava, createLavaEscape, keysToward } from '../../src/agent/reflexes/lava_escape.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from '../helpers/slots.js';
 
 // Stone with its top at y 63, air above, and whatever `cells` changes. "x,y,z" -> name; null means the bot
 // doesn't know that cell.
@@ -74,14 +76,16 @@ test('in lava means the feet or the head in it', () => {
     assert.equal(inLava(world({ '0,65,0': 'lava' }), { x: 0.5, y: 64, z: 0.5 }), true, 'lava pouring on the head');
 });
 
-// A bot standing in a pool, for the mode.
+// A bot standing in a pool, for the mode. What it believes of each cell is what the map holds.
 function botIn(cells, { items = [], gameMode = 'survival' } = {}) {
-    return {
+    const bot = {
         entity: { position: { x: 0.5, y: 63, z: 0.5, offset() { return this; } } },
         blockAt: cells, game: { gameMode },
         inventory: { items: () => items.map(name => ({ name })) },
         modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
     };
+    answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
+    return bot;
 }
 function agentFor(bot) {
     const ran = [];
@@ -93,52 +97,40 @@ function agentFor(bot) {
 }
 
 test('the mode climbs out of lava, and leaves a water bucket to self_preservation', async () => {
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
     const cells = pool();
-    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
-    try {
-        const climbs = [];
-        const escape = createLavaEscape({ climb: async (_bot, exit) => { climbs.push(exit); return true; } });
-        const agent = agentFor(botIn(cells));
-        escape.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.equal(climbs.length, 1);
-        assert.deepEqual(agent.ran, ['mode:lava_safety']);
+    const climbs = [];
+    const escape = createLavaEscape({ climb: async (_bot, exit) => { climbs.push(exit); return true; } });
+    const agent = agentFor(botIn(cells));
+    escape.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(climbs.length, 1);
+    assert.deepEqual(agent.ran, ['mode:lava_safety']);
 
-        const withBucket = agentFor(botIn(cells, { items: ['water_bucket'] }));
-        escape.round(withBucket);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.equal(climbs.length, 1, 'a water bucket is self_preservation\'s to use');
+    const withBucket = agentFor(botIn(cells, { items: ['water_bucket'] }));
+    escape.round(withBucket);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(climbs.length, 1, 'a water bucket is self_preservation\'s to use');
 
-        const creative = agentFor(botIn(cells, { gameMode: 'creative' }));
-        escape.round(creative);
-        assert.equal(climbs.length, 1, 'lava does nothing in creative mode');
-    } finally {
-        setWorldQueries(null);
-    }
+    const creative = agentFor(botIn(cells, { gameMode: 'creative' }));
+    escape.round(creative);
+    assert.equal(climbs.length, 1, 'lava does nothing in creative mode');
 });
 
 test('after a climb that failed, self_preservation gets its turn before the next', async () => {
-    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
     const cells = pool();
-    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
-    try {
-        let t = 0, climbs = 0;
-        const escape = createLavaEscape({ now: () => t, climb: async () => { climbs++; return false; } });
-        const agent = agentFor(botIn(cells));
-        escape.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        t += 500;
-        escape.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.equal(climbs, 1, 'not straight away');
-        t += 2000;
-        escape.round(agent);
-        await new Promise(resolve => setTimeout(resolve, 10));
-        assert.equal(climbs, 2, 'then again');
-    } finally {
-        setWorldQueries(null);
-    }
+    let t = 0, climbs = 0;
+    const escape = createLavaEscape({ now: () => t, climb: async () => { climbs++; return false; } });
+    const agent = agentFor(botIn(cells));
+    escape.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    t += 500;
+    escape.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(climbs, 1, 'not straight away');
+    t += 2000;
+    escape.round(agent);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(climbs, 2, 'then again');
 });
 
 test('the keys push toward the edge whichever way the bot faces: forward, back, or to a side', () => {
