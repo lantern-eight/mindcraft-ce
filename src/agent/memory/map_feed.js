@@ -24,6 +24,7 @@
 import settings from '../settings.js';
 import { Feed } from '../topography/feed.js';
 import { javaNameOf } from '../../utils/mcdata.js';
+import { storeOf } from './handle.js';
 
 const TICK_MS = 1000;
 const RESYNC_RADIUS = 12;   // chunks round the bot whose memory is sent again on a spawn or a new dimension
@@ -39,7 +40,7 @@ const AIR = 'minecraft:air';
  * @param {() => object|null} [options.getMemory] - the bot's world memory now (a new one in each dimension)
  * @returns {object|null} a chunk source as `Feed` takes it
  */
-export function mapSourceFor(agent, { getMemory = () => agent?.worldMemory?.memory ?? null } = {}) {
+export function mapSourceFor(agent, { getMemory = () => storeOf(agent) } = {}) {
     const config = { ...settings, ...(agent?.prompter?.profile ?? {}) };
     const stock = (config.fair_play ?? 'off') === 'off' && config.minecraft_edition !== 'bedrock';
     return stock ? agent?.feedSource ?? null : new MemoryColumns({ getMemory });

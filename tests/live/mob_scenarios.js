@@ -19,6 +19,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, faceExactly } from '../helpers/live_view.js';
+import { recorderOf } from '../../src/agent/memory/handle.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55932);
@@ -143,7 +144,7 @@ try {
     // there before a scene built or cleared something behind the bot, a wall that is gone or one that is new,
     // and the reflexes would plan by it. Seeing all around, the bot sees it all at once anyway.
     const lookAbout = async () => {
-        if (LIVE_VIEW !== 'all') await lookRound(bot, () => fair.recorder.tick({ budgetMs: Infinity }));
+        if (LIVE_VIEW !== 'all') await lookRound(bot, () => recorderOf(agent).tick({ budgetMs: Infinity }));
     };
     async function reset({ x = 0.5, z = 0.5, facing = -90 } = {}) {
         await stage.clearEntities();

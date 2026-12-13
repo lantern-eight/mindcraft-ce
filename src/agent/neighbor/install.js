@@ -118,8 +118,8 @@ export function installGoodNeighbor(agent, { config = settings } = {}) {
 
     const protector = createProtector({
         read, javaName, areas, leavesPersist,
-        tagOf: (x, y, z) => agent.worldMemory?.memory?.cells?.tagOf(x, y, z) ?? null,
-        ownerOf: (x, y, z) => agent.worldMemory?.memory?.cells?.ownerOf?.(x, y, z) ?? null,
+        tagOf: (x, y, z) => agent.worldMemory?.tagOf(x, y, z) ?? null,
+        ownerOf: (x, y, z) => agent.worldMemory?.ownerOf(x, y, z) ?? null,
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
         currentAction,
         dimension: () => bot.game?.dimension ?? 'overworld',

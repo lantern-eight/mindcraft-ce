@@ -16,6 +16,7 @@ import { memoryLinks } from '../../src/agent/library/memory_links.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { guardBot } from '../../src/agent/neighbor/enforce.js';
 import { createProtector } from '../../src/agent/neighbor/protect.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 /** An agent on a small stone floor with a chest and a wheat field in view, ready for memory to be installed. */
 function plainAgent({ pathfinder = false } = {}) {
@@ -46,13 +47,13 @@ test('with no links, memory records and recalls, names no field owner, and hands
     const agent = plainAgent({ pathfinder: true });
     const handle = install(agent);
     try {
-        handle.recorder.tick({ budgetMs: Infinity });
-        assert.equal(handle.memory.cells.read(3, 1, 3), 'chest');
+        recorderOf(agent).tick({ budgetMs: Infinity });
+        assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
         assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest/);
         assert.ok(handle.navigator, 'the navigator is there for !goToPlace');
         for (const [name, way] of Object.entries(NO_LINKS)) assert.equal(handle.links[name], way, `${name} does without`);
         assert.deepEqual(handle.asker(), {}, 'who told is not recorded');
-        handle.memory.things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
+        storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen\) near/, 'no owner named');
     } finally { agent.bot.emit('end'); }
 });
@@ -75,7 +76,7 @@ test('memory uses each link it is handed, and does without the ones left out', (
         assert.deepEqual(handle.asker(), { asked: true, by: 'Alex' });
         assert.equal(handle.links.priceAt, NO_LINKS.priceAt, 'a link given as null is done without');
         assert.equal(handle.links.ownerOf, NO_LINKS.ownerOf, 'a link left out is done without');
-        handle.memory.things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
+        storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
     } finally { agent.bot.emit('end'); }
 });
@@ -90,16 +91,16 @@ test('a block the bot places is kept for whoever asked when the link says so, an
         const place = (x, name) => { agent.bot.emit('blockPlaced', null, { name, position: { x, y: 1, z: 0 } }); };
         agent.bot.emit('action_start', { action: 'action:build', id: 1 });
         withAction({ id: 1, bot: agent.bot }, () => { place(5, 'oak_planks'); place(6, 'cobblestone'); });
-        assert.equal(handle.memory.cells.tagOf(5, 1, 0), 'kept');
-        assert.equal(handle.memory.cells.ownerOf(5, 1, 0), 'Alex');
-        assert.equal(handle.memory.cells.tagOf(6, 1, 0), 'placed');
+        assert.equal(handle.tagOf(5, 1, 0), 'kept');
+        assert.equal(handle.ownerOf(5, 1, 0), 'Alex');
+        assert.equal(handle.tagOf(6, 1, 0), 'placed');
     } finally { agent.bot.emit('end'); }
 
     const plain = plainAgent();
     const without = install(plain);
     try {
         plain.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x: 5, y: 1, z: 0 } });
-        assert.equal(without.memory.cells.tagOf(5, 1, 0), 'placed', 'without the link, as before');
+        assert.equal(without.tagOf(5, 1, 0), 'placed', 'without the link, as before');
     } finally { plain.bot.emit('end'); }
 });
 
@@ -110,28 +111,27 @@ test('a kept block is for whoever plainly asked for the action as it started, no
         placementKind: () => 'kept',
         watchRequests: () => ({ behind: () => ({ asked: true, by: 'Bob' }), soleAsker: () => now }),
     });
-    const cells = handle.memory.cells;
     const place = (id, x) => withAction({ id, bot: agent.bot }, () => agent.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x, y: 1, z: 0 } }));
     try {
         agent.bot.emit('action_start', { action: 'action:newAction', id: 1 });
         place(1, 5);
         now = { asked: null, by: null }; // Bob says "nice" while Alice's wall goes up
         place(1, 6);
-        assert.equal(cells.ownerOf(5, 1, 0), 'Alice');
-        assert.equal(cells.ownerOf(6, 1, 0), 'Alice', 'still Alice\'s: the action is hers');
+        assert.equal(handle.ownerOf(5, 1, 0), 'Alice');
+        assert.equal(handle.ownerOf(6, 1, 0), 'Alice', 'still Alice\'s: the action is hers');
         agent.bot.emit('action_complete', { id: 1 });
         // An action started with two players in the picture is nobody's but the bot's.
         agent.bot.emit('action_start', { action: 'action:newAction', id: 2 });
         place(2, 7);
-        assert.equal(cells.tagOf(7, 1, 0), 'kept');
-        assert.equal(cells.ownerOf(7, 1, 0), null);
+        assert.equal(handle.tagOf(7, 1, 0), 'kept');
+        assert.equal(handle.ownerOf(7, 1, 0), null);
         // A mode's action, and a block placed outside any action, are the bot's own whoever is asking.
         now = { asked: true, by: 'Alice' };
         agent.bot.emit('action_start', { action: 'mode:torch_placing', id: 3 });
         place(3, 8);
         agent.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x: 9, y: 1, z: 0 } });
-        assert.equal(cells.ownerOf(8, 1, 0), null);
-        assert.equal(cells.ownerOf(9, 1, 0), null);
+        assert.equal(handle.ownerOf(8, 1, 0), null);
+        assert.equal(handle.ownerOf(9, 1, 0), null);
     } finally { agent.bot.emit('end'); }
 });
 

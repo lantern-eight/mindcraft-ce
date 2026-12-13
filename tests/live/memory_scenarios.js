@@ -24,6 +24,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55924);
 const NAME = 'Rememberer';
@@ -129,12 +130,12 @@ try {
     // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
     installFairPlay(agent, { memoryDir });
     const handle = installWorldMemory(agent, { memoryDir, links: memoryLinks });
-    assert.ok(handle?.memory, 'world memory is on');
-    const memory = () => handle.memory;
+    assert.ok(storeOf(agent), 'world memory is on');
+    const memory = () => storeOf(agent);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
     const recall = what => getCommand('!recall').perform(agent, what);
     /** Lets the recorder finish the look-around it is in, and any it starts right after. */
-    const settled = async () => { await delay(400); await waitFor(() => !handle.recorder.busy, 20000, () => 'the look-around never finished'); await delay(300); };
+    const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
     const cellsOf = thing => [thing, thing.also].filter(Boolean).map(p => [p.x, p.y, p.z].join(',')).sort();
     const walkTo = (x, y, z) => act('test:walk', () => skills.goToPosition(bot, x, y, z, 0));
     /** Puts the bot in the exact middle of the platform, facing east: a walk can end a little off it. */
@@ -216,18 +217,18 @@ try {
         // Force a fresh look and time it with no budget, then again in the 4 ms slices the bot really uses.
         bot.emit('blockUpdate', null, { position: bot.entity.position });
         const started = performance.now();
-        handle.recorder.tick({ budgetMs: Infinity });
+        recorderOf(agent).tick({ budgetMs: Infinity });
         const whole = performance.now() - started;
-        assert.equal(handle.recorder.busy, false);
+        assert.equal(recorderOf(agent).busy, false);
         bot.emit('blockUpdate', null, { position: bot.entity.position });
         let slices = 0, longest = 0;
         do {
             const t = performance.now();
-            handle.recorder.tick({ budgetMs: 4 });
+            recorderOf(agent).tick({ budgetMs: 4 });
             longest = Math.max(longest, performance.now() - t);
             slices++;
-        } while (handle.recorder.busy && slices < 500);
-        assert.equal(handle.recorder.busy, false, 'the look-around finished');
+        } while (recorderOf(agent).busy && slices < 500);
+        assert.equal(recorderOf(agent).busy, false, 'the look-around finished');
         assert.ok(longest < 40, `one slice took ${longest.toFixed(1)} ms`);
         return { wholeLookMs: Number(whole.toFixed(1)), slices, longestSliceMs: Number(longest.toFixed(1)) };
     });

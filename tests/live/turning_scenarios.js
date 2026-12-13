@@ -31,6 +31,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW, LIVE_TURN } from '../helpers/live_view.js';
+import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55936);
 const NAME = 'Turner';
@@ -92,7 +93,7 @@ try {
 
     const act = (label, fn, minutes = 4) => agent.actions.runAction(label, fn, { timeout: minutes });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
-    const settled = async () => { await delay(400); await waitFor(() => !handle.recorder.busy, 20000, () => 'the look-around never finished'); await delay(300); };
+    const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
     const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
     const health = () => bot.health;
 
@@ -224,7 +225,7 @@ try {
             await skills.pickupNearbyItems(bot).catch(() => {});
             const gotStone = count('cobblestone');
             // Whether world memory ever had the tree behind: a search answers from memory for what is out of view.
-            const behind = [0, 1, 2].map(dy => handle.memory?.cells.read(-7, G + dy, Z + 1) ?? null);
+            const behind = [0, 1, 2].map(dy => storeOf(agent)?.cells.read(-7, G + dy, Z + 1) ?? null);
             // What is left lying about and what the bag holds, which the test may peek at: said when something is short.
             const lying = Object.values(bot.entities).filter(e => e.name === 'item').map(e => `${e.getDroppedItem?.()?.name ?? '?'}@${e.position.floored()}`);
             const bag = bot.inventory.items().map(item => `${item.name}x${item.count}@${item.slot}`);

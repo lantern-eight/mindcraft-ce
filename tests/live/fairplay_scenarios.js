@@ -100,7 +100,7 @@ try {
         memoryDir: mkdtempSync(path.join(tmpdir(), 'fair-live-memory-')),
     });
     assert.ok(handle, 'fair play installed');
-    assert.equal(Boolean(handle.memory), worldMemory, 'world memory is on or off as asked');
+    assert.equal(Boolean(agent.worldMemory), worldMemory, 'world memory is on or off as asked');
     assert.ok(handle.legs, 'routes are planned over what the bot has seen');
     assert.match(handle.scope, /^world:-?[0-9a-f]+\//, `what the bot knows is kept by the world's name: ${handle.scope}`);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });

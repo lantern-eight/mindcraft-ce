@@ -100,7 +100,7 @@ export function installRouting(agent, { config = settings } = {}) {
         handle.perception.start();
         handle.legs ??= installFairLegs(bot, { getPerception });
         // The bot sees all round at once, so it never turns to look before planning.
-        handle.corridors ??= installCorridors(bot, { config: merged, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory?.memory ?? null,
+        handle.corridors ??= installCorridors(bot, { config: merged, profile: agent.prompter?.profile, getMemory: () => agent.worldMemory ?? null,
             farView: farView(bot, { getPerception }), holdStuck: stuckHolder(agent) });
     };
     bot.on('spawn', onSpawn);

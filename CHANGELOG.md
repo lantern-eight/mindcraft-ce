@@ -9,6 +9,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.49.0-bedrock.1.51.0] - 2026-12-13
+
+World memory tells in the log when a world has grown big enough that saving or opening it can be felt, and
+modules round it ask it questions instead of reaching into its parts.
+
+### Added
+
+- World memory says in the log when saving a part of it written whole (the trail, things, places, change notes)
+  takes over 20 ms, or opening one takes over 100 ms: a sign that a world has outgrown saving that part in one
+  file. Each is said once per world and dimension while the bot runs ([docs/world-memory.md](docs/world-memory.md),
+  Known Limits).
+
 ## [1.48.0-bedrock.1.50.0] - 2026-12-13
 
 The bot leaves what it built to stay standing, as it does other players' builds, and a build it made for a
@@ -3140,7 +3152,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.48.0-bedrock.1.50.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...HEAD
+[1.49.0-bedrock.1.51.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.48.0-bedrock.1.50.0...v1.49.0-bedrock.1.51.0
 [1.48.0-bedrock.1.50.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.2-bedrock.1.49.2...v1.48.0-bedrock.1.50.0
 [1.47.2-bedrock.1.49.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.1-bedrock.1.49.1...v1.47.2-bedrock.1.49.2
 [1.47.1-bedrock.1.49.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.47.0-bedrock.1.49.0...v1.47.1-bedrock.1.49.1

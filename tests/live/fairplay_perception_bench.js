@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Times fair-play perception on real terrain (no model calls, free to run).
-//   node tests/live/fairplay_perception_bench.js            start a server, time, compare with the last release
+//   node tests/live/fairplay_perception_bench.js            start a server, time, compare with the release this
+//                                                           checkout is built on (or, for the release being
+//                                                           made, the one before it)
 //   node tests/live/fairplay_perception_bench.js --record   the same, then save the result for this release
 //   node tests/live/fairplay_perception_bench.js --port=N   time against a server already running; no compare
 //
@@ -21,6 +23,7 @@ import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { baselineOf, isReleased, recordRefusal } from '../helpers/release_baseline.js';
 import { vanillaFixture, delay } from './vanilla_fixture.js';
 
 // The world every recorded run is measured in. Changing it starts a new line of results, like a new game
@@ -41,6 +44,10 @@ const RESULTS = path.resolve('tests/live/perception_bench_results.json');
 const givenPort = process.argv.find(a => a.startsWith('--port='))?.split('=')[1];
 const record = process.argv.includes('--record');
 if (givenPort && record) throw new Error('--record needs the bench\'s own server (its seed is known); drop --port');
+const release = JSON.parse(readFileSync('package.json', 'utf8')).version;
+const released = isReleased(release);
+const refused = record ? recordRefusal(release, { released }) : null;
+if (refused) throw new Error(refused);
 
 // Our own server, unless one was named: normal terrain from the bench seed, everyone spawning on the same
 // spot (spawn radius 0) so every run looks at the same land.
@@ -150,7 +157,7 @@ const rounds = Array.from({ length: ROUNDS }, () => {
 });
 const pick = key => Object.fromEntries(Object.keys(rounds[0][key]).map(k => [k, middle(rounds.map(r => r[key][k]))]));
 const result = {
-    release: JSON.parse(readFileSync('package.json', 'utf8')).version,
+    release,
     date: new Date().toISOString().slice(0, 10),
     game_version: GAME_VERSION,
     seed: server ? BENCH_SEED : null,
@@ -164,12 +171,13 @@ bot.quit();
 if (server) await server.stop();
 console.log(JSON.stringify(result, null, 1));
 
-// Compare with the last result recorded on the same land (same seed, same game version) by another release.
+// Compare with a result recorded on the same land (same seed, same game version): the release this checkout is
+// built on, or, for the release being made, the one before it (release_baseline.js).
 let failed = false;
 const saved = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : { runs: [] };
 if (server) {
-    const sameLand = saved.runs.filter(r => r.seed === result.seed && r.game_version === result.game_version && r.release !== result.release);
-    const before = sameLand.at(-1);
+    const sameLand = saved.runs.filter(r => r.seed === result.seed && r.game_version === result.game_version);
+    const before = baselineOf(sameLand, release, { released });
     if (!before) {
         console.log(`\nNo result recorded yet for seed ${result.seed} on ${result.game_version}; nothing to compare with.`);
     } else {
