@@ -234,3 +234,23 @@ export function pinsOf(lockText) {
     }
     return [...pins].sort();
 }
+
+/**
+ * The kept lands that are not the same copy on every machine that holds one. The trips of a round compare only
+ * when they cross the same land, and a land each machine made for itself can differ from the others'.
+ * @param {{machine: string, land: string, print: string|null}[]} prints - each machine's fingerprint of each
+ *   land's files, null where it holds no copy yet
+ * @returns {{land: string, copies: string[][]}[]} for each land held in more than one version: the machines
+ *   holding each version, the version most machines hold first
+ */
+export function landsThatDiffer(prints) {
+    const lands = new Map();
+    for (const { machine, land, print } of prints) {
+        if (!print) continue;
+        if (!lands.has(land)) lands.set(land, new Map());
+        const copies = lands.get(land);
+        copies.set(print, [...(copies.get(print) ?? []), machine]);
+    }
+    return [...lands].filter(([, copies]) => copies.size > 1)
+        .map(([land, copies]) => ({ land, copies: [...copies.values()].sort((a, b) => b.length - a.length) }));
+}
