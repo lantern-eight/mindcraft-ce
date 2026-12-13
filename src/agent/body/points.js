@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: CC0-1.0
+// The bot's body: what its hands, eyes, legs and voice do, each as a pipeline (docs/framework.md).
+//
+// These are mineflayer's own methods, and the pathfinder's. Everything calls them through the bot (the skills,
+// the pathfinder, mineflayer's plugins, code the model writes), so a module that stands in a band here stands in
+// the way of all of them, and no module replaces a method of the bot itself.
+//
+// Each band says what is decided there, outermost first. Below every band is the method as the bot had it at its
+// first spawn: mineflayer's, in the edition's shape (src/agent/bedrock/java_shapes.js), under Mindcraft's check
+// that the action calling it has not been cancelled (src/agent/action_context.js).
+import { definePipeline } from '../framework/index.js';
+
+const bot = agent => agent.bot;
+const pathfinder = agent => agent.bot?.pathfinder;
+
+/** A pipeline over one of the bot's methods, there from the first spawn on. */
+const ofBot = (name, method, about, bands, more = {}) => definePipeline({ name, about, bands, method: { of: bot, name: method, at: 'firstSpawn' }, ...more });
+
+// ---- Eyes ----
+
+/**
+ * `bot.look(yaw, pitch, force)`: every turn of the head, the pathfinder's each tick it walks included.
+ * - `aim`: where the look is really headed (the pitch of a walking look).
+ * - `pace`: how fast the head gets there. A turn made in steps runs the rest of the pipeline once a step.
+ * - `guard`: what a look must not land on, judged at each step.
+ */
+export const LOOK = ofBot('look', 'look', 'Turns the head to a yaw and a pitch', ['aim', 'pace', 'guard']);
+
+/**
+ * `bot.lookAt(point, force)`: a look at a spot, which works out the yaw and pitch and calls `bot.look`.
+ * - `aim`: whether this look is made at all (a dig whose crosshair is already on the block).
+ */
+export const LOOK_AT = ofBot('look_at', 'lookAt', 'Turns the head to a spot', ['aim']);
+
+// ---- Hands, on blocks ----
+
+/**
+ * `bot.dig(block, forceLook, digFace)`.
+ * - `protect`: whose block it is, and whether the bot may break it.
+ * - `reach`: whether a player's hands could, from where the bot stands and looks.
+ * - `aim`: where on the block the crosshair goes.
+ */
+export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'aim']);
+
+/** `bot.placeBlock(referenceBlock, faceVector)`. `reach`: as for a dig. */
+export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['reach']);
+/** `bot._placeBlockWithOptions(referenceBlock, faceVector, options)`: what placeBlock is built on. `reach`: as for a dig. */
+export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['reach']);
+/** `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). `reach`: as for a dig. */
+export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['reach']);
+/** `bot.openContainer(block)`. `reach`: as for a dig. */
+export const OPEN_CONTAINER = ofBot('open_container', 'openContainer', 'Opens a container', ['reach']);
+/** `bot.openChest(block)`. `reach`: as for a dig. */
+export const OPEN_CHEST = ofBot('open_chest', 'openChest', 'Opens a chest', ['reach']);
+/** `bot.openFurnace(block)`. `reach`: as for a dig. */
+export const OPEN_FURNACE = ofBot('open_furnace', 'openFurnace', 'Opens a furnace', ['reach']);
+/**
+ * `bot.openBlock(block)`: what every way of opening a container block goes through, so one observer of it sees
+ * every container the bot opens. `reach`: as for a dig.
+ */
+export const OPEN_BLOCK = ofBot('open_block', 'openBlock', 'Opens a block that has a window', ['reach']);
+
+// ---- Hands, on mobs ----
+
+/**
+ * `bot.attack(entity)`. Not async in mineflayer, and the combat plugin calls it on its own timer.
+ * - `reach`: whether a player could land the hit. A swing that may not be made is refused to an action, and
+ *   just not made for the plugin.
+ */
+export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['reach'], { sync: true });
+/** `bot.activateEntity(entity)`. `reach`: as for a hit. */
+export const ACTIVATE_ENTITY = ofBot('activate_entity', 'activateEntity', 'Uses a mob', ['reach']);
+/** `bot.useOn(entity)`. `reach`: as for a hit. */
+export const USE_ON = ofBot('use_on', 'useOn', 'Uses the held item on a mob', ['reach']);
+
+// ---- Legs ----
+
+/**
+ * `bot.setControlState(control, state)`: a movement key pressed or let go. The pathfinder calls it every physics
+ * tick, so what stands here is short.
+ * - `hold`: a key that may not be pressed for now (no jumping among the crops).
+ * - `steer`: which keys take the bot the way it means to go, from the way it faces.
+ */
+export const CONTROL = ofBot('control', 'setControlState', 'Presses a movement key, or lets it go', ['hold', 'steer'], { sync: true });
+
+/**
+ * `bot.pathfinder.goto(goal)`: a walk to a goal, to its end.
+ * - `look`: what the bot looks at before and along the walk, and what it does when no way is found.
+ */
+export const GOTO = definePipeline({
+    name: 'goto', about: 'Walks to a goal', bands: ['look'],
+    method: { of: pathfinder, name: 'goto', at: 'firstSpawn' },
+});
+
+/**
+ * `bot.pathfinder.bestHarvestTool(block)`: the tool a walk digs a block with, asked for every block a route
+ * search weighs digging, and again when the walk digs it.
+ * - `choose`: another choice than the fastest tool.
+ */
+export const HARVEST_TOOL = definePipeline({
+    name: 'harvest_tool', about: 'Chooses the tool a walk digs a block with', bands: ['choose'], sync: true,
+    method: { of: pathfinder, name: 'bestHarvestTool', at: 'firstSpawn' },
+});
+
+/**
+ * `bot.autoEat.eat(...)`: a meal the eating plugin starts on its own.
+ * - `share`: whether the hands are free for it. A meal passed up answers `false`, as the plugin's own does.
+ */
+export const EAT = definePipeline({
+    name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['share'],
+    method: { of: agent => agent.bot?.autoEat, name: 'eat', at: 'firstSpawn' },
+});
+
+// ---- Voice ----
+
+/**
+ * `bot.chat(message)`. It is there from the moment mineflayer's plugins are loaded, and things are said before
+ * the first spawn.
+ * - `filter`: what may be said, and how it is worded. A message refused is dropped.
+ */
+export const CHAT = definePipeline({
+    name: 'chat', about: 'Says something in chat', bands: ['filter'], sync: true, refused: () => undefined,
+    method: { of: bot, name: 'chat', at: 'plugins' },
+});
+
+/** `bot.whisper(username, message)`. `filter`: as for chat. */
+export const WHISPER = definePipeline({
+    name: 'whisper', about: 'Whispers to a player', bands: ['filter'], sync: true, refused: () => undefined,
+    method: { of: bot, name: 'whisper', at: 'plugins' },
+});
+
+// ---- Modes ----
+
+/**
+ * `bot.modes.setOn(name, on)`: a mode turned on or off, by a command, a profile or code.
+ * - `lock`: a mode that may not be turned on. A switch refused answers `false`, so whoever asked can say so.
+ */
+export const MODE_SWITCH = definePipeline({
+    name: 'mode_switch', about: 'Turns one of the bot\'s modes on or off', bands: ['lock'], sync: true, refused: () => false,
+    method: { of: agent => agent.bot?.modes, name: 'setOn' },
+});
+
+/** `bot.modes.loadJson(json)`: every mode set at once, from a profile or a save. `lock`: as for one mode. */
+export const MODE_LOAD = definePipeline({
+    name: 'mode_load', about: 'Sets all of the bot\'s modes from a saved state', bands: ['lock'], sync: true,
+    method: { of: agent => agent.bot?.modes, name: 'loadJson' },
+});

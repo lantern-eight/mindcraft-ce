@@ -13,7 +13,8 @@ import { getCommand, getCommands, parseCommandMessage } from '../../src/agent/co
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from '../helpers/slots.js';
 import { markField, nearestField, readOwner, readTending } from '../../src/agent/farming/commands.js';
 import { findField } from '../../src/agent/farming/field.js';
 import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.js';
@@ -49,8 +50,8 @@ function fair(w, options = {}) {
     const bot = stubBot(w, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, pitch: -0.4, ...options });
     const perception = createPerception({ bot, rules: STRICT, getStateId: w.getStateId, ...NO_BUDGETS });
     registerFairPlay(bot, { perception, policy: STRICT });
-    setWorldQueries(fairQueries);
-    return { bot, done: () => { setWorldQueries(null); unregisterFairPlay(bot); } };
+    answer(bot, WORLD_QUERIES, fairQueries);
+    return { bot, done: () => unregisterFairPlay(bot) };
 }
 
 test('under fair play the field is what the bot sees, and a crop is ripe or not only when seen', () => {
@@ -217,6 +218,7 @@ test('the setting adds the field commands, and MindServer knows it with the same
     const book = installed.book();
     book.mark([{ x: 2, y: 0, z: 0 }], { owner: 'Alice' });
     installed.save();
+    installed.stop();
     const again = installFarming({ name: 'Andy', bot, handleMessage: async () => {} }, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.equal(again.book().whose([{ x: 2, y: 0, z: 0 }]).owner, 'Alice');
 });

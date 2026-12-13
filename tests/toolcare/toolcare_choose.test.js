@@ -8,7 +8,7 @@ import itemFactory from 'prismarine-item';
 import blockFactory from 'prismarine-block';
 import registryFactory from 'prismarine-registry';
 import { chooseDigTool, isWorn, usesLeft, WORN_USES } from '../../src/agent/toolcare/choose.js';
-import { careForTools, installToolCare } from '../../src/agent/toolcare/install.js';
+import { installToolCare } from '../../src/agent/toolcare/install.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
 const registry = registryFactory(GAME_VERSION);
@@ -63,17 +63,16 @@ test('tool care answers the pathfinder\'s question in its place, once the pathfi
     const silk = item('diamond_pickaxe', { enchants: [{ name: 'silk_touch', lvl: 1 }] });
     const iron = item('iron_pickaxe');
     bot.inventory = { items: () => [silk, iron] };  // a new list each time, as mineflayer's is
-    bot.entity = { effects: {} };
     const stock = () => silk;
     // Off unless the setting is an outright true.
-    assert.equal(installToolCare({ bot }, { config: {} }), false);
+    assert.equal(installToolCare({ bot }, { config: {} }), null);
     assert.equal(installToolCare({ bot }, { config: { tool_care: true } }), true);
     // The pathfinder loads after the agent starts: the choice goes in at spawn.
     bot.pathfinder = { bestHarvestTool: stock };
     assert.equal(bot.pathfinder.bestHarvestTool, stock);
+    bot.entity = { effects: {} };
     bot.emit('spawn');
     assert.equal(bot.pathfinder.bestHarvestTool(block('stone')).name, 'iron_pickaxe');
-    assert.equal(careForTools(bot), false, 'and only once');
     // The answer is kept while the bag holds the same items, and worked out again when it changes.
     assert.equal(bot.pathfinder.bestHarvestTool(block('stone')), iron, 'the same items');
     bot.inventory = { items: () => [silk] };

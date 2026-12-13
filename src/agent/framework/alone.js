@@ -14,7 +14,8 @@ import { followBot } from './bot_lifetimes.js';
  * @returns {object}
  */
 export function kernelFor(agent) {
-    const held = kernelOf(agent);
+    // An agent made up round a bot for the occasion (`{ bot }`) is the agent that bot already has a kernel for.
+    const held = kernelOf(agent) ?? kernelOf(agent.bot);
     if (held) return held;
     const kernel = createKernel({ agent, config: settings, profile: agent.prompter?.profile ?? {} });
     const bot = agent.bot;

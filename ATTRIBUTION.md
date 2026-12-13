@@ -341,7 +341,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/toolcare/` (all files)
 - `src/agent/trips/` (all files)
 - `src/agent/corridor/` (all files)
-- `src/agent/framework/` (all files), `src/agent/modules.js`
+- `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/body/` (all files)
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/points.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/stairs_down.js`, `src/agent/library/path_verdicts.js`,

@@ -304,13 +304,13 @@ try {
         return { ...walk, dug: [...changed.sandstone, ...changed.stone] };
     });
     // Tool care, in the shut-in scene with tools in the bag: which pickaxe the walk out digs with.
-    const { careForTools } = await import('../../src/agent/toolcare/install.js');
+    const { installToolCare } = await import('../../src/agent/toolcare/install.js');
     const held = name => bot.inventory.items().find(item => item.name === name);
     // A pickaxe given with this much wear: Java writes it as the item's damage, Bedrock as its data value.
     const giveWorn = (name, damage) => cmd(stage.edition === 'bedrock' ? `give ${NAME} ${name} 1 ${damage}` : `give ${NAME} ${name}[damage=${damage}]`);
 
     await step('with tool care, a walk out through stone digs with the plain pickaxe and keeps the enchanted one', async () => {
-        assert.ok(careForTools(bot), 'tool care is in place');
+        assert.ok(installToolCare({ bot }, { config: { tool_care: true } }), 'tool care is in place');
         await shutInScene({ built: false });
         // The enchanted one is given first, held and enchanted where it is held, as the console enchants.
         await cmd(`give ${NAME} diamond_pickaxe`);
