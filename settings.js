@@ -202,9 +202,11 @@ const settings = {
     "corridors": true,
     "corridors_custom": {},
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
-    // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_chests
-    // and protect_animals are reserved. Works with fair play on or off. See docs/good-neighbor.md.
-    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protected_areas": [] },
+    // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_players
+    // keeps it from attacking other players; protect_animals from attacking mobs that are plainly someone's (with
+    // a name tag, tamed, on a lead, fenced in) and young animals. protect_chests is reserved. Works with fair
+    // play on or off. See docs/good-neighbor.md.
+    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protect_players": true, "protected_areas": [] },
 
     // Allows generated executable code (newAction/executeCode/augments) with host access.
     // Ordinary mining, crafting and building tools work while this is false.

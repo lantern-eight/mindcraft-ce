@@ -245,9 +245,9 @@ Fair play is honest about what it doesn't cover yet:
   comes out in daylight. So under fair play the camera is off: native vision (`native_vision`), and the older
   `!lookAtPlayer` and `!lookAtPosition`, which are hidden from the model and refused
   ([native-vision.md](native-vision.md)).
-- **Good-neighbor rules** are part built: the bot doesn't break other players' builds
-  ([good-neighbor.md](good-neighbor.md)). Not looting their chests and not hurting their animals are planned,
-  and `protect_chests` and `protect_animals` are reserved for them.
+- **Good-neighbor rules** are part built: the bot doesn't break other players' builds, and doesn't attack
+  other players or their animals ([good-neighbor.md](good-neighbor.md)). Not looting their chests is planned,
+  and `protect_chests` is reserved for it.
 - **The code runner isn't a CPU sandbox.** Model-written code that loops forever without waiting stalls
   the agent. Keep `allow_insecure_coding` off unless you need it.
 

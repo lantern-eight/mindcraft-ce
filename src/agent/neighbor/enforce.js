@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where the protection rule is enforced: the pathfinder's "may I break this?" and the bot's own dig.
+// Where the rules are enforced: the pathfinder's "may I break this?", the bot's own dig, and its attacks.
 //
 // Rules in code can't be talked out of in chat, so the rule sits under everything that breaks a block,
 // not in the prompt:
@@ -13,6 +13,8 @@
 //   - `bot.dig` is wrapped, so a skill, generated code, or the pathfinder digging on a plan made before the
 //     bot saw what it was digging, is refused with words the model can act on. The bot gets its `dig` when
 //     mineflayer's plugins load, a moment after it is made, so the wrap goes on then.
+//   - `bot.attack` is wrapped the same way, and the combat plugin's `attack`, for the rule about players and
+//     mobs (mobs.js): every swing by a skill, a reflex or generated code goes through one of the two.
 import pf from 'mineflayer-pathfinder';
 
 const guarded = new WeakMap(); // bot -> protector
@@ -53,10 +55,11 @@ function adviceFor(reason, where) {
  * rules are installed on it in between.
  * @param {object} bot - the mineflayer bot
  * @param {() => void} attach
+ * @param {() => boolean} [loaded] - whether the plugins are loaded: by default, whether the bot has its `dig`
  * @returns {() => void} calls it off, when it hasn't run yet
  */
-export function oncePluginsLoad(bot, attach) {
-    if (typeof bot.dig === 'function' || typeof bot.once !== 'function') { attach(); return () => {}; }
+export function oncePluginsLoad(bot, attach, loaded = () => typeof bot.dig === 'function') {
+    if (loaded() || typeof bot.once !== 'function') { attach(); return () => {}; }
     bot.once('inject_allowed', attach);
     return () => bot.off?.('inject_allowed', attach);
 }
@@ -90,3 +93,55 @@ export function guardBot(bot, protector) {
 
 /** The protector guarding a bot, or null. */
 export const protectorOf = bot => guarded.get(bot) ?? null;
+
+const mobRules = new WeakMap(); // bot -> the rule for players and mobs (mobs.js)
+
+/** The error a refused attack throws, worded for the model. */
+function attackRefusal(reason) {
+    return Object.assign(new Error(`Attacking ${reason.who} refused: ${reason.text}. ${reason.hint}`), { code: 'good_neighbor', reason: reason.why });
+}
+
+/**
+ * Puts one bot's attacks under the rule for players and mobs: a hit on one it must leave alone is refused, and
+ * the combat plugin is never set on one. A target the plugin is already chasing that turns out to be spared (a
+ * cow that walked into a pen) is dropped without a word: its swings come from the game tick, where nothing
+ * could read a refusal.
+ * @param {object} bot - the mineflayer bot
+ * @param {{refusal: (entity: object) => object|null, struck: (entity: object) => void}} rule - from mobs.js
+ * @returns {() => void} undoes it
+ */
+export function guardAttacks(bot, rule) {
+    mobRules.set(bot, rule);
+    let attack = null, guardedAttack = null, pvp = null, chase = null, guardedChase = null;
+    const cancel = oncePluginsLoad(bot, () => {
+        if (typeof bot.attack === 'function') {
+            attack = bot.attack;
+            guardedAttack = bot.attack = function (entity, ...rest) {
+                const now = mobRules.get(bot);
+                const reason = now?.refusal(entity);
+                if (reason && bot.pvp?.target === entity) { bot.pvp.forceStop?.(); return undefined; }
+                if (reason) throw attackRefusal(reason);
+                now?.struck(entity);
+                return attack.call(this, entity, ...rest);
+            };
+        }
+        pvp = bot.pvp;
+        if (typeof pvp?.attack === 'function') {
+            chase = pvp.attack;
+            guardedChase = pvp.attack = function (entity, ...rest) {
+                const reason = mobRules.get(bot)?.refusal(entity);
+                if (reason) throw attackRefusal(reason);
+                return chase.call(this, entity, ...rest);
+            };
+        }
+    }, () => typeof bot.attack === 'function');
+    return () => {
+        cancel();
+        mobRules.delete(bot);
+        if (attack && bot.attack === guardedAttack) bot.attack = attack;
+        if (chase && pvp.attack === guardedChase) pvp.attack = chase;
+    };
+}
+
+/** The rule guarding a bot's attacks, or null. */
+export const mobRuleOf = bot => mobRules.get(bot) ?? null;

@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- Good-neighbor rules cover players and animals. The bot never attacks another player (`good_neighbor.protect_players`,
+  on by default; the model has no `!attackPlayer` command then). And it leaves alone a mob that is plainly
+  someone's: one with a name tag, a tamed one, one on a lead, an animal that is fenced in, and a young animal
+  (`good_neighbor.protect_animals`, which was reserved). A hit on one is refused with the reason, whatever tries
+  it. A player lets the bot take animals from a pen by typing `!allowHunt cow 2` in chat
+  ([docs/good-neighbor.md](docs/good-neighbor.md#players-and-animals)).
+
 ### Fixed
 
 - Good-neighbor rules refuse a dig of someone's block on a bot started the usual way. The refusal was put on the
