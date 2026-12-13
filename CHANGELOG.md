@@ -17,6 +17,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   (`good_neighbor.protect_animals`, which was reserved). A hit on one is refused with the reason, whatever tries
   it. A player lets the bot take animals from a pen by typing `!allowHunt cow 2` in chat
   ([docs/good-neighbor.md](docs/good-neighbor.md#players-and-animals)).
+- Good-neighbor rules keep lava, fire and TNT away from what is someone's: a lava bucket is not emptied within
+  6 blocks of a block the bot may not break, of another player or of an animal it leaves alone, flint and steel
+  or a fire charge not used within 4 blocks (of blocks, only those that burn), and TNT not placed within 8
+  ([docs/good-neighbor.md](docs/good-neighbor.md#lava-fire-and-tnt)).
 - `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
   the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
   from a hostile mob it may not fight (a named zombie) when it comes.
