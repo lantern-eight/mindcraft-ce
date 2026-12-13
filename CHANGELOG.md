@@ -27,6 +27,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   left other players' builds alone, but the refusal of the dig itself was put on before the bot had its `dig`,
   and so never was: code the model wrote, or a walk digging on a plan made before the bot saw whose block it was,
   could break one.
+- **`blocked_actions` blocks a module's commands too.** The block was applied once, before the modules added
+  their commands, so `!recall`, `!explore` and the like stayed in reach when listed. A blocked command is now left
+  out whenever the commands are read.
 - **The bot no longer looks an enderman in the eye.** The guard on its looks was put on before the bot had its
   `look`, and so never was.
 

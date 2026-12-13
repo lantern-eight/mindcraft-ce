@@ -14,9 +14,14 @@ for (let command of commandList) {
     commandMap[command.name] = command;
 }
 
+// Fork hook (docs/core-hooks.md, 64): a blocked command is left out wherever the commands are read, whoever
+// adds it and whenever, so a command a module adds after the block was set is blocked too.
+const blockedCommands = new Set();
+const shown = command => !blockedCommands.has(command.name);
+
 // Expose canonical definitions to native tool calling without a second registry of actions.
 export function getCommands() {
-    return Object.values(commandMap);
+    return Object.values(commandMap).filter(shown);
 }
 
 const TOPOGRAPHY_COMMANDS = new Set(topographyList.map(command => command.name));
@@ -51,30 +56,40 @@ export function commandUnavailableMessage(agent, name) {
 }
 
 export function getCommand(name) {
-    return commandMap[name];
+    return blockedCommands.has(name) ? undefined : commandMap[name];
 }
 
 // Lets a module add a command of its own without editing the lists in actions.js and queries.js.
 // Returns false when a command of that name already exists. A different command holding the name is
 // warned about, since the module's command then goes missing; the same command again (a module installed
-// twice in one process) is quietly left as it is. A module that means to take over a name blacklists the
-// old command first. `action: true` says the command makes the bot do something, as opposed to answering
-// a question, so isAction() treats it like the built-in ones.
-export function registerCommand(command, { action = false } = {}) {
+// twice in one process) is quietly left as it is. `action: true` says the command makes the bot do something,
+// as opposed to answering a question, so isAction() treats it like the built-in ones.
+//
+// A module that means to take a name over from the command that holds it says so with `replace: true`: its
+// command stands in the other's place from then on. One command may take a name over; a second one that tries
+// is an error, since which of the two the bot ended up with would depend on the order they came in.
+export function registerCommand(command, { action = false, replace = false } = {}) {
     if (!command?.name?.startsWith('!') || typeof command.perform !== 'function')
         throw new Error('A command needs a name starting with "!" and a perform function');
     const holder = commandMap[command.name];
-    if (holder) {
-        if (holder !== command)
-            console.warn(`Command ${command.name} was not added: another command already has that name`);
+    if (holder === command) return false;
+    if (holder && !replace) {
+        console.warn(`Command ${command.name} was not added: another command already has that name`);
         return false;
+    }
+    if (holder) {
+        if (takenOver.has(command.name)) throw new Error(`Command ${command.name} was taken over already: two commands can't both replace it`);
+        takenOver.add(command.name);
+        commandList.splice(commandList.indexOf(holder), 1);
     }
     commandMap[command.name] = command;
     commandList.push(command);
     if (action) actionsList.push(command);
     return true;
 }
+const takenOver = new Set(); // the names a command was given in another's place
 
+// Blocks commands by name, from now on. The names are kept, not the commands: see blockedCommands.
 export function blacklistCommands(commands) {
     const unblockable = ['!stop', '!stats', '!inventory', '!goal'];
     for (let command_name of commands) {
@@ -82,9 +97,7 @@ export function blacklistCommands(commands) {
             console.warn(`Command ${command_name} is unblockable`);
             continue;
         }
-        delete commandMap[command_name];
-        const index = commandList.findIndex(command => command.name === command_name);
-        if (index !== -1) commandList.splice(index, 1);
+        blockedCommands.add(command_name);
     }
 }
 
@@ -101,7 +114,7 @@ export function containsCommand(message) {
 export function commandExists(commandName) {
     if (!commandName.startsWith("!"))
         commandName = "!" + commandName;
-    return commandMap[commandName] !== undefined;
+    return getCommand(commandName) !== undefined;
 }
 
 /**
@@ -309,7 +322,7 @@ export function getCommandDocs(agent) {
     let docs = `\n*COMMAND DOCS\n You can use the following commands to perform actions and get information about the world. 
     Use the commands with the syntax: !commandName or !commandName("arg1", 1.2, ...) if the command takes arguments.\n
     Do not use codeblocks. Use double quotes for strings. Only use one command in each response, trailing commands and comments will be ignored.\n`;
-    for (let command of commandList) {
+    for (let command of commandList.filter(shown)) {
         if (isCommandHidden(agent, command.name)) {
             continue;
         }

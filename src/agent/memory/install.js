@@ -22,7 +22,7 @@ import { OPEN_BLOCK } from '../body/points.js';
 import { ACTION } from '../action/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
+import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { waypointListener } from './waypoints.js';
@@ -259,8 +259,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
     // the map's !mapRecall.
-    if (getCommand('!recall') && getCommand('!recall') !== recallCommand) blacklistCommands(['!recall']);
-    registerCommand(recallCommand);
+    registerCommand(recallCommand, { replace: true });
     registerCommand(placesCommand);
     registerCommand(namePlaceCommand);
     // Places a player told the bot of. Who is behind each request is kept, so only a player can tell (the model
