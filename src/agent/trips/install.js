@@ -1,24 +1,36 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns the trip commands on for an agent. Called once from agent.js.
+// The trip commands as a module of the agent: when they are on, and what is set up.
 //
 // They are behind their own setting (`trips`) and need nothing else from this fork. With fair play on, the walks
 // they make plan with fair legs like any other; with corridors on, a far trip is walked along a corridor; with
 // stuck recovery on, a trip told not to dig doesn't dig by hand either.
-import settings from '../settings.js';
+import { defineModule, runAlone } from '../framework/index.js';
 import { registerCommand } from '../commands/index.js';
 import { tripCommands } from './commands.js';
 
-/**
- * @param {object} agent
- * @param {object} [options]
- * @param {object} [options.config] - the settings to go by
- * @param {object} [options.deps] - stand-ins for the walks, for tests
- * @returns {{commands: string[]}|null} what was added, or null when the setting is off
- */
-export function installTrips(agent, { config = settings, deps = {} } = {}) {
+/** Trips, as a module of the agent (docs/framework.md). */
+export const trips = defineModule({
+    name: 'trips',
+    about: 'Commands that say how a trip may get there: on foot, digging, building',
     // Only an outright `true` turns it on, so a config that leaves the key out gets stock behavior.
-    if (config.trips !== true) return null;
-    const commands = tripCommands(deps);
+    enabled: config => config.trips === true,
+    setup,
+});
+
+/**
+ * Sets the trip commands up on an agent by hand: a test, a live scene, a host of its own.
+ * @param {object} agent
+ * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
+ * @returns {{commands: string[]}|null} what `setup` returns, or null when the settings leave it off
+ */
+export const installTrips = (agent, options) => runAlone(trips, agent, options);
+
+/**
+ * @param {object} ctx - the module's context. Its options: `deps`, stand-ins for the walks, for tests
+ * @returns {{commands: string[]}} what was added
+ */
+function setup(ctx) {
+    const commands = tripCommands(ctx.options.deps ?? {});
     for (const command of commands) registerCommand(command, { action: true });
-    return { commands: commands.map(c => c.name) };
+    return { commands: commands.map(command => command.name) };
 }
