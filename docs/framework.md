@@ -133,12 +133,12 @@ interceptor is handed the rest of the pipeline as `next`, and decides what becom
 ```js
 // The code that owns what is done defines the pipeline, in its points.js:
 export const DIG = definePipeline({
-    name: 'dig', about: 'Breaks a block', bands: ['guard', 'aim'],
+    name: 'dig', about: 'Breaks a block', bands: ['protect', 'reach', 'aim'],
     method: { of: agent => agent.bot, name: 'dig', at: 'firstSpawn' },
 });
 
 // A module stands in a band:
-ctx.intercept(DIG, 'guard', async (next, block, ...rest) => {
+ctx.intercept(DIG, 'reach', async (next, block, ...rest) => {
     if (tooFar(block)) throw new Refusal(`${block.name} is out of reach`);
     return await next(block, ...rest);
 });
@@ -169,6 +169,11 @@ ctx.observe(DIG, ({ outcome, args, result, error }) => { /* 'done', 'refused' or
   the call has ended, with what the caller got, cannot change it, and one that throws is reported and stops
   nothing.
 - **Nothing is put together at a call.** The interceptors become one function when they change.
+
+**What the bot's body does is in `src/agent/body/points.js`:** its looks, digs, placing, clicks, hits,
+movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's own method, with a line on
+what each band decides. A module that wants a say in any of them stands in a band there, and no module
+replaces a method of the bot.
 
 ## The Order
 
@@ -220,4 +225,7 @@ there that you would run yourself.
 | `src/agent/framework/scope.js` | Scopes: what is attached for a stretch, undone when it ends |
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
+| `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
 | `tests/framework/` | The tests of all of the above |
+| `tests/body/` | The order of the modules' pieces in the body's pipelines, together on one bot |
+| `tests/helpers/slots.js`, `tests/helpers/attach.js` | For a test: answers a slot, or sets one piece of a module up, on a bot |
