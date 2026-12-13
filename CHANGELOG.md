@@ -17,6 +17,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   (`good_neighbor.protect_animals`, which was reserved). A hit on one is refused with the reason, whatever tries
   it. A player lets the bot take animals from a pen by typing `!allowHunt cow 2` in chat
   ([docs/good-neighbor.md](docs/good-neighbor.md#players-and-animals)).
+- `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
+  the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
+  from a hostile mob it may not fight (a named zombie) when it comes.
 
 ### Fixed
 

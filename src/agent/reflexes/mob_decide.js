@@ -34,7 +34,8 @@
 //   fight   the fight takes it on, alone or not, strong or not; it counts toward no crowd and no 5b
 //   flee    backed away from as soon as it comes for the bot (after rule 4), instead of fought
 //   ignore  as if it weren't there, but for rule 3 and as a mob that could have dealt a hit (rule 7)
-// A mob with no order goes by the rules above.
+// A mob with no order goes by the rules above. A mob the bot leaves alone, being someone's (`spared`: named,
+// tamed, on a lead), comes with an order to flee marked `spared`, whatever was ordered for its kind.
 //
 // Seen means in view now. Under fair play that is what the bot sees; without it, every mob the server
 // tracks. Neither ever reads a mob out of view: a stand-in where one was last seen counts only as a place
@@ -168,7 +169,9 @@ export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), owner
     if (toFlee.length) {
         const distance = Math.max(...toFlee.map(mob => orderOf(mob).distance ?? RETREAT_TO));
         const key = toFlee.length === 1 ? `id:${toFlee[0].id}` : 'ordered';
-        return { stance: 'retreat', key, from: pointsOf(toFlee), ids: toFlee.map(mob => mob.id), reason: 'ordered', name: toFlee[0].name, names: toFlee.map(mob => mob.name), distance };
+        // Backed away from because they are someone's, not because the bot was told to.
+        const reason = toFlee.every(mob => orderOf(mob).spared) ? 'spared' : 'ordered';
+        return { stance: 'retreat', key, from: pointsOf(toFlee), ids: toFlee.map(mob => mob.id), reason, name: toFlee[0].name, names: toFlee.map(mob => mob.name), distance };
     }
 
     // 5. Outnumbered: a fight the bot took on one mob doesn't hold this back, a second one changes it. A mob
