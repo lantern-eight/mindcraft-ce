@@ -19,11 +19,13 @@ function blocked(refusal) {
  * - `news`: what has happened meanwhile that the model should hear of, added to the next result.
  * - `guard`: whether the bot may act at all. An action refused is not started: it answers a `blocked` result
  *   with the refusal's words, and its `code` when it has one.
- * - `notes`: what the action itself leaves to say, added to its result.
+ * - `notes`: what the bot noticed along the way, added to its result.
+ * - `hint`: what the result means, in a sentence, where its own words would mislead (a search that found
+ *   nothing, under fair play). Innermost, so it comes right after the action's own words.
  *
  * Below every band is the runner: its wait for a reflex's hold (src/agent/action_hold.js), its queue, and the
  * action.
  */
 export const ACTION = definePipeline({
-    name: 'action', about: 'Runs one of the bot\'s actions to its end', bands: ['news', 'guard', 'notes'], refused: blocked,
+    name: 'action', about: 'Runs one of the bot\'s actions to its end', bands: ['news', 'guard', 'notes', 'hint'], refused: blocked,
 });

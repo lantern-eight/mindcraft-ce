@@ -8,7 +8,7 @@
 //   !places           the places it knows, near and far, and what is at each
 //   !namePlace(name)  names the place it is standing in
 //   !rememberToldPlace(name, where)   a place a player told it of, kept apart until seen (told.js)
-//   !goToPlace(name)  walks to a place, told or seen (registered as an action by the fair-play installer)
+//   !goToPlace(name)  walks to a place, told or seen (registered as an action when memory is set up)
 // Change notes are also added to the result of the action during which they were noticed, once each.
 //
 // Everything here is text built from the store. Nothing reads the live world.

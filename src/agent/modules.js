@@ -23,9 +23,9 @@ import trips from './trips/index.js';
 
 /** The built-in modules, in order. Each is off unless its setting turns it on. */
 export const MODULES = Object.freeze([
-    // First: it locks cheat mode and opens world memory, fair legs and corridors itself when it is on.
+    // First: it locks cheat mode, and makes the fair legs and corridors itself when it is on.
     fairPlay,
-    // Opens world memory when fair play is off.
+    // Records under fair play's rules of sight when they are in force, and its own when not.
     worldMemory,
     // Routes long walks over the map, and over corridors when fair play is off.
     routing,

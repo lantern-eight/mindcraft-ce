@@ -26,7 +26,7 @@
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import { defineModule, Refusal, runAlone } from '../framework/index.js';
+import { ask, defineModule, Refusal, runTogether } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
@@ -52,7 +52,9 @@ import { installCorridors } from '../corridor/install.js';
 import { stuckHolder } from '../recovery/install.js';
 import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
-import { asAction, installWorldMemory } from '../memory/index.js';
+import worldMemory, { asAction } from '../memory/index.js';
+import { WORLD_MEMORY } from '../memory/points.js';
+import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { scopeOf } from '../scope/scope.js';
 import { memoryLinks } from '../library/memory_links.js';
 import { registerCommand } from '../commands/index.js';
@@ -119,22 +121,22 @@ export const fairPlay = defineModule({
 });
 
 /**
- * Sets fair play up on an agent by hand: a test, a live scene, a host of its own.
+ * Sets fair play up on an agent by hand: a test, a live scene, a host of its own. World memory is set up with
+ * it when its setting is on, as at a start, since the two share one perception.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export const installFairPlay = (agent, options) => runAlone(fairPlay, agent, options);
+export const installFairPlay = (agent, options) => runTogether([fairPlay, worldMemory], agent, { links: memoryLinks, ...options })[0];
 
 /**
- * @param {object} ctx - the module's context, after initModes. Its options: `saveEveryMs` and `memoryDir`, for
- *   world memory; `perceptionOptions`; `wiringWorld`, what the wiring check asks (world.js, or a stand-in in
- *   tests)
+ * @param {object} ctx - the module's context, after initModes. Its options: `perceptionOptions`; `wiringWorld`,
+ *   what the wiring check asks (world.js, or a stand-in in tests)
  * @returns {object} the fair-play handle (also stored on agent.fairPlay)
  */
 function setup(ctx) {
     const { agent, config } = ctx;
-    const { saveEveryMs = 60_000, memoryDir = null, perceptionOptions = {}, wiringWorld = worldModule } = ctx.options;
+    const { perceptionOptions = {}, wiringWorld = worldModule } = ctx.options;
     const policy = resolvePolicy({ ...config, ...ctx.profile });
     const narrowView = (policy.fov_degrees ?? 360) < 360 && policy.sight !== 'all';
     const bot = agent.bot;
@@ -156,11 +158,7 @@ function setup(ctx) {
         return next(...args);
     });
     // An empty-handed search gets one sentence explaining what "not found" means under fair play.
-    // And, with world memory on, any change the bot noticed along the way, once.
-    ctx.intercept(ACTION, 'notes', async (next, ...args) => {
-        const result = withSearchHint(await next(...args), { remembers: !!agent.worldMemory });
-        return agent.worldMemory ? agent.worldMemory.withNotes(result) : result;
-    });
+    ctx.intercept(ACTION, 'hint', async (next, ...args) => withSearchHint(await next(...args), { remembers: !!ask(bot, WORLD_MEMORY) }));
     const permissions = watchPermissions(bot, {
         onViolation: reason => {
             violation = reason;
@@ -252,8 +250,8 @@ function setup(ctx) {
     // A walk by the pathfinder's goto goes by the legs, once the bot has them (at its spawn, below).
     if (policy.route_planning === 'seen') lookOnWalks(ctx);
 
-    // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
-    const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs, links: memoryLinks });
+    // The rules of sight in force, for whoever looks on the bot's behalf: world memory records under them.
+    ctx.provide(SIGHT_RULES, policy);
 
     // What the stock skills and world.js ask of fair play (library/points.js), answered once, at the first spawn.
     let answered = false;
@@ -277,22 +275,23 @@ function setup(ctx) {
         if (policy.sight !== 'all') ctx.provide(DIG_DOWN_WAY, (b, distance) => digStairsDown(b, distance, { breakBlockAt: skills.breakBlockAt, log: skills.log }));
     };
 
-    // Each spawn may be a new dimension (or a new world identity). With world memory on, memory has opened this
-    // one's perception; without it, fair play makes its own.
+    // What the bot perceives in the world it is in. With world memory on, memory opens it for each world and
+    // dimension, since it answers from what memory holds too; without it, fair play makes its own.
+    ctx.at('scope', life => {
+        if (ask(bot, WORLD_MEMORY)) return;
+        const perception = createPerception({ bot, rules: policy, ...perceptionOptions });
+        perception.start();
+        life.own(() => perception.stop());
+        life.provide(PERCEPTION, perception);
+    });
+    // Every spawn, once each module has done what a new world asks of it: the permissions are checked, and a
+    // perception that is not the one of the spawn before is wired in.
     const onSpawn = () => {
         permissions.check();
-        if (memoryHandle) {
-            if (handle.perception === memoryHandle.perception) return;
-            handle.perception = memoryHandle.perception;
-            handle.scope = memoryHandle.scope;
-        } else {
-            const scope = scopeOf(bot, config);
-            if (handle.scope === scope && handle.perception) return;
-            handle.perception?.stop();
-            handle.scope = scope;
-            handle.perception = createPerception({ bot, rules: policy, ...perceptionOptions });
-            handle.perception.start();
-        }
+        const perception = ask(bot, PERCEPTION);
+        if (!perception || perception === handle.perception) return;
+        handle.perception = perception;
+        handle.scope = scopeOf(bot, config);
         handle.perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
         registerFairPlay(bot, { perception: handle.perception, policy });
         // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
@@ -333,11 +332,9 @@ function setup(ctx) {
             console.warn(`[fair play] Could not check the wiring: ${result.reason}.`);
         }
     };
-    bot.on('spawn', onSpawn);
-    if (bot.entity?.position && bot.registry) onSpawn(); // already spawned (tests, late install)
+    ctx.at('spawn', onSpawn);
 
-    // Memory stops its own perception and saves itself at the end.
-    bot.on('end', () => { handle.legs?.stop(); if (!memoryHandle) handle.perception?.stop(); });
+    ctx.listen(bot, 'end', () => handle.legs?.stop());
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
     if (narrowView) registerCommand(lookAroundCommandSpec, { action: true });
