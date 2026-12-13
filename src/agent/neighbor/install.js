@@ -24,6 +24,8 @@ import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
 import { createGrants, grantListener } from './grants.js';
+import { installAreas } from './areas.js';
+import { scopeOf } from '../scope/scope.js';
 import convoManager from '../conversation.js';
 import { guardAttacks, guardBot, guardChests, guardHazards, oncePluginsLoad } from './enforce.js';
 import { createHazardRule } from './hazards.js';
@@ -45,10 +47,11 @@ const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
  * @param {(names: string[]) => void} [options.blockCommands] - takes commands away from the model
+ * @param {string} [options.areasDir] - where the protected areas players mark are kept
  * @returns {{protector: object|null, grants: object|null, mobRule: object|null, stop: () => void}|null} null
  *   when every rule is off
  */
-export function installGoodNeighbor(agent, { config = settings, blockCommands = blacklistCommands } = {}) {
+export function installGoodNeighbor(agent, { config = settings, blockCommands = blacklistCommands, areasDir = null } = {}) {
     const rules = goodNeighborRules(config);
     const builds = rules.protect_builds === true, mobs = rules.protect_players === true || rules.protect_animals === true;
     const chests = rules.protect_chests === true;
@@ -75,7 +78,7 @@ export function installGoodNeighbor(agent, { config = settings, blockCommands = 
     };
 
     const parts = [];
-    const buildRule = builds ? installBuildRule(agent, rules, { blockAt, javaName, edition }) : null;
+    const buildRule = builds ? installBuildRule(agent, rules, { blockAt, javaName, edition, config, areasDir }) : null;
     if (buildRule) parts.push(buildRule);
     const mobRule = mobs ? installMobRule(agent, rules, { blockAt, javaName, edition, blockCommands }) : null;
     if (mobRule) parts.push(mobRule);
@@ -154,16 +157,21 @@ function installMobRule(agent, rules, { blockAt, javaName, edition, blockCommand
  * The protection rule for blocks: the pathfinder and the bot's own dig leave other players' builds alone, and
  * a player can grant a block.
  */
-function installBuildRule(agent, rules, { blockAt, javaName, edition }) {
+function installBuildRule(agent, rules, { blockAt, javaName, edition, config, areasDir }) {
     const bot = agent.bot;
 
     // The areas from the settings. One that can't be read is said once and left out, not guessed at.
-    const areas = [];
+    const fixed = [];
     for (const area of rules.protected_areas ?? []) {
         const compiled = compileArea(area);
-        if (compiled) areas.push(compiled);
+        if (compiled) fixed.push(compiled);
         else console.warn(`[good neighbor] A protected area needs a name and either min and max corners or x, z and radius: ${JSON.stringify(area)}`);
     }
+    // With those, the areas players mark in chat (`!protectArea`), kept per world; routes go round both kinds.
+    const areas = installAreas(agent, {
+        fixed, baseDir: areasDir ?? `./bots/${agent.name}/neighbor`,
+        scope: () => scopeOf(bot, config), isBot: name => convoManager.isOtherAgent(name),
+    });
 
     const leavesPersist = stateId => Boolean(bot.registry) && edition().leavesPersist(bot.registry, stateId);
     const read = (x, y, z) => {
@@ -222,7 +230,7 @@ function installBuildRule(agent, rules, { blockAt, javaName, edition }) {
     const currentAction = () => actionContext(bot)?.id ?? (goalAction != null && stillRunning(goalAction) ? goalAction : null);
 
     const protector = createProtector({
-        read, javaName, areas, leavesPersist,
+        read, javaName, areas: areas.all, leavesPersist,
         tagOf: (x, y, z) => agent.worldMemory?.tagOf(x, y, z) ?? null,
         ownerOf: (x, y, z) => agent.worldMemory?.ownerOf(x, y, z) ?? null,
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
@@ -234,10 +242,10 @@ function installBuildRule(agent, rules, { blockAt, javaName, edition }) {
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
     const listener = grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
         ownersKnown: () => Boolean(agent.worldMemory) });
-    console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.length ? `, and ${areas.length} protected area(s)` : ''}.`);
+    console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.all().length ? `, and ${areas.all().length} protected area(s)` : ''}.`);
     return {
         protector,
         grants,
-        stop() { listener.stop(); unguard(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); bot.off?.('goal_updated', onGoal); bot.off?.('goal_reached', onGoalReached); },
+        stop() { listener.stop(); areas.stop(); unguard(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); bot.off?.('goal_updated', onGoal); bot.off?.('goal_reached', onGoalReached); },
     };
 }

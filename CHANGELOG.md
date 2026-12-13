@@ -42,6 +42,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   100 blocks from here is loot" is one command. Only chests nobody has spoken for are marked, only a player can
   say they are loot, and it needs world memory
   ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+- A player marks a protected area in the game by typing `!protectArea <name> <radius>` in chat (a circle round
+  where the bot stands; a middle or two corners can be given too), takes it away with `!unprotectArea <name>`
+  and hears them with `!protectedAreas`. The bot breaks nothing inside one, natural ground included. The areas
+  are kept per world, and only the player who marked one can change it; the model has no such command.
+  Routes go round a protected area, from the settings or marked in the game, when the way round is short
+  ([docs/good-neighbor.md](docs/good-neighbor.md#protected-areas)).
 - `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
   the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
   from a hostile mob it may not fight (a named zombie) when it comes.

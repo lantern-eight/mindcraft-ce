@@ -7,6 +7,7 @@ take from or fill other players' chests.** They are enforced in code, under ever
 can't talk the model out of them.
 
 - [What Is Protected](#what-is-protected)
+- [Protected Areas](#protected-areas)
 - [The Bot's Own Blocks](#the-bots-own-blocks)
 - [Trees](#trees)
 - [Players and Animals](#players-and-animals)
@@ -27,7 +28,7 @@ A block is someone's unless something says it is free to break. In this order:
 | One a player let it break ([below](#letting-the-bot-break-a-block)) | Yes, once (one built for a player: only by that player) |
 | One the bot placed only to get somewhere: a pillar, a bridge, a step ([below](#the-bots-own-blocks)) | Yes |
 | One the bot built to stay: a wall, a floor, a chest | Only in the action that placed it, while it runs. After that, no: it is the bot's own build, or the build of the player who asked for it |
-| Inside a protected area from the settings | No, whatever it is |
+| Inside a protected area, from the settings or marked by a player ([below](#protected-areas)) | No, whatever it is |
 | One the bot saw turn up where there had been empty space, or in place of another block, with nobody but a person to have put it there ([world memory](world-memory.md#who-changed-a-cell)) | No, even dirt or stone |
 | A log | Only as part of a natural tree ([below](#trees)) |
 | Leaves | Yes when grown, no when placed by hand |
@@ -75,6 +76,37 @@ may then break those blocks, whatever protects them, a protected area included. 
 - **From a player only.** The grant is read from the player's own chat message, before any model sees it.
   It is not a command the model has, so the model can't let the bot break someone's build on its own say-so,
   whatever a player asks it, and neither can another bot.
+
+## Protected Areas
+
+A protected area is a place where the bot breaks nothing, natural ground included: a garden, a lawn, the
+hill a house stands on. Whoever runs the bot lists them in the [settings](#settings). A player in the game
+marks one by typing in chat:
+
+```
+!protectArea Garden 12                    a circle of 12 blocks round where the bot stands, at every height
+!protectArea Garden 100 -20 16            a circle of 16 blocks round x 100, z -20
+!protectArea Base 0 60 0 40 90 40         a box between two corners
+!unprotectArea Garden                     takes it away
+!protectedAreas                           lists them
+```
+
+The bot answers ("Okay, Steve: "Garden" is protected, 12 blocks round 100, -20 (where I stand). I break
+nothing there, and walk round it when the way round is short.").
+
+- **Kept per world.** The areas are written down under the bot's folder (`bots/<name>/neighbor/`), one list
+  for each world and dimension, so they hold after a restart. A world holds up to 32, each at most 256 blocks
+  in radius or 512 a side.
+- **Changed only by who marked it.** Saying `!protectArea` again under the same name moves the area. Only the
+  player who marked an area can move it or take it away, so one player can't open another's garden to the
+  bot. Areas from the settings are not changed from the chat.
+- **From a player only.** Like a grant, these are read from the player's own chat message before any model
+  sees it. The model has no such command, so it can neither mark an area nor take one away, and neither can
+  another bot.
+- **Walked round.** Every route the bot plans pays a small price to step into a protected area, so it goes
+  round a garden when the way round is short (some 16 blocks longer at most) and still crosses it when there
+  is no other way, or when where it is going lies inside. Nothing is walled off.
+- **A grant still opens a block.** `!allowBreak` lets the bot break exact blocks inside an area, as anywhere.
 
 ## The Bot's Own Blocks
 
@@ -228,6 +260,7 @@ chests are used as in stock Mindcraft.
 |---|---|
 | The pathfinder's "may I break this block?" | Every route by every skill: walks, block collecting, getting past a blockage on a remembered way. It also decides which blocks `!collectBlocks` may take, so it fells trees and leaves cabins |
 | A remembered way that is blocked | With [world memory](world-memory.md) on: when someone's block stands across a way the bot walked before, the bot neither digs past it nor round it, and the rest of that trip digs nothing at all, so it can't tunnel through the natural ground beside a wall into someone's base. It says what blocks the way and goes by another way it knows, or stops |
+| The price of a step | Every route search pays a little to step into a protected area, so routes go round one when that is short |
 | The bot's own dig | Commands, skills and model-written code, and the pathfinder's digging when its plan was made before the bot could see what it was digging |
 | The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. With `protect_players` on, the model has no `!attackPlayer` command either |
 | The bot's own placing and using | A lava bucket emptied, flint and steel or a fire charge used on a block, TNT placed: by a command, a skill or model-written code. It is asked only with one of those in the bot's hand |
@@ -265,9 +298,10 @@ In `settings.js`:
 ```
 
 An area is a box with two corners, or a circle on the map with a centre and a radius that reaches from the
-bottom of the world to the top. `dimension` is optional. It works with fair play on or off. With world memory
-off, nothing is known to have been built by someone, and the bot's own blocks are only those it placed since
-it started.
+bottom of the world to the top. `dimension` is optional. Players add areas of their own in the game
+([above](#protected-areas)); those are kept beside the settings, not in them. It works with fair play on or off.
+With world memory off, nothing is known to have been built by someone, and the bot's own blocks are only those
+it placed since it started.
 
 Each switch works by itself: `protect_animals` and `protect_players` need neither `protect_builds` nor world
 memory.
@@ -284,6 +318,9 @@ memory.
   where the bot had seen air.
 - **A post of logs whose top the bot hasn't seen is taken for a tree** when nothing built touches it where
   the bot has looked. A wall of logs is wider than a trunk and stays protected.
+- **Any player can mark a protected area, anywhere,** over ground that isn't theirs too, and the bot then
+  breaks nothing there for anyone until that player takes it away. Whoever runs the bot can remove one by
+  hand, from `areas.json` in the world's folder under `bots/<name>/neighbor/`, while the bot is stopped.
 - **Any player can grant, not only the block's owner,** except for a block the bot built for a player. Of
   other players' builds, the bot doesn't know whose a block is, only that it is someone's.
 - **Kept or temporary is judged by how a block was placed.** Model-written code that pillars up or bridges out
@@ -331,7 +368,8 @@ The code is in `src/agent/neighbor/`:
 | `pens.js` | Whether an animal is fenced in, over a reader of what the bot knows |
 | `hunt_leave.js` | Animals a player let the bot hunt in a pen: reading `!allowHunt` from a player's own chat message, keeping each leave for its number of animals and ten minutes |
 | `hazards.js` | The rule for lava, fire and TNT: why one may not be used at a spot, or nothing |
-| `player_words.js` | Hears what players type before any model does, for the words only a player can say (`!allowBreak`, `!allowHunt`) |
+| `areas.js` | Protected areas players mark in the game: reading `!protectArea`, `!unprotectArea` and `!protectedAreas` from a player's own chat message, keeping the areas per world, and pricing a step into one for every route (`src/agent/library/place_costs.js`) |
+| `player_words.js` | Hears what players type before any model does, for the words only a player can say (`!allowBreak`, `!allowHunt`, `!protectArea`) |
 | `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, the bot's `placeBlock`, `activateBlock` and `activateItem`, and the bot's `openBlock` (the windows it hands back) |
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting |

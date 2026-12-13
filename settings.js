@@ -202,7 +202,8 @@ const settings = {
     "corridors": true,
     "corridors_custom": {},
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
-    // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_players
+    // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }; players mark more
+    // in the game by typing !protectArea <name> <radius>, and routes go round them when that is short. protect_players
     // keeps it from attacking other players; protect_animals from attacking mobs that are plainly someone's (with
     // a name tag, tamed, on a lead, fenced in) and young animals. Lava, fire and TNT are kept away from whatever
     // those protect. protect_chests (with chest_sorting on): on its own idea the bot takes from and puts into only
