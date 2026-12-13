@@ -26,6 +26,11 @@ const edition = await forkModule('../../src/agent/edition/index.js');
 const stretches = await forkModule('../../src/agent/legs/stretches.js');
 const corridorWalker = await forkModule('../../src/agent/corridor/walker.js');
 const fairLegs = await forkModule('../../src/agent/legs/fair_legs.js');
+const memoryHandle = await forkModule('../../src/agent/memory/handle.js');
+// World memory's store and recorder for an agent, where the checkout has world memory. The code measured can be an
+// older ref of this fork (--code-java=), whose handle still holds them as its plain `memory` and `recorder`.
+const storeOf = agent => (memoryHandle ? memoryHandle.storeOf(agent) : agent.worldMemory?.memory ?? null);
+const recorderOf = agent => (memoryHandle ? memoryHandle.recorderOf(agent) : agent.worldMemory?.recorder ?? null);
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waitUntil = async (check, timeoutMs) => {
@@ -217,7 +222,7 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     if (contender === 'together') {
         // The agent's own feed under fair play: the map is told what world memory holds.
         const { feedFor } = await import('../../src/agent/memory/map_feed.js');
-        feed = feedFor(agent, { getMemory: () => handle.memory });
+        feed = feedFor(agent, { getMemory: () => storeOf(agent) });
         feed.attach(bot);
     }
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
@@ -283,8 +288,8 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
  * @param {string} spread - the console's way to put a player on the ground at x z: `spreadplayers X Z 0 1 false NAME` on
  *   Java, `spreadplayers X Z 0 1 NAME` on Bedrock, with X and Z left to fill
  */
-export async function tourAndPlace({ bot, name, route, handle, cmd, spread }) {
-    const settled = async () => { if (handle) await waitUntil(() => !handle.recorder?.busy, 30000); };
+export async function tourAndPlace({ bot, agent, name, route, handle, cmd, spread }) {
+    const settled = async () => { if (handle) await waitUntil(() => !recorderOf(agent)?.busy, 30000); };
     // A tour shows the bot the land first: at each stop it looks round the whole circle.
     for (const [x, z] of route.tour ?? []) {
         await cmd(spread.replace('X', x).replace('Z', z));
@@ -430,7 +435,7 @@ const toolsHeld = bot => bot.inventory?.items?.().filter(isTool)
 // at, the crumbs nearest the target, and whether the trail joins them. A back trip that doesn't follow the
 // way it came shows why here. Each crumb is [id, x, y, z, links], a link [to, seconds, blocked, ledge].
 function trailAt(agent, here, target) {
-    const trail = agent.worldMemory?.memory?.trail;
+    const trail = storeOf(agent)?.trail;
     if (!trail?.size) return null;
     const crumbs = [];
     for (let id = 0, seen = 0; seen < trail.size && id < trail.size * 4 + 1000; id++) {

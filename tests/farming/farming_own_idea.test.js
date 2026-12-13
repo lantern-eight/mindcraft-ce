@@ -52,7 +52,7 @@ function modeScene({ owner = ME, fields = [field()], selfPrompting = false } = {
     let time = 0;
     const rounds = [], walks = [];
     const { mode, tried } = fieldTendingMode({
-        book: () => book, memory: () => ({ things: { fieldsNear: () => fields } }), clock: () => time,
+        book: () => book, memory: () => ({ fieldsNear: () => fields }), clock: () => time,
         tend: async (bot, options) => { rounds.push(options); return { status: 'ok', text: 'tended' }; },
         walk: async (bot, at) => { walks.push(at); },
     });

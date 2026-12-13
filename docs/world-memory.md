@@ -344,8 +344,16 @@ load only when something asks about that part of the world.
 - **The same-spot rule is not used yet.** A block that turns up where the bot had recorded nothing is
   reported only if the bot had seen that cell empty, which covers anything built on ground it has seen.
 - **Memory never fades.** A much-travelled world grows by the sizes above and nothing is thinned out yet.
-- **The trail is saved as one file.** That is quick for a long time (under 3 ms at 40 km walked) and
-  grows with the trail: about 50 ms at 400 km walked, which would be felt once a minute.
+- **The trail is saved as one file.** That is quick for a long time and grows with the trail. On the laptop the
+  timings above come from, it takes under 3 ms at 40 km walked and about 50 ms at 400 km; on an older desktop
+  (a 2015 quad-core i5), about 14 ms at 40 km and 160 ms at 400 km, so there the warning below comes at around
+  60 km. A save that long would be felt once a minute. Nearly all of it is turning the trail into text;
+  writing it is a small part. Things are saved as one file too, and stay small for much longer: about 3 MB,
+  18 ms on that desktop, with 4,000 chests and 4,000 doors remembered. A save of a part written whole (the
+  trail, things, places, change notes) that takes over 20 ms is told in the log, `[world memory] Saving the
+  trail took ...`, with how long building the text and writing it took and how big it was; so is a part that
+  takes over 100 ms to open. Each is told once per world and dimension for as long as the bot runs, however
+  often it goes back and forth. Either means the world has outgrown saving that part in one file.
 
 ## For Developers
 
@@ -361,11 +369,13 @@ All of it lives in `src/agent/memory/`:
 | `changes.js` | Which differences are worth a note, and the notes |
 | `kinds.js` | **The one file that knows what a chest, a door or a crop is,** by name pattern |
 | `block_state.js` | Block states to named properties and back, through the [edition seam](edition-seam.md) (`src/agent/edition/`), since each edition of the game numbers states its own way |
-| `store.js` | Opens the five layers for one world and saves them together |
+| `store.js` | Opens the five layers for one world and saves them together, timing each (`memory.timings`) |
 | `recorder.js` | **The only part that touches the game.** Writes what the bot sees and does into the store |
+| `noticing.js` | What a cell the recorder read means: a difference worth a note, whose work a block is, a new build spreading to the blocks touching it, fields and herds. Handed names and positions, never the game |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
 | `index.js` | **What code outside the folder may use:** installing it, its links, and the pieces a host can put together its own way |
+| `handle.js` | **What code outside the folder may ask at run time:** the questions on `agent.worldMemory` |
 | `install.js` | Starts it for one agent, fair play on or off, takes its links, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
@@ -418,9 +428,33 @@ without one it isn't given:
 
 `src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` and fair play's installer pass them.
 `NO_LINKS` in `install.js` is the list. Code outside the folder imports only `index.js`, and `kinds.js` and
-`block_state.js`, which only know about blocks and run nothing. At run time a module reads the open memory from
-the agent's handle, `agent.worldMemory` (its `memory`, `recorder`, `navigator` and `perception`), so that it works
-the same with world memory off. `tests/memory/memory_imports.test.js` keeps both sides of this.
+`block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
+sides of this.
+
+At run time a module asks the agent's handle, `agent.worldMemory`, which is null with world memory off. The store
+and the recorder behind it are kept under keys only memory's own files hold (`handle.js`), so their insides can
+change without breaking anyone. While no world is open (before the first spawn), each question answers as if
+nothing were remembered. The table is everything on the handle; `tests/memory/memory_commands.test.js` checks it
+holds nothing else:
+
+| Asked of `agent.worldMemory` | Answer |
+|---|---|
+| `isOpen`, `dir` | Whether a world's memory is open, and the folder it is kept in (for a module's own file beside it) |
+| `blockAt(x, y, z)` | The block remembered at a cell: a name, `'air'`, or null for never seen |
+| `seenOpen(x, y, z, depth)` | Whether a cell is in air the bot looked through ([Finding the Way](#finding-the-way)) |
+| `tagOf(x, y, z)` | Whose doing a cell's block is: `'placed'` (the bot, to take down again), `'kept'` (the bot, to stay), `'dug'` (the bot), `'built'` (someone else), or null |
+| `ownerOf(x, y, z)` | The player a kept cell was built for, or null (the bot's own, or not kept) |
+| `belongsToSomeone(x, y, z)` | Whether a cell's block is someone's: kept by the bot, or built by someone else |
+| `nearestBlocks(names, from, {maxDistance, limit})` | The nearest remembered blocks of these names |
+| `lookedAt(cx, cy, cz)`, `hasCells(cx, cy, cz)`, `eachCell(cx, cy, cz, visit)` | When a 16-block cube was last looked over, whether any of it is remembered, and each cell remembered in it |
+| `contentsAt(x, y, z)` | What a container held when the bot last looked in |
+| `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
+| `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
+| `perception`, `navigator`, `scope`, `waypoints` | Memory's perception, the navigator (null without the pathfinder), the world and dimension, and the map-mod waypoint listener |
+| `rules`, `links`, `asker()` | The rules of sight memory records under, the links it was handed (`NO_LINKS` for any left out), and who is behind what the bot is doing now |
+| `withNotes(result)` | An action's result with any change the bot noticed along the way added, once each (fair play wraps its actions with it) |
+| `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
+| `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 
 **Tests.** `tests/memory/*.test.js` cover each layer and the recorder on hand-built worlds.
 `tests/live/memory_scenarios.js` and `tests/live/navigator_scenarios.js` run the whole thing on a real

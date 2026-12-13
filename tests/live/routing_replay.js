@@ -100,7 +100,7 @@ const agent = standInAgent(NAME, bot, { ActionManager, MemoryBank });
 const contest = await setUpContender({ contender: 'ours', agent, modules: { initModes, installFairPlay, skills }, bedrock: edition === 'bedrock' });
 for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, 'difficulty peaceful', 'time set noon', 'weather clear']) await cmd(line, 100);
 const spread = edition === 'bedrock' ? `spreadplayers X Z 0 1 ${NAME}` : `spreadplayers X Z 0 1 false ${NAME}`;
-await tourAndPlace({ bot, name: NAME, route: { ...route, tour: flag('tour') ? route.tour : [], from: [x, y - 1, z] }, handle: contest.handle, cmd, spread });
+await tourAndPlace({ bot, agent, name: NAME, route: { ...route, tour: flag('tour') ? route.tour : [], from: [x, y - 1, z] }, handle: contest.handle, cmd, spread });
 // What a trip on the route is given (a cave route's pickaxe and dirt), as routing_head_to_head.js gives it, and
 // --give on top: without the pickaxe a bot in a cave can't dig its way, and stalls where a trip wouldn't.
 for (const [item, count] of route.give ?? []) await cmd(`give ${NAME} ${item} ${count}`, 300);

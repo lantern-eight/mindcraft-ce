@@ -6,8 +6,8 @@
 // be imported from anywhere, even from code that memory itself loads. Every other file in the folder is memory's
 // own, and may change shape without notice.
 //
-// At run time, the memory open for an agent is its handle, `agent.worldMemory` (see installWorldMemory): read it
-// there rather than importing anything, so that a module works the same with world memory off.
+// At run time, the memory open for an agent is its handle, `agent.worldMemory` (see installWorldMemory): ask its
+// questions (handle.js) rather than importing anything, so that a module works the same with world memory off.
 
 // Turning it on for an agent, and what it can be handed of the modules round it.
 export { installWorldMemory, attachWorldMemory, NO_LINKS, RECORDING_RULES, placeBank, asAction } from './install.js';

@@ -16,6 +16,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y, EDITION } from './stage.js';
 import { LIVE_VIEW, faceExactly, fairPlaySettings } from '../helpers/live_view.js';
+import { storeOf } from '../../src/agent/memory/handle.js';
 
 // What the test reads off the real blocks differently on each edition. A crop's stage is its `age` on Java
 // and its `growth` on Bedrock, where every crop counts it 0 to 7: beetroot too, which Java has ripe at 3. A
@@ -170,7 +171,7 @@ try {
     agent.actions = new ActionManager(agent);
     initModes(agent);
     const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'farming-memory-')) });
-    assert.ok(handle?.memory, 'fair play installed, with world memory');
+    assert.ok(storeOf(agent), 'fair play installed, with world memory');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 5 });
 
     const lying = () => items().filter(e => Math.hypot(e.position.x - 6.5, e.position.z - 0.5) < 10)
@@ -242,7 +243,7 @@ try {
     await step('a round cuts only the ripe crops, replants every cell it cut, sows the empty farmland, and tramples nothing', async () => {
         await reset({ kit: ['wheat_seeds 2'] });
         const book = createFieldBook({ scope: 'live' });
-        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: agent.worldMemory }));
         assert.ok(['ok', 'partial'].includes(result.status), result.text);
         assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()}): ${result.text}`);
         checked(checkRound, result.text);
@@ -260,7 +261,7 @@ try {
         await faceExactly(bot, Math.PI / 2, 0);
         const book = createFieldBook({ scope: 'live' });
         book.mark([{ x: X0, y: Y, z: -2 }], { owner: ME });
-        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: null }, name: NAME, memory: handle.memory }));
+        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: null }, name: NAME, memory: agent.worldMemory }));
         assert.ok(['ok', 'partial'].includes(result.status), result.text);
         assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()}): ${result.text}`);
         assert.ok(have('wheat') > 0, result.text);
@@ -288,7 +289,7 @@ try {
         const book = createFieldBook({ scope: 'live' });
         let result;
         try {
-            result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+            result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: agent.worldMemory }));
         } finally { bot.off('physicsTick', watch); }
         const p = bot.entity.position;
         const where = `at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}, the climb out went ${peak.toFixed(2)} over the farmland: ${result.text}${motionText()}`;
@@ -312,14 +313,14 @@ try {
     await step('on its own idea the bot leaves a field nobody said it may tend, and breaks nothing', async () => {
         await reset();
         const book = createFieldBook({ scope: 'live' });
-        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: handle.memory }));
+        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: agent.worldMemory }));
         assert.equal(result.status, 'blocked', result.text);
         assert.match(result.text, /nobody has said whose it is/);
         assert.equal(ageAt(X0, Y + 1, -2), 7, 'the ripe wheat is still standing');
         assert.equal(have('wheat'), 0);
         // Its own field it tends on its own idea.
         book.mark([{ x: X0, y: Y, z: -2 }, { x: X0 + 1, y: Y, z: -2 }], { owner: ME });
-        const own = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: handle.memory }));
+        const own = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: agent.worldMemory }));
         assert.ok(['ok', 'partial'].includes(own.status), own.text);
         assert.match(own.text, /it is yours/);
         return { refused: result.text, own: own.text };
@@ -529,7 +530,7 @@ try {
         try {
             farming.book().mark(fieldCells(), { owner: ME });
             await bot.lookAt(new Vec3(6.5, Y + 1, 0.5), true);
-            const remembered = () => handle.memory.things.fieldsNear(bot.entity.position, { maxDistance: 48 }) ?? [];
+            const remembered = () => agent.worldMemory.fieldsNear(bot.entity.position, { maxDistance: 48 }) ?? [];
             await waitFor(() => remembered().some(f => f.ripe > 0), 10000, () => `memory holds no ripe field: ${JSON.stringify(remembered())}`);
             bot.modes.flushBehaviorLog();
             // Every action begun and ended while the mode has its turn, and every reflex: a round that stops
@@ -570,7 +571,7 @@ try {
         await delay(800);
         for (const x of [7, 9]) assert.match(raw(x, Y + 1, 2)?.name ?? '', /melon_stem$/, `a melon stem was set at ${x}`);
         const book = createFieldBook({ scope: 'live' });
-        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: agent.worldMemory }));
         const said = String(result.text ?? '').replace(/\n/g, ' | ');
         assert.ok(['ok', 'partial'].includes(result.status), said);
         assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()}): ${said}`);
@@ -644,7 +645,7 @@ try {
         const ticker = setInterval(() => walks.push(at()), 1000);
         let result;
         try {
-            result = await act('test:bonemeal', () => boneMealField(bot, { count: 8, book, behind: { asked: true, by: 'Alex' }, memory: handle.memory }));
+            result = await act('test:bonemeal', () => boneMealField(bot, { count: 8, book, behind: { asked: true, by: 'Alex' }, memory: agent.worldMemory }));
         } finally {
             clearInterval(ticker);
             for (const [event, listener] of walkEvents) bot.off(event, listener);
@@ -700,7 +701,7 @@ try {
         const consume = bot.consume.bind(bot);
         bot.consume = (...args) => { meals.push(`${bot.heldItem?.name} at food ${bot.food}`); return consume(...args); };
         bot.output = '';
-        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: handle.memory, store: storerOf(bot) }));
+        const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: false }, name: NAME, memory: agent.worldMemory, store: storerOf(bot) }));
         bot.consume = consume;
         // The report on one line: a failure message keeps only its first. A failure also says what the bag held
         // at the start, what dropped and what still lies about, and the bot's own log of the round.
@@ -761,7 +762,7 @@ try {
         };
         try {
             const book = createFieldBook({ scope: 'live' });
-            const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: handle.memory }));
+            const result = await act('test:tend', () => tendField(bot, { book, behind: { asked: true, by: 'Alex' }, name: NAME, memory: agent.worldMemory }));
             assert.equal(failed, 1, 'the dig of that wheat failed once');
             assert.ok(['ok', 'partial'].includes(result.status), result.text);
             for (let x = X0; x <= X1; x++) {

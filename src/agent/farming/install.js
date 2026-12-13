@@ -71,11 +71,13 @@ export function installFarming(agent, { config = settings, bookDir = null } = {}
 
     // Soil is free to till unless it is someone's (neighborly.js), save what the bot laid for the player asking.
     const mayTill = (a, behind) => soilTiller({ refusal: protectorOf(a.bot)?.refusal ?? null,
-        cells: a.worldMemory?.memory?.cells ?? null, behind });
+        memory: a.worldMemory ?? null, behind });
 
+    // World memory, while a world is open: the rounds ask it for fields the bot remembers.
+    const memory = a => (a.worldMemory?.isOpen ? a.worldMemory : null);
     const commands = farmingCommands({
         book: bookNow, save, asker: () => watcher.behind(),
-        memory: a => a.worldMemory?.memory ?? null, tending: permits.tending, mayTill,
+        memory, tending: permits.tending, mayTill,
         // With chest storage's putting away on, a round takes its harvest to the field's chest. Asked for when
         // the round runs, so it doesn't matter which of the two was installed first.
         store: a => storerOf(a.bot),
@@ -83,7 +85,7 @@ export function installFarming(agent, { config = settings, bookDir = null } = {}
     for (const { command, action } of commands) registerCommand(command, { action });
     // Tending its own fields on its own idea, among the idle modes, before the idle look around.
     const own = fieldTendingMode({
-        book: bookNow, save, memory: a => a.worldMemory?.memory ?? null, tending: permits.tending, store: a => storerOf(a.bot),
+        book: bookNow, save, memory, tending: permits.tending, store: a => storerOf(a.bot),
     });
     registerMode(own.mode, { before: 'idle_staring' });
     // !recall names whose a remembered field is, from the book.

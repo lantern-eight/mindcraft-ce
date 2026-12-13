@@ -18,6 +18,7 @@ import { loadPlaces } from './places.js';
 import { scopeDir } from '../scope/files.js';
 import { topographyList } from '../commands/topography.js';
 import settings from '../settings.js';
+import { storeOf } from './handle.js';
 
 export const ago = ms => {
     const seconds = Math.round(ms / 1000);
@@ -293,7 +294,7 @@ export function withNotes(result, memory) {
     return { ...result, text: add(result.text), message: add(result.message) };
 }
 
-const memoryOf = agent => agent.worldMemory?.memory ?? null;
+const memoryOf = storeOf;
 // Whose a remembered field is, when memory was handed a way to ask (its `fieldOwnerOf` link).
 const fieldOwnerOf = (agent, field) => agent.worldMemory?.links?.fieldOwnerOf(agent.bot, field) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';

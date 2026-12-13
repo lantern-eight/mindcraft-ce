@@ -17,6 +17,7 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
+import { storeOf } from '../../src/agent/memory/handle.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55924);
@@ -77,7 +78,7 @@ try {
     const rawName = (x, y, z) => bot.blockAt(at(x, y, z))?.name; // the test may peek; the bot may not
     const raw = name => Object.values(bot.entities).filter(e => e.name === name);
     const sees = pos => handle.perception.blockAt(pos)?.name ?? null;
-    const remembers = (x, y, z) => handle.memory.cells.read(x, y, z);
+    const remembers = (x, y, z) => storeOf(agent).cells.read(x, y, z);
     const knowsMob = name => world.getNearbyEntities(bot, 24).some(e => e.name === name);
 
     // A stone floor with its top at y 69 and open air above, the bot in the middle facing north. Each scene
@@ -108,14 +109,14 @@ try {
         assert.equal(remembers(0, 70, -6), 'gold_ore');
         assert.equal(sees(at(0, 70, 6)), null, 'the ore behind');
         assert.equal(remembers(0, 70, 6), null, 'memory did not record it either');
-        assert.equal(handle.memory.things.get(3, 70, 5), null, 'nor the chest');
+        assert.equal(storeOf(agent).things.get(3, 70, 5), null, 'nor the chest');
         assert.equal(knowsMob('pig'), false, 'nor the pig');
 
         await bot.look(SOUTH, -0.2, true);
         await delay(1000);
         assert.equal(sees(at(0, 70, 6)), 'diamond_ore');
         assert.equal(remembers(0, 70, 6), 'diamond_ore', 'remembered once seen');
-        assert.equal(handle.memory.things.get(3, 70, 5)?.name, 'chest');
+        assert.equal(storeOf(agent).things.get(3, 70, 5)?.name, 'chest');
         assert.equal(knowsMob('pig'), true);
 
         await bot.look(NORTH, 0, true);

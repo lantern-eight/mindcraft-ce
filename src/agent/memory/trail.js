@@ -23,7 +23,7 @@
 //            a walk, and walked by finding that step
 //   stretch  one unbroken walk. A teleport or a death ends it, and no link joins the two sides
 import path from 'node:path';
-import { readJsonFile, writeFileAtomic } from '../scope/files.js';
+import { readJsonFile, writeJsonFile } from '../scope/files.js';
 
 const FORMAT_VERSION = 1;
 const FILE_NAME = 'trail.json';
@@ -419,10 +419,9 @@ export function createTrail({ scope, now = Date.now, canWalkStraight = () => tru
             };
         },
 
-        /** Writes the trail into its scope folder. */
-        save(dir) {
-            const file = path.join(dir, FILE_NAME);
-            writeFileAtomic(file, JSON.stringify(trail.toJSON()));
+        /** Writes the trail into its scope folder. `options` as for writeJsonFile, to time it. */
+        save(dir, options = {}) {
+            const file = writeJsonFile(path.join(dir, FILE_NAME), () => trail.toJSON(), options);
             dirty = false;
             return file;
         },
