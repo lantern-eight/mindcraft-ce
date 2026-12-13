@@ -33,6 +33,7 @@ import { chestsFrom, isShelf, isSortable, SORTABLE } from './chests.js';
 import { GROUPS, groupOf as groupByName, grouper } from './item_groups.js';
 import { APPROVED, poolsFor } from './permit.js';
 import { runSort } from './sorter.js';
+import { useOne } from './take_put.js';
 import { isInbox, purposeOf, purposeText, readPurpose } from './purposes.js';
 import { asAction } from '../action/as_action.js';
 
@@ -553,8 +554,10 @@ export async function sortChestAt(bot, pos, deps = {}) {
 // The commands the bot came with for this use the nearest chest, whichever that is. In a room of
 // chests the model needs to say which one, and !chests gives it the positions to say it with. These
 // open the chest the way a sort does: from where the bot stands when it is within reach, and
-// otherwise after a walk that neither digs nor places. They say whose the chest is. They refuse
-// nothing: whose chests the bot may take from is not decided here.
+// otherwise after a walk that neither digs nor places. They say whose the chest is. Looking in is
+// never refused. Taking out and putting in follow the rule for one chest (useOne in take_put.js): a
+// chest a player names is used, and on the bot's own idea a player's chest and one nobody has said
+// anything about are left shut, with what to ask.
 
 const NO_CHEST_AT = pos => `You don't know of a chest or barrel at ${at(pos)}. Use !chests to see the ones you know of.`;
 const whoseText = (book, chest) => { const owner = book.ownerOf(chest); return owner === null ? 'which has no known owner' : `which is ${ownerLabel(owner)}`; };
@@ -566,13 +569,29 @@ function contentsOf(slots) {
 }
 const countOfItem = (slots, name) => slots.reduce((n, stack) => n + (stack?.name === name ? stack.count : 0), 0);
 
+const markLootHint = chest => `!markChest(${at(chest)}, "loot", "same")`;
+/** Why the bot leaves one chest shut on its own idea, and what to do about it. */
+function leftShutText(chest, owner, why, way) {
+    const doing = way === 'take' ? 'take from it' : 'put things in it';
+    if (why === 'loot') return `The ${labelOf(chest)} is loot: a found chest is taken from, and things go in it only when a player names it. Put your things in a chest of your own or a shared one.`;
+    if (why === 'not_asked') return `The ${labelOf(chest)} is ${ownerLabel(owner)}, and no player asked you to ${doing}. Ask ${owner}, or leave it be.`;
+    return `Nobody has said whose the ${labelOf(chest)} is, so it may be someone's: you may not ${doing} on your own idea. `
+        + `Ask a player whether you may. If they say it is a found chest that is nobody's, mark it with ${markLootHint(chest)} and it is yours to take from.`;
+}
+/** What is said after using a chest nobody has said anything about, because a player named it. */
+const unclaimedNote = chest => ` Nobody has said whose this chest is: if it is a found chest and you may use it again, a player can say it is loot (${markLootHint(chest)}).`;
+
 /**
  * Opens the chest at a spot, hands it to `use`, and closes it again whatever happens.
- * @returns {Promise<{status: string, text: string}>} what `use` returned, or why the chest could not be opened
+ * @param {'take'|'put'|null} [way] - what will be done with it; null to look in, which is never refused
+ * @returns {Promise<{status: string, text: string}>} what `use` returned (with a word about a chest nobody
+ *   has claimed), or why the chest was not opened
  */
-async function withChestAt(bot, pos, env, use) {
+async function withChestAt(bot, pos, env, use, way = null) {
     const chest = chestAt(bot, pos, env);
     if (!chest) return shelfRefusal(bot, pos, env, 'opened') ?? toolResult('failed', NO_CHEST_AT(pos));
+    const allowed = way ? useOne(env.book.ownerOf(chest), { asked: env.asked }, way) : { ok: true, note: null };
+    if (!allowed.ok) return toolResult('failed', leftShutText(chest, env.book.ownerOf(chest), allowed.why, way));
     const hands = botHands(bot, { goTo: found => env.goTo(bot, found), blockAt: cell => env.blockAt(bot, cell), isChest: isSortable, ...env.hands });
     let opened;
     try { opened = await hands.open(chest); }
@@ -580,7 +599,10 @@ async function withChestAt(bot, pos, env, use) {
         assertActionOwner(bot);     // stopped, which is not the same as a chest that will not open
         return toolResult('failed', `Could not open the ${labelOf(chest)}: ${error.message}`);
     }
-    try { return await use(opened, chest, `${labelOf(chest)}, ${whoseText(env.book, chest)}`); }
+    try {
+        const result = await use(opened, chest, `${labelOf(chest)}, ${whoseText(env.book, chest)}`);
+        return allowed.note === 'unclaimed' && result.status !== 'failed' ? toolResult(result.status, result.text + unclaimedNote(chest)) : result;
+    }
     finally { await opened.close(); }
 }
 
@@ -614,7 +636,7 @@ export async function takeFromChestAt(bot, pos, itemName, num, deps = {}) {
         if (taken <= 0) return toolResult('failed', `Could not take any ${itemName} from the ${labelOf(chest)}: your inventory has no room for it.`);
         if (taken < want) return toolResult('partial', `Took ${taken} of the ${want} ${itemName} asked for from the ${label}: your inventory has no room for more.`);
         return toolResult('ok', `Took ${taken} ${itemName} from the ${label}.${num > had ? ' That was all of it.' : ''}`);
-    });
+    }, 'take');
 }
 
 /** !putInChestAt: puts up to `num` of an item the bot carries into the chest at a spot. */
@@ -633,7 +655,7 @@ export async function putInChestAt(bot, pos, itemName, num, deps = {}) {
         if (put <= 0) return toolResult('failed', `Could not put any ${itemName} in the ${labelOf(chest)}: it has no room for it.`);
         if (put < want) return toolResult('partial', `Put ${put} of the ${want} ${itemName} asked for in the ${label}: it has no room for more.`);
         return toolResult('ok', `Put ${put} ${itemName} in the ${label}.${num > carried ? ' That was all you had.' : ''}`);
-    });
+    }, 'put');
 }
 
 // ---- The commands, as the model calls them ----

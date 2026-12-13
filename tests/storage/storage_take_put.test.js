@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
-import { ANY, putInto, takeFrom } from '../../src/agent/storage/take_put.js';
+import { ANY, putInto, takeFrom, useOne } from '../../src/agent/storage/take_put.js';
 
 const chest = x => ({ id: `${x},64,0`, x, y: 64, z: 0, also: null, name: 'chest' });
 
@@ -77,4 +77,26 @@ test('a loot chest is never filled by putting away, whatever is asked for', () =
     }
     assert.equal(why(putInto(chests, book, { whose: ANY, asked: true }))[8], 'loot');
     assert.equal(why(putInto(chests, book, { whose: 'loot', asked: true }))[8], 'loot');
+});
+
+test('one chest a player names: allowed, with a note when it is another player\'s or nobody has said whose', () => {
+    for (const asked of [true, null]) for (const way of ['take', 'put']) {
+        assert.deepEqual(useOne('me', { asked }, way), { ok: true, note: null });
+        assert.deepEqual(useOne('shared', { asked }, way), { ok: true, note: null });
+        assert.deepEqual(useOne('loot', { asked }, way), { ok: true, note: null }, 'putting in too: the player named it');
+        assert.deepEqual(useOne('Alice', { asked }, way), { ok: true, note: 'players' });
+        assert.deepEqual(useOne(null, { asked }, way), { ok: true, note: 'unclaimed' }, 'the player named this chest');
+    }
+});
+
+test('one chest on the bot\'s own idea: its own, shared, and loot to take from; never a player\'s or an unclaimed one', () => {
+    for (const way of ['take', 'put']) {
+        assert.deepEqual(useOne('me', { asked: false }, way), { ok: true, note: null });
+        assert.deepEqual(useOne('shared', { asked: false }, way), { ok: true, note: null });
+        assert.deepEqual(useOne('Alice', { asked: false }, way), { ok: false, why: 'not_asked' });
+        assert.deepEqual(useOne(null, { asked: false }, way), { ok: false, why: 'unknown' });
+    }
+    assert.deepEqual(useOne('loot', { asked: false }, 'take'), { ok: true, note: null });
+    assert.deepEqual(useOne('loot', { asked: false }, 'put'), { ok: false, why: 'loot' });
+    assert.deepEqual(useOne('Alice'), { ok: true, note: 'players' }, 'with nothing said of who asked, a player is not refused on a guess');
 });
