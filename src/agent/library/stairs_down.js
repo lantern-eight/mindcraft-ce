@@ -25,7 +25,6 @@ import { knownBlockAt, inViewNow } from './look_first.js';
 const HEADINGS = {
     north: new Vec3(0, 0, -1), south: new Vec3(0, 0, 1), east: new Vec3(1, 0, 0), west: new Vec3(-1, 0, 0),
 };
-const OPEN = new Set(['air', 'cave_air', 'void_air']);
 const LIQUIDS = new Set(['lava', 'water']);
 // The same allowance as the stock digDown: a step that turns out to be a drop of up to two blocks is fine.
 const MAX_FALL = 2;
@@ -42,7 +41,7 @@ const liquidOf = block => {
     return LIQUIDS.has(name) ? name : null;
 };
 // Nothing to stand on: air, or a block with no collision box (a torch, a flower, tall grass).
-const standable = block => !OPEN.has(block.name) && block.boundingBox !== 'empty' && !liquidOf(block);
+const standable = block => !mc.isAir(block.name) && block.boundingBox !== 'empty' && !liquidOf(block);
 
 /** The heading the bot faces, rounded to the nearest of the four. */
 export function headingOf(yaw = 0) {
@@ -79,7 +78,7 @@ async function clearCell(bot, cell, breakBlockAt, sides) {
         const liquid = liquidOf(block);
         if (liquid) return `there is ${liquid} at ${where(cell)}`;
         // Nothing to dig: air, or something the body passes through (a torch, tall grass).
-        if (OPEN.has(block.name) || block.boundingBox === 'empty') return liquidBeside(bot, cell, sides);
+        if (mc.isAir(block.name) || block.boundingBox === 'empty') return liquidBeside(bot, cell, sides);
         if (!await breakBlockAt(bot, cell.x, cell.y, cell.z)) return `could not dig the ${block.name} at ${where(cell)}`;
     }
     return `blocks kept falling into ${where(cell)}`;

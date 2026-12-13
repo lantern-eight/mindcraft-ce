@@ -147,8 +147,12 @@ export function anyRawBlocks(policy) {
         || policy.containers_through_walls === true || policy.stations_through_walls === true;
 }
 
+// minecraft-data's entity `type` tells living mobs from objects and projectiles: mobs_through_walls doesn't make
+// dropped items, arrows, boats or armor stands known through walls too.
+const MOBS = new Set(['ambient', 'animal', 'hostile', 'mob', 'passive']);
+
 /** True when the policy lets this entity be known through walls. Players under 'nametag' are perception's call. */
 export function allowsRawEntity(policy, entity) {
     if (entity?.type === 'player') return policy.players_through_walls === true;
-    return policy.mobs_through_walls === true;
+    return MOBS.has(entity?.type) && policy.mobs_through_walls === true;
 }

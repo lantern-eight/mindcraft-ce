@@ -148,8 +148,10 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   server sent, and apart from unloaded, so the model knows to go and look. From outside, a house shows its
   outer walls and whatever is in view through the door and the windows; the rooms and the far walls are
   unseen until the bot walks in. `placeBlockAt` doesn't answer "Already matches" for a spot the bot hasn't
-  seen: it goes to place there, looking first. A `walkToCoordinates` that fails reports only the blocks round
-  the bot that it knows ([block-state-tools.md](block-state-tools.md)).
+  seen: it goes to place there, looking first. A door or bed half already in place whose other half's spot the
+  bot hasn't seen is answered as `unseen`, not "Already matches"; cheat mode sets both halves, seen or not, as
+  it does the target. A `walkToCoordinates` that fails reports only the blocks round the bot that it knows
+  ([block-state-tools.md](block-state-tools.md)).
 - `!digDown` digs a staircase, one block forward for each block down, the way the bot faces. Each block it
   will stand on is in view before it steps onto it. It stops at lava or water it uncovers, a drop of more
   than two blocks, or a block it can't dig, and says which.
@@ -185,7 +187,7 @@ place in the code, so flipping one changes that rule and nothing else.
 | `ores_through_walls` | `false` | `true` |
 | `containers_through_walls` | `false` | `true` (chests, barrels, furnaces, hoppers) |
 | `stations_through_walls` | `false` | `true` (crafting tables, beds, doors, anvils) |
-| `mobs_through_walls` | `false` | `true` |
+| `mobs_through_walls` | `false` | `true` (living mobs; not dropped items, arrows, boats or armor stands) |
 | `players_through_walls` | `"nametag"` | `true`, `false` |
 | `fov_degrees` | `70` (Java's default: a 16:9 screen 70° tall, about 102° across) | the game's field of view, the screen's height in degrees: `30` to `110`; or `360` to see all around |
 | `turn_speed` | `180` (a player on a controller: a half turn in a second) | degrees a second, `30` to `3600`, or `"instant"` (mineflayer's own: the facing changes at once). Every turn is made a step each game tick at that speed, the fight's and the reflexes' too, so no look is a free look round |
