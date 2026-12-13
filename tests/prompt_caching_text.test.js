@@ -44,7 +44,9 @@ test('the system prompt and the last repeated turn are marked; the fresh part co
         {type: 'text', text: 'Steve: get wood', cache_control: five},
         {type: 'text', text: 'CURRENT STATE: hp 20'},
     ]);
-    assert.equal(markers(body), 2);
+    // And the end of the conversation before the bot's latest turn, where the request before put its marker.
+    assert.deepEqual(body.messages[0].content, [{type: 'text', text: 'Steve: hi', cache_control: five}]);
+    assert.equal(markers(body), 3);
 });
 
 const fresh = text => ({role: 'user', content: `${FRESH_HEADING}\n${text}`});
@@ -72,7 +74,23 @@ test('Claude\'s text requests repeat the last one up to its marker; the fresh bl
     assert.equal(textOf(third.messages[1].content), '!collectBlocks("oak_log", 3)');
     assert.equal(textOf(third.messages[2].content.slice(0, 1)), 'SYSTEM: collectBlocks: Collected 3 oak_log.');
     assert.equal(third.messages[2].content.at(-1).text, `${FRESH_HEADING}\nSTATE 3`);
-    for (const pack of packs) assert.equal(markers(pack), 2);
+    assert.deepEqual([first, second, third].map(markers), [2, 2, 3], 'the third also marks what came before the bot\'s turn');
+    assert.ok(third.messages[0].content[0].cache_control);
+});
+
+test('a player turn joined to a marked system note leaves the marked text as it was', async () => {
+    const {model, packs} = claude();
+    const turns = [{role: 'user', content: 'Steve: get wood'}, {role: 'assistant', content: '!collectBlocks("oak_log", 3)'},
+        {role: 'system', content: 'collectBlocks: Collected 3 oak_log.'}];
+    await model.sendRequest([...turns, fresh('STATE 1')], 'SYSTEM');
+    // Steve types before the bot answers the note: his turn joins the note's message.
+    turns.push({role: 'user', content: 'Steve: keep going'});
+    await model.sendRequest([...turns, fresh('STATE 2')], 'SYSTEM');
+    const [first, second] = packs;
+    const note = {type: 'text', text: 'SYSTEM: collectBlocks: Collected 3 oak_log.'};
+    assert.deepEqual(first.messages[2].content[0], {...note, cache_control: five}, 'the first request marks the note');
+    assert.deepEqual(second.messages[2].content[0], note, 'the second sends the same block, joined by Steve\'s as a block of its own');
+    assert.deepEqual(second.messages[2].content[1], {type: 'text', text: 'Steve: keep going', cache_control: five});
 });
 
 test('a text request sent once, with no fresh block, carries no marker', async () => {
@@ -115,7 +133,7 @@ test('the prompter lays out every model\'s text request the same way: the changi
     assert.equal(calls[0].length, 2, 'every model is called as before, with the messages and the system prompt');
     assert.ok(!system.includes('MEMORY TEXT') && !system.includes('EXAMPLE TEXT'));
     assert.deepEqual(messages.slice(0, 1), turns);
-    assert.equal(messages.at(-1).content, `${FRESH_HEADING}\nSummarized memory: 'MEMORY TEXT'\nEXAMPLE TEXT`);
+    assert.equal(messages.at(-1).content, 'EXAMPLES (made up to show how to respond; not part of this conversation):\nEXAMPLE TEXT\n\nMEMORY (a summary of older conversation; the conversation above is newer):\nMEMORY TEXT');
 
     await prompter(model).promptConvo(turns);
     assert.equal(textOf(packs[0].system), system, 'Claude gets the same system prompt');
@@ -139,6 +157,13 @@ test('on the tool path, Claude gets the memory summary with the fresh state, not
     assert.match(system, /native function interface/, 'the fixed examples line stays in it');
     const last = packs[0].messages.at(-1);
     assert.equal(last.role, 'user');
-    assert.match(textOf(last.content), /Summarized memory: 'MEMORY TEXT'/);
+    assert.match(textOf(last.content), /MEMORY \(a summary of older conversation[^\n]*\nMEMORY TEXT/);
     assert.ok(!JSON.stringify(last).includes('cache_control'), 'the fresh part is not marked');
+});
+
+test('a whitespace-only turn or system prompt never produces a blank text block when fresh state is appended', async () => {
+    const {model, packs} = claude();
+    await model.sendRequest([{role: 'user', content: '   '}, fresh('STATE')], '   ');
+    assert.equal(packs[0].system, '   ');
+    assert.deepEqual(packs[0].messages[0].content, [{type: 'text', text: `${FRESH_HEADING}\nSTATE`}]);
 });
