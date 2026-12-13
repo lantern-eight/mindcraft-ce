@@ -15,8 +15,12 @@ export function blockSnapshot(bot, pos) {
     const position = {x: pos.x, y: pos.y, z: pos.z};
     if (!block) return worldQueries().whyNoBlock(bot, pos) === 'unseen' ? {position, loaded: false, seen: false} : {position, loaded: false};
     // Fork hook (docs/core-hooks.md, 63): the state's properties come from the edition seam, under the names a
-    // builder uses on either edition of the game.
-    return {position, loaded: true, name: block.name, properties: editionOf(bot.registry).builderProps(block)};
+    // builder uses on either edition of the game. A block the bot only remembers, by its name alone, has no state
+    // to report: it says so (`stateSeen: false`) instead of giving the block's default state as if it were seen.
+    const properties = editionOf(bot.registry).builderProps(block);
+    if (block.rememberedAt !== undefined && block.stateRemembered === false && Object.keys(properties).length)
+        return {position, loaded: true, name: block.name, properties: {}, stateSeen: false};
+    return {position, loaded: true, name: block.name, properties};
 }
 
 class InspectBlock extends BaseTool {

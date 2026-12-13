@@ -15,6 +15,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   takes a stair's `facing` and `half`, which it refused as invalid states, and `inspectBlock`, `inspectBlocks` and
   `inspectBuilding` give `facing`, `half`, `type`, `axis` and `open` where they gave Bedrock's `weirdo_direction` and
   `upside_down_bit` ([docs/edition-seam.md](docs/edition-seam.md)).
+- Under fair play the building tools no longer report a block the bot only remembers in its default state. World
+  memory keeps a plain block's name, not its state, so a stair out of view read as facing north (east on Bedrock)
+  whichever way it faced; it is now given with `"stateSeen": false` and no properties, and `placeBlockAt` asks the
+  model to look at it instead of answering "Already matches" ([docs/fair-play.md](docs/fair-play.md)).
 - Gathering while seeing all around (`fov_degrees` off) no longer leaves a block's drop behind when the drop shows
   up just after the pickup has looked: when a break gave nothing, the bot waits a moment and picks up again if an
   item has come into view where the block was. Through a player's screen it already looked there
