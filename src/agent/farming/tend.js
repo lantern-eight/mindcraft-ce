@@ -14,6 +14,7 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { actionContext, assertActionOwner, cancellable } from '../action_context.js';
+import { CONTROL } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
 import { addPlaceCosts } from '../library/place_costs.js';
 import { lookBeforeSearch } from '../library/search_look.js';
@@ -134,6 +135,8 @@ export async function findStart(bot, memory) {
     return farmland ? { start: farmland.position, how: 'remembered' } : { start: null, how: 'gone' };
 }
 
+const jumpHeld = new WeakMap(); // bot -> how many walks hold its jump off now
+
 /**
  * Keeps the bot from jumping until the returned function is called.
  *
@@ -144,11 +147,26 @@ export async function findStart(bot, memory) {
  * that needs a jump isn't made, the walk ends short, and the cell is reported out of reach.
  */
 export function noJumping(bot) {
-    const press = bot.setControlState;
-    const guarded = function (control, state) { return press.call(this, control, control === 'jump' ? false : state); };
-    bot.setControlState = guarded;
-    press.call(bot, 'jump', false);
-    return () => { if (bot.setControlState === guarded) bot.setControlState = press; };
+    jumpHeld.set(bot, (jumpHeld.get(bot) ?? 0) + 1);
+    bot.setControlState('jump', false);
+    let done = false;
+    return () => {
+        if (done) return;
+        done = true;
+        const left = jumpHeld.get(bot) - 1;
+        if (left > 0) jumpHeld.set(bot, left);
+        else jumpHeld.delete(bot);
+    };
+}
+
+/**
+ * Stands the hold in the way of the bot's keys, for as long as the module is on: while a walk holds jump off
+ * (noJumping), a press of jump goes on as a release.
+ * @param {object} ctx - the module's context
+ */
+export function holdJump(ctx) {
+    const bot = ctx.bot;
+    ctx.intercept(CONTROL, 'hold', (next, control, state) => next(control, control === 'jump' && jumpHeld.has(bot) ? false : state));
 }
 
 /**

@@ -19,7 +19,8 @@ import { markField, nearestField, readOwner, readTending } from '../../src/agent
 import { findField } from '../../src/agent/farming/field.js';
 import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.js';
 import { installFarming } from '../../src/agent/farming/install.js';
-import { blockReader, fieldMovements, ownerText } from '../../src/agent/farming/tend.js';
+import { blockReader, fieldMovements, holdJump, noJumping, ownerText } from '../../src/agent/farming/tend.js';
+import { attach } from '../helpers/attach.js';
 import { climbOut, fieldWaterAt } from '../../src/agent/farming/water_exit.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 
@@ -221,4 +222,25 @@ test('the setting adds the field commands, and MindServer knows it with the same
     installed.stop();
     const again = installFarming({ name: 'Andy', bot, handleMessage: async () => {} }, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.equal(again.book().whose([{ x: 2, y: 0, z: 0 }]).owner, 'Alice');
+});
+
+test('a walk among the crops holds jump off: a press of it goes on as a release, until every such walk is done', () => {
+    const keys = {};
+    const bot = { setControlState: (key, on) => { keys[key] = on; } };
+    attach(bot, holdJump);
+    bot.setControlState('jump', true);
+    assert.equal(keys.jump, true, 'nothing holds it yet');
+    const first = noJumping(bot);
+    assert.equal(keys.jump, false, 'let go as the hold begins');
+    bot.setControlState('jump', true);
+    bot.setControlState('forward', true);
+    assert.deepEqual(keys, { jump: false, forward: true }, 'only jump is held');
+    const second = noJumping(bot);
+    first();
+    first();
+    bot.setControlState('jump', true);
+    assert.equal(keys.jump, false, 'the other walk still holds it, and ending one twice ends it once');
+    second();
+    bot.setControlState('jump', true);
+    assert.equal(keys.jump, true);
 });

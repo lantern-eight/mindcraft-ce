@@ -31,6 +31,7 @@ import { cropPermits, soilTiller } from './neighborly.js';
 import { protectorOf } from '../neighbor/enforce.js';
 import { registerMode } from '../modes.js';
 import { fieldTendingMode } from './mode.js';
+import { holdJump } from './tend.js';
 
 /** Farming, as a module of the agent (docs/framework.md). */
 export const farming = defineModule({
@@ -102,6 +103,8 @@ function setup(ctx) {
     });
     registerMode(own.mode, { before: 'idle_staring' });
     // !recall names whose a remembered field is, from the book.
+    // A walk among the crops holds jump off (tend.js); here the hold is put in the way of the bot's keys.
+    holdJump(ctx);
     ctx.provide(FIELD_OWNERS, field => fieldOwnerWords(bookNow(), field, agent.name));
     ctx.own(() => { unpermit(); own.mode.on = false; });
     return { commands: commands.map(({ command }) => command.name), book: bookNow, save, stop: ctx.stop, mode: own.mode };
