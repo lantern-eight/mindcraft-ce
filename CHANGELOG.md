@@ -73,6 +73,10 @@ the Mindcraft-CE commit it is built on.
   priced the same all through, as a protected area is. A remembered way that started inside one and led out
   went up in price nowhere along itself, so the bot walked in to get onto it. The walk onto the way now counts
   ([docs/world-memory.md](docs/world-memory.md)).
+- A step or a bridge block the pathfinder placed beside the bot is the bot's to take down again, as its pillars
+  are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
+  then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
+  one to keep, which the bot would then not break ([docs/good-neighbor.md](docs/good-neighbor.md#the-bots-own-blocks)).
 
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 

@@ -47,7 +47,8 @@ export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'a
  * `bot.placeBlock(referenceBlock, faceVector)`.
  * - `protect`: whether what the bot holds may go there: lava, fire and TNT are kept from what is someone's
  *   (good-neighbor rules). It is the outermost band, and answers at once: a refusal is thrown at the call, before
- *   anything is weighed or done.
+ *   anything is weighed or done. Good-neighbor rules also note here the cells the pathfinder sets out to fill,
+ *   as it asks: its blocks are its own to take down again.
  * - `reach`: as for a dig.
  *
  * This and the two below answer at once (they are sync pipelines over mineflayer's async methods: a call hands

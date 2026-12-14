@@ -39,7 +39,7 @@ import { chestRefusal } from '../library/chest_rule.js';
 import { COMMANDS } from '../commands/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
-import { placementKind } from './placing.js';
+import { notePathfinderPlacing, placementKind } from './placing.js';
 import { actionContext } from '../action_context.js';
 
 const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now; farther ones come from memory
@@ -260,6 +260,8 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
     // block the bot just placed is to stay or to take down again.
     ctx.provide(BLOCK_OWNER, cell => protector.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null);
     ctx.provide(PLACEMENT_KIND, block => placementKind(bot, block));
+    // The cells the pathfinder sets out to fill, noted as it asks: its blocks are its to take down (placing.js).
+    notePathfinderPlacing(ctx);
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
     takeGrants(ctx, { grants, ownersKnown: () => Boolean(ctx.ask(WORLD_MEMORY)) });
     console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.all().length ? `, and ${areas.all().length} protected area(s)` : ''}.`);
