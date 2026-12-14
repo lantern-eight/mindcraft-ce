@@ -895,16 +895,20 @@ try {
             await cmd(`give ${NAME} cobblestone 16`);
             await stage.clearEffects(NAME);
             await placeAt(0, Z);
-            await stage.dropIn(bot, room.x + 0.5, room.y, room.z + 0.5);
+            // At the foot of the stair, facing up it: the way up is in view, so it is the way the bot takes.
+            await stage.dropIn(bot, foot + 0.5, G, Z + 0.5);
             await settled();
             const up = await walkAlive(top, { deadlineMs: 90000 });
-            if (STORY || up.left > 1.5) console.log(`scene 13, up the stair (G ${G}):\n  ${up.story.join('\n  ')}`);
+            const filled = steps.filter(i => !/air/.test(rawName(foot + i, G + i, Z) ?? ''));
+            if (STORY || up.left > 1.5 || filled.length) console.log(`scene 13, up the stair (G ${G}):\n  ${up.story.join('\n  ')}`);
             assert.ok(up.left <= 1.5, `it climbed the stair (${up.left} blocks short: ${up.text})`);
+            assert.deepEqual(filled.map(i => `${foot + i},${G + i},${Z} ${rawName(foot + i, G + i, Z)}`), [], 'the stair is left open as it was built');
             await settled();
             await stage.dropIn(bot, top.x + 1.5, G + H + 6, Z + 0.5);
             await cmd(`setblock ${top.x} ${G + H + 2} ${Z} air`);
             await waitFor(() => /water/.test(rawName(foot, G, Z) ?? ''), 90000, () => 'the pond never came down the stair');
-            assert.ok(steps.every(i => /water/.test(rawName(foot + i, G + i, Z) ?? '')), 'every step of the stair is under water');
+            const dry = steps.filter(i => !/water/.test(rawName(foot + i, G + i, Z) ?? ''));
+            assert.deepEqual(dry, [], `every step of the stair is under water (dry: ${dry.map(i => `${foot + i},${G + i},${Z} ${rawName(foot + i, G + i, Z)}`).join('; ')})`);
             assert.equal(rawName(top.x, G + H + 5, Z), 'ice', 'and the ice over it is whole');
             await settled();
             // A walk is an action, and an action is stopped after three minutes: the bot is sent again, as an agent
