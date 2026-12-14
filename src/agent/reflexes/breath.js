@@ -32,7 +32,7 @@
 // and remembers under fair play. Water and ice are see-through, so a bot under ice sees the air above it.
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import settings from '../settings.js';
 import { worldQueries } from '../library/world_queries.js';
 import { goToGoal } from '../library/skills.js';
@@ -219,15 +219,8 @@ export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } 
     }
 
     function tellModel(agent, interrupted, result, got) {
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted) {
-            agent.bot.modes.flushBehaviorLog?.();
-            return;
-        }
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: `
-            + `${got ? 'I was running out of air under water and swam up for it.' : 'I am running out of air under water and found no way up.'}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
+        const why = got ? 'I was running out of air under water and swam up for it.' : 'I am running out of air under water and found no way up.';
+        if (!tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why, result })) agent.bot.modes.flushBehaviorLog?.();
     }
 
     return { mode, round };

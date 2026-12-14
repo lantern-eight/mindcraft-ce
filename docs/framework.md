@@ -251,6 +251,7 @@ there that you would run yourself.
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message the agent is handed, and a result as the model reads it |
 | `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `readByModel`, which runs the result's pipeline; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `tests/framework/` | The tests of all of the above |

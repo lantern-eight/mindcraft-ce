@@ -38,6 +38,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   are told once, with the next result. They went on the next action's result, whoever's: when a mode or a reflex
   acted first, or the action was cut short, the note was used up on a result the model never read. They now go
   on the next result the model reads.
+- **A reflex that ran out of time still tells the model.** When a threat reflex cut an action short and its own
+  action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
+  and the bot stood still. It is told now, as it already was for the stock modes.
 
 ## [1.50.1-bedrock.1.52.1] - 2026-12-13
 

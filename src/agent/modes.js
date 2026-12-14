@@ -2,9 +2,9 @@ import * as skills from './library/skills.js';
 import * as world from './library/world.js';
 import * as mc from '../utils/mcdata.js';
 import settings from './settings.js'
-import convoManager from './conversation.js';
 import { heldFrom } from './action_hold.js'; // fork hook (docs/core-hooks.md)
 import { editionOf } from './edition/index.js'; // fork hook (docs/core-hooks.md)
+import { tellOfInterruption } from './turn/interruption.js'; // fork hook (docs/core-hooks.md)
 
 // What modes say goes to game chat at most once every 2 seconds, and the same line at most once every
 // 30 seconds. Modes update every 300 ms and a reflex that keeps failing fires again on each update, while
@@ -333,19 +333,9 @@ async function execute(mode, agent, func, timeout=-1) {
     mode.active = false;
     console.log(`Mode ${mode.name} finished executing, code_return: ${code_return.message}`);
 
-    let should_reprompt = 
-        interrupted_action && // it interrupted a previous action
-        !agent.actions.resume_func && // there is no resume function
-        !agent.self_prompter.isActive() && // self prompting is not on
-        (!code_return.interrupted || code_return.timedout); // this mode action was not interrupted by something else (its own timeout does not count)
-
-    if (should_reprompt) {
-        // auto prompt to respond to the interruption
-        let role = convoManager.inConversation() ? agent.last_sender : 'system';
-        let logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted_action}' was interrupted by ${mode.name}.
-        Your behavior log: ${logs}\nRespond accordingly.`);
-    }
+    // Fork hook (docs/core-hooks.md): whether the model is prompted to respond to the interruption, and in what
+    // words, is decided in one place for the modes and the reflexes.
+    tellOfInterruption(agent, { action: interrupted_action, by: mode.name, result: code_return });
 }
 
 let _agent = null;

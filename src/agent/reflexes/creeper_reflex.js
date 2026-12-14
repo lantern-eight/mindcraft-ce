@@ -26,7 +26,7 @@
 // it. A creeper that just slipped out of view is handed out as a stand-in where it was last seen; its fuse
 // isn't read from that (it would read the live creeper behind the wall), the picture estimates it instead.
 import Vec3 from 'vec3';
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { withinAttackReach } from '../library/attack_reach.js';
@@ -289,15 +289,11 @@ export function createCreeperReflex({ now = Date.now, orders = null, shield = nu
     function tellModel(agent, decision, interrupted, result, line) {
         const track = picture.creepers(selfOf(agent.bot)).find(c => c.key === picture.resolve(decision.key));
         const already = track?.told;
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted || already) {
+        if (already || !tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why: line, result })) {
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
         picture.noteTold(decision.key);
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
     /**

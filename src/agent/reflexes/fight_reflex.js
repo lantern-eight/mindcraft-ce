@@ -20,7 +20,7 @@
 //   - How it fights is melee.js's: swings timed to the weapon, turning to whichever mob is in reach, stepping
 //     back between swings when crowded, a carried shield put in the off-hand and held up while an archer draws. Once started, it goes on to the next mob that has come for it (and
 //     that it would take on: joinsFight in mob_decide.js) without stopping in between, claiming each.
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import * as world from '../library/world.js';
 import { log } from '../library/skills.js';
 import { describeDirection } from '../perception/perception.js';
@@ -134,15 +134,11 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
     function tellModel(agent, pick, interrupted, result, line) {
         const key = `id:${pick.id}`;
         const already = now() - (told.get(key) ?? -Infinity) < TELL_AGAIN_MS;
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted || already) {
+        if (already || !tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why: line, result })) {
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
         told.set(key, now());
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
     /**

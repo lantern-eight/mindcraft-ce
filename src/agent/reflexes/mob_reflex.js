@@ -20,7 +20,7 @@
 //   5. Tell the model once, in one fair line, if the move interrupted what it was doing. The same threat
 //      coming back (a crowd that keeps following, a skeleton that keeps finding the bot) is still one
 //      message a minute, so a night full of mobs doesn't flood the model.
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import { holdActions } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
@@ -202,15 +202,11 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
 
     function tellModel(agent, decision, interrupted, result, line) {
         const already = now() - (told.get(decision.key) ?? -Infinity) < TELL_AGAIN_MS;
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted || already) {
+        if (already || !tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why: line, result })) {
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
         told.set(decision.key, now());
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
     /**
