@@ -1944,6 +1944,39 @@ test('ice the bot breaks over water turning to water is not water breaking in', 
     legs.stop();
 });
 
+test('water following a swimmer into the block it digs is not water breaking in', () => {
+    // The bot is on the floor of a pond under ice, its head under water, and digs into the basin's wall beside it.
+    // The pond runs into the cell it opens: that is the water it is already in, and a block put into the cell
+    // keeps no lake off it. Plugging it, a bot under a frozen pond spent the last of its air on the plug, and the
+    // wall round the plug was then held shut against the dig it had begun.
+    const build = w => {
+        w.fill('stone', [-8, 1, -8], [8, 9, 8]);
+        w.fill('water', [-4, 5, -4], [4, 8, 4]);
+        w.fill('ice', [-4, 9, -4], [4, 9, 4]);
+    };
+    const { world, bot, legs, lookAround } = setup(build, { position: [4.5, 5, 0.5] });
+    const kit = [['stone_pickaxe', 1], ['cobblestone', 64]].map(([name, count]) => ({ type: bot.registry.itemsByName[name].id, name, count }));
+    bot.inventory.items = () => kit;
+    lookAround();
+    bot.pathfinder.setGoal(near(12, 10, 0, 0));
+    const stone = world.registry.blocksByName.stone.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const at = (x, y, z) => new Vec3(x, y, z);
+    world.set('air', 5, 6, 0);
+    bot.emit('blockUpdate', { type: stone, name: 'stone', position: at(5, 6, 0) }, { type: air, name: 'air', position: at(5, 6, 0) });
+    world.set('water', 5, 6, 0, { level: 1 });
+    bot.emit('blockUpdate', { type: air, name: 'air', position: at(5, 6, 0) }, { type: water, name: 'water', position: at(5, 6, 0) });
+    assert.equal(legs.replanWhy.breach ?? 0, 0, 'no breach');
+    const next = [{ hash: '4,6,0', x: 4.5, y: 6, z: 0.5, cost: 1, remainingBlocks: 64, toBreak: [], toPlace: [] }];
+    bot.emit('path_update', { status: 'success', path: next });
+    assert.equal(next.length, 1, 'and no plug put at the head of the next route');
+    const m = new pf.Movements(bot);
+    legs.planning = true;
+    try {
+        assert.equal(m.safeToBreak({ ...bot.blockAt(at(5, 7, 0)), position: at(5, 7, 0) }), true, 'the wall beside the cell may still be dug');
+    } finally { legs.planning = false; }
+    legs.stop();
+});
+
 test('a dug step whose last block was already gone is looked at once its digs are over, with no block update to go by', () => {
     // Underground in a pocket of dirt. East of it, the step's own cell is open already: in one world a cave
     // reaches up into it from far below, in the other it is a pocket with dirt under it.

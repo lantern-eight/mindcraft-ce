@@ -292,7 +292,8 @@ assume I can walk there, and look when I get to it."
   water beside the cell is no such thing: dug into from the side, the lake is let in, and plugged. A bot that
   dug up into a frozen lake dug on along its own flooding tunnel, under the water, and drowned. Ice the bot
   breaks over water turns to water (on Bedrock Edition by way of air), and that is not water breaking in:
-  plugging it, a bot under a pond's ice shut its own way out.
+  plugging it, a bot under a pond's ice shut its own way out. Nor is water that runs into a block the bot dug
+  with its head under water: that is the water it swims in, and a block put there keeps nothing off it.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still
