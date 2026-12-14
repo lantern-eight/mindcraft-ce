@@ -33,9 +33,11 @@ export class ActionManager {
         if (!this.resume_func || this.executing || this.agent.self_prompter?.isActive()) return Promise.resolve({success: false});
         return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true});
     }
-    // Fork hook: every action runs through the action pipeline, where the agent's modules stand (action/points.js).
+    // Fork hook: every action runs through the action pipeline, where the agent's modules stand (action/points.js),
+    // over the same base each time, so the pipeline is put together once and not at every action.
     runAction(label, fn, options) {
-        return run(this.agent, ACTION, (...args) => this._runAction(...args), label, fn, options);
+        this._actionBase ??= (...args) => this._runAction(...args);
+        return run(this.agent, ACTION, this._actionBase, label, fn, options);
     }
     async _runAction(label, fn, {timeout = 10, resume = false} = {}) {
         if (resume) {
