@@ -71,7 +71,6 @@ function makeAgent(profileModes = null) {
         hear: sound => { for (const fn of hearing) fn(sound); },
         name: 'Bot', bot, task: null, shut_up: true, last_sender: null,
         prompter: { getInitModes: () => profileModes },
-        self_prompter: { isActive: () => false, stopLoop() {} },
         openChat() {}, handleMessage: (role, text) => messages.push(text),
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; bot.clearControlStates(); },

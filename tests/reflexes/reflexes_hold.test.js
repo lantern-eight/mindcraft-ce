@@ -13,7 +13,6 @@ function makeAgent() {
     const agent = {
         bot: { output: '', emit: () => {} },
         clearBotLogs() {}, requestInterrupt() {},
-        self_prompter: { isActive: () => false, stopLoop() {} },
         isIdle: () => !agent.actions.executing,
     };
     agent.actions = new ActionManager(agent);

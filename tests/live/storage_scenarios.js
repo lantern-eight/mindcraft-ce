@@ -72,7 +72,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         // A message here is a piece of the test to run while that message is being handled: that is
         // how the bot is told who is behind what it does (a player's name, or "system" for its own idea).
         openChat: () => {}, handleMessage: async (source, run) => (typeof run === 'function' ? run() : undefined),

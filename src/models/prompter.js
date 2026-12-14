@@ -17,6 +17,7 @@ import { narrationInstructions, narrationConfig } from '../agent/narration.js';
 import { UsageMeter } from './usage.js';
 import { layoutPrompt, freshParts, withFresh as appendFresh } from './prompt_layout.js';
 import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/service.js';
+import { selfPrompterOf } from '../agent/self_prompting/points.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -287,7 +288,7 @@ export class Prompter {
             prompt = prompt.replaceAll('$CONVO', 'Recent conversation:\n' + stringifyTurns(messages));
         if (prompt.includes('$SELF_PROMPT')) {
             // if active or paused, show the current goal
-            let self_prompt = !this.agent.self_prompter.isStopped() ? `YOUR CURRENT ASSIGNED GOAL: "${this.agent.self_prompter.prompt}"\n` : '';
+            let self_prompt = !selfPrompterOf(this.agent).isStopped() ? `YOUR CURRENT ASSIGNED GOAL: "${selfPrompterOf(this.agent).prompt}"\n` : '';
             prompt = prompt.replaceAll('$SELF_PROMPT', self_prompt);
         }
         if (prompt.includes('$LAST_GOALS')) {

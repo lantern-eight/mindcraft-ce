@@ -83,7 +83,7 @@ function agentOnABot() {
         output: '', interrupt_code: false, game: { dimension: 'overworld' }, time: { timeOfDay: 1000 }, chat(message) { said.push(message); },
     });
     const agent = {
-        name: 'Bot', bot, task: null, self_prompter: null, prompter: { getInitModes: () => ({}) },
+        name: 'Bot', bot, task: null, prompter: { getInitModes: () => ({}) },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; }, requestInterrupt() {},
         isIdle: () => !agent.actions.executing,
         async handleMessage(source, message) { reached.push(message); return 'model'; },

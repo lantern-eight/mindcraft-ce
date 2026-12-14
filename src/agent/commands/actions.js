@@ -2,6 +2,7 @@ import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import settings from '../settings.js';
 import convoManager from '../conversation.js';
+import { selfPrompterOf } from '../self_prompting/points.js';
 
 
 function runAsAction (actionFn, resume = false, timeout = -1) {
@@ -63,7 +64,7 @@ export const actionsList = [
             agent.actions.cancelResume();
             agent.bot.emit('idle');
             let msg = 'Agent stopped.';
-            if (agent.self_prompter.isActive())
+            if (selfPrompterOf(agent).isActive())
                 msg += ' Self-prompting still active.';
             return msg;
         }
@@ -360,29 +361,6 @@ export const actionsList = [
             if (modes.setOn(mode_name, on) === false)
                 return `Mode ${mode_name} can't be turned ${on ? 'on' : 'off'} here.`;
             return `Mode ${mode_name} is now ${on ? 'on' : 'off'}.`;
-        }
-    },
-    {
-        name: '!goal',
-        description: 'Set a goal prompt to endlessly work towards with continuous self-prompting.',
-        params: {
-            'selfPrompt': { type: 'string', description: 'The goal prompt.' },
-        },
-        perform: async function (agent, prompt) {
-            if (convoManager.inConversation()) {
-                agent.self_prompter.setPromptPaused(prompt);
-            }
-            else {
-                agent.self_prompter.start(prompt);
-            }
-        }
-    },
-    {
-        name: '!endGoal',
-        description: 'Call when you have accomplished your goal. It will stop self-prompting and the current action. ',
-        perform: async function (agent) {
-            agent.self_prompter.stop();
-            return 'Self-prompting stopped.';
         }
     },
     {

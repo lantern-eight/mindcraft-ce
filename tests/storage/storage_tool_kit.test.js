@@ -55,7 +55,7 @@ const { bot, room } = fakeChestBot({
     sizes: { stone_pickaxe: 1, iron_pickaxe: 1, iron_axe: 1, crafting_table: 64 },
 });
 bot.emit = () => {};
-const agent = { name: 'Smith', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
+const agent = { name: 'Smith', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
     async handleMessage(source, run) { return run(); } };
 agent.actions = new ActionManager(agent);
 

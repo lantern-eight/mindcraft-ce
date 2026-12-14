@@ -6,6 +6,8 @@ import Vec3 from 'vec3';
 import { AFTER_FAILURE_MS, AGAIN_MS, LOW_FOOD, fieldKey, fieldToTend, foodPoints } from '../../src/agent/farming/own_idea.js';
 import { fieldTendingMode } from '../../src/agent/farming/mode.js';
 import { ME, createFieldBook } from '../../src/agent/farming/field_book.js';
+import { SELF_PROMPTER } from '../../src/agent/self_prompting/points.js';
+import { answer } from '../helpers/slots.js';
 
 const field = (over = {}) => ({ cx: 0, cy: 4, cz: 0, crop: 'wheat', count: 10, ripe: 6, distance: 10,
     min: { x: 3, y: 70, z: -2 }, max: { x: 9, y: 70, z: 2 }, x: 6, y: 70, z: 0, ...over });
@@ -58,9 +60,10 @@ function modeScene({ owner = ME, fields = [field()], selfPrompting = false } = {
     });
     const bot = { entity: { position: new Vec3(0, 70, 0) }, inventory: { slots: [] }, registry: { foodsByName: {} }, modes: { behavior_log: '' } };
     const agent = {
-        name: 'Farmer', bot, shut_up: true, self_prompter: { isActive: () => selfPrompting },
+        name: 'Farmer', bot, shut_up: true,
         actions: { runAction: async (label, fn) => { agent.label = label; await fn(); return { success: true }; } },
     };
+    if (selfPrompting) answer(agent, SELF_PROMPTER, { isActive: () => true });
     return { mode, tried, agent, rounds, walks, tick: async (ms = 6000) => { time += ms; await mode.update(agent); } };
 }
 

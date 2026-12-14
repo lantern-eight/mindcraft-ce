@@ -170,7 +170,6 @@ export function standInAgent(name, bot, { ActionManager, MemoryBank }) {
         name, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         // Hunting would leave the route for an animal.
         prompter: { profile: {}, getInitModes: () => ({ hunting: false }) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {

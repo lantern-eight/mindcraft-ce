@@ -11,6 +11,7 @@ import { tellOfInterruption } from './turn/interruption.js'; // fork hook (docs/
 // a server kicks a client for spam at about ten messages faster than one a second. The behavior log
 // keeps every line.
 const NARRATION_INTERVAL_MS = 2000;
+import { selfPrompterOf } from './self_prompting/points.js';
 const NARRATION_REPEAT_MS = 30000;
 const narrationByAgent = new WeakMap();
 
@@ -323,8 +324,8 @@ function isDead(bot) {
 async function execute(mode, agent, func, timeout=-1) {
     // A mode's update may have been waiting on something when the bot died.
     if (isDead(agent.bot)) return;
-    if (agent.self_prompter.isActive())
-        agent.self_prompter.stopLoop();
+    if (selfPrompterOf(agent).isActive())
+        selfPrompterOf(agent).stopLoop();
     let interrupted_action = agent.actions.currentActionLabel;
     mode.active = true;
     let code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {

@@ -25,7 +25,7 @@ const { bot, room } = fakeChestBot({
 });
 bot.on = () => {};
 const agent = {
-    name: 'Keeper', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
+    name: 'Keeper', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
     async handleMessage(source, run) { return run(); },
 };
 agent.actions = new ActionManager(agent);

@@ -7,6 +7,7 @@
 import settings from './settings.js';
 import { createKernel, followBot, kernelOf, loadExtraModules } from './framework/index.js';
 import { scopeOf } from './scope/scope.js';
+import selfPrompting from './self_prompting/index.js';
 import fairPlay from './fairplay/index.js';
 import worldMemory from './memory/index.js';
 import routing from './corridor/index.js';
@@ -20,8 +21,13 @@ import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
 
-/** The built-in modules, in order. Each is off unless its setting turns it on. */
+/**
+ * The built-in modules, in order. Mindcraft-CE's own come first, on as they always were; each of this fork's is
+ * off unless its setting turns it on.
+ */
 export const MODULES = Object.freeze([
+    // Mindcraft-CE's goal (!goal): the agent prompts itself toward it while idle.
+    selfPrompting,
     // First: it locks cheat mode, and makes the fair legs and corridors itself when it is on.
     fairPlay,
     // Records under fair play's rules of sight when they are in force, and its own when not.

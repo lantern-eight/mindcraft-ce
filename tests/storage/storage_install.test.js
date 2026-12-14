@@ -25,7 +25,7 @@ bot.on = (name, fn) => { (listeners[name] ??= []).push(fn); };
 bot.off = (name, fn) => { listeners[name] = (listeners[name] ?? []).filter(listener => listener !== fn); };
 bot.emit = (name, ...args) => { for (const fn of [...(listeners[name] ?? [])]) fn(...args); };
 const agent = {
-    name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
+    name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
     // A message here is a piece of the test to run while that message is being handled.
     async handleMessage(source, run) { return run(); },
 };

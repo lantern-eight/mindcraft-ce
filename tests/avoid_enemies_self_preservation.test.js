@@ -47,7 +47,6 @@ test('an active retreat ignores generic low health and still lets fire or lava t
             started.push(label);
             return { message: '', interrupted: true };
         } },
-        self_prompter: { isActive: () => false },
     };
     initModes(agent);
     for (const mode of Object.keys(bot.modes.getJson())) bot.modes.setOn(mode, mode === 'self_preservation');
@@ -92,7 +91,6 @@ test('sand or gravel in the bot\'s head is dug out before it steps away', async 
         bot, shut_up: true, isIdle: () => true,
         prompter: { getInitModes: () => ({ self_preservation: true }) },
         actions: { currentActionLabel: '', runAction: async (label, fn) => { action = fn; return { message: '', interrupted: false }; } },
-        self_prompter: { isActive: () => false },
     };
     initModes(agent);
     for (const mode of Object.keys(bot.modes.getJson())) bot.modes.setOn(mode, mode === 'self_preservation');

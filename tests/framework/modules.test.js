@@ -13,23 +13,27 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
     good_neighbor: { protect_builds: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false };
 
 test('the modules are listed in the order they are set up in', () => {
-    assert.deepEqual(MODULES.map(module => module.name), ['fair_play', 'world_memory', 'routing', 'chest_sorting', 'threat_reflexes',
-        'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips']);
+    assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'fair_play', 'world_memory', 'routing',
+        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
-test('each module is off until its setting turns it on', () => {
+test('each of the fork\'s modules is off until its setting turns it on, and Mindcraft-CE\'s are on', () => {
     const on = config => MODULES.filter(module => !module.enabled || module.enabled(config, {})).map(module => module.name);
-    // Routing is always set up: it routes long walks over the map whenever the map is on.
-    assert.deepEqual(on(ALL_OFF), ['routing']);
-    assert.deepEqual(on({}), ['routing']);
+    const inOrder = names => names.sort((a, b) => MODULES.findIndex(m => m.name === a) - MODULES.findIndex(m => m.name === b));
+    // Self-prompting is Mindcraft-CE's own, on as it always was. Routing is always set up: it routes long walks
+    // over the map whenever the map is on.
+    const always = ['self_prompting', 'routing'];
+    assert.deepEqual(on(ALL_OFF), always);
+    assert.deepEqual(on({}), always);
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips'])
-        assert.deepEqual(on({ ...ALL_OFF, [key]: true }), ['routing', key].sort((a, b) => MODULES.findIndex(m => m.name === a) - MODULES.findIndex(m => m.name === b)));
-    assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), ['fair_play', 'routing']);
-    assert.deepEqual(on({ ...ALL_OFF, good_neighbor: { protect_builds: true } }), ['routing', 'good_neighbor']);
+        assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
+    assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
+    assert.deepEqual(on({ ...ALL_OFF, good_neighbor: { protect_builds: true } }), inOrder([...always, 'good_neighbor']));
     // A profile can turn fair play on or off for its own agent.
-    assert.equal(MODULES[0].enabled({ fair_play: 'off' }, { fair_play: 'strict' }), true);
-    assert.equal(MODULES[0].enabled({ fair_play: 'strict' }, { fair_play: 'off' }), false);
+    const fairPlay = MODULES.find(module => module.name === 'fair_play');
+    assert.equal(fairPlay.enabled({ fair_play: 'off' }, { fair_play: 'strict' }), true);
+    assert.equal(fairPlay.enabled({ fair_play: 'strict' }, { fair_play: 'off' }), false);
 });
 
 test('the list an agent runs is the built-in modules, then its extra modules', async () => {
@@ -48,7 +52,7 @@ test('starting the modules gives the agent a kernel, found from the agent and it
     } }], { config: { ...ALL_OFF, world_id: 'home' } });
     assert.equal(kernelOf(agent), kernel);
     assert.equal(kernelOf(bot), kernel);
-    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['routing', 'watch']);
+    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'routing', 'watch']);
     bot.emit('inject_allowed');
     bot.emit('spawn');
     assert.deepEqual(seen, [['setup', 'andy'], 'plugins', 'world:home/overworld']);

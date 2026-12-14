@@ -15,7 +15,7 @@ const adding = word => (next, text) => `${next(text)} ${word}`;
 
 function agentWithRunner() {
     const bot = Object.assign(new EventEmitter(), { output: '', interrupt_code: false });
-    const agent = { bot, clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; }, requestInterrupt: () => {}, self_prompter: null };
+    const agent = { bot, clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; }, requestInterrupt: () => {} };
     agent.actions = new ActionManager(agent);
     return agent;
 }

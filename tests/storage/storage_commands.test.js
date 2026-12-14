@@ -154,7 +154,7 @@ test('an owner is read as the model gives it, and "mine" is never guessed at', (
 
 /** The parts of an agent that an action needs, around a fake bot in a room of chests. */
 function agentIn(room, bot) {
-    const agent = { name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false } };
+    const agent = { name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {} };
     bot.emit = () => {};
     agent.actions = new ActionManager(agent);
     return agent;

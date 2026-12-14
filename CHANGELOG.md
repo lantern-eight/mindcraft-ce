@@ -12,6 +12,12 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Changed
+
+- **Self-prompting is a module.** Mindcraft-CE's `!goal` is set up with the other modules (`self_prompting`, always
+  on) rather than by the agent itself, and everything that asks about the agent's goal asks it at a slot. A module
+  of your own can answer that slot with another way of working toward a goal.
+
 ## [1.0.0-bedrock.1.0.0] - 2026-12-14
 
 The framework line's first release: the fork rebuilt around a kernel that every feature plugs into as a module.
