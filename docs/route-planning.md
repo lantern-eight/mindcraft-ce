@@ -115,7 +115,10 @@ assume I can walk there, and look when I get to it."
   corner of a corridor, the next passage was otherwise earth to the route, which dug through the wall instead.
   With its head under water and no open surface in view near it, it first looks round, once from where it is:
   under the ice of a pond, the water behind it was open air to the route, which swam back there and planned
-  again as each patch of ice came into view, until the bot was out of breath. Every walk sent to the
+  again as each patch of ice came into view, until the bot was out of breath. And sent to a goal more than
+  30° up from its eyes, it looks up toward it, once from where it stands: the room over the steps of a
+  staircase is over the top of a level screen, and underground what is out of view is rock, so the route dug
+  its own way up beside a stair that stood open. Every walk sent to the
   pathfinder begins with these looks, a walk to a drop to pick up as much as a walk to a place, and exploring
   looks the same way before each leg. A trip that looked before it planned its route walks on that look: it
   isn't made again as the walk begins.
@@ -152,6 +155,13 @@ assume I can walk there, and look when I get to it."
   way are dug, or the route goes another way.
   A route that ends short of the goal, because its last steps were on ground the bot had not seen and
   turned out not to be there, is planned again too, instead of leaving the bot standing at its end.
+- **It looks at a block before it digs it on a guess.** A route digs through cells the bot has only guessed
+  at: rock taken to go on behind a face, or to fill what it hasn't seen underground. When a step within six
+  blocks digs such a cell, and nothing the bot knows of stands between its eyes and the cell, it glances at
+  it first, as a player looks before they dig: the walk's look takes the pitch of the cell for half a second,
+  once from where the bot stands. When the cell turns out open, the route is planned again with what was
+  seen. Up a long staircase the look before the walk reaches only the first steps, and the room over the
+  rest is checked this way as the bot climbs. A cell behind rock the bot has looked at is dug as planned.
 - **What it has seen, it plans round from the first step.** A wall it met yesterday is walked round today,
   not walked up to.
 - **Natural ground is believed to go on behind the face the bot sees,** up to eight blocks behind it, as a

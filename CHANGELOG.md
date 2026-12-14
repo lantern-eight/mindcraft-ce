@@ -72,6 +72,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   and down ([docs/route-planning.md](docs/route-planning.md)).
 - Water that runs into a block the bot dug while swimming under water is no longer plugged as a lake breaking
   in. It is the water the bot swims in, and stopping to plug it cost a bot under a pond's ice its breath.
+- Underground, the bot no longer digs its own way up beside an open staircase. Sent to a goal high above it, it
+  looks up toward it before it plans, and as it walks it glances at a block it has only guessed at before it
+  digs it, and plans again when the way is open ([docs/route-planning.md](docs/route-planning.md)).
 - A step or a bridge block the pathfinder placed beside the bot is the bot's to take down again, as its pillars
   are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
   then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
