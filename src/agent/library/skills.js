@@ -414,8 +414,11 @@ export async function attackNearest(bot, mobType, kill=true) {
     if (mob) {
         return await attackEntity(bot, mob, kill);
     }
-    if (mobs.length || leftAlone.length) {
-        log(bot, mobs.length ? sparedBy(bot, mobs[0]) : leftAlone[0]);
+    // Every one in view is left alone, or one seen before the turn was: say why. A wild one that wandered out of
+    // view meanwhile is simply not found.
+    const why = mobs.length ? sparedBy(bot, mobs[0]) : leftAlone.find(Boolean);
+    if (why) {
+        log(bot, why);
         return false;
     }
     log(bot, 'Could not find any '+mobType+' to attack.');

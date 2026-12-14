@@ -170,10 +170,13 @@ const modes_list = [
         on: true,
         active: false,
         update: async function (agent) {
-            const enemy = world.getNearestEntityWhere(agent.bot, entity => mc.isHostile(entity), 8);
+            // Fork hook (docs/core-hooks.md, 63): a hostile mob that is someone's is passed over for the nearest one
+            // that isn't, and backed away from when every one near is.
+            const nearest = world.getNearestEntityWhere(agent.bot, entity => mc.isHostile(entity), 8);
+            const enemy = !nearest || nearest.name === 'creeper' || !sparedBy(agent.bot, nearest) ? nearest
+                : world.getNearestEntityWhere(agent.bot, entity => mc.isHostile(entity) && !sparedBy(agent.bot, entity), 8) ?? nearest;
             if (enemy && await world.isClearPath(agent.bot, enemy)) {
                 const creeper = enemy.name === 'creeper';
-                // Fork hook (docs/core-hooks.md, 63): a hostile mob that is someone's is backed away from.
                 const spared = !creeper && Boolean(sparedBy(agent.bot, enemy));
                 say(agent, creeper ? 'Backing away from a creeper!' : spared ? `Backing away from a ${enemy.name} I leave alone!` : `Fighting ${enemy.name}!`);
                 execute(this, agent, async () => {
