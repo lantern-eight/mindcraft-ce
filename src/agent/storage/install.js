@@ -21,7 +21,7 @@ import { goodNeighborRules } from '../neighbor/rules.js';
 import { CHEST_RULE, ROOM_MAKER } from '../library/points.js';
 import { FETCHER, STORER } from './points.js';
 import { CHEST_OWNERS, WORLD_MEMORY } from '../memory/points.js';
-import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
+import { fetchHere, holdersBeyondWalk, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
 
 // A box over the whole of a world, for asking memory about everything it knows.
@@ -111,13 +111,9 @@ function setup(ctx) {
         return [...names];
     };
 
-    // The chests the bot remembers holding exactly this item, nearest first, however far: a fetch that comes up
-    // short names the ones beyond its walk.
-    const remembered = name => {
-        const memory = ctx.ask(WORLD_MEMORY);
-        const feet = agent.bot.entity?.position;
-        return memory && feet ? memory.findItem(name, feet, { limit: 12 }).filter(hit => hit.items?.[name] > 0) : [];
-    };
+    // The chests the bot remembers holding exactly this item beyond a fetch's walk, nearest first: a fetch that
+    // comes up short names them.
+    const remembered = name => holdersBeyondWalk(ctx.ask(WORLD_MEMORY), name, agent.bot.entity?.position ?? null);
     // Every chest block the bot remembers in this world, and a place it knows by name, for marking many chests
     // at once (!markRememberedChests). Null with world memory off: then it knows only the chests it sees.
     const rememberedChests = () => {

@@ -270,6 +270,21 @@ export async function fetchHere(bot, itemText, num, deps = {}) {
 const askToUse = spot => `ask a player whether you may take from it. If they say it is a found chest, mark it with `
     + `!markChest(${at(spot)}, "loot", "same"); for this once, a player can have you use !takeFromChestAt.`;
 const FAR_LINES = 3;
+const FAR_KEPT = 12; // chests past the walk a hint looks through
+
+/**
+ * The containers world memory saw holding an item, past the fetch's walk, nearest first. Those within the walk
+ * are left out before the few are kept: a well-stocked base nearby would fill the list and leave none beyond it.
+ * @param {{findItem: Function}|null} memory - world memory's handle
+ * @param {string} name - the exact item
+ * @param {{x: number, y: number, z: number}|null} from - where the bot stands
+ * @returns {object[]} as findItem gives them
+ */
+export function holdersBeyondWalk(memory, name, from) {
+    if (!memory || !from) return [];
+    return memory.findItem(name, from, { limit: Infinity })
+        .filter(hit => hit.items?.[name] > 0 && hit.distance > FETCH_RANGE).slice(0, FAR_KEPT);
+}
 
 /**
  * Lines for the chests the bot remembers holding an item that are farther away than a fetch walks: one nobody
