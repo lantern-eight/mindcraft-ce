@@ -25,6 +25,10 @@ test('what a player types: a box by two corners, a circle by its middle, or a ci
     assert.deepEqual(parseAreaWord('  !protectarea Camp 12 '), { add: { name: 'Camp', radius: 12, here: true } });
     assert.deepEqual(parseAreaWord('!unprotectArea "My Garden"'), { remove: 'My Garden' });
     assert.deepEqual(parseAreaWord('!unprotectArea Base'), { remove: 'Base' });
+    // Brackets, as a command is written for the model, are no part of the name.
+    assert.deepEqual(parseAreaWord('!unprotectArea(garden)'), { remove: 'garden' });
+    assert.deepEqual(parseAreaWord('!unprotectArea("My Garden")'), { remove: 'My Garden' });
+    assert.deepEqual(parseAreaWord('!unprotectArea [Base],'), { remove: 'Base' });
     assert.deepEqual(parseAreaWord('!protectedAreas'), { list: true });
     // Anything else is not for this listener.
     for (const other of ['protect my base please', '!protectAreaNow Base 5', '!allowBreak 1 2 3', '', null]) assert.equal(parseAreaWord(other), null);
@@ -34,6 +38,12 @@ test('a word that can\'t be used is answered with how to say it', () => {
     for (const bad of ['!protectArea', '!protectArea 12', '!protectArea Base', '!protectArea Base 1 2', '!protectArea Base 1 2 3 4', '!protectArea Base 1 2 3 4 5 6 7']) {
         assert.match(parseAreaWord(bad).error, /^Say it as !protectArea <name> <radius>/, bad);
     }
+    // A name that ends in a number goes in quotes, and the answer to one that wasn't says so.
+    assert.match(parseAreaWord('!protectArea house 2 5').error, /in quotes: !protectArea "Plot 1" 12/);
+    assert.deepEqual(parseAreaWord('!protectArea "house 2" 5'), { add: { name: 'house 2', radius: 5, here: true } });
+    assert.deepEqual(parseAreaWord('!protectArea "Plot 1" 50 60 10'), { add: { name: 'Plot 1', x: 50, z: 60, radius: 10 } });
+    assert.deepEqual(parseAreaWord('!protectArea("Plot 1", 50, 60, 10)'), { add: { name: 'Plot 1', x: 50, z: 60, radius: 10 } });
+    assert.deepEqual(parseAreaWord('!unprotectArea "Plot 1"'), { remove: 'Plot 1' });
     assert.match(parseAreaWord('!protectArea Base 0').error, /radius of 1 to 256/);
     assert.match(parseAreaWord('!protectArea Base 10 10 900').error, /radius of 1 to 256/);
     assert.match(parseAreaWord('!protectArea Base 0 0 0 2000 10 10').error, /at most 512 blocks a side/);

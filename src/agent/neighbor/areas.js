@@ -33,7 +33,8 @@ const VERSION = 1;
 const ADD = /^\s*!?protectArea\b/i, REMOVE = /^\s*!?unprotectArea\b/i, LIST = /^\s*!?protectedAreas\b/i;
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
 const HOW = 'Say it as !protectArea <name> <radius> for a circle round where I stand, !protectArea <name> <x> <z> <radius> '
-    + 'for a circle round a spot, or !protectArea <name> <x1> <y1> <z1> <x2> <y2> <z2> for a box.';
+    + 'for a circle round a spot, or !protectArea <name> <x1> <y1> <z1> <x2> <y2> <z2> for a box. '
+    + 'A name that ends in a number goes in quotes: !protectArea "Plot 1" 12.';
 
 /** A name as a player wrote it: in quotes, or every word up to the numbers. */
 function readName(words) {
@@ -54,11 +55,12 @@ export function parseAreaWord(message) {
     const text = String(message ?? '');
     if (LIST.test(text)) return { list: true };
     if (REMOVE.test(text)) {
-        const name = readName(text.replace(REMOVE, '').trim().split(/\s+/));
+        const name = readName(text.replace(REMOVE, '').replace(/[,()[\]]/g, ' ').trim().split(/\s+/));
         return name ? { remove: name } : { error: 'Say which: !unprotectArea <name>. !protectedAreas lists them.' };
     }
     if (!ADD.test(text)) return null;
-    // The numbers are the words at the end; the name is everything before them.
+    // The numbers are the words at the end; the name is everything before them. A name ending in a number can't
+    // be told from them, so it goes in quotes, which stop the numbers at the closing quote.
     const words = text.replace(ADD, '').replace(/[,()[\]]/g, ' ').trim().split(/\s+/).filter(Boolean);
     let split = words.length;
     while (split > 0 && NUMBER.test(words[split - 1])) split--;
