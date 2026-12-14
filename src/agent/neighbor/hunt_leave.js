@@ -19,20 +19,47 @@ const MAX_COUNT = 16;   // animals in one leave
 const MAX_HELD = 32;    // leaves kept at once; past that the oldest lapse first
 const WORD = /^\s*!?allowHunt\b/i;
 
+// Words round the kind that say nothing of it: "!allowHunt 3 of my chickens please".
+const FILLER = new Set(['a', 'an', 'the', 'my', 'our', 'your', 'some', 'of', 'from', 'in', 'pen', 'please', 'them',
+    'those', 'these', 'all', 'any', 'and', 'to', 'hunt', 'kill']);
+// What isn't a mob of the world: no player, and nothing thrown, dropped or ridden.
+const NOT_A_MOB = new Set(['player', 'projectile', 'other']);
+
+/** The singular a plural may stand for: cows, foxes, wolves. The word itself first. */
+const singulars = word => [word, ...(word.endsWith('ves') ? [`${word.slice(0, -3)}f`] : []),
+    ...(word.endsWith('es') ? [word.slice(0, -2)] : []), ...(word.endsWith('s') ? [word.slice(0, -1)] : [])];
+
 /**
  * Reads leave to hunt out of a player's message: `!allowHunt cow`, `!allowHunt cow 3`, with or without
- * brackets, quotes and commas.
+ * brackets, quotes and commas. Given the game's registry, the kind is one of its mobs, found under a plural
+ * ("cows"), a name in two words ("polar bears") and words round it ("3 of my chickens"); a kind the game hasn't
+ * got is said back, so the player isn't told yes to leave that covers nothing.
  * @param {string} message
+ * @param {{registry?: object|null}} [options] - the game's data (bot.registry); without it the first word is the kind
  * @returns {null|{error: string}|{kind: string, count: number}} null when the message isn't one at all;
  *   `error` when it is one that can't be used, said back to the player
  */
-export function parseHuntLeave(message) {
+export function parseHuntLeave(message, { registry = null } = {}) {
     const text = String(message ?? '');
     if (!WORD.test(text)) return null;
     const words = text.replace(WORD, '').replace(/[()"',]/g, ' ').trim().split(/\s+/).filter(Boolean);
-    const kind = words.find(word => /^[a-z_]+$/i.test(word))?.toLowerCase();
     const number = words.find(word => /^-?\d+$/.test(word));
-    if (!kind) return { error: 'Which animal? Say its kind, and how many if more than one: !allowHunt cow 2.' };
+    const named = words.filter(word => /^[a-z_]+$/i.test(word)).map(word => word.toLowerCase()).filter(word => !FILLER.has(word));
+    if (!named.length) return { error: 'Which animal? Say its kind, and how many if more than one: !allowHunt cow 2.' };
+    let kind = named[0];
+    const mobs = registry?.entitiesByName;
+    if (mobs) {
+        const isMob = name => Boolean(mobs[name]) && !NOT_A_MOB.has(mobs[name].type) && name !== 'player';
+        // A name in two words before one in one: "polar bears" is a polar bear, not a bear.
+        const tries = [...named.slice(0, -1).map((word, i) => [word, named[i + 1]]), ...named.map(word => [word])];
+        kind = null;
+        for (const parts of tries) {
+            const head = parts.slice(0, -1);
+            kind = singulars(parts.at(-1)).map(last => [...head, last].join('_')).find(isMob) ?? null;
+            if (kind) break;
+        }
+        if (!kind) return { error: `There is no animal called "${named.join(' ')}" here. Say its kind as the game names it: !allowHunt cow 2.` };
+    }
     const count = number === undefined ? 1 : Number(number);
     if (count < 1) return { error: 'At least one: !allowHunt cow 2.' };
     if (count > MAX_COUNT) return { error: `That is a lot of them. Leave to hunt covers at most ${MAX_COUNT} at a time.` };
@@ -95,7 +122,7 @@ export function createHuntLeave({ now = Date.now, ttlMs = TTL_MS } = {}) {
  */
 export function huntLeaveListener(agent, { leave, isBot = () => false, say = text => agent.openChat?.(text) }) {
     return listenToPlayers(agent, { isBot, take(source, message) {
-        const asked = parseHuntLeave(message);
+        const asked = parseHuntLeave(message, { registry: agent.bot?.registry ?? null });
         if (!asked) return false;
         if (asked.error) say(asked.error);
         else {

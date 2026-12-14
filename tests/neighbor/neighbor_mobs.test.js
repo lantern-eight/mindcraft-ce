@@ -11,6 +11,8 @@ import { sparedBy, setMobRule } from '../../src/agent/library/mob_rule.js';
 import { huntLeaveListener } from '../../src/agent/neighbor/hunt_leave.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
+import minecraftData from 'minecraft-data';
+import { GAME_VERSION } from '../helpers/game_version.js';
 
 const HOSTILE = new Set(['zombie', 'skeleton', 'creeper']);
 const at = (x, y, z) => ({ x, y, z });
@@ -93,6 +95,35 @@ test('a player\'s leave to hunt is read from their own words', () => {
     assert.match(parseHuntLeave('!allowHunt').error, /which animal/i);
     assert.match(parseHuntLeave('!allowHunt cow 500').error, /at most 16/);
     assert.match(parseHuntLeave('!allowHunt cow 0').error, /at least one/i);
+});
+
+test('leave to hunt is read for a kind the game has: plurals, two-word names and filler words', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const read = message => parseHuntLeave(message, { registry });
+    assert.deepEqual(read('!allowHunt cows 2'), { kind: 'cow', count: 2 });
+    assert.deepEqual(read('!allowHunt the sheep'), { kind: 'sheep', count: 1 });
+    assert.deepEqual(read('!allowHunt 3 of my chickens please'), { kind: 'chicken', count: 3 });
+    assert.deepEqual(read('!allowHunt foxes'), { kind: 'fox', count: 1 });
+    assert.deepEqual(read('!allowHunt wolves'), { kind: 'wolf', count: 1 });
+    assert.deepEqual(read('!allowHunt polar bears 2'), { kind: 'polar_bear', count: 2 });
+    assert.deepEqual(read('!allowHunt(glow_squid)'), { kind: 'glow_squid', count: 1 });
+    assert.deepEqual(read('!allowHunt Mooshrooms'), { kind: 'mooshroom', count: 1 });
+    assert.match(read('!allowHunt cowz').error, /no animal called "cowz"/i);
+    assert.match(read('!allowHunt please').error, /which animal/i);
+    assert.match(read('!allowHunt players').error, /no animal called/i, 'a player is no kind of animal');
+});
+
+test('a player\'s leave to hunt is read against the game the bot is in', async () => {
+    const { agent, said } = chatAgent();
+    agent.bot = { registry: minecraftData(GAME_VERSION) };
+    const leave = createHuntLeave();
+    huntLeaveListener(agent, { leave, say: text => said.push(text) });
+    await agent.handleMessage('Steve', '!allowHunt pigs 2');
+    assert.equal(leave.left('pig'), 2);
+    assert.match(said.at(-1), /I may hunt 2 fenced-in pigs in/);
+    await agent.handleMessage('Steve', '!allowHunt piggies');
+    assert.match(said.at(-1), /no animal called "piggies"/i);
+    assert.equal(leave.left('piggies'), 0);
 });
 
 test('leave to hunt covers that many animals of the kind, each until it falls, for ten minutes', () => {

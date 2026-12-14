@@ -201,7 +201,9 @@ A player lets the bot take animals from a pen by typing it in chat:
 The bot answers ("Okay, Steve: I may hunt 4 fenced-in chickens in the next 10 minutes. Named, tamed, tied and
 young ones I still leave alone.") and may then take that many. Leave is narrow, as a grant to break a block is:
 
-- **A kind and a number.** Never "whatever is in there". Each animal the bot starts on counts once.
+- **A kind and a number.** Never "whatever is in there". Each animal the bot starts on counts once. The kind
+  is one the game has, said as a player would (`cows`, `polar bears`, `3 of my chickens`); a kind it hasn't
+  got is said back rather than taken.
 - **Only what the fence protects.** An animal with a name tag, a tamed one, one on a lead and a young one stay
   as they are, and so does every player.
 - **Ten minutes.** Leave not used by then lapses.
