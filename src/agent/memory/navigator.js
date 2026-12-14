@@ -505,6 +505,8 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                         break;
                     }
                     if (moved) { rest = Math.max(0, rest - 1); continue; }
+                    // A walk that failed within reach of the last spot has still brought the bot to the end.
+                    if (at >= points.length - 1) break;
 
                     // Not even the next spot can be walked to.
                     if (at < 0) return hops ? { followed: true, reached: 'part', hops, reason: 'left the trail' } : { ...NOT_FOLLOWED('cannot reach the trail') };

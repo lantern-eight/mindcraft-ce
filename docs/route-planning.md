@@ -41,24 +41,26 @@ What the bot knows comes from [perception](perception.md):
 Open ground is the optimism a person walks with on the surface: "I have not been over that ridge, so I will
 assume I can walk there, and look when I get to it."
 
-- **But it doesn't drop onto ground it hasn't seen.** A step down to the side is planned only when the ground
-  it lands on has been seen. The cells just under an edge are hidden by the ground the bot stands on, so a
-  person looks over before they step off; taken for open ground, they had the bot step off ledges and
-  cliffs. Level ground and climbing up stay optimistic. Digging out the block under its own feet is planned
-  only onto ground it has seen (back down a pillar it built, say): what is under that block is out of sight
-  until it is gone, and a player doesn't dig straight down. Coming back down to a deep cave, bots dug straight
-  down from the ground over it, into its roof, and fell forty blocks to their death. It digs its way down by
-  steps instead, as a player does: underground, or heading for a goal deep in the ground (under height 40 and
-  24 or more below it), a step down a block to the side that digs out the cell it goes into may land on ground
-  not yet seen. Once that block is gone the floor under it is in view, and the walk looks at the step again the
-  moment the dig ends, before the bot steps down: a step that opened onto a cave, or onto lava, is planned
-  again. Only down as far as the goal: a player digs down to get lower, and coming up out of a cave, bots whose
-  routes dug down through unseen rock below the goal spent their trips there instead of going back the way they
-  came in. Not on the surface otherwise, where the ground under a hillside is only guessed at: with each cell of
-  it a way down, routes at the foot of a mountain dug and wandered for minutes. A step
-  straight down with nothing to dig, next to the bot, is a drop too, however deep: down a column of cells
-  never seen beside the rim of a drop, each taken for ground to stand on and then stepped through, a bot fell
-  28 blocks. Far ahead it stays, as the way a route goes downhill over land not yet seen.
+- **But it doesn't drop onto ground it hasn't seen.** A step down to the side is planned only when the ground it
+  lands on has been seen. The cells just under an edge are hidden by the ground the bot stands on, so a person
+  looks over before they step off; taken for open ground, they had the bot step off ledges and cliffs. Level
+  ground and climbing up stay optimistic. Digging out the block under its own feet is planned only onto ground it
+  has seen (back down a pillar it built, say): what is under that block is out of sight until it is gone, and a
+  player doesn't dig straight down. Coming back down to a deep cave, bots dug straight down from the ground over
+  it, into its roof, and fell forty blocks to their death. It digs its way down by steps instead, as a player
+  does: underground, or heading for a goal deep in the ground (under height 40 and 24 or more below it), a step
+  down a block to the side that digs out the cell it goes into may land on ground not yet seen. A staircase begun
+  that way is gone on with when the goal comes nearer than that, while the bot is still above the goal and on its
+  way down (each time, within 24 blocks across of where it was the time before): the stair is open to the sky
+  behind it, so the bot in it is not underground. Once that block is gone the floor under it is in view, and the
+  walk looks at the step again the moment the dig ends, before the bot steps down: a step that opened onto a cave,
+  or onto lava, is planned again. Only down as far as the goal: a player digs down to get lower, and coming up out
+  of a cave, bots whose routes dug down through unseen rock below the goal spent their trips there instead of
+  going back the way they came in. Not on the surface otherwise, where the ground under a hillside is only guessed
+  at: with each cell of it a way down, routes at the foot of a mountain dug and wandered for minutes. A step
+  straight down with nothing to dig, next to the bot, is a drop too, however deep: down a column of cells never
+  seen beside the rim of a drop, each taken for ground to stand on and then stepped through, a bot fell 28 blocks.
+  Far ahead it stays, as the way a route goes downhill over land not yet seen.
 - **Up through the ground it digs by steps too, never straight up.** What is over the block above the bot's
   head is out of sight until that block is gone, and sand or gravel there falls on the bot, as lava or water
   pours in. A player digs a staircase up, as down, so what falls lands on the step ahead, and is dug again

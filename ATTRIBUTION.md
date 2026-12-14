@@ -346,7 +346,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/look_first.js`, `src/agent/library/dig_down_way.js`, `src/agent/library/smelt_way.js`, `src/agent/library/stairs_down.js`,
   `src/agent/library/path_verdicts.js`, `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`,
   `src/agent/library/fetch_way.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/memory_links.js`, `src/agent/library/store_way.js`,
-  `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`,
+  `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`,
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`
 - `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`,
@@ -369,13 +369,13 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/claude_text_requests.test.js`, `tests/claude_tool_requests.test.js`, `tests/prompt_caching.test.js`, `tests/usage_cache_writes.test.js`,
   `tests/conversing_prompt_order.test.js`, `tests/prompt_caching_text.test.js`, `tests/prompt_layout.test.js`, `tests/stair_facing.test.js`, `tests/goto_dig_check.test.js`,
   `tests/route_map.test.js`, `tests/test_servers.test.js`, `tests/fleet_plan.test.js`, `tests/cave_routes.test.js`,
-  `tests/round_check.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
+  `tests/round_check.test.js`, `tests/first_texts.test.js`, `tests/temp_dir_lint.test.js`, `tests/temp_dir_signal.test.js`, `tests/place_in_hand.test.js`, `tests/world_free_space_raw.test.js`, `tests/release_baseline.test.js`, `tests/world_block_names.test.js`, `tests/craft_equip_armor.test.js`,
   `tests/craft_recipe_choice.test.js`, `tests/door_stuck_helper.test.js`, `tests/bed_stop.test.js`,
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
   `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`
-- `tests/helpers/fixture_world.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
+- `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
@@ -384,7 +384,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,
-  `tests/live/legs_scenarios.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/smoke_scenarios.js`, `tests/live/skills_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/crafting_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/survival_scenarios.js`, `tests/live/bedrock_*.js`,
+  `tests/live/legs_scenarios.js`, `tests/live/sprint_probe.js`, `tests/live/hazard_scenarios.js`, `tests/live/villager_scenarios.js`, `tests/live/smoke_scenarios.js`, `tests/live/skills_scenarios.js`, `tests/live/look_first_scenarios.js`, `tests/live/crafting_scenarios.js`, `tests/live/neighbor_scenarios.js`, `tests/live/narrow_view_scenarios.js`, `tests/live/threat_scenarios.js`, `tests/live/mob_scenarios.js`, `tests/live/danger_scenarios.js`, `tests/live/explore_scenarios.js`, `tests/live/fight_arena.js`, `tests/live/arena_meter.js`, `tests/live/routing_head_to_head.js`, `tests/live/routing_model.js`, `tests/live/routing_meter.js`, `tests/live/routing_scout.js`, `tests/live/cave_scout.js`, `tests/live/fleet.js`, `tests/live/fleet.example.json`, `tests/live/routing_replay.js`, `tests/live/route_map.js`, `tests/live/live_suites.js`, `tests/live/stage.js`, `tests/live/smelting_scenarios.js`, `tests/live/survival_scenarios.js`, `tests/live/bedrock_*.js`,
   `tests/live/bedrock-server/` (all files), `tests/live/perception_bench_results.json`, `tests/live/round_check.js`,
   `tests/live/route_results.json`
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,

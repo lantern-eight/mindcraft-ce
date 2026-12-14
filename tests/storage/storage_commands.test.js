@@ -4,9 +4,7 @@
 // turns it all on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import settings from '../../settings.js';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand, getCommands, isAction, parseCommandMessage } from '../../src/agent/commands/index.js';
@@ -16,6 +14,7 @@ import { chestFor, chestsText, leftText, markChest, markChests, readOwner, readS
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const block = (name, x, y, z, props = null) => ({ name, position: { x, y, z }, getProperties: () => props });
@@ -480,7 +479,7 @@ test('the setting turns the chest commands on, and what the bot is told about ch
     assert.equal(installStorage(agent, { config: {} }), null, 'a config that leaves the key out gets nothing new');
     assert.equal(getCommand('!sortChests'), undefined);
 
-    const bookDir = mkdtempSync(path.join(tmpdir(), 'chest-install-'));
+    const bookDir = tempDir('chest-install-');
     const config = { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'test' };
     const { book: _, name: __, ...finding } = deps(room);
     const installed = installStorage(agent, { config, deps: finding, bookDir });

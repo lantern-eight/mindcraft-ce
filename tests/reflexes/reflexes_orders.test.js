@@ -3,13 +3,13 @@
 // from and how they are kept; and what each decision does under them, on plain objects.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { readFileSync } from 'fs';
 import path from 'path';
 import { checkOrder, createStandingOrders, BUILT_IN, CREEPER_FLEE_DISTANCE, FLEE_DISTANCE } from '../../src/agent/reflexes/orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from '../../src/agent/reflexes/order_commands.js';
 import { decideMobThreat, chooseFight, LOW_HEALTH } from '../../src/agent/reflexes/mob_decide.js';
 import { decideThreat } from '../../src/agent/reflexes/decide.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const fit = { health: 20, armed: false };
 const armed = { health: 20, armed: true };
@@ -90,7 +90,7 @@ test('orders given by command go on top of the profile\'s, are kept, and default
 });
 
 test('orders are kept in a file in the bot\'s folder, and the commands read and give them', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'threat-rules-'));
+    const dir = tempDir('threat-rules-');
     assert.deepEqual(loadSavedOrders(dir), {}, 'no file yet');
     const orders = createStandingOrders({ profile: {}, save: saved => saveOrders(dir, saved) });
     const agent = { threatReflexes: { orders } };

@@ -5,13 +5,13 @@
 // server shares it, or the world_id setting) and the dimension, and memory kept under the old key is carried over.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, utimesSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { scopeOf, isFormerScope } from '../../src/agent/scope/scope.js';
 import { adoptFormerScope, scopeDir } from '../../src/agent/scope/files.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createChestBook, loadChestBook } from '../../src/agent/storage/chest_book.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const lan = port => ({ host: 'lan-host', port });
 const botIn = (worldIdentity, dimension = 'overworld') => ({ worldIdentity, game: { dimension } });
@@ -64,7 +64,7 @@ function savedUnder(baseDir, oldScope, { place, owner, at }) {
 }
 
 test('memory and the chest book kept under an old address are carried over to the world, and the old copy is kept', () => {
-    const base = mkdtempSync(path.join(tmpdir(), 'scope-'));
+    const base = tempDir('scope-');
     const scope = 'world:2216047223550517800/overworld';
     savedUnder(base, 'lan-host:51234/2216047223550517800/overworld', { place: 'the old base', owner: 'Alice', at: new Date(2026, 0, 1) });
     savedUnder(base, 'lan-host:60111/2216047223550517800/overworld', { place: 'the new base', owner: 'Bob', at: new Date(2026, 5, 1) });
@@ -88,7 +88,7 @@ test('memory and the chest book kept under an old address are carried over to th
 });
 
 test('once the world has its own folder, nothing more is carried over', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'scope-'));
+    const root = tempDir('scope-');
     const base = path.join(root, 'memory');
     const scope = 'world:2216047223550517800/overworld';
     const fresh = openMemory({ baseDir: base, scope });
@@ -102,7 +102,7 @@ test('once the world has its own folder, nothing more is carried over', () => {
 });
 
 test('with nothing to carry over, no folder is made', () => {
-    const base = mkdtempSync(path.join(tmpdir(), 'scope-'));
+    const base = tempDir('scope-');
     const scope = 'world:1/overworld';
     assert.equal(adoptFormerScope(base, scope, { isFormer: old => isFormerScope(old, scope) }), null);
     assert.equal(adoptFormerScope(path.join(base, 'missing'), scope, { isFormer: () => true }), null, 'no base folder yet');

@@ -4,9 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import Vec3 from 'vec3';
 import settings from '../../settings.js';
 import { getCommand, getCommands, parseCommandMessage } from '../../src/agent/commands/index.js';
@@ -21,6 +19,7 @@ import { installFarming } from '../../src/agent/farming/install.js';
 import { blockReader, fieldMovements, ownerText } from '../../src/agent/farming/tend.js';
 import { climbOut, fieldWaterAt } from '../../src/agent/farming/water_exit.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 
@@ -207,7 +206,7 @@ test('the setting adds the field commands, and MindServer knows it with the same
     const agent = { name: 'Andy', bot, handleMessage: async () => {} };
     assert.equal(installFarming(agent, { config: { farming: false } }), null);
     assert.equal(installFarming(agent, { config: {} }), null, 'a config that leaves the key out gets nothing new');
-    const bookDir = mkdtempSync(path.join(tmpdir(), 'farming-install-'));
+    const bookDir = tempDir('farming-install-');
     const installed = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.deepEqual(installed.commands, ['!tendField', '!sowField', '!compost', '!boneMealField', '!markField']);
     for (const name of installed.commands) assert.ok(getCommands().includes(getCommand(name)), name);

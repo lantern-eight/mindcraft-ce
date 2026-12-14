@@ -4,9 +4,6 @@
 // model once per creeper.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import path from 'path';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { ActionManager } from '../../src/agent/action_manager.js';
@@ -14,6 +11,7 @@ import { heldFrom } from '../../src/agent/action_hold.js';
 import { initModes } from '../../src/agent/modes.js';
 import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const registry = minecraftData(GAME_VERSION);
 const SWELL = registry.entitiesByName.creeper.metadataKeys.indexOf('swell_dir');
@@ -77,7 +75,7 @@ function makeAgent(profileModes = null) {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const ordersDir = mkdtempSync(path.join(tmpdir(), 'threat-rules-'));
+    const ordersDir = tempDir('threat-rules-');
     const installed = installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir });
     return { agent, bot, messages, installed };
 }

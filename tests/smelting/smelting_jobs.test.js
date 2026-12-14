@@ -2,13 +2,13 @@
 // Jobs: what the bot left smelting where, kept per world, and how it tells its own furnace from one in use.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createJobs, holdsOnly, leftToLoad, loadJobs, stillInFurnace } from '../../src/agent/smelting/jobs.js';
 import { installSmelting } from '../../src/agent/smelting/install.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { existsSync } from 'node:fs';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world/overworld';
 
@@ -82,7 +82,7 @@ test('the ready reminder is said once, and again only after the job changes', ()
 });
 
 test('jobs are saved per world and loaded back; a file for another world is set aside', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'smelting-jobs-'));
+    const dir = tempDir('smelting-jobs-');
     const jobs = createJobs({ scope: SCOPE });
     jobs.start({ x: 1, y: 2, z: 3 }, { input: 'sand', product: 'glass', total: 8, placed: true });
     jobs.note({ x: 1, y: 2, z: 3 }, { loaded: 8, fuelPut: { coal: 1 }, readyAt: 80000 });
@@ -99,7 +99,7 @@ test('jobs are saved per world and loaded back; a file for another world is set 
 });
 
 test('installed, it adds its commands, and a furnace that should be done is said once on the next result', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'smelting-install-'));
+    const dir = tempDir('smelting-install-');
     const bot = { game: { dimension: 'overworld' }, worldIdentity: 'seed2', entity: { position: { x: 0, y: 64, z: 0 } } };
     const agent = { name: 'Smelter', bot, actions: { runAction: async () => ({ status: 'ok', text: 'Done.', message: 'Done.' }) } };
     const way = installSmelting(agent, { config: { smelting: true }, jobsDir: dir });
@@ -117,7 +117,7 @@ test('installed, it adds its commands, and a furnace that should be done is said
 });
 
 test('installed for a bot, the jobs are kept per world and dimension, under the folder given', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'smelting-install-'));
+    const dir = tempDir('smelting-install-');
     const bot = { game: { dimension: 'overworld' }, worldIdentity: 'seed1' };
     const way = installSmelting({ name: 'Smelter', bot }, { config: { smelting: true }, jobsDir: dir });
     const book = way.jobs();

@@ -2,11 +2,11 @@
 // Cells: the exact copy of every block the bot has seen, per 16-block cube, saved in region files.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { createCells, fileStorage, memoryStorage, OTHER_NAME } from '../../src/agent/memory/cells.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 function clock(start = 1_000_000) {
     let t = start;
@@ -242,7 +242,7 @@ test('a cube with more block names than fit in a byte still works', () => {
 });
 
 test('cells survive a save and a load, and a damaged region file is set aside', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'cells-'));
+    const dir = tempDir('cells-');
     const now = clock();
     const cells = createCells({ storage: fileStorage(dir), now });
     fill(cells, [0, 62, 0], [9, 63, 4], 'sand');
@@ -289,7 +289,7 @@ test('cells survive a save and a load, and a damaged region file is set aside', 
 });
 
 test('a kept block is the bot\'s own work and someone\'s; its owner is saved with it', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'cells-kept-'));
+    const dir = tempDir('cells-kept-');
     const cells = createCells({ storage: fileStorage(dir), now: clock() });
     cells.tag(1, 64, 1, 'kept', 'Steve');      // built because a player asked
     cells.tag(2, 64, 1, 'kept');               // built on the bot's own idea

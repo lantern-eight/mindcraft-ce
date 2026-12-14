@@ -18,14 +18,14 @@
 //
 // The server console builds the room. A second player of the script's own, out of the agent's sight under the
 // floor, opens every chest to read it back.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { planSort } from '../../src/agent/storage/sort_plan.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { startAgent, joinWitness } from '../helpers/whole_agent.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const live = process.argv.includes('--live-model');
@@ -67,7 +67,7 @@ const RECORDED = [
 ];
 
 const stage = await openStage({ port: Number(arg('port') || 55938) });
-const dir = mkdtempSync(path.join(tmpdir(), 'storage-agent-live-'));
+const dir = tempDir('storage-agent-live-');
 const cmd = stage.cmd;
 const outcomes = [];        // one per run: { step name: true | false }
 const names = [];           // the name the agent played under in each run, for the tidying at the end

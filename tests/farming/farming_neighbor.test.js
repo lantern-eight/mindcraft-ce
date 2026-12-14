@@ -3,15 +3,13 @@
 // a round of tending frees its own field while it lasts, and everything else stays refused, with advice.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { guardBot } from '../../src/agent/neighbor/enforce.js';
 import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.js';
 import { CROP_HINT, cropPermits, soilTiller } from '../../src/agent/farming/neighborly.js';
 import { installFarming } from '../../src/agent/farming/install.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // Three rows of farmland at y 0, wheat on each: x 0 is the bot's, x 2 is Alice's, x 4 nobody has said.
 const crop = (x, z, name = 'wheat') => ({ name, position: { x, y: 1, z } });
@@ -94,7 +92,7 @@ test('installed farming answers the good-neighbor protector of its bot, and stop
     const unguard = guardBot(bot, protector);
     try {
         const agent = { name: 'Andy', bot, handleMessage: async () => {} };
-        const bookDir = mkdtempSync(path.join(tmpdir(), 'farming-neighbor-'));
+        const bookDir = tempDir('farming-neighbor-');
         const installed = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
         assert.ok(protector.refusal(crop(0, 0)), 'a field nobody has said anything about');
         installed.book().mark(row(0), { owner: ME });

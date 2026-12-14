@@ -51,6 +51,8 @@ export function recordOf(round, { release, date, gameVersions = {} }) {
         planner: first.planner ?? null,
         kit: first.kit ?? null,
         night: Boolean(first.night),
+        // A trip that doesn't say had none: route trips were made without the threat reflexes before they said.
+        reflexes: Boolean(first.reflexes),
         trips_per_route: Number(round.routeRuns) || null,
         machines: new Set(trips.map(trip => trip.machine).filter(Boolean)).size,
         editions,
