@@ -1566,17 +1566,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // where it can, as a player keeps clear of the lake they know is up there. Where there is no other way, the
     // bot digs on, and if the water breaks in, it plugs the hole (see the breach, below).
     // Water the bot saw break in by a cell it dug (the breach, below) says more of the ground round that cell: the
-    // lake is right there, at that height. At that height the ground near the cell is not dug at all for a while
-    // (nearBreach); lower down, under it, a dig costs the band's price, as for water remembered.
+    // lake is right there, at that height. The ground at that height and just under it is not dug at all
+    // (nearBreach), so what is dug lower down has ground left over it, and costs nothing more.
     // Returns what the dig costs on top: 0 where no water is known overhead.
     function waterOverhead(movements, block) {
-        const t = breaches.size ? clock() : 0;
-        for (const hole of breaches.values()) {
-            if (t - hole.at >= BREACH_HOLD_MS) continue;
-            if (Math.abs(hole.x - block.x) > BREACH_NEAR || Math.abs(hole.z - block.z) > BREACH_NEAR) continue;
-            const under = hole.y - block.y;
-            if (under > 1 && under <= WATER_OVERHEAD_BAND) return WATER_OVERHEAD_PRICE;
-        }
         for (let up = 1; up <= WATER_OVERHEAD_BAND; up++) {
             const above = movements.getBlock(block, 0, up, 0);
             if (above.liquid && !isLava(above)) return WATER_OVERHEAD_PRICE;
@@ -2133,10 +2126,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // water that runs in is the water it swims in, and a block put there keeps nothing off it (headUnderWater).
     const LAKE_ICE = /^(frosted_)?ice$/;   // the ice a lake freezes over with, which is water again once broken
     const BREACH_SPOT_MS = 4000;    // water in a cell dug this recently came in through the bot's own dig
-    const BREACH_HOLD_MS = 60000;   // the cell water came in by, and the ground round it at that height, are not dug for this long
+    const BREACH_HOLD_MS = 600000;  // the cell water came in by, and the ground round it at that height, are not dug for this long
     const PLUG_WAIT_MS = 3000;      // how long routes keep beginning with the plug before it is given up
     const PLUG_REACH = 4.5;
-    const BREACH_NEAR = 3;          // the ground this many blocks round a breach is taken to have the water over it too
+    const BREACH_NEAR = 8;          // the ground this many blocks round a breach is taken to have the water over it too
+    const BREACH_NEAR_MOST = 32;    // and this many at most, round a hole that was one of several into the same water
+    const BREACH_BELOW = 2;         // the ground this far under a breach is not dug either: a bed of sand comes down with what is dug from under it
     // Water from one hole runs on: down into what the bot dug a moment before, and into what it digs beside the
     // water after. That is the same water, and one hole to plug. So water is no news in a cell dug with
     // running water the bot knew of beside it, or within BREACH_RUN blocks of a hole it has just seen open, level
@@ -2144,7 +2139,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // hole like any other.
     const BREACH_RUN = 3;
     const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet, swum }: when a route dug it, whether it was ice, whether running water was known beside it, and whether the bot's head was under water
-    const breaches = new Map();     // "x,y,z" -> { at, x, y, z, shut }: when water came in by it, where, and whether the bot has plugged it
+    const breaches = new Map();     // "x,y,z" -> { at, x, y, z, near, shut, openTo }: when water came in by it, where, how far round it the ground is not dug, whether the bot has plugged it, and up to what height that ground is open to digging again
     let plug = null;                // { key, place, until }: the plug still to put in
     const cellKey = at => `${at.x},${at.y},${at.z}`;
     function watchBreach(before, now) {
@@ -2174,7 +2169,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         recentDigs.delete(key);
         if (dug.ice || dug.wet || dug.swum || runsOnFromHole(at)) return;
         if (breaches.size >= 32) breaches.delete(breaches.keys().next().value);
-        breaches.set(key, { at: clock(), x: at.x, y: at.y, z: at.z });
+        breaches.set(key, { at: clock(), x: at.x, y: at.y, z: at.z, near: reachOfBreach(at) });
         const place = plugFor(at);
         if (place && !plug) plug = { key, place, until: clock() + PLUG_WAIT_MS };
         lastReplan = { step: 0, from: 'breach', to: key };
@@ -2245,15 +2240,54 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // that height stays open to digging, so there is a way round. A lake's ice is not that ground (safeToBreak
     // lets it be broken): it is the lid on the water, and for a bot the water has reached, the one block
     // between it and the air.
+    //
+    // How near is as far as a pond goes, since a hole says a lake is there and not where it ends: BREACH_NEAR
+    // blocks, and for as long as a trip lasts, so the bot comes up well clear of the first hole and does not try
+    // the bed again a few blocks along, or on its way back past. A second hole near the first says the lake is
+    // wider than that, and the ground round each hole after the first is taken for twice as wide as the last
+    // (reachOfBreach), up to BREACH_NEAR_MOST. The ground just under that height is kept too (BREACH_BELOW): a
+    // bed of sand or gravel falls into what is dug from under it, and the water follows it down.
+    //
+    // A rule can shut a bot in where a price could not: in a pocket at that height with its own way back filled
+    // (by the sand that came down, or by its plug), every block round it is one it may not dig. So when a search
+    // from inside that ground finds no way at all, the ground round those holes is open to digging again as high
+    // as the bot's head (lakeShutsIn): a player with the lake over them and no way back digs out level or down,
+    // and still not up into the bed.
     function nearBreach(at) {
         if (!breaches.size) return false; // asked of every block a search thinks of digging
         const t = clock();
         for (const [key, hole] of breaches) {
             if (t - hole.at >= BREACH_HOLD_MS) { breaches.delete(key); continue; }
-            if (Math.abs(hole.y - at.y) <= 1 && Math.abs(hole.x - at.x) <= BREACH_NEAR && Math.abs(hole.z - at.z) <= BREACH_NEAR) return true;
+            if (!(at.y <= hole.openTo) && inBreachGround(hole, at, 0)) return true;
         }
         return false;
     }
+    // Is a cell in the ground round a hole that is not dug: at the hole's height, a block over it or up to
+    // BREACH_BELOW under it, and within the hole's reach to every side (and `margin` blocks more)?
+    function inBreachGround(hole, at, margin) {
+        return at.y - hole.y <= 1 + margin && hole.y - at.y <= BREACH_BELOW + margin
+            && Math.abs(hole.x - at.x) <= hole.near + margin && Math.abs(hole.z - at.z) <= hole.near + margin;
+    }
+    // How far round a new hole the ground is kept: BREACH_NEAR; in the ground kept for another hole, as far as
+    // for that one (the same water, come in again); just past such ground, twice as far (the lake goes on).
+    function reachOfBreach(at) {
+        let near = BREACH_NEAR;
+        for (const hole of breaches.values()) {
+            if (clock() - hole.at >= BREACH_HOLD_MS || !inBreachGround(hole, at, BREACH_NEAR)) continue;
+            near = Math.max(near, inBreachGround(hole, at, 0) ? hole.near : Math.min(BREACH_NEAR_MOST, hole.near * 2));
+        }
+        return near;
+    }
+    // A search that found no way at all, with the bot in or right beside ground it may not dig for a hole: that
+    // ground is open again, up to the height of the bot's head.
+    const lakeShutsIn = result => {
+        if (result?.status !== 'noPath' || !breaches.size) return;
+        const p = bot.entity?.position;
+        if (!p) return;
+        const at = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
+        for (const hole of breaches.values()) if (inBreachGround(hole, at, 2)) hole.openTo = Math.max(hole.openTo ?? -Infinity, at.y + 1);
+    };
+    bot.on('path_update', lakeShutsIn);
 
     // The cell a step of the route stands for. The pathfinder rewrites a step's x, y and z into the
     // exact spot to stand on, sometimes a block lower, but `hash` keeps the cell the search chose.
@@ -2790,6 +2824,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             bot.off('physicsTick', onTick);
             for (const [event, listener] of pathEvents) bot.off(event, listener);
             bot.off('path_update', onNoWay);
+            bot.off('path_update', lakeShutsIn);
             if (legsOf.get(bot) === legs) legsOf.delete(bot);
         },
     };
