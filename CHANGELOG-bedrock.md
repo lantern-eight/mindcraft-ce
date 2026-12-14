@@ -12,6 +12,22 @@ release of `framework` takes a Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.1.1-bedrock.1.1.1] - 2026-12-15
+
+Released with `framework`'s 1.1.1-bedrock.1.1.1, which it brings to `framework-bedrock`: these are the pins that
+came with it, the movement pins the main line's `bedrock` took with 1.50.2-bedrock.1.52.2.
+
+### Fixed
+
+- The pinned physics (`lantern-eight/prismarine-physics` `bedrock-combined`, now at `dc75f1d`): a Bedrock bot
+  walks and sprints on the ground at the speeds the server steps a player at, about 4.3 and 5.6 blocks a second,
+  as on Java. It walked at 2.75, so the server had the player ahead of the bot and put the bot forward half a
+  block or more about once a second, on an edge or a one-block bridge too (Pix3lPirat3/prismarine-physics#2).
+- The pinned Bedrock adapter (`lantern-eight/mineflayer` `bedrock-combined`, now at `8a76e05`) ends a sprint on the
+  server when the bot lets go of sprint and walks on, by letting go of forward for that one tick as a player does.
+  The server went on sprinting the player while forward was held, and put the walking bot forward half a block
+  every seven ticks or so, which could carry it over an edge (Pix3lPirat3/mineflayer#30).
+
 ## [1.0.0-bedrock.1.0.0] - 2026-12-14
 
 The framework line's first release. Its pins are the ones the main line's `bedrock` branch had at
