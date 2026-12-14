@@ -310,7 +310,8 @@ try {
         assert.match(getCommand('!places').perform(agent), /- "lookout" \(told just now, not seen yet\) at 0, \?, 50: 50 blocks south/);
         assert.equal(memory().places.at({ x: 1, y: 70, z: 52 }), null, 'nothing is filed under the told spot');
 
-        const result = await getCommand('!goToPlace').perform(agent, 'lookout');
+        // The command's answer as the model reads it: that the told place was seen is a note, added there.
+        const result = readByModel(agent, await getCommand('!goToPlace').perform(agent, 'lookout'));
         const p = bot.entity.position;
         assert.ok(Math.hypot(p.x, p.z - 50) <= 3, `it walked there: ${p}`);
         assert.match(result, /Seen "lookout", which you were told of, at 0, 70, 50\. It is the site where you saw chest 1\./, result);
