@@ -233,6 +233,63 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 - `defineRegistry({ name, about, put })` makes one: `put({ agent, by }, entry, options)` adds the entry and
   returns the function that takes it out again.
 
+## The Loops, and Where a Module Stands in Them
+
+An agent runs three loops. Each line below is a step of one, the point a module stands at there, and the
+code that runs the point.
+
+```text
+THE TURN: a message comes in, and the model answers it
+  a message is handed over     MESSAGE   turn > answer         agent.handleMessage
+  the model is asked           COMMANDS                        the commands it is told of, and may call
+  it calls a command           ACTION    guard                 agent.actions.runAction
+    the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
+    a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
+  the result is read           RESULT    news > notes > hint   readByModel
+  ... and the model is asked again, until it calls nothing
+
+THE TICK: what the bot does unasked
+  every mode is tried          MODES                           in the list's order, from the top
+  a mode acts                  ACTION    guard                 the same pipeline as a command's
+  it cut an action short       tellOfInterruption              one rule for whether the model is told
+
+THE LIFE: the bot's own moments
+  plugins, firstSpawn, scope, spawn, end                       ctx.at(lifetime, fn)
+```
+
+- **A module stands at a point, and never in the loop's own code.** A feature that needs a say where no point
+  is gets a point there, defined by the code that owns the step.
+- **Anything of the bot's a module only listens to** (a sound, a chunk, a death) is `ctx.listen(bot, event, fn)`,
+  and anything it does on a clock of its own is `ctx.every(ms, fn)`.
+
+### Which Kind of Point
+
+| The need | The kind | Made with |
+|---|---|---|
+| One answer to a question, with stock behavior when nobody answers | A slot | `defineSlot` |
+| Something done, that several modules may refuse, change or watch | A pipeline | `definePipeline` |
+| A list the modules add entries to | A registry | `defineRegistry` |
+| A moment of the bot's life | A lifetime | `ctx.at` |
+
+### Every Point
+
+| Where | What is there |
+|---|---|
+| `src/agent/turn/points.js` | Pipelines `MESSAGE` and `RESULT`; the slot `ASKER` |
+| `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER` |
+| `src/agent/commands/points.js` | The registry `COMMANDS` |
+| `src/agent/tick/points.js` | The registry `MODES` |
+| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. Hands, on mobs: `ATTACK`, `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slot `KEY_WALK`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
+| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`. Gathering: `DIG_DOWN_WAY`, `DROP_LOOK`, `SEARCH_LOOK`, `EXPLORE_WAY`, `ROOM_MAKER`, `SMELT_WAY`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
+| `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
+| `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
+| `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS` |
+| `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
+
+Each point's own file says what it is handed, what it answers, and what each band decides.
+`tests/framework/points_catalog.test.js` keeps this table whole: a point that is defined and not listed here
+fails it, and so does one listed that is gone.
+
 ## The Order
 
 `src/agent/modules.js` lists the built-in modules. That order is the order of setup, of lifetime handlers,
@@ -267,6 +324,10 @@ listings can be compared line by line.
 there would let whoever supplies them make the process import any file. A name with a slash or a dot in
 front is refused, and a name with no file in the folder stops the agent.
 
+`tests/framework/a_module_of_ones_own.test.js` is a whole module to start from: one made-up house rule that
+answers a slot, answers a chat message itself, adds a command and a mode, refuses actions, adds a line to a
+result the model reads, and keeps the bot from chatting, each through a point.
+
 An extra module runs inside the agent's process with everything a built-in module can reach. Only put code
 there that you would run yourself.
 
@@ -293,6 +354,6 @@ there that you would run yourself.
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
-| `tests/framework/` | The tests of all of the above, and the guard on what is imported of a module |
+| `tests/framework/` | The tests of all of the above, the guard on what is imported of a module, the list of every point kept whole, and one module of every kind of point on an agent (`a_module_of_ones_own.test.js`) |
 | `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |
 | `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, or stands in for the action runner |

@@ -13,8 +13,8 @@ play**: the bot may only know and do what a human survival player could.
 - New code lives in its own folders: `src/agent/fairplay/`, `src/agent/perception/` (what the bot has seen
   and heard, which fair play, world memory and corridors build on; no setting of its own), `src/agent/legs/`
   (route planning over what the bot has seen, put on by fair play, or by corridors with fair play off), `src/agent/memory/` (world memory, behind
-  the `world_memory` setting; it imports none of this fork's other features and is handed what it uses of them as
-  links, `docs/world-memory.md`), `src/agent/scope/` (which world and dimension the bot is in, and the folder each
+  the `world_memory` setting; it imports none of this fork's other features and asks for what it uses of them at
+  slots, `docs/world-memory.md`), `src/agent/scope/` (which world and dimension the bot is in, and the folder each
   keeps its files in; no setting of its own), `src/agent/storage/` (chest sorting, behind the `chest_sorting` setting), `src/agent/smelting/` (smelting,
   behind the `smelting` setting), `src/agent/reflexes/` (the threat reflexes, behind the `threat_reflexes` setting), `src/agent/neighbor/`
   (good-neighbor rules, behind the `good_neighbor` setting), `src/agent/explore/` (exploring, behind the `explore` setting), `src/agent/farming/`
@@ -35,8 +35,12 @@ play**: the bot may only know and do what a human survival player could.
   `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, `docs/farming.md` for
   `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, `docs/trips.md` for `src/agent/trips/`, and `docs/corridors.md` for `src/agent/corridor/`.
 - `docs/framework.md` is how a module attaches to an agent: the manifest in its `index.js`, the kernel in
-  `src/agent/framework/`, lifetimes, and the list in `src/agent/modules.js` whose order is the order. Read it
-  before adding a module or changing when one attaches.
+  `src/agent/framework/`, lifetimes, the list in `src/agent/modules.js` whose order is the order, and the
+  **points** a module stands at: slots, pipelines and registries, with a map of the agent's loops and a table of
+  every point there is. Read it before adding a module, changing when one attaches, or giving a feature a say
+  in something the agent does. The points themselves are in `src/agent/turn/` (a message, a result), `src/agent/action/`
+  (every action), `src/agent/body/` (the bot's own methods), `src/agent/tick/` (the modes), `src/agent/commands/points.js`
+  (the commands) and `src/agent/library/points.js` (what the inherited skills ask).
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` records what its
   library pins changed.
@@ -72,7 +76,18 @@ upstream authors and fork owners is fine and needed where their licenses ask for
   purpose.
 - **One feature or one fix per commit**, so Mindcraft-CE's maintainers can take pieces one at a time. A fix
   to Mindcraft-CE's own code gets its own commit, with nothing from this fork mixed in.
-- **New features are modules behind a setting**, working without the rest of this fork's code.
+- **New features are modules behind a setting**, working without the rest of this fork's code. A module is a
+  folder with a manifest, on the list in `src/agent/modules.js` (`docs/framework.md`).
+- **A module stands at points, and adds no hook of its own.** What it does to the agent it does through its
+  `ctx`: it answers a slot, stands in a pipeline's band, adds a command or a mode to a registry, attaches at a
+  lifetime. It never replaces a method of the bot or the agent, and never edits an inherited file to call
+  itself. Where a feature needs a say and there is no point, the code that owns the step gets one, for every
+  module: define it in a `points.js`, add it to the table in `docs/framework.md`, and list the edit that runs
+  it in `docs/core-hooks.md`.
+- **A module's folder is its own.** Code outside it imports its `index.js`, its `points.js`, and the files its
+  manifest names in `shares`. What one module wants of another it asks at a slot.
+- **No module writes a teardown.** What is attached through `ctx` is undone by the kernel, so timers,
+  listeners and wrappers are made with `ctx.every`, `ctx.listen` and `ctx.intercept`, not by hand.
 - **Never edit the protocol layer here** (mineflayer, minecraft-protocol, minecraft-data, prismarine-*,
   the pathfinder): no changed files and no patch files beyond the ones Mindcraft-CE already pins. Fixes
   and newer game versions come from those projects, from a branch if they aren't released yet (see
