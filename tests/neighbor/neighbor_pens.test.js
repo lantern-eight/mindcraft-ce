@@ -109,6 +109,18 @@ test('what the bot has not seen is no way out, and no fence either', () => {
     assert.equal(isPenned(() => null, { x: 0, y: 1, z: 0 }), false);
 });
 
+test('a wild animal beside a wall, with the rest of what is round it unseen, is not penned', () => {
+    // A house wall two high on one side; the bot sees a patch of grass round the cow and nothing past it. What
+    // holds the walk in is mostly what the bot hasn't seen, not something built.
+    const world = field();
+    for (let x = 0; x <= 8; x++) { world.set('oak_planks', x, 1, 0); world.set('oak_planks', x, 2, 0); }
+    const patch = (x, y, z) => x < 1 || x > 7 || z > 4;
+    assert.equal(isPenned(readerOf(world, { hidden: patch }), { x: 4, y: 1, z: 2 }), false);
+    // With the bot seeing more of it, a fence round the patch it sees is a pen again.
+    ring(world, 'oak_fence', [0, 0], [8, 5]);
+    assert.equal(isPenned(readerOf(world), { x: 4, y: 1, z: 2 }), true);
+});
+
 test('an animal in view stands somewhere, whether or not the bot has seen the cell it stands in', () => {
     // The bot sees the cow over the fence, and the fence, but no ray of its sight ended in the cow's own cell.
     const world = field();

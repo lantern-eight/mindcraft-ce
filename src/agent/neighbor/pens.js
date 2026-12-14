@@ -12,9 +12,11 @@
 // A hollow of natural ground the animal can't climb out of is no pen: nobody put it there. A paddock too big to
 // walk through here is open country.
 //
-// A cell the bot knows nothing of is neither: the walk doesn't go on through it, and it holds nothing in. So an
-// animal behind a fence the bot sees part of is penned, and one on open ground whose far side is out of sight
-// is not.
+// A cell the bot knows nothing of is neither: the walk doesn't go on through it, and it holds nothing in. What
+// decides is which there is more of round the walk's edge: built blocks, or cells the bot hasn't seen. So an
+// animal behind a fence the bot sees most of is penned; one on open ground whose far side is out of sight is
+// not, nor one beside a wall with the rest of what is round it unseen. A pen seen from too far to tell reads as
+// open country until the bot comes nearer, and the guard on the hit itself asks again.
 import { isCanopy, isEmpty, isNaturalTerrain, isTrunk } from './natural.js';
 
 const MAX_CELLS = 256;  // the cells an animal can stand on in a pen: 16 by 16
@@ -43,7 +45,7 @@ export function isPenned(read, position) {
     const key = (x, y, z) => `${x},${y},${z}`;
     const seen = new Set([key(...start)]);
     const queue = [start];
-    let made = false;
+    let built = 0, unseen = 0; // the steps out of the walk that something built stops, and that lead where the bot hasn't seen
     // What stands in a cell, as the walk needs it: 'open' to stand or swim in, 'block' in the way, or 'unknown'.
     const at = (x, y, z) => {
         const cell = read(x, y, z);
@@ -51,8 +53,8 @@ export function isPenned(read, position) {
         if (cell.solid && !WATER.has(cell.name)) return { kind: 'block', name: cell.name };
         return { kind: 'open', name: cell.name };
     };
-    // A block that holds the animal in: something built makes the place a pen.
-    const holds = cell => { if (isTall(cell.name) || isMade(cell.name)) made = true; };
+    // Whether a block holding the animal in is something built: that is what makes the place a pen.
+    const isBuilt = cell => isTall(cell.name) || isMade(cell.name);
 
     for (let i = 0; i < queue.length; i++) {
         const [x, y, z] = queue[i];
@@ -60,17 +62,17 @@ export function isPenned(read, position) {
             const nx = x + dx, nz = z + dz;
             const level = at(nx, y, nz);
             let to = null;
-            if (level.kind === 'unknown') continue;
+            if (level.kind === 'unknown') { unseen++; continue; }
             if (level.kind === 'block') {
                 // Up a step of one block, onto anything an animal can stand on, with room over its own head.
                 const over = at(nx, y + 1, nz);
                 if (over.kind === 'open' && !isTall(level.name) && at(x, y + 1, z).kind === 'open') to = [nx, y + 1, nz];
-                else { holds(level); if (over.kind === 'block') holds(over); }
+                else if (isBuilt(level) || (over.kind === 'block' && isBuilt(over))) built++;
             } else {
                 // Level, or down a drop to the first thing to stand on; water holds an animal up.
                 for (let down = 0; down <= MAX_DROP && !to; down++) {
                     const under = at(nx, y - down - 1, nz);
-                    if (under.kind === 'unknown') break;
+                    if (under.kind === 'unknown') { unseen++; break; }
                     if (under.kind === 'block' || WATER.has(under.name) || WATER.has(at(nx, y - down, nz).name)) to = [nx, y - down, nz];
                 }
             }
@@ -81,7 +83,7 @@ export function isPenned(read, position) {
             if (queue.length > MAX_CELLS) return false;
         }
     }
-    return made;
+    return built > 0 && built >= unseen;
 }
 
 /**
