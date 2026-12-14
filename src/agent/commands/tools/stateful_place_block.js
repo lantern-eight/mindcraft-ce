@@ -16,7 +16,8 @@ export function otherHalf(block, desired, x, y, z) {
         const upper = desired.half === 'upper';
         return {pos: new Vec3(x, y + (upper ? -1 : 1), z), states: {...desired, half: upper ? 'lower' : 'upper'}, ownStates: {...desired, half: upper ? 'upper' : 'lower'}};
     }
-    if (block.endsWith('_bed')) {
+    // Bedrock has one block for every bed, named `bed`.
+    if (block === 'bed' || block.endsWith('_bed')) {
         const head = desired.part === 'head';
         const [dx, , dz] = offsets[desired.facing ?? 'north'];
         const sign = head ? -1 : 1;
