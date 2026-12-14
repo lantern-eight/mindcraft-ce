@@ -33,7 +33,7 @@ import { registerEdition } from '../edition/index.js';
 import { javaEdition as java, composterLevel, isShelfBlock, shelfClickAt, shelfSlots } from '../edition/java.js';
 import { moveStack } from './window_moves.js';
 import { bedrockNamesFor } from './names.js';
-import { javaProps } from './builder_props.js';
+import { javaProp, javaProps } from './builder_props.js';
 import { foodValues } from './eating.js';
 
 // The food table for each game data, read once (see foodsOf).
@@ -499,10 +499,11 @@ export const bedrockEdition = Object.freeze({
      */
     builderValues(registry, name, key) {
         const values = new Set();
-        for (const state of registry.blockStates ?? []) {
-            if (state.name !== name) continue;
-            const value = javaProps(name, bedrockEdition.propsOfState(registry, state.stateId) ?? {})[key];
-            if (value !== undefined) values.add(value);
+        for (const [bedrockKey, bedrockValues] of blockStatesOf(registry, name)?.values ?? []) {
+            for (const bedrockValue of bedrockValues) {
+                const [javaKey, value] = javaProp(name, bedrockKey, bedrockValue);
+                if (javaKey === key) values.add(value);
+            }
         }
         return values.size ? [...values] : null;
     },
