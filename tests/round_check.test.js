@@ -74,6 +74,8 @@ test('a release keeps a short record of its round: per edition, route and leg, n
     assert.equal(there.dug, 4);
     assert.equal(record.editions.java.routes['lake back'].secondsMid, null, 'no arrivals, no time');
     assert.equal(record.editions.java.all.trips, 3);
+    assert.equal(record.reflexes, false, 'trips that do not say were made without the threat reflexes');
+    assert.equal(recordOf({ trips: round.trips.map(t => ({ ...t, reflexes: true })) }, { release: 'x', date: 'y' }).reflexes, true);
 
     // Kept in the file, once per release and view; a newer release is compared with the one before it.
     const file = path.join(tempDir('route-results-'), 'results.json');
