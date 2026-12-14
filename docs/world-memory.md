@@ -425,9 +425,10 @@ fallback, which is what memory does when nobody answers:
 | `FIELD_OWNERS` | Whose a remembered field is, for `!recall` | Farming, from its field book | `!recall` names no owners |
 
 Two helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
-(`src/agent/library/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
+(`src/agent/turn/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
 whoever plainly asked for the action; and how the trip in flight may go (`src/agent/library/trip_way.js`), which
-shapes a hop past a blockage on the trail.
+shapes a hop past a blockage on the trail. A waypoint shared in chat it takes in the `answer` band of the
+`message` pipeline (`src/agent/turn/points.js`), before the model is asked.
 
 Code outside the folder imports only `index.js`, and `kinds.js` and
 `block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
@@ -454,9 +455,9 @@ holds nothing else:
 | `contentsAt(x, y, z)` | What a container held when the bot last looked in |
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
-| `perception`, `navigator`, `scope`, `waypoints` | Memory's perception, the navigator (null without the pathfinder), the world and dimension, and the map-mod waypoint listener |
-| `rules`, `asker()` | The rules of sight memory records under, and who is behind what the bot is doing now |
-| `withNotes(result)` | An action's result with any change the bot noticed along the way added, once each (fair play adds them to each action's result itself, with its own, so that the two come in one order) |
+| `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
+| `rules` | The rules of sight memory records under |
+| `withNotes(result)` | A result's words with any change the bot noticed along the way added, once each. Memory adds them to the result the model reads (the `result` pipeline, [framework.md](framework.md#pipelines)) |
 | `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 

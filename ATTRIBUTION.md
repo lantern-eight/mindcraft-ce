@@ -346,7 +346,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/library/points.js`, `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/stairs_down.js`, `src/agent/library/path_verdicts.js`,
   `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`,
-  `src/agent/library/drop_look.js`, `src/agent/library/asker.js`,
+  `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`,
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`

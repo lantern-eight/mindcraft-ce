@@ -13,7 +13,7 @@ import { registerCommand } from '../commands/index.js';
 import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
-import { requestWatcher } from '../library/asker.js';
+import { askerOf } from '../turn/asker.js';
 import { loadChestBook } from './chest_book.js';
 import { storageCommands } from './commands.js';
 import { ROOM_MAKER } from '../library/points.js';
@@ -83,7 +83,8 @@ function setup(ctx) {
 
     // Who is behind what the bot is doing: a chest that is not the bot's own and not marked "always"
     // is sorted only when a player asks, so the bot's own ideas have to be told from a player's request.
-    const watcher = requestWatcher(agent);
+    askerOf(agent);
+    const behind = () => askerOf(agent).behind();
 
     // What the bot believes is in a chest: what world memory saw the last time it looked. Without
     // memory, or for a chest it never opened, nothing is believed and putting away opens it to see.
@@ -103,15 +104,15 @@ function setup(ctx) {
     };
 
     // !chests lists shelves with what the bot saw on them, so it is told what memory believes too.
-    const commands = storageCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, signNear, ...deps } });
+    const commands = storageCommands({ book: bookNow, save, asker: behind, deps: { contentsOf, signNear, ...deps } });
     // Putting away and fetching have their own setting, and use the same chest book.
     if (config.store_and_fetch === true) {
-        commands.push(...stowCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, similar, signNear, ...deps } }));
+        commands.push(...stowCommands({ book: bookNow, save, asker: behind, deps: { contentsOf, similar, signNear, ...deps } }));
         // A gathering job that fills the bag (library/bag_room.js, the ROOM_MAKER slot): with the bot's own or shared chests within
         // reach of a walk, it empties its bag into them the way !putAway does, keeping what it needs, and goes
         // on. With none near, the job stops and says the bag is full: a long trip home is the model's call.
         ctx.provide(ROOM_MAKER, async () => {
-            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
+            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...behind() };
             try {
                 const result = await putAwayHere(agent.bot, 'all', 'any', PUT_RANGE, env);
                 return `Your bag was full. ${result.text}`;
@@ -120,14 +121,14 @@ function setup(ctx) {
         // Another module short of something (smelting, an empty bucket for a lava farm: the FETCHER slot)
         // fetches it the way !fetchItem does: the same chests and shelves, by the same rules of whose.
         ctx.provide(FETCHER, async (name, count) => {
-            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
+            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...behind() };
             try { return await fetchHere(agent.bot, name, count, env); }
             finally { save(agent); }
         });
         // And puts things away in the chests meant for them (farming, a round's harvest: the STORER slot),
         // by the same rules of whose. Who is behind it comes from the asking module, which knows its request.
         ctx.provide(STORER, async (items, { whose = 'any', distance = 16, asked = null } = {}) => {
-            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
+            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...behind() };
             if (asked !== null) env.asked = asked;
             try { return await storeHere(agent.bot, items, { whose, distance }, env); }
             finally { save(agent); }
@@ -138,6 +139,6 @@ function setup(ctx) {
     // A chest the bot places itself needs nobody to say whose it is: that follows from who it was
     // placed for. What was noted goes into the result of whatever the bot is doing, so the model can
     // put it right. A chest the bot digs up is forgotten.
-    watchMadeChests(agent.bot, { book: bookNow, behind: () => watcher.behind(), save, say: text => log(agent.bot, text) });
-    return { commands: commands.map(({ command }) => command.name), book: bookNow, save, behind: () => watcher.behind() };
+    watchMadeChests(agent.bot, { book: bookNow, behind, save, say: text => log(agent.bot, text) });
+    return { commands: commands.map(({ command }) => command.name), book: bookNow, save, behind };
 }

@@ -14,6 +14,8 @@
 // It is read here, from the player's own message, before any model sees it, and it is not a command the
 // model has. So the model can never let the bot break someone's build on its own say-so, whatever a player
 // asks it. (The shape is nengoxx's grant, one cell at a time, and luv2crawl's `allow_dig_once`.)
+import { MESSAGE } from '../turn/points.js';
+import { originOf } from '../turn/origin.js';
 
 const TTL_MS = 10 * 60 * 1000;
 const MAX_CELLS = 64;      // a box of any protected blocks
@@ -135,24 +137,21 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
 }
 
 /**
- * Listens for grants in the chat. Wraps the agent's `handleMessage` (no inherited file is edited): a
- * player's own message that is a grant is taken here and answered, and never reaches the model. Messages
- * from the bot itself, from the system, or from another bot are passed on untouched: none of them can grant.
- * @param {object} agent
+ * Takes grants out of the chat (the `answer` band of `MESSAGE`, turn/points.js): a player's own message that is
+ * a grant is taken here and answered, and never reaches the model. Messages from the bot itself, from the
+ * system, or from another bot are passed on untouched: none of them can grant.
+ * @param {object} ctx - the module's context
  * @param {object} options
  * @param {object} options.grants - from createGrants
- * @param {(name: string) => boolean} [options.isBot] - is this the name of another bot?
+ * @param {(source: any) => string} [options.origin] - who a message is from (turn/origin.js)
  * @param {(text: string) => void} [options.say] - how the bot answers
  * @param {() => boolean} [options.ownersKnown] - whether the bot knows whom it built each kept block for (world
  *   memory is on). Without that a big box would free nothing, so it is turned down, said plainly
- * @returns {{stop: () => void}}
  */
-export function grantListener(agent, { grants, isBot = () => false, say = text => agent.openChat?.(text), ownersKnown = () => true }) {
-    const original = agent.handleMessage;
-    if (typeof original !== 'function') return { stop() {} };
-    const isPlayer = source => typeof source === 'string' && source && source !== 'system' && source !== agent.name && !isBot(source);
-    agent.handleMessage = function (source, message, ...rest) {
-        const asked = isPlayer(source) ? parseGrant(message) : null;
+export function takeGrants(ctx, { grants, origin = source => originOf(ctx.agent, source), say = text => ctx.agent.openChat?.(text),
+    ownersKnown = () => true }) {
+    ctx.intercept(MESSAGE, 'answer', (next, source, message, ...rest) => {
+        const asked = origin(source) === 'player' ? parseGrant(message) : null;
         if (asked) {
             try {
                 if (asked.error) say(asked.error);
@@ -166,9 +165,8 @@ export function grantListener(agent, { grants, isBot = () => false, say = text =
                     say(`Okay, ${source}: I may break ${where}, once each, in the next 10 minutes.`);
                 }
             } catch (error) { console.warn('[good neighbor] a grant could not be taken:', error?.message ?? error); }
-            return Promise.resolve(true);
+            return true;
         }
-        return original.call(this, source, message, ...rest);
-    };
-    return { stop() { agent.handleMessage = original; } };
+        return next(source, message, ...rest);
+    });
 }

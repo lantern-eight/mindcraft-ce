@@ -183,6 +183,14 @@ into the conversation and where a tool's result becomes the model's message. Its
 `hint`. It is not the action pipeline, because an action's result is not always read: a mode's or a reflex's
 is thrown away, and a note told once would be lost with it.
 
+**Every message the agent is handed is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, over
+`agent.handleMessage`. A module that answers a message itself, in place of the model (a grant a player types,
+a waypoint shared from a map mod), stands in its `answer` band and answers `true` without calling `next`. Who
+the message is from is told one way for all of them, by `originOf` (`src/agent/turn/origin.js`): a player,
+another bot, the bot itself, or the system. And who is behind what the bot is doing now, a player who asked
+or the bot's own idea, is kept once for the agent in the `turn` band, for every module that asks
+(`askerOf`, `src/agent/turn/asker.js`).
+
 **What the bot's body does is in `src/agent/body/points.js`:** its looks, digs, placing, clicks, hits,
 movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's own method, with a line on
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
@@ -240,9 +248,10 @@ there that you would run yourself.
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides |
-| `src/agent/turn/points.js`, `src/agent/turn/result.js` | The pipeline a result goes through as the model reads it, and `readByModel`, which runs it |
+| `src/agent/turn/points.js` | The pipelines of a turn: a message the agent is handed, and a result as the model reads it |
+| `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `readByModel`, which runs the result's pipeline; who a message is from; who is behind what the bot is doing |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `tests/framework/` | The tests of all of the above |
-| `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the result the model reads |
+| `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |
 | `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, or stands in for the action runner |

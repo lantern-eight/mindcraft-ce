@@ -18,8 +18,7 @@ import { fairLegsOf } from '../legs/fair_legs.js';
 import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
-import { createGrants, grantListener } from './grants.js';
-import convoManager from '../conversation.js';
+import { createGrants, takeGrants } from './grants.js';
 import { guardBot } from './enforce.js';
 import { placementKind } from './placing.js';
 import { actionContext } from '../action_context.js';
@@ -146,8 +145,7 @@ function setup(ctx) {
     ctx.provide(BLOCK_OWNER, cell => protector.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null);
     ctx.provide(PLACEMENT_KIND, block => placementKind(bot, block));
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
-    ctx.own(grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
-        ownersKnown: () => Boolean(ctx.ask(WORLD_MEMORY)) }));
+    takeGrants(ctx, { grants, ownersKnown: () => Boolean(ctx.ask(WORLD_MEMORY)) });
     console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.length ? `, and ${areas.length} protected area(s)` : ''}.`);
     return {
         protector,

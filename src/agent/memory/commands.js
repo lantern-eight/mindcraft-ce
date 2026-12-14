@@ -21,6 +21,7 @@ import settings from '../settings.js';
 import { storeOf } from './handle.js';
 import { ask } from '../framework/index.js';
 import { FIELD_OWNERS } from './points.js';
+import { askerOf } from '../turn/asker.js';
 
 export const ago = ms => {
     const seconds = Math.round(ms / 1000);
@@ -175,7 +176,7 @@ export function placesText(memory, here, { limit = 10, now = Date.now } = {}) {
  * make up a place and call it told.
  * @param {object} memory - from openMemory
  * @param {{x,y,z}} here - where the bot is
- * @param {{asked?: boolean|null, by?: string|null}} [behind] - who is behind the request (library/asker.js)
+ * @param {{asked?: boolean|null, by?: string|null}} [behind] - who is behind the request (turn/asker.js)
  */
 export function tellPlace(memory, here, name, where, behind = {}) {
     const label = String(name ?? '').trim();
@@ -341,7 +342,7 @@ export const rememberToldPlaceCommand = {
         'where': { type: 'string', description: 'The position the player gave, e.g. "300 64 -120" or "300 -120".' },
     },
     perform: (agent, name, where) => (memoryOf(agent)
-        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, agent.worldMemory?.asker?.() ?? {}) : OFF),
+        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, askerOf(agent).behind()) : OFF),
 };
 
 export const forgetPlaceCommand = {

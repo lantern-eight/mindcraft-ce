@@ -1,7 +1,26 @@
 // SPDX-License-Identifier: CC0-1.0
 // The turn: a message becomes a reply and actions (docs/framework.md). What the agent's modules can stand in of
-// it, each as a pipeline.
-import { definePipeline } from '../framework/index.js';
+// it, each as a pipeline, and what is asked about it, each as a slot.
+import { definePipeline, defineSlot } from '../framework/index.js';
+
+/**
+ * `agent.handleMessage(source, message, max_responses)`: a message the agent is handed to answer, whoever it is
+ * from (origin.js): a player, another bot, the system, or the bot prompting itself. It answers with a promise.
+ * - `turn`: what lasts for as long as the message is being handled (who is being answered, asker.js).
+ * - `answer`: a module that answers a message itself, in place of the model. It answers `true` without calling
+ *   `next`, and the model never reads the message.
+ */
+export const MESSAGE = definePipeline({
+    name: 'message', about: 'A message the agent is handed to answer', bands: ['turn', 'answer'],
+    method: { of: agent => agent, name: 'handleMessage' },
+});
+
+/**
+ * Who is behind what the bot is doing now: `{ behind(), soleAsker() }`, each answering
+ * `{ asked: boolean|null, by: string|null }` (asker.js, which also starts the keeping of it: ask through its
+ * `askerOf`, not here).
+ */
+export const ASKER = defineSlot({ name: 'asker', about: 'Who is behind what the bot is doing: a player who asked, or the bot\'s own idea' });
 
 /**
  * The words of a result as the model is about to read them: `(text) => text`. Run by `readByModel` (result.js)

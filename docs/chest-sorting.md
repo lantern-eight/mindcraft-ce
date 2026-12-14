@@ -529,7 +529,7 @@ The code is in `src/agent/storage/`.
 | `chests.js` | Which blocks are chests to sort, and which two blocks are one chest |
 | `chest_book.js` | Whose each chest is, how it may be sorted, and what a player said it is for. A plain store that never touches the game |
 | `permit.js` | Which chests a request may sort, in sets that never cross owners, and why the rest are left. A pure function |
-| `../library/asker.js` | Who is behind what the bot is doing: a player who asked, or the bot's own idea. Shared with farming and world memory |
+| `../turn/asker.js` | Who is behind what the bot is doing: a player who asked, or the bot's own idea. Kept once for the agent, for chest sorting, farming and world memory |
 | `made_chests.js` | Whose a chest is when the bot placed it itself, and forgetting one it dug up |
 | `purposes.js` | What a chest is for: reads a player's words or a sign's text, says which wins, and how well a chest suits an item. A pure function |
 | `commands.js` | The nine commands and the text of their results |
@@ -547,8 +547,9 @@ The chest book is saved under `bots/<name>/storage/`, one `chests.json` per worl
 opened to LAN keeps whose chests are whose from one session to the next. A world is known the same way as
 for world memory (see [world-memory.md](world-memory.md)), and a book saved by an older version is carried over.
 
-`asker.js` wraps `handleMessage` on the agent it is given, and reads who a running task is for. It edits
-no inherited file. It errs one way on purpose: a player anywhere in the picture counts as asked, and
+`asker.js` stands in the agent's handling of each message (the `message` pipeline,
+[framework.md](framework.md#pipelines)), and reads who a running task is for. It edits no inherited file. It
+errs one way on purpose: a player anywhere in the picture counts as asked, and
 when nothing can be told the answer is "unknown", which is allowed.
 
 Two things to know before changing `bot_hands.js`:

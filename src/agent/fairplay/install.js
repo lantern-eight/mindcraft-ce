@@ -174,7 +174,6 @@ function setup(ctx) {
         perception: null, scope: null,
         // World memory's, when `world_memory` is on (memory/install.js).
         get navigator() { return ask(bot, WORLD_MEMORY)?.navigator ?? null; },
-        get waypoints() { return ask(bot, WORLD_MEMORY)?.waypoints ?? null; },
         /** The legs the routing module walks the bot on: null when the policy says `route_planning: "all"`. */
         get legs() { return fairLegsOf(bot); },
         get violation() { return violation ?? wiringBroken; },

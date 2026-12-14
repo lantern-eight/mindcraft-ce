@@ -22,7 +22,7 @@ import { ask, defineModule, runAlone } from '../framework/index.js';
 import { registerCommand } from '../commands/index.js';
 import { scopeOf } from '../scope/scope.js';
 import { scopeDir } from '../scope/files.js';
-import { requestWatcher } from '../library/asker.js';
+import { askerOf } from '../turn/asker.js';
 import { farmingCommands } from './commands.js';
 import { fieldOwnerWords, loadFieldBook } from './field_book.js';
 import { STORER } from '../storage/points.js';
@@ -77,10 +77,11 @@ function setup(ctx) {
     };
 
     // Who is behind what the bot is doing: on its own idea it tends only fields it may always tend.
-    const watcher = requestWatcher(agent);
+    askerOf(agent);
+    const behind = () => askerOf(agent).behind();
 
     // The field book's say over crops, when good-neighbor rules guard the bot.
-    const permits = cropPermits({ book: bookNow, behind: () => watcher.behind() });
+    const permits = cropPermits({ book: bookNow, behind });
     const unpermit = protectorOf(agent.bot)?.permit(permits.permit) ?? (() => {});
 
     // Soil is free to till unless it is someone's (neighborly.js), save what the bot laid for the player asking.
@@ -90,7 +91,7 @@ function setup(ctx) {
     // World memory, while a world is open: the rounds ask it for fields the bot remembers.
     const memory = a => { const held = ask(a, WORLD_MEMORY); return held?.isOpen ? held : null; };
     const commands = farmingCommands({
-        book: bookNow, save, asker: () => watcher.behind(),
+        book: bookNow, save, asker: behind,
         memory, tending: permits.tending, mayTill,
         // With chest storage's putting away on, a round takes its harvest to the field's chest. Asked for when
         // the round runs, so it doesn't matter which of the two was installed first.

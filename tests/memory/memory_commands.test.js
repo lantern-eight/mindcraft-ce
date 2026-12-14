@@ -23,7 +23,7 @@ import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
-const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'waypoints', 'asker', 'withNotes', 'onPerception', 'save',
+const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'onPerception', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'eachCell',
     'contentsAt', 'thingsWithin', 'findItem', 'fieldsNear', 'viewTakenIn'];
 

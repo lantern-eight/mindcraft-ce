@@ -20,7 +20,7 @@ import { routeMemory } from './route_memory.js';
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { BLOCK_OWNER, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
-import { requestWatcher } from '../library/asker.js';
+import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
 import { RESULT } from '../turn/points.js';
@@ -30,7 +30,7 @@ import { sightRules } from '../perception/rules.js';
 import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
-import { waypointListener } from './waypoints.js';
+import { takeWaypoints } from './waypoints.js';
 import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
@@ -140,13 +140,12 @@ export const installWorldMemory = (agent, options) => agent.worldMemory ?? runAl
  * play's), it records under those and its perception is the bot's (`PERCEPTION`), so that the two see alike.
  * @param {object} ctx - the module's context. Its options: `rules`, the rules of sight to record under whatever
  *   else is in force; `memoryDir`, where each world's memory is kept; `perceptionOptions`, passed on to
- *   createPerception; `saveEveryMs`; `watchRequests`, a stand-in for the watcher of who is behind what the bot is
- *   doing (library/asker.js), for tests
+ *   createPerception; `saveEveryMs`
  * @returns {object} the memory handle (also on agent.worldMemory)
  */
 function setup(ctx) {
     const { agent, bot, config } = ctx;
-    const { rules = null, memoryDir = null, perceptionOptions = {}, saveEveryMs = 60_000, watchRequests = requestWatcher } = ctx.options;
+    const { rules = null, memoryDir = null, perceptionOptions = {}, saveEveryMs = 60_000 } = ctx.options;
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
     const perceptionListeners = new Set();
     // Who asked for each action, taken as it starts. What it builds to keep is theirs, whoever chats while it
@@ -154,11 +153,11 @@ function setup(ctx) {
     // a player's, what it builds is its own. A mode's action (a torch, say) is always the bot's own, as is
     // whatever it places outside any action.
     const actionAskers = new Map();
-    let watcher = null;
+    askerOf(agent);
     const onActionStart = ({ action, id } = {}) => {
         if (id == null) return;
-        const own = String(action ?? '').startsWith('mode:') || !watcher;
-        actionAskers.set(id, own ? {} : (watcher.soleAsker?.() ?? watcher.behind()));
+        const own = String(action ?? '').startsWith('mode:');
+        actionAskers.set(id, own ? {} : askerOf(agent).soleAsker());
     };
     const onActionEnd = ({ id } = {}) => actionAskers.delete(id);
     ctx.listen(bot, 'action_start', onActionStart);
@@ -168,7 +167,6 @@ function setup(ctx) {
     const handle = {
         [STORE]: null, [RECORDER]: null,
         perception: null, navigator: null, scope: null, rules,
-        waypoints: null, asker: () => ({}),
         /** The action result with any change the bot noticed along the way added, once each. */
         withNotes: result => withNotes(result, handle[STORE]),
         /**
@@ -240,16 +238,14 @@ function setup(ctx) {
     registerCommand(recallCommand, { replace: true });
     registerCommand(placesCommand);
     registerCommand(namePlaceCommand);
-    // Places a player told the bot of. Who is behind each request is kept, so only a player can tell (the model
-    // acting on its own idea can't make one up) and the place records who said so.
-    watcher = watchRequests(agent);
-    handle.asker = () => watcher.behind();
+    // Places a player told the bot of. Only a player can tell (the model acting on its own idea can't make one
+    // up), and the place records who said so (turn/asker.js).
     registerCommand(rememberToldPlaceCommand);
     registerCommand(forgetPlaceCommand);
     registerCommand(goToPlaceCommandSpec, { action: true });
     // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
     // line of chat, and noted for the model, with no model call to read it.
-    handle.waypoints = waypointListener(agent, (player, waypoint) => {
+    takeWaypoints(ctx, (player, waypoint) => {
         const reply = tellWaypoint({ memory: handle[STORE], here: agent.bot?.entity?.position, scope: handle.scope,
             baseDir: worldDir, player, waypoint });
         if (!reply) return false;

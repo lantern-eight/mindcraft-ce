@@ -2,7 +2,9 @@
 // Who is behind what the bot is doing: a player who asked, or the bot's own idea?
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requestWatcher } from '../../src/agent/library/asker.js';
+import { askerOf } from '../../src/agent/turn/asker.js';
+import { ASKER } from '../../src/agent/turn/points.js';
+import { answer } from '../helpers/slots.js';
 
 /** An agent whose handling of a message lasts until the test lets it finish. */
 function agentWith() {
@@ -21,12 +23,12 @@ function agentWith() {
 const UNKNOWN = { asked: null, by: null }, OWN_IDEA = { asked: false, by: null };
 
 test('with nothing to go on, who asked is unknown', () => {
-    assert.deepEqual(requestWatcher({ name: 'Sorter' }).behind(), UNKNOWN);
+    assert.deepEqual(askerOf({ name: 'Sorter' }).behind(), UNKNOWN);
 });
 
 test('while a player\'s message is being handled, that player is behind what the bot does', async () => {
     const { agent, finish } = agentWith();
-    const watcher = requestWatcher(agent);
+    const watcher = askerOf(agent);
     assert.deepEqual(watcher.behind(), UNKNOWN);
     const answer = agent.handleMessage('Alice', 'sort my chests');
     assert.deepEqual(watcher.behind(), { asked: true, by: 'Alice' });
@@ -38,7 +40,7 @@ test('while a player\'s message is being handled, that player is behind what the
 
 test('while the bot is prompting itself, nobody asked', async () => {
     const { agent, finish } = agentWith();
-    const watcher = requestWatcher(agent);
+    const watcher = askerOf(agent);
     const own = agent.handleMessage('system', 'keep going');
     assert.deepEqual(watcher.behind(), OWN_IDEA);
     finish(); await own;
@@ -49,7 +51,7 @@ test('while the bot is prompting itself, nobody asked', async () => {
 
 test('a player anywhere in the picture counts as asked: the bot never refuses a player on a guess', async () => {
     const { agent, finish } = agentWith();
-    const watcher = requestWatcher(agent);
+    const watcher = askerOf(agent);
     const own = agent.handleMessage('system', 'keep going');
     const alice = agent.handleMessage('Alice', '!sortChests("Alice", 8)');
     const bob = agent.handleMessage('Bob', 'hello');
@@ -63,7 +65,7 @@ test('a player anywhere in the picture counts as asked: the bot never refuses a 
 
 test('a task that outlives its message still knows who it is for', () => {
     const agent = { name: 'Sorter', taskAgent: { is_running: true, source: 'Alice' } };
-    const watcher = requestWatcher(agent);
+    const watcher = askerOf(agent);
     assert.deepEqual(watcher.behind(), { asked: true, by: 'Alice' });
     agent.taskAgent.source = 'system';
     assert.deepEqual(watcher.behind(), OWN_IDEA);
@@ -79,7 +81,7 @@ test('a task that outlives its message still knows who it is for', () => {
 test('a player typing a command while the bot is busy on its own idea is still a player asking', async () => {
     const { agent, finish } = agentWith();
     agent.taskAgent = { is_running: true, source: 'system' };
-    const watcher = requestWatcher(agent);
+    const watcher = askerOf(agent);
     assert.deepEqual(watcher.behind(), OWN_IDEA);
     const typed = agent.handleMessage('Alice', '!sortChest(1, 64, 1)');
     assert.deepEqual(watcher.behind(), { asked: true, by: 'Alice' });
@@ -87,23 +89,40 @@ test('a player typing a command while the bot is busy on its own idea is still a
     assert.deepEqual(watcher.behind(), OWN_IDEA);
 });
 
-test('a message whose handling fails is no longer being answered, and stopping puts the agent back as it was', async () => {
+test('a message whose handling fails is no longer being answered', async () => {
     const agent = { name: 'Sorter', async handleMessage() { throw new Error('the model is down'); } };
-    const original = agent.handleMessage;
-    const watcher = requestWatcher(agent);
+    const watcher = askerOf(agent);
     await assert.rejects(agent.handleMessage('Alice', 'hi'), /the model is down/);
     assert.deepEqual(watcher.behind(), UNKNOWN);
     const thrower = { name: 'Sorter', handleMessage() { throw new Error('at once'); } };
-    const second = requestWatcher(thrower);
-    assert.throws(() => thrower.handleMessage('Alice', 'hi'), /at once/);
+    const second = askerOf(thrower);
+    await assert.rejects(thrower.handleMessage('Alice', 'hi'), /at once/);
     assert.deepEqual(second.behind(), UNKNOWN);
-    watcher.stop();
-    assert.equal(agent.handleMessage, original);
+});
+
+test('it is kept once for an agent, whoever asks and however often', async () => {
+    const { agent, finish } = agentWith();
+    const first = askerOf(agent);
+    const wrapped = agent.handleMessage;
+    assert.equal(askerOf(agent), first);
+    assert.equal(agent.handleMessage, wrapped, 'and the agent\'s handling is stood in once');
+    const alice = agent.handleMessage('Alice', 'hi');
+    assert.deepEqual(askerOf(agent).behind(), { asked: true, by: 'Alice' });
+    finish(); await alice;
+    assert.deepEqual(agent.handled, [['Alice', 'hi']], 'handled once');
+});
+
+test('a test can answer in its place, when it does so before anyone asks', () => {
+    const agent = { name: 'Sorter', handleMessage: async () => true };
+    const original = agent.handleMessage;
+    answer(agent, ASKER, { behind: () => ({ asked: true, by: 'Alex' }), soleAsker: () => UNKNOWN });
+    assert.deepEqual(askerOf(agent).behind(), { asked: true, by: 'Alex' });
+    assert.equal(agent.handleMessage, original, 'nothing is kept that nobody reads');
 });
 
 test('who plainly asked: one player, or the bot alone; anyone else in the picture too makes it unknown', async () => {
     const { agent, finish } = agentWith();
-    const watcher = requestWatcher(agent);
+    const watcher = askerOf(agent);
     assert.deepEqual(watcher.soleAsker(), UNKNOWN);
     const alice = agent.handleMessage('Alice', 'build me a wall');
     assert.deepEqual(watcher.soleAsker(), { asked: true, by: 'Alice' });

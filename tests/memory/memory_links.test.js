@@ -19,6 +19,8 @@ import { withAction } from '../../src/agent/action_context.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { TRAVEL_GUIDE } from '../../src/agent/library/points.js';
+import { ASKER } from '../../src/agent/turn/points.js';
+import { askerOf } from '../../src/agent/turn/asker.js';
 
 /** An agent on a small stone floor with a chest and a wheat field in view, ready for memory to be installed. */
 function plainAgent({ pathfinder = false } = {}) {
@@ -45,12 +47,11 @@ function plainAgent({ pathfinder = false } = {}) {
  * @param {object} agent
  * @param {object} [given]
  * @param {Array<[object, Function]>} [given.answers] - a slot of memory's and the answer to give it
- * @param {Function} [given.watchRequests] - stands in for the watcher of who is behind what the bot is doing
  */
-const install = (agent, { answers = [], watchRequests } = {}) => {
+const install = (agent, { answers = [] } = {}) => {
     for (const [slot, way] of answers) answer(agent, slot, way);
     return installWorldMemory(agent, {
-        config: { world_memory: true, host: 'localhost', port: 1 }, watchRequests,
+        config: { world_memory: true, host: 'localhost', port: 1 },
         memoryDir: mkdtempSync(path.join(tmpdir(), 'memory-links-')), perceptionOptions: { ...NO_BUDGETS },
     });
 };
@@ -63,7 +64,7 @@ test('with nobody answering, memory records and recalls, and names no field owne
         assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
         assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest/);
         assert.ok(handle.navigator, 'the navigator is there for !goToPlace');
-        assert.deepEqual(handle.asker(), { asked: null, by: null }, 'nobody is being answered');
+        assert.deepEqual(askerOf(agent).behind(), { asked: null, by: null }, 'nobody is being answered');
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen\) near/, 'no owner named');
     } finally { agent.bot.emit('end'); }
@@ -71,15 +72,9 @@ test('with nobody answering, memory records and recalls, and names no field owne
 
 test('memory uses each answer it gets, and does without the ones nobody gives', () => {
     const agent = plainAgent({ pathfinder: true });
-    const watched = [];
-    const handle = install(agent, {
-        answers: [[FIELD_OWNERS, field => (field.min.x === 6 ? "Alex's field" : null)]],
-        watchRequests: who => { watched.push(who); return { behind: () => ({ asked: true, by: 'Alex' }) }; },
-    });
+    install(agent, { answers: [[FIELD_OWNERS, field => (field.min.x === 6 ? "Alex's field" : null)]] });
     try {
         assert.equal(typeof ask(agent, TRAVEL_GUIDE), 'function', 'travel has memory\'s guide to ask');
-        assert.deepEqual(watched, [agent], 'the watcher is started for this agent');
-        assert.deepEqual(handle.asker(), { asked: true, by: 'Alex' });
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
     } finally { agent.bot.emit('end'); }
@@ -88,8 +83,8 @@ test('memory uses each answer it gets, and does without the ones nobody gives', 
 test('a block the bot places is kept for whoever asked when the rules say so, and placed with no rules', () => {
     const agent = plainAgent();
     const handle = install(agent, {
-        answers: [[PLACEMENT_KIND, block => (block.position.x === 5 ? 'kept' : 'temporary')]],
-        watchRequests: () => ({ behind: () => ({ asked: true, by: 'Alex' }) }),
+        answers: [[PLACEMENT_KIND, block => (block.position.x === 5 ? 'kept' : 'temporary')],
+            [ASKER, { behind: () => ({ asked: true, by: 'Alex' }), soleAsker: () => ({ asked: true, by: 'Alex' }) }]],
     });
     try {
         const place = (x, name) => { agent.bot.emit('blockPlaced', null, { name, position: { x, y: 1, z: 0 } }); };
@@ -112,8 +107,7 @@ test('a kept block is for whoever plainly asked for the action as it started, no
     const agent = plainAgent();
     let now = { asked: true, by: 'Alice' };
     const handle = install(agent, {
-        answers: [[PLACEMENT_KIND, () => 'kept']],
-        watchRequests: () => ({ behind: () => ({ asked: true, by: 'Bob' }), soleAsker: () => now }),
+        answers: [[PLACEMENT_KIND, () => 'kept'], [ASKER, { behind: () => ({ asked: true, by: 'Bob' }), soleAsker: () => now }]],
     });
     const place = (id, x) => withAction({ id, bot: agent.bot }, () => agent.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x, y: 1, z: 0 } }));
     try {
