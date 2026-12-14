@@ -374,10 +374,10 @@ All of it lives in `src/agent/memory/`:
 | `noticing.js` | What a cell the recorder read means: a difference worth a note, whose work a block is, a new build spreading to the blocks touching it, fields and herds. Handed names and positions, never the game |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
-| `index.js` | **What code outside the folder may use:** installing it, its links, and the pieces a host can put together its own way |
+| `index.js` | **What code outside the folder may use:** installing it, and the pieces a host can put together its own way |
 | `handle.js` | **What code outside the folder may ask at run time:** the questions on world memory's handle |
-| `points.js` | The slot the handle is answered at (`WORLD_MEMORY`), for the other modules to ask |
-| `install.js` | Starts it for one agent, fair play on or off, takes its links, and stands in for the saved-places bank |
+| `points.js` | The slot the handle is answered at (`WORLD_MEMORY`), for the other modules to ask, and the slots where memory asks them |
+| `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
 
@@ -412,22 +412,24 @@ bot knows a way, and the navigator is that guide: memory answers travel's `TRAVE
 
 **Standing by itself.** World memory imports its own files, what it is built on (perception, the edition seam,
 `src/agent/scope/`) and the Mindcraft-CE files it plugs into (the settings, the command list, the skills,
-Cartography's feed and commands), and nothing else of this fork. What it uses of this fork's other modules it is
-handed as **links** when it is installed, `installWorldMemory(agent, { links })`. Each is optional, and memory does
-without one it isn't given:
+Cartography's feed and commands), and nothing else of this fork. What it uses of this fork's other modules it
+asks at **slots of its own** (`points.js`, [framework.md](framework.md)), which those modules answer. Each has a
+fallback, which is what memory does when nobody answers:
 
-| Link | What memory asks it | Without it |
-|---|---|---|
-| `priceAt(bot, point)` | What a spot costs a remembered way (a danger zone). A way that goes deeper into a dearer place is left to ordinary travel | Every spot costs nothing |
-| `givenUpAt(bot, point)` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | None |
-| `ownerOf(bot, cell)` | Why a remembered block is someone's (good-neighbor rules). A way blocked by one makes the rest of the trip dig nothing | No block is anyone's |
-| `fieldOwnerOf(bot, field)` | Whose a remembered field is, for `!recall` (farming's field book) | `!recall` names no owners |
-| `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place; and who plainly asked for each action as it starts, whom the blocks it builds to keep are for | Who told is not recorded, and what the bot builds is its own |
-| `placementKind(bot, block)` | Whether a block the bot just placed is to stay or to take down again (good-neighbor rules, and only while they are on), so a kept one is tagged `kept`, with the player who asked for it | Every block the bot places is `placed` |
-| `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |
+| Slot | What memory asks | Who answers | With no answer |
+|---|---|---|---|
+| `WAY_PRICE` | What a spot costs a remembered way (a danger zone, a place the legs gave up). A way that goes deeper into a dearer place is left to ordinary travel | Routing | Every spot costs nothing |
+| `GIVEN_UP` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | Routing | None |
+| `BLOCK_OWNER` | Why a remembered block is someone's. A way blocked by one makes the rest of the trip dig nothing | Good-neighbor rules | No block is anyone's |
+| `PLACEMENT_KIND` | Whether a block the bot just placed is to stay or to take down again, so a kept one is tagged `kept`, with the player who asked for it | Good-neighbor rules | Every block the bot places is `placed` |
+| `FIELD_OWNERS` | Whose a remembered field is, for `!recall` | Farming, from its field book | `!recall` names no owners |
 
-`src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` and fair play's installer pass them.
-`NO_LINKS` in `install.js` is the list. Code outside the folder imports only `index.js`, and `kinds.js` and
+Two helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
+(`src/agent/library/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
+whoever plainly asked for the action; and how the trip in flight may go (`src/agent/library/trip_way.js`), which
+shapes a hop past a blockage on the trail.
+
+Code outside the folder imports only `index.js`, and `kinds.js` and
 `block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
 sides of this.
 
@@ -453,7 +455,7 @@ holds nothing else:
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
 | `perception`, `navigator`, `scope`, `waypoints` | Memory's perception, the navigator (null without the pathfinder), the world and dimension, and the map-mod waypoint listener |
-| `rules`, `links`, `asker()` | The rules of sight memory records under, the links it was handed (`NO_LINKS` for any left out), and who is behind what the bot is doing now |
+| `rules`, `asker()` | The rules of sight memory records under, and who is behind what the bot is doing now |
 | `withNotes(result)` | An action's result with any change the bot noticed along the way added, once each (fair play adds them to each action's result itself, with its own, so that the two come in one order) |
 | `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |

@@ -13,7 +13,7 @@ import { registerCommand } from '../commands/index.js';
 import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
-import { requestWatcher } from './asker.js';
+import { requestWatcher } from '../library/asker.js';
 import { loadChestBook } from './chest_book.js';
 import { storageCommands } from './commands.js';
 import { ROOM_MAKER } from '../library/points.js';

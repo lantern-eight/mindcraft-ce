@@ -19,6 +19,8 @@ import { scopeDir } from '../scope/files.js';
 import { topographyList } from '../commands/topography.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
+import { ask } from '../framework/index.js';
+import { FIELD_OWNERS } from './points.js';
 
 export const ago = ms => {
     const seconds = Math.round(ms / 1000);
@@ -173,7 +175,7 @@ export function placesText(memory, here, { limit = 10, now = Date.now } = {}) {
  * make up a place and call it told.
  * @param {object} memory - from openMemory
  * @param {{x,y,z}} here - where the bot is
- * @param {{asked?: boolean|null, by?: string|null}} [behind] - who is behind the request (storage/asker.js)
+ * @param {{asked?: boolean|null, by?: string|null}} [behind] - who is behind the request (library/asker.js)
  */
 export function tellPlace(memory, here, name, where, behind = {}) {
     const label = String(name ?? '').trim();
@@ -295,8 +297,8 @@ export function withNotes(result, memory) {
 }
 
 const memoryOf = storeOf;
-// Whose a remembered field is, when memory was handed a way to ask (its `fieldOwnerOf` link).
-const fieldOwnerOf = (agent, field) => agent.worldMemory?.links?.fieldOwnerOf(agent.bot, field) ?? null;
+// Whose a remembered field is, as whoever keeps a field book says (points.js).
+const fieldOwnerOf = (agent, field) => ask(agent, FIELD_OWNERS)(field) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 
 // The map's !mapRecall (Cartography) tells what the ground was like at a spot given by x and z. A question put

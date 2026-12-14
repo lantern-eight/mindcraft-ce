@@ -21,11 +21,11 @@ import { handBackLimits } from './hand_back.js';
 import { worldQueries } from '../library/world_queries.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { fairLegsOf, installFairLegs, lookOnWalks } from '../legs/fair_legs.js';
+import { fairLegsOf, givenUpAt, installFairLegs, lookOnWalks, wayPriceAt } from '../legs/fair_legs.js';
 import { farView } from '../perception/skyline.js';
 import { lookAround } from '../perception/look_around.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
-import { WORLD_MEMORY } from '../memory/points.js';
+import { GIVEN_UP, WAY_PRICE, WORLD_MEMORY } from '../memory/points.js';
 import { mapRouteFor } from './map_route.js';
 import { stuckHolder } from '../recovery/install.js';
 
@@ -110,6 +110,10 @@ function setup(ctx) {
     const { agent, bot, config, profile } = ctx;
     // A long walk is routed over Cartography's map first, when the map is on, whatever the bot walks on.
     ctx.provide(MAP_ROUTE, mapRouteFor(agent));
+    // What a way the bot remembers pays at a spot, and where its legs gave up: a way into such a place is left to
+    // ordinary travel, which goes round it.
+    ctx.provide(WAY_PRICE, point => wayPriceAt(bot, point));
+    ctx.provide(GIVEN_UP, point => givenUpAt(bot, point));
     const merged = { ...config, ...profile };
     const rules = ctx.ask(SIGHT_RULES);
     if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return null;

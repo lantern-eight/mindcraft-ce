@@ -6,7 +6,6 @@
 // Modules named in the `extra_modules` setting come after these, in the order named.
 import settings from './settings.js';
 import { createKernel, followBot, kernelOf, loadExtraModules } from './framework/index.js';
-import { memoryLinks } from './library/memory_links.js';
 import { scopeOf } from './scope/scope.js';
 import fairPlay from './fairplay/index.js';
 import worldMemory from './memory/index.js';
@@ -65,7 +64,7 @@ export async function listModules(config = settings) {
 export function startModules(agent, manifests, { config = settings } = {}) {
     const kernel = createKernel({ agent, config, profile: agent.prompter?.profile ?? {} });
     kernel.bind(agent.bot);
-    kernel.load(manifests, { options: { world_memory: { links: memoryLinks } } });
+    kernel.load(manifests);
     followBot(kernel, agent.bot, { scope: bot => scopeOf(bot, config) });
     return kernel;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Who is behind what the bot is doing right now: a player who asked, or the bot's own idea?
 //
-// Chest sorting needs to know, for two things. A chest that is neither the bot's own nor marked
+// Several modules need to know. Chest sorting, for two things: a chest that is neither the bot's own nor marked
 // "always" is sorted only when a player asks, so the bot acting on its own idea must leave it alone.
 // And a chest the bot places while doing what a player asked is most likely that player's, where one
 // it places on its own idea is its own.

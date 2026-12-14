@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// World memory takes what it uses of the modules round it as links, handed in when it is installed. Without
-// them it still records, recalls and keeps places; with them it uses each one it was given.
+// World memory asks what it uses of the modules round it at slots of its own (memory/points.js). With nobody
+// answering it still records, recalls and keeps places; with an answer it uses it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -11,13 +11,12 @@ import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
-import { installWorldMemory, NO_LINKS } from '../../src/agent/memory/install.js';
-import { memoryLinks } from '../../src/agent/library/memory_links.js';
+import { installWorldMemory } from '../../src/agent/memory/install.js';
+import { FIELD_OWNERS, PLACEMENT_KIND } from '../../src/agent/memory/points.js';
+import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
+import { answer } from '../helpers/slots.js';
 import { withAction } from '../../src/agent/action_context.js';
-import { guardBot } from '../../src/agent/neighbor/enforce.js';
-import { createProtector } from '../../src/agent/neighbor/protect.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
-import { attach } from '../helpers/attach.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { TRAVEL_GUIDE } from '../../src/agent/library/points.js';
 
@@ -41,12 +40,22 @@ function plainAgent({ pathfinder = false } = {}) {
     return agent;
 }
 
-const install = (agent, links) => installWorldMemory(agent, {
-    config: { world_memory: true, host: 'localhost', port: 1 }, links,
-    memoryDir: mkdtempSync(path.join(tmpdir(), 'memory-links-')), perceptionOptions: { ...NO_BUDGETS },
-});
+/**
+ * Sets world memory up on an agent, with stand-ins for what the modules round it would answer.
+ * @param {object} agent
+ * @param {object} [given]
+ * @param {Array<[object, Function]>} [given.answers] - a slot of memory's and the answer to give it
+ * @param {Function} [given.watchRequests] - stands in for the watcher of who is behind what the bot is doing
+ */
+const install = (agent, { answers = [], watchRequests } = {}) => {
+    for (const [slot, way] of answers) answer(agent, slot, way);
+    return installWorldMemory(agent, {
+        config: { world_memory: true, host: 'localhost', port: 1 }, watchRequests,
+        memoryDir: mkdtempSync(path.join(tmpdir(), 'memory-links-')), perceptionOptions: { ...NO_BUDGETS },
+    });
+};
 
-test('with no links, memory records and recalls, names no field owner, and hands travel no guide', () => {
+test('with nobody answering, memory records and recalls, and names no field owner', () => {
     const agent = plainAgent({ pathfinder: true });
     const handle = install(agent);
     try {
@@ -54,37 +63,32 @@ test('with no links, memory records and recalls, names no field owner, and hands
         assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
         assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest/);
         assert.ok(handle.navigator, 'the navigator is there for !goToPlace');
-        for (const [name, way] of Object.entries(NO_LINKS)) assert.equal(handle.links[name], way, `${name} does without`);
-        assert.deepEqual(handle.asker(), {}, 'who told is not recorded');
+        assert.deepEqual(handle.asker(), { asked: null, by: null }, 'nobody is being answered');
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen\) near/, 'no owner named');
     } finally { agent.bot.emit('end'); }
 });
 
-test('memory uses each link it is handed, and does without the ones left out', () => {
+test('memory uses each answer it gets, and does without the ones nobody gives', () => {
     const agent = plainAgent({ pathfinder: true });
     const watched = [];
-    const links = {
-        fieldOwnerOf: (bot, field) => (bot === agent.bot && field.min.x === 6 ? "Alex's field" : null),
+    const handle = install(agent, {
+        answers: [[FIELD_OWNERS, field => (field.min.x === 6 ? "Alex's field" : null)]],
         watchRequests: who => { watched.push(who); return { behind: () => ({ asked: true, by: 'Alex' }) }; },
-        priceAt: null,
-    };
-    const handle = install(agent, links);
+    });
     try {
         assert.equal(typeof ask(agent, TRAVEL_GUIDE), 'function', 'travel has memory\'s guide to ask');
         assert.deepEqual(watched, [agent], 'the watcher is started for this agent');
         assert.deepEqual(handle.asker(), { asked: true, by: 'Alex' });
-        assert.equal(handle.links.priceAt, NO_LINKS.priceAt, 'a link given as null is done without');
-        assert.equal(handle.links.ownerOf, NO_LINKS.ownerOf, 'a link left out is done without');
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
     } finally { agent.bot.emit('end'); }
 });
 
-test('a block the bot places is kept for whoever asked when the link says so, and placed without it', () => {
+test('a block the bot places is kept for whoever asked when the rules say so, and placed with no rules', () => {
     const agent = plainAgent();
     const handle = install(agent, {
-        placementKind: (bot, block) => (bot === agent.bot && block.position.x === 5 ? 'kept' : 'temporary'),
+        answers: [[PLACEMENT_KIND, block => (block.position.x === 5 ? 'kept' : 'temporary')]],
         watchRequests: () => ({ behind: () => ({ asked: true, by: 'Alex' }) }),
     });
     try {
@@ -100,7 +104,7 @@ test('a block the bot places is kept for whoever asked when the link says so, an
     const without = install(plain);
     try {
         plain.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x: 5, y: 1, z: 0 } });
-        assert.equal(without.tagOf(5, 1, 0), 'placed', 'without the link, as before');
+        assert.equal(without.tagOf(5, 1, 0), 'placed', 'with no rules, as before');
     } finally { plain.bot.emit('end'); }
 });
 
@@ -108,7 +112,7 @@ test('a kept block is for whoever plainly asked for the action as it started, no
     const agent = plainAgent();
     let now = { asked: true, by: 'Alice' };
     const handle = install(agent, {
-        placementKind: () => 'kept',
+        answers: [[PLACEMENT_KIND, () => 'kept']],
         watchRequests: () => ({ behind: () => ({ asked: true, by: 'Bob' }), soleAsker: () => now }),
     });
     const place = (id, x) => withAction({ id, bot: agent.bot }, () => agent.bot.emit('blockPlaced', null, { name: 'oak_planks', position: { x, y: 1, z: 0 } }));
@@ -137,25 +141,21 @@ test('a kept block is for whoever plainly asked for the action as it started, no
 
 test('a bot without the pathfinder gets no navigator, and travel\'s guide finds nothing', async () => {
     const agent = plainAgent();
-    const handle = install(agent, {});
+    const handle = install(agent);
     try {
         assert.equal(handle.navigator, null);
         assert.equal(await ask(agent, TRAVEL_GUIDE)(agent.bot, { x: 40, y: 1, z: 0 }, () => {}), null);
     } finally { agent.bot.emit('end'); }
 });
 
-test('this fork hands memory every link there is', () => {
-    assert.deepEqual(Object.keys(memoryLinks).sort(), Object.keys(NO_LINKS).sort());
-    for (const [name, way] of Object.entries(memoryLinks)) assert.equal(typeof way, 'function', name);
-});
-
-test('this fork keeps what the bot builds only while good-neighbor rules are on', () => {
+test('what the bot builds is kept only while good-neighbor rules are on', () => {
     const agent = plainAgent();
     const wall = { name: 'oak_planks', position: { x: 5, y: 1, z: 0 } };
     const action = { id: 1, bot: agent.bot, signal: new AbortController().signal, cleanups: new Set() };
-    withAction(action, () => assert.equal(memoryLinks.placementKind(agent.bot, wall), 'temporary', 'rules off: nothing is kept'));
-    const unguard = attach(agent.bot, ctx => { guardBot(ctx, createProtector({ read: () => null })); return ctx.stop; });
+    withAction(action, () => assert.equal(ask(agent, PLACEMENT_KIND)(wall), 'temporary', 'rules off: nothing is kept'));
+    const rules = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: true } } });
     try {
-        withAction(action, () => assert.equal(memoryLinks.placementKind(agent.bot, wall), 'kept', 'rules on'));
-    } finally { unguard(); }
+        withAction(action, () => assert.equal(ask(agent, PLACEMENT_KIND)(wall), 'kept', 'rules on'));
+    } finally { rules.stop(); }
+    assert.equal(ask(agent, PLACEMENT_KIND)(wall), 'temporary', 'and off again');
 });

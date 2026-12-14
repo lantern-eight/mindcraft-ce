@@ -2,7 +2,7 @@
 // Who is behind what the bot is doing: a player who asked, or the bot's own idea?
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requestWatcher } from '../../src/agent/storage/asker.js';
+import { requestWatcher } from '../../src/agent/library/asker.js';
 
 /** An agent whose handling of a message lasts until the test lets it finish. */
 function agentWith() {

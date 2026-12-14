@@ -12,7 +12,7 @@
 //     it, only what it placed this session is its own, and its kept blocks are its own build.
 import Vec3 from 'vec3';
 import { defineModule, runAlone } from '../framework/index.js';
-import { WORLD_MEMORY } from '../memory/points.js';
+import { BLOCK_OWNER, PLACEMENT_KIND, WORLD_MEMORY } from '../memory/points.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
 import { goodNeighborRules } from './rules.js';
@@ -141,6 +141,10 @@ function setup(ctx) {
         grantsAt: (x, y, z) => grants.grantsAt(x, y, z),
     });
     guardBot(ctx, protector);
+    // What world memory asks of the rules: whether a remembered block in the way is someone's, and whether a
+    // block the bot just placed is to stay or to take down again.
+    ctx.provide(BLOCK_OWNER, cell => protector.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null);
+    ctx.provide(PLACEMENT_KIND, block => placementKind(bot, block));
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
     ctx.own(grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
         ownersKnown: () => Boolean(ctx.ask(WORLD_MEMORY)) }));

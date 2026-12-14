@@ -6,15 +6,15 @@
 // be imported from anywhere, even from code that memory itself loads. Every other file in the folder is memory's
 // own, and may change shape without notice.
 //
-// At run time, the memory open for an agent is its handle, `agent.worldMemory` (see installWorldMemory): ask its
-// questions (handle.js) rather than importing anything, so that a module works the same with world memory off.
+// At run time, the memory open for an agent is its handle, answered at the `WORLD_MEMORY` slot (points.js): ask
+// its questions (handle.js) rather than importing anything, so that a module works the same with world memory
+// off. What memory asks of the modules round it is in points.js too.
 
-// World memory as a module of the agent (src/agent/modules.js). What it is handed of the modules round it comes
-// as its `links` option.
+// World memory as a module of the agent (src/agent/modules.js).
 export { worldMemory as default } from './install.js';
 
-// Turning it on for an agent by hand, and what it can be handed of the modules round it.
-export { installWorldMemory, attachWorldMemory, NO_LINKS, RECORDING_RULES, placeBank, asAction } from './install.js';
+// Turning it on for an agent by hand.
+export { installWorldMemory, attachWorldMemory, RECORDING_RULES, placeBank, asAction } from './install.js';
 // The pieces, for a host that puts them together its own way: the store, the recorder that fills it from what the
 // bot sees, and the navigator that walks the trail it keeps.
 export { openMemory } from './store.js';

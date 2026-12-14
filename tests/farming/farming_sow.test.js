@@ -13,7 +13,7 @@ import { sowField } from '../../src/agent/farming/sow.js';
 import { recallText } from '../../src/agent/memory/commands.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { ask } from '../../src/agent/framework/index.js';
-import { FIELD_OWNERS } from '../../src/agent/farming/points.js';
+import { FIELD_OWNERS } from '../../src/agent/memory/points.js';
 import { answer } from '../helpers/slots.js';
 
 // A bot holding these, in slots after the armor (where world.getInventoryCounts looks).

@@ -55,7 +55,6 @@ import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
 import { routing } from '../corridor/install.js';
 import { scopeOf } from '../scope/scope.js';
-import { memoryLinks } from '../library/memory_links.js';
 import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
@@ -127,7 +126,7 @@ export const fairPlay = defineModule({
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export const installFairPlay = (agent, options) => runTogether([fairPlay, worldMemory, routing], agent, { links: memoryLinks, ...options })[0];
+export const installFairPlay = (agent, options) => runTogether([fairPlay, worldMemory, routing], agent, options)[0];
 
 /**
  * @param {object} ctx - the module's context, after initModes. Its options: `perceptionOptions`; `wiringWorld`,

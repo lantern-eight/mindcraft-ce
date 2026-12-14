@@ -52,7 +52,7 @@
 import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
-import { patchRoutePricing } from '../library/place_costs.js';
+import { patchRoutePricing, placeCostAt } from '../library/place_costs.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
 
@@ -254,6 +254,28 @@ function patchMovements() {
 /** The fair legs of a bot, or null when it plans as stock Mindcraft does. */
 export function fairLegsOf(bot) {
     return legsOf.get(bot) ?? null;
+}
+
+// What a spot in a place the bot's legs turned back from costs a remembered way: enough that no way is followed
+// into one.
+const SHUNNED_PRICE = 20;
+
+/**
+ * Whether the bot's legs turned back from this spot and go round it for now.
+ * @param {object} bot
+ * @param {{x: number, y: number, z: number}} point
+ */
+export const givenUpAt = (bot, point) => !!legsOf.get(bot)?.shunnedAt?.(point.x, point.y, point.z);
+
+/**
+ * What a spot costs a way the bot remembers: what its routes pay to enter the place (a danger zone), and more
+ * in a place its legs turned back from and go round for now. The trail the bot laid going into such a place is
+ * the way it just gave up.
+ * @param {object} bot
+ * @param {{x: number, y: number, z: number}} point
+ */
+export function wayPriceAt(bot, point) {
+    return placeCostAt(bot, point.x, point.y, point.z) + (givenUpAt(bot, point) ? SHUNNED_PRICE : 0);
 }
 
 /**

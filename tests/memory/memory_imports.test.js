@@ -3,7 +3,7 @@
 //
 // Memory imports its own files, what it is built on (perception, the edition seam, the per-world scope, the
 // framework, and the pipelines of the body and of the action layer) and Mindcraft-CE's own files it plugs into, and nothing else of this fork: what it uses of other
-// modules it is handed as links (memory/install.js, NO_LINKS). Code outside it uses it only through its public
+// modules it asks at slots of its own (memory/points.js). Code outside it uses it only through its public
 // files, so that the rest of the folder can change without breaking anyone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,8 +15,9 @@ const DIR = 'src/agent/memory/';
 
 // What memory is built on, by folder.
 const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/', 'src/agent/body/', 'src/agent/action/',
-    // What the skills ask of the modules, where memory answers for travel.
-    'src/agent/library/points.js'];
+    // What the skills ask of the modules, where memory answers for travel; and two helpers the modules share: who
+    // is behind what the bot is doing, and how the trip in flight may go.
+    'src/agent/library/points.js', 'src/agent/library/asker.js', 'src/agent/library/trip_way.js'];
 // Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands and chunk feed,
 // the skills, the action context, and the game data.
 const CE_FILES = ['src/agent/settings.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',
@@ -34,7 +35,7 @@ test('world memory imports only its own files, what it is built on, and Mindcraf
     for (const file of sourcesUnder(DIR))
         for (const target of localImportsOf(file))
             if (!BUILT_ON.some(prefix => target.startsWith(prefix)) && !CE_FILES.includes(target)) strays.push(`${file} imports ${target}`);
-    assert.deepEqual(strays, [], 'hand memory what it needs as a link instead of importing it:\n' + strays.join('\n'));
+    assert.deepEqual(strays, [], 'have memory ask for what it needs at a slot (memory/points.js) instead of importing it:\n' + strays.join('\n'));
 });
 
 test('code outside world memory imports only its public files', () => {
