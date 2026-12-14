@@ -87,6 +87,7 @@ marks one by typing in chat:
 !protectArea Garden 12                    a circle of 12 blocks round where the bot stands, at every height
 !protectArea Garden 100 -20 16            a circle of 16 blocks round x 100, z -20
 !protectArea Base 0 60 0 40 90 40         a box between two corners
+!protectArea "Plot 1" 12                  a name that ends in a number goes in quotes
 !unprotectArea Garden                     takes it away
 !protectedAreas                           lists them
 ```
