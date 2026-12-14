@@ -89,7 +89,8 @@ own: what it attaches through that one lasts until the lifetime comes again.
 - **A respawn is not a new scope.** What is built per world or dimension (a view of the land, a memory
   file) attaches at `scope` and is left alone by a death in the same place.
 - **A repeating lifetime undoes the time before.** When `spawn` comes again, what every module attached
-  at the last spawn is undone, the last module's first, and the handlers run again in order.
+  at the last spawn is undone, the last module's first, and the handlers run again in order. A new `scope`
+  first undoes what was attached at the old one's last spawn.
 - **Handlers run in the modules' order** in `modules.js`, whenever they were attached.
 - **A lifetime that has already come is handled at once.** A module set up on a bot that is already in
   the world gets its `plugins`, `firstSpawn`, `scope` and `spawn` handlers called as it attaches them.
@@ -161,7 +162,8 @@ ctx.observe(DIG, ({ outcome, args, result, error }) => { /* 'done', 'refused' or
 - **The bands decide the order,** outermost first, and the pipeline's owner names them. A module attaches
   to a band and never names another module. Inside a band the order is the modules' order in `modules.js`.
 - **Order never depends on when something was attached.** An interceptor taken off at a respawn and put on
-  again is back where it was.
+  again is back where it was. A module's own interceptors of one band stand in the order its `setup` is
+  written in: one attached in a lifetime handler stands where the `ctx.at` that attaches it is.
 - **To refuse, throw a `Refusal`.** The pipeline's owner says what a refused call gives (`refused`): for a
   dig the refusal is thrown on, a chat message is dropped, turning on a locked mode answers `false`. Where
   refusals have such a shape, the interceptors outside the one that refused see the shape too, as the

@@ -81,3 +81,13 @@ test('following stops when asked', () => {
     assert.deepEqual(seen, []);
     assert.equal(bot.listenerCount('spawn'), 0);
 });
+
+test('a kernel that is disposed of is no longer told, and leaves no listener on the bot', () => {
+    const bot = Object.assign(new EventEmitter(), { game: { dimension: 'overworld' } });
+    for (let round = 0; round < 3; round++) {
+        const kernel = createKernel();
+        followBot(kernel, bot, { scope });
+        kernel.dispose();
+    }
+    assert.deepEqual([bot.listenerCount('spawn'), bot.listenerCount('inject_allowed')], [0, 0]);
+});

@@ -238,3 +238,53 @@ test('the listing shows who stands where in each pipeline', () => {
     assert.match(listing, /# Pipelines, by name: who intercepts each, outermost first, then who observes it\ndig   guard: fair, neighbor; aim: fair; observed by: memory\nlook  pace: fair\n$/);
     assert.equal(createKernel().describe().endsWith('# Pipelines, by name: who intercepts each, outermost first, then who observes it\n-\n'), true);
 });
+
+test('on an async pipeline every step answers with a promise, whatever the interceptor and the base are', async () => {
+    const kernel = createKernel();
+    const point = dig();
+    const cleaned = [];
+    kernel.load([
+        // The outer one cleans up after the rest, without a try of its own.
+        { name: 'outer', setup: ctx => ctx.intercept(point, 'guard', (next, block) => next(block).finally(() => cleaned.push(block))) },
+        // The inner one is not async, and throws before it waits for anything.
+        { name: 'inner', setup: ctx => ctx.intercept(point, 'aim', (next, block) => { if (block === 'bedrock') throw new Error('too hard'); return next(block); }) },
+    ]);
+    await assert.rejects(kernel.run(point, async block => block, 'bedrock'), /too hard/);
+    // A base that is not async either still has a promise for the interceptors over it.
+    assert.equal(await kernel.run(point, block => `dug ${block}`, 'stone'), 'dug stone');
+    assert.deepEqual(cleaned, ['bedrock', 'stone']);
+});
+
+test('an observer whose promise rejects is reported like one that throws, and nothing waits for it', async () => {
+    const reported = [];
+    const kernel = createKernel({ log: { log() {}, warn() {}, error: (...words) => reported.push(words.join(' ')) } });
+    const point = dig();
+    kernel.load([{ name: 'slow_watcher', setup: ctx => ctx.observe(point, async () => { throw new Error('lost the log'); }) }]);
+    assert.equal(await kernel.run(point, async block => block, 'stone'), 'stone');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(reported.length, 1);
+    assert.match(reported[0], /"slow_watcher" failed watching "dig": Error: lost the log/);
+});
+
+test('a module\'s own interceptors of one band keep their order when one of them is put on again at a respawn', async () => {
+    const seen = [];
+    const kernel = createKernel();
+    const point = dig();
+    kernel.load([{ name: 'reach', setup: ctx => {
+        // Put on again at every spawn, and written first: it stays outside the one put on once, below.
+        ctx.at('spawn', life => life.intercept(point, 'guard', noting(seen, 'each spawn')));
+        ctx.intercept(point, 'guard', noting(seen, 'once'));
+    } }]);
+    const order = async () => { seen.length = 0; await kernel.run(point, async () => {}, 'stone'); return seen.filter(word => word.endsWith(' in')); };
+    kernel.enter('spawn');
+    assert.deepEqual(await order(), ['each spawn in', 'once in']);
+    kernel.enter('spawn');
+    assert.deepEqual(await order(), ['each spawn in', 'once in'], 'a respawn changes nothing');
+});
+
+test('a pipeline whose method cannot be wrapped is refused every time it is stood in, not only the first', () => {
+    const kernel = createKernel({ agent: { bot: {} } });
+    const point = definePipeline({ name: 'look', about: 'Turns the head', bands: ['aim'], method: { of: agent => agent.bot, name: 'look', at: 'spawn' } });
+    for (const name of ['first', 'second'])
+        assert.throws(() => kernel.add({ name, setup: ctx => ctx.intercept(point, 'aim', next => next()) }), /a method is wrapped once, so not at "spawn"/);
+});

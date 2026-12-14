@@ -90,10 +90,16 @@ export function registerCommand(command, { action = false, replace = false } = {
 }
 const takenOver = new Map(); // a name a command was given in another's place -> the command that held it
 
-// Takes a command out that registerCommand added, and puts back the one it took the place of. A command that
-// does not hold its name (any more) is left alone. Returns whether it was taken out.
+// Takes a command out that registerCommand added, and puts back the one it took the place of. A command whose
+// place was taken is taken out from under the one that has it, so it does not come back when that one goes. One
+// that is not there (any more) is left alone. Returns whether it was taken out.
 export function unregisterCommand(command) {
-    if (!command?.name || commandMap[command.name] !== command) return false;
+    if (!command?.name) return false;
+    if (takenOver.get(command.name)?.holder === command && commandMap[command.name] !== command) {
+        takenOver.delete(command.name);
+        return true;
+    }
+    if (commandMap[command.name] !== command) return false;
     delete commandMap[command.name];
     commandList.splice(commandList.indexOf(command), 1);
     if (actionsList.includes(command)) actionsList.splice(actionsList.indexOf(command), 1);

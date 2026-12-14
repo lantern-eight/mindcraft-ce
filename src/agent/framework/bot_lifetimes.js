@@ -22,7 +22,7 @@ const pluginsLoaded = bot => typeof bot.chat === 'function' || !!bot.entity;
  * @param {object} bot - a mineflayer bot, or a stand-in for one
  * @param {object} [options]
  * @param {(bot: object) => string} [options.scope] - names the world and dimension the bot is in
- * @returns {() => void} stops telling the kernel
+ * @returns {() => void} stops telling the kernel, as disposing of the kernel does
  */
 export function followBot(kernel, bot, { scope = scopeOf } = {}) {
     let lastScope = null;
@@ -45,8 +45,11 @@ export function followBot(kernel, bot, { scope = scopeOf } = {}) {
     }
     if (bot.entity || !tells) onSpawn();
     else if (pluginsLoaded(bot)) onPlugins();
-    return () => {
+    const stop = () => {
         bot.removeListener?.('inject_allowed', onPlugins);
         bot.removeListener?.('spawn', onSpawn);
     };
+    // A kernel that is disposed of stops being told.
+    kernel.own?.(stop);
+    return stop;
 }

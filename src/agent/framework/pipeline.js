@@ -33,7 +33,9 @@ export function createChain(point, { compare = () => 0, log = console } = {}) {
      * takes it here: everything outside the interceptor that refused sees what the caller will.
      */
     function link(entry, next) {
-        const call = (...args) => entry.fn(next, ...args);
+        // In an async pipeline every step answers with a promise, whatever the interceptor is: one that throws
+        // before it waits for anything arrives as a rejection to the one outside it, as to the caller.
+        const call = point.sync ? (...args) => entry.fn(next, ...args) : async (...args) => entry.fn(next, ...args);
         if (!point.refused) return call;
         const shaped = (error, args) => {
             if (error instanceof Refusal) return point.refused(error, ...args);
@@ -44,13 +46,19 @@ export function createChain(point, { compare = () => 0, log = console } = {}) {
             : async (...args) => { try { return await call(...args); } catch (error) { return shaped(error, args); } };
     }
     /** The interceptors over `base` as one function, the outermost called first. */
-    const compose = base => sorted(entries).reduceRight((next, entry) => link(entry, next), base);
+    const compose = base => sorted(entries).reduceRight((next, entry) => link(entry, next), point.sync ? base : async (...args) => base(...args));
 
-    /** Tells the observers how a call ended. One that throws is reported, and the others are still told. */
+    /**
+     * Tells the observers how a call ended. One that throws is reported, and the others are still told; so is one
+     * whose promise rejects, which nobody waits for.
+     */
     function tell(outcome, args, result, error) {
         for (const observer of observers) {
-            try { observer.fn({ outcome, args, result, error }); }
-            catch (failure) { log.error(`[framework] "${observer.by}" failed watching "${point.name}":`, failure); }
+            const report = failure => log.error(`[framework] "${observer.by}" failed watching "${point.name}":`, failure);
+            try {
+                const told = observer.fn({ outcome, args, result, error });
+                if (typeof told?.then === 'function') told.then(null, report);
+            } catch (failure) { report(failure); }
         }
     }
 
@@ -97,7 +105,8 @@ export function createChain(point, { compare = () => 0, log = console } = {}) {
             let builtAt = -1;
             const current = () => {
                 if (builtAt !== stamp) {
-                    built = compose(base);
+                    // With nobody standing in it, a call is the call itself.
+                    built = entries.length ? compose(base) : base;
                     builtAt = stamp;
                 }
                 return built;

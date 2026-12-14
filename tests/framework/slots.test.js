@@ -129,3 +129,12 @@ test('a module run by hand gets the agent a kernel, and the next one run on it s
     assert.equal(runAlone(storage, other, { config: {} }), null);
     assert.equal(runAlone(storage, other, { config: { chest_sorting: true }, dir: '/tmp/y' }), 'storage handle');
 });
+
+test('a host that stands in with part of an answer gets the rest from the fallback, as a provider does', () => {
+    const queries = defineSlot({ name: 'queries', about: 'Searches', fallback: { find: () => 'raw find', at: () => 'raw at' }, merge: (raw, given) => ({ ...raw, ...given }) });
+    const kernel = createKernel();
+    const back = kernel.standIn(queries, { find: () => 'what was seen' });
+    assert.deepEqual([kernel.ask(queries).find(), kernel.ask(queries).at()], ['what was seen', 'raw at']);
+    back();
+    assert.equal(kernel.ask(queries).find(), 'raw find');
+});

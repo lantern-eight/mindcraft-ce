@@ -56,10 +56,7 @@ function keep(agent, kernel) {
         const entry = { source };
         answering.push(entry);
         const done = () => { const i = answering.indexOf(entry); if (i >= 0) answering.splice(i, 1); };
-        let outcome;
-        try { outcome = next(source, ...rest); }
-        catch (error) { done(); throw error; }
-        return Promise.resolve(outcome).finally(done);
+        return next(source, ...rest).finally(done);
     }, 'turn');
 
     /** @type {Asker} */

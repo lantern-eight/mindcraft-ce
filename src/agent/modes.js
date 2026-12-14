@@ -375,13 +375,23 @@ const replaced_modes = new WeakMap(); // a mode registered in another's place ->
 
 /**
  * Fork hook (docs/core-hooks.md): takes a mode out that registerMode added, and puts the mode it replaced back
- * in its place. A mode that is not in the list (any more) is left alone.
+ * in its place. A mode another has replaced is taken out from under that one, so it does not come back when that
+ * one goes. A mode that is not there (any more) is left alone.
  * @param {object} mode
  * @returns {boolean} whether it was taken out
  */
 export function unregisterMode(mode) {
     const at = modes_list.indexOf(mode);
-    if (at < 0) return false;
+    if (at < 0) {
+        for (let above = modes_map[mode?.name]; above; above = replaced_modes.get(above)) {
+            if (replaced_modes.get(above) !== mode) continue;
+            if (replaced_modes.has(mode)) replaced_modes.set(above, replaced_modes.get(mode));
+            else replaced_modes.delete(above);
+            replaced_modes.delete(mode);
+            return true;
+        }
+        return false;
+    }
     modes_list.splice(at, 1);
     delete modes_map[mode.name];
     const before = replaced_modes.get(mode);

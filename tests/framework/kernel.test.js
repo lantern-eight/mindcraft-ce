@@ -312,3 +312,74 @@ test('the listing reads the same for the same setup', () => {
         '',
     ].join('\n'));
 });
+
+test('a module whose "enabled" throws stops the load with its name, and is not left on the list', () => {
+    const kernel = createKernel();
+    assert.throws(() => kernel.add({ name: 'broken', enabled: config => config.missing.key, setup() {} }),
+        /Module "broken" failed to say whether it is on: Cannot read properties of undefined/);
+    assert.deepEqual(kernel.modules, []);
+});
+
+test('a new scope first ends the spawn stretch of the old one, the newest things first', () => {
+    const seen = [];
+    const kernel = createKernel();
+    kernel.load([{ name: 'a', setup: ctx => {
+        ctx.at('scope', (life, name) => { seen.push(`scope ${name}`); life.own(() => seen.push(`undo scope ${name}`)); });
+        ctx.at('spawn', life => { seen.push('spawn'); life.own(() => seen.push('undo spawn')); });
+    } }]);
+    kernel.enter('scope', 'overworld');
+    kernel.enter('spawn');
+    seen.length = 0;
+    kernel.enter('scope', 'nether');
+    kernel.enter('spawn');
+    assert.deepEqual(seen, ['undo spawn', 'undo scope overworld', 'scope nether', 'spawn']);
+});
+
+test('a lifetime that comes again from inside its own handler leaves one stretch of each handler, not two', () => {
+    const bot = new EventEmitter();
+    const kernel = createKernel();
+    let again = true;
+    kernel.load([
+        { name: 'a', setup: ctx => ctx.at('spawn', () => { if (again) { again = false; kernel.enter('spawn'); } }) },
+        { name: 'b', setup: ctx => ctx.at('spawn', life => life.listen(bot, 'time', () => {})) },
+    ]);
+    kernel.enter('spawn');
+    assert.equal(bot.listenerCount('time'), 1);
+    kernel.dispose();
+    assert.equal(bot.listenerCount('time'), 0);
+});
+
+test('modules loaded together late are told lifetime by lifetime, a handler attached inside a handler included', () => {
+    const seen = [];
+    const nesting = name => ({ name, setup: ctx => ctx.at('scope', life => { seen.push(`${name} scope`); life.at('spawn', () => seen.push(`${name} spawn`)); }) });
+    const early = createKernel();
+    early.load([nesting('a'), nesting('b')]);
+    early.enter('scope', 'overworld');
+    early.enter('spawn');
+    const atAStart = [...seen];
+    seen.length = 0;
+    const late = createKernel();
+    late.enter('scope', 'overworld');
+    late.enter('spawn');
+    late.load([nesting('a'), nesting('b')]);
+    assert.deepEqual(atAStart, ['a scope', 'b scope', 'a spawn', 'b spawn']);
+    assert.deepEqual(seen, atAStart, 'the same order as at a real start');
+});
+
+test('the end is gone through once, even when a handler reaches it again, and takes no module after', async () => {
+    const seen = [];
+    const kernel = createKernel({ log: quiet });
+    let inner = null;
+    kernel.load([
+        { name: 'a', setup: ctx => ctx.at('end', () => { seen.push('a end'); inner = kernel.end(); }) },
+        { name: 'b', setup: ctx => ctx.at('end', () => {
+            seen.push('b end');
+            assert.throws(() => kernel.add(noting('late', seen)), /cannot be added to an agent that is ending/);
+            assert.equal(kernel.enter('spawn'), false);
+        }) },
+    ]);
+    const outer = kernel.end();
+    assert.equal(inner, outer);
+    assert.deepEqual(await outer, { late: [] });
+    assert.deepEqual(seen, ['a end', 'b end']);
+});

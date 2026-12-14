@@ -7,7 +7,7 @@
 import { defineRegistry } from '../framework/index.js';
 import { commandNamed, registerCommand, unregisterCommand } from './index.js';
 
-/** Command name -> the module whose command holds it, and that command. */
+/** Command name -> the modules with a command of that name here, and those commands: the holder, and one it replaced. */
 const owners = new Map();
 
 /**
@@ -24,14 +24,17 @@ export const COMMANDS = defineRegistry({
     name: 'commands', about: 'The commands the model has',
     put({ by }, command, { action = false, replace = false } = {}) {
         const holder = commandNamed(command?.name);
-        const mine = owners.get(command?.name);
-        if (holder && mine?.by === by && mine.command === holder) return () => {};
+        const held = owners.get(command?.name) ?? [];
+        // The module has a command of this name already, the holder or one another module replaced: that one stays.
+        if (holder && held.some(own => own.by === by)) return () => {};
         if (holder && holder !== command && !replace)
             throw new Error(`the command ${command.name} is another's already (to take its place, register with replace: true)`);
-        registerCommand(command, { action, replace });
-        owners.set(command.name, { by, command });
+        // A command that is in the list as it is was put there by other code, whose it stays.
+        if (!registerCommand(command, { action, replace })) return () => {};
+        const own = { by, command };
+        owners.set(command.name, [...held, own]);
         return () => {
-            if (owners.get(command.name)?.command === command) owners.delete(command.name);
+            owners.set(command.name, (owners.get(command.name) ?? []).filter(other => other !== own));
             unregisterCommand(command);
         };
     },

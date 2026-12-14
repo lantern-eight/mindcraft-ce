@@ -22,6 +22,12 @@ export const LIFETIMES = Object.freeze({
     end: Object.freeze({ repeats: false, about: 'before the process exits; waited for, up to a deadline' }),
 });
 
+/** The order of two places (see `placesFrom` in the kernel): number by number, and a place before those under it. */
+function byPlace(a, b) {
+    for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+}
+
 // Held here and nowhere else: nothing that can be reached by walking properties from a bot or an agent leads to
 // its kernel, so code handed the bot (what the model writes) cannot find it.
 const kernels = new WeakMap();
@@ -94,14 +100,24 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     const wrapsDue = new Map();
     /** Registry -> what was added to it here and by whom, in the order added. */
     const registered = new Map();
-    let sequence = 0;
+    let hostPlaces = 0;
     let ending = null;
 
-    // The modules' order, then the order things were attached in. What the host attached comes before any module's.
-    const byModule = (a, b) => records.indexOf(a.record) - records.indexOf(b.record) || a.sequence - b.sequence;
+    // The modules' order, then the place each thing was attached from. What the host attached comes before any
+    // module's.
+    const byModule = (a, b) => records.indexOf(a.record) - records.indexOf(b.record) || byPlace(a.place, b.place);
     const inOrder = list => [...list].sort(byModule);
     const failure = (record, doing, error) =>
         Object.assign(new Error(`Module "${record.name}" failed ${doing}: ${error?.message ?? error}`, { cause: error }), { module: record.name });
+
+    /**
+     * Counts the places things are attached from in one stretch. A place is a list of numbers: where in its
+     * module's setup a thing was attached, or where its lifetime handler was and then where in that handler. A
+     * handler called again counts from the start again, so what it attaches is back at the same places, and the
+     * order of two things never depends on which was attached last.
+     */
+    const placesFrom = (path = []) => { let count = 0; return () => [...path, count++]; };
+    const hostPlace = () => [hostPlaces++];
 
     /** Checks a point is of the kind asked for, and the only one of its name here. */
     function known(point, kind) {
@@ -132,8 +148,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         known(point, 'pipeline');
         let chain = chains.get(point);
         if (!chain) {
-            chains.set(point, chain = createChain(point, { compare: byModule, log }));
+            chain = createChain(point, { compare: byModule, log });
             if (point.method) wrap(point, chain);
+            chains.set(point, chain);
         }
         return chain;
     }
@@ -157,19 +174,19 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         else wrapsDue.set(at, [...(wrapsDue.get(at) ?? []), put]);
     }
 
-    /** Stands `fn` in a band of a pipeline until `scope` ends. `record` is who attaches it. */
-    function intercept(record, scope, point, band, fn) {
+    /** Stands `fn` in a band of a pipeline until `scope` ends. `record` is who attaches it, from `place`. */
+    function intercept(record, scope, place, point, band, fn) {
         const chain = chainOf(point);
         const at = point.bands.indexOf(band);
         if (at < 0) throw new Error(`"${record.name}": pipeline "${point.name}" has no band "${band}" (it has: ${point.bands.join(', ')})`);
         if (typeof fn !== 'function') throw new TypeError(`"${record.name}": an interceptor of "${point.name}" is a function (next, ...args)`);
-        scope.own(chain.intercept({ record, by: record.name, sequence: sequence++, band: at, fn }));
+        scope.own(chain.intercept({ record, by: record.name, place, band: at, fn }));
     }
 
     /** Has `fn` told how each call through a pipeline ended, until `scope` ends. */
-    function observe(record, scope, point, fn) {
+    function observe(record, scope, place, point, fn) {
         if (typeof fn !== 'function') throw new TypeError(`"${record.name}": an observer of "${point.name}" is a function`);
-        scope.own(chainOf(point).observe({ record, by: record.name, sequence: sequence++, fn }));
+        scope.own(chainOf(point).observe({ record, by: record.name, place, fn }));
     }
 
     /**
@@ -191,18 +208,23 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
 
     /** Calls one handler for a lifetime that has come, in a scope of its own. */
     function call(handler, lifetime, args) {
+        // A stretch of this handler's still open (the lifetime came again from inside one of its own handlers)
+        // is ended first.
+        handler.life?.end();
         handler.life = handler.owner.child();
         let result;
-        try { result = handler.fn(makeCtx(handler.record, handler.life, { setup: false }), ...args); }
+        try { result = handler.fn(makeCtx(handler.record, handler.life, { setup: false, path: handler.place }), ...args); }
         catch (error) { throw failure(handler.record, `at "${lifetime}"`, error); }
         if (typeof result?.then === 'function') result.then(null, error => onFailure(failure(handler.record, `at "${lifetime}"`, error)));
     }
 
     /**
      * What a module is handed: the agent, and the ways to attach to it. Everything attached is held by `scope`.
-     * `setup` is whether this is the context of the module's setup, and not of a lifetime.
+     * `setup` is whether this is the context of the module's setup, and not of a lifetime; `path` is the place
+     * of the lifetime handler it is the context of.
      */
-    function makeCtx(record, scope, { setup = true } = {}) {
+    function makeCtx(record, scope, { setup = true, path = [] } = {}) {
+        const place = placesFrom(path);
         return {
             name: record.name,
             agent, profile,
@@ -239,12 +261,12 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
              * Stands `fn(next, ...args)` in a band of a pipeline, until this stretch ends. `next(...args)` is the
              * rest of the pipeline; throw a `Refusal` to refuse the call.
              */
-            intercept: (pipeline, band, fn) => intercept(record, scope, pipeline, band, fn),
+            intercept: (pipeline, band, fn) => intercept(record, scope, place(), pipeline, band, fn),
             /**
              * Has `fn({ outcome, args, result, error })` told of each call through a pipeline after it ends,
              * until this stretch ends. It cannot change the call: for that, intercept.
              */
-            observe: (pipeline, fn) => observe(record, scope, pipeline, fn),
+            observe: (pipeline, fn) => observe(record, scope, place(), pipeline, fn),
             /**
              * Adds an entry to a registry (the commands, the modes), taken out again when the module is taken
              * off the agent. Only while the module is set up: these lists are settled before the bot is in the
@@ -261,7 +283,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             at(lifetime, fn) {
                 if (!LIFETIMES[lifetime]) throw new Error(`Module "${record.name}": no lifetime is called "${lifetime}" (there are: ${Object.keys(LIFETIMES).join(', ')})`);
                 if (typeof fn !== 'function') throw new TypeError(`Module "${record.name}": at("${lifetime}") needs a function`);
-                const handler = { record, sequence: sequence++, fn, owner: scope, life: null };
+                const handler = { record, place: place(), fn, owner: scope, life: null };
                 handlers[lifetime].push(handler);
                 scope.own(() => { handlers[lifetime] = handlers[lifetime].filter(held => held !== handler); });
                 if (lifetime === 'end' || !entered.has(lifetime)) return;
@@ -286,7 +308,11 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             if (records.some(record => record.name === manifest.name)) throw new Error(`Two modules are called "${manifest.name}"`);
             const record = { name: manifest.name, manifest, config: ownConfig, options, on: false, handle: null, scope: null };
             records.push(record);
-            record.on = kernel.enables(manifest, { config: ownConfig });
+            try { record.on = kernel.enables(manifest, { config: ownConfig }); }
+            catch (error) {
+                records.splice(records.indexOf(record), 1);
+                throw failure(record, 'to say whether it is on', error);
+            }
             if (!record.on) return kernel.module(record.name);
             record.scope = root.child();
             record.settingUp = true;
@@ -340,12 +366,20 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             const waiting = caughtUpLater = [];
             try {
                 for (const manifest of manifests) kernel.add(manifest, options[manifest?.name]);
-            } finally { caughtUpLater = null; }
-            for (const lifetime of Object.keys(LIFETIMES)) {
-                for (const handler of inOrder(waiting.filter(due => due.lifetime === lifetime).map(due => due.handler))) {
-                    if (handlers[lifetime].includes(handler) && entered.has(lifetime)) call(handler, lifetime, entered.get(lifetime));
+                // What a handler attaches for a lifetime that has come waits its turn too: a spawn handler
+                // attached at "scope" is called with the other spawn handlers, after every scope handler.
+                const next = lifetime => inOrder(waiting.filter(due => due.lifetime === lifetime).map(due => due.handler))[0];
+                for (let told = true; told;) {
+                    told = false;
+                    for (const lifetime of Object.keys(LIFETIMES)) {
+                        for (let handler = next(lifetime); handler; handler = next(lifetime)) {
+                            waiting.splice(waiting.findIndex(due => due.handler === handler), 1);
+                            if (handlers[lifetime].includes(handler) && entered.has(lifetime)) call(handler, lifetime, entered.get(lifetime));
+                            told = true;
+                        }
+                    }
                 }
-            }
+            } finally { caughtUpLater = null; }
             return kernel;
         },
 
@@ -374,8 +408,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
          * @returns {() => void} takes the stand-in away, and the provider's answer is back
          */
         standIn(slot, value) {
-            const entry = { value };
-            standIns.set(known(slot, 'slot'), entry);
+            known(slot, 'slot');
+            const entry = { value: slot.merge ? slot.merge(slot.fallback, value) : value };
+            standIns.set(slot, entry);
             return () => { if (standIns.get(slot) === entry) standIns.delete(slot); };
         },
 
@@ -390,7 +425,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
          */
         intercept(pipeline, band, fn, by = 'host') {
             const scope = root.child();
-            intercept({ name: by }, scope, pipeline, band, fn);
+            intercept({ name: by }, scope, hostPlace(), pipeline, band, fn);
             return () => scope.end();
         },
 
@@ -412,7 +447,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         /** Observes a pipeline from outside any module. Returns what stops it. */
         observe(pipeline, fn, by = 'host') {
             const scope = root.child();
-            observe({ name: by }, scope, pipeline, fn);
+            observe({ name: by }, scope, hostPlace(), pipeline, fn);
             return () => scope.end();
         },
 
@@ -421,6 +456,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             if (pipeline?.method) throw new Error(`Pipeline "${pipeline.name}" runs as a method (${pipeline.method.name}): call the method`);
             return chainOf(pipeline).run(base, args);
         },
+
+        /** Has the kernel undo `disposable` when it is disposed of: for what a host attaches for it (what tells it the bot's lifetimes). */
+        own: disposable => root.own(disposable),
 
         /** Makes `kernelOf(target)` answer this kernel: called with the bot once the agent has one. */
         bind(target) {
@@ -440,13 +478,19 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             if (ending || root.ended) return false;
             if (entered.has(lifetime) && !LIFETIMES[lifetime].repeats) return false;
             entered.set(lifetime, args);
-            // A handler attached in the new stretch for the lifetime it holds waits for that one to come.
-            if (LIFETIMES[lifetime].holds) entered.delete(LIFETIMES[lifetime].holds);
             // The methods that are there from now on are wrapped before any module is told.
             for (const put of wrapsDue.get(lifetime) ?? []) put();
             wrapsDue.delete(lifetime);
+            const endLives = held => { for (let i = held.length - 1; i >= 0; i--) { held[i].life?.end(); held[i].life = null; } };
+            // A lifetime that holds another (a scope holds its spawns) ends that one's stretch first, the newest
+            // things first; and a handler attached in the new stretch for the one it holds waits for it to come.
+            const { holds } = LIFETIMES[lifetime];
+            if (holds) {
+                entered.delete(holds);
+                endLives(inOrder(handlers[holds]));
+            }
             const due = inOrder(handlers[lifetime]);
-            for (let i = due.length - 1; i >= 0; i--) due[i].life?.end();
+            endLives(due);
             for (const handler of due) {
                 // One removed by an earlier handler of this round is not called.
                 if (handlers[lifetime].includes(handler)) call(handler, lifetime, args);
@@ -467,11 +511,15 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
          */
         end({ deadlineMs = 3000 } = {}) {
             if (ending) return ending;
+            // Set before any handler runs: one that reaches the end again (through the agent's exit) gets this
+            // same promise, and nothing is added or entered from here on.
+            let finish;
+            ending = new Promise(resolve => { finish = resolve; });
             const pending = new Map();
             for (const handler of inOrder(handlers.end)) {
                 const { record } = handler;
                 try {
-                    const result = handler.fn(makeCtx(record, handler.owner));
+                    const result = handler.fn(makeCtx(record, handler.owner, { setup: false, path: handler.place }));
                     if (typeof result?.then !== 'function') continue;
                     const waited = Promise.resolve(result).then(null, error => log.error(`[framework] ${failure(record, 'at "end"', error).message}`))
                         .then(() => pending.delete(waited));
@@ -480,7 +528,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
                     log.error(`[framework] ${failure(record, 'at "end"', error).message}`);
                 }
             }
-            ending = (async () => {
+            finish((async () => {
                 let timer = null;
                 const deadline = new Promise(resolve => { timer = setTimeout(resolve, deadlineMs); });
                 await Promise.race([Promise.all(pending.keys()), deadline]);
@@ -488,7 +536,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
                 const late = [...new Set(pending.values())];
                 if (late.length) log.warn(`[framework] Not finished ${deadlineMs} ms after the end was called: ${late.join(', ')}`);
                 return { late };
-            })();
+            })());
             return ending;
         },
 

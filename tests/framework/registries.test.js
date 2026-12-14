@@ -7,7 +7,7 @@ import { createKernel, defineRegistry } from '../../src/agent/framework/index.js
 import { COMMANDS } from '../../src/agent/commands/points.js';
 import { MODES } from '../../src/agent/tick/points.js';
 import { getCommand, isAction } from '../../src/agent/commands/index.js';
-import { initModes } from '../../src/agent/modes.js';
+import { initModes, modeNamed } from '../../src/agent/modes.js';
 
 /** A registry over a plain list, which refuses a name twice. */
 function shelf() {
@@ -157,4 +157,58 @@ test('a module\'s mode goes where it is put, takes a stock mode\'s name only by 
     kernel.dispose();
     assert.deepEqual(names(), stock);
     assert.doesNotMatch(agent.bot.modes.getDocs(), /for this test/, 'the stock idle look is back');
+});
+
+test('modules taken off in any order leave the list as it was: a command that was replaced does not come back', () => {
+    const kernel = createKernel();
+    kernel.add({ name: 'fair', setup: ctx => ctx.register(COMMANDS, command('!testLook', 'what was seen')) });
+    kernel.add({ name: 'memory', setup: ctx => ctx.register(COMMANDS, command('!testLook', 'what is remembered'), { replace: true }) });
+    kernel.remove('fair');
+    assert.equal(getCommand('!testLook').perform(), 'what is remembered');
+    kernel.remove('memory');
+    assert.equal(getCommand('!testLook'), undefined);
+});
+
+test('a command already in the list as it is stays whose it was: the module that names it again does not take it out', () => {
+    const shared = command('!testShared', 'shared');
+    const kernel = createKernel();
+    const undo = kernel.register(COMMANDS, shared, {}, 'first');
+    kernel.add({ name: 'second', setup: ctx => ctx.register(COMMANDS, shared) });
+    kernel.remove('second');
+    assert.equal(getCommand('!testShared'), shared);
+    undo();
+    assert.equal(getCommand('!testShared'), undefined);
+});
+
+test('a second agent of the process sets up a module whose command another module has replaced for the first', () => {
+    const modules = [
+        { name: 'fair', setup: ctx => ctx.register(COMMANDS, command('!testAsk', 'fair')) },
+        { name: 'memory', setup: ctx => ctx.register(COMMANDS, command('!testAsk', 'memory'), { replace: true }) },
+    ];
+    const first = createKernel(), second = createKernel();
+    first.load(modules);
+    second.load(modules);
+    assert.equal(getCommand('!testAsk').perform(), 'memory');
+    second.dispose();
+    assert.equal(getCommand('!testAsk').perform(), 'memory');
+    first.dispose();
+    assert.equal(getCommand('!testAsk'), undefined);
+});
+
+test('modes replaced one over another and taken off oldest first leave the stock mode in its place', () => {
+    const agent = { task: null, isIdle: () => true, actions: { currentActionLabel: '' }, prompter: { getInitModes: () => ({}) }, bot: {} };
+    initModes(agent);
+    const names = () => Object.keys(agent.bot.modes.getJson());
+    const stock = names();
+    const staring = modeNamed('idle_staring');
+    const mode = more => ({ name: 'idle_staring', description: 'For this test.', interrupts: [], on: true, update() {}, ...more });
+    const kernel = createKernel({ agent });
+    kernel.add({ name: 'fair', setup: ctx => ctx.register(MODES, mode({ who: 'fair' }), { replace: true }) });
+    kernel.add({ name: 'calm', setup: ctx => ctx.register(MODES, mode({ who: 'calm' }), { replace: true }) });
+    assert.equal(modeNamed('idle_staring').who, 'calm');
+    kernel.remove('fair');
+    assert.equal(modeNamed('idle_staring').who, 'calm');
+    kernel.remove('calm');
+    assert.equal(modeNamed('idle_staring'), staring, 'the stock mode is back, not the one taken off first');
+    assert.deepEqual(names(), stock);
 });
