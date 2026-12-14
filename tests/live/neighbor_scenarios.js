@@ -491,7 +491,7 @@ try {
         const left = [alive('cow', 0, 5), alive('cow', 0, 7)].filter(Boolean).length;
         assert.equal(left, 1, 'one cow was let, and one is left');
         const again = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 1);
-        assert.match(again.text, /is left alone: it is fenced in/, again.text);
+        assert.match(again.text, /is left alone: it is fenced in/, `${again.text} The cows it knows of: ${JSON.stringify(cowsKnown())}`);
         assert.deepEqual(missing('oak_fence', [-2, 70, 4], [2, 70, 4]), [], 'and the fence is whole');
         return { refused: refused.text.trim().slice(-260), said: said[0] };
     });
@@ -518,15 +518,24 @@ try {
         assert.deepEqual(missing('oak_planks', [2, 70, 4], [4, 71, 4]), [], 'and the wall is whole');
         assert.equal(holding('lava_bucket'), 1, 'the bucket is still full');
 
-        // Well away from the wall, the same three are the bot's to use.
-        await cmd(`tp ${NAME} -11.5 70 -11.5 180 0`);
-        await delay(2500);
-        const far = await act('test:tnt', () => skills.placeBlock(bot, 'tnt', -11, 70, -14), 1);
-        assert.equal(rawName(-11, 70, -14), 'tnt', far.text);
-        await cmd('setblock -11 70 -14 air');
-        const fire = await act('test:fire', () => skills.useToolOnBlock(bot, 'flint_and_steel', floor(-13, -13)), 1);
+        // Out in the open the same are the bot's to use: down on the flat world's own grass, away from the floor.
+        // The floor is no open ground: the bot watches the stage put parts of it back between scenes, and what
+        // it saw someone put there is someone's.
+        const [ox, oz] = [60, 60];
+        await cmd(`tp ${NAME} ${ox + 0.5} ${GROUND_Y} ${oz + 0.5} 180 0`);
+        await waitFor(() => bot.entity.position.distanceTo(new Vec3(ox + 0.5, GROUND_Y, oz + 0.5)) < 1.5, 10000, () => `the bot is at ${bot.entity.position}`);
+        await delay(3000);
+        await stage.clearEntities();
+        await delay(500);
+        const far = await act('test:tnt', () => skills.placeBlock(bot, 'tnt', ox + 1, GROUND_Y, oz - 3), 1);
+        const under = () => bot.blockAt(new Vec3(ox + 1, GROUND_Y - 1, oz - 3));
+        assert.equal(rawName(ox + 1, GROUND_Y, oz - 3), 'tnt',
+            `${far.text} (the ground under it: ${JSON.stringify(neighbor.protector.refusal(under()))}, tagged ${agent.worldMemory?.tagOf(ox + 1, GROUND_Y - 1, oz - 3) ?? 'nothing'})`);
+        await cmd(`setblock ${ox + 1} ${GROUND_Y} ${oz - 3} air`);
+        const fire = await act('test:fire', () => skills.useToolOnBlock(bot, 'flint_and_steel', bot.blockAt(new Vec3(ox - 1, GROUND_Y - 1, oz - 2))), 1);
         assert.doesNotMatch(fire.text, /refused/, fire.text);
-        await waitFor(() => rawName(-13, 70, -13) === 'fire', 5000, () => `no fire: ${fire.text}`);
+        await waitFor(() => rawName(ox - 1, GROUND_Y, oz - 2) === 'fire', 5000, () => `no fire: ${fire.text}`);
+        await cmd(`setblock ${ox - 1} ${GROUND_Y} ${oz - 2} air`);
         return { fire: lit.text.trim().slice(-220), tnt: bomb.text.trim().slice(-220), lava: poured.text.trim().slice(-220) };
     });
 
@@ -559,7 +568,12 @@ try {
         let walked;
         try { walked = await act('test:go', () => skills.goToPosition(bot, 10, 70, 0, 1), 2); } finally { bot.off('move', onMove); }
         assert.ok(bot.entity.position.distanceTo(new Vec3(10.5, 70, 0.5)) < 3, `the bot got there: ${walked.text} (at ${bot.entity.position})`);
-        assert.deepEqual(inside, [], 'and never set foot in the garden');
+        // What the bot took the ways round to be, for when it goes through: a way it believes shut is no way round.
+        const took = z => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(x => {
+            const cell = handle.legs?.believed(x, 70, z);
+            return cell ? `${cell.name}${cell.unseen ? '?' : ''}${cell.rememberedAt !== undefined ? '*' : ''}` : 'none';
+        }).join(' ');
+        assert.deepEqual(inside, [], `and never set foot in the garden (it took z 3 to be: ${took(3)}; z -3: ${took(-3)}; ${walked.text.trim().slice(-200)})`);
         // Another player can't take it away; the one who marked it can.
         assert.match(await tell('Steve', '!unprotectArea Garden'), /^"Garden" was marked by Alice: only Alice can change it\.$/);
         assert.equal(neighbor.protector.refusal(ground())?.why, 'area');
