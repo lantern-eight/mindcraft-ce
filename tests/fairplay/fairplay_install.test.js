@@ -23,6 +23,7 @@ import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { attach } from '../helpers/attach.js';
 import { recallCommand } from '../../src/agent/memory/commands.js';
 import { actionsOver } from '../helpers/actions.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 const quiet = () => {};
@@ -310,10 +311,12 @@ test('with world memory off the bot knows what is in view, nothing beyond it, an
 test('an empty-handed search is explained once: not found means not seen', async () => {
     const { agent, bot } = fairAgent(() => {});
     const found = await agent.actions.runAction('action:collectBlocks', async () => {});
-    assert.equal(found.message, 'done', 'ordinary results are left alone');
+    assert.equal(readByModel(agent, found.message), 'done', 'ordinary results are left alone');
     const empty = await agent.actions.runAction('search:sand', async () => {});
-    assert.equal(empty.message, 'Could not find any sand in 64 blocks.' + SEARCH_HINT_NO_MEMORY,
-        'the action runner adds the sentence, which offers no memory when world memory is off');
+    assert.equal(empty.message, 'Could not find any sand in 64 blocks.', 'the action\'s own result is its own words');
+    assert.equal(readByModel(agent, empty.message), 'Could not find any sand in 64 blocks.' + SEARCH_HINT_NO_MEMORY,
+        'the sentence is added where the model reads it, and offers no memory when world memory is off');
+    assert.equal(readByModel(agent, empty).text, 'Could not find any sand in 64 blocks.' + SEARCH_HINT_NO_MEMORY, 'a tool\'s result gets it too');
     assert.deepEqual(withSearchHint({ status: 'failed', text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }).message,
         'Could not find any sand in 64 blocks.' + SEARCH_HINT);
     assert.equal(withSearchHint({ text: 'There is no furnace nearby and you have no furnace.' }).text.endsWith(SEARCH_HINT), true);

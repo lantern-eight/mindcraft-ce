@@ -34,6 +34,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   out whenever the commands are read.
 - **The bot no longer looks an enderman in the eye.** The guard on its looks was put on before the bot had its
   `look`, and so never was.
+- **A note for the model is no longer lost to a mode.** A furnace that is done and a change world memory noticed
+  are told once, with the next result. They went on the next action's result, whoever's: when a mode or a reflex
+  acted first, or the action was cut short, the note was used up on a result the model never read. They now go
+  on the next result the model reads.
 
 ## [1.50.1-bedrock.1.52.1] - 2026-12-13
 

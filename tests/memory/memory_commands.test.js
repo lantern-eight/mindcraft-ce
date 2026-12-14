@@ -20,6 +20,7 @@ import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js
 import { namePlace, placesText, recallCommand, recallText, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'waypoints', 'asker', 'withNotes', 'onPerception', 'save',
@@ -247,11 +248,14 @@ test('with fair play off, world_memory still records only what was in view, and 
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
-        // What memory has to add to a result (withNotes) is added to every action's, as the runner ends it.
+        // What memory has to add to a result (withNotes) is added where the model reads one, and not to an
+        // action's own result, which a mode's or a reflex's action would throw away.
         const withNotes = handle.withNotes;
-        handle.withNotes = result => ({ ...result, message: `${result.message} (noted)` });
+        handle.withNotes = text => `${text} (noted)`;
         try {
-            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done (noted)');
+            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
+            assert.equal(readByModel(agent, 'done'), 'done (noted)');
+            assert.deepEqual(readByModel(agent, { status: 'ok', text: 'done', message: 'done' }), { status: 'ok', text: 'done (noted)', message: 'done (noted)' });
         } finally { handle.withNotes = withNotes; }
     } finally {
         bot.emit('end');

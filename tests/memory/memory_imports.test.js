@@ -14,7 +14,7 @@ import { localImportsOf } from '../helpers/local_imports.js';
 const DIR = 'src/agent/memory/';
 
 // What memory is built on, by folder.
-const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/', 'src/agent/body/', 'src/agent/action/',
+const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/', 'src/agent/body/', 'src/agent/action/', 'src/agent/turn/',
     // What the skills ask of the modules, where memory answers for travel; and two helpers the modules share: who
     // is behind what the bot is doing, and how the trip in flight may go.
     'src/agent/library/points.js', 'src/agent/library/asker.js', 'src/agent/library/trip_way.js'];

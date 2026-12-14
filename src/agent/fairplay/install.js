@@ -42,6 +42,7 @@ import { paceLooks } from './turn_speed.js';
 import { aimDigs } from './dig_aim.js';
 import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
 import { ACTION } from '../action/points.js';
+import { RESULT } from '../turn/points.js';
 import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
@@ -157,7 +158,7 @@ function setup(ctx) {
         return next(...args);
     });
     // An empty-handed search gets one sentence explaining what "not found" means under fair play.
-    ctx.intercept(ACTION, 'hint', async (next, ...args) => withSearchHint(await next(...args), { remembers: !!ask(bot, WORLD_MEMORY) }));
+    ctx.intercept(RESULT, 'hint', (next, text) => withSearchHint(next(text), { remembers: !!ask(bot, WORLD_MEMORY) }));
     const permissions = watchPermissions(bot, {
         onViolation: reason => {
             violation = reason;

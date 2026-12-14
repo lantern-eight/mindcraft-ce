@@ -177,6 +177,12 @@ round each action, whoever starts it (a command, a mode, a reflex, an action res
 refuse the bot's acting stands in its `guard` band, and a refused action answers a `blocked` result with the
 reason.
 
+**What a module tells the model in passing goes in the result the model reads:** `RESULT` in
+`src/agent/turn/points.js`, run by `readByModel` (`src/agent/turn/result.js`) where a command's result goes
+into the conversation and where a tool's result becomes the model's message. Its bands are `news`, `notes` and
+`hint`. It is not the action pipeline, because an action's result is not always read: a mode's or a reflex's
+is thrown away, and a note told once would be lost with it.
+
 **What the bot's body does is in `src/agent/body/points.js`:** its looks, digs, placing, clicks, hits,
 movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's own method, with a line on
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
@@ -234,8 +240,9 @@ there that you would run yourself.
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides |
+| `src/agent/turn/points.js`, `src/agent/turn/result.js` | The pipeline a result goes through as the model reads it, and `readByModel`, which runs it |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `tests/framework/` | The tests of all of the above |
-| `tests/body/`, `tests/action/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner |
+| `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the result the model reads |
 | `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, or stands in for the action runner |

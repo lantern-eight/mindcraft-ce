@@ -68,7 +68,9 @@ export function smeltingCommands() {
  * memory noticed. Each job is mentioned once.
  */
 export function withReadyNotes(result, notes) {
-    if (!notes.length || !result || typeof result !== 'object') return result;
+    if (!notes.length || !result) return result;
     const add = text => (typeof text === 'string' ? `${text}\n${notes.join('\n')}` : text);
+    if (typeof result === 'string') return add(result);
+    if (typeof result !== 'object') return result;
     return { ...result, text: add(result.text), message: add(result.message) };
 }

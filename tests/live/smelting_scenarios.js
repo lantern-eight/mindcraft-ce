@@ -26,6 +26,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55940);
 const NAME = 'Smelter';
@@ -94,7 +95,8 @@ try {
     /** A player tells the bot that a chest or shelf is its own. */
     const ownChest = async (x, y, z) => assert.match(
         await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, x, y, z, NAME, 'same')), /is now|was already/);
-    const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 10 });
+    // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
+    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 10 }));
     const counts = () => world.getInventoryCounts(bot);
     const rawBlock = (x, y, z) => bot.blockAt(new Vec3(x, y, z)); // the test may peek; the bot may not
     const rawName = (x, y, z) => rawBlock(x, y, z)?.name;
@@ -278,7 +280,7 @@ try {
         await cmd(`tp ${NAME} -8.5 70 0.5 90 20`);
         await delay(43000);
         const busy = await act('test:other', async () => {});
-        assert.match(busy.message, /The glass in the furnace at 3, 70, 0 should be done \(!collectFurnace\)/, 'told once, on the next result');
+        assert.match(busy.message, /The glass in the furnace at 3, 70, 0 should be done \(!collectFurnace\)/, 'told once, in the next result the model reads');
         const collected = await act('test:collect', () => smelting.collectFurnace(bot));
         assert.equal(collected.status, 'ok', collected.text);
         assert.match(collected.text, /From the furnace at 3, 70, 0 I took 4 glass/);

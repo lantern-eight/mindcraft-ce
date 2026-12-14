@@ -13,7 +13,7 @@ import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
 import { SMELT_WAY } from '../library/points.js';
-import { ACTION } from '../action/points.js';
+import { RESULT } from '../turn/points.js';
 import { FETCHER } from '../storage/points.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { editionOf } from '../edition/index.js';
@@ -97,12 +97,12 @@ function setup(ctx) {
 
     // A furnace left working should be done by now: said once, on the next result the model reads, as a
     // player glances at the time while doing something else.
-    ctx.intercept(ACTION, 'news', async (next, ...args) => {
-        const result = await next(...args);
+    ctx.intercept(RESULT, 'news', (next, text) => {
+        const words = next(text);
         let notes = [];
         try { notes = way.readyNotes(agent.bot); }
         catch (error) { console.warn('[smelting] Could not check the furnaces left working:', error.message); }
-        return withReadyNotes(result, notes);
+        return withReadyNotes(words, notes);
     });
     return { ...way, jobs, commands: commands.map(({ command }) => command.name) };
 }

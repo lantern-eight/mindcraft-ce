@@ -10,6 +10,7 @@ import { installSmelting } from '../../src/agent/smelting/install.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { existsSync } from 'node:fs';
 import { actionsOver } from '../helpers/actions.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 const SCOPE = 'world/overworld';
 
@@ -99,7 +100,7 @@ test('jobs are saved per world and loaded back; a file for another world is set 
     assert.equal(loadJobs(dir, { scope: SCOPE, warn: () => {} }).list().length, 0, 'a damaged file costs the jobs, not the bot');
 });
 
-test('installed, it adds its commands, and a furnace that should be done is said once on the next result', async () => {
+test('installed, it adds its commands, and a furnace that should be done is said once in the next result the model reads', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'smelting-install-'));
     const bot = { game: { dimension: 'overworld' }, worldIdentity: 'seed2', entity: { position: { x: 0, y: 64, z: 0 } } };
     const agent = { name: 'Smelter', bot, actions: actionsOver(() => agent, async () => ({ status: 'ok', text: 'Done.', message: 'Done.' })) };
@@ -110,10 +111,11 @@ test('installed, it adds its commands, and a furnace that should be done is said
 
     way.jobs().start({ x: 3, y: 64, z: 0 }, { input: 'sand', product: 'glass', total: 4 });
     way.jobs().note({ x: 3, y: 64, z: 0 }, { loaded: 4, readyAt: Date.now() - 1000 });
-    const first = await agent.actions.runAction('action:test', async () => {});
-    assert.equal(first.message, 'Done.\nThe glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
-    const second = await agent.actions.runAction('action:test', async () => {});
-    assert.equal(second.message, 'Done.', 'said once');
+    // An action nobody reads the result of (a mode's, a reflex's) does not use the news up.
+    const unread = await agent.actions.runAction('mode:torch_placing', async () => {});
+    assert.equal(unread.message, 'Done.');
+    assert.equal(readByModel(agent, 'Done.'), 'Done.\nThe glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
+    assert.equal(readByModel(agent, 'Done.'), 'Done.', 'said once');
     assert.ok(existsSync(scopeDir(dir, 'world:seed2/overworld')), 'and that it was said is kept');
 });
 

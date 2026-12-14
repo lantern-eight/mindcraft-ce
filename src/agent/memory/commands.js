@@ -287,12 +287,16 @@ export function namePlace(memory, here, name) {
     return `There is no known site here, so this spot is saved as "${String(name).trim()}".`;
 }
 
-/** Adds any change notes not yet shown to an action's result, so the model hears of them once, in passing. */
+/**
+ * Adds any change notes not yet shown to a result (its words, or the result itself), so the model hears of them
+ * once, in passing.
+ */
 export function withNotes(result, memory) {
-    if (!memory || !result || typeof result !== 'object') return result;
+    if (!memory || !result || (typeof result !== 'object' && typeof result !== 'string')) return result;
     const notes = memory.changes.fresh();
     if (!notes.length) return result;
     const add = text => (typeof text === 'string' ? `${text}\n${notes.map(note => note.text).join('\n')}` : text);
+    if (typeof result === 'string') return add(result);
     return { ...result, text: add(result.text), message: add(result.message) };
 }
 

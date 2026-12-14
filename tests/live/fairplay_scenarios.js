@@ -24,6 +24,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55922);
@@ -103,7 +104,8 @@ try {
     assert.equal(Boolean(agent.worldMemory), worldMemory, 'world memory is on or off as asked');
     assert.ok(handle.legs, 'routes are planned over what the bot has seen');
     assert.match(handle.scope, /^world:-?[0-9a-f]+\//, `what the bot knows is kept by the world's name: ${handle.scope}`);
-    const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
+    // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
+    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth; the bot may not
     const count = item => bot.inventory.items().filter(i => i.name === item).reduce((n, i) => n + i.count, 0);
     const said = stage.said(bot); // each chat line the bot sends, as it leaves the client

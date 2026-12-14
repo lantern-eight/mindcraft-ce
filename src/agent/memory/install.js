@@ -23,7 +23,7 @@ import { BLOCK_OWNER, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from '
 import { requestWatcher } from '../library/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
-import { ACTION } from '../action/points.js';
+import { RESULT } from '../turn/points.js';
 import { TRAVEL_GUIDE } from '../library/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
@@ -232,8 +232,8 @@ function setup(ctx) {
         if (outcome === 'done') handle[RECORDER]?.opened(args[0], result);
     });
 
-    // Any change the bot noticed along the way is added to an action's result, once.
-    ctx.intercept(ACTION, 'notes', async (next, ...args) => handle.withNotes(await next(...args)));
+    // Any change the bot noticed along the way is added to the next result the model reads, once.
+    ctx.intercept(RESULT, 'notes', (next, text) => handle.withNotes(next(text)));
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
     // the map's !mapRecall.

@@ -25,6 +25,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55924);
 const NAME = 'Rememberer';
@@ -131,7 +132,8 @@ try {
     const handle = installWorldMemory(agent, { memoryDir });
     assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);
-    const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
+    // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
+    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
     const recall = what => getCommand('!recall').perform(agent, what);
     /** Lets the recorder finish the look-around it is in, and any it starts right after. */
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
