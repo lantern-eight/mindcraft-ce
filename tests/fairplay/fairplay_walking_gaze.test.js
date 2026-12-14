@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { tiltWalkingLook, WALKING_PITCH, DESCENT_PITCH } from '../../src/agent/fairplay/walking_gaze.js';
 import { attach } from '../helpers/attach.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { WALK_GLANCE } from '../../src/agent/body/points.js';
 import { guardGaze } from '../../src/agent/reflexes/gaze.js';
 
-function walker({ screen = {}, moving = true } = {}) {
+function walker({ screen = {}, moving = true, now } = {}) {
     const looks = [];
     const bot = {
         entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62, yaw: 0, pitch: 0 },
@@ -17,7 +19,7 @@ function walker({ screen = {}, moving = true } = {}) {
         pathfinder: { isMoving: () => moving },
         look: async (yaw, pitch, force) => { looks.push(pitch); },
     };
-    attach(bot, ctx => tiltWalkingLook(ctx, { getScreen: () => screen }));
+    attach(bot, ctx => tiltWalkingLook(ctx, { getScreen: () => screen, ...(now ? { now } : {}) }));
     return { bot, looks, setMoving: value => { moving = value; } };
 }
 
@@ -59,6 +61,28 @@ test('on a step up the look stays level, so the cell the head goes into is in vi
     emit('path_reset', 'stuck');
     await events.look(1, 0);
     assert.equal(looks.at(-1), WALKING_PITCH, 'no route: as before');
+});
+
+test('a glance asked for while it walks takes the walking look\'s pitch for a moment, and no other look\'s', async () => {
+    let time = 1000;
+    const { bot, looks } = walker({ now: () => time });
+    ask(bot, WALK_GLANCE)(0.7, 500);
+    await bot.look(1, 0);
+    assert.equal(looks.at(-1), 0.7, 'the walk looks where the glance asked');
+    await bot.look(1, -0.2);
+    assert.equal(looks.at(-1), -0.2, 'a look with its own pitch is left as asked');
+    time += 499;
+    await bot.look(1, 0);
+    assert.equal(looks.at(-1), 0.7, 'still, within the moment');
+    time += 2;
+    await bot.look(1, 0);
+    assert.equal(looks.at(-1), WALKING_PITCH, 'and then the walk looks at the ground ahead again');
+
+    // With the view all around there is no walking look to lend: a glance changes nothing.
+    const allAround = walker({ screen: null, now: () => time });
+    ask(allAround.bot, WALK_GLANCE)(0.7, 500);
+    await allAround.bot.look(1, 0);
+    assert.equal(allAround.looks.at(-1), 0);
 });
 
 test('the gaze guard judges the tilted look, in whichever order the two were put on', async () => {

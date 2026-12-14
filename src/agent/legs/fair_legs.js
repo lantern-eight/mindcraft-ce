@@ -310,12 +310,14 @@ export function lookOnWalks(ctx) {
  * @param {number} [options.checkEveryMs] - how often the way ahead is checked; 0 for never (tests call check())
  * @param {number} [options.cacheMs] - how long a believed block is kept before it is asked for again
  * @param {() => number} [options.clock] - a clock in ms
+ * @param {(pitch: number, ms: number) => void} [options.glance] - asks the walking look to take a pitch for a
+ *   while (the `WALK_GLANCE` slot of body/points.js); the legs import no framework, so the installer hands it on
  * @param {object} [options.edition] - the edition seam's answers; the ones for the bot's game unless given
  * @returns {{believed: function, check: function, stop: function, replans: number}}
  */
 export function installFairLegs(bot, { getPerception, getEntities = () => getPerception()?.entities() ?? [], sightRange = 24,
     horizon = 16, maxSteps = 24, minGapMs = 400, checkEveryMs = 150, cacheMs = 250, clock = () => performance.now(),
-    edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })() } = {}) {
+    glance = () => {}, edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })() } = {}) {
     if (typeof getPerception !== 'function') throw new Error('installFairLegs needs getPerception()');
     legsOf.get(bot)?.stop();
     patchMovements();
@@ -1959,7 +1961,30 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // cell is in the first few toward the goal, before anything seen stands in the way, the bot looks level
         // that way once from where it stands, and the walk plans with what it sees.
         if (await lookAlongTheWay(x, y, z, ahead, toward)) looked = true;
+        // And up toward a goal that stands over the top of the screen (lookUpToGoal).
+        if (await lookUpToGoal(x, y, z, spot, toward)) looked = true;
         return looked;
+    }
+
+    // A goal high above the bot is over the top of its screen while it looks level, and so is most of a way up to
+    // it: the room over the steps of a staircase, a shaft, the slope of a cave. What is out of view there under
+    // rock the bot has seen is taken for more of that rock, and a route digs up through it beside the open way. A
+    // player sent somewhere above them looks up at it before they set off. So when the goal stands steeper up
+    // from the eye than GOAL_LOOK_UP, the bot looks toward it, once from where it stands, and the walk plans with
+    // what that shows. Only through a screen: seeing all around, the look shows nothing new.
+    const GOAL_LOOK_UP = 30 * Math.PI / 180, GOAL_LOOK_STEEPEST = 60 * Math.PI / 180;
+    let glancedUp = '';
+    async function lookUpToGoal(x, y, z, spot, toward) {
+        if (!Number.isFinite(spot.y) || !getPerception()?.screenNow?.()) return false;
+        const eye = bot.entity.position.y + (bot.entity.eyeHeight ?? 1.62);
+        const pitch = Math.atan2(spot.y + 0.5 - eye, Math.hypot(toward.x, toward.z));
+        if (pitch <= GOAL_LOOK_UP) return false;
+        const at = `${x},${y},${z}|${Math.floor(spot.x)},${Math.floor(spot.y)},${Math.floor(spot.z)}`;
+        if (glancedUp === at) return false;
+        glancedUp = at;
+        await bot.look(Math.atan2(-toward.x, -toward.z), Math.min(pitch, GOAL_LOOK_STEEPEST));
+        noteNews();
+        return true;
     }
 
     // The ground of the steps after the first, straight toward the goal: as far as a step needs its ground
@@ -2194,6 +2219,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         lastReplan = { step: 0, from: 'breach', to: key };
         replan(clock(), 'breach');
     }
+    // Is the cell the bot's eyes are in water? Asked as a block it digs goes, before any water has run in by it.
+    function headUnderWater() {
+        const p = bot.entity?.position;
+        return Boolean(p) && isWater(believed(p.x, p.y + (bot.entity.eyeHeight ?? 1.62), p.z));
+    }
     // Does the bot know of running water in a cell beside this one: water on its way from somewhere, not a
     // lake's or a pool's own (the edition seam's stillWater)? Asked of what it has seen, as it stands.
     function runningWaterKnownBeside(at) {
@@ -2217,11 +2247,6 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     // Puts the plug still to put in at the head of a route the pathfinder has just taken up: a step that stands
     // in the bot's own cell and places it. The pathfinder walks the very list it hands out, so this changes it.
-    // Is the cell the bot's eyes are in water? Asked as a block it digs goes, before any water has run in by it.
-    function headUnderWater() {
-        const p = bot.entity?.position;
-        return Boolean(p) && isWater(believed(p.x, p.y + (bot.entity.eyeHeight ?? 1.62), p.z));
-    }
     function withPlug(path) {
         if (!plug || !Array.isArray(path) || !path.length) return;
         const p = bot.entity?.position;
@@ -2320,6 +2345,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         // it hangs, and a plan there is as good as one on the ground.
         const inAir = bot.entity.onGround === false && !bot.entity.isInWater && !movements.climbables?.has(believed(here.x, here.y, here.z)?.type);
         if (inAir || bot.pathfinder.isMining?.() || bot.pathfinder.isBuilding?.()) return false;
+        // A block a step ahead digs on a guess is glanced at first, and the route planned again when it is open.
+        if (glanceAtGuessedDig(path, t)) return replan(t, 'guessOpen');
         // Nothing new to see since the last look: the same route, from the same spot, in an unchanged
         // world. Memory can still fill in for a moment after the bot stops, so it is looked at again
         // once a second all the same.
@@ -2417,6 +2444,54 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         looking(() => { for (const c of cells) believed(c.x, c.y, c.z); });
         noteNews();
         return true;
+    }
+
+    // A route digs through cells the bot has only guessed at: rock taken to go on behind a face, or to fill what it
+    // hasn't seen underground. Where one of those cells is in plain sight from where the bot stands, with nothing it
+    // knows of between its eye and the cell, the guess costs a look to check, and a player looks before they dig:
+    // the room over the steps of a staircase is over the top of a level screen, and taken for rock, has the bot
+    // dig its way up a stair that is open. So the first such cell a step within NEAR_REPLAN digs is glanced at,
+    // once from where the bot stands: the walking look takes its pitch for a moment (`glance`, the `WALK_GLANCE` slot),
+    // or the bot looks at it itself when no walk is turning its head. When the glance shows the cell open, the
+    // route is planned again with what was seen. A cell behind rock the bot has looked at is left to the dig.
+    const GUESS_GLANCE_MS = 500;        // how long the glance is held before the cell is judged
+    const GUESS_GLANCE_HOLD_MS = 800;   // how long the walking look keeps the glance's pitch
+    let guessGlance = null;             // { cell, path, at }: the glance under way
+    let guessesLooked = null;           // { spot, path }: where the route's guessed digs were last looked over
+    /** Glances at the first guessed block the route ahead digs; true when a glance has shown that block open. */
+    function glanceAtGuessedDig(path, t) {
+        if (guessGlance) {
+            const { cell, path: glanced, at } = guessGlance;
+            if (glanced !== path) guessGlance = null;
+            else if (t - at < GUESS_GLANCE_MS) return false;
+            else {
+                guessGlance = null;
+                const now = looking(() => believed(cell.x, cell.y, cell.z));
+                if (!lookedAt(now) || now.boundingBox === 'block') return false;
+                lastReplan = { step: 0, from: 'guessed', to: `${cell.x},${cell.y},${cell.z}` };
+                return true;
+            }
+        }
+        const p = bot.entity?.position;
+        if (!p || typeof bot.look !== 'function' || !getPerception()?.screenNow?.()) return false;
+        const eye = eyeOf(p), spot = spotOf(p);
+        if (guessesLooked?.spot === spot && guessesLooked.path === path) return false;
+        guessesLooked = { spot, path };
+        for (let i = 0; i < Math.min(path.length, maxSteps); i++) {
+            for (const cell of path[i].toBreak ?? []) {
+                if (Math.hypot(cell.x + 0.5 - p.x, cell.y + 0.5 - eye.y, cell.z + 0.5 - p.z) > NEAR_REPLAN) continue;
+                if (lookedAt(believed(cell.x, cell.y, cell.z))) continue;
+                if (!lineOfSight(eye, cell.x + 0.5, cell.y + 0.5, cell.z + 0.5)) continue;
+                const dx = cell.x + 0.5 - eye.x, dz = cell.z + 0.5 - eye.z;
+                const pitch = Math.atan2(cell.y + 0.5 - eye.y, Math.hypot(dx, dz));
+                guessGlance = { cell: { x: cell.x, y: cell.y, z: cell.z }, path, at: t };
+                glance(pitch, GUESS_GLANCE_HOLD_MS);
+                if (!bot.pathfinder?.isMoving?.()) Promise.resolve(bot.look(Math.atan2(-dx, -dz), pitch)).catch(() => {});
+                noteNews();
+                return false;
+            }
+        }
+        return false;
     }
 
     // A step down next to the bot is kept only onto ground it has looked at (withoutBlindDrops), but nothing made

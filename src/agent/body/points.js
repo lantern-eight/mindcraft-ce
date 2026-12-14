@@ -149,6 +149,16 @@ export const CONTROL = ofBot('control', 'setControlState', 'Presses a movement k
 export const KEY_WALK = defineSlot({ name: 'key_walk', about: 'Walks toward a heading on the keys while the head turns at a player\'s speed' });
 
 /**
+ * Lifts the walking look to a pitch for a moment: `(pitch, ms) => void`, the pitch in radians.
+ *
+ * The pathfinder asks for its look every tick, so a look of anyone else's made while it walks is turned away from
+ * at once. A player lifts their eyes to something up ahead for a moment without breaking step: route planning asks
+ * for that toward a block it would dig on a guess. Fair play's walking look answers (fairplay/walking_gaze.js):
+ * for that long it takes the pitch asked for, the way it faces unchanged. With no answer, nothing is lifted.
+ */
+export const WALK_GLANCE = defineSlot({ name: 'walk_glance', about: 'Lifts the walking look to a pitch for a moment' });
+
+/**
  * `bot.pathfinder.goto(goal)`: a walk to a goal, to its end.
  * - `look`: what the bot looks at before and along the walk, and what it does when no way is found.
  */

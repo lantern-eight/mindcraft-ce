@@ -83,6 +83,9 @@ the Mindcraft-CE commit it is built on.
   and down ([docs/route-planning.md](docs/route-planning.md)).
 - Water that runs into a block the bot dug while swimming under water is no longer plugged as a lake breaking
   in. It is the water the bot swims in, and stopping to plug it cost a bot under a pond's ice its breath.
+- Underground, the bot no longer digs its own way up beside an open staircase. Sent to a goal high above it, it
+  looks up toward it before it plans, and as it walks it glances at a block it has only guessed at before it
+  digs it, and plans again when the way is open ([docs/route-planning.md](docs/route-planning.md)).
 
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 
