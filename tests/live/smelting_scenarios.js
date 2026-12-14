@@ -18,14 +18,12 @@
 // bucket for it in the bag, in the bot's own chest or on its shelf; sand shared between a row of three
 // furnaces; and ore taken to a blast furnace and meat to a smoker over a nearer furnace.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55940);
 const NAME = 'Smelter';
@@ -83,14 +81,14 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'smelting-memory-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('smelting-memory-') });
     assert.ok(handle, 'fair play installed');
-    const smelting = installSmelting(agent, { jobsDir: mkdtempSync(path.join(tmpdir(), 'smelting-jobs-')) });
+    const smelting = installSmelting(agent, { jobsDir: tempDir('smelting-jobs-') });
     assert.ok(smelting, 'smelting installed');
     // As in a real bot, where both are on by default: the furnace the bot placed is its own to pick up again.
     assert.ok(installGoodNeighbor(agent), 'good-neighbor rules installed');
     // Chest storage, for an empty bucket fetched from the bot's own chest or shelf for a lava farm.
-    assert.ok(installStorage(agent, { bookDir: mkdtempSync(path.join(tmpdir(), 'smelting-book-')) })?.commands.includes('!fetchItem'), 'fetching is on');
+    assert.ok(installStorage(agent, { bookDir: tempDir('smelting-book-') })?.commands.includes('!fetchItem'), 'fetching is on');
     /** A player tells the bot that a chest or shelf is its own. */
     const ownChest = async (x, y, z) => assert.match(
         await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, x, y, z, NAME, 'same')), /is now|was already/);

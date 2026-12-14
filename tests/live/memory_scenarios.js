@@ -16,8 +16,7 @@
 // still records only what was in view.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, readdirSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -25,6 +24,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55924);
 const NAME = 'Rememberer';
@@ -125,7 +125,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const memoryDir = mkdtempSync(path.join(tmpdir(), 'memory-live-'));
+    const memoryDir = tempDir('memory-live-');
     const MEMORY_DIR = memoryDir;
     // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
     installFairPlay(agent, { memoryDir });

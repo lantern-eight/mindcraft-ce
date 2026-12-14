@@ -338,6 +338,8 @@ export function createPerception({ bot, rules, memory = null, getStateId = null,
         // nothing of its state.
         const stateKnown = (Number.isInteger(entry.stateId) && nameOfState(entry.stateId) === entry.name) || Boolean(entry.state);
         if (!stateKnown && memory?.hidesState?.(entry.name)) block.getProperties = () => ({});
+        // And whoever reports a block's state can tell one remembered with its state from one given the default.
+        block.stateRemembered = stateKnown;
         return block;
     }
 

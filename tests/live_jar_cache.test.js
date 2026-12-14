@@ -5,9 +5,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { mkdtempSync, existsSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, rmSync } from 'node:fs';
 import { jarCacheArgs } from './helpers/server_jar_cache.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 test('by default the cache is a folder under server_data, passed as bundlerRepoDir', () => {
     const args = jarCacheArgs({}, { create: false });
@@ -15,7 +15,7 @@ test('by default the cache is a folder under server_data, passed as bundlerRepoD
 });
 
 test('MC_TEST_JAR_CACHE picks another folder, made if missing', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'jar-cache-test-'));
+    const root = tempDir('jar-cache-test-');
     const dir = path.join(root, 'nested', 'cache');
     try {
         const args = jarCacheArgs({ MC_TEST_JAR_CACHE: dir });

@@ -17,9 +17,7 @@
 // fair play unless --fair=off, with the view and the turn speed live_view.js reads (MC_TEST_VIEW, MC_TEST_TURN). The test reads raw world data to measure; the bot never may.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { vanillaFixture, delay, waitFor } from './vanilla_fixture.js';
@@ -27,6 +25,7 @@ import { GAME_VERSION } from '../helpers/game_version.js';
 import { ROUNDS, createMeter, summarize, printSummary } from './arena_meter.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { watchCommands } from '../helpers/command_watch.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55934);
@@ -98,9 +97,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'arena-memory-')) });
+    const fair = installFairPlay(agent, { memoryDir: tempDir('arena-memory-') });
     assert.ok(FAIR ? fair : !fair, `fair play ${FAIR ? 'installed' : 'off'}`);
-    const reflexes = installThreatReflexes(agent, { ordersDir: mkdtempSync(path.join(tmpdir(), 'arena-orders-')) });
+    const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('arena-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
     // The agent's update loop: a round of reflexes every 300 ms.

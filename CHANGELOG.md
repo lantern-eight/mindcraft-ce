@@ -9,6 +9,44 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.50.2-bedrock.1.52.2] - 2026-12-14
+
+Fixes to building and to routes on both editions. The building tools speak Java's block states on Bedrock, beds and
+stairs included, and say when a block they report is one the bot only remembers. A route digging a staircase down
+to a deep goal goes on down it, a block clicked to place goes out only with that block in hand, and a remembered
+way is not given up at its last step. On `bedrock` this release also brings the Bedrock bot's walking and
+sprinting into step with the server's (`CHANGELOG-bedrock.md`).
+
+### Fixed
+
+- A route that digs a staircase down to a goal deep in the ground goes on digging it once the goal is less than
+  24 blocks below: the rule that allows such a stair went by how far below the goal still was, so partway down
+  no step down was offered, and the bot stood in its own stair until the walk gave up
+  ([docs/route-planning.md](docs/route-planning.md)).
+- On Bedrock Edition the building tools (`building_tools`) speak Java's block states, as on Java: `placeBlockAt`
+  takes a stair's `facing` and `half`, which it refused as invalid states, and sees a stair already placed that
+  way as in place, and `inspectBlock`, `inspectBlocks` and `inspectBuilding` give `facing`, `half`, `type`, `axis`
+  and `open` where they gave Bedrock's `weirdo_direction` and `upside_down_bit`
+  ([docs/edition-seam.md](docs/edition-seam.md)).
+- On Bedrock Edition `placeBlockAt` takes a bed's `facing`, and checks its other half where it lies. A Bedrock bed
+  is one block, `bed`, with its way kept as a number: the way could not be asked for, and the other half was never
+  checked.
+- Under fair play the building tools no longer report a block the bot only remembers in its default state. World
+  memory keeps a plain block's name, not its state, so a stair out of view read as facing north (east on Bedrock)
+  whichever way it faced; it is now given with `"stateSeen": false` and no properties, and `placeBlockAt` asks the
+  model to look at it instead of answering "Already matches". `inspectBuilding` marks it the same way in its
+  palette, and a remembered crop, which memory keeps without its age, is marked too
+  ([docs/fair-play.md](docs/fair-play.md)).
+- Travel along a remembered way no longer gives the way up with an error ("Could not follow the trail") when the
+  last hop brings the bot to the end and then fails: the way counts as walked.
+- A block the pathfinder set out to place is no longer clicked with whatever the bot holds by the time its head has
+  turned: when a path reset put a pickaxe in its hand during the look, the click went out with the pickaxe and the
+  server refused it. The placing now ends without a click.
+- Gathering while seeing all around (`fov_degrees` off) no longer leaves a block's drop behind when the drop shows
+  up just after the pickup has looked: when a break gave nothing, the bot waits a moment and picks up again if an
+  item has come into view where the block was. Through a player's screen it already looked there
+  ([docs/fair-play.md](docs/fair-play.md)).
+
 ## [1.50.1-bedrock.1.52.1] - 2026-12-13
 
 A test 1.50.0 brought from Mindcraft-CE, of placing with a bucket, failed on `bedrock`: it asked for a Java version
@@ -3196,7 +3234,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...HEAD
+[1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
 [1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1
 [1.50.0-bedrock.1.52.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...v1.50.0-bedrock.1.52.0
 [1.49.0-bedrock.1.51.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.48.0-bedrock.1.50.0...v1.49.0-bedrock.1.51.0

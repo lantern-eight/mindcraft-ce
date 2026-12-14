@@ -10,12 +10,12 @@
 //   theirs     fair play off, with the map fed every chunk the server sends, and the map's routing for far trips
 //   together   fair play on, with the map fed only what world memory holds, the map's routing for far trips,
 //              and fair legs walking each of its legs
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { existsSync } from 'node:fs';
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { faceExactly } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
+import { noteFirstText } from '../helpers/first_texts.js';
 
 // The harness also measures a plain Mindcraft-CE checkout (fleet.js --code-java=), which has none of this fork's
 // modules. Each of them is loaded only where the checkout has it; what it measures is left out of a trip where not.
@@ -186,14 +186,14 @@ export function standInAgent(name, bot, { ActionManager, MemoryBank }) {
  * Installs a contender on a joined bot, and starts its update loop (the modes, and the map's position updates).
  * "Together" feeds the map from world memory, with the agent's own feed (src/agent/memory/map_feed.js). On Bedrock
  * (`bedrock` true) "theirs" is fed by a stand-in: Mindcraft-CE's chunk feed reads Java's chunks only
- * (tests/helpers/loaded_feed.js says why).
+ * (tests/helpers/loaded_feed.js says why). `reflexes` false leaves this fork's threat reflexes out.
  * @returns {{ handle, feedStats: () => object|undefined, travelOnce: (to: number[]) => Promise, mapCaughtUp: () => Promise, stop: () => void }}
  */
-export async function setUpContender({ contender, agent, modules, client, mapUrl, bedrock = false }) {
+export async function setUpContender({ contender, agent, modules, client, mapUrl, bedrock = false, reflexes = !process.argv.includes('--no-reflexes') }) {
     const { bot } = agent;
     const fair = contender === 'ours' || contender === 'together';
     modules.initModes(agent);
-    const memoryDir = mkdtempSync(path.join(tmpdir(), 'h2h-memory-'));
+    const memoryDir = tempDir('h2h-memory-');
     // With fair play off, world memory on its own, where the checkout has it, as the agent installs it.
     const memory = fair ? null : await forkModule('../../src/agent/memory/install.js');
     const links = fair ? null : (await forkModule('../../src/agent/library/memory_links.js'))?.memoryLinks;
@@ -205,6 +205,9 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     const lastResort = await forkModule('../../src/agent/library/last_resort.js');
     lastResort?.setLastResorts(null);
     recovery?.installStuckRecovery(agent, { config: { stuck_recovery: true } });
+    // And with its threat reflexes, as its settings have them: among them swimming for air and climbing out of
+    // lava, which a trip meets. `--no-reflexes` leaves them out, to measure a trip without them.
+    if (reflexes) (await forkModule('../../src/agent/reflexes/install.js'))?.installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir: tempDir('h2h-orders-') });
     if (!fair) (await forkModule('../../src/agent/corridor/install.js'))?.installRouting?.(agent);
     const routing = client ? await import(client.routeTravel) : null;
     const service = client ? await import(client.service) : null;
@@ -1025,6 +1028,10 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     bot.on('blockUpdate', onBlockNear); bot.on('diggingStarted', onDigStart); bot.on('physicsTick', onWetTick);
     bot.on('diggingCompleted', onDig); bot.on('diggingAborted', onDigAborted); bot.on('path_reset', onReset); bot.on('death', onDeath); bot.on('goal_updated', onGoal);
     const texts = [];
+    // What the first walk to end at each new place said, with when and where: a trip of hundreds of walks keeps only
+    // its last six texts, and what the bot tried when it first got somewhere (looked round, backed out, dug by hand)
+    // is said by the first walk there, not the last.
+    const firstTexts = [];
     let attempts = 0;
     // Whether the bot was there when the trip ended: it can move on a little afterwards (a fall finishing, the walk
     // letting go of its keys), and a trip that got there is not missed for that.
@@ -1038,6 +1045,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             const result = await Promise.race([agent.actions.runAction('h2h:travel', () => travelOnce(to), { timeout: Math.ceil(remaining / 60000) }), deadline]);
             clearTimeout(timer);
             texts.push(String(result?.text ?? result?.message ?? '').trim().slice(0, 300));
+            noteFirstText(firstTexts, bot.entity.position, texts.at(-1), Math.round((Date.now() - started) / 1000));
             if (!there()) await delay(1000);
             // A reflex that took the walk over (a mode's own action, such as stepping out from under falling gravel)
             // finishes before the trip is taken up again, as an agent is asked what to do next only once it has.
@@ -1072,13 +1080,16 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         walked: Math.round(stats.walked), climb: Math.round(stats.climb), waterSeconds: stats.waterSeconds,
         undergroundSeconds: stats.undergroundSeconds, darkSeconds: stats.darkSeconds, deathsSaid,
         lowest: Math.round(stats.lowest), highest: Math.round(stats.highest), deaths: stats.deaths, damageTaken: Math.round(damageTaken * 10) / 10, dug: stats.dug, placeTries: stats.placed, placeFails, falls,
-        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), stalls, dithers, retreats, track,
+        modes: stats.modes, resets: stats.resets, texts: texts.slice(-6), firstTexts, stalls, dithers, retreats, track,
         toolsBefore, toolsAfter: toolsHeld(bot), toolsLost, digAborts: stats.digAborts ?? 0, wear, trailAtStart, follows, followsIdle,
         // Why stretching ended in this trip, each time: the walk is planned to the goal itself after it.
         stretchEnds: (stretches?.stretchEndsOf(bot) ?? []).filter(end => end.at >= started)
             .map(({ at, ...end }) => ({ t: Math.round((at - started) / 1000), ...end })),
         // The planner the trip was asked to walk with, and with corridors, the legs that failed and what is marked.
         planner: plannerAsked(),
+        // Whether the bot had its threat reflexes on the trip (setUpContender): they change what a trip through
+        // water or lava comes to, so rounds made one way and the other are not alike.
+        reflexes: !process.argv.includes('--no-reflexes'),
         corridor: corridorRecord(bot, started),
         // What the legs came to go round, and why each route was planned again, over the whole trip.
         avoided, replanWhy: fairLegsOf(bot)?.replanWhy ?? null,

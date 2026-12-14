@@ -10,14 +10,12 @@
 // each block it will stand on before stepping onto it (stairs_down.js), and goToSurface climbs by what
 // the bot knows of the column above it. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55923);
 const NAME = 'LookFirst';
@@ -61,7 +59,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'look-first-memory-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('look-first-memory-') });
     assert.ok(handle, 'fair play installed');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek; the bot may not
@@ -145,6 +143,29 @@ try {
         assert.equal(top, false, 'a bottom half');
         assert.ok(bot.entity.position.z > 3.5, `it stood south of the spot, at z ${bot.entity.position.z.toFixed(1)}`);
         return { text: result.text.trim(), props };
+    });
+
+    await step('the building tool places a stair facing east and reads it back in the same words, reads the one facing north, and turns it', async () => {
+        // No reset: the stair facing north still stands at 0, 70, 3, and the bot holds the other three.
+        const { default: PlaceBlockAtTool } = await import('../../src/agent/commands/tools/stateful_place_block.js');
+        const { blockSnapshot } = await import('../../src/agent/commands/tools/block_state.js');
+        const result = await new PlaceBlockAtTool().execute(agent, 'oak_stairs', -3, 70, 0, 'bottom', { facing: 'east', half: 'bottom' });
+        assert.equal(result.status, 'ok', result.text);
+        assert.match(result.text, /Placement verified/);
+        const placed = blockSnapshot(bot, new Vec3(-3, 70, 0));
+        // The first stair is read with the bot looking at it: out of view it is remembered as a stair, not by its facing.
+        await bot.lookAt(new Vec3(0.5, 70.3, 3.5), true);
+        await delay(600);
+        const first = blockSnapshot(bot, new Vec3(0, 70, 3));
+        assert.deepEqual([placed.name, placed.properties.facing, placed.properties.half], ['oak_stairs', 'east', 'bottom'], JSON.stringify(placed));
+        assert.deepEqual([first.name, first.properties.facing, first.properties.half], ['oak_stairs', 'north', 'bottom'], JSON.stringify(first));
+        // Asked for the first stair to face east, the tool doesn't take the one facing north for it: it sets it again.
+        const turned = await new PlaceBlockAtTool().execute(agent, 'oak_stairs', 0, 70, 3, 'bottom', { facing: 'east', half: 'bottom' });
+        assert.equal(turned.status, 'ok', turned.text);
+        assert.doesNotMatch(turned.text, /Already matches/);
+        const raw = bot.blockAt(new Vec3(0, 70, 3)).getProperties();
+        assert.equal(EDITION === 'bedrock' ? ['east', 'west', 'south', 'north'][Number(raw.weirdo_direction)] : raw.facing, 'east', JSON.stringify(raw));
+        return { text: result.text.trim() };
     });
 
     await step('tilling a block in view works as it always did', async () => {

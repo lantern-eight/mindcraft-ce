@@ -12,14 +12,12 @@
 // slot for slot as they were, and a fetch takes from the chests in the order the take/put rule gives.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55948);
 const NAME = 'Stower';
@@ -73,9 +71,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'stow-live-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('stow-live-') });
     assert.ok(storeOf(agent), 'fair play and world memory are on');
-    const storage = installStorage(agent, { bookDir: mkdtempSync(path.join(tmpdir(), 'stow-live-book-')) });
+    const storage = installStorage(agent, { bookDir: tempDir('stow-live-book-') });
     assert.ok(storage?.commands.includes('!putAway') && storage.commands.includes('!fetchItem'), 'putting away and fetching are on');
 
     /** Runs a command as a model would, while a message from `source` is handled; fails instead of hanging. */
@@ -271,7 +269,14 @@ try {
         const ownBefore = countIn(await read(OWN), 'dirt');
         const result = await run('Alice', '!collectBlocks', ['oak_log', 3], 240);
         assert.equal(result.status, 'ok', result.text);
-        assert.equal(carried('oak_log'), 3, result.text);
+        // Where a log that didn't reach the bag went: what lies about, as the bot's client has it, and what Alice holds.
+        const scene = () => {
+            const at = p => [p.x, p.y, p.z].map(n => Number(n.toFixed(2)));
+            const lying = Object.values(bot.entities).filter(e => e.name === 'item').map(e => ({ at: at(e.position), from: Number(e.position.distanceTo(bot.entity.position).toFixed(2)) }));
+            const held = who => who.inventory.items().map(item => `${item.name} ${item.count}`);
+            return JSON.stringify({ bot: at(bot.entity.position), alice: at(alice.entity.position), lying, aliceHolds: held(alice), freeSlots: bot.inventory.emptySlotCount() });
+        };
+        assert.equal(carried('oak_log'), 3, `${result.text} ${carried('oak_log') === 3 ? '' : scene()}`);
         assert.ok(countIn(await read(OWN), 'dirt') > ownBefore, 'the dirt went into the bot\'s own chest');
         // What the model reads back says why the bot went to its chests.
         assert.match(result.text, /\nYour bag was full\. Put away .*dirt/, result.text);

@@ -12,14 +12,13 @@
 // scenes check what the edition seam reads off a real server: a mob's target and aim, and the side a hit
 // came from. The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55932);
@@ -95,10 +94,10 @@ try {
     // The bot's own look, before anything wraps it (fair play paces turns, and a paced turn's steps go
     // through the gaze guard), for the enderman scene's comparison.
     const unguardedLook = bot.look;
-    const fair = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'mob-memory-')) });
+    const fair = installFairPlay(agent, { memoryDir: tempDir('mob-memory-') });
     assert.ok(fair, 'fair play installed');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
-    const reflexes = installThreatReflexes(agent, { ordersDir: mkdtempSync(path.join(tmpdir(), 'mob-orders-')) });
+    const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('mob-orders-') });
     assert.ok(STOCK ? !reflexes : reflexes, 'threat reflexes installed, unless --stock');
     // Every path search the reflexes ask for (isClearPath gives the pathfinder 100 ms), counted.
     let pathSearches = 0;
