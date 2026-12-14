@@ -77,12 +77,18 @@ test('it must be said where: never every chest the bot remembers at once', () =>
     assert.deepEqual(Object.values(owners(book)).filter(Boolean), []);
 });
 
-test('only a player can say chests are loot, and an owner has to be given', () => {
+test('only a player can say whose chests nobody has spoken for are, and an owner has to be given', () => {
     const { bot, book, deps } = setup({ asked: false, by: null });
     const alone = markRemembered(bot, 'anywhere', 64, 'loot', deps);
     assert.equal(alone.status, 'failed');
     assert.match(alone.text, /^Only a player can say a chest is loot/);
     assert.match(markRemembered(bot, 'anywhere', 64, 'same', deps).text, /Nothing to change/);
+    // Nor its own or shared: chests nobody has spoken for are a player's to say about, whatever the word.
+    for (const owner of ['shared', 'Keeper', 'Alice']) {
+        const result = markRemembered(bot, 'anywhere', 64, owner, deps);
+        assert.equal(result.status, 'failed', owner);
+        assert.match(result.text, /^Nobody has said whose these chests are, and only a player can say it\./, owner);
+    }
     assert.deepEqual(Object.values(owners(book)).filter(Boolean), []);
 });
 

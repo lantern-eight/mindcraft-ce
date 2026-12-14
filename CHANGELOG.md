@@ -59,6 +59,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   puts into only its own and shared chests, takes from loot, and is refused at a player's chest or one nobody
   has spoken for, with what to ask ([docs/chest-sorting.md](docs/chest-sorting.md#what-the-model-can-ask)).
   They refused nothing before.
+- On its own idea the bot no longer says whose a chest is, whether it may be sorted unasked, or what it is for,
+  unless the chest is its own or shared. It could mark a chest nobody had spoken for as its own and then take
+  from it, or mark a player's chest as one it may always sort. A player who asks is not refused
+  ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
 
 ### Fixed
 
