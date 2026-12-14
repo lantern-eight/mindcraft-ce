@@ -287,13 +287,21 @@ assume I can walk there, and look when I get to it."
   while it is walking somewhere; not judged by the route in hand, which the pathfinder drops for every block
   dug while its search is still running, as on a long climb), the route is planned again at once, and
   the new route starts with a step that puts a block into that cell (against a solid block it has seen,
-  within reach) before it goes anywhere; once the plug is in, it is planned once more. For a minute after,
-  the cell is not dug again, nor is any block within three blocks of it at that height (a block up or
-  down); lower down a dig costs a little more: the bot saw the lake come in there, so it knows the lake is
-  right there, as a player who just plugged such a hole would. That is a rule, where other water near a dig
+  within reach) before it goes anywhere; once the plug is in, it is planned once more. For ten minutes after,
+  the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
+  under it: the bot saw the lake come in there, so it knows a lake is there, as a player who just plugged such
+  a hole would, and comes up well clear of it. A hole says a lake is there and not where it ends, so eight
+  blocks is a pond's worth, and a second hole just past that ground says the lake is wider: the ground round
+  it is kept twice as far, up to thirty-two blocks. The two blocks under are kept because a bed of sand or
+  gravel comes down into what is dug from under it, and the water follows. Lower than that the ground is dug
+  as anywhere. A bot that dug a stair up under a pond fifteen blocks across tried the pond's bed again every
+  four blocks along, each hole a plug and a flooded tunnel, until its time ran out. That is a rule, where other water near a dig
   is a price, because a price doesn't hold a bot underground: a search for a far goal seldom ends there, and
   the bot walks the part of a route found so far, which leads to wherever the search has got nearest the
-  goal, whatever it costs. With no block to place, or nothing to put one against, the new route goes without the
+  goal, whatever it costs. A rule can shut a bot in, where a price can't: in a pocket under the bed with its
+  way back filled by the sand that came down, every block round it is one it may not dig. When a search from
+  inside that ground finds no way at all, the ground is open to digging again as high as the bot's head, so it
+  digs out level or down, and still not up into the bed. With no block to place, or nothing to put one against, the new route goes without the
   plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
   the water after: that is the same water, and nothing is done about it (a cell dug with running water known
   beside it, or within three blocks of a hole just opened, level with the hole or lower). Once the bot has plugged the
@@ -390,4 +398,5 @@ plan from. They import nothing from fair play.
 
 Tests are `tests/legs/*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a
-trench not seen from the start, water, ice, a long trip, and the bend of a corridor never looked round.
+trench not seen from the start, water, ice, a pond dug into from underneath, a long trip, and the bend of a
+corridor never looked round.

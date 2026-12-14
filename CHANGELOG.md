@@ -86,6 +86,12 @@ the Mindcraft-CE commit it is built on.
 - Underground, the bot no longer digs its own way up beside an open staircase. Sent to a goal high above it, it
   looks up toward it before it plans, and as it walks it glances at a block it has only guessed at before it
   digs it, and plans again when the way is open ([docs/route-planning.md](docs/route-planning.md)).
+- A bot that digs up into the bed of a pond or lake comes up clear of it. After plugging the hole it kept
+  only three blocks away for a minute, so under a wide pond it opened the bed again every few blocks along,
+  flooding its tunnel each time, until it drowned or its time ran out. It now keeps eight blocks clear of the
+  hole for ten minutes (further after a second hole into the same water), leaves the two blocks under the bed
+  alone too, since a bed of sand falls into what is dug under it, and tunnels on underneath until it is past
+  ([docs/route-planning.md](docs/route-planning.md)).
 
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 
