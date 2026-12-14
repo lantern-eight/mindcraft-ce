@@ -81,6 +81,8 @@ the Mindcraft-CE commit it is built on.
   floor counted as dry after its first step, so it looked cheaper than breaking the ice overhead, and the bot
   ran out of breath digging it. The tunnel is now priced as the flooded one it is, a block up as well as level
   and down ([docs/route-planning.md](docs/route-planning.md)).
+- Water that runs into a block the bot dug while swimming under water is no longer plugged as a lake breaking
+  in. It is the water the bot swims in, and stopping to plug it cost a bot under a pond's ice its breath.
 
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 

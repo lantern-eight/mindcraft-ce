@@ -2143,7 +2143,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Water running into a hole the bot opened within arm's reach a moment ago is in plain sight and hearing.
     // Ice the bot breaks over water turns to water, and a server can report that as air and then water: that is
     // the water the bot is in, not water breaking in. Plugging it, a bot under a pond's ice shut the hole it had
-    // just broken to climb out, and ran out of air.
+    // just broken to climb out, and ran out of air. So with any cell a bot digs while its head is under water: the
+    // water that runs in is the water it swims in, and a block put there keeps nothing off it (headUnderWater).
     const LAKE_ICE = /^(frosted_)?ice$/;   // the ice a lake freezes over with, which is water again once broken
     const BREACH_SPOT_MS = 4000;    // water in a cell dug this recently came in through the bot's own dig
     const BREACH_HOLD_MS = 60000;   // the cell water came in by, and the ground round it at that height, are not dug for this long
@@ -2156,7 +2157,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // with that hole or lower (lower only, once the bot has plugged it). Still water beside the cell is the lake itself: dug into from the side, it is a
     // hole like any other.
     const BREACH_RUN = 3;
-    const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet }: when a route dug it, whether it was ice, and whether running water was known beside it
+    const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet, swum }: when a route dug it, whether it was ice, whether running water was known beside it, and whether the bot's head was under water
     const breaches = new Map();     // "x,y,z" -> { at, x, y, z, shut }: when water came in by it, where, and whether the bot has plugged it
     let plug = null;                // { key, place, until }: the plug still to put in
     const cellKey = at => `${at.x},${at.y},${at.z}`;
@@ -2169,7 +2170,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // in hand: while its search is still running, the pathfinder drops the route for every block dug.
             if (!bot.pathfinder?.goal || Math.hypot(at.x + 0.5 - p.x, at.y + 0.5 - p.y, at.z + 0.5 - p.z) > PLUG_REACH + 1) return;
             if (recentDigs.size >= 32) recentDigs.delete(recentDigs.keys().next().value);
-            recentDigs.set(key, { at: clock(), ice: LAKE_ICE.test(javaName(before)), wet: runningWaterKnownBeside(at) });
+            recentDigs.set(key, { at: clock(), ice: LAKE_ICE.test(javaName(before)), wet: runningWaterKnownBeside(at), swum: headUnderWater() });
             return;
         }
         if (!isWater(now)) {
@@ -2185,7 +2186,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const dug = recentDigs.get(key);
         if (dug === undefined || clock() - dug.at > BREACH_SPOT_MS) return;
         recentDigs.delete(key);
-        if (dug.ice || dug.wet || runsOnFromHole(at)) return;
+        if (dug.ice || dug.wet || dug.swum || runsOnFromHole(at)) return;
         if (breaches.size >= 32) breaches.delete(breaches.keys().next().value);
         breaches.set(key, { at: clock(), x: at.x, y: at.y, z: at.z });
         const place = plugFor(at);
@@ -2216,6 +2217,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
     // Puts the plug still to put in at the head of a route the pathfinder has just taken up: a step that stands
     // in the bot's own cell and places it. The pathfinder walks the very list it hands out, so this changes it.
+    // Is the cell the bot's eyes are in water? Asked as a block it digs goes, before any water has run in by it.
+    function headUnderWater() {
+        const p = bot.entity?.position;
+        return Boolean(p) && isWater(believed(p.x, p.y + (bot.entity.eyeHeight ?? 1.62), p.z));
+    }
     function withPlug(path) {
         if (!plug || !Array.isArray(path) || !path.length) return;
         const p = bot.entity?.position;
