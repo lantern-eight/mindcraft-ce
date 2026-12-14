@@ -37,7 +37,7 @@ import { chestRefusal } from '../library/chest_rule.js';
 import { blacklistCommands } from '../commands/index.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
-import { placementKind } from './placing.js';
+import { notePathfinderPlacing, placementKind } from './placing.js';
 import { actionContext } from '../action_context.js';
 
 const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now; farther ones come from memory
@@ -239,6 +239,8 @@ function installBuildRule(agent, rules, { blockAt, javaName, edition, config, ar
         grantsAt: (x, y, z) => grants.grantsAt(x, y, z),
     });
     const unguard = guardBot(bot, protector);
+    // The cells the pathfinder sets out to fill, noted as it asks: its blocks are its to take down (placing.js).
+    const unnote = notePathfinderPlacing(bot);
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
     const listener = grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
         ownersKnown: () => Boolean(agent.worldMemory) });
@@ -246,6 +248,6 @@ function installBuildRule(agent, rules, { blockAt, javaName, edition, config, ar
     return {
         protector,
         grants,
-        stop() { listener.stop(); areas.stop(); unguard(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); bot.off?.('goal_updated', onGoal); bot.off?.('goal_reached', onGoalReached); },
+        stop() { listener.stop(); areas.stop(); unguard(); unnote(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); bot.off?.('goal_updated', onGoal); bot.off?.('goal_reached', onGoalReached); },
     };
 }

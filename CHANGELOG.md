@@ -66,6 +66,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- A step or a bridge block the pathfinder placed beside the bot is the bot's to take down again, as its pillars
+  are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
+  then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
+  one to keep, which the bot would then not break ([docs/good-neighbor.md](docs/good-neighbor.md#the-bots-own-blocks)).
 - Good-neighbor rules refuse a dig of someone's block on a bot started the usual way. The refusal was put on the
   bot before it had its `dig`, so it never took: routes left builds alone, but a command or model-written code
   that dug one was not refused ([docs/good-neighbor.md](docs/good-neighbor.md)).
