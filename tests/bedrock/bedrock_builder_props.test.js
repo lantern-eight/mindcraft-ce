@@ -8,6 +8,7 @@ import mcData from 'minecraft-data';
 import { javaProp, javaProps } from '../../src/agent/bedrock/builder_props.js';
 import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
+import { Vec3 } from 'vec3';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
@@ -49,4 +50,18 @@ test('on Bedrock a stair may be asked to face any of the four ways, top or botto
     assert.equal(bedrockEdition.builderValues(registry, 'stone', 'facing'), null);
     const north = { name: 'oak_stairs', getProperties: () => ({ weirdo_direction: 3, upside_down_bit: 0, 'minecraft:corner': 'none' }) };
     assert.deepEqual(bedrockEdition.builderProps(north), { facing: 'north', half: 'bottom', 'minecraft:corner': 'none' });
+});
+
+test('on Bedrock placeBlock takes a stair already facing the way asked, in Java\'s words, as in place', async () => {
+    const { placeBlock } = await import('../../src/agent/library/skills.js');
+    const dest = new Vec3(1, 64, 2);
+    const stair = { name: 'oak_stairs', position: dest, getProperties: () => ({ weirdo_direction: 0, upside_down_bit: 0, 'minecraft:corner': 'none' }) };
+    const bot = {
+        output: '', registry: { version: { type: 'bedrock' } }, modes: { isOn: () => false }, game: { gameMode: 'survival' },
+        entity: { position: dest.offset(2.5, 0, 0.5) },
+        blockAt: position => position.equals(dest) ? stair : { name: 'stone', position, getProperties: () => ({}) },
+        inventory: { findInventoryItem: () => null },
+    };
+    assert.equal(await placeBlock(bot, 'oak_stairs', dest.x, dest.y, dest.z, 'bottom', false, { facing: 'east', half: 'bottom' }), true);
+    assert.match(bot.output, /already in place/);
 });

@@ -19,9 +19,10 @@ the Mindcraft-CE commit it is built on.
   no step down was offered, and the bot stood in its own stair until the walk gave up
   ([docs/route-planning.md](docs/route-planning.md)).
 - On Bedrock Edition the building tools (`building_tools`) speak Java's block states, as on Java: `placeBlockAt`
-  takes a stair's `facing` and `half`, which it refused as invalid states, and `inspectBlock`, `inspectBlocks` and
-  `inspectBuilding` give `facing`, `half`, `type`, `axis` and `open` where they gave Bedrock's `weirdo_direction` and
-  `upside_down_bit` ([docs/edition-seam.md](docs/edition-seam.md)).
+  takes a stair's `facing` and `half`, which it refused as invalid states, and sees a stair already placed that
+  way as in place, and `inspectBlock`, `inspectBlocks` and `inspectBuilding` give `facing`, `half`, `type`, `axis`
+  and `open` where they gave Bedrock's `weirdo_direction` and `upside_down_bit`
+  ([docs/edition-seam.md](docs/edition-seam.md)).
 - Under fair play the building tools no longer report a block the bot only remembers in its default state. World
   memory keeps a plain block's name, not its state, so a stair out of view read as facing north (east on Bedrock)
   whichever way it faced; it is now given with `"stateSeen": false` and no properties, and `placeBlockAt` asks the
