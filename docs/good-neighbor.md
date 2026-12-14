@@ -183,7 +183,11 @@ walk stays small, at most 256 cells and 16 blocks from the animal. So:
 
 - a cow behind a fence, with or without a gate in it, is fenced in; with a gap in the fence it is not;
 - a hollow of natural ground the animal can't climb out of is no pen: nobody put it there;
-- a paddock bigger than that is open country.
+- a paddock bigger than that is open country;
+- ground the bot hasn't seen neither lets the animal out nor holds it in. The walk weighs it against what is
+  built round the edge: a pen whose far side is out of sight is still a pen, but a wild cow beside a house wall,
+  with the rest of what is round it unseen, is not. A pen seen from too far to tell is checked again as the
+  bot comes nearer, and before the hit.
 
 ### Letting the Bot Hunt in a Pen
 
