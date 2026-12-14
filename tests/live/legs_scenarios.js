@@ -864,8 +864,7 @@ try {
         // room up to just under the pond's bed. The bot climbs the stair, so it is a way it knows. Then it is set on
         // the ice, the block of the bed over the top of the stair is taken out, as if the bot had dug on up through
         // it and swum out, and the pond comes down the stair. The ice is whole again. Sent back to the room, the bot
-        // finds the way it knows under water, and shut at the top. A bot that came up through a pond this way dug a
-        // new shaft so slowly on the way back that it never got down.
+        // finds the way it knows under water, and shut at the top, and has to find its own way down through the stone.
         // The room is thirty blocks under the top of the mass and forty in from each of its sides. The top is the
         // ground as far as the bot is concerned: with a side nearer than the room is deep, the cells beyond the rim,
         // which it has never seen, are a way down to a route, and the bot walks to the rim to look.
