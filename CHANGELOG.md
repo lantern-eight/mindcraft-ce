@@ -65,6 +65,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - Good-neighbor rules refuse a dig of someone's block on a bot started the usual way. The refusal was put on the
   bot before it had its `dig`, so it never took: routes left builds alone, but a command or model-written code
   that dug one was not refused ([docs/good-neighbor.md](docs/good-neighbor.md)).
+- A way the bot walked before is no longer joined inside a place its routes pay to enter, when that place is
+  priced the same all through, as a protected area is. A remembered way that started inside one and led out
+  went up in price nowhere along itself, so the bot walked in to get onto it. The walk onto the way now counts
+  ([docs/world-memory.md](docs/world-memory.md)).
 
 ## [1.50.2-bedrock.1.52.2] - 2026-12-14
 
