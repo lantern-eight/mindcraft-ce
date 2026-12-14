@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.50.2-bedrock.1.52.2] - 2026-12-14
+
+Fixes to building and to routes on both editions. The building tools speak Java's block states on Bedrock, beds and
+stairs included, and say when a block they report is one the bot only remembers. A route digging a staircase down
+to a deep goal goes on down it, a block clicked to place goes out only with that block in hand, and a remembered
+way is not given up at its last step. On `bedrock` this release also brings the Bedrock bot's walking and
+sprinting into step with the server's (`CHANGELOG-bedrock.md`).
+
 ### Fixed
 
 - A route that digs a staircase down to a goal deep in the ground goes on digging it once the goal is less than
@@ -3226,7 +3234,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...HEAD
+[1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
 [1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1
 [1.50.0-bedrock.1.52.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...v1.50.0-bedrock.1.52.0
 [1.49.0-bedrock.1.51.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.48.0-bedrock.1.50.0...v1.49.0-bedrock.1.51.0
