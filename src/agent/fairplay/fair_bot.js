@@ -264,7 +264,7 @@ export function createFairBot(realBot, { Vec3, perception, guard = () => {}, cha
         toss: async (itemType, metadata, count) => { await realBot.toss(itemType, metadata ?? null, count); },
         tossStack: async (item) => { await realBot.tossStack(liveItem(item)); },
         consume: async () => { await realBot.consume(); },
-        activateItem: (offHand) => { realBot.activateItem(Boolean(offHand)); },
+        activateItem: (offHand) => realBot.activateItem(Boolean(offHand)),
         deactivateItem: () => { realBot.deactivateItem(); },
         setQuickBarSlot: (slot) => { realBot.setQuickBarSlot(Number(slot)); },
         waitForTicks: async (ticks) => { await realBot.waitForTicks(Number(ticks)); },
