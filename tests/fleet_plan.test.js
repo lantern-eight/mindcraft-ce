@@ -4,7 +4,7 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from './helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from './helpers/fleet_plan.js';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
 
 test('a suite becomes one scene job for each script and view', () => {
@@ -211,4 +211,15 @@ test('a library set is named by its package files and patches, not by the versio
     files.set('package-lock.json', files.get('package-lock.json').replace(/abc1234def/g, 'fff0000aaa'));
     assert.notEqual(libraryName(set('1.0.0')), libraryName(files), 'a new pin changes it');
     assert.deepEqual(pinsOf(lock('1.0.0')), ['mineflayer#abc1234'], 'each pin once, releases left out');
+});
+
+test('a kept land held in two versions is named, with who holds which; one copy everywhere, or none yet, is fine', () => {
+    const print = (machine, land, value) => ({ machine, land, print: value });
+    assert.deepEqual(landsThatDiffer([print('a', 'land-1', 'x'), print('b', 'land-1', 'x'), print('c', 'land-1', null)]), [],
+        'the same copy on two machines, and a machine that has yet to make its own');
+    assert.deepEqual(landsThatDiffer([
+        print('a', 'land-1', 'x'), print('b', 'land-1', 'y'), print('c', 'land-1', 'y'),
+        print('a', 'land-2', 'z'), print('b', 'land-2', 'z'),
+    ]), [{ land: 'land-1', copies: [['b', 'c'], ['a']] }], 'the version most machines hold comes first');
+    assert.deepEqual(landsThatDiffer([]), []);
 });

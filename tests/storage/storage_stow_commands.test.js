@@ -3,14 +3,12 @@
 // book and who asked, and the results say what went where, what was kept, and what was left alone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fetcherOf } from '../../src/agent/library/fetch_way.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -36,7 +34,7 @@ const agent = {
 agent.actions = new ActionManager(agent);
 const installed = installStorage(agent, {
     config: { chest_sorting: true, store_and_fetch: true, host: 'localhost', port: 25565, world_id: 'test' },
-    bookDir: mkdtempSync(path.join(tmpdir(), 'stow-install-')),
+    bookDir: tempDir('stow-install-'),
     deps: {
         nearestBlocks: () => [...room.chests.keys()].map(id => room.blockAt(posOf(id))),
         blockAt: (b, pos) => room.blockAt(pos),
@@ -112,7 +110,7 @@ test('the setting is on by default, listed for MindServer, and off leaves the co
     const other = { name: 'Other', bot: fakeChestBot().bot };
     other.bot.on = () => {};
     const off = installStorage(other, { config: { chest_sorting: true, store_and_fetch: false, host: 'h', port: 1, world_id: 'w2' },
-        bookDir: mkdtempSync(path.join(tmpdir(), 'stow-off-')) });
+        bookDir: tempDir('stow-off-') });
     assert.ok(!off.commands.includes('!putAway'));
     assert.equal(fetcherOf(other.bot), null, 'and no fetcher for other modules');
 });

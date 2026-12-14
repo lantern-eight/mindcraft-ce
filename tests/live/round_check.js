@@ -70,6 +70,11 @@ if (againstName === 'release') {
     const last = lastRecorded(readResults(), { release, view, released });
     if (!last) throw new Error(`no release recorded with the ${view} view in ${RESULTS_FILE}`);
     againstName = `release ${last.release}`;
+    // A release recorded before records said whether the reflexes were on had its trips made without them.
+    const reflexes = Boolean(trips[0]?.reflexes), then = Boolean(last.reflexes);
+    if (reflexes !== then) console.log(`Note: this round's trips were made ${reflexes ? 'with' : 'without'} the threat reflexes, `
+        + `${last.release}'s ${then ? 'with' : 'without'} them. Water and lava routes may differ for that alone; `
+        + `${then ? 'a round with them' : 'a round with --no-reflexes'} compares like with like.\n`);
     const recorded = groupsOf(last);
     trips = trips.filter(trip => recorded.has(groupOf(trip)));
     against = new Map();

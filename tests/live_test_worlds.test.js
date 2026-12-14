@@ -4,15 +4,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { pruneTestWorlds } from './helpers/test_worlds.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60 * 1000;
 
 function worlds(names) {
-    const root = mkdtempSync(path.join(tmpdir(), 'test-worlds-'));
+    const root = tempDir('test-worlds-');
     for (const [name, files = []] of names) {
         mkdirSync(path.join(root, name, 'world'), { recursive: true });
         for (const file of files) writeFileSync(path.join(root, name, file), '{}');

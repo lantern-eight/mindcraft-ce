@@ -3,11 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { baselineOf, isReleased, recordRefusal } from './helpers/release_baseline.js';
 import { lastRecorded } from './helpers/route_results.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 const records = [{ release: '1.0.0' }, { release: '1.1.0' }, { release: '1.2.0' }];
 
@@ -27,7 +28,7 @@ test('route records are picked the same way, within the round\'s view', () => {
 });
 
 test('a version is released once its tag is on the branch, and only then is --record refused', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'release-baseline-'));
+    const dir = tempDir('release-baseline-');
     const git = (...args) => execFileSync('git', ['-c', 'tag.gpgSign=false', '-c', 'commit.gpgSign=false', ...args], { cwd: dir, stdio: 'ignore',
         env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
     git('init', '-q');

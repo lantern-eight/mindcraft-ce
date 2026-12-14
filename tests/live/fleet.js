@@ -2,7 +2,7 @@
 // Runs the routing head-to-head and the live scenes across several machines at once, and gathers the results
 // into one table. No model calls, free to run.
 //   node tests/live/fleet.js --jobs=java:lake:6,bedrock:mountain:4 [--machines=fleet.json] [--contender=ours]
-//        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--name=round] [--code-java=ref] [--no-sync] [--only=pc-1,pc-2] [--dry-run]
+//        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--no-reflexes] [--name=round] [--code-java=ref] [--no-sync] [--any-land] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--routes=java,bedrock] [--route-runs=2]
@@ -96,12 +96,14 @@
 // day. The table at the end is summarize()'s (routing_meter.js), by edition, plus deaths and long falls.
 import { spawn, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import os, { tmpdir } from 'node:os';
+import { tempDir } from '../helpers/temp_dir.js';
+import { GAME_VERSION } from '../helpers/game_version.js';
 import path from 'node:path';
-import { CONTENDERS, ROUTES, deadlineFor, summarize } from './routing_meter.js';
+import { CONTENDERS, ROUTES, deadlineFor, seedOf, summarize } from './routing_meter.js';
 import { VIEWS } from './live_suites.js';
-import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf } from '../helpers/fleet_plan.js';
+import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -112,6 +114,7 @@ if (!CONTENDERS.includes(contender)) throw new Error(`--contender= one of ${CONT
 const name = option('name', `fleet-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${process.pid}`);
 const passOn = ['kit', 'view', 'planner', 'model'].map(key => option(key, null) && `--${key}=${option(key, null)}`).filter(Boolean);
 if (flag('night')) passOn.push('--night');
+if (flag('no-reflexes')) passOn.push('--no-reflexes');
 const only = option('only', null)?.split(',');
 const fleetFile = path.resolve(option('machines', 'fleet.json'));
 if (option('machines', null) && !existsSync(fleetFile)) throw new Error(`No fleet file at ${fleetFile}`);
@@ -322,7 +325,7 @@ const libraries = {};
 for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
     const source = option(`libs-${edition}`, { java: onBedrockBranch ? 'origin/main' : '.', bedrock: onBedrockBranch ? '.' : 'origin/bedrock' }[edition]);
     const files = readLibraries(source);
-    const folder = mkdtempSync(path.join(tmpdir(), 'fleet-libs-'));
+    const folder = tempDir('fleet-libs-');
     for (const [file, text] of files) {
         mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
         writeFileSync(path.join(folder, file), text);
@@ -335,7 +338,7 @@ const codeSources = {};
 for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
     const ref = option(`code-${edition}`, null);
     if (!ref) continue;
-    const folder = mkdtempSync(path.join(tmpdir(), 'fleet-code-'));
+    const folder = tempDir('fleet-code-');
     const archive = spawnSync('git', ['archive', '--format=tar', ref, 'src', 'profiles', 'main.js', 'settings.js'], { maxBuffer: 256 * 1024 * 1024 });
     if (archive.status !== 0) throw new Error(`Code from ${ref}: git says ${String(archive.stderr).trim()}`);
     const unpacked = spawnSync('tar', ['-x', '-C', folder], { input: archive.stdout });
@@ -689,6 +692,34 @@ if (!flagged) {
     }
     for (const set of Object.values(libraries)) rmSync(set.folder, { recursive: true, force: true });
     say(`Code copied to server_data/fleet-code/${name}/ in ${results.length} checkouts`);
+}
+
+// Java's trips cross land each machine keeps a copy of (tests/helpers/seeded_land.js). A machine that made its
+// own can hold land that differs from the others', and its trips then cross other ground under the same route's
+// name. So the copies are compared first, by a few of their region files, and a round over differing land is not
+// begun (--any-land begins it all the same). A machine with no copy yet makes one in its first run.
+const landNames = [...new Set(jobs.filter(job => job.edition === 'java' && !job.scene)
+    .map(job => `seeded-land-${GAME_VERSION}-${seedOf(ROUTES.find(route => route.name === job.route))}`))];
+if (landNames.length && !flag('any-land')) {
+    const holders = new Map(slots.filter(slot => slot.edition === 'java').map(slot => [`${slot.machine.name}\n${slot.side.dir}`, slot]));
+    const prints = (await Promise.all([...holders.values()].map(async ({ machine, side }) => {
+        const { code, out } = await unlessTurnedAway(machine, () => onMachine(machine, [
+            `cd ${quote(side.dir)}/server_data 2>/dev/null || exit 0`,
+            `for land in ${landNames.map(quote).join(' ')}; do`,
+            '  regions=$(find "$land" -type d -path "*overworld/region" 2>/dev/null | head -1)',
+            '  if [ -z "$regions" ]; then echo "land $land none"; continue; fi',
+            '  echo "land $land $(cd "$regions" && cat r.0.0.mca r.-1.-1.mca r.0.-1.mca r.-1.0.mca 2>/dev/null | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-16)"',
+            'done',
+        ].join('\n'), 120000), { repeatable: true });
+        if (code !== 0) throw new Error(`Reading the kept land on ${machine.name} failed: ${out.trim()}`);
+        return [...out.matchAll(/^land (\S+) (\S+)$/gm)].map(([, land, print]) => ({ machine: machine.name, land, print: print === 'none' ? null : print }));
+    }))).flat();
+    const differing = landsThatDiffer(prints);
+    if (differing.length) {
+        unlock({ machine: { name: 'round' }, edition: name, n: 0 });
+        throw new Error(differing.map(({ land, copies }) => `The kept land ${land} is not the same on every machine: ${copies.map(held => held.join(', ')).join(' hold one copy; ')} another. `
+            + `Copy server_data/${land} from one of the first to the rest, or pass --any-land to run on them as they are.`).join('\n'));
+    }
 }
 
 // Hand out the runs. A slot takes the next run of its edition; a machine starts no two runs within its stagger.

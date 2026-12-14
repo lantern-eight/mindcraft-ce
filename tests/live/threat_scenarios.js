@@ -17,14 +17,13 @@
 // it, it is silent, or burns for 10 s. On Bedrock every lit creeper is the game's own: it hisses, burns for
 // 1.5 s and blasts at full strength, so there the bot is in real danger in every scene.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_TURN, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55931);
@@ -105,10 +104,10 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'threat-memory-')) });
+    const fair = installFairPlay(agent, { memoryDir: tempDir('threat-memory-') });
     assert.ok(fair, 'fair play installed');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
-    const reflexes = installThreatReflexes(agent, { ordersDir: mkdtempSync(path.join(tmpdir(), 'threat-orders-')) });
+    const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('threat-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
     // The agent's update loop: a round of reflexes every 300 ms.

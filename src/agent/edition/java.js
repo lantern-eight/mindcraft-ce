@@ -293,6 +293,23 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * A block's state as the building tools show it and are asked for it: its properties by the names a
+     * builder uses, which are Java's own, as the block gives them.
+     */
+    builderProps(block) {
+        return typeof block?.getProperties === 'function' ? block.getProperties() : {};
+    },
+
+    /**
+     * The values a property of a block may take, as strings, for checking a state a builder asks for; null for
+     * a property the block doesn't have. The game data lists each block's properties with their values.
+     */
+    builderValues(registry, name, key) {
+        const property = registry.blocksByName?.[name]?.states?.find(state => state.name === key);
+        return property ? valuesOf(property) : null;
+    },
+
+    /**
      * Whether leaves were placed by a player and so never fall away. Leaves a tree grew decay once no log
      * is near them; placed ones stay. Good-neighbor rules count only grown leaves as a tree's canopy, and
      * leave placed ones alone. Java keeps it as the `persistent` property of the leaves' state.

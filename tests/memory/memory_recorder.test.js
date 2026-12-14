@@ -6,9 +6,6 @@
 // and "perception answers from memory" checks. No server, no model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
@@ -18,6 +15,7 @@ import { createRecorder } from '../../src/agent/memory/recorder.js';
 import { propsOfState, stateOfProps } from '../../src/agent/memory/block_state.js';
 import { registerEdition } from '../../src/agent/edition/index.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // Strict, but seeing all around: these scenes put things on every side of the bot to test something other
 // than the view. The narrowed view, strict's own, has tests of its own.
@@ -32,7 +30,7 @@ function clock(start = 1_000_000) {
 }
 
 /** A flat stone floor at y 0, the bot standing on it at the origin, and whatever `build` adds. */
-function setup(build = () => {}, { baseDir = mkdtempSync(path.join(tmpdir(), 'memory-')), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock, placement } = {}) {
+function setup(build = () => {}, { baseDir = tempDir('memory-'), now = clock(), entities = [], prepare = () => {}, policy = ALL_AROUND, tickClock, placement } = {}) {
     const world = fixtureWorld({ min: [-40, -4, -40], max: [40, 24, 40] });
     world.fill('stone', [-40, 0, -40], [40, 0, 40]);
     build(world);

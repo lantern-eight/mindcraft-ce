@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import { alive, assertPortFree, pruneLeftoverServers, releaseOnExit } from './helpers/test_servers.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 /** A process that looks like a server jar to `ps`: it runs until killed, with `-jar` on its command line. */
 function standInServer() {
@@ -29,7 +30,7 @@ function worldWith(root, name, note) {
 }
 
 test('a server whose script is gone is killed, and its note cleared', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'test-servers-'));
+    const root = tempDir('test-servers-');
     const server = standInServer();
     const dir = worldWith(root, 'agent-verification-1', { server: server.pid, owner: deadPid(), host: hostname() });
     await new Promise(resolve => setTimeout(resolve, 200));
@@ -40,7 +41,7 @@ test('a server whose script is gone is killed, and its note cleared', async () =
 });
 
 test("a server whose script still runs, or another machine's, is left alone", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'test-servers-'));
+    const root = tempDir('test-servers-');
     const server = standInServer();
     try {
         worldWith(root, 'mine', { server: server.pid, owner: process.pid, host: hostname() });
@@ -54,7 +55,7 @@ test("a server whose script still runs, or another machine's, is left alone", as
 });
 
 test('a pid that now belongs to something other than a server jar is not killed', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'test-servers-'));
+    const root = tempDir('test-servers-');
     const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     try {
         worldWith(root, 'reused', { server: other.pid, owner: deadPid(), host: hostname() });
@@ -66,7 +67,7 @@ test('a pid that now belongs to something other than a server jar is not killed'
 });
 
 test('a server is noted in its folder, and killed when its script exits without stopping it', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'test-servers-'));
+    const root = tempDir('test-servers-');
     // A script that starts a stand-in server, ties it to itself and exits at once.
     const script = `
         import { spawn } from 'node:child_process';

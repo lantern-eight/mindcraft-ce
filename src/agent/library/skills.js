@@ -12,6 +12,7 @@ import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing
 import { digDownWayOf } from './dig_down_way.js';
 import { smeltWayOf } from './smelt_way.js';
 import { standInViewOf } from './use_on_spot.js';
+import { editionOf } from '../edition/index.js';
 import { assertActionOwner, actionContext, onActionCleanup, cancellable } from '../action_context.js';
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
@@ -829,7 +830,9 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     // Placement describes the desired world state. An existing matching block
     // satisfies it without another item, click, or model recovery attempt.
-    const desiredMatches = block => placementMatches(block?.name, blockType) && Object.entries(desiredProperties).every(([key, value]) => String(block.getProperties?.()[key]) === value);
+    // Fork hook (docs/core-hooks.md, 63): the block's state is read through the edition seam, under the names the
+    // properties were asked for in on either edition.
+    const desiredMatches = block => placementMatches(block?.name, blockType) && Object.entries(desiredProperties).every(([key, value]) => String(editionOf(bot.registry).builderProps(block)[key]) === value);
     if (desiredMatches(targetBlock)) {
         log(bot, `${blockType} is already in place at ${target_dest}. No placement needed.`);
         return true;

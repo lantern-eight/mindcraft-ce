@@ -8,8 +8,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
@@ -25,6 +23,7 @@ import { createRecorder } from '../../src/agent/memory/recorder.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { initModes } from '../../src/agent/modes.js';
 import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world:legs/overworld';
 const near = (x, y, z, range = 1) => new pf.goals.GoalNear(x, y, z, range);
@@ -56,7 +55,7 @@ function setup(build = () => {}, { memory = true, legs = true, position = [0.5, 
     const now = clock();
     let perception, recorder = null, store = null;
     if (memory) {
-        store = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'legs-')), scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
+        store = openMemory({ baseDir: tempDir('legs-'), scope: SCOPE, now, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
         recorder = createRecorder({ bot, memory: store, now, tickBudgetMs: Infinity });
         perception = createPerception({ bot, rules: policy, memory: recorder.view, now, ...NO_BUDGETS });
         recorder.attach(perception);
@@ -1415,7 +1414,7 @@ test('installing fair play gives the bot fair legs, unless the policy says route
         bot.chat = () => {};
         const agent = { name: 'Fairy', bot, task: null, openChat: () => {}, prompter: { profile: {}, getInitModes: () => ({}) } };
         initModes(agent);
-        const dir = mkdtempSync(path.join(tmpdir(), 'legs-install-'));
+        const dir = tempDir('legs-install-');
         const handle = installFairPlay(agent, { config: { host: 'localhost', port: 1, ...config }, memoryDir: dir, perceptionOptions: NO_BUDGETS });
         return { bot, handle };
     };
@@ -1598,6 +1597,65 @@ test('toward a goal deep in the ground, a route digs a staircase down from the s
     assert.deepEqual(stepsDown(), [], 'a goal a little below, off across the land: no digging down into ground guessed at');
     bot.pathfinder.setGoal(near(0, -11, 0, 1));
     assert.equal(stepsDown().length, 4, 'a goal 24 blocks down, under sea level: a dug step down to the side, every way');
+});
+
+test('a staircase begun toward a goal deep in the ground is gone on with once the goal is nearer', () => {
+    // On top of a block of dirt, in the open, a goal 24 blocks down. Two steps of a stair are dug: the bot in it is
+    // 22 over the goal, with the sky still over the stair.
+    const build = w => {
+        w.fill('dirt', [-40, -11, -8], [8, 12, 8]);
+        w.fill('air', [1, 12, 0], [1, 13, 0]);
+        w.fill('air', [2, 11, 0], [2, 13, 0]);
+    };
+    const stepsDown = (bot, x, y, z) => {
+        const moves = movesFrom(new pf.Movements(bot), x, y, z);
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => `${x + dx},${y - 1},${z + dz}`).filter(hash => moves[hash]?.dig > 0);
+    };
+    const { bot, lookAround } = setup(build, { position: [0.5, 13, 0.5] });
+    lookAround();
+    bot.pathfinder.setGoal(near(0, -11, 0, 1));
+    assert.equal(stepsDown(bot, 0, 13, 0).length > 0, true, 'from the top, 24 over the goal: a dug step down');
+    bot.entity.position.set(2.5, 11, 0.5);
+    lookAround();
+    assert.ok(stepsDown(bot, 2, 11, 0).length > 0, 'two steps down its stair, 22 over the goal: it digs on down');
+    // Sent again to the same spot, as an agent sends it after an action ends: still the stair it was digging.
+    bot.pathfinder.setGoal(near(0, -11, 0, 1));
+    assert.ok(stepsDown(bot, 2, 11, 0).length > 0, 'the same goal set again: it digs on down');
+    // Another goal as near is a goal near by, as it would be to a bot that had never been far over it.
+    bot.pathfinder.setGoal(near(4, -10, 0, 1));
+    assert.deepEqual(stepsDown(bot, 2, 11, 0), [], 'another goal, 21 below: no digging down into ground guessed at');
+
+    // The same goal, 22 below, come to across the land and not down a stair: far from where it was deep.
+    const other = setup(build, { position: [0.5, 13, 0.5] });
+    other.lookAround();
+    other.bot.pathfinder.setGoal(near(-30, -11, 0, 1));
+    assert.ok(stepsDown(other.bot, 0, 13, 0).length > 0, 'from the top, the goal is deep');
+    other.bot.entity.position.set(2.5, 11, 0.5);
+    other.bot.pathfinder.setGoal(near(40, -11, 0, 1));
+    other.lookAround();
+    assert.deepEqual(stepsDown(other.bot, 2, 11, 0), [], 'a bot that was never 24 over this goal does not dig down toward it');
+});
+
+test('a staircase toward a deep goal is gone on with after the bot has gone well aside on the way down', () => {
+    // On top of a block of dirt, in the open, a goal 24 blocks down, and a trench open to the sky along x, two blocks
+    // down, that the bot walks along: 30 blocks aside from where it stood 24 over the goal.
+    const build = w => {
+        w.fill('dirt', [-40, -11, -8], [8, 12, 8]);
+        w.fill('air', [-34, 11, 0], [2, 13, 0]);
+    };
+    const stepsDown = (bot, x, y, z) => {
+        const moves = movesFrom(new pf.Movements(bot), x, y, z);
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => `${x + dx},${y - 1},${z + dz}`).filter(hash => moves[hash]?.dig > 0);
+    };
+    const { bot, lookAround } = setup(build, { position: [0.5, 13, 0.5] });
+    lookAround();
+    bot.pathfinder.setGoal(near(0, -11, 0, 1));
+    assert.ok(stepsDown(bot, 0, 13, 0).length > 0, 'from the top, 24 over the goal: a dug step down');
+    for (let x = 2; x >= -28; x -= 3) {
+        bot.entity.position.set(x + 0.5, 11, 0.5);
+        lookAround();
+        assert.ok(stepsDown(bot, x, 11, 0).length > 0, `22 over the goal, ${(0.5 - (x + 0.5)).toFixed(0)} blocks aside: it digs on down`);
+    }
 });
 
 test('a dug step is looked at the moment its dig ends: one that opened onto a cave below has the route planned again', async () => {

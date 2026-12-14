@@ -6,10 +6,10 @@
 //
 // Each start gets a map file of its own, so nothing one run taught the map is known to the next.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { once } from 'node:events';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { tempDir } from './temp_dir.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -32,7 +32,7 @@ export function cartographyCheckout() {
  */
 export async function startCartography({ port = 8190, world = null, python = process.env.MC_TEST_PYTHON || 'python3' } = {}) {
     const dir = cartographyCheckout();
-    const db = path.join(mkdtempSync(path.join(tmpdir(), 'cartography-')), 'map.db');
+    const db = path.join(tempDir('cartography-'), 'map.db');
     // Without a save it runs on what the bot sends; `--world` must still name a folder, so an empty one.
     const args = ['main.py', '--port', String(port), '--db', db, '--world', world ?? path.dirname(db)];
     const child = spawn(python, args, { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });

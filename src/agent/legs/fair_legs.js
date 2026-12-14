@@ -1083,9 +1083,20 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     // Is the walk's goal deep in the ground below the bot: under DEEP_GOAL_Y, and DEEP_BELOW or more under its feet?
     // A player heading down to a deep cave from the ground over it digs a staircase down, and so may a route.
+    // And goes on down it: the stair is open to the sky behind the bot, so the bot in it is not underground, and
+    // with the goal nearer than DEEP_BELOW it would be a goal near by. So a goal that was deep below the bot stays
+    // deep to it while the bot is still above it and on its way down: each time the goal is found deep, where the
+    // bot stands is kept, and the next time counts only within DEEP_BELOW blocks, across, of that spot. A stair can
+    // turn aside on the way down as far as it needs; a bot that has gone off somewhere else is no longer on it.
+    let deepFrom = null;    // { x, y, z } of that goal, and { fromX, fromZ }, where the bot stood when it was last deep
     function deepGoal() {
-        const goal = bot.pathfinder?.goal, y = bot.entity?.position?.y;
-        return typeof goal?.y === 'number' && typeof y === 'number' && goal.y < DEEP_GOAL_Y && y - goal.y >= DEEP_BELOW;
+        const goal = bot.pathfinder?.goal, p = bot.entity?.position;
+        if (typeof goal?.y !== 'number' || !p || goal.y >= DEEP_GOAL_Y) return false;
+        const deep = p.y - goal.y >= DEEP_BELOW
+            || (deepFrom !== null && deepFrom.x === goal.x && deepFrom.y === goal.y && deepFrom.z === goal.z
+                && p.y > goal.y && Math.hypot(p.x - deepFrom.fromX, p.z - deepFrom.fromZ) <= DEEP_BELOW);
+        if (deep) deepFrom = { x: goal.x, y: goal.y, z: goal.z, fromX: p.x, fromZ: p.z };
+        return deep;
     }
     // Is a step no lower than the walk's goal? Yes for a goal with no height (a place on the map, say).
     function notBelowGoal(move) {

@@ -2,13 +2,13 @@
 // Runs side by side on one machine make a kept land one at a time (tests/helpers/seeded_land.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, utimesSync, existsSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, utimesSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { holdLandLock } from './helpers/seeded_land.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 const lockIn = t => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'land-lock-'));
+    const dir = tempDir('land-lock-');
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     return path.join(dir, 'seeded-land.making');
 };
