@@ -23,11 +23,12 @@
 //     the bot's hand, about the spot it would land.
 //   - Opening a block with a window is stood in the same way (the `protect` band of `OPEN_BLOCK`), for the rule
 //     about chests (the chest book's, asked through library/chest_rule.js): every way of opening a container
-//     goes through it, and the window it hands back asks before items go out or in. Opening and looking are
-//     never refused.
+//     goes through it, and the window it hands back asks before items go out or in, as do the bot's lower calls
+//     that move items in a window (a slot clicked, a transfer, a move). Opening and looking are never refused.
 import pf from 'mineflayer-pathfinder';
 import {
-    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, DIG, OPEN_BLOCK, PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS,
+    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, CLICK_WINDOW, DIG, MOVE_SLOT_ITEM, OPEN_BLOCK, PLACE_BLOCK,
+    PLACE_BLOCK_WITH_OPTIONS, PUT_AWAY, PUT_SELECTED_ITEM_RANGE, TRANSFER,
 } from '../body/points.js';
 import { takeTrust } from '../library/chest_rule.js';
 import { hazardOf } from './hazards.js';
@@ -173,16 +174,65 @@ export function guardHazards(ctx, rule) {
  * Puts what one bot moves in and out of chests under the chest rule: taking from or putting into a chest that
  * isn't the bot's to use is refused, whatever opened it. An opening chest sorting says is its own
  * (library/chest_rule.js) is not asked about: it goes by the chest book already.
+ *
+ * Items move out of an open window by the window's `withdraw` and `deposit`, and by the bot's lower calls too:
+ * a click on a slot, a transfer between ranges, a move from slot to slot, a shift-click out, putting down what
+ * the cursor holds. Mineflayer's own calls reach each other inside the plugin, past the bot, so each is stood in
+ * by itself (the `protect` band of each, src/agent/body/points.js). A window numbers the chest's slots first, up
+ * to `inventoryStart`: a move out of one is taking, a move into one putting. Like the hazard guard's, these
+ * refusals are thrown at once, so code that doesn't wait for the call still gets them. A chest in a minecart or
+ * a boat is no block, and the chest book has nothing to say of it.
  * @param {object} ctx - the module's context: the guard is on until it stops
  * @param {{refusal: (block: object, way: 'take'|'put') => string|null}} rule - why the bot may not use this
  *   chest now, as a sentence, or null when it may, or the block is no chest
  */
 export function guardChests(ctx, rule) {
+    const { bot } = ctx;
     // The chest each window stands open on, or null when nothing is asked about it. A window is wrapped once,
     // and follows whichever chest it was last handed out for.
     const windows = new WeakMap();
     const refused = (way, text) => Object.assign(
         new Error(`${way === 'take' ? 'Taking from' : 'Putting into'} the chest refused: ${text}`), { code: 'good_neighbor', reason: 'chest' });
+    // Refuses a move in an open window that takes from or puts into a chest the bot may not use.
+    const check = (window, ways) => {
+        const chest = window ? windows.get(window) : null;
+        if (!chest) return;
+        for (const way of ways) {
+            const text = rule.refusal(chest, way);
+            if (text) throw refused(way, text);
+        }
+    };
+    const inChest = (window, slot) => Number.isInteger(slot) && slot >= 0 && Number.isInteger(window?.inventoryStart) && slot < window.inventoryStart;
+    const ways = (window, { from = null, to = null } = {}) => [
+        ...(inChest(window, from) ? ['take'] : []), ...(inChest(window, to) ? ['put'] : [])];
+    // What a click on a slot does, by mineflayer's modes: 0 a plain click, 1 a shift-click, 6 a double-click
+    // that gathers a kind from every slot; the rest (a number key, a drop, a drag) may go either way.
+    const clickWays = (window, slot, mode) => {
+        if (mode === 6) return ['take'];
+        if (!inChest(window, slot)) return mode === 1 ? ['put'] : [];
+        if (mode === 1 || mode === 4) return ['take'];
+        if (mode !== 0) return ['take', 'put'];
+        const held = window.selectedItem, there = window.slots?.[slot];
+        if (!held) return ['take'];
+        return there && there.type !== held.type ? ['take', 'put'] : ['put'];
+    };
+    // Each lower call, and what it reads as: the window it moves items in, and the ways it moves them.
+    const lowerCalls = [
+        [CLICK_WINDOW, (slot, button, mode) => [bot.currentWindow, clickWays(bot.currentWindow, slot, mode)]],
+        [TRANSFER, (options = {}) => {
+            const window = options.window ?? bot.currentWindow;
+            return [window, ways(window, { from: options.sourceStart, to: options.destStart })];
+        }],
+        [MOVE_SLOT_ITEM, (from, to) => [bot.currentWindow, ways(bot.currentWindow, { from, to })]],
+        [PUT_AWAY, slot => [bot.currentWindow, ways(bot.currentWindow, { from: slot })]],
+        [PUT_SELECTED_ITEM_RANGE, (start, end, window) => [window ?? bot.currentWindow, ways(window ?? bot.currentWindow, { to: start })]],
+    ];
+    for (const [point, read] of lowerCalls) {
+        ctx.intercept(point, 'protect', (next, ...args) => {
+            check(...read(...args));
+            return next(...args);
+        });
+    }
     ctx.intercept(OPEN_BLOCK, 'protect', async (next, block, ...rest) => {
         const own = takeTrust(block);
         const window = await next(block, ...rest);

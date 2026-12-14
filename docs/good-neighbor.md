@@ -275,7 +275,7 @@ chests are used as in stock Mindcraft.
 | The bot's own placing and using | A lava bucket emptied, flint and steel or a fire charge used on a block, TNT placed: by a command, a skill or model-written code. It is asked only with one of those in the bot's hand, and not for a click that opens or uses a block (a chest, a table, a bed, a door) |
 | Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 64), so the bot goes for one it may attack, and backs away from a hostile mob it may not. A fight asks again before every swing, so a mob named or tamed mid-fight is let go, and a named creeper is backed off from without the hit |
 | The chest skills | `takeFromChest` and `putInChest` ask before they walk to the nearest chest ([core hook](core-hooks.md) 65), so `!takeFromChest`, `!putInChest` and model-written code that calls them get the reason as their result |
-| The window of an opened chest | Every way of opening a container hands back a window whose `withdraw` and `deposit` ask first, so model-written code that opens a chest with the bot's own `openContainer` is refused as it takes or puts. Chest sorting's own openings go by the chest book already and are not asked about again |
+| The window of an opened chest | Every way of opening a container hands back a window whose `withdraw` and `deposit` ask first, so model-written code that opens a chest with the bot's own `openContainer` is refused as it takes or puts. So do the bot's lower calls while that window is open (`clickWindow`, `transfer`, `moveSlotItem`, `putAway`, `putSelectedItemRange`): a move out of one of the chest's slots is taking, a move into one putting. Chest sorting's own openings go by the chest book already and are not asked about again |
 
 ## Is It Fair?
 
@@ -357,10 +357,9 @@ memory.
   `protect_chests` does nothing.
 - **A player who asks is believed.** Any player can have the bot take from any chest, another player's too.
   Refusing a player is not built.
-- **Raw window clicks are not held.** The rule sits on the chest skills and on a chest window's `withdraw` and
-  `deposit`. Model-written code that clicks the slots of a window itself (`bot.clickWindow`, `bot.transfer`)
-  gets past it. Breaking a chest to spill it is the build rule's to stop: a chest is not natural ground, so
-  with `protect_builds` on the bot breaks none but its own.
+- **A chest in a minecart or a boat is not held.** The chest book knows chests that are blocks; one opened with
+  `openEntity` is nobody's to it. Breaking a chest to spill it is the build rule's to stop: a chest is not
+  natural ground, so with `protect_builds` on the bot breaks none but its own.
 
 ## For Developers
 

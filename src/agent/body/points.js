@@ -82,6 +82,24 @@ export const OPEN_FURNACE = ofBot('open_furnace', 'openFurnace', 'Opens a furnac
  */
 export const OPEN_BLOCK = ofBot('open_block', 'openBlock', 'Opens a block that has a window', ['protect', 'reach']);
 
+// ---- Hands, in a window ----
+//
+// mineflayer's calls that move items in an open window, under a container's own withdraw and deposit: each
+// reaches the next inside the plugin, past the bot, so each is a pipeline by itself. They answer at once, as
+// placeBlock does (a refusal is thrown at the call; the call hands back the method's own promise).
+// - `protect`: whether the bot may take from or put into the container (good-neighbor rules, for a chest).
+
+/** `bot.clickWindow(slot, mouseButton, mode)`: a click on a slot of the open window. */
+export const CLICK_WINDOW = ofBot('click_window', 'clickWindow', 'Clicks a slot of the open window', ['protect'], { sync: true });
+/** `bot.transfer(options)`: items of a kind moved from one range of slots to another. */
+export const TRANSFER = ofBot('transfer', 'transfer', 'Moves items from one range of slots to another', ['protect'], { sync: true });
+/** `bot.moveSlotItem(sourceSlot, destSlot)`: what is in one slot moved to another. */
+export const MOVE_SLOT_ITEM = ofBot('move_slot_item', 'moveSlotItem', 'Moves what is in one slot to another', ['protect'], { sync: true });
+/** `bot.putAway(slot)`: a slot shift-clicked out to the other side of the window. */
+export const PUT_AWAY = ofBot('put_away', 'putAway', 'Shift-clicks a slot out to the other side of the window', ['protect'], { sync: true });
+/** `bot.putSelectedItemRange(start, end, window, slot)`: what the cursor holds put down in a range of slots. */
+export const PUT_SELECTED_ITEM_RANGE = ofBot('put_selected_item_range', 'putSelectedItemRange', 'Puts down what the cursor holds in a range of slots', ['protect'], { sync: true });
+
 // ---- Hands, on mobs ----
 
 /**
