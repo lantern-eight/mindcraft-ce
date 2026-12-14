@@ -63,6 +63,13 @@ the Mindcraft-CE commit it is built on.
   has spoken for, with what to ask ([docs/chest-sorting.md](docs/chest-sorting.md#what-the-model-can-ask)).
   They refused nothing before.
 
+### Fixed
+
+- A way the bot walked before is no longer joined inside a place its routes pay to enter, when that place is
+  priced the same all through, as a protected area is. A remembered way that started inside one and led out
+  went up in price nowhere along itself, so the bot walked in to get onto it. The walk onto the way now counts
+  ([docs/world-memory.md](docs/world-memory.md)).
+
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 
 The main line's fixes from 1.50.2-bedrock.1.52.2, made again on this line. The building tools speak Java's block

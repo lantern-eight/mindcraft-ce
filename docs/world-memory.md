@@ -196,7 +196,7 @@ When the trail is used:
 | Somewhere beyond what it has walked | Only when the trail is a fairly direct way to get much closer |
 | A spot with a wall the bot remembers between it and the trail | No. Being near through a wall is not a way there |
 | A player or animal being followed, or moving away from something | No. Those are left to ordinary travel |
-| A way that leads into a [danger zone](threat-reflexes.md#danger-zones) | No. Ordinary travel goes round it; a way out of one is still followed |
+| A way that leads into a [danger zone](threat-reflexes.md#danger-zones) or a [protected area](good-neighbor.md#protected-areas), or that starts inside one the bot stands outside of | No. Ordinary travel goes round it; a way out of one is still followed |
 | A way that leads into a place the bot just turned back from (fair play's walk out of a cave it strayed into), or that ends in one | No, for as long as its routes go round the place: the trail it laid going in is the way it gave up, from wherever the bot stands on it. A way that leads out of the place is still followed |
 
 ## Noticing Changes
@@ -418,7 +418,7 @@ fallback, which is what memory does when nobody answers:
 
 | Slot | What memory asks | Who answers | With no answer |
 |---|---|---|---|
-| `WAY_PRICE` | What a spot costs a remembered way (a danger zone, a place the legs gave up). A way that goes deeper into a dearer place is left to ordinary travel | Routing | Every spot costs nothing |
+| `WAY_PRICE` | What a spot costs a remembered way (a danger zone, a protected area, a place the legs gave up). A way that goes deeper into a dearer place, counting the walk onto it, is left to ordinary travel | Routing | Every spot costs nothing |
 | `GIVEN_UP` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | Routing | None |
 | `BLOCK_OWNER` | Why a remembered block is someone's. A way blocked by one makes the rest of the trip dig nothing | Good-neighbor rules | No block is anyone's |
 | `PLACEMENT_KIND` | Whether a block the bot just placed is to stay or to take down again, so a kept one is tagged `kept`, with the player who asked for it | Good-neighbor rules | Every block the bot places is `placed` |
