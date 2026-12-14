@@ -307,14 +307,20 @@ export function markRemembered(bot, placeText, beyond, whoseText, deps = {}) {
     const feet = bot.entity?.position ?? { x: 0, y: 0, z: 0 };
     const inPlace = c => !place || (c.x >= place.min.x && c.x <= place.max.x && c.y >= place.min.y && c.y <= place.max.y && c.z >= place.min.z && c.z <= place.max.z);
     const farEnough = c => !far || Math.hypot(c.x + 0.5 - feet.x, c.y + 0.5 - feet.y, c.z + 0.5 - feet.z) > far;
-    const there = remembered.filter(c => isSortable(c.name) && inPlace(c) && farEnough(c));
+    // A double chest is one chest: world memory may hold it whole (its halves joined as `also`) or half by half,
+    // each with how it is turned. Paired here as the chests in view are.
+    const halves = halvesOn(bot);
+    const chests = chestsFrom(remembered.filter(c => isSortable(c.name)).map(c => ({
+        name: c.name, position: { x: c.x, y: c.y, z: c.z }, also: c.also ?? null, getProperties: () => c.state ?? null })),
+    { otherHalfOf: block => block.also ?? halves.otherHalfOf(block) });
+    const there = chests.filter(c => inPlace(c) && farEnough(c));
     const free = there.filter(c => (env.book.at(c.x, c.y, c.z)?.owner ?? null) === null);
     const taken = there.length - free.length;
     const where = [place ? `in "${place.name}"` : null, far ? `more than ${far} blocks from here` : null].filter(Boolean);
     if (!free.length) {
         return toolResult('failed', `You remember no chest with no owner yet ${where.join(' and ')}.${taken ? ` ${taken} there already ${taken === 1 ? 'has' : 'have'} one.` : ''}`);
     }
-    for (const c of free) env.book.mark({ x: c.x, y: c.y, z: c.z, also: null, name: c.name }, marking.word);
+    for (const c of free) env.book.mark({ x: c.x, y: c.y, z: c.z, also: c.also, name: c.name }, marking.word);
     const listed = free.slice(0, LISTED).map(at).join('; ');
     const more = free.length > LISTED ? `; and ${free.length - LISTED} more` : '';
     const left = taken ? ` ${taken} ${plural(taken, 'chest')} there already had an owner and ${taken === 1 ? 'was' : 'were'} left as ${taken === 1 ? 'it is' : 'they are'}.` : '';
