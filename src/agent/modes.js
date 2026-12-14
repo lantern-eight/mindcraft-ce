@@ -339,74 +339,80 @@ async function execute(mode, agent, func, timeout=-1) {
     tellOfInterruption(agent, { action: interrupted_action, by: mode.name, result: code_return });
 }
 
-let _agent = null;
-const modes_map = {};
-for (let mode of modes_list) {
-    modes_map[mode.name] = mode;
-}
-
-// Fork hook (docs/core-hooks.md): what the profile said about each mode, as last loaded, so a mode that a
-// module registers after the profile was read still starts the way the profile asks.
-let loaded_modes = {};
+// Fork hook (docs/core-hooks.md, 69): each agent has its own modes. modes_list above is Mindcraft-CE's, the
+// pattern: an agent's mode controller starts with a copy of each, so a mode's state (on, paused, active, and
+// what its update keeps) is that agent's, and what a module adds goes into that agent's list alone. What the
+// controller keeps is out of reach of the controller object itself, which generated code is handed: the
+// agent, the list and the profile's word on each mode live here, by controller.
+/** Controller -> { agent, list, byName, replaced, loaded }. */
+const states = new WeakMap();
+const stateOf = controller => {
+    const state = states.get(controller);
+    if (!state) throw new Error('These are not an agent\'s modes (initModes makes them)');
+    return state;
+};
 
 /**
- * Fork hook (docs/core-hooks.md): adds a mode from a module of its own, at a chosen place in the list.
- * The place is its priority, as for the modes above: `before` or `after` names the mode it goes next to;
- * with neither, or a name that isn't there, it goes last. A mode of the same name is replaced, and with no
+ * Fork hook (docs/core-hooks.md): adds a mode from a module of its own to an agent's modes, at a chosen place in
+ * the list. The place is its priority, as for the modes above: `before` or `after` names the mode it goes next
+ * to; with neither, or a name that isn't there, it goes last. A mode of the same name is replaced, and with no
  * place given the new one takes the old one's. A profile that already named it decides whether it is on;
  * otherwise it keeps the `on` it was given.
+ * @param {object} modes - the agent's mode controller (`agent.bot.modes`)
  * @param {object} mode - shaped like the modes in modes_list
  * @param {{before?: string, after?: string}} [where]
  */
-export function registerMode(mode, { before = null, after = null } = {}) {
-    const old = modes_list.findIndex(m => m.name === mode.name);
+export function registerMode(modes, mode, { before = null, after = null } = {}) {
+    const { list, byName, replaced, loaded } = stateOf(modes);
+    const old = list.findIndex(m => m.name === mode.name);
     if (old >= 0) {
-        if (modes_list[old] !== mode) replaced_modes.set(mode, modes_list[old]);
-        modes_list.splice(old, 1);
+        if (list[old] !== mode) replaced.set(mode, list[old]);
+        list.splice(old, 1);
     }
-    const next_to = modes_list.findIndex(m => m.name === (before ?? after));
-    const at = next_to < 0 ? (old >= 0 && !before && !after ? old : modes_list.length) : before ? next_to : next_to + 1;
+    const next_to = list.findIndex(m => m.name === (before ?? after));
+    const at = next_to < 0 ? (old >= 0 && !before && !after ? old : list.length) : before ? next_to : next_to + 1;
     mode.active = false;
     mode.paused = false;
-    if (loaded_modes[mode.name] !== undefined) mode.on = loaded_modes[mode.name];
-    modes_list.splice(at, 0, mode);
-    modes_map[mode.name] = mode;
+    if (loaded[mode.name] !== undefined) mode.on = loaded[mode.name];
+    list.splice(at, 0, mode);
+    byName.set(mode.name, mode);
 }
-const replaced_modes = new WeakMap(); // a mode registered in another's place -> the mode that had the name
 
 /**
  * Fork hook (docs/core-hooks.md): takes a mode out that registerMode added, and puts the mode it replaced back
  * in its place. A mode another has replaced is taken out from under that one, so it does not come back when that
  * one goes. A mode that is not there (any more) is left alone.
+ * @param {object} modes - the agent's mode controller
  * @param {object} mode
  * @returns {boolean} whether it was taken out
  */
-export function unregisterMode(mode) {
-    const at = modes_list.indexOf(mode);
+export function unregisterMode(modes, mode) {
+    const { list, byName, replaced } = stateOf(modes);
+    const at = list.indexOf(mode);
     if (at < 0) {
-        for (let above = modes_map[mode?.name]; above; above = replaced_modes.get(above)) {
-            if (replaced_modes.get(above) !== mode) continue;
-            if (replaced_modes.has(mode)) replaced_modes.set(above, replaced_modes.get(mode));
-            else replaced_modes.delete(above);
-            replaced_modes.delete(mode);
+        for (let above = byName.get(mode?.name); above; above = replaced.get(above)) {
+            if (replaced.get(above) !== mode) continue;
+            if (replaced.has(mode)) replaced.set(above, replaced.get(mode));
+            else replaced.delete(above);
+            replaced.delete(mode);
             return true;
         }
         return false;
     }
-    modes_list.splice(at, 1);
-    delete modes_map[mode.name];
-    const before = replaced_modes.get(mode);
+    list.splice(at, 1);
+    byName.delete(mode.name);
+    const before = replaced.get(mode);
     if (before) {
-        replaced_modes.delete(mode);
-        modes_list.splice(at, 0, before);
-        modes_map[before.name] = before;
+        replaced.delete(mode);
+        list.splice(at, 0, before);
+        byName.set(before.name, before);
     }
     return true;
 }
 
-/** Fork hook (docs/core-hooks.md): the mode that has a name, or null: for the code that keeps the list. */
-export function modeNamed(name) {
-    return modes_map[name] ?? null;
+/** Fork hook (docs/core-hooks.md): the mode of an agent's that has a name, or null: for the code that keeps the list. */
+export function modeNamed(modes, name) {
+    return stateOf(modes).byName.get(name) ?? null;
 }
 
 class ModeController {
@@ -421,23 +427,23 @@ class ModeController {
     }
 
     exists(mode_name) {
-        return modes_map[mode_name] != null;
+        return stateOf(this).byName.get(mode_name) != null;
     }
 
     setOn(mode_name, on) {
-        modes_map[mode_name].on = on;
+        stateOf(this).byName.get(mode_name).on = on;
     }
 
     isOn(mode_name) {
-        return modes_map[mode_name].on;
+        return stateOf(this).byName.get(mode_name).on;
     }
 
     pause(mode_name) {
-        modes_map[mode_name].paused = true;
+        stateOf(this).byName.get(mode_name).paused = true;
     }
 
     unpause(mode_name) {
-        const mode = modes_map[mode_name];
+        const mode = stateOf(this).byName.get(mode_name);
         //if  unpause func is defined and mode is currently paused
         if (mode.unpause && mode.paused) {
             mode.unpause();
@@ -446,7 +452,7 @@ class ModeController {
     }
 
     unPauseAll() {
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             if (mode.paused) console.log(`Unpausing mode ${mode.name}`);
             this.unpause(mode.name);
         }
@@ -454,7 +460,7 @@ class ModeController {
 
     getMiniDocs() { // no descriptions
         let res = 'Agent Modes:';
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             let on = mode.on ? 'ON' : 'OFF';
             res += `\n- ${mode.name}(${on})`;
         }
@@ -463,7 +469,7 @@ class ModeController {
 
     getDocs() {
         let res = 'Agent Modes:';
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             let on = mode.on ? 'ON' : 'OFF';
             res += `\n- ${mode.name}(${on}): ${mode.description}`;
         }
@@ -471,15 +477,16 @@ class ModeController {
     }
 
     async update() {
-        if (isDead(_agent.bot)) return;
-        if (_agent.isIdle()) {
+        const { agent, list } = stateOf(this);
+        if (isDead(agent.bot)) return;
+        if (agent.isIdle()) {
             this.unPauseAll();
         }
-        for (let mode of modes_list) {
-            if (heldFrom(_agent, `mode:${mode.name}`)) continue; // fork hook: a reflex is holding starts (action_hold.js)
-            let interruptible = mode.interrupts.some(i => i === 'all') || mode.interrupts.some(i => i === _agent.actions.currentActionLabel);
-            if (mode.on && !mode.paused && !mode.active && (_agent.isIdle() || interruptible)) {
-                await mode.update(_agent);
+        for (let mode of list) {
+            if (heldFrom(agent, `mode:${mode.name}`)) continue; // fork hook: a reflex is holding starts (action_hold.js)
+            let interruptible = mode.interrupts.some(i => i === 'all') || mode.interrupts.some(i => i === agent.actions.currentActionLabel);
+            if (mode.on && !mode.paused && !mode.active && (agent.isIdle() || interruptible)) {
+                await mode.update(agent);
             }
             if (mode.active) break;
         }
@@ -493,15 +500,16 @@ class ModeController {
 
     getJson() {
         let res = {};
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             res[mode.name] = mode.on;
         }
         return res;
     }
 
     loadJson(json) {
-        loaded_modes = { ...loaded_modes, ...json }; // fork hook: kept for modes registered later
-        for (let mode of modes_list) {
+        const state = stateOf(this);
+        state.loaded = { ...state.loaded, ...json }; // fork hook: kept for modes registered later
+        for (let mode of state.list) {
             if (json[mode.name] != undefined) {
                 mode.on = json[mode.name];
             }
@@ -510,9 +518,12 @@ class ModeController {
 }
 
 export function initModes(agent) {
-    _agent = agent;
     // the mode controller is added to the bot object so it is accessible from anywhere the bot is used
-    agent.bot.modes = new ModeController();
+    const modes = new ModeController();
+    // Fork hook (docs/core-hooks.md, 69): the agent's own copies of the stock modes.
+    const list = modes_list.map(mode => ({ ...mode }));
+    states.set(modes, { agent, list, byName: new Map(list.map(mode => [mode.name, mode])), replaced: new WeakMap(), loaded: {} });
+    agent.bot.modes = modes;
     if (agent.task) {
         agent.bot.restrict_to_inventory = agent.task.restrict_to_inventory;
     }

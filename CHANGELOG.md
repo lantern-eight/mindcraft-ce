@@ -20,6 +20,8 @@ the Mindcraft-CE commit it is built on.
 - **A module's commands are its agent's own.** What a module adds to the commands is there for the agent it was set
   up on, not for every agent of the process, and `blocked_actions` is read from that agent when its commands are.
   Code of your own reads them with `getCommand(name, agent)` and `getCommands(agent)`.
+- **So are its modes.** Each agent has its own copy of the stock modes, so switching or pausing one agent's leaves
+  another's in the same process as they were, and a module's mode goes into its agent's list alone.
 
 ## [1.0.0-bedrock.1.0.0] - 2026-12-14
 

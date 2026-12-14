@@ -154,10 +154,14 @@ test('a module\'s mode goes where it is put, takes a stock mode\'s name only by 
     assert.deepEqual(names(), ['test_reflex', ...stock], 'in the stock mode\'s place');
     assert.match(agent.bot.modes.getDocs(), /idle_staring\(ON\): Looks about, for this test\./);
 
-    // Set up again (another agent of the process), a module's mode takes the place of its own earlier one.
-    const again = createKernel({ agent });
+    // Another agent of the process has modes of its own: the module set up there leaves this agent's alone.
+    const other = { task: null, isIdle: () => true, actions: { currentActionLabel: '' }, prompter: { getInitModes: () => ({}) }, bot: {} };
+    initModes(other);
+    const again = createKernel({ agent: other });
     again.add({ name: 'reflexes', setup: ctx => ctx.register(MODES, mode('test_reflex'), { after: 'self_preservation' }) });
-    assert.deepEqual(names(), [stock[0], 'test_reflex', ...stock.slice(1)]);
+    assert.deepEqual(Object.keys(other.bot.modes.getJson()), [stock[0], 'test_reflex', ...stock.slice(1)]);
+    assert.deepEqual(names(), ['test_reflex', ...stock], 'this agent\'s are as they were');
+    assert.doesNotMatch(other.bot.modes.getDocs(), /Looks about, for this test/, 'and the other has the stock idle look');
     again.dispose();
 
     kernel.dispose();
@@ -198,15 +202,33 @@ test('modes replaced one over another and taken off oldest first leave the stock
     initModes(agent);
     const names = () => Object.keys(agent.bot.modes.getJson());
     const stock = names();
-    const staring = modeNamed('idle_staring');
+    const staring = modeNamed(agent.bot.modes, 'idle_staring');
     const mode = more => ({ name: 'idle_staring', description: 'For this test.', interrupts: [], on: true, update() {}, ...more });
     const kernel = createKernel({ agent });
     kernel.add({ name: 'fair', setup: ctx => ctx.register(MODES, mode({ who: 'fair' }), { replace: true }) });
     kernel.add({ name: 'calm', setup: ctx => ctx.register(MODES, mode({ who: 'calm' }), { replace: true }) });
-    assert.equal(modeNamed('idle_staring').who, 'calm');
+    assert.equal(modeNamed(agent.bot.modes, 'idle_staring').who, 'calm');
     kernel.remove('fair');
-    assert.equal(modeNamed('idle_staring').who, 'calm');
+    assert.equal(modeNamed(agent.bot.modes, 'idle_staring').who, 'calm');
     kernel.remove('calm');
-    assert.equal(modeNamed('idle_staring'), staring, 'the stock mode is back, not the one taken off first');
+    assert.equal(modeNamed(agent.bot.modes, 'idle_staring'), staring, 'the stock mode is back, not the one taken off first');
     assert.deepEqual(names(), stock);
+});
+
+test('two agents of the process each have their own stock modes: switching one\'s leaves the other\'s as it was', () => {
+    const make = profileModes => {
+        const agent = { task: null, isIdle: () => true, actions: { currentActionLabel: '' }, prompter: { getInitModes: () => profileModes }, bot: {} };
+        initModes(agent);
+        return agent;
+    };
+    const one = make({ hunting: false }), two = make({});
+    assert.equal(one.bot.modes.isOn('hunting'), false, 'the first one\'s profile turned it off');
+    assert.equal(two.bot.modes.isOn('hunting'), true, 'the second one\'s did not');
+    two.bot.modes.setOn('cowardice', false);
+    two.bot.modes.pause('self_defense');
+    assert.equal(one.bot.modes.isOn('cowardice'), true);
+    assert.notEqual(modeNamed(one.bot.modes, 'self_defense'), modeNamed(two.bot.modes, 'self_defense'), 'a copy each');
+    assert.ok(!modeNamed(one.bot.modes, 'self_defense').paused, 'and only the second one\'s is paused');
+    assert.equal(modeNamed(two.bot.modes, 'self_defense').paused, true);
+    assert.throws(() => modeNamed({}, 'hunting'), /not an agent's modes/);
 });

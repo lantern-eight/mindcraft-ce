@@ -235,8 +235,8 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
   for the agent it was set up on, and for no other agent of the process. Read them with `getCommand(name,
   agent)` and `getCommands(agent)` (`src/agent/commands/index.js`); asked with no agent, those answer
   Mindcraft-CE's alone. A command the agent's `blocked_actions` names is left out of both, whoever added it.
-- **The modes' list is Mindcraft-CE's,** one for the process. `registerMode` still adds to it directly, for code
-  that is no module.
+- **So are its modes.** Each agent's mode controller (`agent.bot.modes`) starts with its own copy of
+  Mindcraft-CE's modes, and a module's mode goes into the list of the agent it was set up on.
 - `defineRegistry({ name, about, put })` makes one: `put({ agent, by, kernel }, entry, options)` adds the entry
   and returns the function that takes it out again. A list kept for each agent is kept by `kernel`, which
   `kernelOf(agent)` finds again.

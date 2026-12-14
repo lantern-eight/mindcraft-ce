@@ -114,7 +114,7 @@ test('every reflex below the holder is skipped while it holds, and runs again af
     for (const name of ['self_preservation', 'unstuck', 'self_defense', 'hunting', 'idle_staring']) agent.bot.modes.setOn(name, true);
     const { registerMode } = await import('../../src/agent/modes.js');
     for (const name of ['self_preservation', 'unstuck', 'self_defense', 'hunting', 'idle_staring']) {
-        registerMode({ name, description: name, interrupts: ['all'], on: true, update() { ran.push(name); } },
+        registerMode(agent.bot.modes, { name, description: name, interrupts: ['all'], on: true, update() { ran.push(name); } },
             { before: names[names.indexOf(name) + 1] });
     }
     const hold = holdActions(agent, { lets: label => label === 'mode:self_preservation', reason: 'backing off' });
