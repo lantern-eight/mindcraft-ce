@@ -13,6 +13,8 @@ import { ActionManager } from '../../src/agent/action_manager.js';
 import { heldFrom } from '../../src/agent/action_hold.js';
 import { initModes } from '../../src/agent/modes.js';
 import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
+import { placeCostAt } from '../../src/agent/library/place_costs.js';
+import { kernelOf } from '../../src/agent/framework/index.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { answer } from '../helpers/slots.js';
 import { HEARING } from '../../src/agent/perception/points.js';
@@ -91,6 +93,15 @@ test('it is installed right after self_preservation, on, and nothing when the se
     assert.equal(names[names.indexOf('self_preservation') + 1], 'creeper_safety');
     assert.equal(agent.bot.modes.isOn('creeper_safety'), true);
     assert.equal(installThreatReflexes(agent, { config: {} }), null, 'missing setting: off');
+    bot.stopWalking();
+});
+
+test('taken off the agent, the reflexes stop pricing the places the bot met danger in', () => {
+    const { agent, bot, installed } = makeAgent();
+    installed.zones.note('explosion', { x: 0, y: 64, z: 0 });
+    assert.ok(placeCostAt(bot, 0, 64, 0) > 0, 'a route through the zone pays for it');
+    kernelOf(agent).remove('threat_reflexes');
+    assert.equal(placeCostAt(bot, 0, 64, 0), 0);
     bot.stopWalking();
 });
 

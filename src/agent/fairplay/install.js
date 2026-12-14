@@ -104,12 +104,17 @@ export function watchPermissions(bot, { onViolation, onClear }) {
         current = reason;
     };
     // How the server tells the bot its operator level depends on the edition of the game (src/agent/edition/).
-    editionOf(bot.registry).onOperatorLevel(bot, level => {
+    const unwatchLevel = editionOf(bot.registry).onOperatorLevel(bot, level => {
         opLevel = level;
         check();
     });
     bot.on?.('game', check);
-    return { check, get violation() { return current; } };
+    return {
+        check,
+        get violation() { return current; },
+        /** Stops watching. */
+        stop() { unwatchLevel?.(); bot.off?.('game', check); },
+    };
 }
 
 /** Fair play, as a module of the agent (docs/framework.md). */
@@ -170,6 +175,7 @@ function setup(ctx) {
         },
         onClear: () => { violation = null; say('Fair play conditions are back to normal.'); },
     });
+    ctx.own(permissions);
 
     const heardListeners = new Set(); // see handle.onHeard
     const handle = {
@@ -319,7 +325,7 @@ function setup(ctx) {
         } else if (result.status === 'ok') {
             wiringBroken = null;
         } else if (triesLeft > 1) {
-            setTimeout(() => { if (handle.perception === perception) checkWiring(triesLeft - 1); }, 5000).unref?.();
+            ctx.after(5000, () => { if (handle.perception === perception) checkWiring(triesLeft - 1); }).unref?.();
         } else {
             console.warn(`[fair play] Could not check the wiring: ${result.reason}.`);
         }

@@ -148,7 +148,7 @@ function setup(ctx) {
     // are as dangerous as they were. The watch forgets them when the dimension changes.
     watch.watch(agent, listen);
     ctx.own(() => watch.stop());
-    addPlaceCosts(agent.bot, zones);
+    ctx.own(addPlaceCosts(agent.bot, zones));
     const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
     agent.threatReflexes = handle;
     return handle;

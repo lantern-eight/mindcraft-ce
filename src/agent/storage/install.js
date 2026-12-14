@@ -139,6 +139,6 @@ function setup(ctx) {
     // A chest the bot places itself needs nobody to say whose it is: that follows from who it was
     // placed for. What was noted goes into the result of whatever the bot is doing, so the model can
     // put it right. A chest the bot digs up is forgotten.
-    watchMadeChests(agent.bot, { book: bookNow, behind, save, say: text => log(agent.bot, text) });
+    ctx.own(watchMadeChests(agent.bot, { book: bookNow, behind, save, say: text => log(agent.bot, text) }));
     return { commands: commands.map(({ command }) => command.name), book: bookNow, save, behind };
 }

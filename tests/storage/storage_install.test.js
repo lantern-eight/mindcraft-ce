@@ -9,6 +9,7 @@ import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
+import { kernelOf } from '../../src/agent/framework/index.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
@@ -88,4 +89,12 @@ test('a chest the bot places is written down as it is placed, and one it digs up
     bot.emit('diggingCompleted', { name: 'air', position: { x: 12, y: 64, z: 0 } });
     assert.equal(book().of(found('12,64,0')), null);
     assert.equal(book().dirty, false, 'each change was saved as it happened');
+});
+
+// Last in the file: it takes chest sorting off the agent the tests above share.
+test('taken off the agent, chest sorting stops writing down the chests the bot places', () => {
+    const watched = ['blockPlaced', 'death', 'diggingCompleted'];
+    assert.ok(watched.some(name => listeners[name]?.length), 'it was watching');
+    kernelOf(agent).remove('chest_sorting');
+    assert.deepEqual(watched.map(name => listeners[name]?.length ?? 0), [0, 0, 0]);
 });

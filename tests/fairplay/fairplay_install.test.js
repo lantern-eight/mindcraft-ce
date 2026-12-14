@@ -209,6 +209,9 @@ test('becoming an operator or leaving survival is noticed, and cleared when fixe
     bot.emit('game');
     assert.equal(watch.violation, null);
     assert.deepEqual(events.map(e => e[0]), ['bad', 'bad', 'bad', 'ok']);
+    // Stopped, it watches nothing more, and leaves no listener behind.
+    watch.stop();
+    assert.deepEqual([bot.listenerCount('game'), bot._client.listenerCount('entity_status')], [0, 0]);
 });
 
 // Strict, but seeing all around: the scenes put things on every side of the bot.
