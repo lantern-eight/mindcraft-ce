@@ -65,3 +65,18 @@ test('on Bedrock placeBlock takes a stair already facing the way asked, in Java\
     assert.equal(await placeBlock(bot, 'oak_stairs', dest.x, dest.y, dest.z, 'bottom', false, { facing: 'east', half: 'bottom' }), true);
     assert.match(bot.output, /already in place/);
 });
+
+test('a Bedrock bed has a facing and a part in Java\'s words, and its other half is found from them', async () => {
+    const { otherHalf } = await import('../../src/agent/commands/tools/stateful_place_block.js');
+    assert.deepEqual(javaProps('bed', { direction: 3, head_piece_bit: 0, occupied_bit: 0 }), { facing: 'east', part: 'foot', occupied_bit: '0' });
+    assert.deepEqual(['south', 'west', 'north'].map((_, i) => javaProp('bed', 'direction', i)[1]), ['south', 'west', 'north']);
+    assert.deepEqual(javaProp('repeater', 'direction', 1), ['direction', '1'], 'only a bed\'s direction is its facing');
+    const foot = otherHalf('bed', { facing: 'east', part: 'foot' }, 0, 64, 0);
+    assert.deepEqual([foot.pos.x, foot.pos.y, foot.pos.z, foot.states.part], [1, 64, 0, 'head']);
+});
+
+test('on Bedrock a bed may be asked to face any of the four ways', { skip: needsBedrockLibraries }, () => {
+    const registry = registryFactory('bedrock_1.26.60');
+    registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
+    assert.deepEqual(bedrockEdition.builderValues(registry, 'bed', 'facing').sort(), ['east', 'north', 'south', 'west']);
+});

@@ -24,6 +24,8 @@ const TABLE = {
     'minecraft:facing_direction': ['facing', same],
     facing_direction: ['facing', Object.fromEntries(SIDES.map((side, i) => [i, side]))],
     head_piece_bit: ['part', { 0: 'foot', 1: 'head' }],
+    // A bed's way, the way its head lies from its foot. Other blocks' `direction` is not turned the same way.
+    direction: [block => (block === 'bed' || block.endsWith('_bed') ? 'facing' : null), { 0: 'south', 1: 'west', 2: 'north', 3: 'east' }],
     persistent_bit: ['persistent', FLAG],
     powered_bit: ['powered', FLAG],
     lit: ['lit', FLAG],
@@ -45,7 +47,9 @@ export function javaProp(block, key, value) {
     if (key === CARDINAL) return block.endsWith('_door') ? [key, raw] : ['facing', raw];
     const entry = TABLE[key];
     if (!entry) return [key, raw];
-    const [name, values] = entry;
+    const [named, values] = entry;
+    const name = typeof named === 'function' ? named(block) : named;
+    if (!name) return [key, raw];
     const translated = typeof values === 'function' ? values(raw) : values[raw];
     return translated === undefined ? [key, raw] : [name, translated];
 }

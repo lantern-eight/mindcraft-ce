@@ -23,6 +23,9 @@ the Mindcraft-CE commit it is built on.
   way as in place, and `inspectBlock`, `inspectBlocks` and `inspectBuilding` give `facing`, `half`, `type`, `axis`
   and `open` where they gave Bedrock's `weirdo_direction` and `upside_down_bit`
   ([docs/edition-seam.md](docs/edition-seam.md)).
+- On Bedrock Edition `placeBlockAt` takes a bed's `facing`, and checks its other half where it lies. A Bedrock bed
+  is one block, `bed`, with its way kept as a number: the way could not be asked for, and the other half was never
+  checked.
 - Under fair play the building tools no longer report a block the bot only remembers in its default state. World
   memory keeps a plain block's name, not its state, so a stair out of view read as facing north (east on Bedrock)
   whichever way it faced; it is now given with `"stateSeen": false` and no properties, and `placeBlockAt` asks the
