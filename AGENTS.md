@@ -111,6 +111,26 @@ upstream authors and fork owners is fine and needed where their licenses ask for
   was made. With `gh`, name this repository (--repo ...), the checkout also has Mindcraft-CE as a remote, and `gh` may
   pick it.
 
+## The Framework Line
+
+This checkout is on the framework line: a line of releases of its own, beside the fork's main line on `main`
+and `bedrock`. The two never merge into each other. A change from the main line, or from upstream, is made
+again here by hand, on a working branch cut from `framework`.
+
+- **Its two branches are `framework` and `framework-bedrock`.** Everywhere this file names `main` and
+  `bedrock`, the framework line reads `framework` and `framework-bedrock`, and the rules are the same:
+  `framework` changes only by a pull request from a working branch cut from it (`gh pr create --base
+  framework`), every pull request into it is a release, and `framework-bedrock` is `framework` plus the
+  library pins, brought up to date by merging `framework` into it after each release.
+- **Its versions are its own,** from `1.0.0-bedrock.1.0.0`, with a part for each edition as on the main line.
+  **Its tags are `framework-vX`,** since the main line already has tags such as `v1.0.0-bedrock.1.0.0`.
+  `package.json` names the line under `releaseLine`, and the tools that tag, compare with a release or fetch
+  the other edition's libraries read it there (`tests/helpers/release_line.js`). Where "Making a release"
+  says `vX`, this line's tag is `framework-vX`.
+- **Its GitHub releases are never marked the repository's latest;** that stays the main line's. The release
+  workflow publishes them that way. To run it by hand, run it from this line's branch: `gh workflow run
+  release.yml --ref framework -f tag=framework-vX`.
+
 ## Two Editions, Two Branches
 
 Minecraft's two editions speak different protocols. The released libraries play Java Edition; Bedrock

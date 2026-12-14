@@ -8,10 +8,16 @@ its `develop` branch. Mindcraft-CE stays the core. This fork adds its own module
 its edits to the core small, so upstream updates stay easy to merge and pieces of this work stay easy to
 offer back.
 
+> [!NOTE]
+> **This is the framework line,** on the `framework` branch: the fork rebuilt around a kernel that every
+> feature plugs into as a module, with points where a module of your own can stand in the agent's loops
+> ([docs/framework.md](docs/framework.md)). It is released on its own, with versions of its own (tags
+> `framework-vX`), beside the fork's main line on `main` and `bedrock`. The two don't merge into each other.
+
 **It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.60.** The code for
-both is on `main`. Bedrock Edition needs work in the libraries under the bot that isn't released yet, so
-the `bedrock` branch is `main` with those libraries pinned, and set up for Bedrock out of the box: use
-`main` for Java and `bedrock` for Bedrock. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
+both is on `framework`. Bedrock Edition needs work in the libraries under the bot that isn't released yet,
+so the `framework-bedrock` branch is `framework` with those libraries pinned, and set up for Bedrock out of
+the box: use `framework` for Java and `framework-bedrock` for Bedrock. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
 says what works, what doesn't and how to try it.
 
 > [!CAUTION]
@@ -110,9 +116,9 @@ answer, and says when new code must go through it.
 1. Install [Node.js 22](https://nodejs.org/) (`nvm use` picks the right version) and have
    [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
    26.3.
-2. Clone this repository and run `npm install` in it. For Bedrock Edition, check out the `bedrock` branch
-   first and run `SKIP_BUILD=1 npm install`: the variable skips a build that needs CMake and that the bot
-   does not need. [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup.
+2. Clone this repository, check out the `framework` branch and run `npm install` in it. For Bedrock Edition,
+   check out the `framework-bedrock` branch instead and run `SKIP_BUILD=1 npm install`: the variable skips
+   a build that needs CMake and that the bot does not need. [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup.
 3. Copy `keys.example.json` to `keys.json` and fill in what your model provider needs. Choose the model in
    `andy.json` or another profile. The default profile and local providers need no paid key.
 4. Start a Minecraft Java server, or open a world to LAN. Set `host`, `port` and `auth` in `settings.js` to
@@ -299,7 +305,8 @@ If you use Mindcraft in research, please cite the original paper:
 ## Staying in Step With Upstream
 
 `main` is Mindcraft-CE's `develop` branch plus this fork's work, so an upstream update comes in by
-merge:
+merge. The framework line takes nothing by merge: a change from upstream or from the main line is brought
+to `framework` by hand, on a branch of its own. On `main`:
 
 ```bash
 git fetch upstream
