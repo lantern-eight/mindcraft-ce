@@ -114,6 +114,11 @@ test('a change note is added to an action result once, and never when there is n
     assert.equal(withNotes(result, memory), result, 'each note is passed on once');
     assert.equal(withNotes(result, null), result);
     assert.equal(withNotes('plain text', memory), 'plain text');
+    // A result with no words of its own still carries the note: it is the next thing the model reads.
+    memory.changes.see({ x: 20, y: 64, z: 2, before: 'air', after: 'chest', place: 1, lookedBefore: true });
+    now.advance(2000);
+    memory.changes.settle();
+    assert.match(withNotes('', memory), /^Noticed at a site near 20, 64, 2: /);
 });
 
 test('saved places live in world memory, behind the same calls the old place bank had', () => {

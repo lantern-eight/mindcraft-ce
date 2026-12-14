@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { RESULT } from '../../src/agent/turn/points.js';
-import { readByModel } from '../../src/agent/turn/result.js';
+import { readByModel, withLines } from '../../src/agent/turn/result.js';
+import { withReadyNotes } from '../../src/agent/smelting/commands.js';
 import { attach } from '../helpers/attach.js';
 
 /** Adds `word` to the end of the words. */
@@ -69,4 +70,13 @@ test('a note told once is not used up by an action whose result nobody reads', a
     const command = await agent.actions.runAction('action:collectBlocks', async () => { agent.bot.output += 'Collected 3 oak_log.'; });
     assert.equal(readByModel(agent, command.message), 'Collected 3 oak_log.\nThe chest at 3, 64, 0 is gone.');
     assert.equal(readByModel(agent, 'Collected 1 sand.'), 'Collected 1 sand.', 'told once');
+});
+
+test('lines go under a result\'s words, and a result with no words becomes the lines: a note is never dropped with it', () => {
+    assert.equal(withLines('Collected 3 oak_log.', ['The glass should be done.']), 'Collected 3 oak_log.\nThe glass should be done.');
+    assert.equal(withLines('', ['The glass should be done.', 'So should the iron.']), 'The glass should be done.\nSo should the iron.');
+    assert.equal(withLines('', []), '');
+    // The furnace note is marked told as it is read, so a result with nothing to say must still carry it.
+    assert.equal(withReadyNotes('', ['The glass should be done.']), 'The glass should be done.');
+    assert.equal(withReadyNotes('Done.', []), 'Done.');
 });

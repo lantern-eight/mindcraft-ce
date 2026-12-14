@@ -22,6 +22,7 @@ import { storeOf } from './handle.js';
 import { ask } from '../framework/index.js';
 import { FIELD_OWNERS } from './points.js';
 import { askerOf } from '../turn/asker.js';
+import { withLines } from '../turn/result.js';
 
 export const ago = ms => {
     const seconds = Math.round(ms / 1000);
@@ -293,10 +294,10 @@ export function namePlace(memory, here, name) {
  * once, in passing.
  */
 export function withNotes(result, memory) {
-    if (!memory || !result || (typeof result !== 'object' && typeof result !== 'string')) return result;
+    if (!memory || result == null || (typeof result !== 'object' && typeof result !== 'string')) return result;
     const notes = memory.changes.fresh();
     if (!notes.length) return result;
-    const add = text => (typeof text === 'string' ? `${text}\n${notes.map(note => note.text).join('\n')}` : text);
+    const add = text => (typeof text === 'string' ? withLines(text, notes.map(note => note.text)) : text);
     if (typeof result === 'string') return add(result);
     return { ...result, text: add(result.text), message: add(result.message) };
 }

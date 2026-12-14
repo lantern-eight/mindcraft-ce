@@ -6,6 +6,15 @@ import { RESULT } from './points.js';
 const asIs = text => text;
 
 /**
+ * A result's words with lines added under them, for a module that stands in `RESULT`. A result with no words
+ * (an action that had nothing to say) becomes the lines alone.
+ * @param {string} text
+ * @param {string[]} lines
+ * @returns {string}
+ */
+export const withLines = (text, lines) => (text === '' ? lines : [text, ...lines]).join('\n');
+
+/**
  * A result as the model reads it: its words, with what the agent's modules add in passing (the `RESULT`
  * pipeline, points.js). Call it where the result is handed to the model, once, and not for a result nobody
  * reads: what is told once is told here.
