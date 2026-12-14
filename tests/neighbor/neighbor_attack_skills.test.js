@@ -74,6 +74,18 @@ test('with only mobs that are left alone in view, attackNearest looks around for
     assert.deepEqual(attacked, [2]);
 });
 
+test('a mob that is left alone and out of view after the look around is still why nothing is attacked', async t => {
+    const penned = mob(1, 'cow', 2, { kept: 'it is fenced in, so it is someone\'s' });
+    const { bot, attacked } = botAmong([penned]);
+    // The bot turns to look for a cow it may attack, finds none, and ends the turn facing away from the pen.
+    answer(bot, SEARCH_LOOK, async () => { delete bot.entities[1]; return false; });
+    t.after(() => answer(bot, SEARCH_LOOK, null));
+    assert.equal(await skills.attackNearest(bot, 'cow'), false);
+    assert.deepEqual(attacked, []);
+    assert.match(bot.output, /The cow is left alone: it is fenced in, so it is someone's\. Leave it be\./);
+    assert.doesNotMatch(bot.output, /Could not find any cow/);
+});
+
 test('attackEntity refuses a mob that is left alone before it arms or moves', async () => {
     const kept = mob(1, 'wolf', 3, { kept: 'it is tame' });
     const { bot, attacked } = botAmong([kept]);

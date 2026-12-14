@@ -404,15 +404,18 @@ export async function attackNearest(bot, mobType, kill=true) {
     if (mobType === 'drowned' || mobType === 'cod' || mobType === 'salmon' || mobType === 'tropical_fish' || mobType === 'squid')
         bot.modes.pause('self_preservation'); // so it can go underwater. TODO: have an drowning mode so we don't turn off all self_preservation
     // Fork hooks (docs/core-hooks.md, 27 and 63): look around first when nothing the bot may attack is near, and
-    // take the nearest one it may, past those that are someone's.
-    await lookBeforeSearch(bot, world.getNearbyEntities(bot, 24).find(entity => entity.name === mobType && !sparedBy(bot, entity))?.position);
+    // take the nearest one it may, past those that are someone's. One that is someone's, seen before the bot
+    // turned to look, is still why nothing is attacked when the turn leaves it out of view.
+    const inView = world.getNearbyEntities(bot, 24).filter(entity => entity.name === mobType);
+    const leftAlone = inView.map(entity => sparedBy(bot, entity));
+    await lookBeforeSearch(bot, inView.find((entity, i) => !leftAlone[i])?.position);
     const mobs = world.getNearbyEntities(bot, 24).filter(entity => entity.name === mobType);
     const mob = mobs.find(entity => !sparedBy(bot, entity));
     if (mob) {
         return await attackEntity(bot, mob, kill);
     }
-    if (mobs.length) {
-        log(bot, sparedBy(bot, mobs[0]));
+    if (mobs.length || leftAlone.length) {
+        log(bot, mobs.length ? sparedBy(bot, mobs[0]) : leftAlone[0]);
         return false;
     }
     log(bot, 'Could not find any '+mobType+' to attack.');
