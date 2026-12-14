@@ -7,6 +7,7 @@ import * as skills from './library/skills.js';
 import * as world from './library/world.js';
 import { Vec3 } from 'vec3';
 import {ESLint} from "eslint";
+import { codeRunnerFor } from './action/points.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -36,7 +37,7 @@ export class Coder {
 
     async generateCode(agent_history) {
         // Fair play may turn code writing off; say so before spending a model call.
-        try { this.agent.fairPlay?.codeRunner(); } catch (error) { return error.message; }
+        try { codeRunnerFor(this.agent); } catch (error) { return error.message; }
         await this._ensureReady();
         this.agent.bot.modes.pause('unstuck');
         lockdown();
@@ -178,7 +179,7 @@ export class Coder {
         
         let write_result = await this._writeFilePromise('.' + this.fp + filename, src);
         // Fair play: the code gets the fair facade instead of the raw bot (src/agent/fairplay/code_runner.js).
-        const fairRunner = this.agent.fairPlay?.codeRunner();
+        const fairRunner = codeRunnerFor(this.agent);
         let mainFn;
         if (fairRunner) {
             mainFn = fairRunner.compileTemplate(src).main;

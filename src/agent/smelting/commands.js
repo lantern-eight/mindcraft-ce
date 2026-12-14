@@ -7,25 +7,9 @@
 // way set up for the bot it is run for.
 import { ask } from '../framework/index.js';
 import { SMELT_WAY } from '../library/points.js';
+import { asAction } from '../action/as_action.js';
 
 const OFF = 'Smelting is off (set smelting to true in settings.js).';
-
-/**
- * Makes a command's `perform` run as one of the bot's actions, the way the built-in action commands do:
- * it takes over from whatever the bot was doing, can be interrupted, and gives a result the model can read
- * (with `.structured` for native tool calls).
- */
-function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
-}
 
 /** The commands, as `{action, command}` for registerCommand. */
 export function smeltingCommands() {

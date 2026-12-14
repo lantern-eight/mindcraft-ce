@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: CC0-1.0
 // The action layer: every action the agent's runner starts goes through the action pipeline, where a module can
-// refuse it (src/agent/action/points.js).
+// refuse it (src/agent/action/points.js); a module's command made an action; and what runs the model's code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { ActionManager } from '../../src/agent/action_manager.js';
-import { ACTION } from '../../src/agent/action/points.js';
+import { ACTION, CODE_RUNNER, codeRunnerFor } from '../../src/agent/action/points.js';
+import { asAction } from '../../src/agent/action/as_action.js';
+import { answer } from '../helpers/slots.js';
 import { Refusal } from '../../src/agent/framework/index.js';
 import { attach } from '../helpers/attach.js';
 
@@ -51,4 +53,27 @@ test('a mode\'s action and a resumed one go the same way as a command\'s', async
     await agent.actions.runAction('action:followPlayer', async () => {}, { resume: true });
     await agent.actions.resumeAction();
     assert.deepEqual(seen, ['mode:torch_placing', 'action:followPlayer', 'action:followPlayer']);
+});
+
+test('a module\'s command made an action answers the result\'s words, or the whole result to a tool call', async () => {
+    const agent = agentWithRunner();
+    const labels = [];
+    agent.bot.on('action_start', ({ action }) => labels.push(action));
+    const perform = asAction('tidy', async (a, what, count) => { a.bot.output += `Tidied ${count} ${what}.`; });
+    assert.equal(await perform(agent, 'chests', 2), 'Tidied 2 chests.');
+    const whole = await perform.structured(agent, 'shelves', 1);
+    assert.deepEqual([whole.status, whole.text, whole.success], ['ok', 'Tidied 1 shelves.', true]);
+    assert.deepEqual(labels, ['action:tidy', 'action:tidy']);
+});
+
+test('the model\'s code is run the stock way unless a module answers for it', () => {
+    const agent = agentWithRunner();
+    assert.equal(codeRunnerFor(agent), null);
+    assert.equal(codeRunnerFor({ bot: {} }), null, 'an agent with no modules at all');
+    const runner = { compileBody: () => {} };
+    let off = false;
+    answer(agent, CODE_RUNNER, () => { if (off) throw new Error('Writing code is turned off.'); return runner; });
+    assert.equal(codeRunnerFor(agent), runner);
+    off = true;
+    assert.throws(() => codeRunnerFor(agent), /turned off/, 'the words are for the model');
 });

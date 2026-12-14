@@ -40,6 +40,7 @@ import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { openMemory } from './store.js';
 import { RECORDER, STORE, memoryQuestions, recorderOf } from './handle.js';
 import { actionContext } from '../action_context.js';
+import { asAction } from '../action/as_action.js';
 
 // One navigator per bot, for the world it is in now: the guide travel asks looks the bot's up here.
 const navigators = new WeakMap();
@@ -280,19 +281,6 @@ async function walkToSpot(bot, spot) {
     }
     const p = bot.entity.position;
     return Math.hypot(p.x - spot.x, p.z - spot.z) <= 3;
-}
-
-/** Runs a command's work as one of the bot's actions, as the built-in action commands do. */
-export function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
 }
 
 // !goToPlace: an action, as walking is. After arriving at a told spot it lets the look-around the arrival

@@ -247,7 +247,8 @@ there that you would run yourself.
 | `src/agent/framework/bot_lifetimes.js` | Reads the lifetimes off a mineflayer bot's events |
 | `src/agent/framework/extra_modules.js` | Loads the modules named in `extra_modules` |
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
-| `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides |
+| `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
+| `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message the agent is handed, and a result as the model reads it |
 | `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `readByModel`, which runs the result's pipeline; who a message is from; who is behind what the bot is doing |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |

@@ -22,6 +22,7 @@ import { MAX_SOW, sowField } from './sow.js';
 import { boneMealField } from './bone_meal.js';
 import { composting } from './compost.js';
 import { FIELD_RANGE, blockReader, nearestFarmland, ownerText, tendField } from './tend.js';
+import { asAction } from '../action/as_action.js';
 
 // The model speaks for several people, so "me" and "mine" could mean the player who is talking or the
 // bot. Neither is guessed: the bot's own fields go by the bot's own name.
@@ -85,22 +86,6 @@ export function markField(bot, ownerWord, tendingWord, { book, name = '', player
     return toolResult('ok', `The field of ${field.cells.length} farmland at ${box.min.x}, ${box.min.y}, ${box.min.z}: ${ownerText(now.owner, name)}${how}.`
         + (owner.owner && owner.owner !== ME && owner.owner !== SHARED && !players.some(p => p.toLowerCase() === String(owner.owner).toLowerCase())
             ? ` (${owner.owner} is not a player you have met; check the spelling.)` : ''));
-}
-
-/**
- * Makes a command's `perform` run as one of the bot's actions, as the built-in action commands do: it takes
- * over from what the bot was doing, can be interrupted, and gives a result the model can read.
- */
-function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
 }
 
 /**

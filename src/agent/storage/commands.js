@@ -34,6 +34,7 @@ import { GROUPS, groupOf as groupByName, grouper } from './item_groups.js';
 import { APPROVED, poolsFor } from './permit.js';
 import { runSort } from './sorter.js';
 import { isInbox, purposeOf, purposeText, readPurpose } from './purposes.js';
+import { asAction } from '../action/as_action.js';
 
 // How long a walk to a chest may take before it is called off: a start, plus time for each block of the way.
 const WALK_MS = 8000, WALK_MS_PER_BLOCK = 1500;
@@ -629,23 +630,6 @@ export async function putInChestAt(bot, pos, itemName, num, deps = {}) {
 }
 
 // ---- The commands, as the model calls them ----
-
-/**
- * Makes a command's `perform` run as one of the bot's actions, the way the built-in action commands
- * do: it takes over from whatever the bot was doing, can be interrupted, and gives a result the model
- * can read (with `.structured` for native tool calls).
- */
-export function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
-}
 
 const COORDS = {
     'x': { type: 'int', description: 'The x coordinate of the chest.', domain: [-Infinity, Infinity] },

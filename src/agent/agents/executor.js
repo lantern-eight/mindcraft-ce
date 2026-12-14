@@ -6,6 +6,7 @@ import { visionSettings } from '../vision/vision_settings.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { Vec3 } from 'vec3';
+import { codeRunnerFor } from '../action/points.js';
 
 const log = createLogger('ExecutorAgent');
 
@@ -18,7 +19,7 @@ export class ExecutorCodeAgent {
     async executeTask(task, context) {
         if (!settings.allow_insecure_coding) throw new Error('Code execution is disabled');
         // Fair play may turn code writing off; say so before spending a model call.
-        try { this.agent.fairPlay?.codeRunner(); } catch (error) { return error.message; }
+        try { codeRunnerFor(this.agent); } catch (error) { return error.message; }
         log.info(`Task: ${task}`);
 
         let lastError = null;
@@ -106,7 +107,7 @@ export class ExecutorCodeAgent {
         const bot = agent.bot;
 
         // Fair play: run in a fair-play compartment, with no agent and no host globals.
-        const fairRunner = agent.fairPlay?.codeRunner();
+        const fairRunner = codeRunnerFor(agent);
         const wrappedFn = fairRunner ? fairRunner.compileBody([], functionBody) : new Function(
             'agent', 'bot', 'skills', 'world', 'Vec3', 'log',
             `return (async () => {\n${functionBody}\n})();`

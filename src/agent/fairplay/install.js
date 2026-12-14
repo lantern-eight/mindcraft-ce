@@ -41,7 +41,7 @@ import { tiltWalkingLook } from './walking_gaze.js';
 import { paceLooks } from './turn_speed.js';
 import { aimDigs } from './dig_aim.js';
 import { KEY_WALK, MODE_LOAD, MODE_SWITCH } from '../body/points.js';
-import { ACTION } from '../action/points.js';
+import { ACTION, CODE_RUNNER } from '../action/points.js';
 import { RESULT } from '../turn/points.js';
 import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
@@ -50,7 +50,8 @@ import { registerMode } from '../modes.js';
 import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { digStairsDown } from '../library/stairs_down.js';
 import { withSearchHint } from './commands.js';
-import worldMemory, { asAction } from '../memory/index.js';
+import worldMemory from '../memory/index.js';
+import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
@@ -251,6 +252,8 @@ function setup(ctx) {
     ctx.provide(SIGHT_RULES, policy);
     // And what the bot hears, for the reflexes and for what the model is told of its surroundings.
     ctx.provide(HEARING, { onHeard: handle.onHeard, lines: handle.heardLines });
+    // What the coder and the code agents run the model's code with.
+    ctx.provide(CODE_RUNNER, () => handle.codeRunner());
 
     // What the stock skills and world.js ask of fair play (library/points.js), answered once, at the first spawn.
     let answered = false;

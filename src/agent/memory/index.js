@@ -14,7 +14,7 @@
 export { worldMemory as default } from './install.js';
 
 // Turning it on for an agent by hand.
-export { installWorldMemory, attachWorldMemory, RECORDING_RULES, placeBank, asAction } from './install.js';
+export { installWorldMemory, attachWorldMemory, RECORDING_RULES, placeBank } from './install.js';
 // The pieces, for a host that puts them together its own way: the store, the recorder that fills it from what the
 // bot sees, and the navigator that walks the trail it keeps.
 export { openMemory } from './store.js';

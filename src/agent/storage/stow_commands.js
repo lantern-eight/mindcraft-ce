@@ -22,7 +22,7 @@ import { handOver } from './hand_over.js';
 import { craftRecipe } from '../library/skills.js';
 import * as world from '../library/world.js';
 import { carriedTool, craftOrder, craftPlan, fetchOrder, isLog, isPlanks, planksOf, readKind, readMaterial, SHAPES } from './tool_kit.js';
-import { asAction, chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
+import { chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
 import { ME, SHARED } from './chest_book.js';
 import { isSortable } from './chests.js';
 import { grouper } from './item_groups.js';
@@ -31,6 +31,7 @@ import { fileInbox } from './inbox.js';
 import { fitFor, isInbox } from './purposes.js';
 import { fetchItem, lookInto, putAway } from './stow.js';
 import { ANY, putInto, takeFrom } from './take_put.js';
+import { asAction } from '../action/as_action.js';
 
 /** How far away chests may be to put things away in them, at most. A storage room, not the whole base. */
 export const PUT_RANGE = 32;

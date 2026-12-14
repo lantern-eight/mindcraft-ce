@@ -5,6 +5,7 @@ import path from 'path';
 import { codeAgentResponseFormat } from './responseFormat.js';
 import settings from '../settings.js';
 import { createLogger } from '../../utils/logger.js';
+import { codeRunnerFor } from '../action/points.js';
 
 const log = createLogger('CodeAgent');
 
@@ -60,7 +61,7 @@ export class CodeAgent {
         if (!settings.allow_insecure_coding) throw new Error('Code generation is disabled');
         validateAugmentSpec(spec);
         // Fair play may turn code writing off; checked before spending a model call.
-        const fairRunner = this.agent.fairPlay?.codeRunner();
+        const fairRunner = codeRunnerFor(this.agent);
         const { augment_name, description, parameters, task_context } = spec;
         log.info(`Generating augment: ${augment_name}`);
 
