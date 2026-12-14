@@ -125,9 +125,18 @@ const hazardRules = new WeakMap(); // bot -> the rule for lava, fire and TNT (ha
 
 /**
  * Puts one bot's use of lava, fire and TNT under the rule: placing or using one where it would endanger what
- * is someone's is refused. Nothing is asked while the bot holds anything else.
+ * is someone's is refused. Nothing is asked while the bot holds anything else, nor for a click on a block that
+ * takes the click itself (a chest, a table, a bed, a door), which uses nothing in the hand.
+ *
+ * A refusal is thrown at once, before the call starts, never handed back as a rejected promise (the pipelines
+ * answer at once, src/agent/body/points.js): mineflayer opens a block, crafts at a table and goes to bed by
+ * clicking without waiting for the click, and fair play passes `activateItem` on without waiting either. Thrown
+ * at once, the refusal ends the caller there, with the reason; handed back later, nobody would catch it, and an
+ * opening would wait for a window that never opens. Each method stays as it was otherwise: `activateItem`
+ * returns at once, as mineflayer's does.
  * @param {object} ctx - the module's context: the guard is on until it stops
- * @param {{refusal: (itemName: string, position: object) => object|null}} rule - from hazards.js
+ * @param {{refusal: (itemName: string, position: object) => object|null, takesClick?: (block: object) => boolean}} rule -
+ *   from hazards.js
  */
 export function guardHazards(ctx, rule) {
     const { bot } = ctx;
@@ -140,7 +149,8 @@ export function guardHazards(ctx, rule) {
         const where = `${Math.floor(position.x)}, ${Math.floor(position.y)}, ${Math.floor(position.z)}`;
         throw Object.assign(new Error(`Using ${item} at ${where} refused: ${reason.text}. ${reason.hint}`), { code: 'good_neighbor', reason: reason.why });
     };
-    // Stands in one of the bot's methods: `spot` says, from its arguments, which item is used and where it would land.
+    // Stands in one of the bot's methods: `spot` says, from its arguments, which item is used and where it would
+    // land, or nothing when no item is used.
     const guard = (point, spot) => ctx.intercept(point, 'protect', (next, ...args) => {
         check(...(spot(...args) ?? []));
         return next(...args);
@@ -151,7 +161,9 @@ export function guardHazards(ctx, rule) {
         ? { x: reference.position.x + face.x, y: reference.position.y + face.y, z: reference.position.z + face.z } : reference?.position);
     guard(PLACE_BLOCK, (reference, face) => [held(), beside(reference, face)]);
     guard(PLACE_BLOCK_WITH_OPTIONS, (reference, face) => [held(), beside(reference, face)]);
-    guard(ACTIVATE_BLOCK, block => [held(), block?.position]);
+    // A click on a chest, a table or a door goes to the block, unless the bot is crouching.
+    const crouching = () => bot.getControlState?.('sneak') === true || bot.controlState?.sneak === true;
+    guard(ACTIVATE_BLOCK, block => (rule.takesClick?.(block) && !crouching() ? null : [held(), block?.position]));
     // A bucket is emptied where the bot looks, or where it stands when it looks at nothing.
     guard(ACTIVATE_ITEM, offHand => [offHand ? bot.inventory?.slots?.[bot.getEquipmentDestSlot?.('off-hand')]?.name : held(),
         bot.blockAtCursor?.(5)?.position ?? bot.entity?.position]);

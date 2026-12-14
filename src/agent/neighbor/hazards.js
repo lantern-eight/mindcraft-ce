@@ -30,6 +30,21 @@ const HAZARDS = {
     tnt: { what: 'TNT', reach: 8, harm: 'would blow it up', burnsOnly: false },
 };
 
+// Blocks a right-click works on by itself: it opens, toggles or uses the block, and the item in the hand is not
+// used. So clicking a chest or a crafting table with TNT or a lava bucket in the hand puts nothing anywhere.
+// By Java's names. A door or trapdoor of iron is not among them: it doesn't open by hand, so the click goes to
+// the item.
+const TAKES_CLICK = new Set(['chest', 'trapped_chest', 'ender_chest', 'barrel', 'shulker_box', 'hopper', 'dropper',
+    'dispenser', 'furnace', 'blast_furnace', 'smoker', 'crafting_table', 'crafter', 'cartography_table',
+    'smithing_table', 'fletching_table', 'stonecutter', 'loom', 'grindstone', 'anvil', 'chipped_anvil',
+    'damaged_anvil', 'enchanting_table', 'brewing_stand', 'beacon', 'lectern', 'lever', 'note_block', 'repeater',
+    'comparator', 'daylight_detector', 'bell']);
+const TAKES_CLICK_ENDS = ['_shulker_box', '_bed', '_door', '_trapdoor', '_fence_gate', '_button'];
+
+/** Does a right-click on this block (by its Java name) go to the block, using nothing in the hand? */
+export const takesTheClick = name => typeof name === 'string' && !name.startsWith('iron_')
+    && (TAKES_CLICK.has(name) || TAKES_CLICK_ENDS.some(end => name.endsWith(end)));
+
 /** The hazard an item is, or null: `{what, reach, harm, burnsOnly}`. */
 export const hazardOf = itemName => (typeof itemName === 'string' && Object.hasOwn(HAZARDS, itemName) ? HAZARDS[itemName] : null);
 
@@ -43,10 +58,13 @@ export const hazardOf = itemName => (typeof itemName === 'string' && Object.hasO
  * @param {() => {who: string, position: {x: number, y: number, z: number}}[]} [options.others] - the players and
  *   animals near that the bot leaves alone
  * @returns {{refusal: (itemName: string, position: {x: number, y: number, z: number}) =>
- *   ({why: 'hazard', text: string, hint: string}|null)}} why the item may not be used at that spot, or null
+ *   ({why: 'hazard', text: string, hint: string}|null), takesClick: (block: {name: string}) => boolean}}
+ *   `refusal` says why the item may not be used at that spot, or null; `takesClick` whether a right-click on the
+ *   block goes to the block and uses nothing in the hand
  */
 export function createHazardRule({ blockAt, refusalOf = null, javaName = name => name, others = () => [] }) {
     return {
+        takesClick: block => Boolean(block?.name) && takesTheClick(javaName(block.name)),
         refusal(itemName, position) {
             const hazard = hazardOf(itemName);
             if (!hazard || !position) return null;

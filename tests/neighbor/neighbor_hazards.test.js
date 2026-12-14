@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { createHazardRule, hazardOf } from '../../src/agent/neighbor/hazards.js';
 import { guardHazards } from '../../src/agent/neighbor/enforce.js';
+import { takesTheClick } from '../../src/agent/neighbor/hazards.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { attach } from '../helpers/attach.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
@@ -104,7 +105,7 @@ function handyBot({ held = 'lava_bucket', loaded = true } = {}) {
 /** A stand-in rule: nothing hazardous at x of 10 or more, and it notes what it was asked. */
 function lineRule() {
     const asked = [];
-    return { asked, refusal(item, position) {
+    return { asked, takesClick: target => takesTheClick(target?.name ?? ''), refusal(item, position) {
         asked.push([item, Math.floor(position.x), Math.floor(position.y), Math.floor(position.z)]);
         return position.x >= 10 ? { why: 'hazard', text: `lava this close to oak_planks at 12, 64, 0 would flood or burn it`, hint: 'Keep it away.' } : null;
     } };
@@ -140,6 +141,50 @@ test('using a hazard is checked where it would land, and refused there with the 
     unguard();
     await bot.placeBlock(block(9), new Vec3(1, 0, 0));
     assert.equal(bot.calls.at(-1)[0], 'placeBlock', 'undone: nothing is refused');
+});
+
+test('a click a block takes (a chest, a table, a bed, a door) uses nothing in the hand, and is not asked about', async () => {
+    const rule = lineRule();
+    for (const held of ['lava_bucket', 'flint_and_steel', 'tnt']) {
+        const bot = handyBot({ held });
+        guard(bot, rule);
+        for (const name of ['chest', 'crafting_table', 'furnace', 'red_bed', 'oak_door', 'spruce_trapdoor', 'oak_fence_gate', 'stone_button', 'lever', 'anvil', 'shulker_box', 'lime_shulker_box'])
+            await bot.activateBlock(block(10, 64, 0, name));
+        assert.equal(bot.calls.length, 12, held);
+        // A door or trapdoor of iron doesn't open by hand, so the click goes to the item in it.
+        assert.throws(() => bot.activateBlock(block(10, 64, 0, 'iron_door')), refusedHazard, held);
+        assert.throws(() => bot.activateBlock(block(10, 64, 0, 'iron_trapdoor')), refusedHazard, held);
+        // Crouching, a click goes to the item whatever the block.
+        bot.getControlState = state => state === 'sneak';
+        assert.throws(() => bot.activateBlock(block(10, 64, 0, 'chest')), refusedHazard, held);
+    }
+    assert.deepEqual(rule.asked.filter(([, x]) => x !== 10), [], 'nothing else was asked');
+    // Flint and steel on a block of TNT lights it.
+    const lighter = handyBot({ held: 'flint_and_steel' });
+    guard(lighter, lineRule());
+    assert.throws(() => lighter.activateBlock(block(10, 64, 0, 'tnt')), refusedHazard);
+});
+
+test('a refusal is thrown at once, so a caller that does not wait for the call still gets it', async () => {
+    const bot = handyBot({ held: 'lava_bucket' });
+    // mineflayer's activateItem is not async: it sends the packet and returns.
+    bot.activateItem = (...args) => { bot.calls.push(['activateItem', ...args]); return 'sent'; };
+    guard(bot, lineRule());
+    assert.equal(bot.activateItem(), 'sent', 'still a plain call, not a promise');
+    bot.blockAtCursor = () => ({ name: 'stone', position: new Vec3(11, 63, 0) });
+    assert.throws(() => bot.activateItem(), refusedHazard);
+    assert.throws(() => bot.activateBlock(block(10)), refusedHazard);
+    // As mineflayer opens a block: it clicks without waiting, then waits for the window. A refused click ends
+    // the opening there, with the reason, rather than leaving it waiting for a window that never opens.
+    const openBlock = async target => {
+        bot.activateBlock(target);
+        await new Promise(resolve => bot.once('windowOpen', resolve));
+        return 'window';
+    };
+    await assert.rejects(openBlock(block(10)), refusedHazard);
+    const opened = openBlock(block(10, 64, 0, 'chest'));
+    bot.emit('windowOpen');
+    assert.equal(await opened, 'window', 'a chest opens as ever, with lava in the hand');
 });
 
 test('anything else in the hand is used as before, without a question asked', async () => {
