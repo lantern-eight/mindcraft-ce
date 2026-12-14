@@ -489,8 +489,13 @@ try {
         assert.match(hunt.text, /Successfully killed cow/, hunt.text);
         const left = [alive('cow', 0, 5), alive('cow', 0, 7)].filter(Boolean).length;
         assert.equal(left, 1, 'one cow was let, and one is left');
+        // The hunt leaves the bot facing wherever the kill and the pickup took it; seeing narrowly, it knows of the
+        // cow left only once it looks into the pen again, as it did before the first try.
+        await faceToward(bot, new Vec3(0.5, 70.7, 6.5));
+        await delay(800);
         const again = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 1);
-        assert.match(again.text, /is left alone: it is fenced in/, `${again.text} The cows it knows of: ${JSON.stringify(cowsKnown())}`);
+        const pos = bot.entity.position;
+        assert.match(again.text, /is left alone: it is fenced in/, `${again.text} The cows it knows of: ${JSON.stringify(cowsKnown())}; the bot at ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}, yaw ${bot.entity.yaw.toFixed(2)}`);
         assert.deepEqual(missing('oak_fence', [-2, 70, 4], [2, 70, 4]), [], 'and the fence is whole');
         return { refused: refused.text.trim().slice(-260), said: said[0] };
     });
