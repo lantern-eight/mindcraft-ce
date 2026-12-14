@@ -92,6 +92,9 @@ the Mindcraft-CE commit it is built on.
   hole for ten minutes (further after a second hole into the same water), leaves the two blocks under the bed
   alone too, since a bed of sand falls into what is dug under it, and tunnels on underneath until it is past
   ([docs/route-planning.md](docs/route-planning.md)).
+- A bot whose stair has just flooded from a hole it plugged waits a few seconds for the water to run off, then
+  goes on. It used to find no way down its wet stair, say it was shut in, and dig a new tunnel right beside the
+  hole, into the same lake again.
 
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 
