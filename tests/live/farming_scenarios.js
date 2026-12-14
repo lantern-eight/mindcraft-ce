@@ -396,16 +396,28 @@ try {
         const began = Date.now(), drops = [];
         const onDrop = entity => drops.push(`${entity.getDroppedItem?.()?.name ?? '?'} after ${Date.now() - began} ms at ${entity.position.x.toFixed(1)},${entity.position.y.toFixed(1)},${entity.position.z.toFixed(1)}`);
         bot.on('itemDrop', onDrop);
+        // Each walk the collecting asked for, for a failure to show: when, to what (a drop, with where it was
+        // then), from where, and how it ended.
+        const walks = [];
+        const spot = p => `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`;
+        const goto = bot.pathfinder.goto;
+        bot.pathfinder.goto = async (goal, ...rest) => {
+            const drop = goal?.entity?.name === 'item' ? goal.entity : null;
+            const walk = `${Date.now() - began} ms: to ${drop ? `drop ${drop.id} at ${spot(drop.position)}` : goal?.constructor?.name} from ${spot(bot.entity.position)}`;
+            const ended = how => walks.push(`${walk}; ${how} after ${Date.now() - began} ms at ${spot(bot.entity.position)}${drop ? `, the drop ${bot.entities[drop.id] ? `at ${spot(drop.position)}` : 'gone'}` : ''}`);
+            try { const done = await goto.call(bot.pathfinder, goal, ...rest); ended('arrived'); return done; }
+            catch (error) { ended(`failed (${error?.message})`); throw error; }
+        };
         let result;
         try { result = await act('test:collect', () => skills.collectBlockResult(bot, CANE, 2)); }
-        finally { bot.off('itemDrop', onDrop); }
+        finally { bot.off('itemDrop', onDrop); bot.pathfinder.goto = goto; }
         const took = Date.now() - began;
         const said = String(result.text ?? result.message ?? result).replace(/\n/g, ' | ');
         // Every drop still on the ground, however far, and where the bot ended.
         const left = () => {
             const still = items().map(e => `${e.getDroppedItem?.()?.name ?? '?'} at ${e.position.x.toFixed(1)},${e.position.y.toFixed(1)},${e.position.z.toFixed(1)}`);
             const b = bot.entity.position;
-            return ` drops: ${drops.join('; ')}; collecting took ${took} ms; still lying: ${still.join('; ') || 'nothing'}; the bot at ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)}; ${String(bot.output ?? '').replace(/\n/g, ' | ')}`;
+            return ` drops: ${drops.join('; ')}; collecting took ${took} ms; walks: ${walks.join(' / ') || 'none'}; still lying: ${still.join('; ') || 'nothing'}; the bot at ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)}; ${String(bot.output ?? '').replace(/\n/g, ' | ')}`;
         };
         assert.equal(raw(-3, Y + 1, 4)?.name, CANE, `the stalk's bottom block stays: ${said}`);
         assert.equal(raw(-3, Y + 2, 4)?.name, 'air', `the stalk above it is cut: ${said}`);
