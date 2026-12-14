@@ -37,11 +37,12 @@ test('when the hand changes during the look, no click goes out', async () => {
     assert.deepEqual(emptied.clicks, []);
 });
 
-test('a click with an empty hand that stays empty, as on a button, goes out', async () => {
-    const { bot, clicks } = placer();
-    bot.heldItem = null;
-    await bot._genericPlace(floor, NORTH, { itemUseLifecycle: false });
+test('a click that uses a block and places nothing (Bedrock\'s activateBlock, a bucket filled) is left as it was', async () => {
+    const { bot, clicks, looks } = placer({ during: b => { b.heldItem = { type: 9, name: 'iron_pickaxe' }; } });
+    await bot._genericPlace(floor, NORTH, { swingArm: 'right', itemUseLifecycle: false });
+    assert.deepEqual(looks, []);
     assert.equal(clicks.length, 1);
+    assert.deepEqual(clicks[0].options, { swingArm: 'right', itemUseLifecycle: false });
 });
 
 test('a placing told not to look, or from the off-hand, is left as it was', async () => {
