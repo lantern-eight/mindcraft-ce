@@ -123,6 +123,8 @@ export const worldMemory = defineModule({
     about: 'The bot remembers what it has seen: chests, places, the ground it walked',
     // The shipped settings turn world memory on. A config that leaves the key out gets none.
     enabled: config => config.world_memory === true,
+    // The two files that only know about blocks: what a chest, a door or a crop is, and block states by name.
+    shares: ['kinds.js', 'block_state.js'],
     setup,
 });
 

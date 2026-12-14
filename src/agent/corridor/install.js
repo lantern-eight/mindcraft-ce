@@ -27,7 +27,7 @@ import { lookAround } from '../perception/look_around.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { GIVEN_UP, WAY_PRICE, WORLD_MEMORY } from '../memory/points.js';
 import { mapRouteFor } from './map_route.js';
-import { stuckHolder } from '../recovery/install.js';
+import { stuckHolder } from '../recovery/index.js';
 
 /**
  * What the hand-back weighs: the bot's health and food, the time of day, and the other players near it, as the

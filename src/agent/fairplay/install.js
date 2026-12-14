@@ -55,7 +55,7 @@ import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
-import { routing } from '../corridor/install.js';
+import routing from '../corridor/index.js';
 import { scopeOf } from '../scope/scope.js';
 import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
@@ -117,6 +117,8 @@ export const fairPlay = defineModule({
     name: 'fair_play',
     about: 'The bot plays by the rules a player has: it knows only what it has seen, and reaches, turns and digs as a player can',
     enabled: (config, profile) => resolvePolicy({ ...config, ...profile }).mode !== 'off',
+    // Whether the camera is fair under the settings, which the command list and the vision settings read.
+    shares: ['vision_rule.js'],
     setup,
 });
 

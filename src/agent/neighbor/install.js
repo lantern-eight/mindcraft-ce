@@ -29,6 +29,8 @@ export const goodNeighbor = defineModule({
     name: 'good_neighbor',
     about: 'The bot does not break what other players built',
     enabled: config => goodNeighborRules(config).protect_builds === true,
+    // What the settings mean as rules, which fair play's policy reads too.
+    shares: ['rules.js'],
     setup,
 });
 

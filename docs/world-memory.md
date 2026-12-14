@@ -431,8 +431,9 @@ shapes a hop past a blockage on the trail. A waypoint shared in chat it takes in
 `message` pipeline (`src/agent/turn/points.js`), before the model is asked.
 
 Code outside the folder imports only `index.js`, and `kinds.js` and
-`block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
-sides of this.
+`block_state.js`, which only know about blocks and run nothing (the module's `shares`).
+`tests/framework/module_imports.test.js` keeps that for every module, and `tests/memory/memory_imports.test.js`
+keeps what memory itself may import.
 
 At run time a module asks for memory's handle at its slot, `ask(agent, WORLD_MEMORY)` (`points.js`,
 [framework.md](framework.md)), which has no answer with world memory off. A host or a test can read the same

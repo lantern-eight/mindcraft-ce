@@ -35,6 +35,7 @@ export default defineModule({
 | `name` | Yes | Lower case with underscores. Where one setting turns the module on, the setting's name |
 | `about` | No | One line on what the module does, for the listing |
 | `enabled(config, profile)` | No | Whether the module runs for this agent. Left out, it always runs |
+| `shares` | No | Files of the module's folder that code outside it may import, besides `index.js` and `points.js` |
 | `setup(ctx)` | Yes | Attaches the module. Runs once, when the agent starts. What it returns is kept as the module's handle |
 
 The rules:
@@ -45,6 +46,11 @@ The rules:
   on is never passed over: a missing guard is worse than a bot that does not start.
 - **A manifest is checked when it is defined.** A key no module has (a misspelled `enabled`, say) is an
   error at load.
+- **A module's folder is its own.** Code outside it imports its `index.js` (the manifest, and what the module
+  offers as plain functions), its `points.js` (the slots, pipelines and registries it owns), and the files it
+  names in `shares`: ones that keep nothing and set nothing up, such as what a setting means or what a block
+  is. What a module wants of another's state it asks at a slot. `tests/framework/module_imports.test.js`
+  keeps this for every module on the list.
 
 ## What `setup` Is Handed
 
@@ -287,6 +293,6 @@ there that you would run yourself.
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
-| `tests/framework/` | The tests of all of the above |
+| `tests/framework/` | The tests of all of the above, and the guard on what is imported of a module |
 | `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |
 | `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, or stands in for the action runner |

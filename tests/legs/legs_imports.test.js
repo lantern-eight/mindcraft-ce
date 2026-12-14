@@ -9,7 +9,9 @@ import path from 'node:path';
 import { localImportsOf } from '../helpers/local_imports.js';
 
 const LEGS = 'src/agent/legs';
-const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/body/', 'src/agent/library/place_costs.js'];
+const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/body/', 'src/agent/library/place_costs.js',
+    // The stock walk, loaded when a long walk is made in stretches and was handed no other.
+    'src/agent/library/skills.js'];
 
 // The files outside fair play that import from it, each with its reason.
 const IMPORTS_FAIR_PLAY = {

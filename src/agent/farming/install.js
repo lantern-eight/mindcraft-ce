@@ -28,7 +28,7 @@ import { fieldOwnerWords, loadFieldBook } from './field_book.js';
 import { STORER } from '../storage/points.js';
 import { FIELD_OWNERS, WORLD_MEMORY } from '../memory/points.js';
 import { cropPermits, soilTiller } from './neighborly.js';
-import { protectorOf } from '../neighbor/enforce.js';
+import { protectorOf } from '../neighbor/index.js';
 import { MODES } from '../tick/points.js';
 import { fieldTendingMode } from './mode.js';
 import { holdJump } from './tend.js';
