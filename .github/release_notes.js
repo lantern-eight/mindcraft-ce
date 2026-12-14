@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // The notes of a GitHub release: the version's own section of the changelog, as it was written for the release.
 //   node .github/release_notes.js v1.47.0-bedrock.1.49.0 [folder]
+//   node .github/release_notes.js framework-v1.0.0-bedrock.1.0.0 [folder]   (a line of its own: tests/helpers/release_line.js)
 // Prints the notes, or fails when no changelog has the version, so that a release is never published empty. The
 // changelogs are read from the folder given (the release workflow puts the tagged commit's there), or from here.
 //
@@ -18,6 +19,9 @@ const FILES = [
 ];
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The version a tag names: `v1.0.0` and `framework-v1.0.0` both name `1.0.0`. */
+export const versionOf = tag => tag.replace(/^(?:[a-z]+(?:-[a-z]+)*-)?v(?=\d)/, '');
 
 /**
  * The body of a version's section: everything under its `## [version]` heading, up to the next `## ` heading or
@@ -66,12 +70,12 @@ export function unwrap(text) {
 
 /**
  * The release notes for a tag, from the changelogs given.
- * @param {string} tag - `v` and the version
+ * @param {string} tag - the line's prefix (`v` on the main line) and the version
  * @param {{text: string, heading: string|null}[]} changelogs - each file's text, and the heading its section goes under
  * @returns {string|null} null when no changelog has the version
  */
 export function releaseNotes(tag, changelogs) {
-    const version = tag.replace(/^v/, '');
+    const version = versionOf(tag);
     const parts = [];
     let link = null;
     for (const { text, heading } of changelogs) {
@@ -96,7 +100,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         .map(({ file, heading }) => ({ text: readFileSync(path.join(folder, file), 'utf8'), heading }));
     const notes = releaseNotes(tag, changelogs);
     if (!notes) {
-        console.error(`No changelog section for ${tag}: add one under "## [${tag.replace(/^v/, '')}]" before releasing.`);
+        console.error(`No changelog section for ${tag}: add one under "## [${versionOf(tag)}]" before releasing.`);
         process.exit(1);
     }
     process.stdout.write(notes);

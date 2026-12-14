@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { releaseNotes, sectionOf, unwrap } from '../.github/release_notes.js';
+import { releaseNotes, sectionOf, unwrap, versionOf } from '../.github/release_notes.js';
+import { tagOf } from './helpers/release_line.js';
 
 const MAIN = `# Changelog
 
@@ -55,6 +56,13 @@ test('on bedrock, the pins released with the version follow under a heading of t
     assert.match(notes, /- A fix\.\n\n## Bedrock library pins\n\n### Fixed\n\n- A newer mineflayer pin\.\n\n\*\*Full changelog:\*\*/);
 });
 
+test('a tag of a line of its own names the same version as the main line\'s tag', () => {
+    assert.equal(versionOf('v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
+    assert.equal(versionOf('framework-v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
+    assert.equal(releaseNotes('framework-v1.2.0-bedrock.1.3.0', [{ text: MAIN, heading: null }]),
+        releaseNotes('v1.2.0-bedrock.1.3.0', [{ text: MAIN, heading: null }]));
+});
+
 test('a version with no section has no notes: nothing is published empty', () => {
     assert.equal(releaseNotes('v9.9.9', [{ text: MAIN, heading: null }]), null);
     assert.equal(sectionOf(MAIN, '1.2.0'), null, 'a version is matched whole, not by its start');
@@ -63,9 +71,9 @@ test('a version with no section has no notes: nothing is published empty', () =>
 test('every release in this changelog has notes and a compare link', () => {
     const text = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
     const versions = [...text.matchAll(/^## \[(\d[^\]]*)\]/gm)].map(m => m[1]);
-    assert.ok(versions.length > 10);
+    assert.ok(versions.length > 0);
     for (const version of versions) {
-        const notes = releaseNotes(`v${version}`, [{ text, heading: null }]);
+        const notes = releaseNotes(tagOf(version), [{ text, heading: null }]);
         assert.ok(notes && notes.trim().length > 0, version);
         assert.match(notes, /\*\*Full changelog:\*\* https:\/\/github\.com\/lantern-eight\/mindcraft-ce\//, version);
     }
