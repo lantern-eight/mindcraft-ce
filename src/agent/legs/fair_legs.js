@@ -1532,8 +1532,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // its feet are in water and its head isn't in air, and floating when no solid block is under its feet.
     //
     // A tunnel dug out of that water fills with it as it is dug: the pond runs in after the bot, level and down,
-    // as far as water runs. So the digs of the next steps are under water too, though their cells are rock while
-    // the route is planned: `flood` on a step is how much further the water it left still runs (floodAt).
+    // as far as water runs, and into a cell a block up too while the pond's own water stands beside that cell
+    // (floodsInto). So the digs of the next steps are under water too, though their cells are rock while the route
+    // is planned: `flood` on a step is how much further the water it left still runs (floodAt). A flooded cell of
+    // the tunnel is water with rock over it, and costs what a step swimming under a roof does.
     function wetDigPrice(movements, node, move, flood) {
         if (!flood) return 0;
         const afloat = isWater(movements.getBlock(node, 0, 0, 0)) && movements.getBlock(node, 0, -1, 0).boundingBox !== 'block';
@@ -1557,6 +1559,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (!isWater(movements.getBlock(node, 0, 0, 0))) return node.flood ?? 0;
         const head = movements.getBlock(node, 0, 1, 0);
         return head.boundingBox === 'empty' && !isWater(head) ? 0 : FLOW_REACH + 1;
+    }
+    // Does the water a step leaves run into the cell it goes to? Level and down it does. Water doesn't run up, but
+    // a step up out of a cell of water with water at the head too opens a cell beside that upper water, which runs
+    // in level.
+    function floodsInto(movements, node, move) {
+        if (move.y <= node.y) return true;
+        return move.y === node.y + 1 && isWater(movements.getBlock(node, 0, 0, 0)) && isWater(movements.getBlock(node, 0, 1, 0));
     }
     // Is there water the bot knows of near a block a step digs, with the bot out of the water: up to
     // WATER_BESIDE_BAND blocks to either side of it in a straight line, a block higher, level or a block lower?
@@ -1676,7 +1685,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         neighbors = neighbors.filter(move => digDeepSnow(movements, node, move));
         const flood = floodAt(movements, node);
         for (const move of neighbors) {
-            if (flood > 1 && move.y <= node.y && !isWater(movements.getBlock(move, 0, 0, 0))) move.flood = flood - 1;
+            if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
@@ -1691,7 +1700,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (move.y > node.y && move.x === node.x && move.z === node.z && movements.getBlock(node, 0, 0, 0)?.name === 'vine') {
                 move.cost += VINE_CLIMB_PRICE;
             }
-            if (roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
+            if (move.flood || roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             const ground = movements.getBlock(move, 0, -1, 0);
             if (ground && !ground.unseen && javaName(ground) === 'farmland') {
                 move.cost += FIELD_PRICE;
