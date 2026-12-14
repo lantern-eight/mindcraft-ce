@@ -4,9 +4,6 @@
 // book. A fake room of chests. No server, no model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { chestRefusal, setChestRule } from '../../src/agent/library/chest_rule.js';
@@ -14,6 +11,7 @@ import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { chestUseRefusal } from '../../src/agent/storage/commands.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -71,7 +69,7 @@ test('chest sorting installs the rule under good_neighbor.protect_chests, and wh
     const agent = agentIn(room, bot, 'Keeper');
     installStorage(agent, {
         config: { chest_sorting: true, good_neighbor: { protect_chests: true }, host: 'localhost', port: 25565, world_id: 'chest-rule' },
-        bookDir: mkdtempSync(path.join(tmpdir(), 'chest-rule-')), deps: roomDeps(room),
+        bookDir: tempDir('chest-rule-'), deps: roomDeps(room),
     });
     const chest = room.blockAt(posOf('0,64,0'));
     // Nobody can tell who is behind it: never refused on a guess.
@@ -99,7 +97,7 @@ test('with protect_chests off, or good-neighbor rules off, no rule is installed'
         const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27) } });
         const agent = agentIn(room, bot, 'Other');
         installStorage(agent, { config: { ...config, host: 'localhost', port: 25565, world_id: 'chest-rule-off' },
-            bookDir: mkdtempSync(path.join(tmpdir(), 'chest-rule-')), deps: roomDeps(room) });
+            bookDir: tempDir('chest-rule-'), deps: roomDeps(room) });
         // The bot prompting itself, beside a chest nobody has said anything about: stock behavior.
         await agent.handleMessage('system', async () => {
             assert.equal(chestRefusal(bot, room.blockAt(posOf('0,64,0')), 'take'), null);
@@ -119,7 +117,7 @@ test('with good-neighbor rules installed too, the bot\'s hands at a chest follow
     const config = { chest_sorting: true, store_and_fetch: true,
         good_neighbor: { protect_builds: false, protect_animals: false, protect_players: false, protect_chests: true },
         host: 'localhost', port: 25565, world_id: 'chest-rule-both' };
-    const storage = installStorage(agent, { config, bookDir: mkdtempSync(path.join(tmpdir(), 'chest-rule-')), deps: roomDeps(room) });
+    const storage = installStorage(agent, { config, bookDir: tempDir('chest-rule-'), deps: roomDeps(room) });
     const neighbor = installGoodNeighbor(agent, { config });
     try {
         storage.book().mark(found('0,64,0'), { owner: 'Alice', holds: ['plants'] });

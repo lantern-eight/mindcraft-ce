@@ -3,14 +3,12 @@
 // near or far, with the question to ask a player. And !recall is told whose each remembered chest is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { fetchHere, holdersBeyondWalk } from '../../src/agent/storage/stow_commands.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { chestOwnersOf } from '../../src/agent/library/chest_owners.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -101,7 +99,7 @@ test('chest sorting tells !recall whose a remembered chest is', () => {
     const agent = { name: 'Owner', bot };
     assert.equal(chestOwnersOf(bot)({ x: 0, y: 64, z: 0, name: 'chest' }), null, 'nothing installed: nothing said');
     const storage = installStorage(agent, { config: { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'chest-owners' },
-        bookDir: mkdtempSync(path.join(tmpdir(), 'chest-owners-')), deps: deps(room) });
+        bookDir: tempDir('chest-owners-'), deps: deps(room) });
     const whose = chestOwnersOf(bot);
     assert.equal(whose({ x: 0, y: 64, z: 0, name: 'chest' }), 'unclaimed');
     for (const [owner, said] of [['me', 'your own'], ['shared', 'shared'], ['loot', 'loot'], ['Alice', 'Alice\'s']]) {

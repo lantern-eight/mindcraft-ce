@@ -5,13 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { markRemembered } from '../../src/agent/storage/commands.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const thing = (x, z, name = 'chest') => ({ x, y: 40, z, name });
 // The bot at the origin. It remembers two chests at home, three out in the world (one a barrel), and a furnace.
@@ -140,7 +138,7 @@ test('installed, the command asks world memory for the chests and the place, and
         },
     };
     const storage = installStorage(agent, { config: { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'mark-remembered' },
-        bookDir: mkdtempSync(path.join(tmpdir(), 'mark-remembered-')) });
+        bookDir: tempDir('mark-remembered-') });
     assert.ok(storage.commands.includes('!markRememberedChests'));
     const alone = await agent.handleMessage('system', () => getCommand('!markRememberedChests').perform(agent, 'mine', 0, 'loot'));
     assert.match(alone, /^Only a player can say a chest is loot/);
