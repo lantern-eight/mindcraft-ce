@@ -23,7 +23,7 @@ import { setChestRule } from '../library/chest_rule.js';
 import { setRoomMaker } from '../library/bag_room.js';
 import { setFetcher } from '../library/fetch_way.js';
 import { setStorer } from '../library/store_way.js';
-import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
+import { fetchHere, holdersBeyondWalk, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
 
 // A box over the whole of a world, for asking memory about everything it knows.
@@ -100,13 +100,9 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
         return [...names];
     };
 
-    // The chests the bot remembers holding exactly this item, nearest first, however far: a fetch that comes up
-    // short names the ones beyond its walk.
-    const remembered = name => {
-        const memory = agent.worldMemory;
-        const feet = agent.bot.entity?.position;
-        return memory && feet ? memory.findItem(name, feet, { limit: 12 }).filter(hit => hit.items?.[name] > 0) : [];
-    };
+    // The chests the bot remembers holding exactly this item beyond a fetch's walk, nearest first: a fetch that
+    // comes up short names them.
+    const remembered = name => holdersBeyondWalk(agent.worldMemory, name, agent.bot.entity?.position ?? null);
     // Every chest block the bot remembers in this world, and a place it knows by name, for marking many chests
     // at once (!markRememberedChests). Null with world memory off: then it knows only the chests it sees.
     const rememberedChests = () => (agent.worldMemory?.isOpen ? agent.worldMemory.thingsWithin(WORLD_MIN, WORLD_MAX, { names: SORTABLE }) : null);

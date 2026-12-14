@@ -7,7 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
-import { fetchHere } from '../../src/agent/storage/stow_commands.js';
+import { fetchHere, holdersBeyondWalk } from '../../src/agent/storage/stow_commands.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { chestOwnersOf } from '../../src/agent/library/chest_owners.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
@@ -71,6 +71,19 @@ test('chests the bot remembers farther away than a fetch walks: unclaimed ones a
     // With a player asking, Alice's chest is one to go to as well.
     const forBob = await fetchHere(bot, 'iron_ingot', 4, deps(room, { book, asked: true, by: 'Bob', remembered }));
     assert.match(forBob.text, /you remember 64 iron_ingot in the chest at 500, 40, 0 \(Alice's\)/);
+});
+
+test('chests beyond the walk are found past a base full of nearer ones', () => {
+    // World memory as it answers: every holder of the item, nearest first, cut at the limit asked for.
+    const holders = [
+        ...Array.from({ length: 20 }, (_, i) => ({ x: i, y: 64, z: 5, name: 'chest', items: { iron_ingot: 3 }, distance: 5 + i })),
+        { x: 200, y: 64, z: 0, name: 'barrel', items: { iron_ingot: 9 }, distance: 200 },
+        { x: 90, y: 64, z: 0, name: 'chest', items: { iron_nugget: 9 }, distance: 90 },
+    ];
+    const memory = { findItem: (name, from, { limit = 5 } = {}) => holders.filter(hit => Object.keys(hit.items).some(item => item.includes(name)))
+        .sort((a, b) => a.distance - b.distance).slice(0, limit) };
+    assert.deepEqual(holdersBeyondWalk(memory, 'iron_ingot', { x: 0, y: 64, z: 0 }).map(hit => [hit.x, hit.z]), [[200, 0]]);
+    assert.deepEqual(holdersBeyondWalk(null, 'iron_ingot', { x: 0, y: 64, z: 0 }), [], 'world memory off');
 });
 
 test('a fetch that got all it was asked for says nothing of chests elsewhere', async () => {
