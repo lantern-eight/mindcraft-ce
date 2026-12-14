@@ -34,6 +34,26 @@ test('"anything more than 64 blocks out is loot": every remembered chest that fa
     assert.deepEqual(owners(book), { '3,0': null, '5,0': null, '120,0': 'loot', '0,-300': 'loot', '400,400': 'loot' });
 });
 
+test('the two halves of a remembered double chest are one chest, marked once with both halves', () => {
+    // One double chest remembered half by half, as each was seen (facing west: the right half is the northern one);
+    // another remembered whole, its halves joined; and a single chest.
+    const remembered = [
+        { ...thing(200, 0), state: { facing: 'west', type: 'right' } },
+        { ...thing(200, 1), state: { facing: 'west', type: 'left' } },
+        { ...thing(300, 0), also: { x: 301, y: 40, z: 0 } },
+        thing(400, 0),
+    ];
+    const { bot, book, deps } = setup({ remembered });
+    const result = markRemembered(bot, 'anywhere', 64, 'loot', deps);
+    assert.equal(result.status, 'ok', result.text);
+    assert.match(result.text, /^Marked 3 chests you remember, .*: 200, 40, 0; 300, 40, 0; 400, 40, 0\.$/);
+    assert.deepEqual(book.list().map(entry => [entry.x, entry.z, entry.also && [entry.also.x, entry.also.z]]),
+        [[200, 0, [200, 1]], [300, 0, [301, 0]], [400, 0, null]]);
+    // Either half answers for the chest.
+    assert.equal(book.at(200, 40, 1)?.owner, 'loot');
+    assert.equal(book.at(301, 40, 0)?.owner, 'loot');
+});
+
 test('a chest that already has an owner is never overwritten, and the result says how many were left', () => {
     const { bot, book, deps } = setup();
     book.mark({ x: 120, y: 40, z: 0, also: null, name: 'chest' }, { owner: 'Alice' });
