@@ -233,7 +233,10 @@ assume I can walk there, and look when I get to it."
 - **A dig made from water costs what it takes there.** The pathfinder prices a dig by how long it takes on dry
   ground. With the eye under water it takes five times as long, and floating, with nothing to stand on,
   twenty-five times. A tunnel dug out of that water fills with it as it is dug, level and down, as far as water
-  runs (seven blocks), so its next blocks are priced as dug under water too. From the floor of a frozen pond
+  runs (seven blocks), so its next blocks are priced as dug under water too. A block up it fills too, while the
+  pond's own water stands beside the cell: a stair dug up through a pond's wall stays under water as high as
+  the pond does. And each flooded cell of the tunnel is water with rock over it, so it costs what a step
+  swimming under a roof does. From the floor of a frozen pond
   the way out is up through the ice, not through the pond's wall.
 - **A swimmer builds no step.** With water over its head the bot has no footing to jump from: it rises
   through the water, and a block set down beside it there is no stair. The pathfinder offers that jump at the

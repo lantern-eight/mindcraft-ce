@@ -3552,6 +3552,50 @@ test('a place the bot was told to go round is no place to follow a remembered wa
     assert.equal(wayPriceAt(bot, { x: 40, y: 1, z: 3 }), 0);
     now.advance(4 * 60_000);
     assert.equal(legs.shunnedAt(20.5, 1, 3.2), false, 'once the legs no longer go round it');
+test('a tunnel up out of a pond is priced as flooded while the pond stands beside it', () => {
+    // The bot on the floor of the pond, in its corner, by the basin's wall. A step up into the wall opens cells
+    // beside the pond's water a block higher, and the pond runs into them as it does into a cell opened level:
+    // the next blocks of the tunnel are dug under water too, in water with rock over it. Priced as dry rock from
+    // the step up on, a tunnel up through the corner of the wall cost less than breaking the ice, and the bot
+    // that took it ran out of air in it.
+    const G = 1;
+    const { bot, lookAround, legs } = setup(w => {
+        w.fill('stone', [10, G, -4], [18, G + 5, 4]);
+        w.fill('water', [11, G + 1, -3], [17, G + 4, 3]);
+        w.fill('ice', [11, G + 5, -3], [17, G + 5, 3]);
+    }, { position: [17.5, G + 1, -2.5] });
+    const kit = [['stone_pickaxe', 1], ['cobblestone', 64]].map(([name, count]) => ({ type: bot.registry.itemsByName[name].id, name, count }));
+    bot.inventory.items = () => kit;
+    lookAround();
+    legs.planning = true;
+    try {
+        const m = new pf.Movements(bot);
+        const price = (from, to, extra = {}) => m.getNeighbors({ x: from[0], y: from[1], z: from[2], remainingBlocks: 64, ...extra })
+            .filter(move => move.hash === to.join(',')).sort((a, b) => a.cost - b.cost)[0];
+        // Up from the pond's floor into the wall north of it: the cell at the feet is beside the pond's water.
+        const up = price([17, G + 1, -3], [17, G + 2, -4]);
+        assert.ok(up?.toBreak.length === 2, `the step up digs its two cells: ${JSON.stringify(up)}`);
+        assert.ok(up.flood > 0, 'and the pond runs into them');
+        // On along the wall from there, level: dug under the water that came in.
+        const wet = price([17, G + 2, -4], [16, G + 2, -4], { flood: up.flood });
+        const dry = price([17, G + 2, -4], [16, G + 2, -4]);
+        assert.ok(wet?.toBreak.length === 2 && dry?.toBreak.length === 2, `both dig two cells: ${JSON.stringify({ wet, dry })}`);
+        assert.ok(wet.cost > dry.cost + 10, `the flooded dig costs more than the dry one: ${wet.cost} against ${dry.cost}`);
+        // From a cell of water with a roof right over the head, nothing stands beside the cell a block up.
+        const { bot: low, lookAround: lookLow, legs: lowLegs } = setup(w => {
+            w.fill('stone', [10, G, -4], [18, G + 5, 4]);
+            w.fill('water', [11, G + 1, -3], [17, G + 1, 3]);
+        }, { position: [17.5, G + 1, -2.5] });
+        low.inventory.items = () => kit;
+        lookLow();
+        lowLegs.planning = true;
+        try {
+            const upLow = new pf.Movements(low).getNeighbors({ x: 17, y: G + 1, z: -3, remainingBlocks: 64 }).find(move => move.hash === `17,${G + 2},-4`);
+            assert.ok(!upLow || !upLow.flood, `water one block deep runs level, not up: ${JSON.stringify(upLow)}`);
+        } finally { lowLegs.planning = false; }
+    } finally { legs.planning = false; }
+});
+
     assert.equal(wayPriceAt(bot, { x: 22, y: 1, z: 3 }), 0);
 });
 

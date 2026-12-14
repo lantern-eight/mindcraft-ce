@@ -66,6 +66,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Under the ice of a pond, the bot no longer tunnels out through the pond's wall. A stair dug up from the pond's
+  floor counted as dry after its first step, so it looked cheaper than breaking the ice overhead, and the bot
+  ran out of breath digging it. The tunnel is now priced as the flooded one it is, a block up as well as level
+  and down ([docs/route-planning.md](docs/route-planning.md)).
 - A step or a bridge block the pathfinder placed beside the bot is the bot's to take down again, as its pillars
   are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
   then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
