@@ -85,6 +85,17 @@ test('a mob that is left alone and out of view after the look around is still wh
     assert.doesNotMatch(bot.output, /Could not find any cow/);
 });
 
+test('a mob it may attack that is out of view after the look around is simply not found', async t => {
+    const { bot, attacked } = botAmong([mob(1, 'cow', 2)]);
+    // The bot turns to the wild cow, and by then it has wandered out of view.
+    setSearchLook(bot, async () => { delete bot.entities[1]; return false; });
+    t.after(() => setSearchLook(bot, null));
+    assert.equal(await skills.attackNearest(bot, 'cow'), false);
+    assert.deepEqual(attacked, []);
+    assert.match(bot.output, /Could not find any cow to attack\./);
+    assert.doesNotMatch(bot.output, /null/);
+});
+
 test('attackEntity refuses a mob that is left alone before it arms or moves', async () => {
     const kept = mob(1, 'wolf', 3, { kept: 'it is tame' });
     const { bot, attacked } = botAmong([kept]);
@@ -154,6 +165,20 @@ test('stock self-defense backs away from a hostile mob that is left alone, and d
     assert.deepEqual(attacked, []);
     assert.equal(goals[0]?.constructor.name, 'GoalInvert');
     assert.match(bot.modes.behavior_log, /Backing away from a zombie I leave alone/);
+});
+
+test('stock self-defense fights the hostile mob it may, past a nearer one it leaves alone', async () => {
+    const { bot, attacked } = botAmong([mob(1, 'zombie', 2, { type: 'hostile', kept: 'it has a name tag' }), mob(2, 'zombie', 4, { type: 'hostile' })]);
+    const goals = [];
+    // A back-off is cut short as soon as it starts, so a wrong turn ends the test rather than running on.
+    bot.pathfinder.setGoal = goal => { goals.push(goal); if (goal?.constructor.name === 'GoalInvert') bot.interrupt_code = true; };
+    bot.pathfinder.stop = () => {};
+    const modes = modesOf(bot, 'self_defense');
+    await modes.run();
+    assert.deepEqual(modes.started, ['mode:self_defense']);
+    assert.deepEqual(attacked, [2], 'the wild zombie is fought');
+    assert.equal(goals.some(goal => goal?.constructor.name === 'GoalInvert'), false, 'no backing away');
+    assert.match(bot.modes.behavior_log, /Fighting zombie!/);
 });
 
 test('the reflexes know which mobs around are left alone, of those in view', () => {
