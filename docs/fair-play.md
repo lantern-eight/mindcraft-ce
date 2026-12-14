@@ -150,7 +150,7 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   outer walls and whatever is in view through the door and the windows; the rooms and the far walls are
   unseen until the bot walks in. A block the bot remembers but can't see now is given by its name, and when
   memory kept only the name, without its state (`"stateSeen": false`): a stair out of view is a stair, not one
-  facing the way a new stair would. `placeBlockAt` doesn't answer "Already matches" for a spot the bot hasn't
+  facing the way a new stair would, and a crop is one of unknown age. `placeBlockAt` doesn't answer "Already matches" for a spot the bot hasn't
   seen: it goes to place there, looking first. A door or bed half already in place whose other half's spot the
   bot hasn't seen is answered as `unseen`, not "Already matches"; cheat mode sets both halves, seen or not, as
   it does the target. A `walkToCoordinates` that fails reports only the blocks round the bot that it knows

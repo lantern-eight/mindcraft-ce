@@ -11,7 +11,7 @@ import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/age
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
-import { blockSnapshot } from '../../src/agent/commands/tools/block_state.js';
+import { blockSnapshot, inspectBuilding } from '../../src/agent/commands/tools/block_state.js';
 import PlaceBlockAtTool from '../../src/agent/commands/tools/stateful_place_block.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -36,7 +36,7 @@ function setup(t) {
     registerFairPlay(bot, { perception, policy: ALL_ROUND });
     setWorldQueries(fairQueries);
     t.after(() => { setWorldQueries(null); unregisterFairPlay(bot); });
-    return { bot, perception };
+    return { bot, perception, world };
 }
 
 test('a stair in view is read with its facing; remembered from behind a wall, it is a stair whose state is not seen', t => {
@@ -64,4 +64,23 @@ test('placeBlockAt does not call a remembered stair facing the default way alrea
     assert.equal(result.status, 'failed', result.text);
     assert.equal(result.code, 'unseen');
     assert.match(result.text, /remembered .* but not which way it is set/);
+});
+
+test('inspectBuilding says of a remembered stair that its state is not seen, as inspectBlock does', async t => {
+    const { bot, perception } = setup(t);
+    perception.blockAt(new Vec3(6, 1, 0));
+    bot.moveTo(6.5, 1, 10.5);
+    const data = JSON.parse(await inspectBuilding.execute({ bot }, 6, 1, 0, 6, 1, 0, 'summary'));
+    const stairs = data.palette.filter(entry => entry.name === 'oak_stairs');
+    assert.deepEqual(stairs.map(({ properties, stateSeen }) => ({ properties, stateSeen })), [{ properties: {}, stateSeen: false }]);
+});
+
+test('a remembered crop is said to have a state not seen, though perception gives it no properties', t => {
+    const { bot, perception, world } = setup(t);
+    const wheat = new Vec3(5, 1, 1);
+    world.set('wheat', wheat.x, wheat.y, wheat.z, { age: 7 });
+    assert.equal(perception.blockAt(wheat)?.name, 'wheat', 'seen, and so remembered');
+    bot.moveTo(6.5, 1, 10.5);
+    const remembered = blockSnapshot(bot, wheat);
+    assert.deepEqual([remembered.name, remembered.properties, remembered.stateSeen], ['wheat', {}, false]);
 });
