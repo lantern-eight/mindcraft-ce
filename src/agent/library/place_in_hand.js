@@ -3,14 +3,12 @@
 //
 // mineflayer's placing looks at the point it will click and then sends the click. The look takes time: under
 // fair play the head turns no faster than a player's (turn_speed.js), up to most of a second for a long turn.
-// Whatever asked for the block can change its mind in that time. The pathfinder does: a path reset while the
-// look is under way puts a pickaxe in the bot's hand to dig with, and the click that was already on its way then
-// goes out with the pickaxe. The server refuses it, and the bot has clicked a block with a tool for nothing.
-//
-// A player who has switched to the pickaxe doesn't finish the click they started with the block. So the look is
-// made here, before mineflayer's placing, and when the hand holds something else once it is done, the placing
-// ends there, with an error like any other failed placing. Where mineflayer's placing can be told not to look
-// again (Java's), it is; where it can't (the Bedrock adapter's), its own look finds the head already turned.
+// Whatever asked for the block can change its mind in that time, as the pathfinder does when a path reset puts a
+// tool in the bot's hand to dig with. A player who has switched to another item doesn't finish the click they
+// started with the block. So the look is made here, before mineflayer's placing, and when the hand holds
+// something else once it is done, the placing ends there, with an error like any other failed placing. Where
+// mineflayer's placing can be told not to look again (Java's), it is; where it can't (the Bedrock adapter's), its
+// own look finds the head already turned.
 import { Vec3 } from 'vec3';
 
 /**
@@ -40,8 +38,11 @@ export function placeInHand(bot, { halves = JAVA_HALVES, canSkipLook = true } = 
     const generic = bot._genericPlace?.bind(bot);
     if (!generic || typeof bot.lookAt !== 'function') return;
     bot._genericPlace = async function (referenceBlock, faceVector, options = {}) {
-        // A placing told not to look, one from the off-hand, or one with no block to look at, is left as it is.
-        if (options.forceLook === 'ignore' || options.offhand || !referenceBlock?.position || !faceVector) return generic(referenceBlock, faceVector, options);
+        // A placing told not to look, one from the off-hand, or one with no block to look at, is left as it is. So is
+        // a click that uses a block and places nothing (`itemUseLifecycle` false: the Bedrock adapter's
+        // `activateBlock`, and its bucket filled from a liquid), whatever is in hand.
+        if (options.forceLook === 'ignore' || options.offhand || options.itemUseLifecycle === false || !referenceBlock?.position || !faceVector)
+            return generic(referenceBlock, faceVector, options);
         const held = bot.heldItem?.type ?? null;
         const point = clickPointOf(faceVector, options, halves);
         try {
