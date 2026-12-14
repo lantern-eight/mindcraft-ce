@@ -88,6 +88,42 @@ export function definePipeline({ name, about, bands, sync = false, refused = nul
 }
 
 /**
+ * @typedef {object} Registry
+ * @property {'registry'} kind
+ * @property {string} name
+ * @property {string} about
+ * @property {(who: {agent: object|null, by: string}, entry: any, options: object) => () => void} put
+ * @property {(entry: any) => string} label
+ */
+
+/**
+ * Defines a registry: a list the agent keeps (its commands, its modes) that modules add entries to.
+ *
+ * The list is its owner's. `put` adds one entry to it and answers the function that takes the entry out again,
+ * which the kernel calls when the module that added it is taken off the agent. What a name asked for twice
+ * means is the owner's to say, and `put` throws when an entry may not be added.
+ *
+ * Entries are added while a module is set up and at no other time. What these lists hold is told to the model
+ * once, at the start of what it reads, so it is settled before the bot is in the world.
+ * @param {object} definition
+ * @param {string} definition.name - lower case with underscores, and the only point of that name in an agent
+ * @param {string} definition.about - what the list holds, in a line
+ * @param {(who: {agent: object|null, by: string}, entry: any, options: object) => () => void} definition.put -
+ *   `who.by` is the module adding the entry
+ * @param {(entry: any) => string} [definition.label] - an entry's name in the listing. Left out, its `name`
+ * @returns {Readonly<Registry>}
+ */
+export function defineRegistry({ name, about, put, label = entry => String(entry?.name ?? entry), ...stray }) {
+    if (typeof name !== 'string' || !NAME.test(name))
+        throw new TypeError(`a registry's name is lower case letters, digits and underscores, starting with a letter: got ${JSON.stringify(name)}`);
+    if (typeof about !== 'string' || !about) throw new TypeError(`registry "${name}" needs a line that says what it holds (about)`);
+    if (typeof put !== 'function') throw new TypeError(`registry "${name}" needs put(who, entry, options), which adds an entry and answers what takes it out`);
+    if (typeof label !== 'function') throw new TypeError(`registry "${name}": label is a function of an entry`);
+    if (Object.keys(stray).length) throw new TypeError(`registry "${name}" has ${Object.keys(stray).map(key => `"${key}"`).join(', ')}, which no registry has`);
+    return Object.freeze({ kind: 'registry', name, about, put, label });
+}
+
+/**
  * What an interceptor throws to refuse a call. The pipeline's owner decides what the caller sees of it (the
  * pipeline's `refused`): an error, a message dropped, a `false`.
  */

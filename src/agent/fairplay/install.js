@@ -46,7 +46,7 @@ import { RESULT } from '../turn/points.js';
 import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perception/look_around.js';
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
-import { registerMode } from '../modes.js';
+import { MODES } from '../tick/points.js';
 import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { digStairsDown } from '../library/stairs_down.js';
 import { withSearchHint } from './commands.js';
@@ -57,7 +57,7 @@ import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
 import { routing } from '../corridor/install.js';
 import { scopeOf } from '../scope/scope.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
 import Vec3 from 'vec3';
@@ -325,15 +325,14 @@ function setup(ctx) {
     ctx.at('spawn', onSpawn);
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
-    if (narrowView) registerCommand(lookAroundCommandSpec, { action: true });
+    if (narrowView) ctx.register(COMMANDS, lookAroundCommandSpec, { action: true });
 
     // The idle look-around in place of the stock one, in the same place and under the same name, keeping its
     // switch: it looks about the whole circle in turn, and at mobs as a person does, not at one forever.
     if (bot.modes?.exists?.('idle_staring')) {
         const idle = createIdleLook();
         idle.mode.on = bot.modes.isOn('idle_staring');
-        const names = Object.keys(bot.modes.getJson());
-        registerMode(idle.mode, { before: names[names.indexOf('idle_staring') + 1] ?? null });
+        ctx.register(MODES, idle.mode, { replace: true });
     }
 
     agent.fairPlay = handle;

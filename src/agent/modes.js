@@ -351,21 +351,51 @@ let loaded_modes = {};
 /**
  * Fork hook (docs/core-hooks.md): adds a mode from a module of its own, at a chosen place in the list.
  * The place is its priority, as for the modes above: `before` or `after` names the mode it goes next to;
- * with neither, or a name that isn't there, it goes last. A mode of the same name is replaced. A profile
- * that already named it decides whether it is on; otherwise it keeps the `on` it was given.
+ * with neither, or a name that isn't there, it goes last. A mode of the same name is replaced, and with no
+ * place given the new one takes the old one's. A profile that already named it decides whether it is on;
+ * otherwise it keeps the `on` it was given.
  * @param {object} mode - shaped like the modes in modes_list
  * @param {{before?: string, after?: string}} [where]
  */
 export function registerMode(mode, { before = null, after = null } = {}) {
     const old = modes_list.findIndex(m => m.name === mode.name);
-    if (old >= 0) modes_list.splice(old, 1);
+    if (old >= 0) {
+        if (modes_list[old] !== mode) replaced_modes.set(mode, modes_list[old]);
+        modes_list.splice(old, 1);
+    }
     const next_to = modes_list.findIndex(m => m.name === (before ?? after));
-    const at = next_to < 0 ? modes_list.length : before ? next_to : next_to + 1;
+    const at = next_to < 0 ? (old >= 0 && !before && !after ? old : modes_list.length) : before ? next_to : next_to + 1;
     mode.active = false;
     mode.paused = false;
     if (loaded_modes[mode.name] !== undefined) mode.on = loaded_modes[mode.name];
     modes_list.splice(at, 0, mode);
     modes_map[mode.name] = mode;
+}
+const replaced_modes = new WeakMap(); // a mode registered in another's place -> the mode that had the name
+
+/**
+ * Fork hook (docs/core-hooks.md): takes a mode out that registerMode added, and puts the mode it replaced back
+ * in its place. A mode that is not in the list (any more) is left alone.
+ * @param {object} mode
+ * @returns {boolean} whether it was taken out
+ */
+export function unregisterMode(mode) {
+    const at = modes_list.indexOf(mode);
+    if (at < 0) return false;
+    modes_list.splice(at, 1);
+    delete modes_map[mode.name];
+    const before = replaced_modes.get(mode);
+    if (before) {
+        replaced_modes.delete(mode);
+        modes_list.splice(at, 0, before);
+        modes_map[before.name] = before;
+    }
+    return true;
+}
+
+/** Fork hook (docs/core-hooks.md): the mode that has a name, or null: for the code that keeps the list. */
+export function modeNamed(name) {
+    return modes_map[name] ?? null;
 }
 
 class ModeController {

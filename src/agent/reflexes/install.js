@@ -32,8 +32,8 @@
 // ignore, which all three reflexes apply. They start from the profile's `threat_rules`, and the model adds
 // to them by command (order_commands.js), kept in the bot's own folder.
 import { defineModule, runAlone } from '../framework/index.js';
-import { registerMode } from '../modes.js';
-import { registerCommand } from '../commands/index.js';
+import { MODES } from '../tick/points.js';
+import { COMMANDS } from '../commands/points.js';
 import { createStandingOrders } from './orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js';
 import { createPathVerdicts } from '../library/path_verdicts.js';
@@ -84,7 +84,7 @@ function setup(ctx) {
     const listen = (event, fn) => { if (typeof agent.bot.on === 'function') ctx.listen(agent.bot, event, fn); };
     // The reflexes ask whether they can walk to a mob every round; an answer found a moment ago is kept.
     ctx.provide(PATH_VERDICTS, createPathVerdicts());
-    const orders = installOrders(agent, ordersDir ?? `./bots/${agent.name}`);
+    const orders = installOrders(ctx, ordersDir ?? `./bots/${agent.name}`);
     // The use-item channel, shared with the eating plugin.
     const use = createItemUse();
     shareEating(ctx, use);
@@ -92,11 +92,11 @@ function setup(ctx) {
     // Lava and water first: they kill sooner than any mob, and self_preservation keeps its turn for a water
     // bucket and for what these leave to it.
     const lava = createLavaEscape();
-    registerMode(lava.mode, { before: 'self_preservation' });
+    ctx.register(MODES, lava.mode, { before: 'self_preservation' });
     const breath = createBreath();
-    registerMode(breath.mode, { before: 'self_preservation' });
+    ctx.register(MODES, breath.mode, { before: 'self_preservation' });
     const creeper = createCreeperReflex({ orders, shield });
-    registerMode(creeper.mode, { after: 'self_preservation' });
+    ctx.register(MODES, creeper.mode, { after: 'self_preservation' });
     // A new life, or a new world, starts with nothing known about creepers.
     listen('respawn', () => creeper.picture.clear());
     creeper.watch(agent.bot, listen);
@@ -123,12 +123,12 @@ function setup(ctx) {
     let fight = null;
     // A mob the fight gave up on is the mob reflex's again, whatever the orders said (ordersAfterGivingUp).
     const mob = createMobReflex({ claims, orders, shield, beat, gaveUp: id => fight?.gaveUpOn(id) ?? false });
-    registerMode(mob.mode, { after: creeper.mode.name });
+    ctx.register(MODES, mob.mode, { after: creeper.mode.name });
     mob.watch(agent.bot, listen);
     // The fight keeps the stock switch's state: on unless the profile or a command said otherwise.
     fight = createFightReflex({ claims, orders, shield, use });
     fight.mode.on = agent.bot.modes.exists('self_defense') ? agent.bot.modes.isOn('self_defense') : true;
-    registerMode(fight.mode, { after: 'cowardice' });
+    ctx.register(MODES, fight.mode, { after: 'cowardice', replace: true });
     fight.watch(agent.bot, listen);
     listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); });
     // A hit from the unseen, and the end of a back-off, reach the glance through the reflexes' own reports.
@@ -156,7 +156,8 @@ function setup(ctx) {
 
 // The standing orders: the profile's `threat_rules` (the built-in ones when the profile has none), with
 // what the model set by command on top, and the two commands that read and give them.
-function installOrders(agent, dir) {
+function installOrders(ctx, dir) {
+    const { agent } = ctx;
     const warn = text => console.warn(`[threat reflexes] ${text}`);
     // A name is checked against the game's list of mobs once the bot knows its game; before, any is taken.
     const isMob = name => { const known = agent.bot?.registry?.entitiesByName; return known ? Boolean(known[name]) : true; };
@@ -166,6 +167,6 @@ function installOrders(agent, dir) {
         save: saved => saveOrders(dir, saved, { warn }),
         isMob, warn,
     });
-    for (const { command, action } of orderCommands()) registerCommand(command, { action });
+    for (const { command, action } of orderCommands()) ctx.register(COMMANDS, command, { action });
     return orders;
 }

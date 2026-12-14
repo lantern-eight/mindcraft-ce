@@ -79,15 +79,38 @@ export function registerCommand(command, { action = false, replace = false } = {
     }
     if (holder) {
         if (takenOver.has(command.name)) throw new Error(`Command ${command.name} was taken over already: two commands can't both replace it`);
-        takenOver.add(command.name);
+        takenOver.set(command.name, { holder, action: actionsList.includes(holder) });
         commandList.splice(commandList.indexOf(holder), 1);
+        if (actionsList.includes(holder)) actionsList.splice(actionsList.indexOf(holder), 1);
     }
     commandMap[command.name] = command;
     commandList.push(command);
     if (action) actionsList.push(command);
     return true;
 }
-const takenOver = new Set(); // the names a command was given in another's place
+const takenOver = new Map(); // a name a command was given in another's place -> the command that held it
+
+// Takes a command out that registerCommand added, and puts back the one it took the place of. A command that
+// does not hold its name (any more) is left alone. Returns whether it was taken out.
+export function unregisterCommand(command) {
+    if (!command?.name || commandMap[command.name] !== command) return false;
+    delete commandMap[command.name];
+    commandList.splice(commandList.indexOf(command), 1);
+    if (actionsList.includes(command)) actionsList.splice(actionsList.indexOf(command), 1);
+    const before = takenOver.get(command.name);
+    if (before) {
+        takenOver.delete(command.name);
+        commandMap[command.name] = before.holder;
+        commandList.push(before.holder);
+        if (before.action) actionsList.push(before.holder);
+    }
+    return true;
+}
+
+// The command that holds a name, blocked or not: for the code that keeps the list.
+export function commandNamed(name) {
+    return commandMap[name] ?? null;
+}
 
 // Blocks commands by name, from now on. The names are kept, not the commands: see blockedCommands.
 export function blacklistCommands(commands) {

@@ -9,7 +9,7 @@
 // What the bot was told about chests (whose each is, and whether it may be sorted unasked) is kept in
 // the chest book, one file per server, world and dimension, under the bot's own folder.
 import { defineModule, runAlone } from '../framework/index.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
@@ -134,7 +134,7 @@ function setup(ctx) {
             finally { save(agent); }
         });
     }
-    for (const { command, action } of commands) registerCommand(command, { action });
+    for (const { command, action } of commands) ctx.register(COMMANDS, command, { action });
 
     // A chest the bot places itself needs nobody to say whose it is: that follows from who it was
     // placed for. What was noted goes into the result of whatever the bot is doing, so the model can

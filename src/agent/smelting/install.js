@@ -8,7 +8,7 @@
 // and the NPC's item goals all smelt this way. It adds `!loadFurnace`, `!collectFurnace` and `!furnaces`
 // for a furnace loaded and left, and says on the next result when one should be done.
 import { ask, defineModule, runAlone } from '../framework/index.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import { worldQueries } from '../library/world_queries.js';
@@ -93,7 +93,7 @@ function setup(ctx) {
     ctx.provide(SMELT_WAY, way);
 
     const commands = smeltingCommands();
-    for (const { command, action } of commands) registerCommand(command, { action });
+    for (const { command, action } of commands) ctx.register(COMMANDS, command, { action });
 
     // A furnace left working should be done by now: said once, on the next result the model reads, as a
     // player glances at the time while doing something else.

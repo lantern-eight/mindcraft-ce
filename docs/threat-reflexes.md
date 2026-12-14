@@ -595,7 +595,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 | File | What it does |
 |---|---|
-| `install.js` | Registers the lava and drowning reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (core hook 22, `registerMode`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
+| `install.js` | Registers the lava and drowning reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (the `MODES` registry, `src/agent/tick/points.js`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
 | `lava_escape.js` | The lava mode: whether the bot is in lava, the way out (`lavaExit`, pure), and the climb on the keys |
 | `breath.js` | The drowning mode: when to swim for air (`needsAir`, pure), the cells with air the bot knows of (`airCells`), and the swim |
 | `creeper_reflex.js` | The creeper mode: each round it updates the picture, asks for a decision, and acts: hold, move, tell the model; and holds errands near a creeper |

@@ -57,6 +57,7 @@ The rules:
 | `at(lifetime, fn)` | Calls `fn(ctx, ...)` when a lifetime comes |
 | `provide(slot, value)`, `ask(slot)` | Answers a slot, and reads one: see "Slots" |
 | `intercept(pipeline, band, fn)`, `observe(pipeline, fn)` | Stands in the way of something done, and watches how it ended: see "Pipelines" |
+| `register(registry, entry, options)` | Adds a command or a mode: see "Registries" |
 | `own(disposable)` | Has the kernel undo something of the module's own: a function, or an object with `dispose`, `stop` or `close` |
 | `every(ms, fn)`, `after(ms, fn)` | A repeating timer and a single one, cleared by the kernel |
 | `listen(emitter, event, fn)` | A listener on the bot or any emitter, removed by the kernel |
@@ -196,6 +197,36 @@ movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's o
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
 replaces a method of the bot.
 
+## Registries
+
+A registry is a list the agent keeps that modules add entries to. There are two: the commands the model has,
+and the modes, which are what the bot does unasked.
+
+```js
+import { COMMANDS } from '../commands/points.js';
+import { MODES } from '../tick/points.js';
+
+ctx.register(COMMANDS, { name: '!tidy', description: 'Tidies the chests nearby.', perform: asAction('tidy', tidy) }, { action: true });
+ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interrupts: [], on: true, update }, { before: 'idle_staring' });
+```
+
+| Registry | Where | An entry's options |
+|---|---|---|
+| `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions). `replace: true` to take a name over from the command that has it |
+| `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
+
+- **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
+  had replaced is back.
+- **A name is never taken by accident.** A name another entry holds is an error unless the module says
+  `replace: true`, and one command may take a name over, not two.
+- **The lists are settled when setup is over.** `register` is for a module's `setup`: at a lifetime, or later,
+  it throws. The commands and their descriptions are part of what the model is told at the start of every
+  request, which is kept the same from one request to the next.
+- **The lists themselves are Mindcraft-CE's,** one for the process. `registerCommand` and `registerMode` still
+  add to them directly, for code that is no module.
+- `defineRegistry({ name, about, put })` makes one: `put({ agent, by }, entry, options)` adds the entry and
+  returns the function that takes it out again.
+
 ## The Order
 
 `src/agent/modules.js` lists the built-in modules. That order is the order of setup, of lifetime handlers,
@@ -214,7 +245,8 @@ by walking properties from the bot or the agent leads to it.** Code the model wr
 must not be able to reach the kernel and detach a guard.
 
 `kernel.describe()` lists what the kernel holds as plain text: the modules in order with whether each is
-on, each lifetime with the modules attached at it, and each slot with the module that answers it. The same setup always gives the same text, so two
+on, each lifetime with the modules attached at it, each slot with the module that answers it, each pipeline
+with who stands in it, and each registry with what was added to it. The same setup always gives the same text, so two
 listings can be compared line by line.
 
 ## Your Own Modules
@@ -239,7 +271,7 @@ there that you would run yourself.
 | `src/agent/modules.js` | The list, and how the agent starts and ends its modules |
 | `src/agent/framework/index.js` | The framework's public face: what modules and hosts import |
 | `src/agent/framework/module.js` | `defineModule`: the manifest and its checks |
-| `src/agent/framework/points.js` | `defineSlot`, `definePipeline`, `Refusal`: the kinds of point modules meet at |
+| `src/agent/framework/points.js` | `defineSlot`, `definePipeline`, `defineRegistry`, `Refusal`: the kinds of point modules meet at |
 | `src/agent/framework/kernel.js` | The kernel: setup, lifetimes, slots, pipelines, the end, the listing, `kernelOf`, `ask`, `run` |
 | `src/agent/framework/pipeline.js` | One pipeline's interceptors put together into one function |
 | `src/agent/framework/alone.js` | `runAlone` and `runTogether`: one module, or several together, set up by hand on an agent, for a test or a live scene |
@@ -249,6 +281,7 @@ there that you would run yourself.
 | `src/agent/body/points.js` | The pipelines over the bot's own methods, and what each band decides |
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
+| `src/agent/commands/points.js`, `src/agent/tick/points.js` | The registries: the commands the model has, and the modes |
 | `src/agent/turn/points.js` | The pipelines of a turn: a message the agent is handed, and a result as the model reads it |
 | `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `readByModel`, which runs the result's pipeline; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |

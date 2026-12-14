@@ -92,6 +92,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     const chains = new Map();
     /** Lifetime name -> the method wrappers to put on when it comes. */
     const wrapsDue = new Map();
+    /** Registry -> what was added to it here and by whom, in the order added. */
+    const registered = new Map();
     let sequence = 0;
     let ending = null;
 
@@ -170,17 +172,37 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         scope.own(chainOf(point).observe({ record, by: record.name, sequence: sequence++, fn }));
     }
 
+    /**
+     * Adds an entry to a registry until `scope` ends. `record` is who adds it; `open` is whether it may: a
+     * module adds entries while it is set up, and at no lifetime.
+     */
+    function register(record, scope, open, registry, entry, options = {}) {
+        known(registry, 'registry');
+        if (!open) throw new Error(`"${record.name}" cannot add to "${registry.name}" now: a registry takes a module's entries while the module is set up, and at no lifetime`);
+        const undo = registry.put({ agent, by: record.name }, entry, options);
+        if (typeof undo !== 'function') throw new TypeError(`registry "${registry.name}": put answers the function that takes the entry out again`);
+        const held = { by: record.name, label: registry.label(entry) };
+        registered.set(registry, [...(registered.get(registry) ?? []), held]);
+        scope.own(() => {
+            registered.set(registry, registered.get(registry).filter(other => other !== held));
+            undo();
+        });
+    }
+
     /** Calls one handler for a lifetime that has come, in a scope of its own. */
     function call(handler, lifetime, args) {
         handler.life = handler.owner.child();
         let result;
-        try { result = handler.fn(makeCtx(handler.record, handler.life), ...args); }
+        try { result = handler.fn(makeCtx(handler.record, handler.life, { setup: false }), ...args); }
         catch (error) { throw failure(handler.record, `at "${lifetime}"`, error); }
         if (typeof result?.then === 'function') result.then(null, error => onFailure(failure(handler.record, `at "${lifetime}"`, error)));
     }
 
-    /** What a module is handed: the agent, and the ways to attach to it. Everything attached is held by `scope`. */
-    function makeCtx(record, scope) {
+    /**
+     * What a module is handed: the agent, and the ways to attach to it. Everything attached is held by `scope`.
+     * `setup` is whether this is the context of the module's setup, and not of a lifetime.
+     */
+    function makeCtx(record, scope, { setup = true } = {}) {
         return {
             name: record.name,
             agent, profile,
@@ -223,6 +245,12 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
              * until this stretch ends. It cannot change the call: for that, intercept.
              */
             observe: (pipeline, fn) => observe(record, scope, pipeline, fn),
+            /**
+             * Adds an entry to a registry (the commands, the modes), taken out again when the module is taken
+             * off the agent. Only while the module is set up: these lists are settled before the bot is in the
+             * world.
+             */
+            register: (registry, entry, options) => register(record, scope, setup && record.settingUp, registry, entry, options),
             /** Takes this module off the agent: everything it attached is undone. For a handle that offers a `stop`. */
             stop: () => kernel.remove(record.name),
             /**
@@ -261,6 +289,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             record.on = kernel.enables(manifest, { config: ownConfig });
             if (!record.on) return kernel.module(record.name);
             record.scope = root.child();
+            record.settingUp = true;
             try {
                 record.handle = manifest.setup(makeCtx(record, record.scope));
                 if (typeof record.handle?.then === 'function') throw new Error('setup(ctx) returned a promise; set up at once, and do what must wait at a lifetime');
@@ -268,7 +297,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
                 record.scope.end();
                 record.on = false;
                 throw failure(record, 'to set up', error);
-            }
+            } finally { record.settingUp = false; }
             return kernel.module(record.name);
         },
 
@@ -362,6 +391,21 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         intercept(pipeline, band, fn, by = 'host') {
             const scope = root.child();
             intercept({ name: by }, scope, pipeline, band, fn);
+            return () => scope.end();
+        },
+
+        /**
+         * Adds an entry to a registry from outside any module (a host, or a test standing in for a module), at
+         * any time.
+         * @param {object} registry
+         * @param {any} entry
+         * @param {object} [options] - the registry's own
+         * @param {string} [by] - who adds it, for the listing and for the registry's rules
+         * @returns {() => void} takes the entry out again
+         */
+        register(registry, entry, options, by = 'host') {
+            const scope = root.child();
+            register({ name: by }, scope, true, registry, entry, options);
             return () => scope.end();
         },
 
@@ -464,8 +508,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
 
         /**
          * Everything the kernel holds, as text that reads the same for the same setup: the modules in order with
-         * whether each is on, each lifetime with the modules attached at it, each slot that has a provider, then
-         * each pipeline something is attached to.
+         * whether each is on, each lifetime with the modules attached at it, each slot that has a provider, each
+         * pipeline something is attached to, then each registry something was added to.
          */
         describe() {
             const width = Math.max(0, ...records.map(record => record.name.length), ...Object.keys(LIFETIMES).map(name => name.length));
@@ -492,6 +536,16 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             const runWidth = Math.max(0, ...run.map(([name]) => name.length));
             for (const [name, text] of run) lines.push(`${name.padEnd(runWidth)}  ${text}`);
             if (!run.length) lines.push('-');
+            const lists = [...registered].filter(([, held]) => held.length).sort(([a], [b]) => a.name.localeCompare(b.name));
+            if (lists.length) {
+                lines.push('', '# Registries, by name: what each module added, in the order added');
+                const listWidth = Math.max(0, ...lists.map(([registry]) => registry.name.length));
+                for (const [registry, held] of lists) {
+                    const by = new Map();
+                    for (const { by: who, label } of held) by.set(who, [...(by.get(who) ?? []), label]);
+                    lines.push(`${registry.name.padEnd(listWidth)}  ${[...by].map(([who, labels]) => `${who}: ${labels.join(', ')}`).join('; ')}`);
+                }
+            }
             return lines.join('\n') + '\n';
         },
     };

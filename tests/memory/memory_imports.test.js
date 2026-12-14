@@ -17,7 +17,9 @@ const DIR = 'src/agent/memory/';
 const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/', 'src/agent/framework/', 'src/agent/body/', 'src/agent/action/', 'src/agent/turn/',
     // What the skills ask of the modules, where memory answers for travel; and a helper the modules share: how the
     // trip in flight may go.
-    'src/agent/library/points.js', 'src/agent/library/trip_way.js'];
+    'src/agent/library/points.js', 'src/agent/library/trip_way.js',
+    // The registry its commands go in.
+    'src/agent/commands/points.js'];
 // Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands and chunk feed,
 // the skills, the action context, and the game data.
 const CE_FILES = ['src/agent/settings.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',

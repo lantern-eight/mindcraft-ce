@@ -19,7 +19,7 @@
 // the crops of a field it is tending, or of one it may always tend. good-neighbor rules are installed first
 // (agent.js), so their protector is there to answer.
 import { ask, defineModule, runAlone } from '../framework/index.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import { scopeOf } from '../scope/scope.js';
 import { scopeDir } from '../scope/files.js';
 import { askerOf } from '../turn/asker.js';
@@ -29,7 +29,7 @@ import { STORER } from '../storage/points.js';
 import { FIELD_OWNERS, WORLD_MEMORY } from '../memory/points.js';
 import { cropPermits, soilTiller } from './neighborly.js';
 import { protectorOf } from '../neighbor/enforce.js';
-import { registerMode } from '../modes.js';
+import { MODES } from '../tick/points.js';
 import { fieldTendingMode } from './mode.js';
 import { holdJump } from './tend.js';
 
@@ -97,12 +97,12 @@ function setup(ctx) {
         // the round runs, so it doesn't matter which of the two was installed first.
         store: a => ask(a.bot, STORER),
     });
-    for (const { command, action } of commands) registerCommand(command, { action });
+    for (const { command, action } of commands) ctx.register(COMMANDS, command, { action });
     // Tending its own fields on its own idea, among the idle modes, before the idle look around.
     const own = fieldTendingMode({
         book: bookNow, save, memory, tending: permits.tending, store: a => ask(a.bot, STORER),
     });
-    registerMode(own.mode, { before: 'idle_staring' });
+    ctx.register(MODES, own.mode, { before: 'idle_staring' });
     // !recall names whose a remembered field is, from the book.
     // A walk among the crops holds jump off (tend.js); here the hold is put in the way of the bot's keys.
     holdJump(ctx);

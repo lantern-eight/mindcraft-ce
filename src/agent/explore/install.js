@@ -9,7 +9,7 @@
 // they need (the EXPLORE_WAY slot, library/points.js).
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { WORLD_MEMORY } from '../memory/points.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import { EXPLORE_WAY } from '../library/points.js';
 import { createExploring } from './commands.js';
 
@@ -41,7 +41,7 @@ const openMemoryOf = agent => { const memory = ask(agent, WORLD_MEMORY); return 
 function setup(ctx) {
     const { agent } = ctx;
     const { commands, run } = createExploring({ memoryOf: openMemoryOf, ...ctx.options.deps });
-    for (const command of commands) registerCommand(command, { action: true });
+    for (const command of commands) ctx.register(COMMANDS, command, { action: true });
     // The NPC's item goals explore for what they need, a stretch at a time on a kept heading, instead of
     // stepping a few blocks any way at all. Each call is 64 blocks: the goal checks again after each.
     ctx.provide(EXPLORE_WAY, what => run(agent, what, 'on', NPC_STRETCH));

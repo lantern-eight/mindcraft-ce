@@ -27,7 +27,7 @@ import { RESULT } from '../turn/points.js';
 import { TRAVEL_GUIDE } from '../library/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { takeWaypoints } from './waypoints.js';
@@ -236,14 +236,14 @@ function setup(ctx) {
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
     // the map's !mapRecall.
-    registerCommand(recallCommand, { replace: true });
-    registerCommand(placesCommand);
-    registerCommand(namePlaceCommand);
+    ctx.register(COMMANDS, recallCommand, { replace: true });
+    ctx.register(COMMANDS, placesCommand);
+    ctx.register(COMMANDS, namePlaceCommand);
     // Places a player told the bot of. Only a player can tell (the model acting on its own idea can't make one
     // up), and the place records who said so (turn/asker.js).
-    registerCommand(rememberToldPlaceCommand);
-    registerCommand(forgetPlaceCommand);
-    registerCommand(goToPlaceCommandSpec, { action: true });
+    ctx.register(COMMANDS, rememberToldPlaceCommand);
+    ctx.register(COMMANDS, forgetPlaceCommand);
+    ctx.register(COMMANDS, goToPlaceCommandSpec, { action: true });
     // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
     // line of chat, and noted for the model, with no model call to read it.
     takeWaypoints(ctx, (player, waypoint) => {

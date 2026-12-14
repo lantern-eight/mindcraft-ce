@@ -5,7 +5,7 @@
 // they make plan with fair legs like any other; with corridors on, a far trip is walked along a corridor; with
 // stuck recovery on, a trip told not to dig doesn't dig by hand either.
 import { defineModule, runAlone } from '../framework/index.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import { tripCommands } from './commands.js';
 
 /** Trips, as a module of the agent (docs/framework.md). */
@@ -31,6 +31,6 @@ export const installTrips = (agent, options) => runAlone(trips, agent, options);
  */
 function setup(ctx) {
     const commands = tripCommands(ctx.options.deps ?? {});
-    for (const command of commands) registerCommand(command, { action: true });
+    for (const command of commands) ctx.register(COMMANDS, command, { action: true });
     return { commands: commands.map(command => command.name) };
 }
