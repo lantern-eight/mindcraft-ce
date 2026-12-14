@@ -1636,6 +1636,28 @@ test('a staircase begun toward a goal deep in the ground is gone on with once th
     assert.deepEqual(stepsDown(other.bot, 2, 11, 0), [], 'a bot that was never 24 over this goal does not dig down toward it');
 });
 
+test('a staircase toward a deep goal is gone on with after the bot has gone well aside on the way down', () => {
+    // On top of a block of dirt, in the open, a goal 24 blocks down, and a trench open to the sky along x, two blocks
+    // down, that the bot walks along: 30 blocks aside from where it stood 24 over the goal.
+    const build = w => {
+        w.fill('dirt', [-40, -11, -8], [8, 12, 8]);
+        w.fill('air', [-34, 11, 0], [2, 13, 0]);
+    };
+    const stepsDown = (bot, x, y, z) => {
+        const moves = movesFrom(new pf.Movements(bot), x, y, z);
+        return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => `${x + dx},${y - 1},${z + dz}`).filter(hash => moves[hash]?.dig > 0);
+    };
+    const { bot, lookAround } = setup(build, { position: [0.5, 13, 0.5] });
+    lookAround();
+    bot.pathfinder.setGoal(near(0, -11, 0, 1));
+    assert.ok(stepsDown(bot, 0, 13, 0).length > 0, 'from the top, 24 over the goal: a dug step down');
+    for (let x = 2; x >= -28; x -= 3) {
+        bot.entity.position.set(x + 0.5, 11, 0.5);
+        lookAround();
+        assert.ok(stepsDown(bot, x, 11, 0).length > 0, `22 over the goal, ${(0.5 - (x + 0.5)).toFixed(0)} blocks aside: it digs on down`);
+    }
+});
+
 test('a dug step is looked at the moment its dig ends: one that opened onto a cave below has the route planned again', async () => {
     // Underground in a pocket of dirt. Under the cell east of it, two blocks down, is a cave the bot can't see.
     const build = cave => w => {
