@@ -1083,6 +1083,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
             .map(({ at, ...end }) => ({ t: Math.round((at - started) / 1000), ...end })),
         // The planner the trip was asked to walk with, and with corridors, the legs that failed and what is marked.
         planner: plannerAsked(),
+        // Whether the bot had its threat reflexes on the trip (setUpContender): they change what a trip through
+        // water or lava comes to, so rounds made one way and the other are not alike.
+        reflexes: !process.argv.includes('--no-reflexes'),
         corridor: corridorRecord(bot, started),
         // What the legs came to go round, and why each route was planned again, over the whole trip.
         avoided, replanWhy: fairLegsOf(bot)?.replanWhy ?? null,
