@@ -278,6 +278,7 @@ export function fairLegsOf(bot) {
  */
 export function installFairLegs(bot, { getPerception, getEntities = () => getPerception()?.entities() ?? [], sightRange = 24,
     horizon = 16, maxSteps = 24, minGapMs = 400, checkEveryMs = 150, cacheMs = 250, clock = () => performance.now(),
+    wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
     edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })() } = {}) {
     if (typeof getPerception !== 'function') throw new Error('installFairLegs needs getPerception()');
     legsOf.get(bot)?.stop();
@@ -2132,6 +2133,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     const BREACH_NEAR = 8;          // the ground this many blocks round a breach is taken to have the water over it too
     const BREACH_NEAR_MOST = 32;    // and this many at most, round a hole that was one of several into the same water
     const BREACH_BELOW = 2;         // the ground this far under a breach is not dug either: a bed of sand comes down with what is dug from under it
+    const BREACH_RUN_OFF_MS = 6000; // how long the water a hole let in takes to run off the bot's way back, once the hole is shut
     // Water from one hole runs on: down into what the bot dug a moment before, and into what it digs beside the
     // water after. That is the same water, and one hole to plug. So water is no news in a cell dug with
     // running water the bot knew of beside it, or within BREACH_RUN blocks of a hole it has just seen open, level
@@ -2139,7 +2141,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // hole like any other.
     const BREACH_RUN = 3;
     const recentDigs = new Map();   // "x,y,z" -> { at, ice, wet, swum }: when a route dug it, whether it was ice, whether running water was known beside it, and whether the bot's head was under water
-    const breaches = new Map();     // "x,y,z" -> { at, x, y, z, near, shut, openTo }: when water came in by it, where, how far round it the ground is not dug, whether the bot has plugged it, and up to what height that ground is open to digging again
+    const breaches = new Map();     // "x,y,z" -> { at, x, y, z, near, shut, shutAt, openTo }: when water came in by it, where, how far round it the ground is not dug, whether and when a block shut it, and up to what height that ground is open to digging again
     let plug = null;                // { key, place, until }: the plug still to put in
     const cellKey = at => `${at.x},${at.y},${at.z}`;
     function watchBreach(before, now) {
@@ -2155,11 +2157,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             return;
         }
         if (!isWater(now)) {
+            // A block in the hole shuts it, the bot's plug or anything else (sand falling in from the bed).
+            const hole = breaches.get(key);
+            if (hole && !hole.shut) { hole.shut = true; hole.shutAt = clock(); }
             if (key !== plug?.key) return;
             // The plug is in: plan again, with the hole shut.
             plug = null;
-            const hole = breaches.get(key);
-            if (hole) hole.shut = true;
             lastReplan = { step: 0, from: 'plugged', to: key };
             replan(clock(), 'plugged');
             return;
@@ -2252,7 +2255,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // (by the sand that came down, or by its plug), every block round it is one it may not dig. So when a search
     // from inside that ground finds no way at all, the ground round those holes is open to digging again as high
     // as the bot's head (lakeShutsIn): a player with the lake over them and no way back digs out level or down,
-    // and still not up into the bed.
+    // and still not up into the bed. Not in the first moments after the water came in, though: it is running
+    // down the bot's own stair then, a search steps down no stair that is under water, and so every search made
+    // beside a fresh hole finds no way. Shut, the hole lets no more in, and what it let in runs off in a few
+    // seconds (BREACH_RUN_OFF_MS); a search that still finds no way after that is shut in.
     function nearBreach(at) {
         if (!breaches.size) return false; // asked of every block a search thinks of digging
         const t = clock();
@@ -2278,14 +2284,32 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         return near;
     }
-    // A search that found no way at all, with the bot in or right beside ground it may not dig for a hole: that
-    // ground is open again, up to the height of the bot's head.
+    // Waits out the water a hole near the bot has just let in: until BREACH_RUN_OFF_MS after the hole was shut (or
+    // opened, while it isn't shut). True when it waited, so the walk is worth planning again.
+    async function letWaterRunOff() {
+        const p = bot.entity?.position;
+        if (!p || !breaches.size) return false;
+        const at = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }, t = clock();
+        let left = 0;
+        for (const hole of breaches.values()) {
+            if (inBreachGround(hole, at, 2)) left = Math.max(left, BREACH_RUN_OFF_MS - (t - (hole.shutAt ?? hole.at)));
+        }
+        if (left <= 0) return false;
+        await wait(left);
+        return true;
+    }
+    // A search that found no way at all, with the bot in or right beside ground it may not dig for a hole, once
+    // the water that hole let in has had time to run off: that ground is open again, up to the height of the
+    // bot's head.
     const lakeShutsIn = result => {
         if (result?.status !== 'noPath' || !breaches.size) return;
         const p = bot.entity?.position;
         if (!p) return;
-        const at = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) };
-        for (const hole of breaches.values()) if (inBreachGround(hole, at, 2)) hole.openTo = Math.max(hole.openTo ?? -Infinity, at.y + 1);
+        const at = { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }, t = clock();
+        for (const hole of breaches.values()) {
+            if (t - (hole.shutAt ?? hole.at) < BREACH_RUN_OFF_MS || !inBreachGround(hole, at, 2)) continue;
+            hole.openTo = Math.max(hole.openTo ?? -Infinity, at.y + 1);
+        }
     };
     bot.on('path_update', lakeShutsIn);
 
@@ -2692,7 +2716,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // walk to it.
     // A walk that finds no way at all, when steps next to the bot were refused for ground it could see from where it
     // stands and hasn't looked at, looks at that ground and plans again (lookAtRefused), as a player at the corner
-    // of a corridor looks round it.
+    // of a corridor looks round it. And one that finds no way beside a hole water has just come in by waits for
+    // that water to run off its way back, and plans again (letWaterRunOff).
     const goto = pathfinder?.goto;
     const gotoLooking = goto && async function (goal, ...rest) {
         const looked = lookedFor === goal;
@@ -2705,12 +2730,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             try {
                 return await goto.call(this, goal, ...rest);
             } catch (error) {
-                let lookedAgain = false;
+                let again = false;
                 if (error?.name === 'NoPath') {
-                    try { lookedAgain = await lookAtRefused(); } catch (lookError) { console.warn('[fair legs] Could not look at the ground:', lookError.message); }
+                    try { again = await lookAtRefused(); } catch (lookError) { console.warn('[fair legs] Could not look at the ground:', lookError.message); }
+                    if (!again && !bot.interrupt_code) again = await letWaterRunOff();
                 }
-                // Not for a walk called off while it looked.
-                if (!lookedAgain || bot.interrupt_code) throw error;
+                // Not for a walk called off while it looked or waited.
+                if (!again || bot.interrupt_code) throw error;
             }
         }
     };

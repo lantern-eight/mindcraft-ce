@@ -301,7 +301,10 @@ assume I can walk there, and look when I get to it."
   goal, whatever it costs. A rule can shut a bot in, where a price can't: in a pocket under the bed with its
   way back filled by the sand that came down, every block round it is one it may not dig. When a search from
   inside that ground finds no way at all, the ground is open to digging again as high as the bot's head, so it
-  digs out level or down, and still not up into the bed. With no block to place, or nothing to put one against, the new route goes without the
+  digs out level or down, and still not up into the bed. Only once the water the hole let in has had a few
+  seconds to run off, though: while it runs down the bot's own stair, every search finds no way, since a
+  route steps down no stair that is under water, and the bot is not shut in, only wet. A walk that finds no
+  way then waits out those seconds and plans again, as a player lets a stair drain before going back down it. With no block to place, or nothing to put one against, the new route goes without the
   plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
   the water after: that is the same water, and nothing is done about it (a cell dug with running water known
   beside it, or within three blocks of a hole just opened, level with the hole or lower). Once the bot has plugged the
