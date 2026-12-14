@@ -29,7 +29,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   On its own idea the bot takes from and puts into only the chests that are its to use: its own, shared ones,
   and loot to take from. A player's chest and one nobody has spoken for stay shut, with what to ask. This holds
   for `!takeFromChest`, `!putInChest` and for code the model writes, at the chest skills and at the window of
-  any chest the bot opens. A player who asks is not refused
+  any chest the bot opens, clicks on its slots included. A player who asks is not refused
   ([docs/good-neighbor.md](docs/good-neighbor.md#chests)).
 - A fetch that comes up short asks about chests nobody has spoken for. One that held the item comes with the
   question for a player and how a yes is recorded, and with world memory on that covers every chest the bot ever

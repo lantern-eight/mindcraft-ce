@@ -217,6 +217,14 @@ export function guardHazards(bot, rule) {
  * Puts what one bot moves in and out of chests under the chest rule: taking from or putting into a chest that
  * isn't the bot's to use is refused, whatever opened it. An opening chest sorting says is its own
  * (library/chest_rule.js) is not asked about: it goes by the chest book already.
+ *
+ * Items move out of an open window by the window's `withdraw` and `deposit`, and by the bot's lower calls too:
+ * a click on a slot, a transfer between ranges, a move from slot to slot, a shift-click out, putting down what
+ * the cursor holds. Mineflayer's own calls reach each other inside the plugin, past the bot, so each is guarded
+ * by itself. A window numbers the chest's slots first, up to `inventoryStart`: a move out of one is taking, a
+ * move into one putting. Like the hazard guard's, these refusals are thrown at once, so code that doesn't wait
+ * for the call still gets them. A chest in a minecart or a boat is no block, and the chest book has nothing to
+ * say of it.
  * @param {object} bot - the mineflayer bot
  * @param {{refusal: (block: object, way: 'take'|'put') => string|null}} rule - why the bot may not use this
  *   chest now, as a sentence, or null when it may, or the block is no chest
@@ -229,7 +237,50 @@ export function guardChests(bot, rule) {
     const refused = (way, text) => Object.assign(
         new Error(`${way === 'take' ? 'Taking from' : 'Putting into'} the chest refused: ${text}`), { code: 'good_neighbor', reason: 'chest' });
     let openBlock = null, guardedOpen = null;
+    const lower = [];
+    // Refuses a move in an open window that takes from or puts into a chest the bot may not use.
+    const check = (window, ways) => {
+        const chest = window ? windows.get(window) : null;
+        if (!chest) return;
+        for (const way of ways) {
+            const text = rule.refusal(chest, way);
+            if (text) throw refused(way, text);
+        }
+    };
+    const inChest = (window, slot) => Number.isInteger(slot) && slot >= 0 && Number.isInteger(window?.inventoryStart) && slot < window.inventoryStart;
+    const ways = (window, { from = null, to = null } = {}) => [
+        ...(inChest(window, from) ? ['take'] : []), ...(inChest(window, to) ? ['put'] : [])];
+    // What a click on a slot does, by mineflayer's modes: 0 a plain click, 1 a shift-click, 6 a double-click
+    // that gathers a kind from every slot; the rest (a number key, a drop, a drag) may go either way.
+    const clickWays = (window, slot, mode) => {
+        if (mode === 6) return ['take'];
+        if (!inChest(window, slot)) return mode === 1 ? ['put'] : [];
+        if (mode === 1 || mode === 4) return ['take'];
+        if (mode !== 0) return ['take', 'put'];
+        const held = window.selectedItem, there = window.slots?.[slot];
+        if (!held) return ['take'];
+        return there && there.type !== held.type ? ['take', 'put'] : ['put'];
+    };
+    const lowerCalls = {
+        clickWindow: (slot, button, mode) => [bot.currentWindow, clickWays(bot.currentWindow, slot, mode)],
+        transfer: (options = {}) => {
+            const window = options.window ?? bot.currentWindow;
+            return [window, ways(window, { from: options.sourceStart, to: options.destStart })];
+        },
+        moveSlotItem: (from, to) => [bot.currentWindow, ways(bot.currentWindow, { from, to })],
+        putAway: slot => [bot.currentWindow, ways(bot.currentWindow, { from: slot })],
+        putSelectedItemRange: (start, end, window) => [window ?? bot.currentWindow, ways(window ?? bot.currentWindow, { to: start })],
+    };
     const cancel = oncePluginsLoad(bot, () => {
+        for (const [name, read] of Object.entries(lowerCalls)) {
+            const original = bot[name];
+            if (typeof original !== 'function') continue;
+            const guarded = bot[name] = function (...args) {
+                check(...read(...args));
+                return original.apply(this, args);
+            };
+            lower.push(() => { if (bot[name] === guarded) bot[name] = original; });
+        }
         if (typeof bot.openBlock !== 'function') return;
         openBlock = bot.openBlock;
         guardedOpen = bot.openBlock = async function (block, ...rest) {
@@ -255,5 +306,6 @@ export function guardChests(bot, rule) {
     return () => {
         cancel();
         if (openBlock && bot.openBlock === guardedOpen) bot.openBlock = openBlock;
+        for (const restore of lower.splice(0)) restore();
     };
 }

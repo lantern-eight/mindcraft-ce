@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
-// Good-neighbor rules at the chest itself: whatever opens a chest, what it takes out or puts in follows the
-// chest rule, so code the model writes with the bot's own `openContainer` is held to it as the chest skills are.
+// Good-neighbor rules at the chest itself: whatever opens a chest and whatever moves the items, what is taken out
+// or put in follows the chest rule, so code the model writes with the bot's own `openContainer` and clicks is held
+// to it as the chest skills are.
 // A stand-in bot whose chests hand out windows as mineflayer's do. No server, no model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -115,4 +116,79 @@ test('the guard goes on once the bot\'s plugins have loaded, and comes off again
     const free = await bot.openBlock(chest(2));
     await free.withdraw(1, null, 1);
     assert.deepEqual(moved, [['out', 'chest', 1]]);
+});
+
+/**
+ * A bot with mineflayer's other ways to move items in an open window: a click on a slot, a transfer between
+ * ranges, a move from one slot to another, a shift-click out of a slot, and putting down what the cursor holds.
+ * A window numbers the chest's slots first (0 to 26 here), then the bot's own.
+ */
+function botWithClicks() {
+    const { bot } = botWithChests();
+    const moved = [];
+    const openBlock = bot.openBlock;
+    bot.openBlock = async block => {
+        const window = await openBlock(block);
+        Object.assign(window, { inventoryStart: 27, slots: [], selectedItem: null });
+        window.slots[0] = { type: 1, name: 'diamond' };
+        window.slots[30] = { type: 2, name: 'dirt' };
+        bot.currentWindow = window;
+        return window;
+    };
+    bot.currentWindow = null;
+    bot.clickWindow = async (slot, button, mode) => { moved.push(['click', slot, mode]); };
+    bot.transfer = async options => { moved.push(['transfer', options.sourceStart, options.destStart]); };
+    bot.moveSlotItem = async (from, to) => { moved.push(['move', from, to]); };
+    bot.putAway = async slot => { moved.push(['put away', slot]); };
+    bot.putSelectedItemRange = async (start, end) => { moved.push(['put down', start, end]); };
+    return { bot, moved };
+}
+
+test('a click, a transfer or a slot move in a chest window follows the chest rule as taking and putting do', async () => {
+    const { bot, moved } = botWithClicks();
+    guardChests(bot, rule);
+    await bot.openContainer(chest(2));
+    const refusedTake = /Taking from the chest refused: The chest at 2, 64, 0 is Alice's\.$/;
+    const refusedPut = /Putting into the chest refused: The chest at 2, 64, 0 is Alice's\.$/;
+    // A refusal comes at once, so code that doesn't wait for the call still gets it.
+    assert.throws(() => bot.clickWindow(0, 0, 0), refusedTake, 'picking up a chest slot');
+    assert.throws(() => bot.clickWindow(0, 0, 1), refusedTake, 'a shift-click out of the chest');
+    assert.throws(() => bot.clickWindow(30, 0, 1), refusedPut, 'a shift-click from the bag into the chest');
+    assert.throws(() => bot.transfer({ sourceStart: 0, sourceEnd: 27, destStart: 27, destEnd: 63, itemType: 1 }), refusedTake);
+    assert.throws(() => bot.transfer({ sourceStart: 27, sourceEnd: 63, destStart: 0, destEnd: 27, itemType: 2 }), refusedPut);
+    assert.throws(() => bot.moveSlotItem(0, 30), refusedTake);
+    assert.throws(() => bot.moveSlotItem(30, 1), refusedPut);
+    assert.throws(() => bot.putAway(0), refusedTake);
+    assert.throws(() => bot.putSelectedItemRange(0, 27, bot.currentWindow, null), refusedPut);
+    bot.currentWindow.selectedItem = { type: 2, name: 'dirt' };
+    assert.throws(() => bot.clickWindow(1, 0, 0), refusedPut, 'putting down what the cursor holds');
+    // Within the bot's own bag nothing touches the chest.
+    await bot.clickWindow(30, 0, 0);
+    await bot.moveSlotItem(30, 31);
+    await bot.transfer({ sourceStart: 27, sourceEnd: 54, destStart: 54, destEnd: 63, itemType: 2 });
+    assert.deepEqual(moved, [['click', 30, 0], ['move', 30, 31], ['transfer', 27, 54]]);
+});
+
+test('clicks in a chest the bot may take from but not fill: taking goes, putting is refused', async () => {
+    const { bot, moved } = botWithClicks();
+    guardChests(bot, rule);
+    await bot.openContainer(chest(4));
+    await bot.clickWindow(0, 0, 1);
+    await bot.moveSlotItem(0, 30);
+    assert.throws(() => bot.clickWindow(30, 0, 1), /is loot/);
+    // Closed, the bot's own inventory is its own.
+    bot.currentWindow = null;
+    await bot.clickWindow(10, 0, 0);
+    assert.deepEqual(moved, [['click', 0, 1], ['move', 0, 30], ['click', 10, 0]]);
+});
+
+test('clicks in a window chest sorting opened by its own rules are not asked about', async () => {
+    const { bot, moved } = botWithClicks();
+    guardChests(bot, rule);
+    const block = chest(2);
+    trustOpen(block);
+    await bot.openContainer(block);
+    await bot.clickWindow(0, 0, 0);
+    await bot.moveSlotItem(30, 1);
+    assert.deepEqual(moved, [['click', 0, 0], ['move', 30, 1]]);
 });
