@@ -124,7 +124,8 @@ if (storer) await storer(items, request);
   slot says otherwise), and so does a bot no kernel knows. The asker decides what the fallback means.
 - **One provider.** A second module providing the same slot is an error that names both.
 - **Ask when the answer is needed, not at setup.** Then the order modules are set up in never decides who
-  sees whom.
+  sees whom. A module whose answer decides what it attaches (routing puts legs on the bot only under rules of
+  sight that ask for them) asks at `plugins`, the first lifetime, which comes when every module is set up.
 - **A provider may answer part,** where the slot has a `merge`: the answer is made whole from the fallback.
   The world queries work this way: fair play overrides what the bot may know and leaves the rest raw.
 - **An answer lasts as long as the stretch it was given in.** Provided at setup, for the agent's life;

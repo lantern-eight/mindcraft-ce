@@ -6,7 +6,11 @@ import { EventEmitter } from 'node:events';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { walkerBot } from '../helpers/walker_bot.js';
 import { fairLegsOf } from '../../src/agent/legs/fair_legs.js';
-import { installRouting } from '../../src/agent/corridor/install.js';
+import { installRouting, routing } from '../../src/agent/corridor/install.js';
+import { createPerception } from '../../src/agent/perception/perception.js';
+import { sightRules } from '../../src/agent/perception/rules.js';
+import { PERCEPTION, SIGHT_RULES } from '../../src/agent/perception/points.js';
+import { kernelOf, runTogether } from '../../src/agent/framework/index.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { initModes } from '../../src/agent/modes.js';
 
@@ -78,4 +82,30 @@ test('with corridors off, travel with fair play off is stock Mindcraft-CE\'s', (
     const { agent, bot } = setUp({ fair_play: 'off', corridors: false });
     assert.equal(installRouting(agent), null);
     assert.equal(fairLegsOf(bot), null);
+});
+
+test('rules of sight from a module set up after routing are the ones it walks by', () => {
+    const { agent, bot } = setUp({ fair_play: 'off', corridors: false });
+    const rules = { ...sightRules({ sight: 'all', fov_degrees: 360 }), route_planning: 'seen' };
+    const perception = createPerception({ bot, rules });
+    // A module of one's own, after routing on the list, as an extra module always is.
+    const houseRules = { name: 'house_rules', setup: ctx => { ctx.provide(SIGHT_RULES, rules); ctx.provide(PERCEPTION, perception); } };
+    runTogether([routing, houseRules], agent);
+    assert.ok(agent.routing, 'routing found the rules, though they came after it');
+    assert.equal(agent.routing.perception, perception);
+    assert.ok(fairLegsOf(bot), 'the bot has legs');
+    // Taken off the agent, routing leaves no legs walking.
+    kernelOf(agent).remove('routing');
+    assert.equal(fairLegsOf(bot), null);
+    assert.equal(agent.routing, undefined);
+    kernelOf(agent).dispose();
+});
+
+test('routing set up again on an agent that has it is left as it is, whether or not the bot walks on its legs', () => {
+    const { agent, bot } = setUpFair({ fair_play: 'custom', fair_play_custom: { route_planning: 'all' }, corridors: true });
+    assert.equal(installRouting(agent), null, 'fair play set routing up, and travel is stock');
+    const plain = setUp({ fair_play: 'off', corridors: false });
+    assert.equal(installRouting(plain.agent), null);
+    assert.equal(installRouting(plain.agent), null, 'and again');
+    bot.emit('end');
 });

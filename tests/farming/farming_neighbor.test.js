@@ -11,6 +11,8 @@ import { guardBot } from '../../src/agent/neighbor/enforce.js';
 import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.js';
 import { CROP_HINT, cropPermits, soilTiller } from '../../src/agent/farming/neighborly.js';
 import { installFarming } from '../../src/agent/farming/install.js';
+import farming from '../../src/agent/farming/index.js';
+import { kernelOf, runTogether } from '../../src/agent/framework/index.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
 import { attach } from '../helpers/attach.js';
 
@@ -143,4 +145,19 @@ test('soil the bot laid for a player may be tilled when that player asks for the
     assert.deepEqual(till({ asked: false, by: null }), [false, false, false, true, false]);
     // With good-neighbor rules off, world memory alone says.
     assert.deepEqual(till({ asked: true, by: 'Alice' }, null), [true, false, false, true, true]);
+});
+
+test('farming set up before the good-neighbor rules still answers their protector', () => {
+    const world = fixtureWorld({ min: [-4, -2, -4], max: [8, 4, 4] });
+    const bot = stubBot(world);
+    const protector = createProtector({ read: () => null });
+    const agent = { name: 'Andy', bot, handleMessage: async () => {} };
+    const bookDir = mkdtempSync(path.join(tmpdir(), 'farming-neighbor-'));
+    const neighbor = { name: 'good_neighbor', setup: ctx => guardBot(ctx, protector) };
+    runTogether([farming, neighbor], agent, { config: { farming: true, world_id: 'test' }, bookDir });
+    try {
+        kernelOf(agent).module('farming').handle.book().mark(row(0), { owner: ME });
+        assert.equal(protector.refusal(crop(0, 0)), null, 'its own wheat, by the field book');
+    } finally { kernelOf(agent).dispose(); }
+    assert.ok(protector.refusal(crop(0, 0)), 'taken off, farming has no say');
 });

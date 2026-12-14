@@ -13,7 +13,7 @@
 // trip back when something changes on the way (hand_back.js). When it stops is `topography_handback`, the same
 // list a route over Cartography's map goes by.
 import settings from '../settings.js';
-import { defineModule, runAlone } from '../framework/index.js';
+import { defineModule, kernelFor, runAlone } from '../framework/index.js';
 import { LONG_WALK, MAP_ROUTE } from '../library/points.js';
 import { walkCorridor, takeHandBack } from './walker.js';
 import { memorySurvey } from './survey.js';
@@ -96,12 +96,18 @@ export const routing = defineModule({
  * ahead, going round what failed, knowing when the bot is underground). The corridor map is the same as under
  * fair play: the ground world memory holds, when it is on, the skyline, the trail and what failed. With
  * `corridors` off, travel is stock Mindcraft-CE's.
- * @param {object} agent - the CE Agent, after fair play is set up when it is on
+ * Whether the bot walks on these legs is decided once every module of the agent is set up, when its plugins are
+ * loaded: the rules of sight are whoever's answers them, set up before routing or after it.
+ * @param {object} agent - the CE Agent
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
- * @returns {object|null} the routing handle (also on agent.routing), or null when the bot walks as stock
+ * @returns {object|null} the routing handle (also on agent.routing), or null when the bot walks as stock or its
+ *   plugins are not loaded yet. An agent that has routing already is left as it is
  */
-export const installRouting = (agent, options) => agent.routing ?? runAlone(routing, agent, options);
+export function installRouting(agent, options) {
+    if (!kernelFor(agent).module(routing.name)) runAlone(routing, agent, options);
+    return agent.routing ?? null;
+}
 
 /** Every loaded block counts as seen, all round. */
 const WHOLE_VIEW = sightRules({ sight: 'all', fov_degrees: 360 });
@@ -114,9 +120,19 @@ function setup(ctx) {
     // ordinary travel, which goes round it.
     ctx.provide(WAY_PRICE, point => wayPriceAt(bot, point));
     ctx.provide(GIVEN_UP, point => givenUpAt(bot, point));
-    const merged = { ...config, ...profile };
+    // The legs are the module's from the plugins on, when every module is set up and the rules of sight in force
+    // are whoever's answers them.
+    ctx.at('plugins', life => walkOn(life, { agent, bot, merged: { ...config, ...profile }, profile }));
+}
+
+/**
+ * The legs, and the corridors on them, for the rest of the bot's life: under rules of sight that have routes
+ * planned over what the bot has seen, or with none in force and `corridors` on. Otherwise travel is stock.
+ * @param {object} ctx - the context of the plugins' lifetime: what is attached here lasts as long as the module
+ */
+function walkOn(ctx, { agent, bot, merged, profile }) {
     const rules = ctx.ask(SIGHT_RULES);
-    if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return null;
+    if (rules ? rules.route_planning !== 'seen' : merged.corridors !== true) return;
 
     const handle = {
         /** What the legs plan over: what the bot perceives under the rules in force, or its view of everything. */
@@ -140,17 +156,20 @@ function setup(ctx) {
     // A walk by the pathfinder's goto goes by the legs, once the bot has them.
     lookOnWalks(ctx);
     // The pathfinder is there from the bot's spawn. The legs ask for the view each time they need it, so they
-    // keep working when a new dimension brings a new one.
+    // keep working when a new dimension brings a new one, and outlive a respawn.
+    let legs = null;
     ctx.at('spawn', () => {
-        if (!bot.pathfinder || !handle.perception) return;
-        if (!fairLegsOf(bot)) {
-            installFairLegs(bot, {
-                getPerception,
-                // Under rules of sight, the mobs and players the world's queries answer with; else all the view holds.
-                getEntities: rules ? () => worldQueries(bot).entities(bot) : undefined,
-            });
-        }
+        if (!bot.pathfinder || !handle.perception || fairLegsOf(bot)) return;
+        legs = installFairLegs(bot, {
+            getPerception,
+            // Under rules of sight, the mobs and players the world's queries answer with; else all the view holds.
+            getEntities: rules ? () => worldQueries(bot).entities(bot) : undefined,
+        });
     });
+    // They stop when the bot leaves the server, and when the module is taken off the agent.
+    const stopLegs = () => { if (legs && fairLegsOf(bot) === legs) legs.stop(); legs = null; };
+    ctx.listen(bot, 'end', stopLegs);
+    ctx.own(stopLegs);
     // A long walk on those legs is planned along a corridor, when `corridors` is on.
     const corridors = corridorWalk(bot, {
         config: merged, profile, getMemory: () => ctx.ask(WORLD_MEMORY) ?? null, farView: farView(bot, { getPerception }),
@@ -161,10 +180,8 @@ function setup(ctx) {
     });
     if (corridors) ctx.provide(LONG_WALK, corridors.walk);
     handle.corridors = corridors?.parts ?? null;
-    ctx.listen(bot, 'end', () => fairLegsOf(bot)?.stop());
 
     agent.routing = handle;
     ctx.own(() => { if (agent.routing === handle) delete agent.routing; });
     if (!rules) console.log('[corridors] On, with fair play off.');
-    return handle;
 }

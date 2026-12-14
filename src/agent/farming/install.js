@@ -80,9 +80,13 @@ function setup(ctx) {
     askerOf(agent);
     const behind = () => askerOf(agent).behind();
 
-    // The field book's say over crops, when good-neighbor rules guard the bot.
+    // The field book's say over crops, when good-neighbor rules guard the bot: looked for once every module is set
+    // up, so that it does not matter which of the two was set up first.
     const permits = cropPermits({ book: bookNow, behind });
-    const unpermit = protectorOf(agent.bot)?.permit(permits.permit) ?? (() => {});
+    ctx.at('plugins', life => {
+        const protector = protectorOf(agent.bot);
+        if (protector) life.own(protector.permit(permits.permit));
+    });
 
     // Soil is free to till unless it is someone's (neighborly.js), save what the bot laid for the player asking.
     const mayTill = (a, behind) => soilTiller({ refusal: protectorOf(a.bot)?.refusal ?? null,
@@ -103,10 +107,10 @@ function setup(ctx) {
         book: bookNow, save, memory, tending: permits.tending, store: a => ask(a.bot, STORER),
     });
     ctx.register(MODES, own.mode, { before: 'idle_staring' });
-    // !recall names whose a remembered field is, from the book.
     // A walk among the crops holds jump off (tend.js); here the hold is put in the way of the bot's keys.
     holdJump(ctx);
+    // !recall names whose a remembered field is, from the book.
     ctx.provide(FIELD_OWNERS, field => fieldOwnerWords(bookNow(), field, agent.name));
-    ctx.own(() => { unpermit(); own.mode.on = false; });
+    ctx.own(() => { own.mode.on = false; });
     return { commands: commands.map(({ command }) => command.name), book: bookNow, save, stop: ctx.stop, mode: own.mode };
 }
