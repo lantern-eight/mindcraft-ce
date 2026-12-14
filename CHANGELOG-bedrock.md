@@ -12,13 +12,16 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.50.2-bedrock.1.52.2] - 2026-12-14
+
+Released with `main`'s 1.50.2-bedrock.1.52.2, which it brings to `bedrock`: these are the pins that came with it.
+
 ### Fixed
 
-- The pinned physics (`lantern-eight/prismarine-physics` `bedrock-combined`, now at `dc75f1d`): a Bedrock bot walks
-  and sprints on the ground at the speeds the server steps a player at, about 4.3 and 5.6 blocks a second, as on
-  Java. It walked at 2.75, so the server had the player ahead of the bot and put the bot forward half a block or
-  more about once a second, on an edge or a one-block bridge too. Bedrock walks are faster, so their times are
-  shorter than before (Pix3lPirat3/prismarine-physics#2).
+- The pinned physics (`lantern-eight/prismarine-physics` `bedrock-combined`, now at `dc75f1d`): a Bedrock bot
+  walks and sprints on the ground at the speeds the server steps a player at, about 4.3 and 5.6 blocks a second,
+  as on Java. It walked at 2.75, so the server had the player ahead of the bot and put the bot forward half a
+  block or more about once a second, on an edge or a one-block bridge too (Pix3lPirat3/prismarine-physics#2).
 - The pinned Bedrock adapter (`lantern-eight/mineflayer` `bedrock-combined`, now at `8a76e05`) ends a sprint on the
   server when the bot lets go of sprint and walks on, by letting go of forward for that one tick as a player does.
   The server went on sprinting the player while forward was held, and put the walking bot forward half a block
