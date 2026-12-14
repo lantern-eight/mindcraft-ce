@@ -40,7 +40,7 @@ installStorage(agent, {
         hands: { pauseMs: 0, settleMs: 0 },
     },
 });
-const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
+const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 const store = (...args) => ask(bot, STORER)(...args);
 
 test('with no chest near that is for it, nothing is opened and nothing is said', async () => {

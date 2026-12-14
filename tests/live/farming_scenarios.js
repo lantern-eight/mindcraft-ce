@@ -512,7 +512,7 @@ try {
             assert.equal(have('wheat'), 0, refusedText);
             // A round of tending, as a command, with nobody to tell it was the bot's own idea: it is tended,
             // beetroot and all.
-            const tendedText = String(await getCommand('!tendField').perform(agent, 'any') ?? '');
+            const tendedText = String(await getCommand('!tendField', agent).perform(agent, 'any') ?? '');
             assert.equal(farmlandLeft(), FARMLAND, `farmland trampled (${trampled()}): ${tendedText}`);
             checked(checkRound, tendedText);
             return { refused: refusedText.trim().slice(-200), tended: tendedText.trim().slice(-300), dropped, ...(motion.length ? { motion } : {}) };
@@ -687,8 +687,8 @@ try {
         await bot.lookAt(new Vec3(6.5, Y + 1.5, 4.5), true);
         await delay(1500);
         for (const [c, what] of [[PLANTS, 'plants'], [FOOD, 'food'], [ANYTHING, null]]) {
-            assert.match(String(await agent.handleMessage('Alex', () => getCommand('!markChest').perform(agent, c.x, c.y, c.z, NAME, 'same'))), /is now|was already/);
-            if (what) assert.match(String(await agent.handleMessage('Alex', () => getCommand('!chestFor').perform(agent, c.x, c.y, c.z, what))), new RegExp(`For ${what}`));
+            assert.match(String(await agent.handleMessage('Alex', () => getCommand('!markChest', agent).perform(agent, c.x, c.y, c.z, NAME, 'same'))), /is now|was already/);
+            if (what) assert.match(String(await agent.handleMessage('Alex', () => getCommand('!chestFor', agent).perform(agent, c.x, c.y, c.z, what))), new RegExp(`For ${what}`));
         }
         await bot.lookAt(new Vec3(9.5, Y + 1, 0.5), true);
 

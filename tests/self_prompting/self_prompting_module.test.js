@@ -35,13 +35,13 @@ test('the module makes the agent\'s self-prompter, and its !goal and !endGoal ar
     assert.equal(selfPrompterOf(agent), prompter);
     assert.equal(selfPrompterOf(agent.bot), prompter, 'asked of the bot, the same');
     for (const name of ['!goal', '!endGoal']) {
-        assert.ok(getCommand(name), `${name} is there`);
-        assert.equal(isAction(name), true, `${name} is an action`);
+        assert.ok(getCommand(name, agent), `${name} is there`);
+        assert.equal(isAction(name, agent), true, `${name} is an action`);
     }
     kernelOf(agent).remove('self_prompting');
     assert.equal(selfPrompterOf(agent), NO_SELF_PROMPTING);
-    assert.equal(getCommand('!goal'), undefined, 'the commands go with it');
-    assert.equal(getCommand('!endGoal'), undefined);
+    assert.equal(getCommand('!goal', agent), undefined, 'the commands go with it');
+    assert.equal(getCommand('!endGoal', agent), undefined);
 });
 
 test('!goal sets the goal through the module, and !endGoal stops it', async t => {
@@ -49,12 +49,12 @@ test('!goal sets the goal through the module, and !endGoal stops it', async t =>
     const agent = agentInWorld({ handleMessage: () => new Promise(() => {}) });
     const prompter = runAlone(selfPrompting, agent);
     t.after(() => kernelOf(agent)?.dispose());
-    await getCommand('!goal').perform(agent, 'gather wood');
+    await getCommand('!goal', agent).perform(agent, 'gather wood');
     assert.equal(prompter.isActive(), true);
     assert.equal(prompter.prompt, 'gather wood');
     // The loop's turn never answers here, so the stop does not wait for it.
     prompter.loop_active = false;
-    assert.equal(await getCommand('!endGoal').perform(agent), 'Self-prompting stopped.');
+    assert.equal(await getCommand('!endGoal', agent).perform(agent), 'Self-prompting stopped.');
     assert.equal(prompter.isStopped(), true);
 });
 

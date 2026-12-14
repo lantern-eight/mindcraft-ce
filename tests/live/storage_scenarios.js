@@ -109,12 +109,12 @@ try {
                 at: bot.entity.position.floored(), window: bot.currentWindow?.type ?? null, walking: bot.pathfinder.isMoving(), lately, said: bot.output,
             })}`)), seconds * 1000);
         });
-        try { return await Promise.race([getCommand(command).perform.structured(agent, ...args), stuck]); }
+        try { return await Promise.race([getCommand(command, agent).perform.structured(agent, ...args), stuck]); }
         finally { clearTimeout(timer); }
     };
     const sortChests = (whose, distance) => sorting('!sortChests', [whose, distance]);
     /** What a player would tell the bot about chests, through the commands a model would use for it. */
-    const say = (command, ...args) => getCommand(command).perform(agent, ...args);
+    const say = (command, ...args) => getCommand(command, agent).perform(agent, ...args);
     /** Runs a piece of the test while a message from `source` is being handled. */
     const during = (source, run) => agent.handleMessage(source, run);
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
@@ -227,7 +227,7 @@ try {
         const result = await sortChests('Alice', 6);
         assert.equal(result.status, 'ok', result.text);
         assert.match(result.text, /^The chest here \(Alice's\) is already in order\. Nothing was moved\./);
-        const recall = getCommand('!recall').perform(agent, 'cobblestone');
+        const recall = getCommand('!recall', agent).perform(agent, 'cobblestone');
         assert.match(recall, /IN CONTAINERS YOU LOOKED INTO\n- chest at -12, 70, -14: cobblestone 75 /, recall);
     });
 

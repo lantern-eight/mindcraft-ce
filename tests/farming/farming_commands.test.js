@@ -212,9 +212,9 @@ test('the setting adds the field commands, and MindServer knows it with the same
     const bookDir = mkdtempSync(path.join(tmpdir(), 'farming-install-'));
     const installed = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.deepEqual(installed.commands, ['!tendField', '!sowField', '!compost', '!boneMealField', '!markField']);
-    for (const name of installed.commands) assert.ok(getCommands().includes(getCommand(name)), name);
-    assert.deepEqual(parseCommandMessage('!tendField("wheat_seeds")'), { commandName: '!tendField', args: ['wheat_seeds'] });
-    assert.deepEqual(parseCommandMessage('!markField("Alice", "always")'), { commandName: '!markField', args: ['Alice', 'always'] });
+    for (const name of installed.commands) assert.ok(getCommands(agent).includes(getCommand(name, agent)), name);
+    assert.deepEqual(parseCommandMessage('!tendField("wheat_seeds")', agent), { commandName: '!tendField', args: ['wheat_seeds'] });
+    assert.deepEqual(parseCommandMessage('!markField("Alice", "always")', agent), { commandName: '!markField', args: ['Alice', 'always'] });
     // What the bot is told is kept between runs, in its world's own book.
     const book = installed.book();
     book.mark([{ x: 2, y: 0, z: 0 }], { owner: 'Alice' });

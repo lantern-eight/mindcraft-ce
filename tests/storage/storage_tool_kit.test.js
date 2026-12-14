@@ -95,7 +95,7 @@ installStorage(agent, {
         hands: { pauseMs: 0, settleMs: 0 }, craft, tableNear: () => tableNear,
     },
 });
-const during = (command, ...args) => agent.handleMessage('Alice', () => getCommand(command).perform(agent, ...args));
+const during = (command, ...args) => agent.handleMessage('Alice', () => getCommand(command, agent).perform(agent, ...args));
 
 test('a tool in the chests is fetched, not crafted', async () => {
     await during('!markChests', 'unknown', 16, 'Smith', 'same');

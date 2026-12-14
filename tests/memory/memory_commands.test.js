@@ -173,10 +173,10 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
         assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
 
         // The model's commands answer from it.
-        assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)\n- at 3, 1, 3/);
-        assert.match(getCommand('!recall').perform(agent, 'sand'), /^You don't remember any "sand"/);
-        assert.match(getCommand('!places').perform(agent), /an unnamed site near 3, 1, 3: chest 1/);
-        assert.equal(getCommand('!namePlace').perform(agent, 'hut'), 'This place is now called "hut".');
+        assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)\n- at 3, 1, 3/);
+        assert.match(getCommand('!recall', agent).perform(agent, 'sand'), /^You don't remember any "sand"/);
+        assert.match(getCommand('!places', agent).perform(agent), /an unnamed site near 3, 1, 3: chest 1/);
+        assert.equal(getCommand('!namePlace', agent).perform(agent, 'hut'), 'This place is now called "hut".');
         agent.memory_bank.rememberPlace('door', 1, 1, 1);
         assert.equal(storeOf(agent).places.byName('door').kind, 'named', 'a saved spot inside a named site is a place of its own');
         assert.deepEqual(agent.memory_bank.recallPlace('door'), [1, 1, 1]);
@@ -231,7 +231,7 @@ test('with fair play off, world_memory still records only what was in view, and 
         assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
         assert.equal(storeOf(agent).cells.read(-3, 1, -3), 'chest');
         assert.equal(storeOf(agent).cells.read(8, 1, 0), null, 'the sand behind the wall was not seen');
-        assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
+        assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /^REMEMBERED chest \(nearest first\)/);
         // Whatever opens a container, memory hears of it and notes what is inside.
         await bot.openBlock(bot.blockAt(new Vec3(3, 1, 3)));
         assert.deepEqual(storeOf(agent).things.get(3, 1, 3).contents.items, { bread: 5 });
@@ -268,10 +268,9 @@ test('with fair play off, world_memory still records only what was in view, and 
 });
 
 test('memory\'s !recall stays shown with the map off, and passes the map a spot', async () => {
-    const { isCommandHidden, registerCommand } = await import('../../src/agent/commands/index.js');
+    const { isCommandHidden } = await import('../../src/agent/commands/index.js');
     const { topographyList } = await import('../../src/agent/commands/topography.js');
     const map = topographyList.find(command => command.name === '!mapRecall');
-    registerCommand(recallCommand, { replace: true });
     const perform = map.perform;
     map.perform = (agent, x, z) => `the map at ${x}, ${z}`;
     try {

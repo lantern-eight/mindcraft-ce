@@ -93,7 +93,7 @@ try {
     assert.ok(installStorage(agent, { bookDir: mkdtempSync(path.join(tmpdir(), 'smelting-book-')) })?.commands.includes('!fetchItem'), 'fetching is on');
     /** A player tells the bot that a chest or shelf is its own. */
     const ownChest = async (x, y, z) => assert.match(
-        await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, x, y, z, NAME, 'same')), /is now|was already/);
+        await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, x, y, z, NAME, 'same')), /is now|was already/);
     // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
     const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 10 }));
     const counts = () => world.getInventoryCounts(bot);

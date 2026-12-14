@@ -86,45 +86,51 @@ test('a host adds an entry from outside any module, at any time, and takes it ou
 
 const command = (name, answer) => ({ name, description: 'For this test.', perform: () => answer });
 
-test('a module\'s command is the model\'s while the module is on the agent', () => {
-    const kernel = createKernel();
+test('a module\'s command is its agent\'s while the module is on the agent', () => {
+    const agent = {};
+    const kernel = createKernel({ agent });
     kernel.add({ name: 'storage', setup: ctx => {
         ctx.register(COMMANDS, command('!testTidy', 'tidied'), { action: true });
         ctx.register(COMMANDS, command('!testShelves', 'three shelves'));
     } });
-    assert.equal(getCommand('!testTidy').perform(), 'tidied');
-    assert.deepEqual([isAction('!testTidy'), isAction('!testShelves')], [true, false]);
+    assert.equal(getCommand('!testTidy', agent).perform(), 'tidied');
+    assert.deepEqual([isAction('!testTidy', agent), isAction('!testShelves', agent)], [true, false]);
+    assert.equal(getCommand('!testTidy'), undefined, 'not another agent\'s');
     assert.match(kernel.describe(), /commands {2}storage: !testTidy, !testShelves/);
     kernel.dispose();
-    assert.equal(getCommand('!testTidy'), undefined);
-    assert.equal(getCommand('!testShelves'), undefined);
+    assert.equal(getCommand('!testTidy', agent), undefined);
+    assert.equal(getCommand('!testShelves', agent), undefined);
 });
 
 test('a command\'s name is another\'s only when the module says it takes it over, and is given back when the module goes', () => {
-    const kernel = createKernel();
+    const agent = {};
+    const kernel = createKernel({ agent });
     kernel.add({ name: 'fair', setup: ctx => ctx.register(COMMANDS, command('!testRecall', 'what was seen')) });
     assert.throws(() => kernel.add({ name: 'careless', setup: ctx => ctx.register(COMMANDS, command('!testRecall', 'mine')) }),
         /Module "careless" failed to set up: the command !testRecall is another's already \(to take its place, register with replace: true\)/);
     kernel.add({ name: 'memory', setup: ctx => ctx.register(COMMANDS, command('!testRecall', 'what is remembered'), { replace: true }) });
-    assert.equal(getCommand('!testRecall').perform(), 'what is remembered');
+    assert.equal(getCommand('!testRecall', agent).perform(), 'what is remembered');
     assert.throws(() => kernel.add({ name: 'third', setup: ctx => ctx.register(COMMANDS, command('!testRecall', 'mine'), { replace: true }) }),
         /!testRecall was taken over already/);
     kernel.remove('memory');
-    assert.equal(getCommand('!testRecall').perform(), 'what was seen', 'the command it took the place of is back');
+    assert.equal(getCommand('!testRecall', agent).perform(), 'what was seen', 'the command it took the place of is back');
     kernel.dispose();
-    assert.equal(getCommand('!testRecall'), undefined);
+    assert.equal(getCommand('!testRecall', agent), undefined);
 });
 
-test('a module set up for a second agent of the process leaves the first one\'s commands as they are', () => {
-    const first = createKernel(), second = createKernel();
+test('two agents of the process each have their own module\'s command, under the same name', () => {
+    const one = {}, two = {};
+    const first = createKernel({ agent: one }), second = createKernel({ agent: two });
     const storage = answer => ({ name: 'storage', setup: ctx => ctx.register(COMMANDS, command('!testSort', answer)) });
     first.add(storage('the first agent\'s'));
     second.add(storage('the second agent\'s'));
-    assert.equal(getCommand('!testSort').perform(), 'the first agent\'s');
+    assert.equal(getCommand('!testSort', one).perform(), 'the first agent\'s');
+    assert.equal(getCommand('!testSort', two).perform(), 'the second agent\'s');
     second.dispose();
-    assert.equal(getCommand('!testSort').perform(), 'the first agent\'s');
+    assert.equal(getCommand('!testSort', one).perform(), 'the first agent\'s');
+    assert.equal(getCommand('!testSort', two), undefined);
     first.dispose();
-    assert.equal(getCommand('!testSort'), undefined);
+    assert.equal(getCommand('!testSort', one), undefined);
 });
 
 test('a module\'s mode goes where it is put, takes a stock mode\'s name only by saying so, and gives it back', async () => {
@@ -160,24 +166,14 @@ test('a module\'s mode goes where it is put, takes a stock mode\'s name only by 
 });
 
 test('modules taken off in any order leave the list as it was: a command that was replaced does not come back', () => {
-    const kernel = createKernel();
+    const agent = {};
+    const kernel = createKernel({ agent });
     kernel.add({ name: 'fair', setup: ctx => ctx.register(COMMANDS, command('!testLook', 'what was seen')) });
     kernel.add({ name: 'memory', setup: ctx => ctx.register(COMMANDS, command('!testLook', 'what is remembered'), { replace: true }) });
     kernel.remove('fair');
-    assert.equal(getCommand('!testLook').perform(), 'what is remembered');
+    assert.equal(getCommand('!testLook', agent).perform(), 'what is remembered');
     kernel.remove('memory');
-    assert.equal(getCommand('!testLook'), undefined);
-});
-
-test('a command already in the list as it is stays whose it was: the module that names it again does not take it out', () => {
-    const shared = command('!testShared', 'shared');
-    const kernel = createKernel();
-    const undo = kernel.register(COMMANDS, shared, {}, 'first');
-    kernel.add({ name: 'second', setup: ctx => ctx.register(COMMANDS, shared) });
-    kernel.remove('second');
-    assert.equal(getCommand('!testShared'), shared);
-    undo();
-    assert.equal(getCommand('!testShared'), undefined);
+    assert.equal(getCommand('!testLook', agent), undefined);
 });
 
 test('a second agent of the process sets up a module whose command another module has replaced for the first', () => {
@@ -185,14 +181,16 @@ test('a second agent of the process sets up a module whose command another modul
         { name: 'fair', setup: ctx => ctx.register(COMMANDS, command('!testAsk', 'fair')) },
         { name: 'memory', setup: ctx => ctx.register(COMMANDS, command('!testAsk', 'memory'), { replace: true }) },
     ];
-    const first = createKernel(), second = createKernel();
+    const one = {}, two = {};
+    const first = createKernel({ agent: one }), second = createKernel({ agent: two });
     first.load(modules);
     second.load(modules);
-    assert.equal(getCommand('!testAsk').perform(), 'memory');
+    assert.equal(getCommand('!testAsk', one).perform(), 'memory');
+    assert.equal(getCommand('!testAsk', two).perform(), 'memory');
     second.dispose();
-    assert.equal(getCommand('!testAsk').perform(), 'memory');
+    assert.equal(getCommand('!testAsk', one).perform(), 'memory');
     first.dispose();
-    assert.equal(getCommand('!testAsk'), undefined);
+    assert.equal(getCommand('!testAsk', one), undefined);
 });
 
 test('modes replaced one over another and taken off oldest first leave the stock mode in its place', () => {

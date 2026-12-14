@@ -299,7 +299,7 @@ test('end to end: once installed, a skill cannot open a chest it cannot see, but
 });
 
 test('with world memory off the bot knows what is in view, nothing beyond it, and has no memory !recall', () => {
-    const { bot, handle } = fairAgent(w => {
+    const { agent, bot, handle } = fairAgent(w => {
         w.set('chest', 6, 1, 0);
         w.fill('stone', [6, 1, 3], [6, 5, 8]); // a wall to hide behind, south of the chest
     });
@@ -307,7 +307,7 @@ test('with world memory off the bot knows what is in view, nothing beyond it, an
     assert.equal(handle.perception.blockAt(chest)?.name, 'chest', 'in view');
     bot.moveTo(6.5, 1, 10.5); // behind the wall
     assert.equal(handle.perception.blockAt(chest), null, 'out of view, it is not remembered');
-    assert.notEqual(getCommand('!recall'), recallCommand, 'nothing to recall, so no memory command for it');
+    assert.notEqual(getCommand('!recall', agent), recallCommand, 'nothing to recall, so no memory command for it');
     bot.emit('end');
 });
 

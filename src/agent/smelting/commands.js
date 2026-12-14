@@ -12,7 +12,7 @@ import { withLines } from '../turn/result.js';
 
 const OFF = 'Smelting is off (set smelting to true in settings.js).';
 
-/** The commands, as `{action, command}` for registerCommand. */
+/** The commands, as `{action, command}` for the COMMANDS registry. */
 export function smeltingCommands() {
     const way = agent => ask(agent.bot, SMELT_WAY);
     return [

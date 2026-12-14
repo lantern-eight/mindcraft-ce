@@ -5,23 +5,42 @@ import { topographyList } from './topography.js';
 import settings from '../settings.js';
 import { terrainUnavailableMessage } from '../topography/service.js';
 import { cameraIsFair } from '../fairplay/vision_rule.js';
+import { kernelOf } from '../framework/kernel.js';
 
 let suppressNoDomainWarning = true;
 
-const commandList = queryList.concat(topographyList, actionsList);
-const commandMap = {};
-for (let command of commandList) {
-    commandMap[command.name] = command;
-}
+// Mindcraft-CE's commands: the same for every agent, and never changed after the start.
+const stockCommands = Object.freeze(queryList.concat(topographyList, actionsList));
+const stockByName = new Map(stockCommands.map(command => [command.name, command]));
+const stockActions = new Set(actionsList);
 
-// Fork hook (docs/core-hooks.md, 64): a blocked command is left out wherever the commands are read, whoever
-// adds it and whenever, so a command a module adds after the block was set is blocked too.
-const blockedCommands = new Set();
-const shown = command => !blockedCommands.has(command.name);
+// Fork hook (docs/core-hooks.md, 10): the commands an agent's modules add are that agent's own. They are kept by
+// the agent's kernel (src/agent/framework/), so the agent and its bot find the same ones, and an agent with no
+// kernel has Mindcraft-CE's alone.
+/** Kernel -> its own commands: name -> { command, action, under }, in the order added. */
+const ownLists = new WeakMap();
+const ownOf = agentOrBot => {
+    const kernel = agentOrBot ? kernelOf(agentOrBot) : null;
+    return kernel ? ownLists.get(kernel) ?? null : null;
+};
 
-// Expose canonical definitions to native tool calling without a second registry of actions.
-export function getCommands() {
-    return Object.values(commandMap).filter(shown);
+// Fork hook (docs/core-hooks.md, 64): a command the agent's `blocked_actions` names is left out wherever its
+// commands are read, whoever adds it and whenever.
+const UNBLOCKABLE = new Set(['!stop', '!stats', '!inventory', '!goal']);
+const blocked = (agent, name) => !UNBLOCKABLE.has(name) && (agent?.blocked_actions ?? []).includes(name);
+
+/**
+ * The commands an agent has: Mindcraft-CE's, then those its modules added (one that took a stock command's name
+ * stands at the end, in its place), less those it has blocked. With no agent, Mindcraft-CE's.
+ * @param {object} [agent]
+ * @returns {object[]}
+ */
+export function getCommands(agent = null) {
+    const own = ownOf(agent);
+    const commands = own
+        ? [...stockCommands.filter(command => !own.has(command.name)), ...[...own.values()].map(entry => entry.command)]
+        : stockCommands;
+    return commands.filter(command => !blocked(agent, command.name));
 }
 
 const TOPOGRAPHY_COMMANDS = new Set(topographyList.map(command => command.name));
@@ -55,79 +74,52 @@ export function commandUnavailableMessage(agent, name) {
     return null;
 }
 
-export function getCommand(name) {
-    return blockedCommands.has(name) ? undefined : commandMap[name];
+/** The command an agent has by this name (see getCommands), or undefined. */
+export function getCommand(name, agent = null) {
+    if (blocked(agent, name)) return undefined;
+    return ownOf(agent)?.get(name)?.command ?? stockByName.get(name);
 }
 
-// Lets a module add a command of its own without editing the lists in actions.js and queries.js.
-// Returns false when a command of that name already exists. A different command holding the name is
-// warned about, since the module's command then goes missing; the same command again (a module installed
-// twice in one process) is quietly left as it is. `action: true` says the command makes the bot do something,
-// as opposed to answering a question, so isAction() treats it like the built-in ones.
-//
-// A module that means to take a name over from the command that holds it says so with `replace: true`: its
-// command stands in the other's place from then on. One command may take a name over; a second one that tries
-// is an error, since which of the two the bot ended up with would depend on the order they came in.
-export function registerCommand(command, { action = false, replace = false } = {}) {
+/**
+ * Gives an agent a command of its own, for the `COMMANDS` registry (src/agent/commands/points.js), which is how
+ * a module adds one. `action: true` says the command makes the bot do something, as opposed to answering a
+ * question, so isAction() treats it like the built-in ones. A name the agent has already is an error, unless
+ * `replace: true` says the command is meant to stand in that one's place; one command may, a second that tries
+ * is an error.
+ * @param {object} kernel - the agent's kernel (`kernelOf(agent)`)
+ * @param {object} command - `name` starting with "!", `perform(agent, ...args)`
+ * @param {{action?: boolean, replace?: boolean}} [options]
+ * @returns {() => void} takes the command out again, and puts back the one it took the place of
+ */
+export function addCommand(kernel, command, { action = false, replace = false } = {}) {
     if (!command?.name?.startsWith('!') || typeof command.perform !== 'function')
         throw new Error('A command needs a name starting with "!" and a perform function');
-    const holder = commandMap[command.name];
-    if (holder === command) return false;
-    if (holder && !replace) {
-        console.warn(`Command ${command.name} was not added: another command already has that name`);
-        return false;
-    }
-    if (holder) {
-        if (takenOver.has(command.name)) throw new Error(`Command ${command.name} was taken over already: two commands can't both replace it`);
-        takenOver.set(command.name, { holder, action: actionsList.includes(holder) });
-        commandList.splice(commandList.indexOf(holder), 1);
-        if (actionsList.includes(holder)) actionsList.splice(actionsList.indexOf(holder), 1);
-    }
-    commandMap[command.name] = command;
-    commandList.push(command);
-    if (action) actionsList.push(command);
-    return true;
-}
-const takenOver = new Map(); // a name a command was given in another's place -> the command that held it
-
-// Takes a command out that registerCommand added, and puts back the one it took the place of. A command whose
-// place was taken is taken out from under the one that has it, so it does not come back when that one goes. One
-// that is not there (any more) is left alone. Returns whether it was taken out.
-export function unregisterCommand(command) {
-    if (!command?.name) return false;
-    if (takenOver.get(command.name)?.holder === command && commandMap[command.name] !== command) {
-        takenOver.delete(command.name);
-        return true;
-    }
-    if (commandMap[command.name] !== command) return false;
-    delete commandMap[command.name];
-    commandList.splice(commandList.indexOf(command), 1);
-    if (actionsList.includes(command)) actionsList.splice(actionsList.indexOf(command), 1);
-    const before = takenOver.get(command.name);
-    if (before) {
-        takenOver.delete(command.name);
-        commandMap[command.name] = before.holder;
-        commandList.push(before.holder);
-        if (before.action) actionsList.push(before.holder);
-    }
-    return true;
-}
-
-// The command that holds a name, blocked or not: for the code that keeps the list.
-export function commandNamed(name) {
-    return commandMap[name] ?? null;
-}
-
-// Blocks commands by name, from now on. The names are kept, not the commands: see blockedCommands.
-export function blacklistCommands(commands) {
-    const unblockable = ['!stop', '!stats', '!inventory', '!goal'];
-    for (let command_name of commands) {
-        if (unblockable.includes(command_name)){
-            console.warn(`Command ${command_name} is unblockable`);
-            continue;
+    if (!kernel) throw new Error(`The command ${command.name} is an agent's own: it is added through the agent's kernel`);
+    if (!ownLists.has(kernel)) ownLists.set(kernel, new Map());
+    const own = ownLists.get(kernel);
+    const holder = own.get(command.name) ?? (stockByName.has(command.name) ? null : undefined);
+    const taken = holder !== undefined;
+    if (taken && !replace)
+        throw new Error(`the command ${command.name} is another's already (to take its place, register with replace: true)`);
+    if (taken && takenOver(own, command.name))
+        throw new Error(`Command ${command.name} was taken over already: two commands can't both replace it`);
+    const entry = { command, action: !!action, under: holder ?? null, replaced: taken };
+    own.set(command.name, entry);
+    return () => {
+        if (own.get(command.name) === entry) {
+            if (entry.under) own.set(command.name, entry.under);
+            else own.delete(command.name);
+            return;
         }
-        blockedCommands.add(command_name);
-    }
+        // Its place was taken: the command over it no longer has it to put back.
+        for (const other of own.values()) if (other.under === entry) other.under = null;
+    };
+}
+
+/** Whether the command holding a name took it over from another (only one may). */
+function takenOver(own, name) {
+    for (let entry = own.get(name); entry; entry = entry.under) if (entry.replaced) return true;
+    return false;
 }
 
 const commandRegex = /!(\w+)(?:\(((?:-?\d+(?:\.\d+)?|true|false|"[^"]*")(?:\s*,\s*(?:-?\d+(?:\.\d+)?|true|false|"[^"]*"))*)\))?/
@@ -140,10 +132,10 @@ export function containsCommand(message) {
     return null;
 }
 
-export function commandExists(commandName) {
+export function commandExists(commandName, agent = null) {
     if (!commandName.startsWith("!"))
         commandName = "!" + commandName;
-    return getCommand(commandName) !== undefined;
+    return getCommand(commandName, agent) !== undefined;
 }
 
 /**
@@ -198,7 +190,7 @@ function checkInInterval(number, lowerBound, upperBound, endpointType) {
  * @param {string} message - A message from a player or language model containing a command.
  * @returns {string | Object}
  */
-export function parseCommandMessage(message) {
+export function parseCommandMessage(message, agent = null) {
     const commandMatch = message.match(commandRegex);
     if (!commandMatch) return `Command is incorrectly formatted`;
 
@@ -208,7 +200,7 @@ export function parseCommandMessage(message) {
     if (commandMatch[2]) args = commandMatch[2].match(argRegex);
     else args = [];
 
-    const command = getCommand(commandName);
+    const command = getCommand(commandName, agent);
     if(!command) return `${commandName} is not a command.`
 
     const params = commandParams(command);
@@ -286,8 +278,9 @@ export function truncCommandMessage(message) {
     return message;
 }
 
-export function isAction(name) {
-    return actionsList.find(action => action.name === name) !== undefined;
+export function isAction(name, agent = null) {
+    const own = ownOf(agent)?.get(name);
+    return own ? own.action : stockActions.has(stockByName.get(name));
 }
 
 /**
@@ -315,7 +308,7 @@ function numParams(command) {
 }
 
 export async function executeCommand(agent, message) {
-    let parsed = parseCommandMessage(message);
+    let parsed = parseCommandMessage(message, agent);
     if (typeof parsed === 'string')
         return parsed; //The command was incorrectly formatted or an invalid input was given.
     else {
@@ -323,7 +316,7 @@ export async function executeCommand(agent, message) {
         if (unavailable)
             return unavailable;
         console.log('parsed command:', parsed);
-        const command = getCommand(parsed.commandName);
+        const command = getCommand(parsed.commandName, agent);
         let numArgs = 0;
         if (parsed.args) {
             numArgs = parsed.args.length;
@@ -351,7 +344,7 @@ export function getCommandDocs(agent) {
     let docs = `\n*COMMAND DOCS\n You can use the following commands to perform actions and get information about the world. 
     Use the commands with the syntax: !commandName or !commandName("arg1", 1.2, ...) if the command takes arguments.\n
     Do not use codeblocks. Use double quotes for strings. Only use one command in each response, trailing commands and comments will be ignored.\n`;
-    for (let command of commandList.filter(shown)) {
+    for (let command of getCommands(agent)) {
         if (isCommandHidden(agent, command.name)) {
             continue;
         }

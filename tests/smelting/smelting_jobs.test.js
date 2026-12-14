@@ -107,7 +107,7 @@ test('installed, it adds its commands, and a furnace that should be done is said
     const way = installSmelting(agent, { config: { smelting: true }, jobsDir: dir });
     assert.deepEqual(way.commands, ['!loadFurnace', '!collectFurnace', '!furnaces']);
     const { commandExists } = await import('../../src/agent/commands/index.js');
-    assert.ok(commandExists('!loadFurnace') && commandExists('!collectFurnace') && commandExists('!furnaces'));
+    assert.ok(['!loadFurnace', '!collectFurnace', '!furnaces'].every(name => commandExists(name, agent)));
 
     way.jobs().start({ x: 3, y: 64, z: 0 }, { input: 'sand', product: 'glass', total: 4 });
     way.jobs().note({ x: 3, y: 64, z: 0 }, { loaded: 4, readyAt: Date.now() - 1000 });

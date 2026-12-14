@@ -42,7 +42,7 @@ const installed = installStorage(agent, {
     },
 });
 const book = () => installed.book();
-const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
+const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 
 test('what a player says about a chest is written down with who said it', async () => {
     assert.match(await during('Alice', '!markChest', 0, 64, 0, 'Alice', 'same'), /is now Alice's/);
@@ -71,7 +71,7 @@ test('a chest marked always may be sorted on the bot\'s own idea', async () => {
 
 test('when it cannot tell who asked, it does not refuse', async () => {
     await during('Alice', '!markChest', 0, 64, 0, 'same', 'asked');
-    assert.match(await getCommand('!sortChests').perform(agent, 'Alice', 8), /^The chest here \(Alice's\) is already in order/);
+    assert.match(await getCommand('!sortChests', agent).perform(agent, 'Alice', 8), /^The chest here \(Alice's\) is already in order/);
 });
 
 test('a chest the bot places is written down as it is placed, and one it digs up is forgotten', async () => {

@@ -17,6 +17,9 @@ the Mindcraft-CE commit it is built on.
 - **Self-prompting is a module.** Mindcraft-CE's `!goal` is set up with the other modules (`self_prompting`, always
   on) rather than by the agent itself, and everything that asks about the agent's goal asks it at a slot. A module
   of your own can answer that slot with another way of working toward a goal.
+- **A module's commands are its agent's own.** What a module adds to the commands is there for the agent it was set
+  up on, not for every agent of the process, and `blocked_actions` is read from that agent when its commands are.
+  Code of your own reads them with `getCommand(name, agent)` and `getCommands(agent)`.
 
 ## [1.0.0-bedrock.1.0.0] - 2026-12-14
 

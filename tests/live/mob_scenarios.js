@@ -498,7 +498,7 @@ try {
         healthAtDecisions.push(decision);
     });
     const { getCommand } = await import('../../src/agent/commands/index.js');
-    const order = (...args) => getCommand('!setThreatRule').perform(agent, ...args);
+    const order = (...args) => getCommand('!setThreatRule', agent).perform(agent, ...args);
 
     await step('armed with a stone sword, two zombies coming: the built-in order fights them instead of backing away, while health holds', async () => {
         await reset({ facing: 135 }); // facing north-west, between where the two zombies will be

@@ -73,7 +73,7 @@ installStorage(agent, {
         shelfHands: { edition, answerMs: 50, wait: async () => {} },
     },
 });
-const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
+const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 
 test('the shelves are marked: the torch shelf is for torches, the bare one only the bot\'s own', async () => {
     await during('Alice', '!markChest', 0, 64, 0, 'Keeper', 'same');

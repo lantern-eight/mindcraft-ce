@@ -60,7 +60,7 @@ const installed = installStorage(agent, {
     },
 });
 const gifts = [];
-const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
+const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 
 test('the commands are added with the setting', async () => {
     assert.ok(installed.commands.includes('!putAway'));

@@ -224,13 +224,13 @@ export class Prompter {
         prompt = prompt.replaceAll('$NAME', this.agent.name);
 
         if (prompt.includes('$STATS')) {
-            let stats = await getCommand('!stats').perform(this.agent) + '\n';
-            stats += await getCommand('!entities').perform(this.agent) + '\n';
-            stats += await getCommand('!nearbyBlocks').perform(this.agent);
+            let stats = await getCommand('!stats', this.agent).perform(this.agent) + '\n';
+            stats += await getCommand('!entities', this.agent).perform(this.agent) + '\n';
+            stats += await getCommand('!nearbyBlocks', this.agent).perform(this.agent);
             prompt = prompt.replaceAll('$STATS', stats);
         }
         if (prompt.includes('$INVENTORY')) {
-            let inventory = await getCommand('!inventory').perform(this.agent);
+            let inventory = await getCommand('!inventory', this.agent).perform(this.agent);
             prompt = prompt.replaceAll('$INVENTORY', inventory);
         }
         const topographyEnabled = this.profile?.cartography_enabled ?? settings.cartography_enabled ?? false;

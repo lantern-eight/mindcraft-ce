@@ -231,10 +231,15 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 - **The lists are settled when setup is over.** `register` is for a module's `setup`: at a lifetime, or later,
   it throws. The commands and their descriptions are part of what the model is told at the start of every
   request, which is kept the same from one request to the next.
-- **The lists themselves are Mindcraft-CE's,** one for the process. `registerCommand` and `registerMode` still
-  add to them directly, for code that is no module.
-- `defineRegistry({ name, about, put })` makes one: `put({ agent, by }, entry, options)` adds the entry and
-  returns the function that takes it out again.
+- **A module's commands are its agent's.** Every agent has Mindcraft-CE's commands; what a module adds is there
+  for the agent it was set up on, and for no other agent of the process. Read them with `getCommand(name,
+  agent)` and `getCommands(agent)` (`src/agent/commands/index.js`); asked with no agent, those answer
+  Mindcraft-CE's alone. A command the agent's `blocked_actions` names is left out of both, whoever added it.
+- **The modes' list is Mindcraft-CE's,** one for the process. `registerMode` still adds to it directly, for code
+  that is no module.
+- `defineRegistry({ name, about, put })` makes one: `put({ agent, by, kernel }, entry, options)` adds the entry
+  and returns the function that takes it out again. A list kept for each agent is kept by `kernel`, which
+  `kernelOf(agent)` finds again.
 
 ## The Loops, and Where a Module Stands in Them
 

@@ -206,7 +206,7 @@ try {
         assert.deepEqual(dug, [], 'only the diamond was dug');
         assert.equal(count('dirt'), dirt, `no block was placed: ${result.text}`);
         if (worldMemory) {
-            const recall = getCommand('!recall').perform(agent, 'diamond_ore');
+            const recall = getCommand('!recall', agent).perform(agent, 'diamond_ore');
             for (const cell of BURIED) assert.ok(!recall.includes(cell.join(', ')), recall);
         }
         return { text: result.text.replace(SEARCH_HINT, '').trim() };
@@ -264,7 +264,7 @@ try {
         const after = await act('test:chest', () => skills.putInChest(bot, 'dirt', 1));
         assert.equal(after.status, 'ok', after.text);
         await waitFor(() => count('dirt') === dirt - 1, 3000, () => `the bot holds ${count('dirt')} dirt, not ${dirt - 1}: ${after.text}`);
-        if (worldMemory) assert.match(getCommand('!recall').perform(agent, 'chest'), /REMEMBERED chest/);
+        if (worldMemory) assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /REMEMBERED chest/);
         return { text: after.text.trim() };
     });
 
