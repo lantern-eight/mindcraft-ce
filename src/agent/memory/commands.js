@@ -313,7 +313,6 @@ const mapRecall = topographyList.find(command => command.name === '!mapRecall');
 const mapOn = agent => (agent.prompter?.profile?.cartography_enabled ?? settings.cartography_enabled ?? false) !== false;
 const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
 
-// Registered in place of fair play's own !recall, which only knows block types.
 export const recallCommand = {
     name: '!recall',
     description: 'Ask what you remember, however far away: a block type ("sand", "iron_ore"), a kind of thing ("chest", "door", "bed"), '

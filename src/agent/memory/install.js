@@ -238,7 +238,7 @@ function setup(ctx) {
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
     // the map's !mapRecall.
-    ctx.register(COMMANDS, recallCommand, { replace: true });
+    ctx.register(COMMANDS, recallCommand);
     ctx.register(COMMANDS, placesCommand);
     ctx.register(COMMANDS, namePlaceCommand);
     // Places a player told the bot of. Only a player can tell (the model acting on its own idea can't make one

@@ -14,9 +14,9 @@ const owners = new Map();
  * The commands: `ctx.register(COMMANDS, command, { action, replace })`. A command is shaped like Mindcraft-CE's
  * own (`name` starting with "!", `description`, `params`, `perform(agent, ...args)`).
  * - `action: true` says the command makes the bot do something, as opposed to answering a question.
- * - `replace: true` takes the name over from the command that has it (world memory's `!recall` in place of
- *   fair play's). One command may take a name over; a second that tries is an error. Without it, a name that
- *   is taken is an error too: the module's command would go missing.
+ * - `replace: true` takes the name over from the command that has it, for a module whose command is meant to do
+ *   what another's does in its place. One command may take a name over; a second that tries is an error.
+ *   Without it, a name that is taken is an error too: the module's command would go missing.
  * There is one list for the process. A module set up for a second agent of the process (in a test) finds its
  * names held by its own commands for the first, which keep them: a command is handed the agent it acts for.
  */
