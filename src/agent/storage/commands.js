@@ -294,6 +294,9 @@ export function markRemembered(bot, placeText, beyond, whoseText, deps = {}) {
     }
     const marking = readMarking(bot, whoseText, 'same', env);
     if (marking.error) return toolResult('failed', marking.error);
+    // Only chests nobody has spoken for are marked here, and those are a player's to say about.
+    const held = ownIdeaRefusal(null, env, { many: 'these chests' });
+    if (held) return toolResult('failed', held);
     const remembered = env.rememberedChests?.() ?? null;
     if (!remembered) return toolResult('failed', 'You remember no chests: world memory is off. Mark the chests you can see with !markChests.');
     let place = null;
@@ -395,6 +398,27 @@ function newNameNote(owner, wasKnown, env, bot) {
 }
 
 /** Both words of a marking command, read. `error` when either cannot be. */
+/**
+ * Why the bot, on its own idea, may not change what is said of chests that have this owner, or null when it
+ * may. Whose a chest is, whether it may be sorted unasked and what it is for are a player's to say, except of
+ * the bot's own chests and shared ones: marking a chest nobody has spoken for as its own or shared would
+ * unlock it for the bot's own use, and marking a player's chest "always" would let it sort that chest unasked.
+ * When a player asked, or nobody can tell who is behind the request, nothing is refused: a player is never
+ * refused on a guess.
+ * @param {string|null} owner - whose the chests are now
+ * @param {{asked?: boolean|null}} env
+ * @param {{one?: string, many?: string}} what - "the chest at 1, 64, 0", or several: "those chests"
+ * @returns {string|null}
+ */
+function ownIdeaRefusal(owner, env, { one = null, many = null }) {
+    if (env.asked !== false || sameOwner(owner, ME) || sameOwner(owner, SHARED)) return null;
+    const it = one ? 'it' : 'them';
+    if (owner === null) return `Nobody has said whose ${one ? `the ${one}` : many} ${one ? 'is' : 'are'}, and only a player can say it. Ask one, and mark ${it} with what they say.`;
+    const loot = sameOwner(owner, LOOT);
+    const subject = one ? `The ${one} is` : `${many.charAt(0).toUpperCase()}${many.slice(1)} are`;
+    return `${subject} ${loot ? 'loot, as a player said' : `${owner}'s`}: only a player can change what is said of ${it}. ${loot ? 'Ask one.' : `Ask ${owner}.`}`;
+}
+
 function readMarking(bot, ownerText, sortingText, env) {
     const owner = readOwner(ownerText, { name: env.name, book: env.book, players: Object.keys(bot.players ?? {}) });
     const sorting = readSorting(sortingText);
@@ -439,6 +463,8 @@ export function chestFor(bot, pos, whatText, deps = {}) {
     const env = { ...real, ...deps };
     const chest = chestAt(bot, pos, env, { shelves: true });
     if (!chest) return toolResult('failed', `You don't know of a chest or barrel at ${at(pos)}. Use !chests to see the ones you know of.`);
+    const held = ownIdeaRefusal(env.book.ownerOf(chest), env, { one: labelOf(chest) });
+    if (held) return toolResult('failed', held);
     const word = String(whatText ?? '').trim().replace(/^["']|["']$/g, '');
     let holds;
     if (ANYTHING.includes(word.toLowerCase())) holds = [];
@@ -476,6 +502,8 @@ export function markChest(bot, pos, ownerText, sortingText, deps = {}) {
     if (!chest) return toolResult('failed', `You don't know of a chest or barrel at ${at(pos)}. Use !chests to see the ones you know of.`);
     const marking = readMarking(bot, ownerText, sortingText, env);
     if (marking.error) return toolResult('failed', marking.error);
+    const held = ownIdeaRefusal(env.book.ownerOf(chest), env, { one: labelOf(chest) });
+    if (held) return toolResult('failed', held);
     // A shelf is never sorted, so only whose it is can be said of one.
     let shelfNote = '';
     if (chest.shelf && marking.word.sorting !== undefined) {
@@ -497,6 +525,8 @@ export function markChests(bot, whichText, distance, ownerText, sortingText, dep
     if (which.error || which.same) return toolResult('failed', `Which chests? "unknown" for the ones with no owner yet, or whose they are now. ${whoseHelp(env.name)}`);
     const marking = readMarking(bot, ownerText, sortingText, env);
     if (marking.error) return toolResult('failed', marking.error);
+    const held = ownIdeaRefusal(which.owner, env, { many: which.owner === null ? 'the chests with no known owner' : 'those chests' });
+    if (held) return toolResult('failed', held);
     forgetGone(bot, env);
     const mine = chestsAround(bot, distance, env).filter(chest => sameOwner(env.book.ownerOf(chest), which.owner));
     const seen = mine.filter(chest => chest.inView), hidden = mine.length - seen.length;

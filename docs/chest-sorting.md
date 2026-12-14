@@ -50,6 +50,11 @@ keeps a small "chest book" of what it was told: for each chest, whose it is and 
 - **Nor does it guess that a chest is loot.** A chest out in the world and a chest in someone's base look
   the same, and a wrong guess would loot the base. So a player says which chests are loot, and until then a
   found chest is left alone like any other nobody has spoken for.
+- **On its own idea the bot says nothing of a chest that isn't its own or shared:** not whose it is, not
+  whether it may be sorted unasked, not what it is for. Marking a chest nobody has spoken for as its own or
+  shared would unlock it for the bot's own use, and marking a player's chest `always` would let it sort that
+  chest unasked. `!markChest`, `!markChests`, `!markRememberedChests` and `!chestFor` are refused then, with
+  what to ask. Of its own and shared chests it says what it likes. A player who asks is never refused.
 - **Many chests are unlocked with one sentence.** With [world memory](world-memory.md) on, the bot remembers
   chests it saw far away. "Anything more than 100 blocks out is loot" is
   `!markRememberedChests("anywhere", 100, "loot")`, and "the chests in the mineshaft are loot" is
