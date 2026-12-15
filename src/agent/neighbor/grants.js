@@ -14,8 +14,7 @@
 // It is read here, from the player's own message, before any model sees it, and it is not a command the
 // model has. So the model can never let the bot break someone's build on its own say-so, whatever a player
 // asks it. (The shape is nengoxx's grant, one cell at a time, and luv2crawl's `allow_dig_once`.)
-import { MESSAGE } from '../turn/points.js';
-import { originOf } from '../turn/origin.js';
+import { listenToPlayers } from './player_words.js';
 
 const TTL_MS = 10 * 60 * 1000;
 const MAX_CELLS = 64;      // a box of any protected blocks
@@ -137,9 +136,8 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
 }
 
 /**
- * Takes grants out of the chat (the `answer` band of `MESSAGE`, turn/points.js): a player's own message that is
- * a grant is taken here and answered, and never reaches the model. Messages from the bot itself, from the
- * system, or from another bot are passed on untouched: none of them can grant.
+ * Takes grants out of the chat (player_words.js): a player's own message that is a grant is taken here and
+ * answered, and never reaches the model. Nobody but a player can grant.
  * @param {object} ctx - the module's context
  * @param {object} options
  * @param {object} options.grants - from createGrants
@@ -148,25 +146,20 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
  * @param {() => boolean} [options.ownersKnown] - whether the bot knows whom it built each kept block for (world
  *   memory is on). Without that a big box would free nothing, so it is turned down, said plainly
  */
-export function takeGrants(ctx, { grants, origin = source => originOf(ctx.agent, source), say = text => ctx.agent.openChat?.(text),
-    ownersKnown = () => true }) {
-    ctx.intercept(MESSAGE, 'answer', (next, source, message, ...rest) => {
-        const asked = origin(source) === 'player' ? parseGrant(message) : null;
-        if (asked) {
-            try {
-                if (asked.error) say(asked.error);
-                else if (asked.ownOnly && !ownersKnown()) say(`I can't tell what I built for whom without my world memory, so a box over ${MAX_CELLS} blocks would let go of nothing: give a smaller box.`);
-                else {
-                    grants.grant(asked, source);
-                    const { min, max, count } = asked;
-                    const where = count === 1 ? `the block at ${min.x}, ${min.y}, ${min.z}`
-                        : asked.ownOnly ? `what I built for you from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`
-                        : `the ${count} blocks from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`;
-                    say(`Okay, ${source}: I may break ${where}, once each, in the next 10 minutes.`);
-                }
-            } catch (error) { console.warn('[good neighbor] a grant could not be taken:', error?.message ?? error); }
-            return true;
+export function takeGrants(ctx, { grants, origin, say = text => ctx.agent.openChat?.(text), ownersKnown = () => true }) {
+    listenToPlayers(ctx, { origin, take(source, message) {
+        const asked = parseGrant(message);
+        if (!asked) return false;
+        if (asked.error) say(asked.error);
+        else if (asked.ownOnly && !ownersKnown()) say(`I can't tell what I built for whom without my world memory, so a box over ${MAX_CELLS} blocks would let go of nothing: give a smaller box.`);
+        else {
+            grants.grant(asked, source);
+            const { min, max, count } = asked;
+            const where = count === 1 ? `the block at ${min.x}, ${min.y}, ${min.z}`
+                : asked.ownOnly ? `what I built for you from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`
+                : `the ${count} blocks from ${min.x}, ${min.y}, ${min.z} to ${max.x}, ${max.y}, ${max.z}`;
+            say(`Okay, ${source}: I may break ${where}, once each, in the next 10 minutes.`);
         }
-        return next(source, message, ...rest);
-    });
+        return true;
+    } });
 }

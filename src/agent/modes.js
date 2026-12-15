@@ -5,6 +5,7 @@ import settings from './settings.js'
 import { heldFrom } from './action_hold.js'; // fork hook (docs/core-hooks.md)
 import { editionOf } from './edition/index.js'; // fork hook (docs/core-hooks.md)
 import { tellOfInterruption } from './turn/interruption.js'; // fork hook (docs/core-hooks.md)
+import { sparedBy } from './library/mob_rule.js'; // fork hook (docs/core-hooks.md)
 
 // What modes say goes to game chat at most once every 2 seconds, and the same line at most once every
 // 30 seconds. Modes update every 300 ms and a reflex that keeps failing fires again on each update, while
@@ -169,12 +170,17 @@ const modes_list = [
         on: true,
         active: false,
         update: async function (agent) {
-            const enemy = world.getNearestEntityWhere(agent.bot, entity => mc.isHostile(entity), 8);
+            // Fork hook (docs/core-hooks.md, 72): a hostile mob that is someone's is passed over for the nearest one
+            // that isn't, and backed away from when every one near is.
+            const nearest = world.getNearestEntityWhere(agent.bot, entity => mc.isHostile(entity), 8);
+            const enemy = !nearest || nearest.name === 'creeper' || !sparedBy(agent.bot, nearest) ? nearest
+                : world.getNearestEntityWhere(agent.bot, entity => mc.isHostile(entity) && !sparedBy(agent.bot, entity), 8) ?? nearest;
             if (enemy && await world.isClearPath(agent.bot, enemy)) {
                 const creeper = enemy.name === 'creeper';
-                say(agent, creeper ? 'Backing away from a creeper!' : `Fighting ${enemy.name}!`);
+                const spared = !creeper && Boolean(sparedBy(agent.bot, enemy));
+                say(agent, creeper ? 'Backing away from a creeper!' : spared ? `Backing away from a ${enemy.name} I leave alone!` : `Fighting ${enemy.name}!`);
                 execute(this, agent, async () => {
-                    if (creeper) await skills.avoidEnemies(agent.bot, 8);
+                    if (creeper || spared) await skills.avoidEnemies(agent.bot, 8);
                     else await skills.defendSelf(agent.bot, 8);
                 });
             }
@@ -187,7 +193,8 @@ const modes_list = [
         on: true,
         active: false,
         update: async function (agent) {
-            const huntable = world.getNearestEntityWhere(agent.bot, entity => mc.isHuntable(entity), 8);
+            // Fork hook (docs/core-hooks.md, 72): an animal that is someone's is not hunted.
+            const huntable = world.getNearestEntityWhere(agent.bot, entity => mc.isHuntable(entity) && !sparedBy(agent.bot, entity), 8);
             if (huntable && await world.isClearPath(agent.bot, huntable)) {
                 execute(this, agent, async () => {
                     say(agent, `Hunting ${huntable.name}!`);

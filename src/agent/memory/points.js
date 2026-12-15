@@ -50,3 +50,13 @@ export const PLACEMENT_KIND = defineSlot({ name: 'placement_kind', about: 'Wheth
  * be on. With no answer, nothing is said of owners.
  */
 export const FIELD_OWNERS = defineSlot({ name: 'field_owners', about: 'Whose a remembered field is, in a few words', fallback: () => null });
+
+/**
+ * Whose a remembered chest is: `(thing: {x, y, z, name}) => string|null`, a word or two ("Alex's", "your own",
+ * "shared", "loot", "unclaimed"), or null for a thing that is no chest.
+ *
+ * World memory remembers chests and what was in the ones the bot opened, but not whose they are: that is what
+ * chest sorting's chest book was told, and chest sorting answers. `!recall` asks here, so neither module needs the
+ * other to be on. With no answer, nothing is said of owners.
+ */
+export const CHEST_OWNERS = defineSlot({ name: 'chest_owners', about: 'Whose a remembered chest is, in a word or two', fallback: () => null });

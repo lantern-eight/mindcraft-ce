@@ -23,14 +23,14 @@ import { craftRecipe } from '../library/skills.js';
 import * as world from '../library/world.js';
 import { carriedTool, craftOrder, craftPlan, fetchOrder, isLog, isPlanks, planksOf, readKind, readMaterial, SHAPES } from './tool_kit.js';
 import { chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from './commands.js';
-import { ME, SHARED } from './chest_book.js';
+import { LOOT, ME, SHARED } from './chest_book.js';
 import { isSortable } from './chests.js';
 import { grouper } from './item_groups.js';
 import { cleanName, keepPlan } from './keep_plan.js';
 import { fileInbox } from './inbox.js';
 import { fitFor, isInbox } from './purposes.js';
 import { fetchItem, lookInto, putAway } from './stow.js';
-import { ANY, putInto, takeFrom } from './take_put.js';
+import { ANY, putInto, takeFrom, useOne } from './take_put.js';
 import { asAction } from '../action/as_action.js';
 
 /** How far away chests may be to put things away in them, at most. A storage room, not the whole base. */
@@ -77,11 +77,13 @@ function chestsWithBeliefs(bot, distance, env, { shelves = false } = {}) {
 /** One line per kind of chest left out, so the model learns to ask whose a chest is. */
 function leftOutText(left) {
     const unknown = left.filter(entry => entry.why === 'unknown').map(entry => entry.chest);
+    const loot = left.filter(entry => entry.why === 'loot').map(entry => entry.chest);
     const others = new Map();
-    for (const entry of left.filter(e => e.why !== 'unknown')) others.set(entry.owner, (others.get(entry.owner) ?? 0) + 1);
+    for (const entry of left.filter(e => e.why !== 'unknown' && e.why !== 'loot')) others.set(entry.owner, (others.get(entry.owner) ?? 0) + 1);
     const lines = [];
     if (unknown.length) lines.push(`- ${unknown.length} ${plural(unknown.length, 'chest')} with no known owner, not used: ${unknown.map(at).join('; ')}. `
         + `Ask whose ${unknown.length === 1 ? 'it is' : 'they are'} (then !markChest).`);
+    if (loot.length) lines.push(`- ${loot.length} loot ${plural(loot.length, 'chest')}, not used: ${loot.map(at).join('; ')}. Found chests are taken from, never filled.`);
     for (const [owner, n] of others) lines.push(`- ${n} ${plural(n, 'chest')} ${owner === SHARED ? 'shared' : `of ${ownerLabel(owner)}`}, not used`);
     return lines.join('\n');
 }
@@ -90,7 +92,7 @@ function leftOutText(left) {
 function readWhose(whoseText, env) {
     const word = String(whoseText ?? ANY).trim().replace(/^["']|["']$/g, '').toLowerCase();
     return !word || word === ANY ? ANY : word === String(env.name).toLowerCase() || ['self', 'own', 'yourself'].includes(word) ? ME
-        : word === SHARED ? SHARED : env.book.spell?.(String(whoseText).trim()) ?? String(whoseText).trim();
+        : word === SHARED ? SHARED : word === LOOT ? LOOT : env.book.spell?.(String(whoseText).trim()) ?? String(whoseText).trim();
 }
 
 /**
@@ -243,15 +245,18 @@ export async function fetchHere(bot, itemText, num, deps = {}) {
         lines.push(report.bagFull ? `Could not take any ${name}: your inventory has no room for it.`
             : `You know of no ${name} in a chest you may take from within ${FETCH_RANGE} blocks.`);
     }
-    // Chests left out that held it when last seen: the model can ask whose they are.
-    const held = allowed.left.filter(({ chest }) => (chest.items?.[name] ?? 0) > 0);
+    // Short of what was asked for: the chests left out that held it when last seen, and the ones remembered
+    // farther away than a fetch walks. A chest nobody has spoken for comes with the question to ask a player.
+    const short = report.total < num;
+    const held = short ? allowed.left.filter(({ chest }) => (chest.items?.[name] ?? 0) > 0) : [];
     for (const { chest, owner, why } of held) {
         lines.push(`- The ${labelOf(chest)} held ${chest.items[name]} ${name} when you last looked, but ${why === 'unknown'
-            ? 'nobody has said whose it is: ask, or take from that one chest with !takeFromChestAt if a player says so'
-            : `it is ${ownerLabel(owner)} and no player asked`}.`);
+            ? `nobody has said whose it is: ${askToUse(chest)}` : `it is ${ownerLabel(owner)} and no player asked.`}`);
     }
+    const distant = short ? farHolders(name, env) : [];
+    lines.push(...distant);
     for (const { chest, reason } of report.skipped) lines.push(`- ${labelOf(chest)} was left out: ${reason}`);
-    if (!report.total && !held.length) {
+    if (!report.total && !held.length && !distant.length) {
         const like = (env.similar?.(name) ?? []).filter(other => other !== name);
         if (like.length) lines.push(`Chests you remember hold: ${like.slice(0, 6).join(', ')}. Did you mean one of those?`);
     }
@@ -259,6 +264,46 @@ export async function fetchHere(bot, itemText, num, deps = {}) {
     // Where it took from, for a module that fetched on its own errand and says so in its own words.
     const taken = report.taken.map(({ chest, count }) => ({ label: labelOf(chest), owner: ownerLabel(chest.owner), count }));
     return toolResult(status, lines.join('\n'), null, { taken });
+}
+
+/** What to do about a chest nobody has spoken for that holds what the bot is after. */
+const askToUse = spot => `ask a player whether you may take from it. If they say it is a found chest, mark it with `
+    + `!markChest(${at(spot)}, "loot", "same"); for this once, a player can have you use !takeFromChestAt.`;
+const FAR_LINES = 3;
+const FAR_KEPT = 12; // chests past the walk a hint looks through
+
+/**
+ * The containers world memory saw holding an item, past the fetch's walk, nearest first. Those within the walk
+ * are left out before the few are kept: a well-stocked base nearby would fill the list and leave none beyond it.
+ * @param {{findItem: Function}|null} memory - world memory's handle
+ * @param {string} name - the exact item
+ * @param {{x: number, y: number, z: number}|null} from - where the bot stands
+ * @returns {object[]} as findItem gives them
+ */
+export function holdersBeyondWalk(memory, name, from) {
+    if (!memory || !from) return [];
+    return memory.findItem(name, from, { limit: Infinity })
+        .filter(hit => hit.items?.[name] > 0 && hit.distance > FETCH_RANGE).slice(0, FAR_KEPT);
+}
+
+/**
+ * Lines for the chests the bot remembers holding an item that are farther away than a fetch walks: one nobody
+ * has spoken for, with the question to ask, and one the bot may take from, to go to. Nearest first.
+ * `env.remembered(name)` is what world memory saw in the chests the bot opened; without it there are none.
+ */
+function farHolders(name, env) {
+    const lines = [];
+    for (const hit of env.remembered?.(name) ?? []) {
+        const count = hit.items?.[name] ?? 0;
+        if (lines.length >= FAR_LINES || !(hit.distance > FETCH_RANGE) || !count || !isSortable(hit.name)) continue;
+        const owner = env.book.at(hit.x, hit.y, hit.z)?.owner ?? null;
+        const away = `${Math.round(hit.distance)} blocks away`;
+        if (owner === null) lines.push(`- Farther away, you remember ${count} ${name} in an unclaimed ${hit.name} at ${at(hit)} (${away}): ${askToUse(hit)}`);
+        else if (useOne(owner, { asked: env.asked ?? null }, 'take').ok) {
+            lines.push(`- Farther away, you remember ${count} ${name} in the ${hit.name} at ${at(hit)} (${ownerLabel(owner)}), ${away}: go there and fetch again.`);
+        }
+    }
+    return lines;
 }
 
 /** How many of an item the bot carries. */

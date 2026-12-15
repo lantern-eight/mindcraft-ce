@@ -58,7 +58,8 @@ export function compileArea(area) {
  *   a block the bot placed this session that still stands: whether it was to keep, and the action that placed it
  * @param {() => *} [options.currentAction] - the action running now, as placedNow names them, or null
  * @param {(stateId: number) => boolean} [options.leavesPersist] - were these leaves placed by hand (the edition seam)
- * @param {object[]} [options.areas] - protected areas, from compileArea
+ * @param {object[]|(() => object[])} [options.areas] - protected areas, from compileArea: a list, or what gives
+ *   the list as it is now (areas.js, for the ones players mark while the bot runs)
  * @param {() => string} [options.dimension] - the dimension the bot is in
  * @param {() => number} [options.now]
  * @param {(x: number, y: number, z: number) => {by: string, ownOnly: boolean}[]} [options.grantsAt] - the players'
@@ -85,6 +86,7 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
     // Each is asked `{x, y, z, name}` and answers `{ok: true}` to let the bot break it, `{hint}` to add advice to
     // a refusal, or null. A permit can only free a block: it is asked after protected areas, which stay absolute.
     const permits = new Set();
+    const areasNow = typeof areas === 'function' ? areas : () => areas;
 
     /**
      * Why the bot may not break this block, or null when it may.
@@ -106,7 +108,7 @@ export function createProtector({ read, javaName = name => name, tagOf = () => n
             if (action != null && action === currentAction()) return null;
         }
         const here = String(dimension() ?? 'overworld').replace('minecraft:', '');
-        const area = areas.find(a => (!a.dimension || a.dimension === here) && a.contains({ x, y, z }));
+        const area = areasNow().find(a => (!a.dimension || a.dimension === here) && a.contains({ x, y, z }));
         if (area) return { why: 'area', text: `it is inside the protected area "${area.name}"` };
         let hint = null;
         for (const permit of permits) {

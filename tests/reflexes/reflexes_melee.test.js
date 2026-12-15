@@ -10,6 +10,8 @@ import { reachTo, pickTarget, shouldStepBack, openWayTo, charged, fightLetGo, wi
 import { createShield } from '../../src/agent/reflexes/shield.js';
 import { createItemUse, EATING } from '../../src/agent/reflexes/item_use.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 const eye = { x: 0.5, y: 65.62, z: 0.5 };
 const mob = (id, x, z, extra = {}) => ({ id, name: 'zombie', position: { x, y: 64, z }, width: 0.6, height: 1.95, ...extra });
@@ -194,4 +196,28 @@ test('a mob the bot keeps reaching is no fight "not getting closer", though it g
     });
     assert.equal(outcome.ended, 'stopped', `it let go: ${outcome.ended}`);
     assert.ok(did.filter(d => d.startsWith('swing')).length >= 3, 'it kept swinging');
+});
+
+test('a mob that becomes one the bot leaves alone mid-fight is let go, not swung at again', async t => {
+  const { bot, did } = fighter();
+  const zombie = { id: 3, name: 'zombie', position: new Vec3(2.0, 64, 0.5), width: 0.6, height: 1.95 };
+  // A player name-tags the zombie after the first swing.
+  answer(bot, MOB_RULE, { refusal: mob => (mob.kept ? { who: 'the zombie', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
+  t.after(() => answer(bot, MOB_RULE, null));
+  bot.attack = target => { did.push(`swing ${target.id}`); zombie.kept = true; };
+  let beats = 0;
+  const outcome = await fightMelee(bot, { first: 3, see: () => zombie, stop: () => ++beats > 20 });
+  assert.deepEqual(did, ['swing 3'], 'one swing, before the name tag');
+  assert.equal(outcome.ended, 'left alone');
+});
+
+test('a fight takes the next mob it may hit, past one it leaves alone', async t => {
+  const { bot, did } = fighter();
+  const named = { id: 3, name: 'zombie', position: new Vec3(2.0, 64, 0.5), width: 0.6, height: 1.95, kept: true };
+  const wild = { id: 4, name: 'zombie', position: new Vec3(0.5, 64, 2.0), width: 0.6, height: 1.95 };
+  answer(bot, MOB_RULE, { refusal: mob => (mob.kept ? { who: 'the zombie', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
+  t.after(() => answer(bot, MOB_RULE, null));
+  let beats = 0;
+  await fightMelee(bot, { first: 3, see: id => (id === 3 ? named : wild), foes: () => [named, wild], stop: () => ++beats > 2 });
+  assert.deepEqual(did, ['swing 4']);
 });

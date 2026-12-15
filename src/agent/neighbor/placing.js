@@ -11,7 +11,9 @@
 //     asks for goes up just as a pillar to look round does, a block under the bot's feet at each jump, and
 //     nothing tells the two apart; a wrong guess this way round leaves a block standing, never a build broken.
 //   - The pathfinder places only to move the bot (pillars, bridges, steps). It places from its own tick, outside
-//     every action, and it is still marked as placing when the block lands. Such a block is temporary.
+//     every action. Such a block is temporary. It is told by the call, not by the block landing: the block's
+//     own update reaches the pathfinder first, which plans again and is no longer placing by the time the
+//     placement settles. So the cells it sets out to fill are noted as it asks (notePathfinderPlacing).
 //   - Outside every action, a block placed straight under the bot, while its middle is over that cell, holds the
 //     bot up: a pillar, or a bridge built leaning out over an edge. It is temporary too.
 //   - Everything else is kept.
@@ -19,8 +21,43 @@
 // A tool the bot places and picks up again (a crafting table, a furnace) is kept too: the action that placed it
 // may take it back (protect.js), and one left behind stays, as a player's would.
 import { actionContext } from '../action_context.js';
+import { PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS } from '../body/points.js';
 
 const PILLAR_REACH = 2; // how far over a block's bottom the feet can be when the block holds the bot up
+const NOTED_MS = 10000; // how long a cell the pathfinder set out to fill stays its own, waiting for the block
+
+const pathfinderCells = new WeakMap(); // bot -> Map(cell key -> when the pathfinder asked for a block there)
+const keyOf = (x, y, z) => `${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`;
+
+/** Did the pathfinder set out to fill this cell, a moment ago? */
+function pathfinderPlaced(bot, cell) {
+    const cells = pathfinderCells.get(bot);
+    const at = cells?.get(keyOf(cell.x, cell.y, cell.z));
+    return at !== undefined && Date.now() - at <= NOTED_MS;
+}
+
+/**
+ * Notes the cells the pathfinder asks to fill, as it asks, for as long as the module is on: a placement call made
+ * while it is placing and outside every action. It stands in the `protect` band of the bot's placing calls
+ * (src/agent/body/points.js), so the note is made before the block can land.
+ * @param {object} ctx - the module's context
+ */
+export function notePathfinderPlacing(ctx) {
+    const { bot } = ctx;
+    const cells = new Map();
+    pathfinderCells.set(bot, cells);
+    ctx.own(() => { if (pathfinderCells.get(bot) === cells) pathfinderCells.delete(bot); });
+    const note = (next, reference, face, ...rest) => {
+        const p = reference?.position;
+        if (p && face && !actionContext(bot) && bot.pathfinder?.isBuilding?.()) {
+            const now = Date.now();
+            for (const [key, at] of cells) if (now - at > NOTED_MS) cells.delete(key);
+            cells.set(keyOf(p.x + face.x, p.y + face.y, p.z + face.z), now);
+        }
+        return next(reference, face, ...rest);
+    };
+    for (const point of [PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS]) ctx.intercept(point, 'protect', note);
+}
 
 /**
  * @param {object} bot - the mineflayer bot, just after the block was placed
@@ -31,7 +68,7 @@ export function placementKind(bot, block) {
     const cell = block?.position;
     if (!cell) return 'kept';
     if (actionContext(bot)) return 'kept';
-    if (bot?.pathfinder?.isBuilding?.()) return 'temporary';
+    if (bot?.pathfinder?.isBuilding?.() || pathfinderPlaced(bot, cell)) return 'temporary';
     const feet = bot?.entity?.position;
     if (!feet) return 'kept';
     const x = Math.floor(cell.x), y = Math.floor(cell.y), z = Math.floor(cell.z);

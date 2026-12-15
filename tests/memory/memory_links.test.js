@@ -9,7 +9,7 @@ import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { installWorldMemory } from '../../src/agent/memory/install.js';
-import { FIELD_OWNERS, PLACEMENT_KIND } from '../../src/agent/memory/points.js';
+import { CHEST_OWNERS, FIELD_OWNERS, PLACEMENT_KIND } from '../../src/agent/memory/points.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { answer } from '../helpers/slots.js';
 import { withAction } from '../../src/agent/action_context.js';
@@ -70,11 +70,13 @@ test('with nobody answering, memory records and recalls, and names no field owne
 
 test('memory uses each answer it gets, and does without the ones nobody gives', () => {
     const agent = plainAgent({ pathfinder: true });
-    install(agent, { answers: [[FIELD_OWNERS, field => (field.min.x === 6 ? "Alex's field" : null)]] });
+    install(agent, { answers: [[FIELD_OWNERS, field => (field.min.x === 6 ? "Alex's field" : null)], [CHEST_OWNERS, thing => (thing.name === 'chest' ? 'unclaimed' : null)]] });
     try {
         assert.equal(typeof ask(agent, TRAVEL_GUIDE), 'function', 'travel has memory\'s guide to ask');
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall', agent).perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
+        storeOf(agent).things.see({ x: 3, y: 1, z: 3 }, 'chest');
+        assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /- at 3, 1, 3: [^\n]*; unclaimed/);
     } finally { agent.bot.emit('end'); }
 });
 
