@@ -17,6 +17,11 @@ the Mindcraft-CE commit it is built on.
 - A bot loads only the model providers its profile uses, not every provider's library: about 95 MB less
   memory and a second less to start for each bot. Speaking through OpenAI or Gemini loads that provider when
   the bot first speaks.
+- The camera and the browser view (`allow_vision`, `render_bot_view`) are an optional install: prismarine-viewer,
+  three, canvas and node-canvas-webgl are optional dependencies, loaded only when vision or the view is on.
+  `npm install --omit=optional` leaves them out (about 450 MB and two native builds), a native build that fails
+  no longer stops the install, and a bot without them runs with vision off and says why. A bot that doesn't use
+  vision starts with about 30 MB less memory.
 
 ### Fixed
 
