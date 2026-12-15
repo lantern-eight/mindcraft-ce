@@ -12,6 +12,15 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.3.0-bedrock.1.3.0] - 2026-12-15
+
+The main line's 1.52.0-bedrock.1.54.0, made again on this line. A smaller footprint and steadier actions: a bot
+loads only the model providers and the camera it uses, model-written code has a time limit it can't run past, and
+an agent stopped by a signal saves its history. Good neighbor shuts the gates it opens, `craftRecipe` makes up a
+count from an item's other recipes, and walks keep digging while their route is searched and no longer bridge from
+a ladder or a vine. Here the gate closer stands in the good-neighbor module's band of the `ACTIVATE_BLOCK`
+pipeline, and the stop signals have one handler. It is built on Mindcraft-CE's commit `4b19b552`, as 1.2.0 was.
+
 ### Added
 
 - Good neighbor shuts a fence gate or wooden door the bot opened to walk through, from a block past it, so
@@ -256,7 +265,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework
+[1.3.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework-v1.3.0-bedrock.1.3.0
 [1.2.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework-v1.2.0-bedrock.1.2.0
 [1.1.1-bedrock.1.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework-v1.1.1-bedrock.1.1.1
 [1.1.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework-v1.1.0-bedrock.1.1.0
