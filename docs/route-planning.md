@@ -287,14 +287,24 @@ assume I can walk there, and look when I get to it."
   while it is walking somewhere; not judged by the route in hand, which the pathfinder drops for every block
   dug while its search is still running, as on a long climb), the route is planned again at once, and
   the new route starts with a step that puts a block into that cell (against a solid block it has seen,
-  within reach) before it goes anywhere; once the plug is in, it is planned once more. For ten minutes after,
+  within reach) before it goes anywhere; once the plug is in, it is planned once more. Where the block goes
+  is worked out as each route is taken up, for a few seconds: a bot that stood in the cell as the water came
+  plugs it once it has stepped back, and a block the server refused is tried again. A walk that ends with no
+  way found, so with no route for the plug to go on, puts it in by hand and plans again. For ten minutes after,
   the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
   under it: the bot saw the lake come in there, so it knows a lake is there, as a player who just plugged such
   a hole would, and comes up well clear of it. A hole says a lake is there and not where it ends, so eight
-  blocks is a pond's worth, and a second hole just past that ground says the lake is wider: the ground round
-  it is kept twice as far, up to thirty-two blocks. The two blocks under are kept because a bed of sand or
+  blocks is a pond's worth, and no more for a second hole near the first: under ground full of flooded caves
+  each hole is into another small water, and ground kept ever wider for them left a bot nowhere to come up
+  within thirty blocks. Nor does the ground kept reach the goal: it stops three blocks short of the goal's
+  column (never less than three blocks round the hole), since wherever the water is, the bot has to come up
+  by the place it is going to. The two blocks under are kept because a bed of sand or
   gravel comes down into what is dug from under it, and the water follows. Lower than that the ground is dug
-  as anywhere. A bot that dug a stair up under a pond fifteen blocks across tried the pond's bed again every
+  as anywhere, and the way down there is from where the bot stands: a block with air the bot has seen a few
+  blocks straight over it is under its own tunnel, not under the lake, so it may be dug, and by a hole a route
+  may dig steps down along the tunnel's floor, whatever the goal's height, until its head is under the ground
+  kept. Without that the only way lower was back down the stair the bot came up by, thirty blocks behind it
+  after a few holes. A bot that dug a stair up under a pond fifteen blocks across tried the pond's bed again every
   four blocks along, each hole a plug and a flooded tunnel, until its time ran out. That is a rule, where other water near a dig
   is a price, because a price doesn't hold a bot underground: a search for a far goal seldom ends there, and
   the bot walks the part of a route found so far, which leads to wherever the search has got nearest the
@@ -304,7 +314,8 @@ assume I can walk there, and look when I get to it."
   digs out level or down, and still not up into the bed. Only once the water the hole let in has had a few
   seconds to run off, though: while it runs down the bot's own stair, every search finds no way, since a
   route steps down no stair that is under water, and the bot is not shut in, only wet. A walk that finds no
-  way then waits out those seconds and plans again, as a player lets a stair drain before going back down it. With no block to place, or nothing to put one against, the new route goes without the
+  way then waits out those seconds and plans again, as a player lets a stair drain before going back down it
+  (only for a hole that is shut: nothing runs off while one is open, and the bot under it is in the water). With no block to place, or nothing to put one against, the new route goes without the
   plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
   the water after: that is the same water, and nothing is done about it (a cell dug with running water known
   beside it, or within three blocks of a hole just opened, level with the hole or lower). Once the bot has plugged the
