@@ -95,7 +95,6 @@ try {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         // The reflexes a default profile turns on and off (cowardice off, self_defense on, and so on).
         prompter: { profile: {}, getInitModes: () => defaultModes },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: (role, text) => messages.push(text),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {

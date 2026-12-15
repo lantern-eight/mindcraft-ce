@@ -2,6 +2,7 @@
 // The model's action was cut short by something the bot did unasked (a mode, a reflex): whether the model is
 // told, and in what words.
 import convoManager from '../conversation.js';
+import { selfPrompterOf } from '../self_prompting/points.js';
 
 /**
  * Tells the model that what it was doing was interrupted, so that it can take things up from there. It is not
@@ -23,7 +24,7 @@ import convoManager from '../conversation.js';
  */
 export function tellOfInterruption(agent, { action, by, why = '', result = null }) {
     const cutShort = Boolean(result?.interrupted) && !result.timedout;
-    if (!action || agent.actions.resume_func || agent.self_prompter?.isActive?.() || cutShort) return false;
+    if (!action || agent.actions.resume_func || selfPrompterOf(agent).isActive() || cutShort) return false;
     const role = convoManager.inConversation() ? agent.last_sender : 'system';
     const logs = agent.bot.modes.flushBehaviorLog();
     agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${action}' was interrupted by ${by}${why ? `: ${why}` : '.'}`

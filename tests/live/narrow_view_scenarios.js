@@ -61,7 +61,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -191,7 +190,7 @@ try {
         await waitFor(() => rawName(2, 70, 6) === 'gold_block', 5000);
         await delay(1000);
         assert.equal(sees(at(2, 70, 6)), null);
-        const said = await getCommand('!lookAround').perform(agent);
+        const said = await getCommand('!lookAround', agent).perform(agent);
         assert.match(String(said), /Looked around \(\d looks\)/);
         assert.equal(remembers(2, 70, 6), 'gold_block', 'world memory saw it as the bot turned');
         return { said: String(said).trim() };

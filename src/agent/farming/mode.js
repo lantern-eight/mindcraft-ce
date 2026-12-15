@@ -15,6 +15,7 @@ import * as world from '../library/world.js';
 import { cellsUnder, mayTend } from './field_book.js';
 import { AGAIN_MS, OWN_IDEA_RANGE, fieldKey, fieldToTend, foodPoints } from './own_idea.js';
 import { nearFieldGoal, tendField } from './tend.js';
+import { selfPrompterOf } from '../self_prompting/points.js';
 
 export const MODE_NAME = 'field_tending';
 /** How often the mode looks at what memory says, at most. */
@@ -54,7 +55,7 @@ export function fieldTendingMode({ book, save = () => {}, memory, tending = () =
             if (now - lookedAt < LOOK_EVERY_MS) return;
             lookedAt = now;
             const bot = agent.bot;
-            if (agent.self_prompter?.isActive?.() || !bot?.entity) return;
+            if (selfPrompterOf(agent).isActive() || !bot?.entity) return;
             const mem = memory(agent);
             if (!mem?.fieldsNear) return;
             const fields = mem.fieldsNear(bot.entity.position, { maxDistance: OWN_IDEA_RANGE, limit: 20 });

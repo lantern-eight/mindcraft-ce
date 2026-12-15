@@ -88,7 +88,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => defaultModes },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: (role, text) => messages.push(text),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -125,7 +124,7 @@ try {
     });
     bot._client.on('entity_status', packet => { if (packet.entityId === bot.entity?.id && packet.entityStatus === 29) blocked(); });
 
-    const order = (...args) => getCommand('!setThreatRule').perform(agent, ...args);
+    const order = (...args) => getCommand('!setThreatRule', agent).perform(agent, ...args);
     if (ORDERS) for (const group of ['zombies', 'skeletons', 'spiders'])
         assert.match(await order(group, 'fight', 6, 0), /fight/, `the order to fight ${group}`);
 

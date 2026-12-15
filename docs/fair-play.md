@@ -240,7 +240,7 @@ Fair play is honest about what it doesn't cover yet:
   across, against fair play's screen of 70° tall at 16:9, about 102° across. Across it is the same; it shows a
   few degrees more above and below. Its renderer reads no light level, so a dark cave or the land at night
   comes out in daylight. So under fair play the camera is off: native vision (`native_vision`), and the older
-  `!lookAtPlayer` and `!lookAtPosition`, which are hidden from the model and refused
+  `!lookAtPlayer` and `!lookAtPosition`, which the agent doesn't have: the `vision` module that gives them is off
   ([native-vision.md](native-vision.md)).
 - **Good-neighbor rules** are part built: the bot doesn't break other players' builds
   ([good-neighbor.md](good-neighbor.md)). Not looting their chests and not hurting their animals are planned,

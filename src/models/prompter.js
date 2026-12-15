@@ -17,6 +17,8 @@ import { narrationInstructions, narrationConfig } from '../agent/narration.js';
 import { UsageMeter } from './usage.js';
 import { layoutPrompt, freshParts, withFresh as appendFresh } from './prompt_layout.js';
 import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/service.js';
+import { selfPrompterOf } from '../agent/self_prompting/points.js';
+import { npcOf } from '../agent/npc/points.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -223,13 +225,13 @@ export class Prompter {
         prompt = prompt.replaceAll('$NAME', this.agent.name);
 
         if (prompt.includes('$STATS')) {
-            let stats = await getCommand('!stats').perform(this.agent) + '\n';
-            stats += await getCommand('!entities').perform(this.agent) + '\n';
-            stats += await getCommand('!nearbyBlocks').perform(this.agent);
+            let stats = await getCommand('!stats', this.agent).perform(this.agent) + '\n';
+            stats += await getCommand('!entities', this.agent).perform(this.agent) + '\n';
+            stats += await getCommand('!nearbyBlocks', this.agent).perform(this.agent);
             prompt = prompt.replaceAll('$STATS', stats);
         }
         if (prompt.includes('$INVENTORY')) {
-            let inventory = await getCommand('!inventory').perform(this.agent);
+            let inventory = await getCommand('!inventory', this.agent).perform(this.agent);
             prompt = prompt.replaceAll('$INVENTORY', inventory);
         }
         const topographyEnabled = this.profile?.cartography_enabled ?? settings.cartography_enabled ?? false;
@@ -287,7 +289,7 @@ export class Prompter {
             prompt = prompt.replaceAll('$CONVO', 'Recent conversation:\n' + stringifyTurns(messages));
         if (prompt.includes('$SELF_PROMPT')) {
             // if active or paused, show the current goal
-            let self_prompt = !this.agent.self_prompter.isStopped() ? `YOUR CURRENT ASSIGNED GOAL: "${this.agent.self_prompter.prompt}"\n` : '';
+            let self_prompt = !selfPrompterOf(this.agent).isStopped() ? `YOUR CURRENT ASSIGNED GOAL: "${selfPrompterOf(this.agent).prompt}"\n` : '';
             prompt = prompt.replaceAll('$SELF_PROMPT', self_prompt);
         }
         if (prompt.includes('$LAST_GOALS')) {
@@ -301,13 +303,13 @@ export class Prompter {
             prompt = prompt.replaceAll('$LAST_GOALS', goal_text.trim());
         }
         if (prompt.includes('$BLUEPRINTS')) {
-            if (this.agent.npc.constructions) {
-                let blueprints = '';
-                for (let blueprint in this.agent.npc.constructions) {
-                    blueprints += blueprint + ', ';
-                }
-                prompt = prompt.replaceAll('$BLUEPRINTS', blueprints.slice(0, -2));
+            // Fork hook (docs/core-hooks.md, 70): the blueprints are the npc_goals module's, asked of its slot.
+            const constructions = npcOf(this.agent)?.constructions;
+            let blueprints = '';
+            for (let blueprint in constructions ?? {}) {
+                blueprints += blueprint + ', ';
             }
+            prompt = prompt.replaceAll('$BLUEPRINTS', blueprints.slice(0, -2));
         }
 
         // check if there are any remaining placeholders with syntax $<word>

@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: CC0-1.0
+// Self-prompting as a module (src/agent/self_prompting/): what the agent has with it and without it, and the
+// clock that starts the loop again.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { kernelOf, runAlone } from '../../src/agent/framework/index.js';
+import { getCommand, isAction } from '../../src/agent/commands/index.js';
+import { selfPrompting } from '../../src/agent/self_prompting/index.js';
+import { NO_SELF_PROMPTING, selfPrompterOf } from '../../src/agent/self_prompting/points.js';
+import { SelfPrompter } from '../../src/agent/self_prompter.js';
+
+/** An agent standing in the world: its bot has no events, so the kernel takes it as spawned. */
+const agentInWorld = (more = {}) => ({
+    name: 'Andy', bot: { entity: { position: { x: 0, y: 64, z: 0 } } },
+    isIdle: () => true, openChat() {}, actions: { stop: async () => {} }, handleMessage: async () => true,
+    ...more,
+});
+
+test('without the module the agent has no goal, and asking it to take one says so', async () => {
+    const agent = agentInWorld();
+    const none = selfPrompterOf(agent);
+    assert.equal(none, NO_SELF_PROMPTING);
+    assert.equal(none.isStopped(), true);
+    assert.equal(none.isActive(), false);
+    assert.match(none.start('build a house'), /no self-prompting/);
+    await none.stop();
+    assert.equal(none.shouldInterrupt(true), false);
+});
+
+test('the module makes the agent\'s self-prompter, and its !goal and !endGoal are actions while it is on', t => {
+    const agent = agentInWorld();
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    assert.ok(prompter instanceof SelfPrompter);
+    assert.equal(selfPrompterOf(agent), prompter);
+    assert.equal(selfPrompterOf(agent.bot), prompter, 'asked of the bot, the same');
+    for (const name of ['!goal', '!endGoal']) {
+        assert.ok(getCommand(name, agent), `${name} is there`);
+        assert.equal(isAction(name, agent), true, `${name} is an action`);
+    }
+    kernelOf(agent).remove('self_prompting');
+    assert.equal(selfPrompterOf(agent), NO_SELF_PROMPTING);
+    assert.equal(getCommand('!goal', agent), undefined, 'the commands go with it');
+    assert.equal(getCommand('!endGoal', agent), undefined);
+});
+
+test('!goal sets the goal through the module, and !endGoal stops it', async t => {
+    t.mock.method(console, 'log', () => {});
+    const agent = agentInWorld({ handleMessage: () => new Promise(() => {}) });
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    await getCommand('!goal', agent).perform(agent, 'gather wood');
+    assert.equal(prompter.isActive(), true);
+    assert.equal(prompter.prompt, 'gather wood');
+    // The loop's turn never answers here, so the stop does not wait for it.
+    prompter.loop_active = false;
+    assert.equal(await getCommand('!endGoal', agent).perform(agent), 'Self-prompting stopped.');
+    assert.equal(prompter.isStopped(), true);
+});
+
+test('once the bot is in the world, the module\'s clock hands the self-prompter the time gone by', t => {
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const agent = agentInWorld();
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    const deltas = [];
+    prompter.update = delta => deltas.push(delta);
+    t.mock.timers.tick(300);
+    t.mock.timers.tick(300);
+    assert.deepEqual(deltas, [300, 300]);
+    kernelOf(agent).remove('self_prompting');
+    t.mock.timers.tick(300);
+    assert.equal(deltas.length, 2, 'taken off, its clock stops');
+});

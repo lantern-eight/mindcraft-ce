@@ -4,6 +4,7 @@ import { toolResult } from './tool_result.js';
 import { heldFrom, refusedByHold, waitOutHold } from './action_hold.js'; // fork hook (docs/core-hooks.md)
 import { run } from './framework/index.js'; // fork hook (docs/core-hooks.md)
 import { ACTION } from './action/points.js';
+import { selfPrompterOf } from './self_prompting/points.js';
 
 export class ActionManager {
     constructor(agent) {
@@ -30,7 +31,7 @@ export class ActionManager {
         this.agent.bot.emit('action_progress', {action: this.currentActionLabel, message});
     }
     resumeAction() {
-        if (!this.resume_func || this.executing || this.agent.self_prompter?.isActive()) return Promise.resolve({success: false});
+        if (!this.resume_func || this.executing || selfPrompterOf(this.agent).isActive()) return Promise.resolve({success: false});
         return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true});
     }
     // Fork hook: every action runs through the action pipeline, where the agent's modules stand (action/points.js),

@@ -8,6 +8,13 @@ import { TaskAgent } from '../src/agent/agents/task.js';
 import { AgentSystem } from '../src/agent/agents/system.js';
 import { CodeAgent, getAugmentRegistry, validateAugmentSpec } from '../src/agent/agents/code.js';
 import { VisionInterpreter } from '../src/agent/vision/vision_interpreter.js';
+import { runAlone } from '../src/agent/framework/index.js';
+import { vision } from '../src/agent/vision/index.js';
+import { VISION } from '../src/agent/vision/points.js';
+import { answer } from './helpers/slots.js';
+
+/** An agent with the vision module on: its look commands, and no camera until its bot is in the world. */
+const withVision = agent => { runAlone(vision, agent, { config: { allow_vision: true } }); return agent; };
 
 const tools = [{ type: 'function', function: { name: 'stats', description: 'Get stats', parameters: { type: 'object', properties: {} } } }];
 const input = [{ role: 'user', content: 'Where am I?' }];
@@ -38,24 +45,27 @@ test('native vision replaces legacy look tools per bot, including execution', as
     assert.ok(!names({}).includes('lookAtPosition'));
     assert.ok(!names({}).includes('captureView'));
     await assert.rejects(executeTool({},'lookAtPlayer',{player_name:'a',direction:'with'}),/not found or disabled/);
-    const disabled={prompter:{profile:{native_vision:false}}};
+    assert.ok(!names(withVision({})).includes('lookAtPlayer'), 'with the native camera, the vision module\'s look commands are no tools');
+    const disabled=withVision({prompter:{profile:{native_vision:false}}});
     assert.ok(names(disabled).includes('lookAtPlayer'));
     assert.ok(names(disabled).includes('lookAtPosition'));
     assert.ok(!names(disabled).includes('observePosition'));
     setSettings({allow_vision:false,native_vision:true});
-    assert.ok(names({}).includes('lookAtPosition'));
+    assert.ok(!names({}).includes('lookAtPosition'), 'with vision off there is no camera to look with');
     assert.ok(!names({}).includes('observePosition'));
 });
 
 test('legacy look tools stay available when the native camera could not start', async () => {
     setSettings({allow_vision:true,native_vision:true});
-    const failed={vision_interpreter:{cameraError:Object.assign(new Error('unsupported'),{code:'unsupported_version'})}};
+    const cameraError=Object.assign(new Error('unsupported'),{code:'unsupported_version'});
+    const failed=withVision({});
+    answer(failed, VISION, {cameraError});
     const names=getToolDefinitions(failed).map(t=>t.function.name);
     assert.ok(names.includes('lookAtPlayer'));
     assert.ok(names.includes('lookAtPosition'));
     assert.ok(names.includes('observePosition'));
     const interpreter=Object.create(VisionInterpreter.prototype);
-    Object.assign(interpreter,{camera:undefined,cameraError:failed.vision_interpreter.cameraError,legacyCamera:{capture:()=>Promise.resolve('legacy_shot')}});
+    Object.assign(interpreter,{camera:undefined,cameraError,legacyCamera:{capture:()=>Promise.resolve('legacy_shot')}});
     assert.equal(await interpreter._legacyCapture(),'legacy_shot');
     interpreter.legacyCamera=undefined;
     assert.throws(()=>interpreter._legacyCapture(),/Camera unavailable: unsupported/);

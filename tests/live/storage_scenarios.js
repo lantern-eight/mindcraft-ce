@@ -72,7 +72,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         // A message here is a piece of the test to run while that message is being handled: that is
         // how the bot is told who is behind what it does (a player's name, or "system" for its own idea).
         openChat: () => {}, handleMessage: async (source, run) => (typeof run === 'function' ? run() : undefined),
@@ -110,12 +109,12 @@ try {
                 at: bot.entity.position.floored(), window: bot.currentWindow?.type ?? null, walking: bot.pathfinder.isMoving(), lately, said: bot.output,
             })}`)), seconds * 1000);
         });
-        try { return await Promise.race([getCommand(command).perform.structured(agent, ...args), stuck]); }
+        try { return await Promise.race([getCommand(command, agent).perform.structured(agent, ...args), stuck]); }
         finally { clearTimeout(timer); }
     };
     const sortChests = (whose, distance) => sorting('!sortChests', [whose, distance]);
     /** What a player would tell the bot about chests, through the commands a model would use for it. */
-    const say = (command, ...args) => getCommand(command).perform(agent, ...args);
+    const say = (command, ...args) => getCommand(command, agent).perform(agent, ...args);
     /** Runs a piece of the test while a message from `source` is being handled. */
     const during = (source, run) => agent.handleMessage(source, run);
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
@@ -228,7 +227,7 @@ try {
         const result = await sortChests('Alice', 6);
         assert.equal(result.status, 'ok', result.text);
         assert.match(result.text, /^The chest here \(Alice's\) is already in order\. Nothing was moved\./);
-        const recall = getCommand('!recall').perform(agent, 'cobblestone');
+        const recall = getCommand('!recall', agent).perform(agent, 'cobblestone');
         assert.match(recall, /IN CONTAINERS YOU LOOKED INTO\n- chest at -12, 70, -14: cobblestone 75 /, recall);
     });
 

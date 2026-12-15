@@ -150,10 +150,11 @@ test('a saved walk of another world, or a damaged one, is not carried on', async
 test('the setting turns the commands on, and leaving it out leaves them out', () => {
     assert.equal(installExplore({}, { config: {} }), null);
     assert.equal(installExplore({}, { config: { explore: false } }), null);
-    const installed = installExplore({}, { config: { explore: true } });
+    const agent = {};
+    const installed = installExplore(agent, { config: { explore: true } });
     assert.deepEqual(installed.commands, ['!explore', '!exploreFor']);
-    assert.ok(getCommand('!explore'));
-    assert.ok(getCommand('!exploreFor'));
+    assert.ok(getCommand('!explore', agent));
+    assert.ok(getCommand('!exploreFor', agent));
 });
 
 test('installed, it gives the NPC\'s item goals a way of exploring for what they need', async () => {

@@ -12,6 +12,7 @@ import { inspectBlock, inspectBlocks, inspectBuilding } from './tools/block_stat
 import StatefulPlaceBlockAt from './tools/stateful_place_block.js';
 import WalkToCoordinates from './tools/walk_to_coordinates.js';
 import { visionSettings } from '../vision/vision_settings.js';
+import { visionOf } from '../vision/points.js';
 
 const extras = [new PlaceBlockAt(), new ExecuteCode(), new GenerateAugment(), new SearchSkills()];
 const buildingExtras = [new StatefulPlaceBlockAt(), new WalkToCoordinates(), inspectBlock, inspectBlocks, inspectBuilding, ...extras.slice(1)];
@@ -30,10 +31,10 @@ function availableTools(agent) {
     const tools = new Map();
     const {nativeVision, buildingTools} = visionSettings(agent?.prompter?.profile, settings);
     const selectedExtras = buildingTools ? buildingExtras : extras;
-    for (const command of getCommands()) {
+    for (const command of getCommands(agent)) {
         const name = command.name.slice(1);
         // Native observation replaces the legacy look tools only while its camera works.
-        const nativeCamera = nativeVision && !agent?.vision_interpreter?.cameraError;
+        const nativeCamera = nativeVision && !visionOf(agent)?.cameraError;
         if ((nativeCamera && ['lookAtPlayer','lookAtPosition'].includes(name)) || !enabled(agent, name) || isCommandHidden(agent, name)) continue;
         const properties = Object.fromEntries(Object.entries(command.params || {}).map(([key, param]) => [key, {
             type: types[param.type] || param.type, description: param.description,
@@ -42,7 +43,7 @@ function availableTools(agent) {
             ? `${command.description} In cheat mode this may teleport; otherwise navigation may dig or place blocks. For a non-destructive walking test use walkToCoordinates.`
             : command.description;
         tools.set(name, {
-            name, description, is_action: isAction(command.name),
+            name, description, is_action: isAction(command.name, agent),
             parameters: { type: 'object', properties, required: Object.keys(properties).filter(key => !command.params[key].optional), additionalProperties: false },
             command,
             execute: (...args) => (command.perform.structured || command.perform)(...args),

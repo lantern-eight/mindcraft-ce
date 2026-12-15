@@ -109,7 +109,7 @@ test('under a lid, the idle mode swims at the first bubble lost, and not on a fu
     answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
     const ran = [];
     const agent = {
-        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        bot, shut_up: true, isIdle: () => true, handleMessage() {},
         actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
     };
     breath.round(agent);
@@ -138,7 +138,7 @@ test('in open water, the idle mode leaves the first bubbles to jumping and swims
     };
     answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
     const agent = {
-        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        bot, shut_up: true, isIdle: () => true, handleMessage() {},
         actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
     };
     breath.round(agent);
@@ -169,7 +169,7 @@ test('with its air coming back, the mode starts no new swim, though the air is s
     };
     answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
     const agent = {
-        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        bot, shut_up: true, isIdle: () => true, handleMessage() {},
         actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
     };
     const settle = () => new Promise(resolve => setTimeout(resolve, 10));
@@ -205,7 +205,7 @@ test('dry ground past walls the bot hasn\'t seen is left to the walk: the straig
     };
     answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => cells(pos) });
     const agent = {
-        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        bot, shut_up: true, isIdle: () => true, handleMessage() {},
         actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
     };
     breath.round(agent);
@@ -297,7 +297,7 @@ test('with its eyes pushed up into the roof, it sinks them out of it before look
     };
     answer(bot, WORLD_QUERIES, { believedAt: (_bot, pos) => believed(pos) });
     const agent = {
-        bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+        bot, shut_up: true, isIdle: () => true, handleMessage() {},
         actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
     };
     breath.round(agent);

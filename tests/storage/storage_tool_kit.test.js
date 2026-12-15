@@ -55,7 +55,7 @@ const { bot, room } = fakeChestBot({
     sizes: { stone_pickaxe: 1, iron_pickaxe: 1, iron_axe: 1, crafting_table: 64 },
 });
 bot.emit = () => {};
-const agent = { name: 'Smith', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
+const agent = { name: 'Smith', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
     async handleMessage(source, run) { return run(); } };
 agent.actions = new ActionManager(agent);
 
@@ -95,7 +95,7 @@ installStorage(agent, {
         hands: { pauseMs: 0, settleMs: 0 }, craft, tableNear: () => tableNear,
     },
 });
-const during = (command, ...args) => agent.handleMessage('Alice', () => getCommand(command).perform(agent, ...args));
+const during = (command, ...args) => agent.handleMessage('Alice', () => getCommand(command, agent).perform(agent, ...args));
 
 test('a tool in the chests is fetched, not crafted', async () => {
     await during('!markChests', 'unknown', 16, 'Smith', 'same');

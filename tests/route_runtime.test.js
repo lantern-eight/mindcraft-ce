@@ -72,7 +72,6 @@ function setup(t, script = []) {
     const agent = {
         name: 'Bot', bot, shut_up: true, blocked_actions: [], task: {},
         prompter: { profile: { cartography_enabled: true }, getInitModes: () => null },
-        self_prompter: { isActive: () => false, stopLoop() {}, handleUserPromptedCmd() {} },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; stopLeg?.(); },
         isIdle() { return !agent.actions.executing; },

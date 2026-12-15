@@ -2,6 +2,7 @@ import * as skills from '../library/skills.js';
 import * as world from '../library/world.js';
 import settings from '../settings.js';
 import convoManager from '../conversation.js';
+import { selfPrompterOf } from '../self_prompting/points.js';
 
 
 function runAsAction (actionFn, resume = false, timeout = -1) {
@@ -63,7 +64,7 @@ export const actionsList = [
             agent.actions.cancelResume();
             agent.bot.emit('idle');
             let msg = 'Agent stopped.';
-            if (agent.self_prompter.isActive())
+            if (selfPrompterOf(agent).isActive())
                 msg += ' Self-prompting still active.';
             return msg;
         }
@@ -363,29 +364,6 @@ export const actionsList = [
         }
     },
     {
-        name: '!goal',
-        description: 'Set a goal prompt to endlessly work towards with continuous self-prompting.',
-        params: {
-            'selfPrompt': { type: 'string', description: 'The goal prompt.' },
-        },
-        perform: async function (agent, prompt) {
-            if (convoManager.inConversation()) {
-                agent.self_prompter.setPromptPaused(prompt);
-            }
-            else {
-                agent.self_prompter.start(prompt);
-            }
-        }
-    },
-    {
-        name: '!endGoal',
-        description: 'Call when you have accomplished your goal. It will stop self-prompting and the current action. ',
-        perform: async function (agent) {
-            agent.self_prompter.stop();
-            return 'Self-prompting stopped.';
-        }
-    },
-    {
         name: '!showVillagerTrades',
         description: 'Show trades of a specified villager.',
         params: {'id': { type: 'int', description: 'The id number of the villager that you want to trade with.' }},
@@ -433,45 +411,6 @@ export const actionsList = [
                 return `Not in conversation with ${player_name}.`;
             convoManager.endConversation(player_name);
             return `Converstaion with ${player_name} ended.`;
-        }
-    },
-    {
-        name: '!lookAtPlayer',
-        description: 'Look at a player or look in the same direction as the player.',
-        params: {
-            'player_name': { type: 'string', description: 'Name of the target player' },
-            'direction': {
-                type: 'string',
-                description: 'How to look ("at": look at the player, "with": look in the same direction as the player)',
-            }
-        },
-        perform: async function(agent, player_name, direction) {
-            if (direction !== 'at' && direction !== 'with') {
-                return "Invalid direction. Use 'at' or 'with'.";
-            }
-            let result = "";
-            const actionFn = async () => {
-                result = await agent.vision_interpreter.lookAtPlayer(player_name, direction);
-            };
-            await agent.actions.runAction('action:lookAtPlayer', actionFn);
-            return result;
-        }
-    },
-    {
-        name: '!lookAtPosition',
-        description: 'Look at specified coordinates.',
-        params: {
-            'x': { type: 'int', description: 'x coordinate' },
-            'y': { type: 'int', description: 'y coordinate' },
-            'z': { type: 'int', description: 'z coordinate' }
-        },
-        perform: async function(agent, x, y, z) {
-            let result = "";
-            const actionFn = async () => {
-                result = await agent.vision_interpreter.lookAtPosition(x, y, z);
-            };
-            await agent.actions.runAction('action:lookAtPosition', actionFn);
-            return result;
         }
     },
     {

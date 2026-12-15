@@ -196,7 +196,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     function register(record, scope, open, registry, entry, options = {}) {
         known(registry, 'registry');
         if (!open) throw new Error(`"${record.name}" cannot add to "${registry.name}" now: a registry takes a module's entries while the module is set up, and at no lifetime`);
-        const undo = registry.put({ agent, by: record.name }, entry, options);
+        const undo = registry.put({ agent, by: record.name, kernel }, entry, options);
         if (typeof undo !== 'function') throw new TypeError(`registry "${registry.name}": put answers the function that takes the entry out again`);
         const held = { by: record.name, label: registry.label(entry) };
         registered.set(registry, [...(registered.get(registry) ?? []), held]);

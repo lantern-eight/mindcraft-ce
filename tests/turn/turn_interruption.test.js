@@ -4,16 +4,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tellOfInterruption } from '../../src/agent/turn/interruption.js';
+import { SELF_PROMPTER } from '../../src/agent/self_prompting/points.js';
+import { answer } from '../helpers/slots.js';
 
 function agentWith({ log = 'Backed away.\n', resume = null, prompting = false } = {}) {
     const messages = [];
     const agent = {
         name: 'Bot', last_sender: 'Steve', messages,
         actions: { resume_func: resume },
-        self_prompter: { isActive: () => prompting },
         bot: { modes: { log, flushBehaviorLog() { const held = this.log; this.log = ''; return held; } } },
         handleMessage: (source, message) => { messages.push([source, message]); },
     };
+    if (prompting) answer(agent, SELF_PROMPTER, { isActive: () => true });
     return agent;
 }
 

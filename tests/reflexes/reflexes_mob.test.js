@@ -80,7 +80,6 @@ function makeAgent(profileModes = null, { threatRules, stride } = {}) {
     const agent = {
         name: 'Bot', bot, task: null, shut_up: true, last_sender: null,
         prompter: { getInitModes: () => profileModes, profile: threatRules === undefined ? {} : { threat_rules: threatRules } },
-        self_prompter: { isActive: () => false, stopLoop() {} },
         openChat() {}, handleMessage: (role, text) => messages.push(text),
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; bot.clearControlStates(); },

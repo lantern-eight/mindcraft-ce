@@ -17,22 +17,22 @@ function agentWith(profileModes) {
     return agent;
 }
 
-// One agent for the file: the mode list belongs to the process, as it does for a bot.
+// One agent for the file, whose modes the tests add to one after another.
 const calls = [];
 const agent = agentWith({ late_reflex: false, cowardice: false });
 const mode = name => ({ name, description: `${name} for a test`, interrupts: ['all'], on: true,
     update() { calls.push(name); } });
 
 test('a mode registered after the profile was loaded still takes the profile\'s value', () => {
-    registerMode(mode('late_reflex'), { after: 'self_preservation' });
+    registerMode(agent.bot.modes, mode('late_reflex'), { after: 'self_preservation' });
     assert.equal(agent.bot.modes.isOn('late_reflex'), false, 'the profile turned it off');
-    registerMode(mode('unnamed_reflex'), { after: 'late_reflex' });
+    registerMode(agent.bot.modes, mode('unnamed_reflex'), { after: 'late_reflex' });
     assert.equal(agent.bot.modes.isOn('unnamed_reflex'), true, 'a profile that doesn\'t name it leaves its own value');
 });
 
 test('a mode goes where it is put, and runs in that order', async () => {
-    registerMode(mode('first_reflex'), { before: 'self_preservation' });
-    registerMode(mode('after_unstuck'), { after: 'unstuck' });
+    registerMode(agent.bot.modes, mode('first_reflex'), { before: 'self_preservation' });
+    registerMode(agent.bot.modes, mode('after_unstuck'), { after: 'unstuck' });
     const names = Object.keys(agent.bot.modes.getJson());
     assert.deepEqual(names.slice(0, 5), ['first_reflex', 'self_preservation', 'late_reflex', 'unnamed_reflex', 'unstuck']);
     assert.equal(names[5], 'after_unstuck');
@@ -46,7 +46,7 @@ test('a mode goes where it is put, and runs in that order', async () => {
 
 test('registering a name again replaces the mode instead of adding a second', () => {
     const before = Object.keys(agent.bot.modes.getJson()).length;
-    registerMode(mode('first_reflex'), { before: 'self_preservation' });
+    registerMode(agent.bot.modes, mode('first_reflex'), { before: 'self_preservation' });
     assert.equal(Object.keys(agent.bot.modes.getJson()).length, before);
 });
 
