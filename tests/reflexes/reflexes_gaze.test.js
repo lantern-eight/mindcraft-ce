@@ -48,6 +48,27 @@ test('the guard sits on bot.look, which lookAt goes through', async () => {
     assert.equal(looks[1], 0.1, 'away from it: untouched');
 });
 
+test('installed before the plugins give the bot its look, the guard goes on once they do', async () => {
+    const { EventEmitter } = await import('node:events');
+    const looks = [];
+    const bot = Object.assign(new EventEmitter(), {
+        entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62 },
+        entities: { 3: { id: 3, name: 'enderman', type: 'hostile', position: new Vec3(0, 64, -20) } },
+        nearestEntity: () => null,
+    });
+    // mineflayer's plugins load on 'inject_allowed', which createBot listens for before anything is installed
+    // on the bot, and the physics plugin gives the bot its look.
+    bot.once('inject_allowed', () => { bot.look = async (yaw, pitch) => { looks.push(pitch); }; });
+    guardGaze(bot);
+    guardGaze(bot); // installed twice before the plugins: still one guard
+    assert.equal(bot.gazeGuarded, undefined, 'nothing to guard yet');
+    bot.emit('inject_allowed');
+    assert.equal(bot.gazeGuarded, true);
+    await bot.look(0, atHead);
+    assert.ok(looks[0] < atHead - 0.01, 'lowered');
+    assert.equal(looks.length, 1, 'one guard, one look');
+});
+
 test('an enderman that has just come, or just moved, counts for the very next look', async () => {
     const { EventEmitter } = await import('node:events');
     const looks = [];

@@ -79,11 +79,13 @@ export function installSmelting(agent, { config = settings, jobsDir = null } = {
     for (const { command, action } of commands) registerCommand(command, { action });
 
     // A furnace left working should be done by now: said once, on the next result the model reads, as a
-    // player glances at the time while doing something else.
+    // player glances at the time while doing something else. Only an action the model asked for
+    // ("action:...") has its result read: a mode's or a goal's is never shown to the model.
     if (agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
         agent.actions.runAction = async (label, fn, options) => {
             const result = await runAction(label, fn, options);
+            if (!String(label ?? '').startsWith('action:')) return result;
             let notes = [];
             try { notes = way.readyNotes(agent.bot); }
             catch (error) { console.warn('[smelting] Could not check the furnaces left working:', error.message); }

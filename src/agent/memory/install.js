@@ -153,6 +153,11 @@ export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOption
  */
 export const RECORDING_RULES = sightRules({ fov_degrees: 360 });
 
+// The last saves of the memories open in this process, run when it exits. Saving is synchronous, so it
+// finishes inside process.exit. One listener on the process, however many memories are opened.
+const savedAtExit = new Set();
+process.once('exit', () => { for (const save of savedAtExit) save(); });
+
 /**
  * Turns world memory on for an agent, once: opens it at every spawn into a new world or dimension, records what
  * the bot sees, saves it, and adds the commands that ask it. The fair-play installer calls this itself when fair
@@ -241,16 +246,26 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
 
     const saveTimer = setInterval(() => handle.save(), saveEveryMs);
     saveTimer.unref?.();
+    // The last save runs when the connection ends, or when the process exits first: the agent exits from its
+    // own listener on the connection's end, which runs before this one, and when it is asked to stop.
+    const lastSave = () => handle.save({ budgetMs: Infinity });
+    savedAtExit.add(lastSave);
     bot.on('end', () => {
         clearInterval(saveTimer);
         handle[RECORDER]?.stop();
         handle.perception?.stop();
-        handle.save({ budgetMs: Infinity });
+        savedAtExit.delete(lastSave);
+        lastSave();
     });
 
     if (wrapActions && agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
-        agent.actions.runAction = async (label, fn, options) => handle.withNotes(await runAction(label, fn, options));
+        // Notes go only on the result of an action the model asked for ("action:..."): a mode's or a goal's
+        // result is never shown to the model, and a change said once there would be said to no one.
+        agent.actions.runAction = async (label, fn, options) => {
+            const result = await runAction(label, fn, options);
+            return String(label ?? '').startsWith('action:') ? handle.withNotes(result) : result;
+        };
     }
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to

@@ -275,7 +275,8 @@ try {
         // Off doing something else, out of reach of the furnace.
         await cmd(`tp ${NAME} -8.5 70 0.5 90 20`);
         await delay(43000);
-        const busy = await act('test:other', async () => {});
+        // An action the model asked for: notes go only on results the model reads.
+        const busy = await act('action:other', async () => {});
         assert.match(busy.message, /The glass in the furnace at 3, 70, 0 should be done \(!collectFurnace\)/, 'told once, on the next result');
         const collected = await act('test:collect', () => smelting.collectFurnace(bot));
         assert.equal(collected.status, 'ok', collected.text);

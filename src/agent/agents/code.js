@@ -5,6 +5,7 @@ import path from 'path';
 import { codeAgentResponseFormat } from './responseFormat.js';
 import settings from '../settings.js';
 import { createLogger } from '../../utils/logger.js';
+import { guardLoops } from '../loop_guard.js';
 
 const log = createLogger('CodeAgent');
 
@@ -90,15 +91,17 @@ export class CodeAgent {
                 continue;
             }
 
+            // A loop that never awaits would hold the thread past every stop and time limit; each one checks for a stop.
+            const functionBody = guardLoops(response.function_body);
             const source = this._buildAugmentFile(
-                augment_name, description, parameters, response.function_body
+                augment_name, description, parameters, functionBody
             );
 
             try {
                 // Fair play: keep the augment in memory and run it in the fair-play compartment,
                 // instead of writing a module into src/ and importing it with full host access.
                 const tool = fairRunner
-                    ? this._registerFair(fairRunner, spec, response.function_body)
+                    ? this._registerFair(fairRunner, spec, functionBody)
                     : await this._saveAndRegister(augment_name, source);
                 log.info(`Generated augment: ${augment_name}`);
                 return tool;
