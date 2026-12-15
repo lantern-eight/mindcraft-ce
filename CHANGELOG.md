@@ -36,6 +36,9 @@ the Mindcraft-CE commit it is built on.
 
 - An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
   does when its connection ends, and is not taken for crashed.
+- An action's time limit holds for code that holds the thread without waiting. Its timer can't fire while the
+  code runs, so the action now also keeps its deadline: past it, the stop check that skills and generated code
+  read (`bot.interrupt_code`) is true, and the action is reported as timed out.
 
 ## [1.2.0-bedrock.1.2.0] - 2026-12-15
 
