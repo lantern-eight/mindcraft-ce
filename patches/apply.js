@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // Applies the patches in this folder after an install (package.json's postinstall), with patch-package.
 // Every patch must apply, or the install fails. The one exception is a patch for an optional dependency that
 // was left out of the install (npm ci --omit=optional): there is nothing to patch, so it is passed over.
