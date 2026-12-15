@@ -28,6 +28,7 @@ import { ask } from '../framework/index.js';
 import { KEY_WALK } from '../body/points.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
+import { sparedBy } from '../library/mob_rule.js';
 
 const HAZARD = /lava|fire|magma|cactus|campfire|sweet_berry|powder_snow|wither_rose/; // flowing_lava too
 const MAX_DROP = 2;
@@ -433,7 +434,8 @@ export async function hitAndStepBack(bot, { creeper, inReach, to = 8, report = (
     try {
         while (!bot.interrupt_code && Date.now() - started < 1500) {
             const target = creeper();
-            if (!target) break;
+            // One the bot leaves alone (a named creeper) is not hit: it backs off from it all the same.
+            if (!target || sparedBy(bot, target)) break;
             const aim = target.position.offset(0, (target.height ?? 1.7) * 0.6, 0);
             const turning = bot.lookAt(aim, true);
             // Only the hit waits on the turn; every other round starts a new one and goes on. A turn the action's stop

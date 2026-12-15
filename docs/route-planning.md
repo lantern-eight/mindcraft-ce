@@ -115,7 +115,10 @@ assume I can walk there, and look when I get to it."
   corner of a corridor, the next passage was otherwise earth to the route, which dug through the wall instead.
   With its head under water and no open surface in view near it, it first looks round, once from where it is:
   under the ice of a pond, the water behind it was open air to the route, which swam back there and planned
-  again as each patch of ice came into view, until the bot was out of breath. Every walk sent to the
+  again as each patch of ice came into view, until the bot was out of breath. And sent to a goal more than
+  30° up from its eyes, it looks up toward it, once from where it stands: the room over the steps of a
+  staircase is over the top of a level screen, and underground what is out of view is rock, so the route dug
+  its own way up beside a stair that stood open. Every walk sent to the
   pathfinder begins with these looks, a walk to a drop to pick up as much as a walk to a place, and exploring
   looks the same way before each leg. A trip that looked before it planned its route walks on that look: it
   isn't made again as the walk begins.
@@ -152,6 +155,13 @@ assume I can walk there, and look when I get to it."
   way are dug, or the route goes another way.
   A route that ends short of the goal, because its last steps were on ground the bot had not seen and
   turned out not to be there, is planned again too, instead of leaving the bot standing at its end.
+- **It looks at a block before it digs it on a guess.** A route digs through cells the bot has only guessed
+  at: rock taken to go on behind a face, or to fill what it hasn't seen underground. When a step within six
+  blocks digs such a cell, and nothing the bot knows of stands between its eyes and the cell, it glances at
+  it first, as a player looks before they dig: the walk's look takes the pitch of the cell for half a second,
+  once from where the bot stands. When the cell turns out open, the route is planned again with what was
+  seen. Up a long staircase the look before the walk reaches only the first steps, and the room over the
+  rest is checked this way as the bot climbs. A cell behind rock the bot has looked at is dug as planned.
 - **What it has seen, it plans round from the first step.** A wall it met yesterday is walked round today,
   not walked up to.
 - **Natural ground is believed to go on behind the face the bot sees,** up to eight blocks behind it, as a
@@ -233,7 +243,10 @@ assume I can walk there, and look when I get to it."
 - **A dig made from water costs what it takes there.** The pathfinder prices a dig by how long it takes on dry
   ground. With the eye under water it takes five times as long, and floating, with nothing to stand on,
   twenty-five times. A tunnel dug out of that water fills with it as it is dug, level and down, as far as water
-  runs (seven blocks), so its next blocks are priced as dug under water too. From the floor of a frozen pond
+  runs (seven blocks), so its next blocks are priced as dug under water too. A block up it fills too, while the
+  pond's own water stands beside the cell: a stair dug up through a pond's wall stays under water as high as
+  the pond does. And each flooded cell of the tunnel is water with rock over it, so it costs what a step
+  swimming under a roof does. From the floor of a frozen pond
   the way out is up through the ice, not through the pond's wall.
 - **A swimmer builds no step.** With water over its head the bot has no footing to jump from: it rises
   through the water, and a block set down beside it there is no stair. The pathfinder offers that jump at the
@@ -274,13 +287,35 @@ assume I can walk there, and look when I get to it."
   while it is walking somewhere; not judged by the route in hand, which the pathfinder drops for every block
   dug while its search is still running, as on a long climb), the route is planned again at once, and
   the new route starts with a step that puts a block into that cell (against a solid block it has seen,
-  within reach) before it goes anywhere; once the plug is in, it is planned once more. For a minute after,
-  the cell is not dug again, nor is any block within three blocks of it at that height (a block up or
-  down); lower down a dig costs a little more: the bot saw the lake come in there, so it knows the lake is
-  right there, as a player who just plugged such a hole would. That is a rule, where other water near a dig
+  within reach) before it goes anywhere; once the plug is in, it is planned once more. Where the block goes
+  is worked out as each route is taken up, for a few seconds: a bot that stood in the cell as the water came
+  plugs it once it has stepped back, and a block the server refused is tried again. A walk that ends with no
+  way found, so with no route for the plug to go on, puts it in by hand and plans again. For ten minutes after,
+  the cell is not dug again, nor is any block within eight blocks of it at that height, a block over it or two
+  under it: the bot saw the lake come in there, so it knows a lake is there, as a player who just plugged such
+  a hole would, and comes up well clear of it. A hole says a lake is there and not where it ends, so eight
+  blocks is a pond's worth, and no more for a second hole near the first: under ground full of flooded caves
+  each hole is into another small water, and ground kept ever wider for them left a bot nowhere to come up
+  within thirty blocks. Nor does the ground kept reach the goal: it stops three blocks short of the goal's
+  column (never less than three blocks round the hole), since wherever the water is, the bot has to come up
+  by the place it is going to. The two blocks under are kept because a bed of sand or
+  gravel comes down into what is dug from under it, and the water follows. Lower than that the ground is dug
+  as anywhere, and the way down there is from where the bot stands: a block with air the bot has seen a few
+  blocks straight over it is under its own tunnel, not under the lake, so it may be dug, and by a hole a route
+  may dig steps down along the tunnel's floor, whatever the goal's height, until its head is under the ground
+  kept. Without that the only way lower was back down the stair the bot came up by, thirty blocks behind it
+  after a few holes. A bot that dug a stair up under a pond fifteen blocks across tried the pond's bed again every
+  four blocks along, each hole a plug and a flooded tunnel, until its time ran out. That is a rule, where other water near a dig
   is a price, because a price doesn't hold a bot underground: a search for a far goal seldom ends there, and
   the bot walks the part of a route found so far, which leads to wherever the search has got nearest the
-  goal, whatever it costs. With no block to place, or nothing to put one against, the new route goes without the
+  goal, whatever it costs. A rule can shut a bot in, where a price can't: in a pocket under the bed with its
+  way back filled by the sand that came down, every block round it is one it may not dig. When a search from
+  inside that ground finds no way at all, the ground is open to digging again as high as the bot's head, so it
+  digs out level or down, and still not up into the bed. Only once the water the hole let in has had a few
+  seconds to run off, though: while it runs down the bot's own stair, every search finds no way, since a
+  route steps down no stair that is under water, and the bot is not shut in, only wet. A walk that finds no
+  way then waits out those seconds and plans again, as a player lets a stair drain before going back down it
+  (only for a hole that is shut: nothing runs off while one is open, and the bot under it is in the water). With no block to place, or nothing to put one against, the new route goes without the
   plug. Water from the hole runs on, down into what the bot dug a moment before and into what it digs beside
   the water after: that is the same water, and nothing is done about it (a cell dug with running water known
   beside it, or within three blocks of a hole just opened, level with the hole or lower). Once the bot has plugged the
@@ -289,7 +324,8 @@ assume I can walk there, and look when I get to it."
   water beside the cell is no such thing: dug into from the side, the lake is let in, and plugged. A bot that
   dug up into a frozen lake dug on along its own flooding tunnel, under the water, and drowned. Ice the bot
   breaks over water turns to water (on Bedrock Edition by way of air), and that is not water breaking in:
-  plugging it, a bot under a pond's ice shut its own way out.
+  plugging it, a bot under a pond's ice shut its own way out. Nor is water that runs into a block the bot dug
+  with its head under water: that is the water it swims in, and a block put there keeps nothing off it.
 - **Dark ground costs more,** on every step: where no lamp lights the ground and the sky's light is too dim,
   hostile mobs spawn, and a player can see where it is dark. A lit way up to about twice as long is taken
   instead. It is a price, not a wall: with no lit way, or at night when it is dark everywhere, the bot still
@@ -376,4 +412,5 @@ plan from. They import nothing from fair play.
 
 Tests are `tests/legs/*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a
-trench not seen from the start, water, ice, a long trip, and the bend of a corridor never looked round.
+trench not seen from the start, water, ice, a pond dug into from underneath, a long trip, and the bend of a
+corridor never looked round.

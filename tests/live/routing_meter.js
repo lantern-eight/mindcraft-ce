@@ -1089,6 +1089,8 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
         corridor: corridorRecord(bot, started),
         // What the legs came to go round, and why each route was planned again, over the whole trip.
         avoided, replanWhy: fairLegsOf(bot)?.replanWhy ?? null,
+        // The holes water came in by on the way (each kept clear of for ten minutes), and whether each was shut.
+        breaches: fairLegsOf(bot)?.breaches ?? [],
     };
 }
 

@@ -25,6 +25,7 @@ import { fairLegsOf, givenUpAt, installFairLegs, lookOnWalks, wayPriceAt } from 
 import { farView } from '../perception/skyline.js';
 import { lookAround } from '../perception/look_around.js';
 import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { WALK_GLANCE } from '../body/points.js';
 import { GIVEN_UP, WAY_PRICE, WORLD_MEMORY } from '../memory/points.js';
 import { mapRouteFor } from './map_route.js';
 import { stuckHolder } from '../recovery/index.js';
@@ -164,6 +165,8 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
             getPerception,
             // Under rules of sight, the mobs and players the world's queries answer with; else all the view holds.
             getEntities: rules ? () => worldQueries(bot).entities(bot) : undefined,
+            // A glance asked of the walking look (fairplay/walking_gaze.js), when something tilts it.
+            glance: (pitch, ms) => ctx.ask(WALK_GLANCE)?.(pitch, ms),
         });
     });
     // They stop when the bot leaves the server, and when the module is taken off the agent.

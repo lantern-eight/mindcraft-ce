@@ -593,7 +593,7 @@ try {
         bot.on('death', onDeath); bot.on('breath', onAir); bot.on('move', onAir); bot.on('path_update', onPath); bot.on('path_reset', onReset);
         try {
             const { firstRoute, ...rest } = await walk(spot, options);
-            return { ...rest, died, lowestAir, story: story.slice(0, 400) };
+            return { ...rest, died, lowestAir, story: story.slice(0, 3000) };
         } finally {
             clearInterval(sampler);
             bot.placeBlock = place;
@@ -928,6 +928,65 @@ try {
             assert.ok(last.left <= 2, `on the way back it stopped ${last.left} blocks short after ${walks.length} walks: ${last.text}`);
             const { story, ...rest } = last;
             return { ...rest, walks: walks.length, seconds: Math.round((Date.now() - started) / 1000), lowestAir };
+        });
+    }
+
+    // ---- 14. A wide frozen pond over the way up ----
+    {
+        // A wide mass of stone with a pond in its top, fifteen blocks across, on a bed of sand and frozen over,
+        // and a sealed room deep in the stone under the pond's near side. The goal is on the top, well past the
+        // pond's far side, so the stair the bot digs toward it comes up under the middle of the pond. It has never
+        // seen the pond. The first hole says a lake is overhead: a player plugs it, backs off and comes up
+        // somewhere clear of the lake, and does not try the lake's bed again every few blocks along.
+        const Z = 1700, H = 14;
+        const X0 = 10, X1 = 80, HALF = 20;
+        const room = { x: 30, y: G, z: Z };
+        const pond = { x0: 36, x1: 50, z0: Z - 7, z1: Z + 7, bed: G + H - 4 };
+        const goal = { x: 70, y: G + H, z: Z };
+        const layers = [];
+        for (let y = G; y <= G + H - 1; y += 4) layers.push(`fill ${X0} ${y} ${Z - HALF} ${X1} ${Math.min(y + 3, G + H - 1)} ${Z + HALF} stone`);
+        await stage.keepLoaded(X0, Z - HALF, X1, Z + HALF);
+        for (const command of [
+            ...layers,
+            `fill ${pond.x0} ${pond.bed} ${pond.z0} ${pond.x1} ${pond.bed} ${pond.z1} sand`,
+            `fill ${pond.x0} ${pond.bed + 1} ${pond.z0} ${pond.x1} ${pond.bed + 2} ${pond.z1} water`,
+            `fill ${pond.x0} ${pond.bed + 3} ${pond.z0} ${pond.x1} ${pond.bed + 3} ${pond.z1} ice`,
+            `fill ${room.x} ${room.y} ${room.z} ${room.x} ${room.y + 1} ${room.z} air`,
+        ]) await cmd(command);
+        await stage.clearEntities();
+        await stage.letGo();
+
+        await step('14: a stair dug up under a wide frozen pond: after the water breaks in, the bot comes up clear of the pond', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} iron_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 16`);
+            await stage.clearEffects(NAME);
+            await placeAt(0, Z);
+            await stage.dropIn(bot, room.x + 0.5, room.y, room.z + 0.5);
+            await settled();
+            assert.equal(storeOf(agent).cells.read(pond.x0 + 4, pond.bed + 1, Z), null, 'the bot has not seen the pond');
+            const breachesBefore = handle.legs.replanWhy.breach ?? 0;
+            // A walk is an action, and an action is stopped after three minutes: the bot is sent again, as an agent
+            // sends it again, for six minutes in all.
+            const started = Date.now(), walks = [];
+            let died = false, lowestAir = Infinity;
+            while (!walks.length || (!died && walks.at(-1).left > 2 && walks.length < 6 && Date.now() - started < 360000)) {
+                const up = await walkAlive(goal, { deadlineMs: Math.min(170000, 360000 - (Date.now() - started)) });
+                walks.push(up);
+                died ||= up.died;
+                lowestAir = Math.min(lowestAir, up.lowestAir);
+            }
+            const last = walks.at(-1);
+            const breaches = (handle.legs.replanWhy.breach ?? 0) - breachesBefore;
+            if (STORY || died || lowestAir <= 0 || last.left > 2 || breaches > 3) for (const [i, up] of walks.entries()) console.log(`scene 14, walk ${i + 1} (G ${G}):\n  ${up.story.filter(line => !/ path partial | takes /.test(line)).join('\n  ')}`);
+            assert.equal(died, false, `the bot did not die (${last.text})`);
+            assert.ok(lowestAir > 0, `it never ran out of air (lowest ${lowestAir})`);
+            assert.ok(last.left <= 2, `it stopped ${last.left} blocks short after ${walks.length} walks: ${last.text}`);
+            // One hole on the way in, one more before it is past the pond's far side, and at most a third where
+            // it comes up just outside and clips the pond's corner. Trying the bed every few blocks was five or more.
+            assert.ok(breaches <= 3, `it dug into the pond's bed ${breaches} times`);
+            const { story, ...rest } = last;
+            return { ...rest, walks: walks.length, seconds: Math.round((Date.now() - started) / 1000), lowestAir, breaches };
         });
     }
 

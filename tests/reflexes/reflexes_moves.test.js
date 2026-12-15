@@ -11,6 +11,7 @@ import { createItemUse } from '../../src/agent/reflexes/item_use.js';
 import '../../src/agent/bedrock/edition.js';
 import { answer } from '../helpers/slots.js';
 import { KEY_WALK } from '../../src/agent/body/points.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
 
 // A flat stone floor with its top at y 63, air above, and whatever `cells` changes. "x,y,z" -> name;
 // null in `cells` means the bot doesn't know that cell.
@@ -338,4 +339,28 @@ test('hitting a creeper and stepping back, stopped while the bot turns to it, le
     setTimeout(() => { bot.interrupt_code = true; }, 120);
     const unhandled = await unhandledDuring(() => hitAndStepBack(bot, { creeper: () => creeper, inReach: () => false }));
     assert.deepEqual(unhandled, []);
+});
+
+test('a creeper the bot leaves alone is not hit, and the bot backs off from it all the same', async t => {
+  const swung = [];
+  const bot = {
+    entity: { position: new Vec3(0.5, 64, 0.5), yaw: 0, pitch: 0 },
+    inventory: { slots: [], items: () => [] },
+    blockAt: world(),
+    lookAt: async () => {},
+    lookPacer: { walkToward: () => {} },
+    setControlState: () => {},
+    clearControlStates: () => {},
+    pathfinder: { setGoal: () => {}, setMovements: () => {} },
+    attack: async target => { swung.push(target.id); },
+    interrupt_code: false,
+  };
+  answer(bot, MOB_RULE, { refusal: mob => (mob.kept ? { who: 'the creeper', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
+  t.after(() => answer(bot, MOB_RULE, null));
+  // In reach and straight ahead: without the rule this is a hit at once.
+  const creeper = { id: 9, position: new Vec3(0.5, 64, -1.0), height: 1.7, kept: true };
+  setTimeout(() => { bot.interrupt_code = true; }, 300);
+  const outcome = await hitAndStepBack(bot, { creeper: () => creeper, inReach: () => true });
+  assert.deepEqual(swung, []);
+  assert.equal(outcome.hit, false);
 });

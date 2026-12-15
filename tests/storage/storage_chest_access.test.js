@@ -21,6 +21,12 @@ const deps = (room, { book = createChestBook({ scope: 'test' }), ...rest } = {})
     ...rest,
 });
 const AT = { x: 0, y: 64, z: 0 };
+/** A chest book in which the chest at AT is shared: used freely, with nothing more to say of it. */
+function sharedAtOrigin() {
+    const book = createChestBook({ scope: 'test' });
+    book.mark(found('0,64,0'), { owner: 'shared' });
+    return book;
+}
 
 test('looking in a chest says what it holds, added up by kind, and whose it is', async () => {
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['oak_log x40', null, 'cobblestone x64', 'oak_log x30', 'cobblestone x11']), '2,64,0': row(27) } });
@@ -80,12 +86,12 @@ test('taking gathers the item from every slot that holds it, and no more than wa
 
 test('asking for more than there is takes all of it and says so; asking for what is not there takes nothing', async () => {
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['oak_log x12', 'bread x3']) } });
-    const all = await takeFromChestAt(bot, AT, 'oak_log', 999, deps(room));
+    const all = await takeFromChestAt(bot, AT, 'oak_log', 999, deps(room, { book: sharedAtOrigin() }));
     assert.equal(all.status, 'ok');
-    assert.equal(all.text, 'Took 12 oak_log from the chest at 0, 64, 0, which has no known owner. That was all of it.');
-    const none = await takeFromChestAt(bot, AT, 'oak_log', 5, deps(room));
+    assert.equal(all.text, 'Took 12 oak_log from the chest at 0, 64, 0, which is shared. That was all of it.');
+    const none = await takeFromChestAt(bot, AT, 'oak_log', 5, deps(room, { book: sharedAtOrigin() }));
     assert.equal(none.status, 'failed');
-    assert.equal(none.text, 'There is no oak_log in the chest at 0, 64, 0, which has no known owner. It holds: bread 3.');
+    assert.equal(none.text, 'There is no oak_log in the chest at 0, 64, 0, which is shared. It holds: bread 3.');
     assert.deepEqual(show(room.pockets), ['oak_log x12']);
 });
 
@@ -93,11 +99,11 @@ test('with no room left in its inventory the bot takes what fits, and says how m
     // Every slot of its own is taken but one part stack of logs with room for four more.
     const pockets = Array.from({ length: 36 }, (_, i) => (i === 0 ? 'oak_log x60' : 'dirt x64'));
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['oak_log x40']) }, pockets });
-    const some = await takeFromChestAt(bot, AT, 'oak_log', 30, deps(room));
+    const some = await takeFromChestAt(bot, AT, 'oak_log', 30, deps(room, { book: sharedAtOrigin() }));
     assert.equal(some.status, 'partial');
-    assert.equal(some.text, 'Took 4 of the 30 oak_log asked for from the chest at 0, 64, 0, which has no known owner: your inventory has no room for more.');
+    assert.equal(some.text, 'Took 4 of the 30 oak_log asked for from the chest at 0, 64, 0, which is shared: your inventory has no room for more.');
     assert.deepEqual(show(room.contents('0,64,0')), ['oak_log x36']);
-    const none = await takeFromChestAt(bot, AT, 'oak_log', 30, deps(room));
+    const none = await takeFromChestAt(bot, AT, 'oak_log', 30, deps(room, { book: sharedAtOrigin() }));
     assert.equal(none.status, 'failed');
     assert.match(none.text, /^Could not take any oak_log from the chest at 0, 64, 0: your inventory has no room for it\./);
     assert.deepEqual(room.totals(), { oak_log: 100, dirt: 35 * 64 }, 'nothing gained or lost');
@@ -119,7 +125,7 @@ test('putting moves the item from the bot\'s inventory into the chest, from ever
 
 test('the bot does not walk to a chest to put in something it does not have', async () => {
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27) }, pockets: ['bread x2'] });
-    const result = await putInChestAt(bot, AT, 'oak_log', 5, deps(room));
+    const result = await putInChestAt(bot, AT, 'oak_log', 5, deps(room, { book: sharedAtOrigin() }));
     assert.equal(result.status, 'failed');
     assert.equal(result.text, 'You have no oak_log to put in a chest.');
     assert.deepEqual(room.opens, []);
@@ -128,11 +134,11 @@ test('the bot does not walk to a chest to put in something it does not have', as
 test('a chest with no room takes what fits, and the rest stays with the bot', async () => {
     const full = row(27).map((_, i) => (i === 0 ? 'oak_log x60' : 'dirt x64'));
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': full }, pockets: ['oak_log x30'] });
-    const some = await putInChestAt(bot, AT, 'oak_log', 30, deps(room));
+    const some = await putInChestAt(bot, AT, 'oak_log', 30, deps(room, { book: sharedAtOrigin() }));
     assert.equal(some.status, 'partial');
-    assert.equal(some.text, 'Put 4 of the 30 oak_log asked for in the chest at 0, 64, 0, which has no known owner: it has no room for more.');
+    assert.equal(some.text, 'Put 4 of the 30 oak_log asked for in the chest at 0, 64, 0, which is shared: it has no room for more.');
     assert.deepEqual(show(room.pockets), ['oak_log x26']);
-    const none = await putInChestAt(bot, AT, 'oak_log', 30, deps(room));
+    const none = await putInChestAt(bot, AT, 'oak_log', 30, deps(room, { book: sharedAtOrigin() }));
     assert.equal(none.status, 'failed');
     assert.match(none.text, /^Could not put any oak_log in the chest at 0, 64, 0: it has no room for it\./);
 });
@@ -142,7 +148,7 @@ test('what moved is counted from what the server says is in the chest, not from 
     // "take" did is then wrong, and only asking the server again gives the true count.
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['oak_log x16', 'oak_log x16']) }, pockets: Array.from({ length: 36 }, (_, i) => (i === 0 ? 'oak_log x10' : 'dirt x64')),
         serverSizes: { oak_log: 16 } });
-    const result = await takeFromChestAt(bot, AT, 'oak_log', 20, deps(room));
+    const result = await takeFromChestAt(bot, AT, 'oak_log', 20, deps(room, { book: sharedAtOrigin() }));
     assert.equal(result.status, 'partial');
     assert.match(result.text, /^Took 6 of the 20 oak_log asked for /);
     assert.equal(room.totals().oak_log, 42);
@@ -154,9 +160,71 @@ test('an older copy of the window still on its way is not taken for the server\'
     // cursor and its slot empty. Tidying that "stack on the cursor" away picked the real stack up.
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['stone x3', 'sand x30']) } });
     room.lateCopy = server => ({ slots: server.slots.map((s, i) => (i === 1 ? null : s)), cursor: { name: 'sand', count: 20 } });
-    const result = await takeFromChestAt(bot, AT, 'sand', 10, { ...deps(room), hands: { pauseMs: 0, settleMs: 20 } });
-    assert.equal(result.text, 'Took 10 sand from the chest at 0, 64, 0, which has no known owner.');
+    const result = await takeFromChestAt(bot, AT, 'sand', 10, { ...deps(room, { book: sharedAtOrigin() }), hands: { pauseMs: 0, settleMs: 20 } });
+    assert.equal(result.text, 'Took 10 sand from the chest at 0, 64, 0, which is shared.');
     assert.deepEqual(show(room.contents('0,64,0')), ['stone x3', 'sand x20']);
     assert.deepEqual(show(room.pockets), ['sand x10']);
     assert.equal(room.lateCopy, null, 'the late copy did arrive');
+});
+
+test('on its own idea the bot takes from no player\'s chest and no unclaimed one, and opens neither', async () => {
+    const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['iron_ingot x9']), '2,64,0': row(27, ['iron_ingot x9']) }, pockets: ['dirt x4'] });
+    const book = createChestBook({ scope: 'test' });
+    book.mark(found('0,64,0'), { owner: 'Alice' });
+    const alone = deps(room, { book, asked: false });
+
+    const hers = await takeFromChestAt(bot, AT, 'iron_ingot', 3, alone);
+    assert.equal(hers.status, 'failed');
+    assert.equal(hers.text, 'The chest at 0, 64, 0 is Alice\'s, and no player asked you to take from it. Ask Alice, or leave it be.');
+    const unclaimed = await takeFromChestAt(bot, { x: 2, y: 64, z: 0 }, 'iron_ingot', 3, alone);
+    assert.equal(unclaimed.status, 'failed');
+    assert.equal(unclaimed.text, 'Nobody has said whose the chest at 2, 64, 0 is, so it may be someone\'s: you may not take from it on your own idea. '
+        + 'Ask a player whether you may. If they say it is a found chest that is nobody\'s, mark it with !markChest(2, 64, 0, "loot", "same") and it is yours to take from.');
+    for (const spot of [AT, { x: 2, y: 64, z: 0 }]) {
+        const put = await putInChestAt(bot, spot, 'dirt', 4, alone);
+        assert.equal(put.status, 'failed');
+        assert.match(put.text, /no player asked you to put things in it|you may not put things in it on your own idea/);
+    }
+    assert.deepEqual(room.opens, [], 'neither was opened');
+    assert.deepEqual(room.walks, [], 'or walked to');
+    assert.deepEqual(show(room.pockets), ['dirt x4']);
+});
+
+test('a player naming a chest is that player asking: another player\'s is used and named, an unclaimed one with a word about it', async () => {
+    const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['iron_ingot x9']), '2,64,0': row(27, ['iron_ingot x9']) }, pockets: ['dirt x4'] });
+    const book = createChestBook({ scope: 'test' });
+    book.mark(found('0,64,0'), { owner: 'Alice' });
+    // Bob asks, and when nobody can tell who asked: never refused on a guess.
+    for (const who of [{ asked: true, by: 'Bob' }, {}]) {
+        const hers = await takeFromChestAt(bot, AT, 'iron_ingot', 2, deps(room, { book, ...who }));
+        assert.equal(hers.text, 'Took 2 iron_ingot from the chest at 0, 64, 0, which is Alice\'s.');
+    }
+    const unclaimed = await takeFromChestAt(bot, { x: 2, y: 64, z: 0 }, 'iron_ingot', 2, deps(room, { book, asked: true, by: 'Bob' }));
+    assert.equal(unclaimed.status, 'ok');
+    assert.equal(unclaimed.text, 'Took 2 iron_ingot from the chest at 2, 64, 0, which has no known owner. Nobody has said whose this chest is: '
+        + 'if it is a found chest and you may use it again, a player can say it is loot (!markChest(2, 64, 0, "loot", "same")).');
+    assert.equal(book.ownerOf(found('2,64,0')), null, 'naming it once does not make it loot');
+    const put = await putInChestAt(bot, { x: 2, y: 64, z: 0 }, 'dirt', 1, deps(room, { book, asked: true, by: 'Bob' }));
+    assert.match(put.text, /^Put 1 dirt in the chest at 2, 64, 0, which has no known owner\. Nobody has said whose this chest is/);
+});
+
+test('a loot chest: taken from on the bot\'s own idea, put into only when a player names it', async () => {
+    const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['iron_ingot x9']) }, pockets: ['dirt x4'] });
+    const book = createChestBook({ scope: 'test' });
+    book.mark(found('0,64,0'), { owner: 'loot' });
+    const took = await takeFromChestAt(bot, AT, 'iron_ingot', 2, deps(room, { book, asked: false }));
+    assert.equal(took.text, 'Took 2 iron_ingot from the chest at 0, 64, 0, which is loot.');
+    const alone = await putInChestAt(bot, AT, 'dirt', 2, deps(room, { book, asked: false }));
+    assert.equal(alone.status, 'failed');
+    assert.equal(alone.text, 'The chest at 0, 64, 0 is loot: a found chest is taken from, and things go in it only when a player names it. Put your things in a chest of your own or a shared one.');
+    assert.deepEqual(show(room.pockets), ['dirt x4', 'iron_ingot x2']);
+    const named = await putInChestAt(bot, AT, 'dirt', 2, deps(room, { book, asked: true, by: 'Bob' }));
+    assert.equal(named.text, 'Put 2 dirt in the chest at 0, 64, 0, which is loot.');
+});
+
+test('looking in a chest is never refused', async () => {
+    const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['iron_ingot x9']) } });
+    const result = await viewChestAt(bot, AT, deps(room, { asked: false }));
+    assert.equal(result.status, 'ok');
+    assert.match(result.text, /which has no known owner, holds/);
 });

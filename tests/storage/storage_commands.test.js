@@ -139,6 +139,7 @@ test('an owner is read as the model gives it, and "mine" is never guessed at', (
     assert.deepEqual(read('Sorter'), { owner: 'me' }, 'the bot\'s own chests go by its own name');
     assert.deepEqual(read('yourself'), { owner: 'me' });
     assert.deepEqual(read('unknown'), { owner: null });
+    assert.deepEqual(read('Loot'), { owner: 'loot' }, 'a found chest');
     assert.deepEqual(read('same'), { same: true });
     // The model speaks for several people: "mine" could be the player talking, or the bot.
     for (const word of ['me', 'mine', 'my']) assert.match(read(word).error, /could be you or the player/);
@@ -328,6 +329,74 @@ test('a player says whose a chest is and how it may be sorted; the latest word w
     assert.match(markChest(bot, { x: 99, y: 64, z: 0 }, 'Alice', 'same', d).text, /don't know of a chest or barrel at 99, 64, 0/);
 });
 
+test('on its own idea the bot says nothing of a chest that isn\'t its own or shared: whose it is, how it is sorted, what it is for', () => {
+    const { bot, room, book } = sharedRoom();
+    bot.players = { Alice: {} };
+    book.mark(found('6,64,0'), {});          // nobody has said whose
+    const alone = deps(room, { book, asked: false });
+    const unknown = { x: 6, y: 64, z: 0 }, alices = { x: 0, y: 64, z: 0 };
+    // Claiming a chest nobody has spoken for, as its own or as shared, would unlock it for the bot's own use.
+    for (const owner of ['shared', 'Sorter', 'Alice']) {
+        const result = markChest(bot, unknown, owner, 'same', alone);
+        assert.equal(result.status, 'failed', owner);
+        assert.match(result.text, /^Nobody has said whose the chest at 6, 64, 0 is, and only a player can say it\. Ask one, and mark it with what they say\.$/, owner);
+    }
+    assert.equal(book.ownerOf(found('6,64,0')), null);
+    // A player's chest: neither whose it is nor whether it may be sorted unasked.
+    for (const [owner, sorting] of [['Sorter', 'same'], ['shared', 'same'], ['same', 'always']]) {
+        const result = markChest(bot, alices, owner, sorting, alone);
+        assert.equal(result.status, 'failed', `${owner} ${sorting}`);
+        assert.match(result.text, /^The chest at 0, 64, 0 is Alice's: only a player can change what is said of it\. Ask Alice\.$/);
+    }
+    assert.equal(book.ownerOf(found('0,64,0')), 'Alice');
+    assert.equal(book.sortingOf(found('0,64,0')), 'asked');
+    // Many at once, chosen by whose they are now.
+    assert.match(markChests(bot, 'unknown', 8, 'shared', 'same', alone).text, /^Nobody has said whose the chests with no known owner are, and only a player can say it\./);
+    assert.match(markChests(bot, 'Alice', 8, 'same', 'always', alone).text, /^Those chests are Alice's: only a player can change what is said of them\. Ask Alice\.$/);
+    assert.equal(book.ownerOf(found('6,64,0')), null);
+    // Nor what one is for: an inbox nobody has spoken for would become shared.
+    const inbox = chestFor(bot, unknown, 'inbox', alone);
+    assert.equal(inbox.status, 'failed');
+    assert.match(inbox.text, /^Nobody has said whose the chest at 6, 64, 0 is/);
+    assert.equal(book.ownerOf(found('6,64,0')), null);
+    assert.equal(chestFor(bot, alices, 'tools', alone).status, 'failed');
+    // Loot is a player's word too, both ways.
+    book.mark(found('6,64,0'), { owner: 'loot' });
+    assert.match(markChest(bot, unknown, 'Sorter', 'same', alone).text, /^The chest at 6, 64, 0 is loot, as a player said: only a player can change what is said of it\./);
+    // Its own chests and shared ones are the bot's to say about.
+    book.mark(found('6,64,0'), { owner: 'me' });
+    assert.equal(markChest(bot, unknown, 'shared', 'always', alone).status, 'ok');
+    assert.equal(chestFor(bot, unknown, 'tools', alone).status, 'ok');
+    assert.equal(markChest(bot, unknown, 'Sorter', 'never', alone).status, 'ok');
+    // A player asked, or nobody can tell: a player is never refused on a guess.
+    for (const asked of [{ asked: true, by: 'Alice' }, {}]) {
+        assert.equal(markChest(bot, alices, 'shared', 'always', deps(room, { book, ...asked })).status, 'ok');
+        book.mark(found('0,64,0'), { owner: 'Alice', sorting: 'asked' });
+    }
+});
+
+test('a player says a chest is loot; the bot on its own idea can\'t', () => {
+    const { bot, room, book } = sharedRoom();
+    bot.players = { Alice: {} };
+    const spot = { x: 6, y: 64, z: 0 };
+    // The bot prompting itself: nobody said so.
+    const alone = markChest(bot, spot, 'loot', 'same', deps(room, { book, asked: false }));
+    assert.equal(alone.status, 'failed');
+    assert.match(alone.text, /Only a player can say a chest is loot/);
+    assert.equal(book.ownerOf(found('6,64,0')), null);
+    assert.equal(markChests(bot, 'unknown', 8, 'loot', 'same', deps(room, { book, asked: false })).status, 'failed');
+    assert.equal(book.ownerOf(found('6,64,0')), null);
+    // A player asked, or nobody can tell: a player is never refused on a guess.
+    const said = markChest(bot, spot, 'loot', 'same', deps(room, { book, asked: true, by: 'Alice' }));
+    assert.equal(said.text, 'The chest at 6, 64, 0 is now loot (a found chest: you may take from it freely, and never put things in it), sorted only when asked. It was owner unknown, sorted only when asked.');
+    assert.equal(book.ownerOf(found('6,64,0')), 'loot');
+    book.mark(found('6,64,0'), { owner: null });
+    assert.equal(markChest(bot, spot, 'loot', 'same', deps(room, { book })).status, 'ok');
+    // Loot is nobody's name: no "check the name", and it is listed as what it is.
+    assert.doesNotMatch(said.text, /check the name/);
+    assert.match(chestsText(bot, 8, deps(room, { book })), /chest at 6, 64, 0: loot \(a found chest/);
+});
+
 test('"these are all mine": every chest in view with no owner yet is marked, and no known owner is overwritten', () => {
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27), '2,64,0': row(27), '4,64,0': row(27), '6,64,0': row(27) } });
     bot.players = { Alice: {} };
@@ -485,10 +554,10 @@ test('the setting turns the chest commands on, and what the bot is told about ch
     const config = { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'test' };
     const { book: _, name: __, ...finding } = deps(room);
     const installed = installStorage(agent, { config, deps: finding, bookDir });
-    assert.deepEqual(installed.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt']);
+    assert.deepEqual(installed.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!markRememberedChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt']);
     for (const name of installed.commands) assert.ok(getCommands(agent).includes(getCommand(name, agent)), name);
     // Sorting takes over from what the bot is doing; listing and marking answer at once.
-    assert.deepEqual(installed.commands.map(name => isAction(name, agent)), [false, false, false, false, true, true, true, true, true]);
+    assert.deepEqual(installed.commands.map(name => isAction(name, agent)), [false, false, false, false, false, true, true, true, true, true]);
     assert.deepEqual(parseCommandMessage('!sortChests("Alice", 8)', agent), { commandName: '!sortChests', args: ['Alice', 8] });
     assert.match(parseCommandMessage('!sortChests("Alice", 200)', agent), /must be an element of/);
     assert.deepEqual(parseCommandMessage('!markChest(0, 64, 0, "Alice", "always")', agent), { commandName: '!markChest', args: [0, 64, 0, 'Alice', 'always'] });

@@ -70,7 +70,9 @@ Details that matter:
   onto ground it had never seen. Touch covers the cells around its feet either way. On a step up it looks
   level, as a player looks up a stair: tilted down, the cell its head goes into is above the screen. On a
   step down it looks 50° down, at the floor it steps onto: underground a cell never seen counts as rock, and
-  a hole it steps into could be over a deep drop.
+  a hole it steps into could be over a deep drop. A route can ask for a glance up or down while the bot walks
+  (at a block it is about to dig without having seen it): the walk's look takes that pitch for a moment, then
+  goes back to the ground ahead.
 - **A mob that steps out of view stays known for 3 seconds,** so reflexes don't flicker when something
   walks behind a tree. It is known where it was last seen, standing still: the bot can't follow it
   behind the wall.
@@ -245,9 +247,8 @@ Fair play is honest about what it doesn't cover yet:
   comes out in daylight. So under fair play the camera is off: native vision (`native_vision`), and the older
   `!lookAtPlayer` and `!lookAtPosition`, which the agent doesn't have: the `vision` module that gives them is off
   ([native-vision.md](native-vision.md)).
-- **Good-neighbor rules** are part built: the bot doesn't break other players' builds
-  ([good-neighbor.md](good-neighbor.md)). Not looting their chests and not hurting their animals are planned,
-  and `protect_chests` and `protect_animals` are reserved for them.
+- **Good-neighbor rules:** the bot doesn't break other players' builds, doesn't attack other players or their
+  animals, and on its own idea doesn't take from or fill their chests ([good-neighbor.md](good-neighbor.md)).
 - **The code runner isn't a CPU sandbox.** Model-written code that loops forever without waiting stalls
   the agent. Keep `allow_insecure_coding` off unless you need it.
 
