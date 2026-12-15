@@ -22,11 +22,9 @@
 import * as world from '../library/world.js';
 import { editionOf } from '../edition/index.js';
 import { looksOf, stalestHeading } from '../perception/look_around.js';
+// Only a player or a mob is looked at: an item at the bot's feet had it staring at the ground.
+import { isAlive } from '../library/alive.js';
 
-// The kinds of the game's entities that are alive: a player or a mob. An item lying on the ground, a boat, an
-// arrow or an armor stand is not looked at as a mob is; an item at the bot's feet had it staring at the ground.
-const ALIVE = new Set(['player', 'mob', 'hostile', 'animal', 'passive', 'ambient', 'water_creature']);
-const isAlive = (bot, e) => ALIVE.has(bot.registry?.entitiesByName?.[e.name]?.type ?? e.type);
 const HOSTILE_WITHIN = 24;          // a hostile mob in view this near holds the gaze where it is
 const WITHIN = 10;                  // mobs farther than this aren't looked at, as in the stock mode
 const HOLD_MS = [1500, 3500];       // how long a look at a mob is held

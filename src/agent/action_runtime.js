@@ -29,7 +29,8 @@ export class ActionManager {
     }
     resumeAction() {
         if (!this.resume_func || this.executing || this.agent.self_prompter?.isActive()) return Promise.resolve({success: false});
-        return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true});
+        // Fork hook (docs/core-hooks.md): run from idle, its result goes to no one (read_by_model.js).
+        return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true, resumed: true});
     }
     async runAction(label, fn, {timeout = 10, resume = false} = {}) {
         if (resume) {
