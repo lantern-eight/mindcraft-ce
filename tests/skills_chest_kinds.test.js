@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
+import { setChestRule } from '../src/agent/library/chest_rule.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 
 // The skills name blocks through mcdata.js, which loads its game data when a bot logs in. A bot pointed at a
@@ -84,4 +85,27 @@ test('with none nearby, it says there is no chest or barrel', async () => {
     const { bot } = botBeside([{ name: 'furnace', position: new Vec3(2, 64, 0), items: [] }]);
     assert.equal(await skills.viewChest(bot), false);
     assert.match(bot.output, /Could not find a chest or barrel nearby/);
+});
+
+test('a chest good-neighbor rules keep shut is neither taken from nor put into, and the reason is the result', async () => {
+    await loadGameData();
+    const chest = { name: 'chest', position: new Vec3(3, 64, 0), items: [{ name: 'iron_ingot', type: 1, count: 9 }] };
+    const { bot, opened } = botBeside([chest]);
+    bot.inventory.findInventoryItem = () => ({ name: 'dirt', type: 2, count: 4 });
+    const asked = [];
+    setChestRule(bot, { refusal: (block, way) => { asked.push([block.position.x, way]); return `Not yours to ${way}.`; } });
+    assert.equal(await skills.takeFromChest(bot, 'iron_ingot', 4), false);
+    assert.match(bot.output, /Not yours to take\./);
+    assert.equal(await skills.putInChest(bot, 'dirt', 4), false);
+    assert.match(bot.output, /Not yours to put\./);
+    assert.deepEqual(asked, [[3, 'take'], [3, 'put']]);
+    assert.deepEqual(opened, [], 'it was never opened');
+    assert.equal(chest.items[0].count, 9);
+    // Looking in takes nothing: it is not refused.
+    assert.equal(await skills.viewChest(bot), true);
+    assert.deepEqual(opened, ['chest']);
+    // A rule that lets the bot use it.
+    setChestRule(bot, { refusal: () => null });
+    assert.equal(await skills.takeFromChest(bot, 'iron_ingot', 4), true, bot.output);
+    assert.equal(chest.items[0].count, 5);
 });

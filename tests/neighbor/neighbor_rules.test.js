@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { goodNeighborRules } from '../../src/agent/neighbor/rules.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 
-const ALL_OFF = { protect_builds: false, protect_chests: false, protect_animals: false, protected_areas: [] };
-const ALL_ON = { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] };
+const ALL_OFF = { protect_builds: false, protect_chests: false, protect_animals: false, protect_players: false, protected_areas: [] };
+const ALL_ON = { protect_builds: true, protect_chests: true, protect_animals: true, protect_players: true, protected_areas: [] };
 
 test('with neither setting given, no rule is on: stock behavior', () => {
     assert.deepEqual(goodNeighborRules({}), ALL_OFF);

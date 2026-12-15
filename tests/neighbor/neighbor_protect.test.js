@@ -307,6 +307,34 @@ test('digging a protected block is refused with words the model can act on', asy
     } finally { unguard(); }
 });
 
+test('a bot guarded before its plugins are loaded has its dig guarded once they are', async () => {
+    // As on a real start: the rules are installed on a bot mineflayer has just made, which gets its `dig`
+    // with its plugins a moment later.
+    const world = plankWallWorld();
+    const bot = walkerBot(world);
+    assert.equal(typeof bot.dig, 'undefined');
+    const { protector } = protectorFor(world);
+    const unguard = guardBot(bot, protector);
+    let dug = null;
+    bot.dig = async block => { dug = block.name; };
+    bot.emit('inject_allowed');
+    await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))), error => error.code === 'good_neighbor');
+    assert.equal(dug, null);
+    await bot.dig(bot.blockAt(new Vec3(0, 0, 0)));
+    assert.equal(dug, 'stone');
+    unguard();
+    await bot.dig(bot.blockAt(new Vec3(8, 1, 0)));
+    assert.equal(dug, 'oak_planks', 'and no longer once the rule is taken off');
+
+    // Taken off before the plugins load, nothing is wrapped when they do.
+    const later = walkerBot(world);
+    guardBot(later, protector)();
+    const plain = async () => {};
+    later.dig = plain;
+    later.emit('inject_allowed');
+    assert.equal(later.dig, plain);
+});
+
 test('a refused dig of a block built for a player says whose it is, and who can let it go', async () => {
     const world = plankWallWorld();
     const bot = walkerBot(world);
@@ -323,8 +351,14 @@ test('the install reads the settings, and judges what the bot placed this sessio
     const world = plankWallWorld();
     const bot = walkerBot(world);
     bot.dig = async () => {};
-    const off = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } } });
-    assert.equal(off, null);
+    const off = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_chests: false, protect_animals: false, protect_players: false } } });
+    assert.equal(off, null, 'every rule off: nothing is installed');
+    // The chest rule alone: the bot's hands at a chest are held, and nothing else.
+    const dig = bot.dig;
+    const chestsOnly = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_animals: false, protect_players: false } } });
+    assert.deepEqual([chestsOnly.protector, chestsOnly.grants, chestsOnly.mobRule], [null, null, null]);
+    assert.equal(bot.dig, dig);
+    chestsOnly.stop();
     const on = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: true, protected_areas: [{ name: 'x' }] } } });
     try {
         await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))));

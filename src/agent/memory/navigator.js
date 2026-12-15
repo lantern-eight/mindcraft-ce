@@ -105,14 +105,19 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
     /** How long a route is, in blocks. */
     const lengthOf = points => points.slice(1).reduce((sum, point, i) => sum + dist(points[i], point), 0);
 
-    // Does a route go deeper into a place the bot's routes pay to enter (a danger zone)? Then it isn't
-    // followed: every hop would have to come back to the trail inside the place. Ordinary travel prices
-    // those places and goes round them. Going down the price, out of one, is no reason to leave the trail.
+    // Does a route go deeper into a place the bot's routes pay to enter (a danger zone, a protected area)?
+    // Then it isn't followed: every hop would have to come back to the trail inside the place. Ordinary travel
+    // prices those places and goes round them. Going down the price, out of one, is no reason to leave the trail.
+    // The walk from where the bot stands onto the route counts: a way that starts inside a place priced the
+    // same all through goes up nowhere along itself, and joining it from outside is walking in.
     const RISE_ALLOWED = 1; // about a block's walk
-    const climbs = points => {
-        let rise = 0;
-        for (let i = 1; i < points.length && rise <= RISE_ALLOWED; i++)
-            rise += Math.max(0, priceAt(points[i]) - priceAt(points[i - 1]));
+    const climbs = (here, points) => {
+        let rise = 0, last = priceAt(here);
+        for (let i = 0; i < points.length && rise <= RISE_ALLOWED; i++) {
+            const price = priceAt(points[i]);
+            rise += Math.max(0, price - last);
+            last = price;
+        }
         return rise > RISE_ALLOWED;
     };
 
@@ -298,7 +303,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     if (gain < minGain || lengthOf(route.points) > detourLimit * gain) continue;
                 }
                 // A route that arrives ends at the target, a few blocks on from its last crumb: in that place too.
-                if ((priceAt && climbs(route.points)) || givenUp(route.points) || (arrives && givenUpAt?.(target))) continue;
+                if ((priceAt && climbs(here, route.points)) || givenUp(route.points) || (arrives && givenUpAt?.(target))) continue;
                 return { points: route.points, end, seconds: route.seconds };
             }
         }
@@ -313,7 +318,7 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
             const end = trail.get(route.ids.at(-1));
             const gain = dist(here, target) - dist(end, target);
             if (gain < minGain || lengthOf(route.points) > detourLimit * gain) continue;
-            if ((priceAt && climbs(route.points)) || givenUp(route.points)) continue;
+            if ((priceAt && climbs(here, route.points)) || givenUp(route.points)) continue;
             return { points: route.points, end, seconds: route.seconds };
         }
         return null;
@@ -428,6 +433,8 @@ export function createNavigator({ memory, legs, blocksWay = null, isDoor = () =>
                     const crumb = trail.get(id);
                     const away = dist(here, crumb);
                     if (away < 2 || away > REJOIN_REACH || now() - (rejoinFailedAt.get(id) ?? -Infinity) < REJOIN_AGAIN_MS) continue;
+                    // Not a spot in a place the bot's routes pay to enter, from outside it: that is walking in.
+                    if (priceAt && climbs(here, [crumb])) continue;
                     // Not a long way round, as for a route that ends short: ordinary travel does better then.
                     if (away + seconds * TRAIL_SPEED > detourLimit * straight) continue;
                     // The path over to the spot is held to the same: what the way on from it leaves of that length.

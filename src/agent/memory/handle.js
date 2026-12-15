@@ -65,6 +65,8 @@ export function memoryQuestions(handle) {
         thingsWithin: (min, max, options = {}) => things()?.within(min, max, options) ?? NONE,
         /** Containers remembered holding an item like this name, nearest first. */
         findItem: (query, from, options = {}) => things()?.findItem(query, from, options) ?? NONE,
+        /** A place the bot knows by name (found, named or told), with its `min` and `max` once it has seen it; or null. */
+        placeNamed: name => handle[STORE]?.places?.byName(name) ?? null,
         /** Fields of crops remembered near a point, nearest first. */
         fieldsNear: (from, options = {}) => things()?.fieldsNear(from, options) ?? NONE,
 

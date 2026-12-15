@@ -23,7 +23,7 @@ import { tempDir } from '../helpers/temp_dir.js';
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'waypoints', 'asker', 'links', 'withNotes', 'onPerception', 'save',
     'isOpen', 'dir', 'blockAt', 'seenOpen', 'tagOf', 'ownerOf', 'belongsToSomeone', 'nearestBlocks', 'lookedAt', 'hasCells', 'eachCell',
-    'contentsAt', 'thingsWithin', 'findItem', 'fieldsNear', 'viewTakenIn'];
+    'contentsAt', 'thingsWithin', 'findItem', 'placeNamed', 'fieldsNear', 'viewTakenIn'];
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -87,6 +87,24 @@ test('!recall answers for a block, a thing, a kind, an item, an animal, a crop, 
     now.advance(2000);
     memory.changes.settle();
     assert.equal(recall('changes'), 'CHANGES YOU NOTICED (newest first)\n- just now: Noticed at the base: Gone: chest 1.');
+});
+
+test('!recall says whose each remembered chest is, when it is handed a way to ask', () => {
+    const { memory, now } = filled();
+    // Whose, as chest sorting's book answers: one chest is Alice's, the other nobody has spoken for, and a
+    // furnace is no chest.
+    const chestOwnerOf = thing => (thing.name !== 'chest' ? null : thing.x === 20 ? "Alice's" : 'unclaimed');
+    const recall = what => recallText(memory, HERE, what, { now, chestOwnerOf });
+    const chest = recall('chest').split('\n');
+    assert.match(chest[1], /^- at 20, 64, 2: 20 blocks east, seen 10 minutes ago, about \d+ seconds on foot by a way you know; Alice's; inside 10 minutes ago: iron_ingot 30, bread 4$/);
+    assert.match(chest[2], /^- at 22, 64, 2: .*seen 10 minutes ago; unclaimed$/);
+    const all = recall('containers');
+    assert.match(all, /- chest at 20, 64, 2: [^\n]*; Alice's; inside/);
+    assert.match(all, /- furnace at 21, 64, 4: [^;\n]*$/m, 'nothing is said of whose a furnace is');
+    assert.match(recall('iron'), /^IN CONTAINERS YOU LOOKED INTO\n- chest at 20, 64, 2 \(Alice's\): iron_ingot 30 \(looked 10 minutes ago\)/);
+    // A way of asking that fails says nothing, and the answer still comes.
+    const broken = recallText(memory, HERE, 'chest', { now, chestOwnerOf: () => { throw new Error('no book'); } });
+    assert.match(broken, /^REMEMBERED chest \(nearest first\)\n- at 20, 64, 2: [^;]*; inside/);
 });
 
 test('!places lists what is where, and !namePlace names the place the bot stands in', () => {

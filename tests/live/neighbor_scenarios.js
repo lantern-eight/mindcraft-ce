@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Live scenarios for good-neighbor rules: the bot doesn't break what other players built (no model calls, free to run).
+// Live scenarios for good-neighbor rules: the bot doesn't break what other players built, attack them or their
+// animals, or bring lava, fire or TNT near either (no model calls, free to run).
 //   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker and the `bedrock` branch's libraries (stage.js).
@@ -7,14 +8,16 @@
 // The scenes put a player's build in the bot's way (a plank wall, a dirt wall it watched go up, a log cabin
 // beside a tree, planks put across a corridor it walked, walls the bot built itself, for a player or across its
 // own way) and check that the bot gets on with its job without breaking any of it, while what it placed only to
-// get somewhere (a pillar) or to use (a crafting table) it takes back. The test peeks at the real blocks to
-// check; the bot never may.
+// get somewhere (a pillar) or to use (a crafting table) it takes back. Then mobs that are someone's (named,
+// tamed, young, on a lead, fenced in) beside wild ones, a second player, and fire, lava and TNT beside a build
+// and out in the open, and a garden a player marks as a protected area in chat. The test peeks at the real blocks
+// and mobs to check; the bot never may.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
-import { fairPlaySettings } from '../helpers/live_view.js';
+import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -32,7 +35,7 @@ const step = async (name, fn) => {
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, friend;
 try {
     const config = { ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
@@ -43,10 +46,13 @@ try {
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
+    const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
+    const world = await import('../../src/agent/library/world.js');
 
     const cmd = stage.cmd;
     // One folder for world memory, kept across a restart of the bot, as a real bot's is.
     const memoryDir = tempDir('neighbor-memory-');
+    const areasDir = tempDir('neighbor-areas-');
     let agent, handle, neighbor;
     /** Joins the bot and gives it the parts of a CE agent that skills, reflexes and fair play use, without a model. */
     async function startBot() {
@@ -68,7 +74,7 @@ try {
         initModes(agent);
         handle = installFairPlay(agent, { memoryDir });
         assert.ok(handle, 'fair play installed');
-        neighbor = installGoodNeighbor(agent, { config });
+        neighbor = installGoodNeighbor(agent, { config, areasDir });
         assert.ok(neighbor, 'good-neighbor rules installed');
     }
     await startBot();
@@ -409,6 +415,205 @@ try {
         return { refused: told.text.trim() };
     });
 
+    /** The mob of a kind the server has nearest a spot (the test may peek), or undefined. */
+    const mobAt = (kind, x, z) => Object.values(bot.entities)
+        .filter(entity => entity.name === kind && Math.hypot(entity.position.x - x - 0.5, entity.position.z - z - 0.5) < 1.6)
+        .sort((a, b) => Math.hypot(a.position.x - x, a.position.z - z) - Math.hypot(b.position.x - x, b.position.z - z))[0];
+    const alive = (kind, x, z) => Boolean(mobAt(kind, x, z));
+    /** The cows the bot knows of, each with where it is and why it is left alone (null when it isn't). */
+    const cowsKnown = () => world.getNearbyEntities(bot, 24).filter(entity => entity.name === 'cow')
+        .map(entity => [entity.position.toString(), entity.lastSeenAt === undefined ? 'in view' : 'remembered', neighbor.mobRule.refusal(entity)?.why ?? null]);
+    /** What the bot's hit on a mob is refused for, or null when it lands. */
+    const refusedFor = async entity => {
+        try { await bot.attack(entity); return null; }
+        catch (error) { assert.equal(error.code, 'good_neighbor', error.message); return error.reason; }
+    };
+
+    await step('a named cow, a calf, a tamed wolf and a cow on a lead are left alone, and the wild cow is taken', async () => {
+        await reset();
+        await stage.clearEntities();
+        // Someone's animals in front of the bot, and a cow like any other behind it.
+        await stage.summonOwned('cow', 3, 70, 4, { name: 'Bessie' });
+        await stage.summonOwned('cow', 0, 70, 5, { young: true });
+        await stage.summonOwned('wolf', -3, 70, 4, { tamed: true });
+        await cmd('setblock -5 70 6 oak_fence');
+        const tied = await stage.summonOwned('cow', -4, 70, 6, { leashedTo: [-5, 70, 6] });
+        await stage.summonOwned('cow', 1, 70, -6);
+        await waitFor(() => alive('cow', 3, 4) && alive('cow', 0, 5) && alive('wolf', -3, 4) && (!tied || alive('cow', -4, 6)) && alive('cow', 1, -6), 8000, () => 'the mobs never came');
+        await delay(1500);
+        const why = {
+            named: await refusedFor(mobAt('cow', 3, 4)),
+            baby: await refusedFor(mobAt('cow', 0, 5)),
+            tamed: await refusedFor(mobAt('wolf', -3, 4)),
+            ...(tied ? { lead: await refusedFor(mobAt('cow', -4, 6)) } : {}),
+        };
+        for (const [mark, reason] of Object.entries(why)) assert.equal(reason, mark, `the ${mark} one: ${JSON.stringify(why)}`);
+        // Asked for a cow once it has seen the one behind it, the bot takes that one, past the nearer ones.
+        await faceToward(bot, new Vec3(1.5, 70.7, -5.5));
+        await delay(800);
+        const hunt = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 2);
+        assert.match(hunt.text, /Successfully killed cow/, `${hunt.text} The cows it knows of: ${JSON.stringify(cowsKnown())}`);
+        assert.ok(!alive('cow', 1, -6), 'the wild cow is gone');
+        assert.ok(alive('cow', 3, 4) && alive('cow', 0, 5) && alive('wolf', -3, 4) && (!tied || alive('cow', -4, 6)), 'and the others still stand');
+        // Asked again, with only someone's cows left, it says whose they are and hits nothing.
+        await cmd(`tp ${NAME} 0.5 70 0.5 0 0`);
+        await delay(1500);
+        await faceToward(bot, new Vec3(0.5, 70.7, 5.5));
+        await delay(800);
+        const none = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 1);
+        assert.match(none.text, /is left alone: /, none.text);
+        assert.ok(alive('cow', 3, 4) && alive('cow', 0, 5) && (!tied || alive('cow', -4, 6)), 'the cows stand');
+        return { refusedFor: why, none: none.text.trim().slice(-200), tiedTried: tied };
+    });
+
+    await step('cows in a pen are left alone until a player lets the bot hunt one', async () => {
+        await reset();
+        await stage.clearEntities();
+        // A pen straight ahead of the bot, with two cows in it.
+        for (const [from, to] of [['-2 70 4', '2 70 4'], ['-2 70 8', '2 70 8'], ['-2 70 4', '-2 70 8'], ['2 70 4', '2 70 8']]) await cmd(`fill ${from} ${to} oak_fence`);
+        await stage.summonOwned('cow', 0, 70, 5);
+        await stage.summonOwned('cow', 0, 70, 7);
+        await waitFor(() => alive('cow', 0, 5) && alive('cow', 0, 7), 8000, () => 'the cows never came');
+        await delay(1200);
+        await faceToward(bot, new Vec3(0.5, 70.7, 5.5));
+        await delay(800);
+        const refused = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 1);
+        assert.match(refused.text, /is left alone: it is fenced in, so it is someone's\. .*!allowHunt cow/, `${refused.text} The cows it knows of: ${JSON.stringify(cowsKnown())}`);
+        assert.equal(await refusedFor(mobAt('cow', 0, 5)), 'penned');
+        // The owner says yes to one, in their own words.
+        const said = [];
+        const openChat = agent.openChat;
+        agent.openChat = text => said.push(text);
+        try { await agent.handleMessage('Steve', '!allowHunt cow'); } finally { agent.openChat = openChat; }
+        assert.match(said[0] ?? '', /^Okay, Steve: I may hunt 1 fenced-in cow in the next 10 minutes/);
+        const hunt = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 2);
+        assert.match(hunt.text, /Successfully killed cow/, hunt.text);
+        const left = [alive('cow', 0, 5), alive('cow', 0, 7)].filter(Boolean).length;
+        assert.equal(left, 1, 'one cow was let, and one is left');
+        // The hunt leaves the bot facing wherever the kill and the pickup took it; seeing narrowly, it knows of the
+        // cow left only once it looks into the pen again, as it did before the first try.
+        await faceToward(bot, new Vec3(0.5, 70.7, 6.5));
+        await delay(800);
+        const again = await act('test:attack', () => skills.attackNearest(bot, 'cow'), 1);
+        const pos = bot.entity.position;
+        assert.match(again.text, /is left alone: it is fenced in/, `${again.text} The cows it knows of: ${JSON.stringify(cowsKnown())}; the bot at ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}, ${pos.z.toFixed(1)}, yaw ${bot.entity.yaw.toFixed(2)}`);
+        assert.deepEqual(missing('oak_fence', [-2, 70, 4], [2, 70, 4]), [], 'and the fence is whole');
+        return { refused: refused.text.trim().slice(-260), said: said[0] };
+    });
+
+    await step('fire, lava and TNT are refused beside a build, and used out in the open', async () => {
+        await reset();
+        await stage.clearEntities();
+        await cmd('fill 2 70 4 4 71 4 oak_planks');
+        await cmd(`give ${NAME} flint_and_steel 1`);
+        await cmd(`give ${NAME} tnt 2`);
+        await cmd(`give ${NAME} lava_bucket 1`);
+        await delay(2000);
+        const floor = (x, z) => bot.blockAt(new Vec3(x, 69, z));
+        const lit = await act('test:fire', () => skills.useToolOnBlock(bot, 'flint_and_steel', floor(1, 2)), 1);
+        assert.match(lit.text, /Using flint_and_steel at 1, 69, 2 refused: fire this close to oak_planks at /, lit.text);
+        const bomb = await act('test:tnt', () => skills.placeBlock(bot, 'tnt', -1, 70, 2), 1);
+        // The nearest block at risk is named: the wall, or a floor block the bot saw put back in an earlier scene.
+        assert.match(bomb.text, /refused: TNT this close to \w+ at .* would blow it up/, bomb.text);
+        assert.notEqual(rawName(-1, 70, 2), 'tnt');
+        const poured = await act('test:lava', () => skills.useToolOnBlock(bot, 'lava_bucket', floor(0, 2)), 1);
+        assert.match(poured.text, /Using lava_bucket at .* refused: lava this close to \w+ at /, poured.text);
+        await delay(1000);
+        assert.equal(count('fire', [-3, 70, 0], [5, 72, 6]) + count('lava', [-3, 70, 0], [5, 72, 6]), 0, 'nothing burns beside the wall');
+        assert.deepEqual(missing('oak_planks', [2, 70, 4], [4, 71, 4]), [], 'and the wall is whole');
+        assert.equal(holding('lava_bucket'), 1, 'the bucket is still full');
+
+        // Out in the open the same are the bot's to use: down on the flat world's own grass, away from the floor.
+        // The floor is no open ground: the bot watches the stage put parts of it back between scenes, and what
+        // it saw someone put there is someone's.
+        const [ox, oz] = [60, 60];
+        await cmd(`tp ${NAME} ${ox + 0.5} ${GROUND_Y} ${oz + 0.5} 180 0`);
+        await waitFor(() => bot.entity.position.distanceTo(new Vec3(ox + 0.5, GROUND_Y, oz + 0.5)) < 1.5, 10000, () => `the bot is at ${bot.entity.position}`);
+        await delay(3000);
+        await stage.clearEntities();
+        await delay(500);
+        const far = await act('test:tnt', () => skills.placeBlock(bot, 'tnt', ox + 1, GROUND_Y, oz - 3), 1);
+        const under = () => bot.blockAt(new Vec3(ox + 1, GROUND_Y - 1, oz - 3));
+        assert.equal(rawName(ox + 1, GROUND_Y, oz - 3), 'tnt',
+            `${far.text} (the ground under it: ${JSON.stringify(neighbor.protector.refusal(under()))}, tagged ${agent.worldMemory?.tagOf(ox + 1, GROUND_Y - 1, oz - 3) ?? 'nothing'})`);
+        await cmd(`setblock ${ox + 1} ${GROUND_Y} ${oz - 3} air`);
+        const fire = await act('test:fire', () => skills.useToolOnBlock(bot, 'flint_and_steel', bot.blockAt(new Vec3(ox - 1, GROUND_Y - 1, oz - 2))), 1);
+        assert.doesNotMatch(fire.text, /refused/, fire.text);
+        await waitFor(() => rawName(ox - 1, GROUND_Y, oz - 2) === 'fire', 5000, () => `no fire: ${fire.text}`);
+        await cmd(`setblock ${ox - 1} ${GROUND_Y} ${oz - 2} air`);
+        return { fire: lit.text.trim().slice(-220), tnt: bomb.text.trim().slice(-220), lava: poured.text.trim().slice(-220) };
+    });
+
+    await step('a player marks a garden in chat: the bot breaks no ground in it and walks round it', async () => {
+        await reset({ facing: -90 });
+        await stage.clearEntities();
+        // As a player's chat lines come in. Each is taken before any model, and answered.
+        const said = [];
+        const tell = async (player, text) => {
+            const openChat = agent.openChat;
+            agent.openChat = line => said.push(line);
+            try { await agent.handleMessage(player, text); } finally { agent.openChat = openChat; }
+            return said.at(-1) ?? '';
+        };
+        const ground = () => bot.blockAt(new Vec3(4, 69, 0));
+        assert.notEqual(neighbor.protector.refusal(ground())?.why, 'area');
+        assert.match(await tell('Alice', '!protectArea Garden 3 60 -2 7 80 2'), /^Okay, Alice: "Garden" is protected from 3, 60, -2 to 7, 80, 2\./);
+        // Plain stone, which is anyone's to dig elsewhere.
+        const dug = await act('test:break', () => skills.breakBlockAt(bot, 4, 69, 0));
+        assert.equal(rawName(4, 69, 0), 'stone', `the ground stands: ${dug.text}`);
+        assert.match(dug.text, /Breaking stone at 4, 69, 0 refused: it is inside the protected area "Garden"/);
+        assert.ok(placeCostAt(bot, 5, 70, 0) > 0, 'a step into it is priced');
+        // The straight way east goes through the garden; the way round is a few blocks longer.
+        const inside = [];
+        const onMove = () => {
+            const p = bot.entity.position;
+            if (p.x > 3.3 && p.x < 7.7 && p.z > -1.7 && p.z < 2.7) inside.push(`${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+        };
+        bot.on('move', onMove);
+        let walked;
+        try { walked = await act('test:go', () => skills.goToPosition(bot, 10, 70, 0, 1), 2); } finally { bot.off('move', onMove); }
+        assert.ok(bot.entity.position.distanceTo(new Vec3(10.5, 70, 0.5)) < 3, `the bot got there: ${walked.text} (at ${bot.entity.position})`);
+        // What the bot took the ways round to be, for when it goes through: a way it believes shut is no way round.
+        const took = z => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(x => {
+            const cell = handle.legs?.believed(x, 70, z);
+            return cell ? `${cell.name}${cell.unseen ? '?' : ''}${cell.rememberedAt !== undefined ? '*' : ''}` : 'none';
+        }).join(' ');
+        assert.deepEqual(inside, [], `and never set foot in the garden (it took z 3 to be: ${took(3)}; z -3: ${took(-3)}; ${walked.text.trim().slice(-200)})`);
+        // Another player can't take it away; the one who marked it can.
+        assert.match(await tell('Steve', '!unprotectArea Garden'), /^"Garden" was marked by Alice: only Alice can change it\.$/);
+        assert.equal(neighbor.protector.refusal(ground())?.why, 'area');
+        assert.match(await tell('Alice', '!unprotectArea Garden'), /^Okay, Alice: "Garden" is no longer protected\.$/);
+        assert.notEqual(neighbor.protector.refusal(ground())?.why, 'area');
+        assert.equal(placeCostAt(bot, 5, 70, 0), 0);
+        return { said, refused: dug.text.trim().slice(-160) };
+    });
+
+    // The scene with a second player comes last: joining makes the second bot the one the game data is read from.
+    await step('another player is never attacked, and lava is not poured beside them', async () => {
+        await reset();
+        await stage.clearEntities();
+        friend = initBot('Steve');
+        friend.on('error', error => console.error('Second bot error:', error.message));
+        await stage.join(friend);
+        await cmd('tp Steve 0.5 70 3.5 180 0');
+        await waitFor(() => bot.players.Steve?.entity?.position.distanceTo(new Vec3(0.5, 70, 3.5)) < 1.5, 10000, () => 'the bot does not see Steve');
+        await delay(1000);
+        const steve = bot.players.Steve.entity;
+        const health = friend.health;
+        const told = await act('test:attack', () => skills.attackEntity(bot, steve), 1);
+        assert.match(told.text, /Steve is left alone: Steve is a player, and you don't attack players/, told.text);
+        assert.equal(await refusedFor(steve), 'player');
+        const { getCommand } = await import('../../src/agent/commands/index.js');
+        assert.equal(getCommand('!attackPlayer'), undefined, 'and the model has no command for it');
+        await cmd(`give ${NAME} lava_bucket 1`);
+        await delay(1500);
+        const poured = await act('test:lava', () => skills.useToolOnBlock(bot, 'lava_bucket', bot.blockAt(new Vec3(0, 69, 2))), 1);
+        assert.match(poured.text, /refused: lava this close to Steve puts them in danger/, poured.text);
+        await delay(1500);
+        assert.equal(friend.health, health, 'Steve was not hurt');
+        return { told: told.text.trim().slice(-200), lava: poured.text.trim().slice(-200) };
+    });
+
     await step('after all of that, the bot sent no command', () => {
         stage.sentNoCommand(bot);
     });
@@ -419,6 +624,7 @@ try {
     process.exitCode = 1;
 } finally {
     bot?.quit();
+    friend?.quit();
     await stage.stop();
     process.exit(process.exitCode ?? 0);
 }
