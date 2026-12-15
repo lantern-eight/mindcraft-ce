@@ -12,6 +12,17 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.2.0-bedrock.1.2.0] - 2026-12-15
+
+The main line's 1.51.0-bedrock.1.53.0, made again on this line. Good-neighbor rules grow from other players'
+builds to players themselves, animals, chests and hazards. The bot never attacks another player, leaves alone a mob
+that is plainly someone's, keeps lava, fire and TNT away from what is someone's, and on its own idea uses only the
+chests that are its to use. A player can mark a protected area and a loot chest from the chat. Routes dug up under a
+pond, a lake or ground full of flooded caves get past the water that breaks in. Here the rules are the
+good-neighbor module's: the hits, placements, clicks and chest windows they guard are pipelines of the bot's body,
+the rules the skills ask are slots, and a player's own words are read in the message pipeline before any model sees
+them. It is built on Mindcraft-CE's commit `4b19b552`, as 1.1.1 was.
+
 ### Added
 
 - Good-neighbor rules cover players and animals. The bot never attacks another player (`good_neighbor.protect_players`,
@@ -69,23 +80,6 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
-- A way the bot walked before is no longer joined inside a place its routes pay to enter, when that place is
-  priced the same all through, as a protected area is. A remembered way that started inside one and led out
-  went up in price nowhere along itself, so the bot walked in to get onto it. The walk onto the way now counts
-  ([docs/world-memory.md](docs/world-memory.md)).
-- A step or a bridge block the pathfinder placed beside the bot is the bot's to take down again, as its pillars
-  are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
-  then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
-  one to keep, which the bot would then not break ([docs/good-neighbor.md](docs/good-neighbor.md#the-bots-own-blocks)).
-- Under the ice of a pond, the bot no longer tunnels out through the pond's wall. A stair dug up from the pond's
-  floor counted as dry after its first step, so it looked cheaper than breaking the ice overhead, and the bot
-  ran out of breath digging it. The tunnel is now priced as the flooded one it is, a block up as well as level
-  and down ([docs/route-planning.md](docs/route-planning.md)).
-- Water that runs into a block the bot dug while swimming under water is no longer plugged as a lake breaking
-  in. It is the water the bot swims in, and stopping to plug it cost a bot under a pond's ice its breath.
-- Underground, the bot no longer digs its own way up beside an open staircase. Sent to a goal high above it, it
-  looks up toward it before it plans, and as it walks it glances at a block it has only guessed at before it
-  digs it, and plans again when the way is open ([docs/route-planning.md](docs/route-planning.md)).
 - A bot that digs up into the bed of a pond or lake comes up clear of it. After plugging the hole it kept
   only three blocks away for a minute, so under a wide pond it opened the bed again every few blocks along,
   flooding its tunnel each time, until it drowned or its time ran out. It now keeps eight blocks clear of the
@@ -99,6 +93,23 @@ the Mindcraft-CE commit it is built on.
   block, plugs a hole it was standing in once it has stepped back, and plugs by hand when it can find no way on.
   From its own tunnel by the hole it now digs steps down to get under the water, where it used to walk all the
   way back down the stair it had come up by.
+- Under the ice of a pond, the bot no longer tunnels out through the pond's wall. A stair dug up from the pond's
+  floor counted as dry after its first step, so it looked cheaper than breaking the ice overhead, and the bot
+  ran out of breath digging it. The tunnel is now priced as the flooded one it is, a block up as well as level
+  and down ([docs/route-planning.md](docs/route-planning.md)).
+- Water that runs into a block the bot dug while swimming under water is no longer plugged as a lake breaking
+  in. It is the water the bot swims in, and stopping to plug it cost a bot under a pond's ice its breath.
+- Underground, the bot no longer digs its own way up beside an open staircase. Sent to a goal high above it, it
+  looks up toward it before it plans, and as it walks it glances at a block it has only guessed at before it
+  digs it, and plans again when the way is open ([docs/route-planning.md](docs/route-planning.md)).
+- A step or a bridge block the pathfinder placed beside the bot is the bot's to take down again, as its pillars
+  are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
+  then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
+  one to keep, which the bot would then not break ([docs/good-neighbor.md](docs/good-neighbor.md#the-bots-own-blocks)).
+- A way the bot walked before is no longer joined inside a place its routes pay to enter, when that place is
+  priced the same all through, as a protected area is. A remembered way that started inside one and led out
+  went up in price nowhere along itself, so the bot walked in to get onto it. The walk onto the way now counts
+  ([docs/world-memory.md](docs/world-memory.md)).
 
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 
@@ -205,7 +216,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework
+[1.2.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework-v1.2.0-bedrock.1.2.0
 [1.1.1-bedrock.1.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework-v1.1.1-bedrock.1.1.1
 [1.1.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework-v1.1.0-bedrock.1.1.0
 [1.0.0-bedrock.1.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...framework-v1.0.0-bedrock.1.0.0
