@@ -223,10 +223,10 @@ function fairAgent(build, config = { ...ALL_AROUND, host: 'localhost', port: 1 }
     const agent = {
         name: 'Fairy', bot, task: null, openChat: () => {},
         prompter: { profile: {}, getInitModes: () => ({}) },
-        // Stands in for CE's action runner: records the label; a label starting "search:" comes back empty-handed.
+        // Stands in for CE's action runner: records the label; a label with "search" in it comes back empty-handed.
         actions: { runAction: async (label) => {
             ran.push(label);
-            return label.startsWith('search:') ? { success: false, text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }
+            return label.includes('search') ? { success: false, text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }
                 : { success: true, message: 'done' };
         } },
     };
@@ -309,9 +309,11 @@ test('an empty-handed search is explained once: not found means not seen', async
     const { agent, bot } = fairAgent(() => {});
     const found = await agent.actions.runAction('action:collectBlocks', async () => {});
     assert.equal(found.message, 'done', 'ordinary results are left alone');
-    const empty = await agent.actions.runAction('search:sand', async () => {});
+    const empty = await agent.actions.runAction('action:searchSand', async () => {});
     assert.equal(empty.message, 'Could not find any sand in 64 blocks.' + SEARCH_HINT_NO_MEMORY,
         'the action runner adds the sentence, which offers no memory when world memory is off');
+    const byMode = await agent.actions.runAction('mode:search', async () => {});
+    assert.equal(byMode.message, 'Could not find any sand in 64 blocks.', 'a mode\'s result is never read by the model, so it gets no hint');
     assert.deepEqual(withSearchHint({ status: 'failed', text: 'Could not find any sand in 64 blocks.', message: 'Could not find any sand in 64 blocks.' }).message,
         'Could not find any sand in 64 blocks.' + SEARCH_HINT);
     assert.equal(withSearchHint({ text: 'There is no furnace nearby and you have no furnace.' }).text.endsWith(SEARCH_HINT), true);

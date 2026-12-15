@@ -14,10 +14,10 @@ import { supportsToolImages } from '../src/models/_tool_request.js';
 import mcData from 'minecraft-data';
 import { Vec3 } from 'vec3';
 import ChunkColumn from 'prismarine-chunk';
-import { assertSupportedViewerVersion, resolveViewerVersion } from '../src/agent/vision/camera.js';
 import { Prompter } from '../src/models/prompter.js';
 import { loadGameData } from './helpers/game_data.js';
 import { GAME_VERSION } from './helpers/game_version.js';
+import { needsViewerPackages } from './helpers/viewer_packages.js';
 import { Ollama } from '../src/models/ollama.js';
 import { tripWayOf, tripIsCareful } from '../src/agent/library/trip_way.js';
 
@@ -25,7 +25,8 @@ class QwenMock { static prefix = 'qwen'; }
 const image = (file) => ({type:'image',mimeType:'image/jpeg',path:file});
 const completion = (message) => ({choices:[{finish_reason:'stop',message}]});
 
-test('1.21.11 columns keep block identities and are rejected by the older native viewer registry', () => {
+test('1.21.11 columns keep block identities and are rejected by the older native viewer registry', { skip: needsViewerPackages }, async () => {
+    const { assertSupportedViewerVersion, resolveViewerVersion } = await import('../src/agent/vision/camera.js');
     const version = '1.21.11';
     const data = mcData(version);
     const Column = ChunkColumn(version);

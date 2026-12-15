@@ -266,6 +266,9 @@ try {
         await walkTo(0, 70, 0);
         await toMiddle();
         await settled();
+        // Notes from the scenes before this one wait for a result the model reads: told now, so that the next
+        // result's notes are this scene's own.
+        await act('action:noop', async () => true);
         // Boxed in, the bot sees nothing of the platform while the director changes it and waits out the
         // minute. Then the box is taken down in front of it: that it watched, and it is no news.
         await box('stone');
@@ -280,7 +283,8 @@ try {
         await settled();
         await delay(2500); // the two quiet seconds before a group of differences becomes a note
         await settled();
-        const result = await act('test:noop', async () => true);
+        // Under an action: label, as an action the model asked for: notes go only on results the model reads.
+        const result = await act('action:noop', async () => true);
         const text = result.text ?? result.message ?? '';
         assert.match(text, /Noticed .*Gone: chest 1\./, text);
         assert.match(text, /Noticed .*New: oak_planks \d+\./, text);
@@ -289,7 +293,7 @@ try {
         const planks = [...text.matchAll(/New: [^\n]*oak_planks (\d+)/g)].reduce((sum, found) => sum + Number(found[1]), 0);
         assert.ok(planks >= 20, `the walls it can see are counted, not only the ground row: ${text}`);
         assert.equal(memory().things.count('chest'), 0);
-        const again = await act('test:noop', async () => true);
+        const again = await act('action:noop', async () => true);
         assert.doesNotMatch(again.text ?? again.message ?? '', /Noticed/, 'a note is passed on once');
         assert.match(recall('changes'), /^CHANGES YOU NOTICED/);
         return { notes: text.split('\n').filter(line => line.startsWith('Noticed')) };

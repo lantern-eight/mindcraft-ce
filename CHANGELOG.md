@@ -9,6 +9,60 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.52.0-bedrock.1.54.0] - 2026-12-15
+
+A smaller footprint and steadier actions. A bot loads only the model providers and the camera it uses, model-written
+code has a time limit it can't run past, and notes, history and world memory survive a stop. Good neighbor shuts
+the gates it opens, `craftRecipe` makes up a count from an item's other recipes, and walks keep digging while
+their route is searched and no longer bridge from a ladder or a vine.
+
+### Added
+
+- Good neighbor shuts a fence gate or wooden door the bot opened to walk through, from a block past it, so
+  animals stay in their pen (`close_gates`, on by default). A gate it found open is left open, and one with
+  something standing in it is shut on the next walk once it is clear.
+
+### Changed
+
+- A bot loads only the model providers its profile uses, not every provider's library: about 95 MB less
+  memory and a second less to start for each bot. Speaking through OpenAI or Gemini loads that provider when
+  the bot first speaks.
+- The camera and the browser view (`allow_vision`, `render_bot_view`) are an optional install: prismarine-viewer,
+  three, canvas and node-canvas-webgl are optional dependencies, loaded only when vision or the view is on.
+  `npm install --omit=optional` leaves them out (about 450 MB and two native builds), a native build that fails
+  no longer stops the install, and a bot without them runs with vision off and says why. A bot that doesn't use
+  vision starts with about 30 MB less memory.
+- When no one recipe can make as many as asked, `craftRecipe` makes the rest with the item's other recipes:
+  sticks from oak and birch planks together, torches from coal and charcoal, furnaces from cobblestone and
+  cobbled deepslate. It made what the closest recipe could and stopped there.
+- Model-written code has ten minutes to run by default (`code_timeout_mins`), where before it had no limit.
+
+### Fixed
+
+- A note for the model (a furnace that should be done, a change world memory noticed, what "not found" means
+  under fair play) is no longer lost on the result of a mode's action, which the model never reads. It waits for
+  the next result of an action the model asked for.
+- Threat reflexes keep the bot from looking an enderman in the eye from a real start on. The guard went on only
+  when the reflexes were installed after the bot had its look, which a real start never did.
+- An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
+  does when its connection ends, and is not taken for crashed.
+- World memory saves what the bot remembers when the agent exits. Only the timed saves, a minute apart, ran
+  before, so up to a minute of memory was lost at each stop.
+- An action's time limit holds for code that holds the thread without waiting. Its timer can't fire while the
+  code runs, so the action now also keeps its deadline: past it, the stop check that skills and generated code
+  read (`bot.interrupt_code`) is true, and the action is reported as timed out.
+- Model-written code (`allow_insecure_coding`) checks for a stop at the top of every loop. A loop that never
+  awaits ends at the action's time limit, and one that awaits ends when its action is stopped, where before it
+  went on running unseen after the bot had moved on.
+- A Java live test server that doesn't start is stopped at once and its folder removed, and the error shows the
+  end of its log. Old test worlds that hold a script's results lose the world and keep the results, where before
+  they were kept whole and piled up.
+- A walk that digs its way through stone while its route is still being searched keeps digging. A block it dug
+  set off the search again, which stopped the dig under way and began it over, dozens of times on one walk; now
+  a new search starts from the world as it is without stopping the dig.
+- A walk no longer bridges a gap from a cell with a ladder or a vine in it. Backing up to the edge to place the
+  block, the bot climbed instead, out of reach of the face to click, and fell into the gap.
+
 ## [1.51.0-bedrock.1.53.0] - 2026-12-15
 
 Good-neighbor rules grow from other players' builds to players themselves, animals, chests and hazards. The bot
@@ -3333,7 +3387,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.0-bedrock.1.54.0...HEAD
+[1.52.0-bedrock.1.54.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...v1.52.0-bedrock.1.54.0
 [1.51.0-bedrock.1.53.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...v1.51.0-bedrock.1.53.0
 [1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
 [1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1

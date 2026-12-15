@@ -351,11 +351,11 @@ test('the install reads the settings, and judges what the bot placed this sessio
     const world = plankWallWorld();
     const bot = walkerBot(world);
     bot.dig = async () => {};
-    const off = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_chests: false, protect_animals: false, protect_players: false } } });
+    const off = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_chests: false, protect_animals: false, protect_players: false, close_gates: false } } });
     assert.equal(off, null, 'every rule off: nothing is installed');
     // The chest rule alone: the bot's hands at a chest are held, and nothing else.
     const dig = bot.dig;
-    const chestsOnly = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_animals: false, protect_players: false } } });
+    const chestsOnly = installGoodNeighbor({ bot }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_animals: false, protect_players: false, close_gates: false } } });
     assert.deepEqual([chestsOnly.protector, chestsOnly.grants, chestsOnly.mobRule], [null, null, null]);
     assert.equal(bot.dig, dig);
     chestsOnly.stop();

@@ -208,6 +208,39 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
     }
 });
 
+test('what the bot remembers is saved when the process exits before the connection\'s end reaches memory', async () => {
+    // The agent exits from its own listener on the connection's end, and when it is asked to stop; memory's
+    // listener on the end never runs then. A child process stands in for the agent's.
+    const { spawnSync } = await import('node:child_process');
+    const { pathToFileURL } = await import('node:url');
+    const memoryDir = tempDir('exit-memory-');
+    const from = file => JSON.stringify(pathToFileURL(path.resolve(file)).href);
+    const script = `
+        import { EventEmitter } from 'node:events';
+        import { fixtureWorld, stubBot, NO_BUDGETS } from ${from('tests/helpers/fixture_world.js')};
+        import { installWorldMemory } from ${from('src/agent/memory/install.js')};
+        import { recorderOf } from ${from('src/agent/memory/handle.js')};
+        const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
+        w.fill('stone', [-16, 0, -16], [16, 0, 16]);
+        w.set('chest', 3, 1, 3);
+        const bot = stubBot(w);
+        bot._client = new EventEmitter();
+        bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+        bot.worldIdentity = 'w1';
+        bot.entity.onGround = true;
+        bot.once('end', () => process.exit(1)); // the agent's own listener, added first
+        const agent = { name: 'Plain', bot, actions: {} };
+        installWorldMemory(agent, { config: { world_memory: true }, memoryDir: ${JSON.stringify(memoryDir)},
+            perceptionOptions: { ...NO_BUDGETS }, saveEveryMs: 3_600_000 });
+        recorderOf(agent).tick({ budgetMs: Infinity });
+        bot.emit('end');
+    `;
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+    assert.equal(child.status, 1, child.stderr);
+    const memory = openMemory({ baseDir: memoryDir, scope: 'world:w1/overworld' });
+    assert.equal(memory.cells.read(3, 1, 3), 'chest', 'the chest seen before the exit was saved');
+});
+
 test('with fair play off, world_memory still records only what was in view, and brings nothing else of fair play', async () => {
     const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
     w.fill('stone', [-16, 0, -16], [16, 0, 16]);
@@ -260,6 +293,14 @@ test('with fair play off, world_memory still records only what was in view, and 
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
+        // Change notes go only on a result the model reads: a mode's or a goal's result is never shown to it.
+        const withNotes = handle.withNotes;
+        handle.withNotes = result => ({ ...result, message: `${result.message}\nNoticed: a note` });
+        try {
+            assert.equal((await agent.actions.runAction('mode:torch_placing', async () => {})).message, 'done');
+            assert.equal((await agent.actions.runAction('npc:returnHome', async () => {})).message, 'done');
+            assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done\nNoticed: a note');
+        } finally { handle.withNotes = withNotes; }
     } finally {
         bot.emit('end');
         setWorldQueries(null);
