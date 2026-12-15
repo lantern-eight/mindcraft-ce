@@ -286,6 +286,7 @@ THE LIFE: the bot's own moments
 | `src/agent/turn/points.js` | Pipelines `MESSAGE` and `RESULT`; the slot `ASKER` |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER` |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
+| `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES` |
 | `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. Hands, on mobs: `ATTACK`, `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slot `KEY_WALK`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |

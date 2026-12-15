@@ -340,6 +340,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/recovery/` (all files)
 - `src/agent/toolcare/` (all files)
 - `src/agent/trips/` (all files)
+- `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
 - `src/agent/corridor/` (all files)
 - `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`

@@ -17,7 +17,7 @@ const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/bod
 const IMPORTS_FAIR_PLAY = {
     'src/agent/modules.js': 'Lists fair play among the agent\'s modules.',
     'src/agent/vision/vision_settings.js': 'Asks fair play\'s rules whether native vision\'s camera shows more than the bot may see (core hook 59).',
-    'src/agent/commands/index.js': 'Asks fair play\'s rules whether the camera\'s commands show more than the bot may see (core hook 60).',
+    'src/agent/vision/index.js': 'Leaves the camera off while fair play\'s rules say its pictures show more than the bot may see (core hook 60).',
 };
 
 function* sourceFiles(dir) {

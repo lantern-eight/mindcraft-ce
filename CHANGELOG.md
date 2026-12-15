@@ -22,6 +22,9 @@ the Mindcraft-CE commit it is built on.
   Code of your own reads them with `getCommand(name, agent)` and `getCommands(agent)`.
 - **So are its modes.** Each agent has its own copy of the stock modes, so switching or pausing one agent's leaves
   another's in the same process as they were, and a module's mode goes into its agent's list alone.
+- **Vision is a module.** Mindcraft-CE's camera is set up with the other modules (`vision`, on with `allow_vision`),
+  and `!lookAtPlayer` and `!lookAtPosition` are its own: with vision off, or under fair play, the model no longer
+  has the two commands in its list, where they used to stand only to answer that vision was off.
 
 ## [1.0.0-bedrock.1.0.0] - 2026-12-14
 

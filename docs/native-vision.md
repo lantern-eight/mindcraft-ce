@@ -13,7 +13,8 @@ screenshots too: staircases are drawn, and the entity renderer gets the global
 `THREE` it expects. Neither switch needs `allow_insecure_coding`.
 
 **Under fair play the camera stays off** (this fork's `fair_play`, unless `sight` is `"all"`): native vision, and
-the older `!lookAtPlayer` and `!lookAtPosition`, which are hidden from the model and refused. The camera's
+the older `!lookAtPlayer` and `!lookAtPosition`, which the agent doesn't have: the `vision` module that gives
+them is off (`src/agent/vision/index.js`). The camera's
 renderer reads no light level, so a dark cave or the land at night comes out in daylight, which a player
 couldn't see (`src/agent/fairplay/vision_rule.js`). The bot says so in its log when `allow_vision` is on.
 Building tools are not the camera, and work under fair play, reading only what the bot knows

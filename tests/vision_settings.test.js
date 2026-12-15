@@ -26,25 +26,29 @@ test('native vision is off while fair play limits sight: its camera draws dark p
     assert.equal(visionSettings({}, {...on, fair_play:'strict', building_tools:true}).buildingTools, true, 'building tools are not the camera');
 });
 
-test('the older camera commands are hidden while fair play limits sight, and refused if called', async () => {
-    const { setSettings } = await import('../src/agent/settings.js');
-    const { isCommandHidden, commandUnavailableMessage, getCommandDocs } = await import('../src/agent/commands/index.js');
-    const agent = profile => ({ prompter: { profile }, blocked_actions: [] });
-    try {
-        setSettings({ allow_vision: true, fair_play: 'strict' });
-        for (const name of ['lookAtPlayer', '!lookAtPosition']) assert.equal(isCommandHidden(agent({}), name), true, name);
-        assert.match(commandUnavailableMessage(agent({}), 'lookAtPlayer'), /disabled/);
-        assert.doesNotMatch(getCommandDocs(agent({})), /lookAtPlayer|lookAtPosition/);
-        assert.equal(isCommandHidden(agent({}), 'inventory'), false, 'only the camera\'s');
-        assert.equal(isCommandHidden(agent({ fair_play: 'off' }), 'lookAtPlayer'), false, 'a profile turning fair play off');
-        setSettings({ allow_vision: true, fair_play: 'custom', fair_play_custom: { sight: 'all' } });
-        assert.equal(isCommandHidden(agent({}), 'lookAtPosition'), false, 'sight all holds nothing back');
-        setSettings({ allow_vision: true, fair_play: 'off' });
-        assert.equal(isCommandHidden(agent({}), 'lookAtPlayer'), false);
-        assert.match(getCommandDocs(agent({})), /lookAtPlayer/);
-    } finally {
-        setSettings({});
-    }
+test('the vision module, and with it the older camera\'s commands, is off while fair play limits sight', async () => {
+    const { vision } = await import('../src/agent/vision/index.js');
+    const { kernelOf, runAlone } = await import('../src/agent/framework/index.js');
+    const { getCommand, getCommandDocs } = await import('../src/agent/commands/index.js');
+    const on = (config, profile = {}) => vision.enabled(config, profile);
+    assert.equal(on({ allow_vision: false, fair_play: 'off' }), false, 'off unless allow_vision');
+    assert.equal(on({ allow_vision: true, fair_play: 'off' }), true);
+    assert.equal(on({ allow_vision: true, fair_play: 'strict' }), false);
+    assert.equal(on({ allow_vision: true, fair_play: 'strict' }, { fair_play: 'off' }), true, 'a profile turning fair play off');
+    assert.equal(on({ allow_vision: true, fair_play: 'off' }, { fair_play: 'strict' }), false, 'a profile turning it on');
+    assert.equal(on({ allow_vision: true, fair_play: 'custom', fair_play_custom: { sight: 'all' } }), true, 'sight all holds nothing back');
+
+    const agent = () => ({ prompter: { profile: {} }, blocked_actions: [] });
+    const fair = agent();
+    assert.equal(runAlone(vision, fair, { config: { allow_vision: true, fair_play: 'strict' } }), null);
+    assert.equal(getCommand('!lookAtPlayer', fair), undefined);
+    assert.doesNotMatch(getCommandDocs(fair), /lookAtPlayer|lookAtPosition/);
+    const free = agent();
+    runAlone(vision, free, { config: { allow_vision: true, fair_play: 'off' } });
+    assert.ok(getCommand('!lookAtPlayer', free));
+    assert.match(getCommandDocs(free), /lookAtPosition/);
+    kernelOf(fair)?.dispose();
+    kernelOf(free).dispose();
 });
 
 test('vision settings check every limit once, for the camera and model requests', () => {
