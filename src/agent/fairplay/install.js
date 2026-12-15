@@ -140,11 +140,15 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
         const runAction = agent.actions.runAction.bind(agent.actions);
         agent.actions.runAction = async (label, fn, options) => {
             // An empty-handed search gets one sentence explaining what "not found" means under fair play.
-            // And, with world memory on, any change the bot noticed along the way, once.
+            // And, with world memory on, any change the bot noticed along the way, once. Both go only on the
+            // result of an action the model asked for ("action:..."): a mode's or a goal's result is never
+            // shown to the model, and a note said once there would be said to no one.
             const reason = violation ?? wiringBroken;
             if (!reason) {
-                const result = withSearchHint(await runAction(label, fn, options), { remembers: !!agent.worldMemory });
-                return agent.worldMemory ? agent.worldMemory.withNotes(result) : result;
+                const result = await runAction(label, fn, options);
+                if (!String(label ?? '').startsWith('action:')) return result;
+                const hinted = withSearchHint(result, { remembers: !!agent.worldMemory });
+                return agent.worldMemory ? agent.worldMemory.withNotes(hinted) : hinted;
             }
             const text = `Refused: fair play is on, but ${reason}.`;
             return { status: 'blocked', text, code: 'fair_play', success: false, message: text, interrupted: false, timedout: false };

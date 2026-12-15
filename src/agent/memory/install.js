@@ -250,7 +250,12 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
 
     if (wrapActions && agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
-        agent.actions.runAction = async (label, fn, options) => handle.withNotes(await runAction(label, fn, options));
+        // Notes go only on the result of an action the model asked for ("action:..."): a mode's or a goal's
+        // result is never shown to the model, and a change said once there would be said to no one.
+        agent.actions.runAction = async (label, fn, options) => {
+            const result = await runAction(label, fn, options);
+            return String(label ?? '').startsWith('action:') ? handle.withNotes(result) : result;
+        };
     }
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to

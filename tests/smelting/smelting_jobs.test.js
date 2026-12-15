@@ -109,6 +109,10 @@ test('installed, it adds its commands, and a furnace that should be done is said
 
     way.jobs().start({ x: 3, y: 64, z: 0 }, { input: 'sand', product: 'glass', total: 4 });
     way.jobs().note({ x: 3, y: 64, z: 0 }, { loaded: 4, readyAt: Date.now() - 1000 });
+    const byMode = await agent.actions.runAction('mode:torch_placing', async () => {});
+    assert.equal(byMode.message, 'Done.', 'a mode\'s result is never read by the model, so the note waits');
+    const byGoal = await agent.actions.runAction('itemGoal:next', async () => {});
+    assert.equal(byGoal.message, 'Done.', 'nor is a goal\'s');
     const first = await agent.actions.runAction('action:test', async () => {});
     assert.equal(first.message, 'Done.\nThe glass in the furnace at 3, 64, 0 should be done (!collectFurnace).');
     const second = await agent.actions.runAction('action:test', async () => {});
