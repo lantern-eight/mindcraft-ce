@@ -43,6 +43,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - An action's time limit holds for code that holds the thread without waiting. Its timer can't fire while the
   code runs, so the action now also keeps its deadline: past it, the stop check that skills and generated code
   read (`bot.interrupt_code`) is true, and the action is reported as timed out.
+- Model-written code (`allow_insecure_coding`) checks for a stop at the top of every loop. A loop that never
+  awaits ends at the action's time limit, and one that awaits ends when its action is stopped, where before it
+  went on running unseen after the bot had moved on.
 
 ## [1.51.0-bedrock.1.53.0] - 2026-12-15
 
