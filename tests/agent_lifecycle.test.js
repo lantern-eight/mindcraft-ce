@@ -118,6 +118,44 @@ test('cleanKill saves history and exits even when chat throws on a closed connec
     assert.deepEqual(events, [['add', 'system', 'Disconnected'], 'save', ['exit', 1]]);
 });
 
+test('a stop signal saves the history and exits cleanly, so the process is not restarted', async t => {
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+        const agent = new Agent();
+        const events = [];
+        Object.assign(agent, {
+            name: 'Andy',
+            spawned: true,
+            bot: { chat: message => events.push(['chat', message]) },
+            history: {
+                add: async (role, msg) => { events.push(['add', role, msg]); },
+                save: async () => { events.push('save'); }
+            }
+        });
+        const proc = new EventEmitter();
+        t.mock.method(console, 'error', () => {});
+        t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+        agent.exitOnStopSignals(proc);
+        proc.emit(signal);
+        // The exit follows when the modules have ended.
+        await agent._exiting;
+        assert.deepEqual(events, [['add', 'system', `Stopped (${signal}).`], ['chat', 'Exiting.'], 'save', ['exit', 0]], signal);
+        assert.equal(proc.listenerCount(signal), 0, 'handled once');
+        t.mock.restoreAll();
+    }
+});
+
+test('a stop signal before the bot spawned ends the modules and exits, with no history to save', async t => {
+    const agent = new Agent();
+    const events = [];
+    Object.assign(agent, { name: 'Andy', spawned: false, history: { add: async () => events.push('add'), save: async () => events.push('save') } });
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+    const proc = new EventEmitter();
+    agent.exitOnStopSignals(proc);
+    proc.emit('SIGINT');
+    await agent._exiting;
+    assert.deepEqual(events, [['exit', 0]]);
+});
+
 function disconnectingAgent(t, spawned) {
     const agent = new Agent();
     const events = [];

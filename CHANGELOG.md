@@ -12,6 +12,11 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Fixed
+
+- An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
+  does when its connection ends, and is not taken for crashed.
+
 ## [1.2.0-bedrock.1.2.0] - 2026-12-15
 
 The main line's 1.51.0-bedrock.1.53.0, made again on this line. Good-neighbor rules grow from other players'
