@@ -40,6 +40,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   does when its connection ends, and is not taken for crashed.
 - World memory saves what the bot remembers when the agent exits. Only the timed saves, a minute apart, ran
   before, so up to a minute of memory was lost at each stop.
+- An action's time limit holds for code that holds the thread without waiting. Its timer can't fire while the
+  code runs, so the action now also keeps its deadline: past it, the stop check that skills and generated code
+  read (`bot.interrupt_code`) is true, and the action is reported as timed out.
 
 ## [1.51.0-bedrock.1.53.0] - 2026-12-15
 
