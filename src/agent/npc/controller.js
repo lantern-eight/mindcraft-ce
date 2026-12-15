@@ -65,19 +65,21 @@ export class NPCContoller {
                 }
             }
         }
+    }
 
-        this.agent.bot.on('idle', async () => {
-            if (this.data.goals.length === 0 && !this.data.curr_goal) return;
-            // Wait a while for inputs before acting independently
-            await new Promise((resolve) => setTimeout(resolve, 5000));
-            if (!this.agent.isIdle()) return;
+    // Fork hook (docs/core-hooks.md, 70): what the bot does when it goes idle, which the npc_goals module
+    // (src/agent/npc/index.js) listens for, in place of init() listening itself.
+    async onIdle() {
+        if (this.data.goals.length === 0 && !this.data.curr_goal) return;
+        // Wait a while for inputs before acting independently
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        if (!this.agent.isIdle()) return;
 
-            // Persue goal
-            if (!this.agent.actions.resume_func) {
-                this.executeNext();
-                this.agent.history.save();
-            }
-        });
+        // Persue goal
+        if (!this.agent.actions.resume_func) {
+            this.executeNext();
+            this.agent.history.save();
+        }
     }
 
     async setGoal(name=null, quantity=1) {

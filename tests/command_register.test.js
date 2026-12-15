@@ -1,62 +1,61 @@
 // SPDX-License-Identifier: CC0-1.0
 // A module can add a command of its own without editing the built-in lists, and can say whether the
-// command is an action (it makes the bot do something) or a question (it only answers).
+// command is an action (it makes the bot do something) or a question (it only answers). The command is its
+// agent's: another agent of the same process does not have it.
 //
-// The difference matters to the agent: when a player's message leads to an action, the bot stops
-// prompting itself, so the two do not fight over what the bot does next.
+// The difference between an action and a question matters to the agent: when a player's message leads to an
+// action, the bot stops prompting itself, so the two do not fight over what the bot does next.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { commandExists, getCommand, getCommands, isAction, registerCommand } from '../src/agent/commands/index.js';
+import { createKernel } from '../src/agent/framework/index.js';
+import { addCommand, commandExists, getCommand, getCommands, isAction } from '../src/agent/commands/index.js';
 
-test('a registered command is found like a built-in one, and a name already taken is refused', () => {
-    const command = { name: '!testRegisteredQuestion', description: 'For this test.', perform: () => 'answer' };
-    assert.equal(registerCommand(command), true);
-    assert.equal(getCommand('!testRegisteredQuestion'), command);
-    assert.ok(getCommands().includes(command));
-    assert.equal(commandExists('!testRegisteredQuestion'), true);
-    assert.equal(registerCommand({ ...command, description: 'A second one of the same name.' }), false);
-    assert.equal(getCommand('!testRegisteredQuestion'), command, 'the first one stays');
-    assert.throws(() => registerCommand({ name: 'noBang', perform: () => {} }), /name starting with "!"/);
-    assert.throws(() => registerCommand({ name: '!noPerform' }), /perform function/);
+const question = { name: '!testRegisteredQuestion', description: 'For this test.', perform: () => 'answer' };
+
+test('an added command is found like a built-in one, by its agent alone', t => {
+    const agent = { blocked_actions: [] }, other = { blocked_actions: [] };
+    const kernel = createKernel({ agent }), otherKernel = createKernel({ agent: other });
+    t.after(() => { kernel.dispose(); otherKernel.dispose(); });
+    const takeOut = addCommand(kernel, question);
+    assert.equal(getCommand('!testRegisteredQuestion', agent), question);
+    assert.ok(getCommands(agent).includes(question));
+    assert.equal(commandExists('!testRegisteredQuestion', agent), true);
+    assert.equal(getCommand('!testRegisteredQuestion', other), undefined, 'another agent of the process');
+    assert.equal(getCommand('!testRegisteredQuestion'), undefined, 'asked with no agent: Mindcraft-CE\'s alone');
+    assert.ok(getCommands(agent).includes(getCommand('!stats')), 'and it has the built-in ones too');
+    takeOut();
+    assert.equal(getCommand('!testRegisteredQuestion', agent), undefined);
+    assert.throws(() => addCommand(kernel, { name: 'noBang', perform: () => {} }), /name starting with "!"/);
+    assert.throws(() => addCommand(kernel, { name: '!noPerform' }), /perform function/);
+    assert.throws(() => addCommand(null, question), /through the agent's kernel/);
 });
 
-// Collects what console.warn is given while fn runs.
-function warningsDuring(fn) {
-    const warnings = [];
-    const warn = console.warn;
-    console.warn = (...args) => warnings.push(args.join(' '));
-    try { fn(); } finally { console.warn = warn; }
-    return warnings;
-}
-
-test('a different command under a taken name is warned about, by name', () => {
-    const command = { name: '!testClashingName', description: 'For this test.', perform: () => 'first' };
-    registerCommand(command);
-    const other = { name: '!testClashingName', description: 'Another one.', perform: () => 'second' };
-    let result;
-    const warnings = warningsDuring(() => { result = registerCommand(other); });
-    assert.equal(result, false);
-    assert.equal(getCommand('!testClashingName'), command, 'the first one stays');
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /!testClashingName/);
+test('a built-in command taken over is taken over for that agent alone, and given back', t => {
+    const agent = { blocked_actions: [] };
+    const kernel = createKernel({ agent });
+    t.after(() => kernel.dispose());
+    const stats = getCommand('!stats');
+    const ours = { name: '!stats', description: 'Our stats.', perform: () => 'ours' };
+    assert.throws(() => addCommand(kernel, ours), /!stats is another's already/);
+    const giveBack = addCommand(kernel, ours, { replace: true });
+    assert.equal(getCommand('!stats', agent), ours);
+    assert.equal(getCommands(agent).filter(command => command.name === '!stats').length, 1, 'one !stats, not two');
+    assert.equal(getCommand('!stats'), stats, 'no other agent\'s changes');
+    giveBack();
+    assert.equal(getCommand('!stats', agent), stats);
 });
 
-test('registering the same command again is quiet', () => {
-    const command = { name: '!testSameAgain', description: 'For this test.', perform: () => 'answer' };
-    assert.equal(registerCommand(command), true);
-    let result;
-    const warnings = warningsDuring(() => { result = registerCommand(command); });
-    assert.equal(result, false);
-    assert.equal(getCommand('!testSameAgain'), command);
-    assert.deepEqual(warnings, []);
-});
-
-test('a command is an action only when it is registered as one', () => {
-    registerCommand({ name: '!testRegisteredQuestion2', description: 'For this test.', perform: () => 'answer' });
-    registerCommand({ name: '!testRegisteredAction', description: 'For this test.', perform: () => 'done' }, { action: true });
-    assert.equal(isAction('!testRegisteredQuestion2'), false);
-    assert.equal(isAction('!testRegisteredAction'), true);
+test('a command is an action only when it is added as one', t => {
+    const agent = { blocked_actions: [] };
+    const kernel = createKernel({ agent });
+    t.after(() => kernel.dispose());
+    addCommand(kernel, question);
+    addCommand(kernel, { name: '!testRegisteredAction', description: 'For this test.', perform: () => 'done' }, { action: true });
+    assert.equal(isAction('!testRegisteredQuestion', agent), false);
+    assert.equal(isAction('!testRegisteredAction', agent), true);
+    assert.equal(isAction('!testRegisteredAction'), false, 'with no agent, no such command');
     // The built-in ones are as they were.
     assert.equal(isAction('!goToCoordinates'), true);
     assert.equal(isAction('!inventory'), false);
+    assert.equal(isAction('!goToCoordinates', agent), true);
 });

@@ -92,7 +92,7 @@ export function definePipeline({ name, about, bands, sync = false, refused = nul
  * @property {'registry'} kind
  * @property {string} name
  * @property {string} about
- * @property {(who: {agent: object|null, by: string}, entry: any, options: object) => () => void} put
+ * @property {(who: {agent: object|null, by: string, kernel: object}, entry: any, options: object) => () => void} put
  * @property {(entry: any) => string} label
  */
 
@@ -108,8 +108,9 @@ export function definePipeline({ name, about, bands, sync = false, refused = nul
  * @param {object} definition
  * @param {string} definition.name - lower case with underscores, and the only point of that name in an agent
  * @param {string} definition.about - what the list holds, in a line
- * @param {(who: {agent: object|null, by: string}, entry: any, options: object) => () => void} definition.put -
- *   `who.by` is the module adding the entry
+ * @param {(who: {agent: object|null, by: string, kernel: object}, entry: any, options: object) => () => void} definition.put -
+ *   `who.by` is the module adding the entry, and `who.kernel` the kernel it is added through: a list kept for
+ *   each agent is kept by its kernel, which `kernelOf(agent)` finds
  * @param {(entry: any) => string} [definition.label] - an entry's name in the listing. Left out, its `name`
  * @returns {Readonly<Registry>}
  */

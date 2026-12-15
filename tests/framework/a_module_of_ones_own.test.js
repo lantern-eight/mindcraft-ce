@@ -83,7 +83,7 @@ function agentOnABot() {
         output: '', interrupt_code: false, game: { dimension: 'overworld' }, time: { timeOfDay: 1000 }, chat(message) { said.push(message); },
     });
     const agent = {
-        name: 'Bot', bot, task: null, self_prompter: null, prompter: { getInitModes: () => ({}) },
+        name: 'Bot', bot, task: null, prompter: { getInitModes: () => ({}) },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; }, requestInterrupt() {},
         isIdle: () => !agent.actions.executing,
         async handleMessage(source, message) { reached.push(message); return 'model'; },
@@ -131,7 +131,7 @@ test('one module stands in the turn, the tick, the body and the bot\'s life, thr
     // Night falls.
     bot.time.timeOfDay = NIGHTFALL + 500;
     assert.equal(ask(agent, CURFEW)(), true);
-    assert.equal(getCommand('!testCurfew').perform(agent), 'The curfew is in force.');
+    assert.equal(getCommand('!testCurfew', agent).perform(agent), 'The curfew is in force.');
     const refused = await act(agent, done);
     assert.deepEqual([refused.status, refused.code, refused.text], ['blocked', 'curfew', 'It is night, and the house rule is to stay in.']);
     assert.equal(readByModel(agent, refused).text, 'It is night, and the house rule is to stay in.\nNight has fallen: the curfew is in force.');
@@ -161,7 +161,7 @@ test('with its setting off the module attaches nothing, and taken off the agent 
     const off = start(agent, [curfew], {});
     assert.match(off.describe(), /^curfew +off$/m);
     assert.deepEqual(now(), untouched);
-    assert.equal(getCommand('!testCurfew'), undefined);
+    assert.equal(getCommand('!testCurfew', agent), undefined);
     off.dispose();
 
     const on = start(agent, [curfew], { curfew: true });
@@ -170,7 +170,7 @@ test('with its setting off the module attaches nothing, and taken off the agent 
     assert.deepEqual(Object.keys(bot.modes.getJson()), ['test_curfew', ...untouched.modes]);
     on.dispose();
     assert.deepEqual(now(), untouched);
-    assert.equal(getCommand('!testCurfew'), undefined);
+    assert.equal(getCommand('!testCurfew', agent), undefined);
     assert.equal(ask(agent, CURFEW)(), false, 'the slot is back to its stock answer');
     bot.time.timeOfDay = NIGHTFALL + 500;
     assert.equal((await act(agent, [])).status, 'ok');

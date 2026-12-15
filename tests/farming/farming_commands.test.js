@@ -23,6 +23,7 @@ import { blockReader, fieldMovements, holdJump, noJumping, ownerText } from '../
 import { attach } from '../helpers/attach.js';
 import { climbOut, fieldWaterAt } from '../../src/agent/farming/water_exit.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
+import { withModes } from '../helpers/modes.js';
 
 const STRICT = resolvePolicy({ fair_play: 'strict' });
 
@@ -206,15 +207,15 @@ test('the setting adds the field commands, and MindServer knows it with the same
     assert.equal(settings.farming, true);
 
     const bot = stubBot(farm());
-    const agent = { name: 'Andy', bot, handleMessage: async () => {} };
+    const agent = withModes({ name: 'Andy', bot, handleMessage: async () => {} });
     assert.equal(installFarming(agent, { config: { farming: false } }), null);
     assert.equal(installFarming(agent, { config: {} }), null, 'a config that leaves the key out gets nothing new');
     const bookDir = mkdtempSync(path.join(tmpdir(), 'farming-install-'));
     const installed = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.deepEqual(installed.commands, ['!tendField', '!sowField', '!compost', '!boneMealField', '!markField']);
-    for (const name of installed.commands) assert.ok(getCommands().includes(getCommand(name)), name);
-    assert.deepEqual(parseCommandMessage('!tendField("wheat_seeds")'), { commandName: '!tendField', args: ['wheat_seeds'] });
-    assert.deepEqual(parseCommandMessage('!markField("Alice", "always")'), { commandName: '!markField', args: ['Alice', 'always'] });
+    for (const name of installed.commands) assert.ok(getCommands(agent).includes(getCommand(name, agent)), name);
+    assert.deepEqual(parseCommandMessage('!tendField("wheat_seeds")', agent), { commandName: '!tendField', args: ['wheat_seeds'] });
+    assert.deepEqual(parseCommandMessage('!markField("Alice", "always")', agent), { commandName: '!markField', args: ['Alice', 'always'] });
     // What the bot is told is kept between runs, in its world's own book.
     const book = installed.book();
     book.mark([{ x: 2, y: 0, z: 0 }], { owner: 'Alice' });

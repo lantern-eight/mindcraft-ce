@@ -31,7 +31,7 @@ bot.on = (name, fn) => { (listeners[name] ??= []).push(fn); };
 bot.off = (name, fn) => { listeners[name] = (listeners[name] ?? []).filter(listener => listener !== fn); };
 bot.emit = (name, ...args) => { for (const fn of [...(listeners[name] ?? [])]) fn(...args); };
 const agent = {
-    name: 'Keeper', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
+    name: 'Keeper', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
     async handleMessage(source, run) { return run(); },
 };
 agent.actions = new ActionManager(agent);
@@ -60,7 +60,7 @@ const installed = installStorage(agent, {
     },
 });
 const gifts = [];
-const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
+const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 
 test('the commands are added with the setting', async () => {
     assert.ok(installed.commands.includes('!putAway'));

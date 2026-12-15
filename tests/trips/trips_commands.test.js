@@ -129,8 +129,9 @@ test('a way that is not one is refused before the bot moves', async () => {
 test('the setting adds the commands, and leaves them out unless it is an outright true', () => {
     assert.equal(installTrips({}, { config: {} }), null);
     assert.equal(installTrips({}, { config: { trips: 'yes' } }), null);
-    const installed = installTrips({}, { config: { trips: true } });
+    const agent = {};
+    const installed = installTrips(agent, { config: { trips: true } });
     assert.deepEqual(installed.commands, ['!goToXZ', '!goToXYZ']);
-    assert.ok(getCommand('!goToXZ'));
-    assert.ok(getCommand('!goToXYZ'));
+    assert.ok(getCommand('!goToXZ', agent));
+    assert.ok(getCommand('!goToXYZ', agent));
 });

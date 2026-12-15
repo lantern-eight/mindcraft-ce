@@ -115,7 +115,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -134,7 +133,7 @@ try {
     const memory = () => storeOf(agent);
     // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
     const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
-    const recall = what => getCommand('!recall').perform(agent, what);
+    const recall = what => getCommand('!recall', agent).perform(agent, what);
     /** Lets the recorder finish the look-around it is in, and any it starts right after. */
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
     const cellsOf = thing => [thing, thing.also].filter(Boolean).map(p => [p.x, p.y, p.z].join(',')).sort();
@@ -161,7 +160,7 @@ try {
         const chest = things.get(...CHEST[1]);
         assert.equal(chest?.kind, 'container', JSON.stringify(chest));
         assert.deepEqual(cellsOf(chest), CHEST.map(String), 'with its other half');
-        const places = getCommand('!places').perform(agent);
+        const places = getCommand('!places', agent).perform(agent);
         assert.match(places, /an unnamed site near [^\n]*chest 1/, places);
         return { state: chest.state };
     });
@@ -304,14 +303,14 @@ try {
         await fill([-6, 70, 21], [6, 75, 60], 'air');
         await set([1, 70, 52], 'chest');
         await delay(1500);
-        const tell = (name, where) => getCommand('!rememberToldPlace').perform(agent, name, where);
+        const tell = (name, where) => getCommand('!rememberToldPlace', agent).perform(agent, name, where);
         assert.match(tell('lookout', '0, 50'), /^Saved "lookout", as you were told: 0, \?, 50, 50 blocks south\./);
         assert.match(tell('cellar', '0 60 30'), /^Saved "cellar"/);
-        assert.match(getCommand('!places').perform(agent), /- "lookout" \(told just now, not seen yet\) at 0, \?, 50: 50 blocks south/);
+        assert.match(getCommand('!places', agent).perform(agent), /- "lookout" \(told just now, not seen yet\) at 0, \?, 50: 50 blocks south/);
         assert.equal(memory().places.at({ x: 1, y: 70, z: 52 }), null, 'nothing is filed under the told spot');
 
         // The command's answer as the model reads it: that the told place was seen is a note, added there.
-        const result = readByModel(agent, await getCommand('!goToPlace').perform(agent, 'lookout'));
+        const result = readByModel(agent, await getCommand('!goToPlace', agent).perform(agent, 'lookout'));
         const p = bot.entity.position;
         assert.ok(Math.hypot(p.x, p.z - 50) <= 3, `it walked there: ${p}`);
         assert.match(result, /Seen "lookout", which you were told of, at 0, 70, 50\. It is the site where you saw chest 1\./, result);
@@ -338,7 +337,7 @@ try {
             const { scopeDir } = await import('../../src/agent/scope/files.js');
             const nether = handle.scope.replace(/[^/]+$/, 'the_nether');
             assert.equal(loadPlaces(scopeDir(MEMORY_DIR, nether), { scope: nether }).byName('Fortress')?.kind, 'told');
-            assert.equal(getCommand('!forgetPlace').perform(agent, 'Tower'), 'Forgot "Tower", which Steve told you of.');
+            assert.equal(getCommand('!forgetPlace', agent).perform(agent, 'Tower'), 'Forgot "Tower", which Steve told you of.');
             assert.equal(memory().places.byName('Tower'), null);
             return { said };
         } finally {
