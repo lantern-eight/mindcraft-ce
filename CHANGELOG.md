@@ -12,6 +12,13 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.1.0-bedrock.1.1.0] - 2026-12-14
+
+Mindcraft-CE's own parts stand where the fork's do. Self-prompting, the camera and NPC goals are modules now,
+each on when its setting or profile asks for it, and a module's commands and modes belong to the agent it was
+set up on rather than to every agent of the process. The bot plays as it did. It is built on Mindcraft-CE's
+commit `4b19b552`, as 1.0.0 was.
+
 ### Changed
 
 - **Self-prompting is a module.** Mindcraft-CE's `!goal` is set up with the other modules (`self_prompting`, always
@@ -71,5 +78,6 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework
+[1.1.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework-v1.1.0-bedrock.1.1.0
 [1.0.0-bedrock.1.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...framework-v1.0.0-bedrock.1.0.0
