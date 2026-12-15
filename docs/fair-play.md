@@ -132,7 +132,8 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   block the bot stands on, or below the screen, and it was left on the ground. The drop of a block broken
   above the feet, such as the top log of a tree, falls and spreads as it does: the bot looks for it on the
   ground under where the block was, a few blocks round. The bot never knows where the drop is, only where
-  the block was.
+  the block was. Seeing all around there is nowhere to turn to, so it waits a moment and picks up again if a
+  drop has come into view there: one can show up, or come to rest in sight, after the first pickup looked.
 - With world memory on, `!recall("sand")` lists the nearest sand the bot remembers seeing: where, how far,
   which way, how long ago. Searches like `!searchForBlock` use the same memory.
 - "Could not find any sand" now means "haven't seen any". An empty-handed search says so, so the model
@@ -147,7 +148,9 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   as unseen (`"seen": false`, an `unseen` count, an `unseen` entry in the palette), never as the block the
   server sent, and apart from unloaded, so the model knows to go and look. From outside, a house shows its
   outer walls and whatever is in view through the door and the windows; the rooms and the far walls are
-  unseen until the bot walks in. `placeBlockAt` doesn't answer "Already matches" for a spot the bot hasn't
+  unseen until the bot walks in. A block the bot remembers but can't see now is given by its name, and when
+  memory kept only the name, without its state (`"stateSeen": false`): a stair out of view is a stair, not one
+  facing the way a new stair would, and a crop is one of unknown age. `placeBlockAt` doesn't answer "Already matches" for a spot the bot hasn't
   seen: it goes to place there, looking first. A door or bed half already in place whose other half's spot the
   bot hasn't seen is answered as `unseen`, not "Already matches"; cheat mode sets both halves, seen or not, as
   it does the target. A `walkToCoordinates` that fails reports only the blocks round the bot that it knows

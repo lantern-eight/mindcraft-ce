@@ -5,11 +5,11 @@
 // recorder will feed real positions in. Nothing here needs a server or a model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createTrail, loadTrail } from '../../src/agent/memory/trail.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -197,7 +197,7 @@ test('a ledge is kept when the trail is saved, and a ledge with no step near is 
     bot.to(8.5, 70, 0);
     const top = bot.at;
     const bottom = bot.fallTo(9.5, 68, 0);
-    const dir = scopeDir(mkdtempSync(path.join(tmpdir(), 'trail-ledge-')), SCOPE);
+    const dir = scopeDir(tempDir('trail-ledge-'), SCOPE);
     trail.save(dir);
     const again = loadTrail(dir, { scope: SCOPE, now });
     assert.equal(again.get(bottom).links.find(l => l.to === top)?.ledge, true);
@@ -302,7 +302,7 @@ test('a blocked link is avoided, tried again after a day, and cleared by walking
 });
 
 test('the trail is saved and loaded, and another world starts empty', () => {
-    const base = mkdtempSync(path.join(tmpdir(), 'trail-'));
+    const base = tempDir('trail-');
     const now = clock();
     const trail = createTrail({ scope: SCOPE, now });
     const bot = walker(trail, now, { x: 0, y: 64, z: 0 });

@@ -3,9 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
@@ -17,6 +14,7 @@ import { placeBank } from '../../src/agent/memory/install.js';
 import { checkTold, parseWhere, seenSpot } from '../../src/agent/memory/told.js';
 import { goToPlace, placesText, recallText, tellPlace, withNotes } from '../../src/agent/memory/commands.js';
 import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -30,7 +28,7 @@ function clock(start = 1_000_000) {
 
 const fresh = () => {
     const now = clock();
-    return { memory: openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'told-')), scope: SCOPE, now }), now };
+    return { memory: openMemory({ baseDir: tempDir('told-'), scope: SCOPE, now }), now };
 };
 
 test('parseWhere reads a position the ways a player says it, with the height left out or not', () => {
@@ -108,7 +106,7 @@ test('seen, a told place becomes a place like any other: on its own, joined to a
 });
 
 test('told places are saved and loaded with what was said', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'told-save-'));
+    const dir = tempDir('told-save-');
     const places = createPlaces({ scope: SCOPE, now: clock() });
     places.tell('village', { x: 300, y: null, z: -120 }, { by: 'Steve' });
     places.save(dir);
@@ -226,7 +224,7 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
     };
     initModes(agent);
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
-    const handle = installFairPlay(agent, { config, memoryDir: mkdtempSync(path.join(tmpdir(), 'told-install-')), perceptionOptions: { ...NO_BUDGETS } });
+    const handle = installFairPlay(agent, { config, memoryDir: tempDir('told-install-'), perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.ok(getCommand('!goToPlace', agent), 'the walk is registered too');
         await agent.handleMessage('system', JSON.stringify(['camp', '50 50']));

@@ -4,9 +4,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
@@ -21,6 +18,7 @@ import { ask } from '../../src/agent/framework/index.js';
 import { TRAVEL_GUIDE } from '../../src/agent/library/points.js';
 import { ASKER } from '../../src/agent/turn/points.js';
 import { askerOf } from '../../src/agent/turn/asker.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 /** An agent on a small stone floor with a chest and a wheat field in view, ready for memory to be installed. */
 function plainAgent({ pathfinder = false } = {}) {
@@ -52,7 +50,7 @@ const install = (agent, { answers = [] } = {}) => {
     for (const [slot, way] of answers) answer(agent, slot, way);
     return installWorldMemory(agent, {
         config: { world_memory: true, host: 'localhost', port: 1 },
-        memoryDir: mkdtempSync(path.join(tmpdir(), 'memory-links-')), perceptionOptions: { ...NO_BUDGETS },
+        memoryDir: tempDir('memory-links-'), perceptionOptions: { ...NO_BUDGETS },
     });
 };
 

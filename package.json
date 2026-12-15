@@ -1,6 +1,6 @@
 {
     "name": "mindcraft",
-    "version": "1.1.0-bedrock.1.1.0",
+    "version": "1.1.1-bedrock.1.1.1",
     "releaseLine": {
         "tagPrefix": "framework-v",
         "branch": "framework",

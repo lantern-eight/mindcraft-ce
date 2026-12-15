@@ -3,9 +3,6 @@
 // reads, and whose a remembered field is in !recall.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { addCommand, parseCommandMessage } from '../../src/agent/commands/index.js';
 import { createKernel } from '../../src/agent/framework/index.js';
 import { farmingCommands } from '../../src/agent/farming/commands.js';
@@ -16,6 +13,7 @@ import { openMemory } from '../../src/agent/memory/store.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { FIELD_OWNERS } from '../../src/agent/memory/points.js';
 import { answer } from '../helpers/slots.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // A bot holding these, in slots after the armor (where world.getInventoryCounts looks).
 const holding = (...items) => {
@@ -65,7 +63,7 @@ test('whose a remembered field is, in a few words, from the farmland under its c
 });
 
 test('!recall names whose a field is when something knows, and nothing otherwise', () => {
-    const memory = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'sow-recall-')), scope: 'test/overworld' });
+    const memory = openMemory({ baseDir: tempDir('sow-recall-'), scope: 'test/overworld' });
     memory.things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 16, y: 64, z: 16 }, max: { x: 19, y: 64, z: 18 } });
     const here = { x: 0.5, y: 64, z: 0.5 };
     assert.match(recallText(memory, here, 'wheat'), /- wheat x12 \(5 ripe when last seen\) near/);

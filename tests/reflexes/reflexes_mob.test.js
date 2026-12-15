@@ -5,9 +5,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import path from 'path';
 import minecraftData from 'minecraft-data';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { heldFrom } from '../../src/agent/action_hold.js';
@@ -16,6 +13,7 @@ import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
 import { followedTo, FOLLOW_PER_S } from '../../src/agent/reflexes/mob_reflex.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const registry = minecraftData(GAME_VERSION);
 const MOB_FLAGS = registry.entitiesByName.zombie.metadataKeys.indexOf('mob_flags');
@@ -87,7 +85,7 @@ function makeAgent(profileModes = null, { threatRules, stride } = {}) {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const ordersDir = mkdtempSync(path.join(tmpdir(), 'threat-rules-'));
+    const ordersDir = tempDir('threat-rules-');
     const installed = installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir });
     return { agent, bot, messages, installed };
 }

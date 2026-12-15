@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { trappedSpells, respawnsOf, loopedDeaths, checkTrip, summarize, worseThan } from './helpers/round_check.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 // A track of one sample a second along a list of [seconds, x, y, z] stops, held at each stop until the next.
 function trackOf(stops) {
@@ -52,8 +53,6 @@ test('a round is flagged where it arrived less, died in a loop, or dug much more
 
 test('a release keeps a short record of its round: per edition, route and leg, naming no machine', async () => {
     const { recordOf, addResult, readResults, lastRecorded, groupsOf } = await import('./helpers/route_results.js');
-    const { mkdtempSync } = await import('node:fs');
-    const { tmpdir } = await import('node:os');
     const path = await import('node:path');
     const trip = (edition, route, leg, arrived, seconds, extra = {}) => ({ edition, route, leg, arrived, seconds, run: 1,
         machine: 'a-machine-name', view: 'narrow', contender: 'ours', kit: 'none', planner: null, night: false,
@@ -75,9 +74,11 @@ test('a release keeps a short record of its round: per edition, route and leg, n
     assert.equal(there.dug, 4);
     assert.equal(record.editions.java.routes['lake back'].secondsMid, null, 'no arrivals, no time');
     assert.equal(record.editions.java.all.trips, 3);
+    assert.equal(record.reflexes, false, 'trips that do not say were made without the threat reflexes');
+    assert.equal(recordOf({ trips: round.trips.map(t => ({ ...t, reflexes: true })) }, { release: 'x', date: 'y' }).reflexes, true);
 
     // Kept in the file, once per release and view; a newer release is compared with the one before it.
-    const file = path.join(mkdtempSync(path.join(tmpdir(), 'route-results-')), 'results.json');
+    const file = path.join(tempDir('route-results-'), 'results.json');
     addResult(record, file);
     addResult({ ...record }, file);
     assert.equal(readResults(file).length, 1, 'the same release recorded again replaces its record');

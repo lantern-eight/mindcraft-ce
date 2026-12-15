@@ -6,6 +6,7 @@ import { blockSnapshot } from './block_state.js';
 import { assertActionOwner } from '../../action_context.js';
 import { toolResult } from '../../tool_result.js';
 import { normalizeMinecraftName, placedBlockName, placingItemName } from '../../../utils/mcdata.js';
+import { editionOf } from '../../edition/index.js';
 
 const offsets = {north: [0, 0, -1], south: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0]};
 // A door or bed is two blocks. The skill's /setblock path sets both, so the
@@ -15,7 +16,8 @@ export function otherHalf(block, desired, x, y, z) {
         const upper = desired.half === 'upper';
         return {pos: new Vec3(x, y + (upper ? -1 : 1), z), states: {...desired, half: upper ? 'lower' : 'upper'}, ownStates: {...desired, half: upper ? 'upper' : 'lower'}};
     }
-    if (block.endsWith('_bed')) {
+    // Bedrock has one block for every bed, named `bed`.
+    if (block === 'bed' || block.endsWith('_bed')) {
         const head = desired.part === 'head';
         const [dx, , dz] = offsets[desired.facing ?? 'north'];
         const sign = head ? -1 : 1;
@@ -50,9 +52,9 @@ class PlaceBlockAtTool extends BaseTool {
         if (!definition) throw new Error(`Unknown block type: ${type}.`);
         if (!properties || typeof properties !== 'object' || Array.isArray(properties)) throw new Error('properties must be an object.');
         for (const [key, value] of Object.entries(properties)) {
-            const state = definition.states?.find(s => s.name === key);
-            const allowed = state?.values || (state?.type === 'bool' ? ['true', 'false'] : state?.type === 'int' ? Array.from({length: state.num_values}, (_, i) => String(i)) : []);
-            if (typeof value !== 'string' || !state || !allowed.includes(value)) throw new Error(`Invalid state ${key}=${value} for ${block}.`);
+            // Fork hook (docs/core-hooks.md, 71): the values a property may take are asked of the edition seam.
+            const allowed = editionOf(bot.registry).builderValues(bot.registry, block, key);
+            if (typeof value !== 'string' || !allowed?.includes(value)) throw new Error(`Invalid state ${key}=${value} for ${block}.`);
         }
         const desired = Object.fromEntries(Object.entries(properties));
         const statesMatch = (snapshot, states) => snapshot.loaded && skills.placementMatches(snapshot.name, block) && Object.entries(states).every(([key,value]) => String(snapshot.properties[key]) === String(value));
@@ -69,6 +71,9 @@ class PlaceBlockAtTool extends BaseTool {
         const before = blockSnapshot(bot, pos);
         // Fork hook (docs/core-hooks.md, 57): a spot the bot hasn't seen is placed at as any other; placeBlock looks first.
         if (!before.loaded && before.seen !== false) return toolResult('failed', `Chunk not loaded at ${pos}.`, 'unloaded');
+        // Fork hook (docs/core-hooks.md, 71): the right block stands there, remembered by name alone: its state is not known.
+        if (before.stateSeen === false && Object.keys(desired).length && skills.placementMatches(before.name, block))
+            return toolResult('failed', `A ${before.name} is remembered at ${pos}, but not which way it is set; look at it, then try again.`, 'unseen');
         if (matches(before)) {
             const half = otherHalfOf(before);
             const other = half && blockSnapshot(bot, half.pos);

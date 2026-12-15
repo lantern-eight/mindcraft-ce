@@ -10,14 +10,12 @@
 // still refused one behind a wall. Turning round toward an enderman never stares at its eyes. The test
 // peeks at the real world to check; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55924);
@@ -70,7 +68,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'narrow-view-memory-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('narrow-view-memory-') });
     assert.ok(handle, 'fair play installed');
     attach(bot, guardGaze);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });

@@ -81,6 +81,7 @@ that changes from turn to turn a line of its own: `develop`'s still wrap some in
 | prismarine-block | [PrismarineJS/prismarine-block#136](https://github.com/PrismarineJS/prismarine-block/pull/136) | Bedrock `getSignText` reads `FrontText` and `BackText`, and no longer throws |
 | prismarine-physics | [PrismarineJS/prismarine-physics#173](https://github.com/PrismarineJS/prismarine-physics/pull/173) | A player who holds sneak in water sinks, as the game's client makes it (1.13 and later) |
 | prismarine-physics | [Pix3lPirat3/prismarine-physics#1](https://github.com/Pix3lPirat3/prismarine-physics/pull/1) | On Bedrock a player climbs a ladder or a vine by jumping, not only by walking into a block: a vine has no block to walk into. Offered to the branch of the Bedrock physics ([PrismarineJS/prismarine-physics#152](https://github.com/PrismarineJS/prismarine-physics/pull/152)), which isn't merged yet |
+| prismarine-physics | [Pix3lPirat3/prismarine-physics#2](https://github.com/Pix3lPirat3/prismarine-physics/pull/2) | On Bedrock a player walks and sprints on the ground at Java's speeds, the speeds a Bedrock Dedicated Server steps it at, not slower walking and faster sprinting that had the server put the bot half a block or more about once a second. Offered to the same branch as #1 |
 | mineflayer-util-plugin | [nxg-org/mineflayer-util-plugin#109](https://github.com/nxg-org/mineflayer-util-plugin/pull/109) | Version checks don't throw on a Bedrock registry. A report only: the library is GPL-3.0, so nothing from it is used here |
 | bedrock-protocol | [PrismarineJS/bedrock-protocol#846](https://github.com/PrismarineJS/bedrock-protocol/issues/846) (issue) | `ping()` ignores `raknetBackend` |
 
@@ -124,6 +125,7 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#27](https://github.com/Pix3lPirat3/mineflayer/pull/27) | A dig that was stopped does nothing more and leaves the next dig alone: each dig keeps its own state, where all of them shared one, and a dig begun while another is under way stops that one first. Builds on #4 and #25 |
 | [#28](https://github.com/Pix3lPirat3/mineflayer/pull/28) | A dig that is stopped says so at once, as on Java, not a twentieth of a second later, when its end was taken for the end of the dig begun after it. Builds on #27 |
 | [#29](https://github.com/Pix3lPirat3/mineflayer/pull/29) | `dig` asked for with `'ignore'` doesn't turn to the block first, as on Java. It skipped the look only for `false`. Builds on #28 |
+| [#30](https://github.com/Pix3lPirat3/mineflayer/pull/30) | Letting go of sprint while walking on ends the sprint on the server, by letting go of forward for that one tick, as a player does. The server went on sprinting the player while forward was held, and put the walking bot forward half a block every seven ticks or so. Builds on #23 |
 
 ### Found, Not Offered
 
