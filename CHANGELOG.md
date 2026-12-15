@@ -12,6 +12,13 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Fixed
+
+- The stop check at the top of every loop in model-written code returns from the function the loop is in, as the
+  check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
+  runs after the action, while the stop flag still reads true, and the error it threw there reached no one and
+  stopped the agent. Stopped code that returns is reported as stopped, not as finished.
+
 ## [1.3.0-bedrock.1.3.0] - 2026-12-15
 
 The main line's 1.52.0-bedrock.1.54.0, made again on this line. A smaller footprint and steadier actions: a bot
