@@ -11,10 +11,13 @@ import nbt from 'prismarine-nbt';
 import { unpackHeightmap, readLand, missingTiles, NO_DATA } from './helpers/route_map/land.js';
 import { tripsOf, pathOf, positionAt, timeSpent, along, groupTrips, chooseGrouping, boxOf, labelMachines, tripName } from './helpers/route_map/trips.js';
 import { shadeLand, groundAlong } from './helpers/route_map/terrain.js';
-import { routeMap, profile, heat, difference, timeline, closeUp } from './helpers/route_map/draw.js';
-import { viewerPage } from './helpers/route_map/viewer.js';
 import { blockColour } from './helpers/route_map/theme.js';
 import { tempDir } from './helpers/temp_dir.js';
+import { needsViewerPackages } from './helpers/viewer_packages.js';
+
+// The pictures are drawn on canvas, one of the optional viewer packages.
+const { routeMap, profile, heat, difference, timeline, closeUp } = needsViewerPackages ? {} : await import('./helpers/route_map/draw.js');
+const { viewerPage } = needsViewerPackages ? {} : await import('./helpers/route_map/viewer.js');
 
 /** Packs 256 heights the way a saved chunk does: 9 bits each, 7 to a long, as [high, low] halves. */
 function pack(heights, minY = -64) {
@@ -169,7 +172,7 @@ test('machines are labelled by their place in the fleet file, never by name unle
     assert.equal(labelMachines([trip('alpha')], fleet, { realNames: true })[0].machine, 'alpha');
 });
 
-test('every picture draws from a small land and a trip', async () => {
+test('every picture draws from a small land and a trip', { skip: needsViewerPackages }, async () => {
     const width = 48, height = 24;
     const land = { x0: -12, z0: -12, width, height, missing: 0,
         floor: new Int16Array(width * height).map((_, i) => 62 + (i % width) % 7), noLeaves: new Int16Array(width * height).fill(63), top: new Int16Array(width * height).fill(64) };
@@ -204,7 +207,7 @@ test('snapshot blocks are coloured by kind, and plants left out', () => {
     assert.ok(blockColour('grass_block'));
 });
 
-test('the route page carries its data so nothing in it can end its script', async () => {
+test('the route page carries its data so nothing in it can end its script', { skip: needsViewerPackages }, async () => {
     const width = 16, height = 16;
     const land = { x0: 0, z0: 0, width, height, missing: 0, floor: new Int16Array(256).fill(64), noLeaves: new Int16Array(256).fill(64), top: new Int16Array(256).fill(64) };
     const trips = tripsOf({ trips: [headToHeadTrip({ deathsSaid: [{ at: [5, 64, 5], said: '</script><b>' }] })] }, 'r');

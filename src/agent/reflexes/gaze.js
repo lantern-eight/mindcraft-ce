@@ -52,11 +52,19 @@ export function safePitch(eye, yaw, pitch, eyes) {
 }
 
 /**
- * Puts the guard on the bot's looks. Once per bot.
+ * Puts the guard on the bot's looks. Once per bot. A bot is made a moment before mineflayer's plugins give
+ * it `look`, and the reflexes are installed in between: then the guard goes on as soon as the plugins load.
  * @param {object} bot
  */
 export function guardGaze(bot) {
-    if (!bot || typeof bot.look !== 'function' || bot.look.gazeGuarded || bot.gazeGuarded) return;
+    if (!bot || bot.look?.gazeGuarded || bot.gazeGuarded) return;
+    if (typeof bot.look !== 'function') {
+        if (typeof bot.once === 'function' && !bot.gazeGuardWaiting) {
+            bot.gazeGuardWaiting = true;
+            bot.once('inject_allowed', () => { bot.gazeGuardWaiting = false; guardGaze(bot); });
+        }
+        return;
+    }
     bot.gazeGuarded = true;
     // Under fair play's turn speed (fairplay/turn_speed.js) a turn is made in steps, and each step must be
     // judged, not only where the turn ends: a sweep round can pass over an enderman's eyes on the way.

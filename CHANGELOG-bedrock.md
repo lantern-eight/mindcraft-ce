@@ -12,6 +12,10 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.52.0-bedrock.1.54.0] - 2026-12-15
+
+Released with `main`'s 1.52.0-bedrock.1.54.0, which it brings to `bedrock`: these are the pins that came with it.
+
 ### Fixed
 
 - The pinned Bedrock adapter (`lantern-eight/mineflayer` `bedrock-combined`, now at `27682eb`) drops the chunks
