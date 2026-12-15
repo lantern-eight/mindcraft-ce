@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- A camera or browser view that fails to load is said to be missing its optional packages only when one of them
+  is what's missing. A native build made for another Node, or an error in the camera's code, is reported as the
+  load failure it is, with its cause, instead of advice to reinstall.
+- A note said once (a furnace that should be done, a change world memory noticed, what "not found" means under
+  fair play) is no longer used up on an action run again from idle, such as a resumed `!followPlayer`, whose
+  result the model never reads.
+
 ## [1.52.0-bedrock.1.54.0] - 2026-12-15
 
 A smaller footprint and steadier actions. A bot loads only the model providers and the camera it uses, model-written

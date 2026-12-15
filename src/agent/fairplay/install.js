@@ -60,6 +60,7 @@ import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
 import Vec3 from 'vec3';
+import { resultReadByModel } from '../read_by_model.js';
 
 /**
  * Locks cheat mode off on a ModeController instance (bot.modes). Returns false from setOn when it
@@ -140,13 +141,12 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
         const runAction = agent.actions.runAction.bind(agent.actions);
         agent.actions.runAction = async (label, fn, options) => {
             // An empty-handed search gets one sentence explaining what "not found" means under fair play.
-            // And, with world memory on, any change the bot noticed along the way, once. Both go only on the
-            // result of an action the model asked for ("action:..."): a mode's or a goal's result is never
-            // shown to the model, and a note said once there would be said to no one.
+            // And, with world memory on, any change the bot noticed along the way, once. Both go only on a
+            // result the model reads (read_by_model.js).
             const reason = violation ?? wiringBroken;
             if (!reason) {
                 const result = await runAction(label, fn, options);
-                if (!String(label ?? '').startsWith('action:')) return result;
+                if (!resultReadByModel(label, options)) return result;
                 const hinted = withSearchHint(result, { remembers: !!agent.worldMemory });
                 return agent.worldMemory ? agent.worldMemory.withNotes(hinted) : hinted;
             }

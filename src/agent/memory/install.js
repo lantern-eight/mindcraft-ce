@@ -260,11 +260,13 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
 
     if (wrapActions && agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
-        // Notes go only on the result of an action the model asked for ("action:..."): a mode's or a goal's
-        // result is never shown to the model, and a change said once there would be said to no one.
+        // Notes go only on a result the model reads: an action it asked for ("action:..."), not a mode's, a
+        // goal's or one run again from idle (`resumed`), whose results go to no one, and a change said once there
+        // would be said to no one. The same test as src/agent/read_by_model.js, kept here so memory stands alone.
         agent.actions.runAction = async (label, fn, options) => {
             const result = await runAction(label, fn, options);
-            return String(label ?? '').startsWith('action:') ? handle.withNotes(result) : result;
+            const read = String(label ?? '').startsWith('action:') && !options?.resumed;
+            return read ? handle.withNotes(result) : result;
         };
     }
 

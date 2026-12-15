@@ -21,6 +21,7 @@ import { scopeDir } from '../scope/files.js';
 import { loadJobs } from './jobs.js';
 import { smeltingCommands, withReadyNotes } from './commands.js';
 import { smeltingSkills } from './smelt.js';
+import { resultReadByModel } from '../read_by_model.js';
 
 /**
  * @param {object} agent - the agent, once it has a bot
@@ -79,13 +80,13 @@ export function installSmelting(agent, { config = settings, jobsDir = null } = {
     for (const { command, action } of commands) registerCommand(command, { action });
 
     // A furnace left working should be done by now: said once, on the next result the model reads, as a
-    // player glances at the time while doing something else. Only an action the model asked for
-    // ("action:...") has its result read: a mode's or a goal's is never shown to the model.
+    // player glances at the time while doing something else. Only on a result the model reads
+    // (read_by_model.js).
     if (agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
         agent.actions.runAction = async (label, fn, options) => {
             const result = await runAction(label, fn, options);
-            if (!String(label ?? '').startsWith('action:')) return result;
+            if (!resultReadByModel(label, options)) return result;
             let notes = [];
             try { notes = way.readyNotes(agent.bot); }
             catch (error) { console.warn('[smelting] Could not check the furnaces left working:', error.message); }
