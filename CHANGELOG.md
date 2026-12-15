@@ -12,6 +12,12 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Added
+
+- Good neighbor shuts a fence gate or wooden door the bot opened to walk through, from a block past it, so
+  animals stay in their pen (`close_gates`, on by default). A gate it found open is left open, and one with
+  something standing in it is shut on the next walk once it is clear.
+
 ### Changed
 
 - A bot loads only the model providers its profile uses, not every provider's library: about 95 MB less
