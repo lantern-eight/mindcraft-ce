@@ -170,7 +170,7 @@ const modes_list = [
         on: true,
         active: false,
         update: async function (agent) {
-            // Fork hook (docs/core-hooks.md, 63): a hostile mob that is someone's is passed over for the nearest one
+            // Fork hook (docs/core-hooks.md, 72): a hostile mob that is someone's is passed over for the nearest one
             // that isn't, and backed away from when every one near is.
             const nearest = world.getNearestEntityWhere(agent.bot, entity => mc.isHostile(entity), 8);
             const enemy = !nearest || nearest.name === 'creeper' || !sparedBy(agent.bot, nearest) ? nearest
@@ -193,7 +193,7 @@ const modes_list = [
         on: true,
         active: false,
         update: async function (agent) {
-            // Fork hook (docs/core-hooks.md, 63): an animal that is someone's is not hunted.
+            // Fork hook (docs/core-hooks.md, 72): an animal that is someone's is not hunted.
             const huntable = world.getNearestEntityWhere(agent.bot, entity => mc.isHuntable(entity) && !sparedBy(agent.bot, entity), 8);
             if (huntable && await world.isClearPath(agent.bot, huntable)) {
                 execute(this, agent, async () => {

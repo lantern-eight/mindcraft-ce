@@ -403,7 +403,7 @@ export async function attackNearest(bot, mobType, kill=true) {
     bot.modes.pause('cowardice');
     if (mobType === 'drowned' || mobType === 'cod' || mobType === 'salmon' || mobType === 'tropical_fish' || mobType === 'squid')
         bot.modes.pause('self_preservation'); // so it can go underwater. TODO: have an drowning mode so we don't turn off all self_preservation
-    // Fork hooks (docs/core-hooks.md, 27 and 63): look around first when nothing the bot may attack is near, and
+    // Fork hooks (docs/core-hooks.md, 27 and 72): look around first when nothing the bot may attack is near, and
     // take the nearest one it may, past those that are someone's. One that is someone's, seen before the bot
     // turned to look, is still why nothing is attacked when the turn leaves it out of view.
     const inView = world.getNearbyEntities(bot, 24).filter(entity => entity.name === mobType);
@@ -437,7 +437,7 @@ export async function attackEntity(bot, entity, kill=true) {
      * await skills.attackEntity(bot, entity);
      **/
 
-    // Fork hook (docs/core-hooks.md, 63): a player or a mob the bot leaves alone is not attacked.
+    // Fork hook (docs/core-hooks.md, 72): a player or a mob the bot leaves alone is not attacked.
     const spared = sparedBy(bot, entity);
     if (spared) {
         log(bot, spared);
@@ -501,7 +501,7 @@ export async function defendSelf(bot, range=9) {
     bot.modes.pause('self_defense');
     bot.modes.pause('cowardice');
     let attacked = false;
-    // Fork hook (docs/core-hooks.md, 63): not one the bot leaves alone.
+    // Fork hook (docs/core-hooks.md, 72): not one the bot leaves alone.
     const shouldFight = entity => mc.isHostile(entity) && entity.name !== 'creeper' && !sparedBy(bot, entity);
     let enemy = world.getNearestEntityWhere(bot, shouldFight, range);
     while (enemy) {
@@ -1146,7 +1146,7 @@ export async function putInChest(bot, itemName, num=-1) {
         return false;
     }
     let to_put = num === -1 ? item.count : Math.min(num, item.count);
-    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to put things in.
+    // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to put things in.
     const refused = chestRefusal(bot, chest, 'put');
     if (refused) {
         log(bot, refused);
@@ -1176,7 +1176,7 @@ export async function takeFromChest(bot, itemName, num=-1) {
         log(bot, `Could not find a chest or barrel nearby.`);
         return false;
     }
-    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to take from.
+    // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to take from.
     const refused = chestRefusal(bot, chest, 'take');
     if (refused) {
         log(bot, refused);

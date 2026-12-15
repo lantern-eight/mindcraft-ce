@@ -276,8 +276,8 @@ chests are used as in stock Mindcraft.
 | The bot's own dig | Commands, skills and model-written code, and the pathfinder's digging when its plan was made before the bot could see what it was digging |
 | The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. With `protect_players` on, the model has no `!attackPlayer` command either |
 | The bot's own placing and using | A lava bucket emptied, flint and steel or a fire charge used on a block, TNT placed: by a command, a skill or model-written code. It is asked only with one of those in the bot's hand, and not for a click that opens or uses a block (a chest, a table, a bed, a door) |
-| Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 64), so the bot goes for one it may attack, and backs away from a hostile mob it may not. A fight asks again before every swing, so a mob named or tamed mid-fight is let go, and a named creeper is backed off from without the hit |
-| The chest skills | `takeFromChest` and `putInChest` ask before they walk to the nearest chest ([core hook](core-hooks.md) 65), so `!takeFromChest`, `!putInChest` and model-written code that calls them get the reason as their result |
+| Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 72), so the bot goes for one it may attack, and backs away from a hostile mob it may not. A fight asks again before every swing, so a mob named or tamed mid-fight is let go, and a named creeper is backed off from without the hit |
+| The chest skills | `takeFromChest` and `putInChest` ask before they walk to the nearest chest ([core hook](core-hooks.md) 73), so `!takeFromChest`, `!putInChest` and model-written code that calls them get the reason as their result |
 | The window of an opened chest | Every way of opening a container hands back a window whose `withdraw` and `deposit` ask first, so model-written code that opens a chest with the bot's own `openContainer` is refused as it takes or puts. So do the bot's lower calls while that window is open (`clickWindow`, `transfer`, `moveSlotItem`, `putAway`, `putSelectedItemRange`): a move out of one of the chest's slots is taking, a move into one putting. Chest sorting's own openings go by the chest book already and are not asked about again |
 
 ## Is It Fair?
@@ -386,8 +386,8 @@ The code is in `src/agent/neighbor/`:
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting |
 
 It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). The skills and modes that
-pick a target ask it through `src/agent/library/mob_rule.js` (core hook 64). The chest rule itself is chest
+pick a target ask it through `src/agent/library/mob_rule.js` (core hook 72), through the `MOB_RULE` slot (`src/agent/library/points.js`) the module answers. The chest rule itself is chest
 sorting's (`useOne` in `src/agent/storage/take_put.js`, read from the chest book): `src/agent/storage/install.js`
-answers the `CHEST_RULE` slot with it (`src/agent/library/points.js`, asked through `chest_rule.js`), where the chest skills ask it (core hook 65) and
+answers the `CHEST_RULE` slot with it (`src/agent/library/points.js`, asked through `chest_rule.js`), where the chest skills ask it (core hook 73) and
 `enforce.js` asks it for a chest window. Its tests are
 `tests/neighbor/*.test.js`, and `tests/live/neighbor_scenarios.js` checks it on a real server.
