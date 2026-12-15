@@ -12,7 +12,6 @@ function setup() {
     agent.task = {data: null};
     agent.actions = {executing: false};
     agent.blocked_actions = [];
-    agent.self_prompter = {isActive: () => false, shouldInterrupt: () => false, handleUserPromptedCmd: () => {}};
     agent.bot = {modes: {flushBehaviorLog: () => ''}};
     const messages = [], responses = [];
     agent.history = {

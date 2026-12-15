@@ -582,5 +582,5 @@ asked for before counting what moved.
 | The asking, by a model | The same script with `--live-model --runs=5`. A model's answers vary, so it reports how often each step came out right | A throwaway server and the model in `andy.json`, **which costs money** |
 
 Edits to inherited files are listed in [core-hooks.md](core-hooks.md): the setting, one line in
-`agent.js`, and the command list's `registerCommand`, which the `COMMANDS` registry adds through
+`agent.js`, and the command list's `addCommand`, which the `COMMANDS` registry adds through
 ([framework.md](framework.md#registries)).

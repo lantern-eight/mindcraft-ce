@@ -62,11 +62,11 @@ test('with nobody answering, memory records and recalls, and names no field owne
     try {
         recorderOf(agent).tick({ budgetMs: Infinity });
         assert.equal(storeOf(agent).cells.read(3, 1, 3), 'chest');
-        assert.match(getCommand('!recall').perform(agent, 'chest'), /^REMEMBERED chest/);
+        assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /^REMEMBERED chest/);
         assert.ok(handle.navigator, 'the navigator is there for !goToPlace');
         assert.deepEqual(askerOf(agent).behind(), { asked: null, by: null }, 'nobody is being answered');
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
-        assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen\) near/, 'no owner named');
+        assert.match(getCommand('!recall', agent).perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen\) near/, 'no owner named');
     } finally { agent.bot.emit('end'); }
 });
 
@@ -76,7 +76,7 @@ test('memory uses each answer it gets, and does without the ones nobody gives', 
     try {
         assert.equal(typeof ask(agent, TRAVEL_GUIDE), 'function', 'travel has memory\'s guide to ask');
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
-        assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
+        assert.match(getCommand('!recall', agent).perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
     } finally { agent.bot.emit('end'); }
 });
 

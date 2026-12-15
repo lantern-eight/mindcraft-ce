@@ -12,6 +12,30 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.1.0-bedrock.1.1.0] - 2026-12-14
+
+Mindcraft-CE's own parts stand where the fork's do. Self-prompting, the camera and NPC goals are modules now,
+each on when its setting or profile asks for it, and a module's commands and modes belong to the agent it was
+set up on rather than to every agent of the process. The bot plays as it did. It is built on Mindcraft-CE's
+commit `4b19b552`, as 1.0.0 was.
+
+### Changed
+
+- **Self-prompting is a module.** Mindcraft-CE's `!goal` is set up with the other modules (`self_prompting`, always
+  on) rather than by the agent itself, and everything that asks about the agent's goal asks it at a slot. A module
+  of your own can answer that slot with another way of working toward a goal.
+- **NPC goals are a module.** Mindcraft-CE's NPC goals and blueprints (a profile's `npc`) are set up by the
+  `npc_goals` module, which is on only for a profile that has them; an agent without them no longer reads the
+  blueprints or listens for the bot going idle.
+- **A module's commands are its agent's own.** What a module adds to the commands is there for the agent it was set
+  up on, not for every agent of the process, and `blocked_actions` is read from that agent when its commands are.
+  Code of your own reads them with `getCommand(name, agent)` and `getCommands(agent)`.
+- **So are its modes.** Each agent has its own copy of the stock modes, so switching or pausing one agent's leaves
+  another's in the same process as they were, and a module's mode goes into its agent's list alone.
+- **Vision is a module.** Mindcraft-CE's camera is set up with the other modules (`vision`, on with `allow_vision`),
+  and `!lookAtPlayer` and `!lookAtPosition` are its own: with vision off, or under fair play, the model no longer
+  has the two commands in its list, where they used to stand only to answer that vision was off.
+
 ## [1.0.0-bedrock.1.0.0] - 2026-12-14
 
 The framework line's first release: the fork rebuilt around a kernel that every feature plugs into as a module.
@@ -54,5 +78,6 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework
+[1.1.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework-v1.1.0-bedrock.1.1.0
 [1.0.0-bedrock.1.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...framework-v1.0.0-bedrock.1.0.0

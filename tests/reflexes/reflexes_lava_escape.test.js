@@ -90,7 +90,7 @@ function botIn(cells, { items = [], gameMode = 'survival' } = {}) {
 function agentFor(bot) {
     const ran = [];
     return {
-        bot, ran, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false },
+        bot, ran, shut_up: true, isIdle: () => true,
         actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
         handleMessage() {},
     };

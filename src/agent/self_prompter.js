@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-const STOPPED = 0;
-const ACTIVE = 1;
-const PAUSED = 2;
+export const STOPPED = 0;
+export const ACTIVE = 1;
+export const PAUSED = 2;
 
 export class SelfPrompter {
     #loopContext = new AsyncLocalStorage();

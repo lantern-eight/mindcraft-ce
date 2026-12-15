@@ -215,7 +215,7 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
     bot.worldIdentity = 'w-told';
     bot.chat = () => {};
     bot.entity.onGround = true;
-    const tell = (name, where) => getCommand('!rememberToldPlace').perform(agent, name, where);
+    const tell = (name, where) => getCommand('!rememberToldPlace', agent).perform(agent, name, where);
     const answers = [];
     const agent = {
         name: 'Fairy', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
@@ -228,7 +228,7 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
     const handle = installFairPlay(agent, { config, memoryDir: mkdtempSync(path.join(tmpdir(), 'told-install-')), perceptionOptions: { ...NO_BUDGETS } });
     try {
-        assert.ok(getCommand('!goToPlace'), 'the walk is registered too');
+        assert.ok(getCommand('!goToPlace', agent), 'the walk is registered too');
         await agent.handleMessage('system', JSON.stringify(['camp', '50 50']));
         assert.match(answers[0], /^Only a player can tell you/);
         await agent.handleMessage('Steve', JSON.stringify(['camp', '3 3']));
