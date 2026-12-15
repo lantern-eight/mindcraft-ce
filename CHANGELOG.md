@@ -12,6 +12,15 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.1.1-bedrock.1.1.1] - 2026-12-15
+
+The main line's fixes from 1.50.2-bedrock.1.52.2, made again on this line. The building tools speak Java's block
+states on Bedrock, beds and stairs included, and say when a block they report is one the bot only remembers. A
+route digging a staircase down to a deep goal goes on down it, a block clicked to place goes out only with that
+block in hand, and a remembered way is not given up at its last step. On `framework-bedrock` this release also
+brings the Bedrock bot's walking and sprinting into step with the server's (`CHANGELOG-bedrock.md`). It is built on
+Mindcraft-CE's commit `4b19b552`, as 1.1.0 was.
+
 ### Fixed
 
 - A route that digs a staircase down to a goal deep in the ground goes on digging it once the goal is less than
@@ -108,6 +117,7 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework
+[1.1.1-bedrock.1.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework-v1.1.1-bedrock.1.1.1
 [1.1.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework-v1.1.0-bedrock.1.1.0
 [1.0.0-bedrock.1.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...framework-v1.0.0-bedrock.1.0.0
