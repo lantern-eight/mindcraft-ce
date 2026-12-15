@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: CC0-1.0
-// A Java test server goes with the script that started it (tests/helpers/test_servers.js). Stand-in processes play
-// the server and its script; no Minecraft server is started.
+// A Java test server goes with the script that started it (tests/helpers/test_servers.js), and one that doesn't
+// start is stopped and its folder removed (tests/live/vanilla_fixture.js). Stand-in processes play the server
+// and its script; no Minecraft server is started.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { alive, assertPortFree, pruneLeftoverServers, releaseOnExit } from './helpers/test_servers.js';
 import { tempDir } from './helpers/temp_dir.js';
 
@@ -94,4 +96,105 @@ test('a port in use says so at once', async () => {
         holder.close();
     }
     await assertPortFree(port);
+});
+
+// ---- The fixture -----------------------------------------------------------------------------------------
+
+// Reading a process's command line takes `ps`, and the stand-in Javas are shell scripts.
+const posixOnly = process.platform === 'win32' && 'needs ps and a POSIX shell';
+
+async function freePort() {
+    const probe = createServer();
+    await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
+    const { port } = probe.address();
+    await new Promise(resolve => probe.close(resolve));
+    return port;
+}
+
+/**
+ * Runs vanillaFixture in a script of its own, in a scratch folder, with `java` standing in for Java and no jar
+ * cache. The script prints `RESULT <json>`: the fixture's error, or the started server's pid and folder, and then
+ * exits without stopping the server.
+ */
+function runFixture(cwd, { java, port }) {
+    const fixture = pathToFileURL(path.resolve('tests/live/vanilla_fixture.js')).href;
+    const script = `
+        import { vanillaFixture } from ${JSON.stringify(fixture)};
+        try {
+            const server = await vanillaFixture(${port});
+            const note = JSON.parse((await import('node:fs')).readFileSync(server.dir + '/test-server.json', 'utf8'));
+            console.log('RESULT ' + JSON.stringify({ pid: note.server, dir: server.dir }));
+        } catch (error) {
+            console.log('RESULT ' + JSON.stringify({ error: error.message }));
+        }
+        process.exit(0);`;
+    const jar = path.join(cwd, 'server.jar');
+    writeFileSync(jar, '');
+    return new Promise((resolve, reject) => {
+        execFile(process.execPath, ['--input-type=module', '-e', script],
+            { cwd, timeout: 60000, env: { ...process.env, MC_TEST_JAVA: java, MC_TEST_SERVER_JAR: jar, MC_TEST_JAR_CACHE: 'off' } },
+            (error, stdout, stderr) => {
+                const line = stdout.split('\n').find(each => each.startsWith('RESULT '));
+                if (!line) return reject(new Error(`no result\n${error?.message ?? ''}\n${stdout}\n${stderr}`));
+                resolve(JSON.parse(line.slice('RESULT '.length)));
+            });
+    });
+}
+
+/** A shell script that stands in for `java`: it runs `body`, with the arguments the fixture gives Java. */
+function standInJava(dir, body) {
+    const file = path.join(dir, 'java');
+    writeFileSync(file, `#!/bin/sh\n${body}\n`);
+    chmodSync(file, 0o755);
+    return file;
+}
+
+const worldsIn = cwd => existsSync(path.join(cwd, 'server_data')) ? readdirSync(path.join(cwd, 'server_data')) : [];
+
+test('a server that ends before it starts is reported, with its log, and its folder removed', { skip: posixOnly }, async () => {
+    const cwd = tempDir('test-fixture-');
+    const java = standInJava(cwd, 'echo "Error: Unable to access jarfile" >&2\nexit 1');
+    const result = await runFixture(cwd, { java, port: await freePort() });
+    assert.match(result.error ?? '', /ended before it started \(exit code 1\).*Unable to access jarfile/s);
+    assert.deepEqual(worldsIn(cwd), []);
+});
+
+test('a Java that cannot be run is reported, and the folder removed', async () => {
+    const cwd = tempDir('test-fixture-');
+    const result = await runFixture(cwd, { java: path.join(cwd, 'no-such-java'), port: await freePort() });
+    assert.match(result.error ?? '', /ended before it started \(spawn .*ENOENT\)/);
+    assert.deepEqual(worldsIn(cwd), []);
+});
+
+test('a port in use stops the fixture before it makes a folder or starts a server', async () => {
+    const cwd = tempDir('test-fixture-');
+    const holder = createServer();
+    await new Promise(resolve => holder.listen(0, '127.0.0.1', resolve));
+    try {
+        const { port } = holder.address();
+        const result = await runFixture(cwd, { java: path.join(cwd, 'no-such-java'), port });
+        assert.match(result.error ?? '', new RegExp(`Port ${port} is already in use`));
+        assert.deepEqual(worldsIn(cwd), []);
+    } finally {
+        holder.close();
+    }
+});
+
+test('a started server goes when its script exits without stopping it, and a later start finds one left behind', { skip: posixOnly }, async () => {
+    const cwd = tempDir('test-fixture-');
+    // Says it is done, as the server does once it is up, and runs until killed, with `-jar` on its command line.
+    const java = standInJava(cwd, `exec "${process.execPath}" -e "console.log('Done (0.1s)!'); setInterval(() => {}, 1000)" -- "$@"`);
+    const started = await runFixture(cwd, { java, port: await freePort() });
+    assert.ok(started.pid > 0, started.error);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.equal(alive(started.pid), false, 'killed when its script exited');
+
+    // A server whose script was killed outright is still running: the next start kills it.
+    const left = standInServer();
+    writeFileSync(path.join(started.dir, 'test-server.json'), JSON.stringify({ server: left.pid, owner: deadPid(), host: hostname() }));
+    const exited = once(left, 'exit');
+    const next = await runFixture(cwd, { java, port: await freePort() });
+    assert.ok(next.pid > 0, next.error);
+    await exited;
+    assert.equal(alive(left.pid), false, 'the server left behind is gone');
 });

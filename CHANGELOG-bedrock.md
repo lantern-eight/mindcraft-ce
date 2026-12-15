@@ -12,6 +12,11 @@ release of `framework` takes a Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.3.0-bedrock.1.3.0] - 2026-12-15
+
+Released with `framework`'s 1.3.0-bedrock.1.3.0, which it brings to `framework-bedrock`: these are the pins that
+came with it, the ones the main line's `bedrock` took with 1.52.0-bedrock.1.54.0.
+
 ### Fixed
 
 - The pinned Bedrock adapter (`lantern-eight/mineflayer` `bedrock-combined`, now at `27682eb`) drops the chunks

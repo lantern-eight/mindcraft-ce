@@ -48,17 +48,10 @@ await (async () => {
 
         console.log('Starting agent');
         const agent = new Agent();
+        // A stop asked of this process (the MindServer's, or Ctrl-C) saves the history and lets the agent's
+        // modules save their files, then exits cleanly.
+        agent.exitOnStopSignals();
         serverProxy.setAgent(agent);
-        // A stop asked of this process (the MindServer's, or Ctrl-C) lets the agent's modules save their files
-        // first. The process then ends by the same signal, as it would with no handler here, so whoever
-        // started it sees the ending it always saw.
-        const { endModules } = await import('../agent/modules.js');
-        for (const signal of ['SIGINT', 'SIGTERM']) {
-            process.once(signal, async () => {
-                await endModules(agent).catch(error => console.error('The modules did not end cleanly:', error?.message || error));
-                process.kill(process.pid, signal);
-            });
-        }
         await agent.start(argv.load_memory, argv.init_message, argv.count_id);
     } catch (error) {
         console.error('Failed to start agent process:');

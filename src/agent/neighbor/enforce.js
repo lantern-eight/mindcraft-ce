@@ -66,6 +66,32 @@ function adviceFor(reason, where) {
 }
 
 /**
+ * Has a module's bot shut the gates and doors it opens to walk through (gates.js), for as long as the module is
+ * on: each route the pathfinder is about to walk is handed to the closer, which adds the clicks that shut them,
+ * and every click of the bot's on a block goes through it (the `protect` band of `ACTIVATE_BLOCK`), so it learns
+ * which gates the bot opened and can pass over a shutting click not needed.
+ * @param {object} ctx - the module's context
+ * @param {object} closer - from gates.js
+ */
+export function guardGates(ctx, closer) {
+    const bot = ctx.bot;
+    if (typeof bot.on === 'function') {
+        ctx.listen(bot, 'path_update', results => {
+            if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
+        });
+    }
+    // The pipeline is sync: the click's own promise is handed back, and the closer hears of it once it is made.
+    ctx.intercept(ACTIVATE_BLOCK, 'protect', (next, block, ...rest) => {
+        const position = block?.position;
+        const way = position ? closer.beforeClick(position) : { click: true, opening: false };
+        if (!way.click) return Promise.resolve(undefined);
+        const result = next(block, ...rest);
+        if (position) Promise.resolve(result).then(() => closer.afterClick(position, way), () => {});
+        return result;
+    });
+}
+
+/**
  * Puts a module's bot under the protection rule, for as long as the module is on: route planning and block
  * collecting leave protected blocks alone, and digging one is refused.
  * @param {object} ctx - the module's context
