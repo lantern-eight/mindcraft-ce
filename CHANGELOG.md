@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.51.0-bedrock.1.53.0] - 2026-12-15
+
+Good-neighbor rules grow from other players' builds to players themselves, animals, chests and hazards. The bot
+never attacks another player, leaves alone a mob that is plainly someone's, keeps lava, fire and TNT away from
+what is someone's, and on its own idea uses only the chests that are its to use. A player can mark a protected
+area and a loot chest from the chat. Routes dug up under a pond, a lake or ground full of flooded caves get past
+the water that breaks in.
+
 ### Added
 
 - Good-neighbor rules cover players and animals. The bot never attacks another player (`good_neighbor.protect_players`,
@@ -3325,7 +3333,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...HEAD
+[1.51.0-bedrock.1.53.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...v1.51.0-bedrock.1.53.0
 [1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
 [1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1
 [1.50.0-bedrock.1.52.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...v1.50.0-bedrock.1.52.0
