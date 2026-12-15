@@ -14,6 +14,9 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- A bot that digs up into the edge of a frozen pond and plugs the hole no longer digs its plug out again. The
+  air it had seen over the pond's ice was taken for open ground over the plug, so the next route dug it, the pond
+  ran in again, and a trip out of a cave could spend its whole time plugging and digging the same hole.
 - A camera or browser view that fails to load is said to be missing its optional packages only when one of them
   is what's missing. A native build made for another Node, or an error in the camera's code, is reported as the
   load failure it is, with its cause, instead of advice to reinstall.

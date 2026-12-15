@@ -2753,6 +2753,47 @@ test('a route does not dig up into water in view with no air over it, as into a 
     assert.equal(pond('ice'), false, 'not up into water under ice');
 });
 
+test('a plug under a frozen pond is not dug again for the air over the ice', () => {
+    // Coming up out of a cave, a bot dug up into the edge of a frozen pond: the cell it opened had the pond's water
+    // beside it and the pond's ice over it, and the water ran in. It put a block in, planned again, and the next
+    // route dug that block out, 136 times in one trip, till its time ran out. The air it remembered over the ice
+    // was taken for open ground over the plug, which lets a block near a hole be dug; but the ice is the pond's
+    // lid, with the water right under it.
+    const { world, bot, legs, lookAround, standAt } = setup(w => {
+        w.fill('dirt', [-12, 1, -8], [12, 12, 8]);
+        w.fill('water', [2, 11, -3], [6, 11, 3]);
+        w.fill('ice', [1, 12, -3], [6, 12, 3]);
+        w.fill('air', [-1, 9, -1], [0, 10, 1]);
+        w.fill('glass', [0, 11, -1], [0, 12, 1]); // where the bot sees up through the ice, as through the water in the game
+    }, { position: [0.5, 9, 0.5] });
+    lookAround();
+    const dirtItem = world.registry.itemsByName.dirt;
+    bot.inventory.items = () => [{ type: dirtItem.id, name: 'dirt', count: 16 }];
+    bot.pathfinder.setGoal(near(40, 13, 0, 0));
+    const dirt = world.registry.blocksByName.dirt.id, air = world.registry.blocksByName.air.id, water = world.registry.blocksByName.water.id;
+    const hole = new Vec3(1, 11, 0);
+    // The bot digs the cell, and the pond runs into it.
+    world.set('air', 1, 11, 0);
+    bot.emit('blockUpdate', { type: dirt, position: hole }, { type: air, position: hole });
+    world.set('water', 1, 11, 0);
+    bot.emit('blockUpdate', { type: air, position: hole }, { type: water, name: 'water', position: hole });
+    assert.equal(legs.replanWhy.breach, 1, 'the water breaking in is seen');
+    // The plug goes in.
+    world.set('dirt', 1, 11, 0);
+    bot.emit('blockUpdate', { type: water, position: hole }, { type: dirt, name: 'dirt', position: hole });
+    assert.equal(legs.replanWhy.plugged, 1, 'and the plug');
+    lookAround();
+    const m = new pf.Movements(bot);
+    legs.planning = true;
+    try {
+        assert.equal(m.safeToBreak(bot.blockAt(hole)), false, 'the plug is not dug out again');
+        assert.equal(m.safeToBreak(bot.blockAt(new Vec3(1, 11, 1))), false, 'nor the ground beside it, under the same ice');
+    } finally {
+        legs.planning = false;
+    }
+    legs.stop();
+});
+
 test('water known of but out of view does not mark the block between the bot and it; digging near under it costs more', () => {
     // The bot crossed a frozen pond and saw its water and its bed through the ice, then came round into a pocket
     // in the rock under it. It remembers the pond exactly, but a player under a lake they crossed knows only
