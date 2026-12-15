@@ -73,6 +73,39 @@ export function oncePluginsLoad(bot, attach, loaded = () => typeof bot.dig === '
 }
 
 /**
+ * Has the bot shut the gates and doors it opens to walk through (gates.js): each route the pathfinder is about
+ * to walk is handed to the closer, which adds the clicks that shut them, and every click of the bot's on a block
+ * goes through it, so it learns which gates the bot opened and can pass over a shutting click not needed.
+ * @param {object} bot - the mineflayer bot
+ * @param {object} closer - from gates.js
+ * @returns {() => void} undoes it
+ */
+export function guardGates(bot, closer) {
+    const onPath = results => {
+        if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
+    };
+    bot.on?.('path_update', onPath);
+    let activate = null, guardedActivate = null;
+    const cancel = oncePluginsLoad(bot, () => {
+        if (typeof bot.activateBlock !== 'function') return;
+        activate = bot.activateBlock;
+        guardedActivate = bot.activateBlock = async function (block, ...rest) {
+            const position = block?.position;
+            const way = position ? closer.beforeClick(position) : { click: true, opening: false };
+            if (!way.click) return undefined;
+            const result = await activate.call(this, block, ...rest);
+            if (position) closer.afterClick(position, way);
+            return result;
+        };
+    }, () => typeof bot.activateBlock === 'function');
+    return () => {
+        cancel();
+        bot.off?.('path_update', onPath);
+        if (activate && bot.activateBlock === guardedActivate) bot.activateBlock = activate;
+    };
+}
+
+/**
  * Puts one bot under the protection rule: route planning and block collecting leave protected blocks alone,
  * and digging one is refused.
  * @param {object} bot - the mineflayer bot

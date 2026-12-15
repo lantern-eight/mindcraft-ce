@@ -278,6 +278,10 @@ No code was copied for these. They are credited because the work builds on them.
   and **a known route that never digs without saying so, and names the options** from the route memory in
   the [`luv2crawl/mindcraft-rip`](https://github.com/luv2crawl/mindcraft-rip) fork (`src/agent/route_memory.js`).
   Both are MIT. No code was copied: the check here asks memory alone. Used by `src/agent/memory/navigator.js`.
+- **Shutting a pen's gate behind the bot, learned at the bot's own clicks (`activateBlock`) and a route
+  handed over before it is walked** comes from the pen guard in the
+  [`akarkin1/mindcraft-fk`](https://github.com/akarkin1/mindcraft-fk) fork (`areas/pen_gate.js`, MIT). No code
+  was copied: here the shutting click is a step on the route itself. Used by `src/agent/neighbor/gates.js`.
 - **A cached start of the prompt, with the part that changes after the history** comes from the prompt
   caching in the [`r77tchan/mindcraft`](https://github.com/r77tchan/mindcraft) fork, **a cache marker on the
   last tool** from [`appendix0/pincercraft`](https://github.com/appendix0/pincercraft), and **putting what
