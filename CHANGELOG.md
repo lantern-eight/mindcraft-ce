@@ -11,6 +11,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- Good neighbor's gate closing (`close_gates`): a walk stopped between opening a gate and shutting it no longer
+  leaves its shutting click waiting, which passed over a later click on that gate, such as a skill asked to open
+  it, and still reported it done. An item, an orb or an arrow lying in a gate no longer holds it open, and a mob
+  standing in one no longer stops the walk at every route the pathfinder hands over. A gate opened earlier is
+  shut only from within reach of the bot's eyes, measured up and down too: from a cellar below it the click went
+  out of reach, and the gate was let go as if shut.
 - The stop check at the top of every loop in model-written code returns from the function the loop is in, as the
   check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
   runs after the action, while the stop flag still reads true, and the error it threw there reached no one and

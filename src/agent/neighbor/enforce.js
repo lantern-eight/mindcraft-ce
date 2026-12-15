@@ -85,6 +85,11 @@ export function guardGates(bot, closer) {
         if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
     };
     bot.on?.('path_update', onPath);
+    // The route being walked is done with when it is reached, stopped, reset or swapped for another goal, or the
+    // bot dies on it. A route that follows is handed over by its own path_update.
+    const WALK_ENDS = ['goal_reached', 'path_stop', 'path_reset', 'goal_updated', 'death'];
+    const onWalkEnd = () => closer.endWalk();
+    for (const event of WALK_ENDS) bot.on?.(event, onWalkEnd);
     let activate = null, guardedActivate = null;
     const cancel = oncePluginsLoad(bot, () => {
         if (typeof bot.activateBlock !== 'function') return;
@@ -101,6 +106,7 @@ export function guardGates(bot, closer) {
     return () => {
         cancel();
         bot.off?.('path_update', onPath);
+        for (const event of WALK_ENDS) bot.off?.(event, onWalkEnd);
         if (activate && bot.activateBlock === guardedActivate) bot.activateBlock = activate;
     };
 }
