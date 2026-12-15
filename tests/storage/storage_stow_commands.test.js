@@ -184,3 +184,19 @@ test('another module fetches through the fetcher storage installs: the same rule
     assert.deepEqual(asked.taken, [{ label: 'chest at 2, 64, 0', owner: 'Alice\'s', count: 2 }]);
     assert.equal(count(room.contents('2,64,0'), 'iron_ingot'), before - 2);
 });
+
+test('a chest a player called loot is fetched from on the bot\'s own idea too, and never put away into', async () => {
+    await during('Alice', '!markChest', 6, 64, 0, 'loot', 'same');
+    // All the gold there is: the bot's own chests first, then the found one.
+    const before = count(room.contents('6,64,0'), 'gold_ingot');
+    assert.ok(before > 0);
+    const text = await during('system', '!fetchItem', 'gold_ingot', 64);
+    assert.match(text, new RegExp(`- ${before} from the chest at 6, 64, 0 \\(loot\\)`), text);
+    assert.equal(count(room.contents('6,64,0'), 'gold_ingot'), 0);
+    const held = room.contents('6,64,0');
+    const away = await during('Alice', '!putAway', 'gold_ingot', 'any', 16);
+    assert.match(away, /1 loot chest, not used: 6, 64, 0\. Found chests are taken from, never filled\./, away);
+    assert.deepEqual(room.contents('6,64,0'), held, 'nothing went into it');
+    const named = await during('Alice', '!putAway', 'gold_ingot', 'loot', 16);
+    assert.deepEqual(room.contents('6,64,0'), held, `not even asked for by name: ${named}`);
+});

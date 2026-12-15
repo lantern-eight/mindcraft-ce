@@ -47,7 +47,7 @@ forget.
 |---|---|---|
 | **Cells** | Every block the bot has seen, exactly, in 16-block cubes | "sand, 30 blocks north" |
 | **Things** | Single objects a player uses, with their state and when they were last seen: containers, workstations, doors, beds, signs, portals, spawners, ores | "an oak door, open, seen an hour ago" |
-| **Contents** | What was in a container, taken when the bot opens it and again when it closes it. A shelf has no lid: what stands on it is taken whenever its front is in view, and a shelf seen only from behind, beside or above is one of unknown contents | "chest: iron_ingot 30, bread 6" |
+| **Contents** | What was in a container, taken when the bot opens it and again when it closes it. A shelf has no lid: what stands on it is taken whenever its front is in view, and a shelf seen only from behind, beside or above is one of unknown contents | "chest: iron_ingot 30, bread 6". With chest sorting on, `!recall` adds whose a chest is, from its chest book: a player's, the bot's own, shared, loot, or `unclaimed` |
 | **Fields and herds** | Per area: how many plants of a crop and how many were ripe; which animals and how many | "wheat x12, 5 ripe", "cow x4". With farming on, `!recall` adds whose a field is, from its field book |
 | **Trail** | Where the bot has walked, as spots joined by links it can route over and walk again | "about 40 seconds on foot by a way you know" |
 | **Places** | Sites it found (things a player uses, close together), spots it was told the name of, and places a player told it the position of | "the base: chest 4, furnace 2, red_bed 1" |
@@ -196,7 +196,7 @@ When the trail is used:
 | Somewhere beyond what it has walked | Only when the trail is a fairly direct way to get much closer |
 | A spot with a wall the bot remembers between it and the trail | No. Being near through a wall is not a way there |
 | A player or animal being followed, or moving away from something | No. Those are left to ordinary travel |
-| A way that leads into a [danger zone](threat-reflexes.md#danger-zones) | No. Ordinary travel goes round it; a way out of one is still followed |
+| A way that leads into a [danger zone](threat-reflexes.md#danger-zones) or a [protected area](good-neighbor.md#protected-areas), or that starts inside one the bot stands outside of | No. Ordinary travel goes round it; a way out of one is still followed |
 | A way that leads into a place the bot just turned back from (fair play's walk out of a cave it strayed into), or that ends in one | No, for as long as its routes go round the place: the trail it laid going in is the way it gave up, from wherever the bot stands on it. A way that leads out of the place is still followed |
 
 ## Noticing Changes
@@ -418,11 +418,12 @@ fallback, which is what memory does when nobody answers:
 
 | Slot | What memory asks | Who answers | With no answer |
 |---|---|---|---|
-| `WAY_PRICE` | What a spot costs a remembered way (a danger zone, a place the legs gave up). A way that goes deeper into a dearer place is left to ordinary travel | Routing | Every spot costs nothing |
+| `WAY_PRICE` | What a spot costs a remembered way (a danger zone, a protected area, a place the legs gave up). A way that goes deeper into a dearer place, counting the walk onto it, is left to ordinary travel | Routing | Every spot costs nothing |
 | `GIVEN_UP` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | Routing | None |
 | `BLOCK_OWNER` | Why a remembered block is someone's. A way blocked by one makes the rest of the trip dig nothing | Good-neighbor rules | No block is anyone's |
 | `PLACEMENT_KIND` | Whether a block the bot just placed is to stay or to take down again, so a kept one is tagged `kept`, with the player who asked for it | Good-neighbor rules | Every block the bot places is `placed` |
 | `FIELD_OWNERS` | Whose a remembered field is, for `!recall` | Farming, from its field book | `!recall` names no owners |
+| `CHEST_OWNERS` | Whose a remembered chest is, for `!recall` | Chest sorting, from its chest book | `!recall` names no owners |
 
 Two helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
 (`src/agent/turn/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
@@ -455,6 +456,7 @@ holds nothing else:
 | `lookedAt(cx, cy, cz)`, `hasCells(cx, cy, cz)`, `eachCell(cx, cy, cz, visit)` | When a 16-block cube was last looked over, whether any of it is remembered, and each cell remembered in it |
 | `contentsAt(x, y, z)` | What a container held when the bot last looked in |
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
+| `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
 | `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
 | `rules` | The rules of sight memory records under |

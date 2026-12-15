@@ -7,6 +7,7 @@
 //        [--give=dirt:32] [--tp] [--there-first] [--first-seconds=900] [--edition=java|bedrock] [--port=56990]
 //        [--steps=6] [--beliefs=x0,y0,z0,x1,y1,z1 [--belief-every=30] [--look-first]] [--corridor]
 //        [--planner=stretches|tiles|heights|far]
+//        [--heights=x0,z0,x1,z1] [--land=x0,y0,z0,x1,y1,z1]
 //        [--out=file.json] [--snapshots] [--maps[=kinds]]
 // --at is where the bot starts (its feet). It gets there as a head-to-head trip does, spread and walked to the
 // start; --tp then teleports it exactly there (on Bedrock a teleport can land a block off). --back travels to
@@ -315,6 +316,23 @@ if (heightBox) {
     };
     draw('ground', name => !wood.test(name));
     draw('with the trees', () => true);
+}
+// The blocks of a box as they are (--land=x0,y0,z0,x1,y1,z1), drawn once before the walk: a level per y from
+// the top down, a row per z, a column per x. '#' solid, '.' open, '~' water, 'i' ice, 's' sand or gravel (it
+// falls), 'L' lava, '?' not loaded. It reads the world, as --heights does: for seeing what a dug way ran into.
+const landBox = option('land', null)?.split(',').map(Number);
+if (landBox) {
+    const [x0, y0, z0, x1, y1, z1] = landBox;
+    const mark = block => !block ? '?' : /water|kelp|seagrass/.test(block.name) ? '~' : /lava/.test(block.name) ? 'L'
+        : /ice/.test(block.name) ? 'i' : /^(red_)?sand$|gravel/.test(block.name) ? 's' : block.boundingBox === 'block' ? '#' : '.';
+    for (let y = y1; y >= y0; y--) {
+        console.log(at(), 'LAND', `y ${y}, x ${x0}..${x1}, a row per z from ${z0}`);
+        for (let z = z0; z <= z1; z++) {
+            let row = '';
+            for (let x = x0; x <= x1; x++) row += mark(bot.blockAt(new Vec3(x, y, z), false));
+            console.log(`${String(z).padStart(5)} ${row}`);
+        }
+    }
 }
 const beliefBox = option('beliefs', null)?.split(',').map(Number);
 const dumpBeliefs = label => {

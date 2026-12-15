@@ -194,7 +194,7 @@ into the conversation and where a tool's result becomes the model's message. Its
 is thrown away, and a note told once would be lost with it.
 
 **Every message the agent is handed is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, over
-`agent.handleMessage`. A module that answers a message itself, in place of the model (a grant a player types,
+`agent.handleMessage`. A module that answers a message itself, in place of the model (a grant or a leave to hunt a player types,
 a waypoint shared from a map mod), stands in its `answer` band and answers `true` without calling `next`. Who
 the message is from is told one way for all of them, by `originOf` (`src/agent/turn/origin.js`): a player,
 another bot, the bot itself, or the system. And who is behind what the bot is doing now, a player who asked
@@ -221,7 +221,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 
 | Registry | Where | An entry's options |
 |---|---|---|
-| `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions). `replace: true` to take a name over from the command that has it |
+| `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read) |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
@@ -290,11 +290,11 @@ THE LIFE: the bot's own moments
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES` |
-| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. Hands, on mobs: `ATTACK`, `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slot `KEY_WALK`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
-| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`. Gathering: `DIG_DOWN_WAY`, `DROP_LOOK`, `SEARCH_LOOK`, `EXPLORE_WAY`, `ROOM_MAKER`, `SMELT_WAY`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
+| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM`. Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
+| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_WAY`, `DROP_LOOK`, `SEARCH_LOOK`, `EXPLORE_WAY`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
-| `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS` |
+| `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.

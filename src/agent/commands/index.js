@@ -30,14 +30,14 @@ const blocked = (agent, name) => !UNBLOCKABLE.has(name) && (agent?.blocked_actio
 
 /**
  * The commands an agent has: Mindcraft-CE's, then those its modules added (one that took a stock command's name
- * stands at the end, in its place), less those it has blocked. With no agent, Mindcraft-CE's.
+ * stands at the end, in its place), less those its modules withheld and those it has blocked. With no agent, Mindcraft-CE's.
  * @param {object} [agent]
  * @returns {object[]}
  */
 export function getCommands(agent = null) {
     const own = ownOf(agent);
     const commands = own
-        ? [...stockCommands.filter(command => !own.has(command.name)), ...[...own.values()].map(entry => entry.command)]
+        ? [...stockCommands.filter(command => !own.has(command.name)), ...[...own.values()].map(entry => entry.command).filter(Boolean)]
         : stockCommands;
     return commands.filter(command => !blocked(agent, command.name));
 }
@@ -69,7 +69,8 @@ export function commandUnavailableMessage(agent, name) {
 /** The command an agent has by this name (see getCommands), or undefined. */
 export function getCommand(name, agent = null) {
     if (blocked(agent, name)) return undefined;
-    return ownOf(agent)?.get(name)?.command ?? stockByName.get(name);
+    const own = ownOf(agent)?.get(name);
+    return own ? own.command ?? undefined : stockByName.get(name);
 }
 
 /**
@@ -77,25 +78,26 @@ export function getCommand(name, agent = null) {
  * a module adds one. `action: true` says the command makes the bot do something, as opposed to answering a
  * question, so isAction() treats it like the built-in ones. A name the agent has already is an error, unless
  * `replace: true` says the command is meant to stand in that one's place; one command may, a second that tries
- * is an error.
+ * is an error. `withhold: true` takes the command of that name away from the agent instead (only its `name` is
+ * read): a module under whose rules the command could only be refused.
  * @param {object} kernel - the agent's kernel (`kernelOf(agent)`)
  * @param {object} command - `name` starting with "!", `perform(agent, ...args)`
- * @param {{action?: boolean, replace?: boolean}} [options]
+ * @param {{action?: boolean, replace?: boolean, withhold?: boolean}} [options]
  * @returns {() => void} takes the command out again, and puts back the one it took the place of
  */
-export function addCommand(kernel, command, { action = false, replace = false } = {}) {
-    if (!command?.name?.startsWith('!') || typeof command.perform !== 'function')
+export function addCommand(kernel, command, { action = false, replace = false, withhold = false } = {}) {
+    if (!command?.name?.startsWith('!') || (!withhold && typeof command.perform !== 'function'))
         throw new Error('A command needs a name starting with "!" and a perform function');
     if (!kernel) throw new Error(`The command ${command.name} is an agent's own: it is added through the agent's kernel`);
     if (!ownLists.has(kernel)) ownLists.set(kernel, new Map());
     const own = ownLists.get(kernel);
     const holder = own.get(command.name) ?? (stockByName.has(command.name) ? null : undefined);
     const taken = holder !== undefined;
-    if (taken && !replace)
+    if (taken && !replace && !withhold)
         throw new Error(`the command ${command.name} is another's already (to take its place, register with replace: true)`);
     if (taken && takenOver(own, command.name))
         throw new Error(`Command ${command.name} was taken over already: two commands can't both replace it`);
-    const entry = { command, action: !!action, under: holder ?? null, replaced: taken };
+    const entry = { command: withhold ? null : command, action: !!action, under: holder ?? null, replaced: taken };
     own.set(command.name, entry);
     return () => {
         if (own.get(command.name) === entry) {
@@ -272,7 +274,7 @@ export function truncCommandMessage(message) {
 
 export function isAction(name, agent = null) {
     const own = ownOf(agent)?.get(name);
-    return own ? own.action : stockActions.has(stockByName.get(name));
+    return own ? Boolean(own.command) && own.action : stockActions.has(stockByName.get(name));
 }
 
 /**

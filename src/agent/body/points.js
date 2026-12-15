@@ -43,12 +43,31 @@ export const LOOK_AT = ofBot('look_at', 'lookAt', 'Turns the head to a spot', ['
  */
 export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'aim']);
 
-/** `bot.placeBlock(referenceBlock, faceVector)`. `reach`: as for a dig. */
-export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['reach']);
-/** `bot._placeBlockWithOptions(referenceBlock, faceVector, options)`: what placeBlock is built on. `reach`: as for a dig. */
-export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['reach']);
-/** `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). `reach`: as for a dig. */
-export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['reach']);
+/**
+ * `bot.placeBlock(referenceBlock, faceVector)`.
+ * - `protect`: whether what the bot holds may go there: lava, fire and TNT are kept from what is someone's
+ *   (good-neighbor rules). It is the outermost band, and answers at once: a refusal is thrown at the call, before
+ *   anything is weighed or done. Good-neighbor rules also note here the cells the pathfinder sets out to fill,
+ *   as it asks: its blocks are its own to take down again.
+ * - `reach`: as for a dig.
+ *
+ * This and the two below answer at once (they are sync pipelines over mineflayer's async methods: a call hands
+ * back the method's own promise). mineflayer clicks a block without waiting when it opens it, crafts at a table
+ * or goes to bed, so a refusal handed back as a rejected promise would be caught by nobody; thrown at the call,
+ * it ends the caller there, with the reason. A band that waits on something (fair play's look before a click)
+ * answers with a promise, as the method does.
+ */
+export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['protect', 'reach'], { sync: true });
+/** `bot._placeBlockWithOptions(referenceBlock, faceVector, options)`: what placeBlock is built on. Bands as for placeBlock. */
+export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['protect', 'reach'], { sync: true });
+/** `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). Bands as for placeBlock. */
+export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'reach'], { sync: true });
+/**
+ * `bot.activateItem(offHand)`: the item in the hand used where the bot looks (a bucket emptied, a flint and steel
+ * struck at nothing in reach). Not async in mineflayer, and it stays a plain call.
+ * - `protect`: as for placeBlock.
+ */
+export const ACTIVATE_ITEM = ofBot('activate_item', 'activateItem', 'Uses the held item', ['protect'], { sync: true });
 /** `bot.openContainer(block)`. `reach`: as for a dig. */
 export const OPEN_CONTAINER = ofBot('open_container', 'openContainer', 'Opens a container', ['reach']);
 /** `bot.openChest(block)`. `reach`: as for a dig. */
@@ -57,18 +76,52 @@ export const OPEN_CHEST = ofBot('open_chest', 'openChest', 'Opens a chest', ['re
 export const OPEN_FURNACE = ofBot('open_furnace', 'openFurnace', 'Opens a furnace', ['reach']);
 /**
  * `bot.openBlock(block)`: what every way of opening a container block goes through, so one observer of it sees
- * every container the bot opens. `reach`: as for a dig.
+ * every container the bot opens.
+ * - `protect`: whose the chest is (good-neighbor rules). Opening is never refused here: the window handed back
+ *   is held to whether the bot may take from or put into it.
+ * - `reach`: as for a dig.
  */
-export const OPEN_BLOCK = ofBot('open_block', 'openBlock', 'Opens a block that has a window', ['reach']);
+export const OPEN_BLOCK = ofBot('open_block', 'openBlock', 'Opens a block that has a window', ['protect', 'reach']);
+
+// ---- Hands, in a window ----
+//
+// mineflayer's calls that move items in an open window, under a container's own withdraw and deposit: each
+// reaches the next inside the plugin, past the bot, so each is a pipeline by itself. They answer at once, as
+// placeBlock does (a refusal is thrown at the call; the call hands back the method's own promise).
+// - `protect`: whether the bot may take from or put into the container (good-neighbor rules, for a chest).
+
+/** `bot.clickWindow(slot, mouseButton, mode)`: a click on a slot of the open window. */
+export const CLICK_WINDOW = ofBot('click_window', 'clickWindow', 'Clicks a slot of the open window', ['protect'], { sync: true });
+/** `bot.transfer(options)`: items of a kind moved from one range of slots to another. */
+export const TRANSFER = ofBot('transfer', 'transfer', 'Moves items from one range of slots to another', ['protect'], { sync: true });
+/** `bot.moveSlotItem(sourceSlot, destSlot)`: what is in one slot moved to another. */
+export const MOVE_SLOT_ITEM = ofBot('move_slot_item', 'moveSlotItem', 'Moves what is in one slot to another', ['protect'], { sync: true });
+/** `bot.putAway(slot)`: a slot shift-clicked out to the other side of the window. */
+export const PUT_AWAY = ofBot('put_away', 'putAway', 'Shift-clicks a slot out to the other side of the window', ['protect'], { sync: true });
+/** `bot.putSelectedItemRange(start, end, window, slot)`: what the cursor holds put down in a range of slots. */
+export const PUT_SELECTED_ITEM_RANGE = ofBot('put_selected_item_range', 'putSelectedItemRange', 'Puts down what the cursor holds in a range of slots', ['protect'], { sync: true });
 
 // ---- Hands, on mobs ----
 
 /**
  * `bot.attack(entity)`. Not async in mineflayer, and the combat plugin calls it on its own timer.
+ * - `protect`: whether the bot may hit this player or mob at all (good-neighbor rules). It is the outermost
+ *   band: a hit that is refused is not weighed for reach.
  * - `reach`: whether a player could land the hit. A swing that may not be made is refused to an action, and
  *   just not made for the plugin.
  */
-export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['reach'], { sync: true });
+export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['protect', 'reach'], { sync: true });
+/**
+ * `bot.pvp.attack(entity)`: the combat plugin (mineflayer-pvp) set on a mob, which it then chases and hits on
+ * its own timer, each hit through `ATTACK`.
+ * - `protect`: whether the bot may go after this player or mob at all, refused before the chase starts.
+ * It answers at once, as the plugin's own method is called: a refusal is thrown at the call, never left as a
+ * promise that nobody awaits.
+ */
+export const CHASE = definePipeline({
+    name: 'chase', about: 'Sets the combat plugin on a mob', bands: ['protect'], sync: true,
+    method: { of: agent => agent.bot?.pvp, name: 'attack', at: 'firstSpawn' },
+});
 /** `bot.activateEntity(entity)`. `reach`: as for a hit. */
 export const ACTIVATE_ENTITY = ofBot('activate_entity', 'activateEntity', 'Uses a mob', ['reach']);
 /** `bot.useOn(entity)`. `reach`: as for a hit. */
@@ -94,6 +147,16 @@ export const CONTROL = ofBot('control', 'setControlState', 'Presses a movement k
  * the way the bot means to go already.
  */
 export const KEY_WALK = defineSlot({ name: 'key_walk', about: 'Walks toward a heading on the keys while the head turns at a player\'s speed' });
+
+/**
+ * Lifts the walking look to a pitch for a moment: `(pitch, ms) => void`, the pitch in radians.
+ *
+ * The pathfinder asks for its look every tick, so a look of anyone else's made while it walks is turned away from
+ * at once. A player lifts their eyes to something up ahead for a moment without breaking step: route planning asks
+ * for that toward a block it would dig on a guess. Fair play's walking look answers (fairplay/walking_gaze.js):
+ * for that long it takes the pitch asked for, the way it faces unchanged. With no answer, nothing is lifted.
+ */
+export const WALK_GLANCE = defineSlot({ name: 'walk_glance', about: 'Lifts the walking look to a pitch for a moment' });
 
 /**
  * `bot.pathfinder.goto(goal)`: a walk to a goal, to its end.

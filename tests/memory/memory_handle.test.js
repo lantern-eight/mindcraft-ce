@@ -25,6 +25,7 @@ test('with no world open, every question answers as if nothing were remembered',
     assert.deepEqual(handle.thingsWithin({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 }), []);
     assert.deepEqual(handle.findItem('iron', { x: 0, y: 0, z: 0 }), []);
     assert.deepEqual(handle.fieldsNear({ x: 0, y: 0, z: 0 }), []);
+    assert.equal(handle.placeNamed('home'), null);
     assert.equal(handle.viewTakenIn, true, 'nothing to wait for');
 });
 
@@ -38,7 +39,8 @@ test('the questions follow the store the handle holds when asked, as a new dimen
         const things = createThings({ scope: name, now });
         things.see({ x: 5, y: 2, z: 5 }, 'chest', {});
         things.setContents({ x: 5, y: 2, z: 5 }, [{ name: 'iron_ingot', count: 3 }], { freeSlots: 20 });
-        return { dir: `/memory/${name}`, cells, things };
+        const places = { byName: wanted => (wanted === 'home' ? { name: 'home', where: name } : null) };
+        return { dir: `/memory/${name}`, cells, things, places };
     };
     handle[STORE] = open('stone');
     handle[RECORDER] = { viewTakenIn: false };
@@ -51,6 +53,8 @@ test('the questions follow the store the handle holds when asked, as a new dimen
     assert.deepEqual(handle.thingsWithin({ x: 4, y: 1, z: 4 }, { x: 6, y: 3, z: 6 }).map(thing => thing.name), ['chest']);
     assert.deepEqual(handle.contentsAt(5, 2, 5).items, { iron_ingot: 3 });
     assert.deepEqual(handle.findItem('iron', { x: 0, y: 2, z: 0 }).map(hit => hit.items), [{ iron_ingot: 3 }]);
+    assert.deepEqual(handle.placeNamed('home'), { name: 'home', where: 'stone' });
+    assert.equal(handle.placeNamed('the tower'), null);
     assert.equal(handle.viewTakenIn, false);
 
     handle[STORE] = open('netherrack');

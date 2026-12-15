@@ -202,9 +202,14 @@ const settings = {
     "corridors": true,
     "corridors_custom": {},
     // Good-neighbor rules: protect_builds keeps the bot from breaking what other players built; protected_areas
-    // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }. protect_chests
-    // and protect_animals are reserved. Works with fair play on or off. See docs/good-neighbor.md.
-    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protected_areas": [] },
+    // lists places where it breaks nothing, each { name, min, max } or { name, x, z, radius }; players mark more
+    // in the game by typing !protectArea <name> <radius>, and routes go round them when that is short. protect_players
+    // keeps it from attacking other players; protect_animals from attacking mobs that are plainly someone's (with
+    // a name tag, tamed, on a lead, fenced in) and young animals. Lava, fire and TNT are kept away from whatever
+    // those protect. protect_chests (with chest_sorting on): on its own idea the bot takes from and puts into only
+    // its own, shared and loot chests, whatever opens the chest. Works with fair play on or off. See
+    // docs/good-neighbor.md.
+    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protect_players": true, "protected_areas": [] },
 
     // Modules of your own, by name, set up after the built-in ones in the order listed. Each name is looked for
     // in the extra_modules/ folder at the repository's root (not committed): extra_modules/<name>/index.js or

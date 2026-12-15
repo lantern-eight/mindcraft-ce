@@ -8,12 +8,14 @@ import { defineRegistry } from '../framework/index.js';
 import { addCommand } from './index.js';
 
 /**
- * The commands: `ctx.register(COMMANDS, command, { action, replace })`. A command is shaped like Mindcraft-CE's
+ * The commands: `ctx.register(COMMANDS, command, { action, replace, withhold })`. A command is shaped like Mindcraft-CE's
  * own (`name` starting with "!", `description`, `params`, `perform(agent, ...args)`).
  * - `action: true` says the command makes the bot do something, as opposed to answering a question.
  * - `replace: true` takes the name over from the command that has it, for a module whose command is meant to do
  *   what another's does in its place. One command may take a name over; a second that tries is an error.
  *   Without it, a name that is taken is an error too: the module's command would go missing.
+ * - `withhold: true` takes the command of that name away from the agent, for as long as the module is on: only
+ *   the entry's `name` is read. For a command that, under the module's rules, could only be refused.
  * Read them with `getCommand(name, agent)` and `getCommands(agent)` (index.js): asked with no agent, those
  * answer Mindcraft-CE's commands alone.
  */

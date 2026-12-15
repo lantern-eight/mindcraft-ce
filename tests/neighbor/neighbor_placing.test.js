@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { withAction } from '../../src/agent/action_context.js';
-import { placementKind } from '../../src/agent/neighbor/placing.js';
+import { notePathfinderPlacing, placementKind } from '../../src/agent/neighbor/placing.js';
+import { attach } from '../helpers/attach.js';
 
 /** A stand-in bot at `feet`, whose pathfinder is or isn't placing a block of its own. */
 function botAt(feet, { building = false } = {}) {
@@ -61,4 +62,31 @@ test('a block under the feet of a bot leaning out over the edge, outside any act
 test('without a body or a block to judge, a placement is kept', () => {
     assert.equal(placementKind({}, block(0, 64, 0)), 'kept');
     assert.equal(placementKind(botAt([0, 64, 0]), null), 'kept');
+});
+
+test('a block the pathfinder set out to place is temporary, though its path was reset before the block landed', async () => {
+    // As in the game: the block's own update reaches the pathfinder first, which plans again and stops "placing",
+    // and only then does the placement settle and say the block is placed. A step beside the bot, not under it.
+    const bot = botAt([0.5, 70, 4.5], { building: true });
+    let building = true;
+    bot.pathfinder.isBuilding = () => building;
+    bot.placeBlock = async (reference, face) => {
+        building = false;
+        const placed = block(reference.position.x + face.x, reference.position.y + face.y, reference.position.z + face.z, 'dirt');
+        bot.emit('blockPlaced', null, placed);
+    };
+    const stop = attach(bot, ctx => { notePathfinderPlacing(ctx); return ctx.stop; });
+    const kinds = [];
+    bot.on('blockPlaced', (oldBlock, newBlock) => kinds.push(placementKind(bot, newBlock)));
+    await bot.placeBlock(block(-1, 70, 4), new Vec3(0, 1, 0));
+    assert.deepEqual(kinds, ['temporary']);
+    // An action's own placement while the pathfinder is busy is still the action's: kept.
+    building = true;
+    await inAction(bot, () => bot.placeBlock(block(3, 69, 4), new Vec3(0, 1, 0)));
+    assert.deepEqual(kinds, ['temporary', 'kept']);
+    // And a block placed when the pathfinder isn't placing is judged as before.
+    await bot.placeBlock(block(5, 69, 4), new Vec3(0, 1, 0));
+    assert.deepEqual(kinds, ['temporary', 'kept', 'kept']);
+    stop();
+    assert.equal(typeof bot.placeBlock, 'function');
 });

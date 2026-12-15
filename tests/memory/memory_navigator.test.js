@@ -374,6 +374,27 @@ test('a way that leads deeper into a priced place (a danger zone) is left to ord
     assert.equal(out.reached, 'end');
 });
 
+test('a way that starts inside a priced place is not walked into from outside it; from inside, it is the way out', async () => {
+    // A place priced the same all through (a protected area), from x 40 to 48. The bot once walked from the
+    // middle of it out to the east, so no step along that way goes up in price: getting onto it does.
+    const priceAt = p => (p.x >= 40 && p.x < 49 && Math.abs(p.z) <= 4 ? 16 : 0);
+    const memory = laid([at(44, 0), at(100, 0)]);
+
+    const outside = legs(stand(memory, at(38.5, 1)));
+    const result = await createNavigator({ memory, legs: outside, priceAt }).follow({ x: 100, y: 64, z: 0, range: 2 });
+    assert.equal(result.followed, false, 'joining the way means walking into the place');
+    assert.equal(outside.walked.length, 0);
+
+    const unpriced = legs(stand(memory, at(38.5, 1)));
+    assert.equal((await createNavigator({ memory, legs: unpriced, priceAt: () => 0 }).follow({ x: 100, y: 64, z: 0, range: 2 })).followed, true,
+        'with nothing priced there, the same way is joined and followed');
+
+    const inside = legs(stand(memory, at(42.5, 1)));
+    const out = await createNavigator({ memory, legs: inside, priceAt }).follow({ x: 100, y: 64, z: 0, range: 2 });
+    assert.equal(out.followed, true, 'from inside, the way out is followed');
+    assert.equal(out.reached, 'end');
+});
+
 test('a way that ends in a place the bot turned back from is not followed, from inside it either; one leading out of it is', async () => {
     // A place the bot gave up on, six blocks round x 50, priced the same all through. The trail runs through it.
     const givenUpAt = p => Math.abs(p.x - 50) <= 6;
@@ -623,6 +644,19 @@ test('off its trail, the bot heads for the part that leads on, not for one that 
     assert.ok(dist(body.pos, at(140, 30)) <= 1.5);
     const push = body.walked.find(hop => hop.dug);
     assert.ok(push && Math.abs(push.to.z - 30) < 1, `it went over to the piece that leads on, at ${JSON.stringify(push?.to)}`);
+});
+
+test('off its trail, the bot does not walk into a priced place to get back on it: it joins the part outside', async () => {
+    // The same two pieces. The near end of the piece that leads on lies in a place priced the same all through
+    // (a protected area), out to x 60; the bot stands outside it.
+    const priceAt = p => (p.x >= 30 && p.x <= 60 && p.z >= 24 && p.z <= 36 ? 16 : 0);
+    const memory = laid([at(0, 0), at(40, 0)], [at(40, 30), at(140, 30)]);
+    const body = legs(stand(memory, at(40, 0)), { through: (a, b) => dist(a, b) <= 40 });
+    const result = await createNavigator({ memory, legs: body, priceAt }).follow({ x: 140, y: 64, z: 30, range: 1 });
+    assert.equal(result.reached, 'end');
+    assert.deepEqual(body.walked.filter(hop => priceAt(hop.to) > 0), [], 'no hop ends in the place');
+    const push = body.walked.find(hop => hop.dug);
+    assert.ok(push && push.to.x > 60, `it went over to the piece past the place, at ${JSON.stringify(push?.to)}`);
 });
 
 test('off its trail, a part that leads on is not joined by a path much longer than the trip is worth', async () => {
