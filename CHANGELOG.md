@@ -69,12 +69,16 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A bot that digs up into the bed of a pond or lake comes up clear of it. After plugging the hole it kept
   only three blocks away for a minute, so under a wide pond it opened the bed again every few blocks along,
   flooding its tunnel each time, until it drowned or its time ran out. It now keeps eight blocks clear of the
-  hole for ten minutes (further after a second hole into the same water), leaves the two blocks under the bed
+  hole for ten minutes (though never the ground right by its goal), leaves the two blocks under the bed
   alone too, since a bed of sand falls into what is dug under it, and tunnels on underneath until it is past
   ([docs/route-planning.md](docs/route-planning.md)).
 - A bot whose stair has just flooded from a hole it plugged waits a few seconds for the water to run off, then
   goes on. It used to find no way down its wet stair, say it was shut in, and dig a new tunnel right beside the
   hole, into the same lake again.
+- A hole the water comes in by gets plugged more reliably: the bot tries again when the server refuses the
+  block, plugs a hole it was standing in once it has stepped back, and plugs by hand when it can find no way on.
+  From its own tunnel by the hole it now digs steps down to get under the water, where it used to walk all the
+  way back down the stair it had come up by.
 - Under the ice of a pond, the bot no longer tunnels out through the pond's wall. A stair dug up from the pond's
   floor counted as dry after its first step, so it looked cheaper than breaking the ice overhead, and the bot
   ran out of breath digging it. The tunnel is now priced as the flooded one it is, a block up as well as level
