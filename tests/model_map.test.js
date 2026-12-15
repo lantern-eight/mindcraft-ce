@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';

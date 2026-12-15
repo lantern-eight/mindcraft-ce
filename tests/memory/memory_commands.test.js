@@ -293,13 +293,15 @@ test('with fair play off, world_memory still records only what was in view, and 
         bot.chat('/time set day');
         assert.deepEqual(said, ['/time set day']);
         assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done');
-        // Change notes go only on a result the model reads: a mode's or a goal's result is never shown to it.
+        // Change notes go only on a result the model reads: a mode's, a goal's or a resumed action's is never shown to it.
         const withNotes = handle.withNotes;
         handle.withNotes = result => ({ ...result, message: `${result.message}\nNoticed: a note` });
         try {
             assert.equal((await agent.actions.runAction('mode:torch_placing', async () => {})).message, 'done');
             assert.equal((await agent.actions.runAction('npc:returnHome', async () => {})).message, 'done');
             assert.equal((await agent.actions.runAction('action:test', async () => {})).message, 'done\nNoticed: a note');
+            // Nor is the result of an action run again from idle.
+            assert.equal((await agent.actions.runAction('action:followPlayer', async () => {}, { resume: true, resumed: true })).message, 'done');
         } finally { handle.withNotes = withNotes; }
     } finally {
         bot.emit('end');

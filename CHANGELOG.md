@@ -9,6 +9,31 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.52.1-bedrock.1.54.1] - 2026-12-15
+
+Fixes from the review of 1.52.0. Good neighbor's gate closing keeps to the walk's own click, the bot's real reach and
+living things in the way; the loop check in model-written code can no longer stop the agent from a listener left
+behind; one-time notes are not spent on resumed actions; and a camera that fails to load says why.
+
+### Fixed
+
+- Good neighbor's gate closing (`close_gates`): a walk stopped between opening a gate and shutting it no longer
+  leaves its shutting click waiting, which passed over a later click on that gate, such as a skill asked to open
+  it, and still reported it done. An item, an orb or an arrow lying in a gate no longer holds it open, and a mob
+  standing in one no longer stops the walk at every route the pathfinder hands over. A gate opened earlier is
+  shut only from within reach of the bot's eyes, measured up and down too: from a cellar below it the click went
+  out of reach, and the gate was let go as if shut.
+- The stop check at the top of every loop in model-written code returns from the function the loop is in, as the
+  check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
+  runs after the action, while the stop flag still reads true, and the error it threw there reached no one and
+  stopped the agent. Stopped code that returns is reported as stopped, not as finished.
+- A camera or browser view that fails to load is said to be missing its optional packages only when one of them
+  is what's missing. A native build made for another Node, or an error in the camera's code, is reported as the
+  load failure it is, with its cause, instead of advice to reinstall.
+- A note said once (a furnace that should be done, a change world memory noticed, what "not found" means under
+  fair play) is no longer used up on an action run again from idle, such as a resumed `!followPlayer`, whose
+  result the model never reads.
+
 ## [1.52.0-bedrock.1.54.0] - 2026-12-15
 
 A smaller footprint and steadier actions. A bot loads only the model providers and the camera it uses, model-written
@@ -3387,7 +3412,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.0-bedrock.1.54.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.1-bedrock.1.54.1...HEAD
+[1.52.1-bedrock.1.54.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.0-bedrock.1.54.0...v1.52.1-bedrock.1.54.1
 [1.52.0-bedrock.1.54.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...v1.52.0-bedrock.1.54.0
 [1.51.0-bedrock.1.53.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...v1.51.0-bedrock.1.53.0
 [1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
