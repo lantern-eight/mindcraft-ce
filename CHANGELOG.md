@@ -28,6 +28,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - When no one recipe can make as many as asked, `craftRecipe` makes the rest with the item's other recipes:
   sticks from oak and birch planks together, torches from coal and charcoal, furnaces from cobblestone and
   cobbled deepslate. It made what the closest recipe could and stopped there.
+- Model-written code has ten minutes to run by default (`code_timeout_mins`), where before it had no limit.
 
 ### Fixed
 
