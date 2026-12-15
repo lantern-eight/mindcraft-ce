@@ -49,7 +49,11 @@
 // crosshair, as well as for the feet to clear the cell, so the look down is done before it clicks. That covers
 // a bot dropping onto the cell from above too, a step down that lands where the next block goes: let go at
 // once, its placing turned to the face as it fell, and the click went out with the bot landed in the cell.
+//
+// The plugin also has every placing keep to what is in the bot's hand (place_in_hand.js): a click whose look
+// outlasted the hand's change of item never goes out.
 import { Vec3 } from 'vec3';
+import { placeInHand, BEDROCK_HALVES, JAVA_HALVES } from './place_in_hand.js';
 
 // How far above the top of the cell the feet must be: the server can be a tick or so behind the bot.
 const CLEARANCE = 0.08;
@@ -135,11 +139,12 @@ export function faceAtCrosshair(bot, referenceBlock, faceVector) {
  * @param {object} [options]
  * @param {number} [options.clickLagTicks] - game ticks from asking mineflayer to place to its click going out
  * @param {boolean} [options.clickAtCrosshair] - click the face where the crosshair is on it, without a turn first;
- *   only where the placing can be told not to look (mineflayer's `forceLook: 'ignore'`)
+ *   only where the placing can be told not to look (mineflayer's `forceLook: 'ignore'`), which is Java's
  */
 export function placeClear(bot, { clickLagTicks = CLICK_LAG_TICKS, clickAtCrosshair = true } = {}) {
     const place = bot.placeBlock?.bind(bot);
     if (!place) return;
+    placeInHand(bot, { halves: clickAtCrosshair ? JAVA_HALVES : BEDROCK_HALVES, canSkipLook: clickAtCrosshair });
     const tick = () => new Promise(resolve => bot.once('physicsTick', resolve));
     // Walks a bot standing beside the cell back toward the middle of its own, until its body is out of the cell.
     const stepBack = async (entity, cell) => {

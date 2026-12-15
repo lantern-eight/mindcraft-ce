@@ -22,9 +22,6 @@
 // in a place of its own, built while the bot is elsewhere, and the bot is put down facing its work, as a
 // player who walked up to it would be.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import WalkPhysics from 'mineflayer-pathfinder/lib/physics.js';
 import rootSettings from '../../settings.js';
@@ -32,6 +29,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW, LIVE_TURN } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55936);
 const NAME = 'Turner';
@@ -86,7 +84,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'turning-live-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('turning-live-') });
     assert.ok(handle, 'fair play is on');
     console.log(JSON.stringify({ view: LIVE_VIEW, turn: LIVE_TURN, turnSpeed: handle.policy?.turn_speed ?? null }));
 

@@ -4,14 +4,12 @@
 // chests with a stand-in for crafting that uses up what a recipe takes. No game and no model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { carriedTool, craftPlan, planksOf, readKind, readMaterial } from '../../src/agent/storage/tool_kit.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 test('a tool and a material are read as a player says them', () => {
     assert.deepEqual(['pickaxe', 'Pick', 'axes', 'spade', 'trident'].map(readKind), ['pickaxe', 'pickaxe', 'axe', 'shovel', null]);
@@ -88,7 +86,7 @@ const craft = async (b, name, times) => {
 };
 installStorage(agent, {
     config: { chest_sorting: true, store_and_fetch: true, host: 'localhost', port: 25565, world_id: 'test' },
-    bookDir: mkdtempSync(path.join(tmpdir(), 'tool-kit-')),
+    bookDir: tempDir('tool-kit-'),
     deps: {
         nearestBlocks: () => [...room.chests.keys()].map(id => room.blockAt(posOf(id))),
         blockAt: (b, pos) => room.blockAt(pos), goTo: async (b, chest) => room.goTo(chest), inView: () => true,

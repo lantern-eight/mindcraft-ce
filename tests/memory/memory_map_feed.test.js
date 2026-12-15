@@ -3,9 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import zlib from 'node:zlib';
 import { Feed } from '../../src/agent/topography/feed.js';
 import { SeenReporter } from '../../src/agent/topography/seen.js';
@@ -13,6 +10,7 @@ import { LoadedColumns } from '../../src/agent/topography/loaded_columns.js';
 import { MemoryColumns, feedFor } from '../../src/agent/memory/map_feed.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { STORE } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
 async function drain(feed) {
@@ -49,7 +47,7 @@ function setUp({ memory = true } = {}) {
     };
     const clock = { now: 100_000 };
     const agent = { name: 'Mapper', prompter: { profile: { cartography_enabled: true, fair_play: 'strict' } } };
-    const opened = memory ? openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'map-feed-')), scope: 'world:m/overworld' }) : null;
+    const opened = memory ? openMemory({ baseDir: tempDir('map-feed-'), scope: 'world:m/overworld' }) : null;
     agent.worldMemory = { [STORE]: opened };
     const seen = new SeenReporter(agent, { intervalMs: 600000, resyncMs: 0, fetchImpl });
     const feed = feedFor(agent, { fetchImpl, now: () => clock.now, seen });
@@ -186,7 +184,7 @@ test('a new memory, as in another dimension, is sent round the bot afresh', asyn
     feed.source.follow();
     await drain(feed);
     assert.equal(chunkPosts(calls).length, 1);
-    const nether = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'map-feed-')), scope: 'world:m/the_nether' });
+    const nether = openMemory({ baseDir: tempDir('map-feed-'), scope: 'world:m/the_nether' });
     nether.cells.write(5, 64, 5, 'netherrack');
     agent.worldMemory[STORE] = nether;
     bot.game.dimension = 'the_nether';

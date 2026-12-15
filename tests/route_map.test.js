@@ -4,8 +4,7 @@
 // written to disk but a small made-up world in a temporary folder; the pictures are drawn and measured only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import nbt from 'prismarine-nbt';
@@ -15,6 +14,7 @@ import { shadeLand, groundAlong } from './helpers/route_map/terrain.js';
 import { routeMap, profile, heat, difference, timeline, closeUp } from './helpers/route_map/draw.js';
 import { viewerPage } from './helpers/route_map/viewer.js';
 import { blockColour } from './helpers/route_map/theme.js';
+import { tempDir } from './helpers/temp_dir.js';
 
 /** Packs 256 heights the way a saved chunk does: 9 bits each, 7 to a long, as [high, low] halves. */
 function pack(heights, minY = -64) {
@@ -42,7 +42,7 @@ function chunk(cx, cz, ground, water = null) {
 
 /** A world folder with one region file holding the chunks given, laid out as 26.x saves it. */
 function savedWorld(chunks) {
-    const world = mkdtempSync(path.join(tmpdir(), 'route-map-world-'));
+    const world = tempDir('route-map-world-');
     const folder = path.join(world, 'dimensions', 'minecraft', 'overworld', 'region');
     mkdirSync(folder, { recursive: true });
     const header = Buffer.alloc(8192), bodies = [];

@@ -3,7 +3,7 @@
 // pinned by commit (docs/core-hooks.md lists them). Each of those branches is several people's unmerged
 // work put together, so the set is checked here as a whole: can the installed libraries, with no server at
 // all, do the things a Bedrock bot does first? Know the game version, turn a block id from the server into
-// a block, hold blocks in a chunk, and give the walking code Bedrock's numbers.
+// a block, hold blocks in a chunk, and walk at the server's speeds.
 //
 // A pin that goes back to a release too early, or a merge from the Java branch that puts an older pin
 // back, fails here instead of in front of a server.
@@ -94,14 +94,15 @@ test('a Bedrock block has its shape and its own names for its states', () => {
         ['minecraft:corner', 'upside_down_bit', 'weirdo_direction']);
 });
 
-test('walking uses Bedrock numbers, not Java ones', { skip: needsBedrockLibraries }, () => {
+test('walking and sprinting go at the speeds a Bedrock server steps a player at', { skip: needsBedrockLibraries }, () => {
     const { Physics } = physicsModule;
     const air = { getBlock: () => null };
     const bedrock = Physics(bedrockRegistry(), air);
     const java = Physics(registryFactory('26.3'), air);
-    // With Java's speed a Bedrock server sees a player moving half again too fast and pulls it back.
-    assert.ok(bedrock.playerSpeed < java.playerSpeed,
-        `Bedrock walking speed ${bedrock.playerSpeed} should be below Java's ${java.playerSpeed}`);
+    // A Bedrock Dedicated Server moves a player on the ground at Java's speeds. With other numbers the bot and
+    // the server drift apart, and the server puts the bot back half a block or more about once a second.
+    assert.equal(bedrock.playerSpeed, java.playerSpeed, 'walking speed');
+    assert.equal(bedrock.sprintSpeed, java.sprintSpeed, 'what sprinting adds');
 });
 
 test('the pathfinder can tell a fence from a full block on Bedrock', () => {

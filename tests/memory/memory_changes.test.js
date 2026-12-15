@@ -3,10 +3,10 @@
 // are gathered into one short note. The recorder's own tests cover the same cases end to end in a world.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createChanges, loadChanges } from '../../src/agent/memory/changes.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 
 function clock(start = 1_000_000) {
@@ -160,7 +160,7 @@ test('a note is handed out once, and kept in a short log', () => {
 
 test('notes are saved into the scope folder and read back by loadChanges, numbering carrying on', () => {
     const now = clock();
-    const dir = mkdtempSync(path.join(tmpdir(), 'changes-'));
+    const dir = tempDir('changes-');
     const changes = loadChanges(dir, { now });
     wall(changes, now, row(12), { before: 'oak_planks', after: 'glass' });
     assert.equal(changes.dirty, true);
@@ -176,9 +176,9 @@ test('notes are saved into the scope folder and read back by loadChanges, number
 
 test('with no saved notes, or a damaged file, loadChanges starts with none and sets the damaged file aside', () => {
     const now = clock();
-    assert.equal(loadChanges(mkdtempSync(path.join(tmpdir(), 'changes-')), { now }).recent().length, 0);
+    assert.equal(loadChanges(tempDir('changes-'), { now }).recent().length, 0);
 
-    const dir = mkdtempSync(path.join(tmpdir(), 'changes-'));
+    const dir = tempDir('changes-');
     writeFileSync(path.join(dir, 'changes.json'), '{ not json');
     const warnings = [];
     const changes = loadChanges(dir, { now, warn: message => warnings.push(message) });

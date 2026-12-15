@@ -4,9 +4,6 @@
 // model once per creeper.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'fs';
-import { tmpdir } from 'os';
-import path from 'path';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { ActionManager } from '../../src/agent/action_manager.js';
@@ -18,6 +15,7 @@ import { kernelOf } from '../../src/agent/framework/index.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { answer } from '../helpers/slots.js';
 import { HEARING } from '../../src/agent/perception/points.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const registry = minecraftData(GAME_VERSION);
 const SWELL = registry.entitiesByName.creeper.metadataKeys.indexOf('swell_dir');
@@ -80,7 +78,7 @@ function makeAgent(profileModes = null) {
     initModes(agent);
     // The bot's hearing, as fair play answers it: a listener told of each sound as it arrives.
     answer(agent, HEARING, { onHeard: fn => { hearing.add(fn); return () => hearing.delete(fn); }, lines: () => [] });
-    const ordersDir = mkdtempSync(path.join(tmpdir(), 'threat-rules-'));
+    const ordersDir = tempDir('threat-rules-');
     const installed = installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir });
     return { agent, bot, messages, installed };
 }

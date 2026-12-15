@@ -10,15 +10,13 @@
 // get somewhere (a pillar) or to use (a crafting table) it takes back. The test peeks at the real blocks to
 // check; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55939);
 const NAME = 'Neighbor';
@@ -48,7 +46,7 @@ try {
 
     const cmd = stage.cmd;
     // One folder for world memory, kept across a restart of the bot, as a real bot's is.
-    const memoryDir = mkdtempSync(path.join(tmpdir(), 'neighbor-memory-'));
+    const memoryDir = tempDir('neighbor-memory-');
     let agent, handle, neighbor;
     /** Joins the bot and gives it the parts of a CE agent that skills, reflexes and fair play use, without a model. */
     async function startBot() {

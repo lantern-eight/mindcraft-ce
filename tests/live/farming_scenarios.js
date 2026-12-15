@@ -8,15 +8,13 @@
 // scene runs. The bot tends it through fair play and world memory as an agent does. The test peeks at the
 // real blocks to check what happened; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y, EDITION } from './stage.js';
 import { LIVE_VIEW, faceExactly, fairPlaySettings } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // What the test reads off the real blocks differently on each edition. A crop's stage is its `age` on Java
 // and its `growth` on Bedrock, where every crop counts it 0 to 7: beetroot too, which Java has ripe at 3. A
@@ -169,7 +167,7 @@ try {
     function agentIdle() { return !agent.actions?.executing; }
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'farming-memory-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('farming-memory-') });
     assert.ok(storeOf(agent), 'fair play installed, with world memory');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 5 });
 
@@ -501,7 +499,7 @@ try {
             good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
         // As agent.js does it: good-neighbor rules first, then farming, which answers them about crops.
         const neighbor = installGoodNeighbor(agent, { config });
-        const farming = installFarming(agent, { config, bookDir: mkdtempSync(path.join(tmpdir(), 'farming-book-')) });
+        const farming = installFarming(agent, { config, bookDir: tempDir('farming-book-') });
         assert.ok(neighbor && farming, 'both installed');
         try {
             farming.book().mark(fieldCells(), { owner: 'Alex' });
@@ -525,7 +523,7 @@ try {
         await reset({ kit: ['wheat_seeds 2'] });
         const { installFarming } = await import('../../src/agent/farming/install.js');
         const config = { ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, farming: true };
-        const farming = installFarming(agent, { config, bookDir: mkdtempSync(path.join(tmpdir(), 'farming-book-')) });
+        const farming = installFarming(agent, { config, bookDir: tempDir('farming-book-') });
         try {
             farming.book().mark(fieldCells(), { owner: ME });
             await bot.lookAt(new Vec3(6.5, Y + 1, 0.5), true);
@@ -681,7 +679,7 @@ try {
         const { STORER } = await import('../../src/agent/storage/points.js');
         const { getCommand } = await import('../../src/agent/commands/index.js');
         const storage = installStorage(agent, { config: { ...rootSettings, ...stage.settings, chest_sorting: true, store_and_fetch: true },
-            bookDir: mkdtempSync(path.join(tmpdir(), 'farming-chests-')) });
+            bookDir: tempDir('farming-chests-') });
         assert.ok(storage && ask(bot, STORER), 'chest storage is on, with putting away');
         // A player puts the chests by the field and says what they are for. The bot has looked at them.
         await bot.lookAt(new Vec3(6.5, Y + 1.5, 4.5), true);

@@ -16,14 +16,13 @@
 // since a Bedrock bot that really dies may not come back.
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { bedrockTestServer, bedrockTestSettings, delay, freshStart } from './bedrock_fixture.js';
 import { ROUNDS, createMeter, summarize, printSummary } from './arena_meter.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const RUNS = Number(arg('runs') || 3);
@@ -100,8 +99,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    assert.ok(installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'bedrock-arena-memory-')) }), 'fair play installed');
-    const reflexes = installThreatReflexes(agent, { ordersDir: mkdtempSync(path.join(tmpdir(), 'bedrock-arena-orders-')) });
+    assert.ok(installFairPlay(agent, { memoryDir: tempDir('bedrock-arena-memory-') }), 'fair play installed');
+    const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('bedrock-arena-orders-') });
     assert.ok(reflexes, 'the threat reflexes installed');
     bot.on('threat_reflex', event => events.push(event));
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });

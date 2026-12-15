@@ -18,18 +18,18 @@
 //
 // Nothing is checked: it is a measure, to read when changing how modules attach. The watching is done by
 // tests/helpers/wiring_trace_preload.mjs, loaded into the agent's process.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openStage, delay, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { startAgent } from '../helpers/whole_agent.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const NAME = 'CEWiring';
 
-const dir = mkdtempSync(path.join(tmpdir(), 'wiring-trace-'));
+const dir = tempDir('wiring-trace-');
 const traceFile = path.join(dir, 'trace.jsonl');
 writeFileSync(traceFile, '');
 process.env.WIRING_TRACE_FILE = traceFile;
