@@ -43,6 +43,9 @@ the Mindcraft-CE commit it is built on.
 - Model-written code (`allow_insecure_coding`) checks for a stop at the top of every loop. A loop that never
   awaits ends at the action's time limit, and one that awaits ends when its action is stopped, where before it
   went on running unseen after the bot had moved on.
+- A Java live test server that doesn't start is stopped at once and its folder removed, and the error shows the
+  end of its log. Old test worlds that hold a script's results lose the world and keep the results, where before
+  they were kept whole and piled up.
 
 ## [1.2.0-bedrock.1.2.0] - 2026-12-15
 

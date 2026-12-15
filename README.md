@@ -245,8 +245,9 @@ What the server jar unpacks on its first start (and for Paper, downloads and pat
 each server its own copy again. Run the live scripts one at a time: they share a port and that folder.
 
 Each run's world goes in a new folder under `server_data`, and the next run clears away those over an hour old
-(`tests/helpers/test_worlds.js`), except ones holding a model run's results. `MC_TEST_KEEP_WORLDS=1` keeps them
-all, to look into a world after a run.
+(`tests/helpers/test_worlds.js`): what the server made goes, and the results a script wrote there (a model run's
+results, replies and log) stay. `MC_TEST_KEEP_WORLDS=1` keeps them all whole, to look into a world after a run. A
+server that doesn't start is stopped at once and its folder removed, and the error shows the end of its log.
 
 ## Documentation
 
