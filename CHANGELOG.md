@@ -21,6 +21,12 @@ the Mindcraft-CE commit it is built on.
   check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
   runs after the action, while the stop flag still reads true, and the error it threw there reached no one and
   stopped the agent. Stopped code that returns is reported as stopped, not as finished.
+- Good neighbor's gate closing (`close_gates`): a walk stopped between opening a gate and shutting it no longer
+  leaves its shutting click waiting, which passed over a later click on that gate, such as a skill asked to open
+  it, and still reported it done. An item, an orb or an arrow lying in a gate no longer holds it open, and a mob
+  standing in one no longer stops the walk at every route the pathfinder hands over. A gate opened earlier is
+  shut only from within reach of the bot's eyes, measured up and down too: from a cellar below it the click went
+  out of reach, and the gate was let go as if shut.
 
 ## [1.3.0-bedrock.1.3.0] - 2026-12-15
 
