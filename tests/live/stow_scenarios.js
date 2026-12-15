@@ -422,10 +422,10 @@ try {
         assert.deepEqual(await read(FOUND), was, 'the chest is slot for slot as it was');
         assert.equal(carried('diamond'), 0);
         // The bot can't say it is loot by itself.
-        const self = await agent.handleMessage('system', () => getCommand('!markChest').perform(agent, ...FOUND, 'loot', 'same'));
+        const self = await agent.handleMessage('system', () => getCommand('!markChest', agent).perform(agent, ...FOUND, 'loot', 'same'));
         assert.match(self, /Only a player can say a chest is loot/, self);
 
-        const marked = await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...FOUND, 'loot', 'same'));
+        const marked = await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, ...FOUND, 'loot', 'same'));
         assert.match(marked, /loot/, marked);
         // Now it is the bot's to take from, on its own idea, by every way in.
         const fetched = await run('system', '!fetchItem', ['diamond', 1], 60);
@@ -451,7 +451,7 @@ try {
     });
 
     await step('Alice\'s chest stays shut on the bot\'s own idea by every way in, and opens when she asks', async () => {
-        assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, ...ALICE, 'Alice', 'same')), /is now|was already/);
+        assert.match(await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, ...ALICE, 'Alice', 'same')), /is now|was already/);
         await cmd(`tp ${NAME} 0.5 70 -7.5 180 10`);
         await delay(1200);
         await bot.lookAt(new Vec3(0.5, 70.5, -9.5), true);
@@ -492,10 +492,10 @@ try {
         const short = await run('system', '!fetchItem', ['emerald', 2], 60);
         assert.equal(short.status, 'failed', short.text);
         assert.match(short.text, /Farther away, you remember 5 emerald in an unclaimed chest at 120, -?\d+, -10 \(\d+ blocks away\): ask a player whether you may take from it/, short.text);
-        const recalled = await agent.handleMessage('system', () => getCommand('!recall').perform(agent, 'emerald'));
+        const recalled = await agent.handleMessage('system', () => getCommand('!recall', agent).perform(agent, 'emerald'));
         assert.match(recalled, /- chest at 120, -?\d+, -10 \(unclaimed\): emerald 5/, recalled);
 
-        const marked = await agent.handleMessage('Alice', () => getCommand('!markRememberedChests').perform(agent, 'anywhere', 64, 'loot'));
+        const marked = await agent.handleMessage('Alice', () => getCommand('!markRememberedChests', agent).perform(agent, 'anywhere', 64, 'loot'));
         assert.match(marked, /^Marked 1 chest you remember, more than 64 blocks from here, as loot .*: 120, -?\d+, -10\.$/, marked);
         const told = await run('system', '!fetchItem', ['emerald', 2], 60);
         assert.match(told.text, /Farther away, you remember 5 emerald in the chest at 120, -?\d+, -10 \(loot\), \d+ blocks away: go there and fetch again/, told.text);

@@ -603,7 +603,7 @@ try {
         assert.match(told.text, /Steve is left alone: Steve is a player, and you don't attack players/, told.text);
         assert.equal(await refusedFor(steve), 'player');
         const { getCommand } = await import('../../src/agent/commands/index.js');
-        assert.equal(getCommand('!attackPlayer'), undefined, 'and the model has no command for it');
+        assert.equal(getCommand('!attackPlayer', agent), undefined, 'and the model has no command for it');
         await cmd(`give ${NAME} lava_bucket 1`);
         await delay(1500);
         const poured = await act('test:lava', () => skills.useToolOnBlock(bot, 'lava_bucket', bot.blockAt(new Vec3(0, 69, 2))), 1);
