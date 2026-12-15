@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.52.0-bedrock.1.54.0] - 2026-12-15
+
+A smaller footprint and steadier actions. A bot loads only the model providers and the camera it uses, model-written
+code has a time limit it can't run past, and notes, history and world memory survive a stop. Good neighbor shuts
+the gates it opens, `craftRecipe` makes up a count from an item's other recipes, and walks keep digging while
+their route is searched and no longer bridge from a ladder or a vine.
+
 ### Added
 
 - Good neighbor shuts a fence gate or wooden door the bot opened to walk through, from a block past it, so
@@ -3380,7 +3387,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.0-bedrock.1.54.0...HEAD
+[1.52.0-bedrock.1.54.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...v1.52.0-bedrock.1.54.0
 [1.51.0-bedrock.1.53.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...v1.51.0-bedrock.1.53.0
 [1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
 [1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1
