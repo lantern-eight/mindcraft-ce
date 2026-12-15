@@ -34,8 +34,8 @@ import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
 import { createPenJudge } from './pens.js';
 import { createHuntLeave, takeHuntLeave } from './hunt_leave.js';
-import { setMobRule } from '../library/mob_rule.js';
 import { chestRefusal } from '../library/chest_rule.js';
+import { MOB_RULE } from '../library/points.js';
 import { COMMANDS } from '../commands/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
@@ -156,8 +156,8 @@ function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
         leave,
     });
     guardAttacks(ctx, rule);
-    setMobRule(bot, rule);
-    ctx.own(() => setMobRule(bot, null));
+    // The skills and modes that pick their own target ask it first (library/mob_rule.js).
+    ctx.provide(MOB_RULE, rule);
     // With players never attacked, the command for it is only a way to be refused.
     if (rules.protect_players === true) ctx.register(COMMANDS, { name: '!attackPlayer' }, { withhold: true });
     // A player gives leave to hunt in chat, in their own words: `!allowHunt cow 2`. Never the model, never another bot.

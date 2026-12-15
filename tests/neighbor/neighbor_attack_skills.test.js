@@ -8,12 +8,12 @@ import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import * as skills from '../../src/agent/library/skills.js';
 import { initModes } from '../../src/agent/modes.js';
-import { setMobRule } from '../../src/agent/library/mob_rule.js';
 import { SEARCH_LOOK } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
 import { mobsAround, ordersFor } from '../../src/agent/reflexes/mobs.js';
 import { chooseFight, decideMobThreat, joinsFight } from '../../src/agent/reflexes/mob_decide.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
 
 const registry = minecraftData(GAME_VERSION);
 
@@ -39,7 +39,7 @@ function botAmong(mobs) {
     };
     for (const mob of mobs) bot.entities[mob.id] = mob;
     // The rule spares the mobs marked `kept`, with the reason marked on them.
-    setMobRule(bot, { refusal: entity => (entity.kept ? { why: 'named', who: `The ${entity.name}`, text: entity.kept, hint: 'Leave it be.' } : null) });
+    answer(bot, MOB_RULE, { refusal: entity => (entity.kept ? { why: 'named', who: `The ${entity.name}`, text: entity.kept, hint: 'Leave it be.' } : null) });
     return { bot, attacked };
 }
 const mob = (id, name, x, { type = 'animal', kept = null } = {}) =>
@@ -118,7 +118,7 @@ test('defendSelf fights the hostile mobs it may, and leaves a named one alone', 
 
 test('with no rule installed every mob is fair game, as in stock Mindcraft', async () => {
     const { bot, attacked } = botAmong([mob(1, 'cow', 2, { kept: 'it has a name tag' })]);
-    setMobRule(bot, null);
+    answer(bot, MOB_RULE, null);
     assert.equal(await skills.attackNearest(bot, 'cow'), true);
     assert.deepEqual(attacked, [1]);
 });

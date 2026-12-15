@@ -65,6 +65,18 @@ export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the d
 export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
 
 /**
+ * The rule for which players and mobs the bot leaves alone: `{ refusal(entity) }`, answering
+ * `{ who, text, hint }` for a player or mob it may not attack, or null when it may.
+ *
+ * Good-neighbor rules refuse the hit itself, at the bot's `attack`. The skills and modes that pick their own
+ * target (attackNearest, attackEntity, defendSelf, self_defense, hunting) ask first, so "attack a cow" takes the
+ * wild cow and not the calf beside it, and a refusal reads as a plain answer instead of a failed swing. The
+ * good-neighbor module answers when `protect_players` or `protect_animals` is on; stock behavior attacks any
+ * mob. Asked through `sparedBy` (mob_rule.js).
+ */
+export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and mobs the bot leaves alone' });
+
+/**
  * The rule for which chests are the bot's to use: `{ refusal(block, way) }`, where `way` is `'take'` or `'put'`,
  * answering why the bot may not use that chest now as a sentence for the model, or null when it may.
  *

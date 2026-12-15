@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { createMobRule } from '../../src/agent/neighbor/mobs.js';
 import { createHuntLeave, parseHuntLeave, takeHuntLeave } from '../../src/agent/neighbor/hunt_leave.js';
 import { guardAttacks, mobRuleOf } from '../../src/agent/neighbor/enforce.js';
-import { sparedBy, setMobRule } from '../../src/agent/library/mob_rule.js';
+import { sparedBy } from '../../src/agent/library/mob_rule.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { originOf } from '../../src/agent/turn/origin.js';
@@ -15,6 +15,8 @@ import { attach } from '../helpers/attach.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
 import minecraftData from 'minecraft-data';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 const HOSTILE = new Set(['zombie', 'skeleton', 'creeper']);
 const at = (x, y, z) => ({ x, y, z });
@@ -230,10 +232,10 @@ test('skills ask which mobs are spared through the library, and get no answer wi
     const penned = mob('cow', { pen: true });
     assert.equal(sparedBy(bot, penned), null, 'no rule installed: stock behavior');
     const rule = ruleFor();
-    setMobRule(bot, rule);
+    answer(bot, MOB_RULE, rule);
     assert.match(sparedBy(bot, penned), /^The cow at 3, 64, -3 is left alone: it is fenced in/);
     assert.equal(sparedBy(bot, mob('cow')), null);
-    setMobRule(bot, null);
+    answer(bot, MOB_RULE, null);
     assert.equal(sparedBy(bot, penned), null);
 });
 
