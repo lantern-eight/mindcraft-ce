@@ -177,7 +177,8 @@ try {
 
     await step('asked for diamonds it has not seen, the bot says so and does not walk toward the buried ones', async () => {
         const start = bot.entity.position.clone();
-        const result = await act('test:collect', () => skills.collectBlockResult(bot, 'diamond_ore', 3));
+        // As the model's !collectBlocks: the hint is a note, and notes go only on results the model reads.
+        const result = await act('action:collectBlocks', () => skills.collectBlockResult(bot, 'diamond_ore', 3));
         assert.notEqual(result.status, 'ok', result.text);
         assert.ok(result.text.includes(SEARCH_HINT), result.text);
         assert.ok(bot.entity.position.distanceTo(start) < 1.5, 'it stayed where it was');

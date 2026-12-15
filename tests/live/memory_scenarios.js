@@ -280,7 +280,8 @@ try {
         await settled();
         await delay(2500); // the two quiet seconds before a group of differences becomes a note
         await settled();
-        const result = await act('test:noop', async () => true);
+        // Under an action: label, as an action the model asked for: notes go only on results the model reads.
+        const result = await act('action:noop', async () => true);
         const text = result.text ?? result.message ?? '';
         assert.match(text, /Noticed .*Gone: chest 1\./, text);
         assert.match(text, /Noticed .*New: oak_planks \d+\./, text);
