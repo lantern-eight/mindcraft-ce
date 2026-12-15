@@ -11,6 +11,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- The stop check at the top of every loop in model-written code returns from the function the loop is in, as the
+  check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
+  runs after the action, while the stop flag still reads true, and the error it threw there reached no one and
+  stopped the agent. Stopped code that returns is reported as stopped, not as finished.
 - A camera or browser view that fails to load is said to be missing its optional packages only when one of them
   is what's missing. A native build made for another Node, or an error in the camera's code, is reported as the
   load failure it is, with its cause, instead of advice to reinstall.
