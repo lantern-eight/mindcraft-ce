@@ -12,6 +12,12 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Changed
+
+- A bot loads only the model providers its profile uses, not every provider's library: about 95 MB less
+  memory and a second less to start for each bot. Speaking through OpenAI or Gemini loads that provider when
+  the bot first speaks.
+
 ### Fixed
 
 - An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
