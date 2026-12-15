@@ -3,6 +3,7 @@ import BaseTool from '../base_tool.js';
 import Property from '../property.js';
 import { worldQueries } from '../../library/world_queries.js';
 import { isAir, normalizeMinecraftName } from '../../../utils/mcdata.js';
+import { editionOf } from '../../edition/index.js';
 
 const coordinate = name => new Property(name, `Block ${name.toUpperCase()} coordinate.`, 'integer', true);
 
@@ -13,8 +14,16 @@ export function blockSnapshot(bot, pos) {
     const block = worldQueries(bot).believedAt(bot, pos);
     const position = {x: pos.x, y: pos.y, z: pos.z};
     if (!block) return worldQueries(bot).whyNoBlock(bot, pos) === 'unseen' ? {position, loaded: false, seen: false} : {position, loaded: false};
-    return {position, loaded: true, name: block.name,
-        properties: typeof block.getProperties === 'function' ? block.getProperties() : {}};
+    // Fork hook (docs/core-hooks.md, 71): the state's properties come from the edition seam, under the names a
+    // builder uses on either edition of the game. A block the bot only remembers, by its name alone, has no state
+    // to report: it says so (`stateSeen: false`) instead of giving the block's default state as if it were seen.
+    // Whether the block has a state at all is asked of its kind, since a remembered crop gives no properties.
+    const edition = editionOf(bot.registry);
+    const properties = edition.builderProps(block);
+    const hasState = () => Object.keys(properties).length > 0 || Boolean(edition.propsOfState(bot.registry, block.stateId));
+    if (block.rememberedAt !== undefined && block.stateRemembered === false && hasState())
+        return {position, loaded: true, name: block.name, properties: {}, stateSeen: false};
+    return {position, loaded: true, name: block.name, properties};
 }
 
 class InspectBlock extends BaseTool {
@@ -67,7 +76,7 @@ class InspectBuilding extends BaseTool {
                     else if (!snapshot.loaded) { entry=palette[1]; key='unloaded'; }
                     else if (isAir(snapshot.name)) { entry=palette[0]; key='air'; }
                     else {
-                        entry={name:snapshot.name, properties:snapshot.properties};
+                        entry={name:snapshot.name, properties:snapshot.properties, ...(snapshot.stateSeen === false ? {stateSeen:false} : {})};
                         key=JSON.stringify(entry);
                     }
                     if (!keys.has(key)) {

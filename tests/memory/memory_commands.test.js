@@ -4,8 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
@@ -21,6 +20,7 @@ import { namePlace, placesText, recallCommand, recallText, withNotes } from '../
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 // The handle's public keys: its parts, and the questions code outside memory asks (docs/world-memory.md).
 const HANDLE_KEYS = ['perception', 'navigator', 'scope', 'rules', 'withNotes', 'onPerception', 'save',
@@ -40,7 +40,7 @@ function clock(start = 1_000_000) {
 /** A memory filled by hand: a base with chests to the east, sand to the north, cows, wheat and a trail. */
 function filled() {
     const now = clock();
-    const memory = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'recall-')), scope: SCOPE, now });
+    const memory = openMemory({ baseDir: tempDir('recall-'), scope: SCOPE, now });
     for (let x = 0; x <= 20; x += 0.25) { now.advance(50); memory.trail.visit({ x: x + 0.5, y: 64, z: 0.5 }); }
     const crumb = memory.trail.current;
     for (const [pos, name] of [[[20, 64, 2], 'chest'], [[22, 64, 2], 'chest'], [[21, 64, 4], 'furnace'], [[20, 64, 5], 'red_bed'], [[24, 64, 3], 'oak_door']]) {
@@ -99,7 +99,7 @@ test('!places lists what is where, and !namePlace names the place the bot stands
     assert.equal(namePlace(memory, { x: -200.5, y: 70, z: 9.5 }, 'lookout'), 'There is no known site here, so this spot is saved as "lookout".');
     assert.match(placesText(memory, HERE), /- "lookout" near -201, 70, 9: nothing remembered there \(\d+ blocks west\)$/);
 
-    const empty = openMemory({ baseDir: mkdtempSync(path.join(tmpdir(), 'recall-')), scope: SCOPE });
+    const empty = openMemory({ baseDir: tempDir('recall-'), scope: SCOPE });
     assert.match(placesText(empty, HERE), /^You don't know of any places yet\./);
 });
 
@@ -161,7 +161,7 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
         actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
     };
     initModes(agent);
-    const memoryDir = mkdtempSync(path.join(tmpdir(), 'fair-memory-'));
+    const memoryDir = tempDir('fair-memory-');
     // Seeing all around: the chest and the sand are on different sides of the bot.
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
     const handle = installFairPlay(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
@@ -218,7 +218,7 @@ test('with fair play off, world_memory still records only what was in view, and 
         actions: actionsOver(() => agent, async () => ({ success: true, text: 'done', message: 'done' })),
     };
     initModes(agent);
-    const memoryDir = mkdtempSync(path.join(tmpdir(), 'plain-memory-'));
+    const memoryDir = tempDir('plain-memory-');
     const config = { fair_play: 'off', world_memory: true, host: 'localhost', port: 1 };
     assert.equal(installFairPlay(agent, { config, memoryDir }), null, 'fair play is off');
     const handle = installWorldMemory(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });

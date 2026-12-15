@@ -15,15 +15,13 @@
 // The planks and the gravel scenes use corridors of their own, the same shape, farther along: one walled up with planks someone
 // puts up while the bot watches (good-neighbor rules on), one with gravel fallen across it.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55926);
 const NAME = 'Wayfinder';
@@ -77,7 +75,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'navigator-live-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('navigator-live-') });
     assert.ok(handle?.navigator, 'world memory is on, with a navigator');
     const trail = () => storeOf(agent).trail;
     // What the navigator did on each trip, for the checks below and for the record.

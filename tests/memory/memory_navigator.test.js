@@ -659,3 +659,13 @@ test('a way blocked by something the bot never saw is avoided for a while, not f
     memory.now.advance(11 * 60 * 1000);
     assert.equal(link().blocked, false, 'and tried again on a later trip');
 });
+
+test('a walk that fails within reach of the last spot has reached the end of the way', async () => {
+    const memory = laid([at(0, 0), at(12, 0)]);
+    const body = legs(stand(memory, at(0.5, 2)));
+    // The last hop gets the bot to within a block of the end, and then fails, as a walk that sticks on arrival does.
+    body.walkTo = async p => { body.walked.push({ to: p }); Object.assign(body, { position: () => ({ x: p.x - 1, y: p.y, z: p.z }) }); throw new Error('stuck'); };
+    const result = await createNavigator({ memory, legs: body }).follow({ x: 12, y: 64, z: 0, range: 2 }, { say: () => {} });
+    assert.equal(result.reached, 'end', JSON.stringify(result));
+    assert.equal(body.walked.length, 1, 'one walk, not asked again');
+});

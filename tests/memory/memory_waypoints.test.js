@@ -3,9 +3,6 @@
 // and a told place a player takes back is forgotten.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { loadPlaces } from '../../src/agent/memory/places.js';
@@ -13,11 +10,12 @@ import { scopeDir } from '../../src/agent/scope/files.js';
 import { dimensionOf, parseWaypoint, takeWaypoints } from '../../src/agent/memory/waypoints.js';
 import { attach } from '../helpers/attach.js';
 import { forgetPlace, tellPlace, tellWaypoint } from '../../src/agent/memory/commands.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'world:seed1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
 const fresh = () => {
-    const baseDir = mkdtempSync(path.join(tmpdir(), 'waypoints-'));
+    const baseDir = tempDir('waypoints-');
     return { baseDir, memory: openMemory({ baseDir, scope: SCOPE }) };
 };
 

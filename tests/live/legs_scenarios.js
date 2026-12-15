@@ -6,7 +6,7 @@
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would
-// call, and the pathfinder actually walking. Eight scenes on the flat ground of a fresh world, each in a
+// call, and the pathfinder actually walking. Scenes on the flat ground of a fresh world, each in a
 // place of its own so that what the bot remembers of one says nothing about the next:
 //
 //   1. A bank of dirt across the way, hollow or solid, which look alike from outside. The route the bot
@@ -30,13 +30,12 @@
 //      up to the bend and on round it.
 //  12. The bot on a pillar it stands on beside a mass of stone, with the goal on top of the mass. It bridges or
 //      builds a little higher, never on up into the sky.
+//  13. A staircase the bot climbed, up to just under a frozen pond, and then the pond let down it. From the ice
+//      the bot gets back down to where it started, its own way under water and shut at the top.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
@@ -44,6 +43,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55932);
 const NAME = 'Strider';
@@ -94,7 +94,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'legs-live-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('legs-live-') });
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
     silence(bot, TRAVEL_GUIDE); // the legs alone: no walk here follows the trail
 
@@ -854,6 +854,80 @@ try {
             assert.ok(highest <= G + 10, `it stood ${highest - G - 9} blocks over the goal at the most`);
             const { story, ...rest } = trip;
             return { ...rest, highest: highest - G };
+        });
+    }
+
+    // ---- 13. Back down a staircase the pond came down ----
+    {
+        // A wide mass of stone with a pond on its top, frozen over, a room at its foot, and a staircase from the
+        // room up to just under the pond's bed. The bot climbs the stair, so it is a way it knows. Then it is set on
+        // the ice, the block of the bed over the top of the stair is taken out, as if the bot had dug on up through
+        // it and swum out, and the pond comes down the stair. The ice is whole again. Sent back to the room, the bot
+        // finds the way it knows under water, and shut at the top, and has to find its own way down through the stone.
+        // The room is thirty blocks under the top of the mass and forty in from each of its sides. The top is the
+        // ground as far as the bot is concerned: with a side nearer than the room is deep, the cells beyond the rim,
+        // which it has never seen, are a way down to a route, and the bot walks to the rim to look.
+        const Z = 1500, H = 24, HALF = 40;
+        const X0 = 6, X1 = X0 + 2 * HALF, MID = X0 + HALF;
+        const room = { x: MID, y: G + 1, z: Z + 3 };
+        const foot = MID + 1;
+        const top = { x: foot + H - 1, y: G + H - 1, z: Z };
+        const steps = Array.from({ length: H }, (_, i) => i);
+        // The mass is more than one fill holds: it goes up four layers at a time.
+        const layers = [];
+        for (let y = G; y <= G + H + 5; y += 4) layers.push(`fill ${X0} ${y} ${Z - HALF} ${X1} ${Math.min(y + 3, G + H + 5)} ${Z + HALF} stone`);
+        await stage.keepLoaded(X0, Z - HALF, X1, Z + HALF);
+        for (const command of [
+            ...layers,
+            `fill ${top.x - 2} ${G + H + 3} ${Z - 3} ${top.x + 4} ${G + H + 4} ${Z + 3} water`,
+            `fill ${top.x - 2} ${G + H + 5} ${Z - 3} ${top.x + 4} ${G + H + 5} ${Z + 3} ice`,
+            // The room, its far end a block higher than the foot of the stair, so that it stays dry.
+            `fill ${MID - 1} ${G} ${Z} ${foot} ${G + 2} ${Z + 1} air`,
+            `fill ${MID - 1} ${G + 1} ${Z + 2} ${foot} ${G + 3} ${Z + 3} air`,
+            ...steps.map(i => `fill ${foot + i} ${G + i} ${Z} ${foot + i} ${Math.min(G + i + 2, G + H + 1)} ${Z} air`),
+        ]) await cmd(command);
+        await stage.clearEntities();
+        await stage.letGo();
+
+        await step('13: back down a staircase the pond came down, its hole frozen over, the bot gets down again', async () => {
+            await cmd(`clear ${NAME}`);
+            await cmd(`give ${NAME} iron_pickaxe`);
+            await cmd(`give ${NAME} cobblestone 16`);
+            await stage.clearEffects(NAME);
+            await placeAt(0, Z);
+            // At the foot of the stair, facing up it: the way up is in view, so it is the way the bot takes.
+            await stage.dropIn(bot, foot + 0.5, G, Z + 0.5);
+            await settled();
+            const up = await walkAlive(top, { deadlineMs: 90000 });
+            const filled = steps.filter(i => !/air/.test(rawName(foot + i, G + i, Z) ?? ''));
+            if (STORY || up.left > 1.5 || filled.length) console.log(`scene 13, up the stair (G ${G}):\n  ${up.story.join('\n  ')}`);
+            assert.ok(up.left <= 1.5, `it climbed the stair (${up.left} blocks short: ${up.text})`);
+            assert.deepEqual(filled.map(i => `${foot + i},${G + i},${Z} ${rawName(foot + i, G + i, Z)}`), [], 'the stair is left open as it was built');
+            await settled();
+            await stage.dropIn(bot, top.x + 1.5, G + H + 6, Z + 0.5);
+            await cmd(`setblock ${top.x} ${G + H + 2} ${Z} air`);
+            await waitFor(() => /water/.test(rawName(foot, G, Z) ?? ''), 90000, () => 'the pond never came down the stair');
+            const dry = steps.filter(i => !/water/.test(rawName(foot + i, G + i, Z) ?? ''));
+            assert.deepEqual(dry, [], `every step of the stair is under water (dry: ${dry.map(i => `${foot + i},${G + i},${Z} ${rawName(foot + i, G + i, Z)}`).join('; ')})`);
+            assert.equal(rawName(top.x, G + H + 5, Z), 'ice', 'and the ice over it is whole');
+            await settled();
+            // A walk is an action, and an action is stopped after three minutes: the bot is sent again, as an agent
+            // sends it again, for seven minutes in all.
+            const started = Date.now(), walks = [];
+            let died = false, lowestAir = Infinity;
+            while (!walks.length || (!died && walks.at(-1).left > 2 && Date.now() - started < 420000)) {
+                const down = await walkAlive(room, { deadlineMs: Math.min(170000, 420000 - (Date.now() - started)) });
+                walks.push(down);
+                died ||= down.died;
+                lowestAir = Math.min(lowestAir, down.lowestAir);
+            }
+            const last = walks.at(-1);
+            if (STORY || died || lowestAir <= 0 || last.left > 2) for (const [i, down] of walks.entries()) console.log(`scene 13, the way back, walk ${i + 1} (G ${G}):\n  ${down.story.join('\n  ')}`);
+            assert.equal(died, false, `the bot did not die on the way back (${last.text})`);
+            assert.ok(lowestAir > 0, `it never ran out of air (lowest ${lowestAir})`);
+            assert.ok(last.left <= 2, `on the way back it stopped ${last.left} blocks short after ${walks.length} walks: ${last.text}`);
+            const { story, ...rest } = last;
+            return { ...rest, walks: walks.length, seconds: Math.round((Date.now() - started) / 1000), lowestAir };
         });
     }
 

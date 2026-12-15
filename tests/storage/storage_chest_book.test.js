@@ -2,10 +2,10 @@
 // The chest book: whose each chest is, and whether the bot may sort it without being asked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createChestBook, defaultSorting, loadChestBook, sameOwner } from '../../src/agent/storage/chest_book.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const SCOPE = 'localhost:25565/test/overworld';
 const chest = (x, y, z, extra = {}) => ({ id: `${x},${y},${z}`, x, y, z, also: null, name: 'chest', ...extra });
@@ -144,7 +144,7 @@ test('a single chest that became a double one keeps its owner, and so does a dou
 test('a chest that is filed somewhere new is worth saving, even with nothing else to say about it', () => {
     const book = createChestBook({ scope: SCOPE });
     book.mark(chest(1, 64, 1), { owner: 'Alice' });
-    book.save(mkdtempSync(path.join(tmpdir(), 'chest-book-')));
+    book.save(tempDir('chest-book-'));
     assert.equal(book.dirty, false);
     assert.equal(book.mark(chest(1, 64, 1), {}).changed, false);
     assert.equal(book.dirty, false, 'found where it was: nothing to save');
@@ -197,7 +197,7 @@ test('when a chest was last sorted, and for whom, is kept', () => {
 });
 
 test('the book is saved per world and comes back the same', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'chest-book-'));
+    const dir = tempDir('chest-book-');
     const now = clock();
     const book = createChestBook({ scope: SCOPE, now });
     book.mark(chest(1, 64, 1), { owner: 'Alice', sorting: 'always', by: 'Alice' });
@@ -212,11 +212,11 @@ test('the book is saved per world and comes back the same', () => {
     assert.equal(again.at(4, 70, 1).owner, 'shared');
     assert.equal(again.sortingOf(chest(9, 64, 1, { name: 'barrel' })), 'always');
     assert.equal(again.dirty, false);
-    assert.equal(loadChestBook(mkdtempSync(path.join(tmpdir(), 'chest-book-')), { scope: SCOPE }).size, 0, 'no file yet: an empty book');
+    assert.equal(loadChestBook(tempDir('chest-book-'), { scope: SCOPE }).size, 0, 'no file yet: an empty book');
 });
 
 test('a damaged file, or one from another world, is set aside and the book starts empty', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'chest-book-'));
+    const dir = tempDir('chest-book-');
     const book = createChestBook({ scope: SCOPE });
     book.mark(chest(1, 64, 1), { owner: 'Alice' });
     book.save(dir);

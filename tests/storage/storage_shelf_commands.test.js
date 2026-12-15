@@ -5,13 +5,11 @@
 // storage_shelf_hands.test.js), on the fake bot's own bag.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -56,7 +54,7 @@ const agent = {
 agent.actions = new ActionManager(agent);
 installStorage(agent, {
     config: { chest_sorting: true, store_and_fetch: true, host: 'localhost', port: 25565, world_id: 'test' },
-    bookDir: mkdtempSync(path.join(tmpdir(), 'shelf-commands-')),
+    bookDir: tempDir('shelf-commands-'),
     deps: {
         nearestBlocks: (b, distance, { shelves: withShelves = false } = {}) => [
             ...[...room.chests.keys()].map(id => room.blockAt(posOf(id))),

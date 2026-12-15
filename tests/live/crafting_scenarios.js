@@ -16,13 +16,11 @@
 //      that many times, not the bamboo's, which can be made once.
 //   5. Three pickaxes in a row at a crafting table the bot puts down.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, EDITION } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55962);
@@ -76,7 +74,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'crafting-live-')) });
+    installFairPlay(agent, { memoryDir: tempDir('crafting-live-') });
 
     const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
     const bag = () => Object.fromEntries(bot.inventory.items().map(item => [item.name, count(item.name)]));

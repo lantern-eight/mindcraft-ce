@@ -14,7 +14,9 @@
 // beside a bank of sugar cane) has come to rest by then, in view, and seeing all around is no reason to leave it.
 // When none is in view yet, the ground may hide it: a player short of a piece walks round the plant, looking from
 // each side, and so does the bot.
-// For a single block, seeing all around, it already sees every drop in sight, and nothing is done.
+// For a single block, seeing all around, it already sees every drop in sight: it only waits a moment and looks
+// for one near where the block was, since a drop can reach the bot's world, or come to rest in sight, after the
+// pickup has looked and found nothing.
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
 import { cancellable } from '../action_context.js';
@@ -52,7 +54,7 @@ export class GoalBesideCell extends pf.goals.Goal {
 /**
  * Looks for the drop of the block broken at `cell`: a look where it was, and if no item is in view near it, a
  * walk over to the hole when the hole is at or below the bot's feet, and another look. Says whether it did
- * either, so the caller picks up again.
+ * either, so the caller picks up again. Seeing all around, it says whether an item has come into view there.
  * @param {object} bot
  * @param {{x:number,y:number,z:number}} cell - where the block was
  * @param {object} [options]
@@ -73,12 +75,16 @@ export async function lookForMissingDrop(bot, cell, { scattered = false, seesIte
         if (seesItemNear(bot, ground)) return true;
         return (await walkRound(bot, ground, { screen, seesItemNear, holdMs, walkingMoves })) || looked;
     }
-    if (!screen) return false;
     const feet = bot.entity.position.floored();
     // The drop of a block broken above the feet falls, spreading a little as it does, and comes to rest on the
     // ground under where the block was: about the bot's own level. That is where it is looked for.
     const above = Math.floor(cell.y) > feet.y;
     const rest = above ? { x: Math.floor(cell.x), y: feet.y, z: Math.floor(cell.z) } : cell;
+    if (!screen) {
+        // Seeing all around there is nowhere to turn to: a moment for the drop to show, and a pickup if it has.
+        await new Promise(resolve => setTimeout(resolve, holdMs));
+        return !bot.interrupt_code && seesItemNear(bot, rest);
+    }
     const floor = { x: Math.floor(rest.x) + 0.5, y: Math.floor(rest.y) + 0.15, z: Math.floor(rest.z) + 0.5 };
     const lookAtFloor = async () => {
         await bot.lookAt(new Vec3(floor.x, floor.y, floor.z), true);

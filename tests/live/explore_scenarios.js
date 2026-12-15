@@ -17,15 +17,13 @@
 //   6. A lake the bot saw from its shore earlier: exploring that way, it turns aside before reaching it.
 //   7. A tunnel that bends, under a stone roof: the bot follows the passage it sees, and digs none of it.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55940);
@@ -71,7 +69,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'explore-live-')) });
+    const handle = installFairPlay(agent, { memoryDir: tempDir('explore-live-') });
     assert.ok(storeOf(agent), 'world memory is on');
     const [exploreCommand, exploreForCommand] = exploreCommands({ memoryOf: () => agent.worldMemory });
 

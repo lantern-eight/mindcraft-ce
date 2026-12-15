@@ -18,9 +18,7 @@
 //   - collecting iron ore with a pickaxe that breaks part way: it must stop with what it got and say why.
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
@@ -28,6 +26,7 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55945);
@@ -84,9 +83,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'survival-memory-')) });
+    const fair = installFairPlay(agent, { memoryDir: tempDir('survival-memory-') });
     assert.ok(fair, 'fair play installed');
-    const reflexes = installThreatReflexes(agent, { ordersDir: mkdtempSync(path.join(tmpdir(), 'survival-orders-')) });
+    const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('survival-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
     // The agent's update loop: a round of reflexes every 300 ms.

@@ -3,14 +3,12 @@
 // and a chest the bot places itself is written down as it is placed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { kernelOf } from '../../src/agent/framework/index.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -32,7 +30,7 @@ const agent = {
 agent.actions = new ActionManager(agent);
 const installed = installStorage(agent, {
     config: { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'test' },
-    bookDir: mkdtempSync(path.join(tmpdir(), 'chest-install-')),
+    bookDir: tempDir('chest-install-'),
     deps: {
         nearestBlocks: () => [...room.chests.keys()].map(id => room.blockAt(posOf(id))),
         blockAt: (b, pos) => room.blockAt(pos),
