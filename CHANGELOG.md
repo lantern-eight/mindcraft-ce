@@ -16,6 +16,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the next result of an action the model asked for.
 - Threat reflexes keep the bot from looking an enderman in the eye from a real start on. The guard went on only
   when the reflexes were installed after the bot had its look, which a real start never did.
+- An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
+  does when its connection ends, and is not taken for crashed.
 
 ## [1.51.0-bedrock.1.53.0] - 2026-12-15
 
