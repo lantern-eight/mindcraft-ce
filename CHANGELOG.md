@@ -22,6 +22,9 @@ the Mindcraft-CE commit it is built on.
   `npm install --omit=optional` leaves them out (about 450 MB and two native builds), a native build that fails
   no longer stops the install, and a bot without them runs with vision off and says why. A bot that doesn't use
   vision starts with about 30 MB less memory.
+- When no one recipe can make as many as asked, `craftRecipe` makes the rest with the item's other recipes:
+  sticks from oak and birch planks together, torches from coal and charcoal, furnaces from cobblestone and
+  cobbled deepslate. It made what the closest recipe could and stopped there.
 
 ### Fixed
 
