@@ -232,7 +232,8 @@ Iron doors and trapdoors are left alone: a hand doesn't open an iron door, and t
 through trapdoors.
 
 On Bedrock the pathfinder opens no gates or doors at all: it goes round a closed one, or the walk fails (the
-gate is someone's, so it isn't broken either), and there is nothing for this rule to shut.
+gate is someone's, so it isn't broken either), and there is nothing for this rule to shut. It finds no way
+through an open fence gate either.
 
 ## Lava, Fire and TNT
 
