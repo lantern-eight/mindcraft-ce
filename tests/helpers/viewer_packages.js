@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 // Whether the optional packages the camera and the browser view draw with are installed. `npm ci
 // --omit=optional` leaves them out, and a test that needs them is then skipped, with this as the reason. Use it
 // as `{ skip: needsViewerPackages }`, and import what needs them only when it is false.
