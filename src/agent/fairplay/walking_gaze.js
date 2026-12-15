@@ -20,6 +20,12 @@
 // a hole the bot steps down into would be floored with rock it had never seen, over whatever is really there. A
 // player going down a stair or into a hole looks where the foot goes, and sees a drop under it before stepping.
 //
+// A glance can be asked for while it walks (`bot.lookWalkingGaze.glance(pitch, ms)`): for that long the walking
+// look takes the pitch asked for, the way it faces unchanged. The pathfinder asks for its look every tick, so a
+// look of anyone else's made while it walks is turned away from at once; a player lifts their eyes to something
+// up ahead for a moment without breaking step. Route planning asks for one toward a block it would dig on a
+// guess.
+//
 // The pathfinder is not changed: the look it asks for is. The tilt is told to whatever wraps bot.look
 // outside this (`pitchFor`), so the enderman gaze guard judges the look that is really made.
 
@@ -36,8 +42,9 @@ export const DESCENT_PITCH = -50 * Math.PI / 180;
  * @param {object} options
  * @param {() => object|null} options.getScreen - the screen the bot sees through, or null when it sees all
  *   around (perception's screenNow)
+ * @param {() => number} [options.now] - the time in milliseconds, for how long a glance lasts
  */
-export function installWalkingGaze(bot, { getScreen }) {
+export function installWalkingGaze(bot, { getScreen, now = Date.now }) {
     if (!bot || typeof bot.look !== 'function' || bot.lookWalkingGaze) return;
     const look = bot.look;
     // The route the pathfinder walks: the list it was given, which it drops each step from as it is passed.
@@ -52,11 +59,15 @@ export function installWalkingGaze(bot, { getScreen }) {
         return next && feet ? next.y - feet.y : 0;
     };
     // The pathfinder's walking look is level, never forced: bot.look(yaw, 0). Others pass their own pitch.
+    let glance = null;  // { pitch, until }: the glance asked for, while it lasts
     const pitchFor = (yaw, pitch, force) => {
         if (pitch !== 0 || force || !bot.pathfinder?.isMoving?.() || !getScreen()) return pitch;
+        if (glance && now() < glance.until) return glance.pitch;
+        glance = null;
         const step = rise();
         return step > 0.5 ? pitch : step < -0.5 ? DESCENT_PITCH : WALKING_PITCH;
     };
+    pitchFor.glance = (pitch, ms) => { glance = { pitch, until: now() + ms }; };
     const walking = (yaw, pitch, force) => look(yaw, pitchFor(yaw, pitch, force), force);
     walking.pitchFor = pitchFor;
     // Kept on the bot, not the function, so it holds whatever wraps bot.look after this.

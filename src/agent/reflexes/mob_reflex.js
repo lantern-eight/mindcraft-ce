@@ -260,7 +260,7 @@ const spoken = name => name.replace(/_/g, ' ');
 function whatOf(decision) {
     if (decision.reason === 'low health') return 'the mobs around';
     if (decision.reason === 'unseen hits') return 'whatever is hitting it';
-    if (decision.reason === 'outnumbered' || (decision.reason === 'ordered' && decision.names.length > 1)) {
+    if (decision.reason === 'outnumbered' || ((decision.reason === 'ordered' || decision.reason === 'spared') && decision.names.length > 1)) {
         const kinds = new Set(decision.names);
         const count = NUMBERS[decision.names.length] ?? 'several';
         return kinds.size === 1 ? `${count} ${spoken(decision.names[0])}s` : `${count} mobs`;
@@ -278,6 +278,7 @@ function sayLine(decision, where) {
         case 'too strong': return `A ${spoken(decision.name)} is coming at me (${where}); backing away, it's too strong to fight.`;
         case 'hurt': return `A ${spoken(decision.name)} is coming at me (${where}); backing away, I'm too hurt to fight.`;
         case 'hungry': return `A ${spoken(decision.name)} is coming at me (${where}); backing away, I'm too hungry to fight.`;
+        case 'spared': return `${whatOf(decision).replace(/^./, c => c.toUpperCase())} ${decision.names.length > 1 ? 'are' : 'is'} coming at me (${where}); backing away, ${decision.names.length > 1 ? 'they are' : 'it is'} someone's and I leave ${decision.names.length > 1 ? 'them' : 'it'} alone.`;
         case 'ordered': return `${whatOf(decision).replace(/^./, c => c.toUpperCase())} ${decision.names.length > 1 ? 'are' : 'is'} coming at me (${where}); backing away, as I was told to.`;
         default: return `Getting away from ${whatOf(decision)} (${where}).`;
     }

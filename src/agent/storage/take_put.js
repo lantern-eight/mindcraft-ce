@@ -7,6 +7,7 @@
 //   |------------------------|------------------------------------|-----------------------------------------|
 //   | The bot's own, shared  | Free                               | Free                                    |
 //   | A player's             | When a player asks                 | When a player asks for that player's    |
+//   | Loot (a player said so)| Free                               | No: a found chest is never filled       |
 //   | Nobody has said        | No: it may be someone's            | No: it may be someone's                 |
 //
 // A player's chest may be taken from when any player asks, the way a friend fetching something for
@@ -16,17 +17,32 @@
 // neighbour's chest never fills with the bot's cobblestone.
 //
 // A chest nobody has said anything about is left alone by both. It may be loot out in the world, free
-// to take, or it may be in somebody's base. Telling the two apart is not built yet, so the bot asks,
-// and the single-chest commands (!takeFromChestAt, !putInChestAt) are there when a player names one.
+// to take, or it may be in somebody's base, and the bot does not tell the two apart by itself: a wrong
+// guess would loot someone's base. A player says which chests are loot, and the bot asks. Loot is taken
+// from like the bot's own, after the asker's chests and before other players'. It is never put away
+// into: "put your things away" must not fill a shipwreck's chest with cobblestone.
 //
-// This is a pure function: the chests, the book and the request in, a decision out.
-import { ME, SHARED, sameOwner } from './chest_book.js';
+// One chest a request names by where it is follows the same rule, read for that chest alone (useOne):
+//
+//   | Chest                  | A player asked (or nobody can tell)      | The bot's own idea              |
+//   |------------------------|------------------------------------------|---------------------------------|
+//   | The bot's own, shared  | Taking and putting                       | Taking and putting              |
+//   | Loot                   | Taking and putting: the player named it  | Taking only                     |
+//   | A player's             | Taking and putting, saying whose it is   | No: ask that player             |
+//   | Nobody has said        | This once, with a word about it          | No: ask whether it may          |
+//
+// A player who names a chest has said which chest they mean, so the bot uses it and says what it knows of
+// it. Using an unclaimed chest once does not make it loot: only a player saying so does.
+//
+// These are pure functions: the chests, the book and the request in, a decision out.
+import { LOOT, ME, SHARED, sameOwner } from './chest_book.js';
 
 /** The word for "the bot's own chests, then the shared ones". */
 export const ANY = 'any';
 
-// The order chests are taken from: the bot's own and the shared ones, then the asker's, then other players'.
-const OWN_OR_SHARED = 0, ASKERS = 1, OTHERS = 2;
+// The order chests are taken from: the bot's own and the shared ones, then the asker's, then loot, then
+// other players'.
+const OWN_OR_SHARED = 0, ASKERS = 1, FOUND = 2, OTHERS = 3;
 
 /**
  * The chests the bot may take things out of, and why the others are left.
@@ -45,6 +61,7 @@ export function takeFrom(chests, book, { asked = null, by = null } = {}) {
         const owner = book.ownerOf(chest);
         if (owner === null) left.push({ chest, owner, why: 'unknown' });
         else if (owner === ME || owner === SHARED) usable.push({ chest, owner, rank: OWN_OR_SHARED });
+        else if (owner === LOOT) usable.push({ chest, owner, rank: FOUND });
         // A player's chest: when a player is behind the request, or when nobody can tell (a player is never refused on a guess).
         else if (asked === false) left.push({ chest, owner, why: 'not_asked' });
         else usable.push({ chest, owner, rank: by && sameOwner(owner, by) ? ASKERS : OTHERS });
@@ -60,8 +77,8 @@ export function takeFrom(chests, book, { asked = null, by = null } = {}) {
  * @param {string} [request.whose] - ANY (the bot's own, then shared), ME, SHARED, or a player's name
  * @param {boolean|null} [request.asked]
  * @returns {{usable: {chest: object, owner: string, rank: number}[], left: {chest: object, owner: string|null, why: string}[]}}
- *   `rank`: the bot's own before shared, for ANY. `why`: "unknown", "other" (not whose was asked for),
- *   or "not_asked" (a player's chests, and no player asked)
+ *   `rank`: the bot's own before shared, for ANY. `why`: "unknown", "loot" (a found chest, never filled),
+ *   "other" (not whose was asked for), or "not_asked" (a player's chests, and no player asked)
  */
 export function putInto(chests, book, { whose = ANY, asked = null } = {}) {
     const usable = [], left = [];
@@ -69,9 +86,28 @@ export function putInto(chests, book, { whose = ANY, asked = null } = {}) {
     for (const chest of chests ?? []) {
         const owner = book.ownerOf(chest);
         if (owner === null) left.push({ chest, owner, why: 'unknown' });
+        else if (owner === LOOT) left.push({ chest, owner, why: 'loot' });
         else if (any ? owner !== ME && owner !== SHARED : !sameOwner(owner, whose)) left.push({ chest, owner, why: 'other' });
         else if (owner !== ME && owner !== SHARED && asked === false) left.push({ chest, owner, why: 'not_asked' });
         else usable.push({ chest, owner, rank: owner === ME ? 0 : owner === SHARED ? 1 : 2 });
     }
     return { usable, left };
+}
+
+/**
+ * Whether the bot may use one chest that a request names by where it is.
+ * @param {string|null} owner - what the chest book says of the chest: ME, SHARED, LOOT, a player's name, or
+ *   null when nobody has said
+ * @param {object} [request]
+ * @param {boolean|null} [request.asked] - false when the bot knows no player is behind it; null when it cannot tell
+ * @param {'take'|'put'} [way]
+ * @returns {{ok: true, note: 'players'|'unclaimed'|null}|{ok: false, why: 'not_asked'|'unknown'|'loot'}}
+ *   `note` is what to say with the result: the chest is another player's, or nobody has said whose it is.
+ *   `why` is as for takeFrom and putInto
+ */
+export function useOne(owner, { asked = null } = {}, way = 'take') {
+    if (owner === ME || owner === SHARED) return { ok: true, note: null };
+    if (owner === LOOT) return way === 'take' || asked !== false ? { ok: true, note: null } : { ok: false, why: 'loot' };
+    if (asked === false) return { ok: false, why: owner === null ? 'unknown' : 'not_asked' };
+    return { ok: true, note: owner === null ? 'unclaimed' : 'players' };
 }

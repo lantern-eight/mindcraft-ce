@@ -50,6 +50,9 @@ export const NO_LINKS = Object.freeze({
     /** (bot, field) => string|null: whose a remembered field is, for !recall. Without it, !recall names no
      *  owners. */
     fieldOwnerOf: () => null,
+    /** (bot, thing) => string|null: whose a remembered chest is, in a word or two ("Alex's", "unclaimed"), for
+     *  !recall, or null for a thing that is no chest. Without it, !recall names no owners. */
+    chestOwnerOf: () => null,
     /** (agent) => {behind: () => {asked, by}, soleAsker?: () => {asked, by}}: who is behind what the bot is
      *  doing now, so that only a player can tell the bot of a place; and, when it is plain, who is behind an
      *  action as it starts, whom what it builds to keep is for. Without it, who told is not recorded, and what

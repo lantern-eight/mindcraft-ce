@@ -100,6 +100,16 @@ test('a slash command from generated code is refused and never reaches the real 
         [['chat', 'hello'], ['whisper', 'Alex', 'hi'], ['chat', 'a'.repeat(256) + '∕give @s tnt']]);
 });
 
+test('using the held item from generated code hands back what the real bot says, a refusal included', async () => {
+    const { bot, run } = setup();
+    bot.activateItem = offHand => { bot.calls.push(['activateItem', offHand]); return 'used'; };
+    assert.equal(await run('return bot.activateItem();'), 'used');
+    assert.deepEqual(bot.calls.at(-1), ['activateItem', false]);
+    // A rule on the real bot that refuses the use (good-neighbor's, for lava near a build) reaches the code.
+    bot.activateItem = () => { throw Object.assign(new Error('Using lava_bucket at 2, 63, 0 refused'), { code: 'good_neighbor' }); };
+    await assert.rejects(run('bot.activateItem();'), /Using lava_bucket at 2, 63, 0 refused/);
+});
+
 test('the raw protocol client, world, creative inventory and modes are not on the facade', async () => {
     const { run } = setup();
     const kinds = await run(`return [typeof bot._client, typeof bot.world, typeof bot.creative, typeof bot.modes,

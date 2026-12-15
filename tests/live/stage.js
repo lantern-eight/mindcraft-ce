@@ -36,7 +36,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
  *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
- *   `summonVillager`, `summonGrown`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
+ *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
  *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says
  */
@@ -209,6 +209,19 @@ async function javaStage(port) {
         },
         /** Summons a mob that is sure to be grown: a plain `summon` makes a child now and then. */
         async summonGrown(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {Age:0,IsBaby:0b}`); },
+        /**
+         * Summons a mob that stays where it is put and shows whose it is, one mark at a time: `name` (a name
+         * tag), `tamed`, `young`, or `leashedTo` (the cell of a fence it is tied to). With no mark it is a grown
+         * one like any other. Answers false when this edition's console can't make that mark.
+         */
+        async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo } = {}) {
+            const marks = ['NoAI:1b', 'PersistenceRequired:1b', young ? 'Age:-24000' : 'Age:0'];
+            if (name) marks.push(`CustomName:"${name}"`);
+            if (tamed) marks.push(JAVA_HORSE_KIN.has(kind) ? 'Tame:1b' : 'Owner:[I;1,2,3,4]');
+            if (leashedTo) marks.push(`leash:[I;${leashedTo.join(',')}]`);
+            await cmd(`summon ${kind} ${x} ${y} ${z} {${marks.join(',')}}`);
+            return true;
+        },
         /** Sets a wooden door in a cell and the one over it, shut, across the way east and west. */
         async door(x, y, z) {
             await cmd(`setblock ${x} ${y} ${z} oak_door[half=lower,facing=east]`);
@@ -425,6 +438,19 @@ async function bedrockStage() {
             if (!BEDROCK_GROWN[kind]) throw new Error(`stage.js has no Bedrock event that makes a grown ${kind} yet`);
             await cmd(`summon ${kind} ${x} ${y} ${z} 0 0 ${BEDROCK_GROWN[kind]}`);
         },
+        // A Bedrock console names a mob as it summons it, and has an event for a tamed one and for a young one.
+        // It can't tie a mob to a fence. The mob is slowed until it can't take a step, as in `summonStill`.
+        async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo } = {}) {
+            if (leashedTo) return false;
+            if (name) await cmd(`summon ${kind} ${name} ${x} ${y} ${z}`);
+            else {
+                const event = tamed ? 'minecraft:on_tame' : young ? 'minecraft:entity_born' : BEDROCK_GROWN[kind];
+                if (!event) throw new Error(`stage.js has no Bedrock event that makes a grown ${kind} yet`);
+                await cmd(`summon ${kind} ${x} ${y} ${z} 0 0 ${event}`);
+            }
+            await cmd(`effect @e[type=${kind}] slowness 30000 255 true`);
+            return true;
+        },
         // A Bedrock server sets both halves of a door, and of a bed, from the one block named.
         async door(x, y, z) { await cmd(`setblock ${x} ${y} ${z} wooden_door`); },
         async bed(x, y, z) { await cmd(`setblock ${x} ${y} ${z} bed`); },
@@ -583,7 +609,9 @@ const BEDROCK_VILLAGERS = {
     'minecraft:spawn_farmer': ['farmer', 'fisherman', 'shepherd', 'fletcher', 'mason'],
 };
 // The event that makes a grown mob, for each kind the scenes summon that way.
-const BEDROCK_GROWN = { sheep: 'spawn_adult', zombie: 'minecraft:as_adult' };
+const BEDROCK_GROWN = { sheep: 'spawn_adult', zombie: 'minecraft:as_adult', cow: 'minecraft:ageable_grow_up' };
+// The mobs a Java console tames with `Tame`, where the others take an owner.
+const JAVA_HORSE_KIN = new Set(['horse', 'donkey', 'mule', 'llama', 'trader_llama', 'camel', 'skeleton_horse', 'zombie_horse']);
 // What `summon` adds for a kind of mob, as each edition's console writes it: a zombie grown, and on Java a
 // creeper whose blast reaches nothing.
 const JAVA_SUMMONED = { zombie: ',IsBaby:0b', creeper: ',ExplosionRadius:0b' };

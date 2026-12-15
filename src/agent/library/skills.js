@@ -7,6 +7,8 @@ import { walkWith, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
+import { sparedBy } from './mob_rule.js';
+import { chestRefusal } from './chest_rule.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, climbToSurface } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { digDownWayOf } from './dig_down_way.js';
@@ -401,11 +403,23 @@ export async function attackNearest(bot, mobType, kill=true) {
     bot.modes.pause('cowardice');
     if (mobType === 'drowned' || mobType === 'cod' || mobType === 'salmon' || mobType === 'tropical_fish' || mobType === 'squid')
         bot.modes.pause('self_preservation'); // so it can go underwater. TODO: have an drowning mode so we don't turn off all self_preservation
-    // Fork hook (docs/core-hooks.md, 27): look around first when nothing is near.
-    await lookBeforeSearch(bot, world.getNearbyEntities(bot, 24).find(entity => entity.name === mobType)?.position);
-    const mob = world.getNearbyEntities(bot, 24).find(entity => entity.name === mobType);
+    // Fork hooks (docs/core-hooks.md, 27 and 63): look around first when nothing the bot may attack is near, and
+    // take the nearest one it may, past those that are someone's. One that is someone's, seen before the bot
+    // turned to look, is still why nothing is attacked when the turn leaves it out of view.
+    const inView = world.getNearbyEntities(bot, 24).filter(entity => entity.name === mobType);
+    const leftAlone = inView.map(entity => sparedBy(bot, entity));
+    await lookBeforeSearch(bot, inView.find((entity, i) => !leftAlone[i])?.position);
+    const mobs = world.getNearbyEntities(bot, 24).filter(entity => entity.name === mobType);
+    const mob = mobs.find(entity => !sparedBy(bot, entity));
     if (mob) {
         return await attackEntity(bot, mob, kill);
+    }
+    // Every one in view is left alone, or one seen before the turn was: say why. A wild one that wandered out of
+    // view meanwhile is simply not found.
+    const why = mobs.length ? sparedBy(bot, mobs[0]) : leftAlone.find(Boolean);
+    if (why) {
+        log(bot, why);
+        return false;
     }
     log(bot, 'Could not find any '+mobType+' to attack.');
     return false;
@@ -423,6 +437,12 @@ export async function attackEntity(bot, entity, kill=true) {
      * await skills.attackEntity(bot, entity);
      **/
 
+    // Fork hook (docs/core-hooks.md, 63): a player or a mob the bot leaves alone is not attacked.
+    const spared = sparedBy(bot, entity);
+    if (spared) {
+        log(bot, spared);
+        return false;
+    }
     let pos = entity.position;
     await equipHighestAttack(bot)
 
@@ -481,7 +501,8 @@ export async function defendSelf(bot, range=9) {
     bot.modes.pause('self_defense');
     bot.modes.pause('cowardice');
     let attacked = false;
-    const shouldFight = entity => mc.isHostile(entity) && entity.name !== 'creeper';
+    // Fork hook (docs/core-hooks.md, 63): not one the bot leaves alone.
+    const shouldFight = entity => mc.isHostile(entity) && entity.name !== 'creeper' && !sparedBy(bot, entity);
     let enemy = world.getNearestEntityWhere(bot, shouldFight, range);
     while (enemy) {
         await equipHighestAttack(bot);
@@ -1125,6 +1146,12 @@ export async function putInChest(bot, itemName, num=-1) {
         return false;
     }
     let to_put = num === -1 ? item.count : Math.min(num, item.count);
+    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to put things in.
+    const refused = chestRefusal(bot, chest, 'put');
+    if (refused) {
+        log(bot, refused);
+        return false;
+    }
     await goToPosition(bot, chest.position.x, chest.position.y, chest.position.z, 2);
     const chestContainer = await bot.openContainer(chest);
     await chestContainer.deposit(item.type, null, to_put);
@@ -1147,6 +1174,12 @@ export async function takeFromChest(bot, itemName, num=-1) {
     let chest = nearestChest(bot);
     if (!chest) {
         log(bot, `Could not find a chest or barrel nearby.`);
+        return false;
+    }
+    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to take from.
+    const refused = chestRefusal(bot, chest, 'take');
+    if (refused) {
+        log(bot, refused);
         return false;
     }
     await goToPosition(bot, chest.position.x, chest.position.y, chest.position.z, 2);

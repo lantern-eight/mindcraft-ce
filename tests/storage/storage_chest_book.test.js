@@ -229,3 +229,13 @@ test('a damaged file, or one from another world, is set aside and the book start
     writeFileSync(path.join(dir, 'chests.json'), '{ not json');
     assert.equal(loadChestBook(dir, { scope: SCOPE, warn: () => {} }).size, 0);
 });
+
+test('loot is an owner word of its own: a found chest, which is no player\'s', () => {
+    const book = createChestBook({ scope: 'test' });
+    const found = { x: 5, y: 40, z: 5, also: null, name: 'chest' };
+    book.mark(found, { owner: 'Loot', by: 'Alice' });
+    assert.equal(book.ownerOf(found), 'loot', 'kept as the word, however it was spelled');
+    assert.equal(book.sortingOf(found), 'asked');
+    assert.deepEqual(book.owners(), [], 'and it is not a player');
+    assert.equal(book.list({ owner: 'LOOT' }).length, 1);
+});

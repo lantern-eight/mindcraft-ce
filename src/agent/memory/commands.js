@@ -95,7 +95,7 @@ function placeLine(memory, here, place, t = Date.now()) {
  * @param {{x:number,y:number,z:number}} here - where the bot is
  * @param {string} what - what the model asked about
  */
-export function recallText(memory, here, what, { limit = 5, now = Date.now, ownerOf = () => null } = {}) {
+export function recallText(memory, here, what, { limit = 5, now = Date.now, ownerOf = () => null, chestOwnerOf = () => null } = {}) {
     const query = String(what ?? '').trim();
     const key = query.toLowerCase().replace(/\s+/g, '_');
     const t = now();
@@ -130,11 +130,14 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     }
 
     // Blocks. Things come with when they were last seen and where the bot stood; plain blocks come from the cells.
+    // Whose each chest is comes from whatever keeps that (chest sorting's chest book), when it is on.
+    const whoseChest = thing => { try { return chestOwnerOf(thing) || null; } catch { return null; } };
     const kindWord = KIND_WORDS[key];
     if (kindOf(key) || kindWord) {
         const hits = kindOf(key) ? memory.things.nearest([key], here, { limit }) : memory.things.nearest(null, here, { kinds: [kindWord], limit });
         if (hits.length) {
             const lines = hits.map((hit, i) => hitLine(hit, i === 0, kindOf(key) ? '' : `${hit.name} `)
+                + `${whoseChest(hit) ? `; ${whoseChest(hit)}` : ''}`
                 + `${hit.contents ? `; inside ${ago(t - hit.contents.at)}: ${contentsOf(hit.contents.items) || 'nothing'}` : ''}${hit.text ? `; it says "${hit.text}"` : ''}`);
             const more = kindOf(key) ? memory.things.count(key) - hits.length : 0;
             sections.push(`REMEMBERED ${key} (nearest first)\n${lines.join('\n')}${more > 0 ? `\n- and ${more} more farther away` : ''}`);
@@ -150,7 +153,7 @@ export function recallText(memory, here, what, { limit = 5, now = Date.now, owne
     // Items: what was in the containers it opened, or on the shelves whose fronts it saw.
     const holders = memory.things.findItem(key, here, { limit });
     if (holders.length) {
-        sections.push(`IN CONTAINERS YOU LOOKED INTO\n${holders.map((hit, i) => `- ${hit.name} at ${hit.x}, ${hit.y}, ${hit.z}: ${contentsOf(hit.items)} `
+        sections.push(`IN CONTAINERS YOU LOOKED INTO\n${holders.map((hit, i) => `- ${hit.name} at ${hit.x}, ${hit.y}, ${hit.z}${whoseChest(hit) ? ` (${whoseChest(hit)})` : ''}: ${contentsOf(hit.items)} `
             + `(looked ${ago(t - hit.lookedAt)}), ${whereFrom(here, { x: hit.x + 0.5, y: hit.y + 0.5, z: hit.z + 0.5 })}${i === 0 ? walkText(memory, here, hit) : ''}`).join('\n')}`);
     }
 
@@ -297,6 +300,8 @@ export function withNotes(result, memory) {
 const memoryOf = storeOf;
 // Whose a remembered field is, when memory was handed a way to ask (its `fieldOwnerOf` link).
 const fieldOwnerOf = (agent, field) => agent.worldMemory?.links?.fieldOwnerOf(agent.bot, field) ?? null;
+// Whose a remembered chest is, the same way (its `chestOwnerOf` link).
+const chestOwnerOf = (agent, thing) => agent.worldMemory?.links?.chestOwnerOf(agent.bot, thing) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 
 // The map's !mapRecall (Cartography) tells what the ground was like at a spot given by x and z. A question put
@@ -316,7 +321,8 @@ export const recallCommand = {
         const spot = mapRecall && mapOn(agent) ? String(what ?? '').match(SPOT) : null;
         if (spot) return mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
         return memoryOf(agent)
-            ? recallText(memoryOf(agent), agent.bot.entity.position, what, { ownerOf: field => fieldOwnerOf(agent, field) }) : OFF;
+            ? recallText(memoryOf(agent), agent.bot.entity.position, what,
+                { ownerOf: field => fieldOwnerOf(agent, field), chestOwnerOf: thing => chestOwnerOf(agent, thing) }) : OFF;
     },
 };
 

@@ -88,7 +88,7 @@ try {
     assert.ok(installGoodNeighbor(agent), 'good-neighbor rules installed');
     const bookDir = tempDir('storage-live-book-');
     const storage = installStorage(agent, { bookDir });
-    assert.deepEqual(storage?.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt'], 'chest sorting is on');
+    assert.deepEqual(storage?.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!markRememberedChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt'], 'chest sorting is on');
     // The last few things the bot did with a chest, kept so that a run that goes wrong can say where.
     const lately = [];
     const note = text => { lately.push(text); if (lately.length > 12) lately.shift(); };
@@ -227,7 +227,7 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.match(result.text, /^The chest here \(Alice's\) is already in order\. Nothing was moved\./);
         const recall = getCommand('!recall').perform(agent, 'cobblestone');
-        assert.match(recall, /IN CONTAINERS YOU LOOKED INTO\n- chest at -12, 70, -14: cobblestone 75 /, recall);
+        assert.match(recall, /IN CONTAINERS YOU LOOKED INTO\n- chest at -12, 70, -14 \(Alice's\): cobblestone 75 /, recall);
     });
 
     await step('the sealed chest inside the same distance was never found, so never touched', async () => {

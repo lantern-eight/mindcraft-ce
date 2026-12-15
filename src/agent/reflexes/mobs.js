@@ -7,12 +7,18 @@
 // be read from the live mob behind the wall). Whether a mob is aiming or has a target is asked of the
 // edition seam: a player sees a bow raised, arms out.
 //
+// Whether a mob is one the bot leaves alone (someone's: named, tamed, on a lead) is asked where the attack
+// skills ask it (library/mob_rule.js), of a mob in view. Such a mob is never fought: the bot backs away from it
+// when it comes, as under a standing order to.
+//
 // Creepers are left out: the creeper reflex owns them.
 import * as world from '../library/world.js';
 import * as mc from '../../utils/mcdata.js';
+import { sparedBy } from '../library/mob_rule.js';
 import settings from '../settings.js';
 import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
+import { RETREAT_TO } from './mob_decide.js';
 import { offHandOf, shieldTuning } from './shield.js';
 
 const LOOK_WITHIN = 24;
@@ -30,8 +36,8 @@ const provoked = (bot, edition, entity) => PROVOKABLE.has(entity.name) && entity
  * @param {object} [beat] - the beat of shots heard (shot_beat.js): an archer whose next shot is due counts as
  *     drawing, where the game shows no bow drawn
  * @returns {{id:number, name:string, position:object, distance:number, seenNow:boolean, aiming:boolean,
- *     drawing:boolean, aggressive:boolean, height:number}[]} drawing: about to loose a shot (a bow drawn),
- *     the moment to raise a shield
+ *     drawing:boolean, aggressive:boolean, spared:boolean, height:number}[]} drawing: about to loose a shot
+ *     (a bow drawn), the moment to raise a shield. spared: one the bot may not attack
  */
 export function mobsAround(bot, dying = new Set(), beat = null) {
     const edition = editionOf(bot.registry);
@@ -49,6 +55,7 @@ export function mobsAround(bot, dying = new Set(), beat = null) {
                 drawing: seenNow && (edition.isDrawing(bot.registry, entity, eye)
                     || (shieldTuning.beat && Boolean(beat?.due(entity.id, edition.shotBeatMs(entity.name, bot.game?.difficulty))))),
                 aggressive: seenNow && edition.isAggressive(bot.registry, entity),
+                spared: seenNow && Boolean(sparedBy(bot, entity)),
             };
         });
 }
@@ -58,14 +65,17 @@ export function mobInView(bot, id) {
     return world.getNearbyEntities(bot, LOOK_WITHIN).find(entity => entity.id === id && entity.lastSeenAt === undefined) ?? null;
 }
 
+// How the decisions take a mob the bot leaves alone: as one it was told to back away from.
+const SPARED = Object.freeze({ stance: 'flee', distance: RETREAT_TO, spared: true });
+
 /**
- * The standing order that applies to each mob now, as the decisions ask for it.
+ * The standing order that applies to each mob now, as the decisions ask for it. A mob the bot leaves alone is
+ * backed away from, whatever the orders say of its kind.
  * @param {object|null} orders - the standing orders (orders.js), or none
  * @param {object} self - from selfOf
  */
 export function ordersFor(orders, self) {
-    if (!orders) return () => null;
-    return mob => orders.orderFor(mob.name, self);
+    return mob => (mob.spared ? SPARED : orders?.orderFor(mob.name, self) ?? null);
 }
 
 // What the reflexes say goes to chat at most once every 2 seconds, and the same line at most once every 30
