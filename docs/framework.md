@@ -286,6 +286,7 @@ THE LIFE: the bot's own moments
 | `src/agent/turn/points.js` | Pipelines `MESSAGE` and `RESULT`; the slot `ASKER` |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER` |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
+| `src/agent/npc/points.js` | The slot `NPC`: the agent's NPC goals and blueprints, which the prompt's `$BLUEPRINTS` asks for |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES` |

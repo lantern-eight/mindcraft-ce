@@ -5,7 +5,6 @@ import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
 import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction } from './commands/index.js';
 import { ActionManager } from './action_manager.js';
-import { NPCContoller } from './npc/controller.js';
 import { MemoryBank } from './memory_bank.js';
 import convoManager from './conversation.js';
 import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
@@ -59,7 +58,6 @@ export class Agent {
         
         this.history = new History(this);
         this.coder = new Coder(this);
-        this.npc = new NPCContoller(this);
         this.memory_bank = new MemoryBank();
         this.decisions = new DecisionService(this, this.prompter.profile.decisions ?? settings.decisions);
         convoManager.initAgent(this);
@@ -544,9 +542,6 @@ export class Agent {
                 }
             }, 1000);
         });
-
-        // Init NPC controller
-        this.npc.init();
 
         // This update loop ensures that each update() is called one at a time, even if it takes longer than the interval
         const INTERVAL = 300;

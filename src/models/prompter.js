@@ -18,6 +18,7 @@ import { UsageMeter } from './usage.js';
 import { layoutPrompt, freshParts, withFresh as appendFresh } from './prompt_layout.js';
 import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/service.js';
 import { selfPrompterOf } from '../agent/self_prompting/points.js';
+import { npcOf } from '../agent/npc/points.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -302,13 +303,13 @@ export class Prompter {
             prompt = prompt.replaceAll('$LAST_GOALS', goal_text.trim());
         }
         if (prompt.includes('$BLUEPRINTS')) {
-            if (this.agent.npc.constructions) {
-                let blueprints = '';
-                for (let blueprint in this.agent.npc.constructions) {
-                    blueprints += blueprint + ', ';
-                }
-                prompt = prompt.replaceAll('$BLUEPRINTS', blueprints.slice(0, -2));
+            // Fork hook (docs/core-hooks.md, 70): the blueprints are the npc_goals module's, asked of its slot.
+            const constructions = npcOf(this.agent)?.constructions;
+            let blueprints = '';
+            for (let blueprint in constructions ?? {}) {
+                blueprints += blueprint + ', ';
             }
+            prompt = prompt.replaceAll('$BLUEPRINTS', blueprints.slice(0, -2));
         }
 
         // check if there are any remaining placeholders with syntax $<word>
