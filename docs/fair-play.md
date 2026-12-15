@@ -249,8 +249,9 @@ Fair play is honest about what it doesn't cover yet:
   ([native-vision.md](native-vision.md)).
 - **Good-neighbor rules:** the bot doesn't break other players' builds, doesn't attack other players or their
   animals, and on its own idea doesn't take from or fill their chests ([good-neighbor.md](good-neighbor.md)).
-- **The code runner isn't a CPU sandbox.** Model-written code that loops forever without waiting stalls
-  the agent. Keep `allow_insecure_coding` off unless you need it.
+- **The code runner isn't a CPU sandbox.** Every loop in model-written code checks for a stop, so a loop that
+  never waits ends at the code's time limit (`code_timeout_mins`, ten minutes by default). Until then it stalls
+  the agent, which can't read a stop command meanwhile; with the limit off (`-1`) it runs for good. Keep `allow_insecure_coding` off unless you need it.
 
 ## For Developers
 

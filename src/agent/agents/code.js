@@ -101,7 +101,7 @@ export class CodeAgent {
                 // Fair play: keep the augment in memory and run it in the fair-play compartment,
                 // instead of writing a module into src/ and importing it with full host access.
                 const tool = fairRunner
-                    ? this._registerFair(fairRunner, spec, response.function_body)
+                    ? this._registerFair(fairRunner, spec, functionBody)
                     : await this._saveAndRegister(augment_name, source);
                 log.info(`Generated augment: ${augment_name}`);
                 return tool;

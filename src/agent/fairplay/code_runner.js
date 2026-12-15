@@ -14,8 +14,11 @@
 // No agent, no process, no require/import, no timers. Every snippet gets a fresh compartment, so code
 // can't leave something on a global for a later snippet to trip over.
 //
-// What this does NOT give: protection from a CPU-bound loop (`while (true) {}` without an await stalls
-// the agent). That needs a worker thread or process. Keep allow_insecure_coding off unless you need it.
+// Code reaches the runner with a stop check at the top of every loop, put in where it is staged
+// (src/agent/loop_guard.js), so a loop that never awaits still ends at the action's time limit
+// (`code_timeout_mins`). What this does NOT give: protection from CPU-bound work that is not a loop, such as
+// one huge built-in call; that needs a worker thread or process. Keep allow_insecure_coding off unless you
+// need it.
 import { lockdown, makeCompartment } from '../library/lockdown.js';
 import { createFairBot } from './fair_bot.js';
 
