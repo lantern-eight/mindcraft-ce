@@ -73,6 +73,7 @@ license. The ones this fork's additions lean on most:
 | [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol) (PrismarineJS) | Speaking the Bedrock Edition protocol. Installed on the `bedrock` branch, through mineflayer, from a branch that adds the HTTP hand-off of current dedicated servers | MIT |
 | [nethernet](https://github.com/PrismarineJS/node-nethernet) (PrismarineJS) | The transport under bedrock-protocol that current Bedrock servers speak | MIT |
 | [SES](https://github.com/endojs/endo) (Hardened JavaScript) | The compartment that model-written code runs in | Apache-2.0 |
+| [espree](https://github.com/eslint/js) (ESLint) | Parsing model-written code to put a stop check in its loops (`src/agent/loop_guard.js`). Installed with ESLint, which lints that code | BSD-2-Clause |
 | [node-canvas](https://github.com/Automattic/node-canvas) | Drawing the routing head-to-head's route maps (`tests/live/route_map.js`). Inherited from Mindcraft-CE, which draws its vision camera with it | MIT |
 | [three.js](https://github.com/mrdoob/three.js) | The 3D view of the route maps' pages. Inherited from Mindcraft-CE; each page the route maps write carries a copy of it and of its OrbitControls, with their MIT notice | MIT |
 
@@ -355,7 +356,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`,
   `src/agent/library/drop_look.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`,
-  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/loop_guard.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`
 - `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/framework/*.test.js`, `tests/body/*.test.js`, `tests/action/*.test.js`, `tests/turn/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/corridor/*.test.js`, `tests/self_prompting/*.test.js`, `tests/npc/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`,
   `tests/world_queries.test.js`, `tests/world_free_space.test.js`, `tests/world_unknown_block.test.js`,
@@ -363,7 +364,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
   `tests/pathfinder_diagonal_corners.test.js`, `tests/game_data_shears.test.js`,
   `tests/pickup_items_from_beside.test.js`, `tests/action_error_privacy.test.js`,
-  `tests/action_error_message.test.js`, `tests/action_stop_race.test.js`, `tests/action_deadline.test.js`, `tests/position_throttle.test.js`, `tests/wood_types.test.js`,
+  `tests/action_error_message.test.js`, `tests/action_stop_race.test.js`, `tests/action_deadline.test.js`, `tests/loop_guard.test.js`, `tests/position_throttle.test.js`, `tests/wood_types.test.js`,
   `tests/door_types.test.js`, `tests/door_walk.test.js`, `tests/door_search.test.js`, `tests/hunting_babies.test.js`, `tests/idle_staring_babies.test.js`, `tests/baby_villagers.test.js`,
   `tests/villager_profession.test.js`, `tests/villagers_edition.test.js`, `tests/item_goal_hunt.test.js`,
   `tests/craft_table_placement.test.js`, `tests/craft_no_recipe.test.js`, `tests/place_block_failure.test.js`,

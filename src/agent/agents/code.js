@@ -6,6 +6,7 @@ import { codeAgentResponseFormat } from './responseFormat.js';
 import settings from '../settings.js';
 import { createLogger } from '../../utils/logger.js';
 import { codeRunnerFor } from '../action/points.js';
+import { guardLoops } from '../loop_guard.js';
 
 const log = createLogger('CodeAgent');
 
@@ -91,8 +92,10 @@ export class CodeAgent {
                 continue;
             }
 
+            // A loop that never awaits would hold the thread past every stop and time limit; each one checks for a stop.
+            const functionBody = guardLoops(response.function_body);
             const source = this._buildAugmentFile(
-                augment_name, description, parameters, response.function_body
+                augment_name, description, parameters, functionBody
             );
 
             try {
