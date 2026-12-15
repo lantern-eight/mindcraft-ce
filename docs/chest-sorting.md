@@ -43,9 +43,23 @@ keeps a small "chest book" of what it was told: for each chest, whose it is and 
 | A player's name | That player's chest | Someone says so |
 | `shared` | Everyone's, the bot included | Someone says so |
 | The bot | The bot's own | The bot placed it on its own idea, or someone says so |
+| `loot` | A chest found out in the world, which is nobody's: a shipwreck's, a mineshaft's. The bot takes from it freely and never puts things in it | A player says so. The bot on its own idea can't |
 | Unknown | Nobody has said | The default |
 
 - **The bot never guesses an owner** from who stands near a chest or what is in it. It asks.
+- **Nor does it guess that a chest is loot.** A chest out in the world and a chest in someone's base look
+  the same, and a wrong guess would loot the base. So a player says which chests are loot, and until then a
+  found chest is left alone like any other nobody has spoken for.
+- **On its own idea the bot says nothing of a chest that isn't its own or shared:** not whose it is, not
+  whether it may be sorted unasked, not what it is for. Marking a chest nobody has spoken for as its own or
+  shared would unlock it for the bot's own use, and marking a player's chest `always` would let it sort that
+  chest unasked. `!markChest`, `!markChests`, `!markRememberedChests` and `!chestFor` are refused then, with
+  what to ask. Of its own and shared chests it says what it likes. A player who asks is never refused.
+- **Many chests are unlocked with one sentence.** With [world memory](world-memory.md) on, the bot remembers
+  chests it saw far away. "Anything more than 100 blocks out is loot" is
+  `!markRememberedChests("anywhere", 100, "loot")`, and "the chests in the mineshaft are loot" is
+  `!markRememberedChests("mineshaft", 0, "loot")` for a place it knows by name. Only chests nobody has spoken
+  for are marked, and only the ones it remembers now: a chest it finds later it asks about again.
 - **The latest word wins,** whoever says it. No player is refused.
 - **A new owner starts with that owner's default permission.** "Always sort it" was the old owner's word.
 - **Names** are matched without regard to capitals. An owner may be offline. A name the bot has not met
@@ -142,11 +156,13 @@ own setting; it needs chest sorting on, which keeps whose each chest is:
 |---|---|---|
 | The bot's own, or shared | Yes (own first) | Yes |
 | A player's | Only when the request names that player, and a player asked | When a player asks: the asker's own first, then other players'. Never on the bot's own idea |
+| `loot` | No, whatever is asked for: "put your things away" must not fill a shipwreck's chest with cobblestone | Yes, on the bot's own idea too: after the asker's own chests, before other players' |
 | Nobody has said whose | No | No |
 
 A chest nobody has spoken for may be loot out in the world, or it may be in someone's base, and the bot
-can't tell the two apart yet. So both commands leave it alone and name it, and the model can ask whose it
-is. `!takeFromChestAt` and `!putInChestAt` still work on one chest a player names.
+doesn't tell the two apart by itself. So both commands leave it alone and name it, and the model can ask
+whose it is: a player who says it is a found chest makes it `loot`. `!takeFromChestAt` and `!putInChestAt`
+still work on one chest a player names (see [What the Model Can Ask](#what-the-model-can-ask)).
 
 **What the bot keeps** when it puts away `all`, as a player clearing their bag into a chest would: the best
 pickaxe, axe, shovel, hoe and sword (an enchanted or named one first, then the least worn), one spare
@@ -167,8 +183,21 @@ Among equals the bot's own chests come before shared ones, then the nearest. A k
 goes on into the next by the same rules. Room is counted in slots with each item's real stack size.
 
 **Fetching** takes from one chest that has all of it when there is one, else from the nearest first. When
-no chest it may take from has the item, the result says which chests it was left out of and why, or names
-items with a like name that the bot remembers ("iron" finds `iron_ingot` and `raw_iron`). `!fetchItem` only
+it comes up short, the result says which chests the item was left in and why, or names items with a like
+name that the bot remembers ("iron" finds `iron_ingot` and `raw_iron`).
+
+**It asks when it matters.** A chest nobody has spoken for that held the item comes with the question for a
+player, and with [world memory](world-memory.md) on that reaches past the 64 blocks a fetch walks: the bot
+remembers what was in every chest it opened, however far away.
+
+```
+You know of no iron_ingot in a chest you may take from within 64 blocks.
+- Farther away, you remember 12 iron_ingot in an unclaimed chest at 120, 40, -300 (323 blocks away): ask a player whether you may take from it. If they say it is a found chest, mark it with !markChest(120, 40, -300, "loot", "same"); for this once, a player can have you use !takeFromChestAt.
+- Farther away, you remember 7 iron_ingot in the chest at 300, 40, 0 (loot), 300 blocks away: go there and fetch again.
+```
+
+So the model asks "there's a chest at 120, 40, -300 with iron in it, may I take from it?", and a yes makes it
+`loot`. `!recall chest` shows whose each remembered chest is, `unclaimed` for one nobody has spoken for. `!fetchItem` only
 puts it in the bot's bag; `!bringItem` also hands it over. Other modules fetch the same way, by these rules:
 smelting fetches an empty bucket for a lava farm ([smelting.md](smelting.md#lava-from-a-lava-farm)), asking
 through `src/agent/library/fetch_way.js`, which chest storage fills in for the bot. And they put things away
@@ -356,13 +385,15 @@ A list with a shelf in it:
 | `!markChest(x, y, z, owner, sorting)` | Says whose one chest is, how it may be sorted, or both. On a shelf, whose it is |
 | `!chestFor(x, y, z, what)` | Says what one chest is for: a group, items, `inbox`, `anything`, or `unknown` to forget it. See [What a Chest Is For](#what-a-chest-is-for) |
 | `!markChests(which, distance, owner, sorting)` | The same for several chests in view at once. `which` is `unknown` for the ones with no owner yet, or a current owner. It never changes another owner's chests |
+| `!markRememberedChests(place, beyond, owner)` | Says whose the chests the bot remembers are, however far away: those inside a place it knows by name (`"anywhere"` for none), more than `beyond` blocks from where it stands (0 for no limit), or both. It has to be told one of the two, marks only chests with no owner yet, and needs world memory |
 | `!sortChest(x, y, z)` | Sorts one chest by itself |
 | `!sortChests(whose, distance)` | Sorts one owner's chests in view within `distance` blocks (1 to 32), together. `whose` is a player's name, `shared`, the bot's own name, or `approved` for every chest marked `always` |
 | `!viewChestAt(x, y, z)` | Says what one chest holds, added up by kind, and whose it is |
 | `!takeFromChestAt(x, y, z, item_name, num)` | Takes up to `num` of an item out of one chest |
 | `!putInChestAt(x, y, z, item_name, num)` | Puts up to `num` of an item the bot carries into one chest |
 
-- **`owner`** is a player's name, `shared`, the bot's own name, `unknown`, or `same` to leave it as it is.
+- **`owner`** is a player's name, `shared`, the bot's own name, `loot` (when a player says a chest is a found
+  one), `unknown`, or `same` to leave it as it is.
 - **`sorting`** is `always`, `asked`, `never`, or `same`.
 - **The bot's own chests go by the bot's name.** "Mine" and "me" are refused: the model speaks for
   several people, and the word could mean the player or the bot.
@@ -414,8 +445,28 @@ Took 10 sand from the chest at 41, 70, 4, which is Bob's.
 - **What moved is counted from the chest afterwards.** With no room in the bot's inventory, or in the
   chest, what fits is moved and the result says how much that was.
 - **A number larger than what is there moves all of it.**
-- **They say whose the chest is and refuse nothing.** Whose chests the bot may take from is not decided
-  yet (see [Known Limits](#known-limits)).
+- **Looking in is never refused,** and the result says whose the chest is.
+- **Taking out and putting in follow whose the chest is.** A player who names a chest has said which one
+  they mean, so the bot uses it. On its own idea the bot uses only what is its to use:
+
+  | Chest | A player asked | The bot's own idea |
+  |---|---|---|
+  | The bot's own, or shared | Yes | Yes |
+  | `loot` | Yes, putting in too: the player named it | Taking only |
+  | A player's | Yes, and the result says whose it is | No: the result says to ask that player |
+  | Nobody has said whose | Yes, this once, and the result says nobody has said whose it is | No: the result says to ask a player whether it may |
+
+  Using a chest nobody has spoken for once does not make it `loot`: the request may have been for a friend's
+  chest. Only a player saying it is loot does. When the bot can't tell who is behind a request, it counts as
+  asked: a player is never refused on a guess.
+
+```
+Took 2 iron_ingot from the chest at 12, 40, -30, which has no known owner. Nobody has said whose this chest is: if it is a found chest and you may use it again, a player can say it is loot (!markChest(12, 40, -30, "loot", "same")).
+```
+
+```
+Nobody has said whose the chest at 12, 40, -30 is, so it may be someone's: you may not take from it on your own idea. Ask a player whether you may. If they say it is a found chest that is nobody's, mark it with !markChest(12, 40, -30, "loot", "same") and it is yours to take from.
+```
 
 How a conversation goes:
 
@@ -424,6 +475,7 @@ How a conversation goes:
 | "Sort my chests" (Alice) | `!sortChests("Alice", 16)` | Hers are sorted. The result names three chests with no owner, and the bot asks whose they are |
 | "They're mine too" | `!markChests("unknown", 16, "Alice", "same")`, then the sort again | All of hers are sorted |
 | "Keep them tidy from now on" | `!markChests("Alice", 16, "same", "always")` | Later, on its own, `!sortChests("approved", 16)` includes them |
+| "Anything past 100 blocks from here is fair game" | `!markRememberedChests("anywhere", 100, "loot")` | The chests it remembers out there are loot: it fetches from them on its own idea, and never fills them |
 
 The model only decides to ask. Which chests a request may touch, and which stack goes where, are worked
 out in code, so the same mess is always sorted the same way, and a sort can be tested without a model.
@@ -487,10 +539,10 @@ Nothing is lost in any of these.
 
 - **The bot believes what it is told.** Any player can say whose a chest is, and can ask for any chest
   to be sorted. Refusing a player is not built.
-- **Owners limit sorting, putting away and fetching,** not the single-chest commands: `!takeFromChestAt` and
-  `!putInChestAt` refuse nothing.
-- **A chest nobody has spoken for is never used to put away or fetch,** even loot out in the world. Telling
-  that from a chest in someone's base is not built.
+- **A player who asks is believed.** `!takeFromChestAt` and `!putInChestAt` use any chest a player names,
+  another player's too, and say whose it was. Only the bot acting on its own idea is refused.
+- **A chest nobody has spoken for is never used to put away or fetch,** even loot out in the world, until a
+  player says it is loot. The bot doesn't tell a found chest from one in someone's base by itself.
 - **There is no list of what to keep** beyond the built-in one; a player can ask to put one item away.
 - **Fetching does not craft** what no chest holds; only `!getTool` crafts, and only tools. It does not
   smelt, so iron that is still ore doesn't count, and it never mines what is missing.
@@ -541,7 +593,7 @@ The code is in `src/agent/storage/`.
 | `hand_over.js` | Hands an item to a player: walks up close, throws it chest high, sees it taken. Used by `!bringItem`; `!givePlayer` keeps Mindcraft's own |
 | `tool_kit.js` | What a tool takes to craft, what the bag and the chests are short of, and which material "any" tries first. A pure function |
 | `stow_commands.js` | `!putAway`, `!fetchItem`, `!bringItem`, `!getTool` and `!fileInbox`, and the text of their results |
-| `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book |
+| `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book, hands good-neighbor rules the rule for one chest (`library/chest_rule.js`), and tells `!recall` whose a chest is (`library/chest_owners.js`) |
 
 The chest book is saved under `bots/<name>/storage/`, one `chests.json` per world and dimension, so a world
 opened to LAN keeps whose chests are whose from one session to the next. A world is known the same way as

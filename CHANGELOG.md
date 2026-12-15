@@ -9,6 +9,105 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.51.0-bedrock.1.53.0] - 2026-12-15
+
+Good-neighbor rules grow from other players' builds to players themselves, animals, chests and hazards. The bot
+never attacks another player, leaves alone a mob that is plainly someone's, keeps lava, fire and TNT away from
+what is someone's, and on its own idea uses only the chests that are its to use. A player can mark a protected
+area and a loot chest from the chat. Routes dug up under a pond, a lake or ground full of flooded caves get past
+the water that breaks in.
+
+### Added
+
+- Good-neighbor rules cover players and animals. The bot never attacks another player (`good_neighbor.protect_players`,
+  on by default; the model has no `!attackPlayer` command then). And it leaves alone a mob that is plainly
+  someone's: one with a name tag, a tamed one, one on a lead, an animal that is fenced in, and a young animal
+  (`good_neighbor.protect_animals`, which was reserved). A hit on one is refused with the reason, whatever tries
+  it. A player lets the bot take animals from a pen by typing `!allowHunt cow 2` in chat
+  ([docs/good-neighbor.md](docs/good-neighbor.md#players-and-animals)).
+- Good-neighbor rules keep lava, fire and TNT away from what is someone's: a lava bucket is not emptied within
+  6 blocks of a block the bot may not break, of another player or of an animal it leaves alone, flint and steel
+  or a fire charge not used within 4 blocks (of blocks, only those that burn), and TNT not placed within 8
+  ([docs/good-neighbor.md](docs/good-neighbor.md#lava-fire-and-tnt)).
+- A chest can be marked `loot`: a chest found out in the world that a player says is nobody's
+  (`!markChest(x, y, z, "loot", "same")`). The bot fetches from loot chests freely, on its own idea too, and
+  never puts things away into one. Only a player can say so: the bot on its own idea is refused
+  ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+- Good-neighbor rules cover chests (`good_neighbor.protect_chests`, which was reserved; it needs `chest_sorting`).
+  On its own idea the bot takes from and puts into only the chests that are its to use: its own, shared ones,
+  and loot to take from. A player's chest and one nobody has spoken for stay shut, with what to ask. This holds
+  for `!takeFromChest`, `!putInChest` and for code the model writes, at the chest skills and at the window of
+  any chest the bot opens, clicks on its slots included. A player who asks is not refused
+  ([docs/good-neighbor.md](docs/good-neighbor.md#chests)).
+- A fetch that comes up short asks about chests nobody has spoken for. One that held the item comes with the
+  question for a player and how a yes is recorded, and with world memory on that covers every chest the bot ever
+  opened, however far: "you remember 12 iron_ingot in an unclaimed chest at 120, 40, -300". A remembered chest
+  the bot may take from that is too far for a fetch is named as one to go to. `!recall` says whose each
+  remembered chest is, `unclaimed` when nobody has said
+  ([docs/chest-sorting.md](docs/chest-sorting.md#putting-away-and-fetching)).
+- `!markRememberedChests(place, beyond, owner)` says whose many chests are at once, from what the bot remembers:
+  the chests inside a place it knows by name, the ones more than so many blocks away, or both. "Anything past
+  100 blocks from here is loot" is one command. Only chests nobody has spoken for are marked, only a player can
+  say they are loot, and it needs world memory
+  ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+- A player marks a protected area in the game by typing `!protectArea <name> <radius>` in chat (a circle round
+  where the bot stands; a middle or two corners can be given too), takes it away with `!unprotectArea <name>`
+  and hears them with `!protectedAreas`. The bot breaks nothing inside one, natural ground included. The areas
+  are kept per world, and only the player who marked one can change it; the model has no such command.
+  Routes go round a protected area, from the settings or marked in the game, when the way round is short
+  ([docs/good-neighbor.md](docs/good-neighbor.md#protected-areas)).
+- `!attack`, hunting, self-defense and the threat reflexes pass over the mobs good-neighbor rules protect:
+  the bot takes the nearest mob it may attack, says why when every one in sight is someone's, and backs away
+  from a hostile mob it may not fight (a named zombie) when it comes.
+
+### Changed
+
+- `!takeFromChestAt` and `!putInChestAt` follow whose the chest is. A chest a player names is used, with a word
+  about it when it is another player's or nobody has said whose it is. On its own idea the bot takes from and
+  puts into only its own and shared chests, takes from loot, and is refused at a player's chest or one nobody
+  has spoken for, with what to ask ([docs/chest-sorting.md](docs/chest-sorting.md#what-the-model-can-ask)).
+  They refused nothing before.
+- On its own idea the bot no longer says whose a chest is, whether it may be sorted unasked, or what it is for,
+  unless the chest is its own or shared. It could mark a chest nobody had spoken for as its own and then take
+  from it, or mark a player's chest as one it may always sort. A player who asks is not refused
+  ([docs/chest-sorting.md](docs/chest-sorting.md#whose-chests-it-sorts)).
+
+### Fixed
+
+- A bot that digs up into the bed of a pond or lake comes up clear of it. After plugging the hole it kept
+  only three blocks away for a minute, so under a wide pond it opened the bed again every few blocks along,
+  flooding its tunnel each time, until it drowned or its time ran out. It now keeps eight blocks clear of the
+  hole for ten minutes (though never the ground right by its goal), leaves the two blocks under the bed
+  alone too, since a bed of sand falls into what is dug under it, and tunnels on underneath until it is past
+  ([docs/route-planning.md](docs/route-planning.md)).
+- A bot whose stair has just flooded from a hole it plugged waits a few seconds for the water to run off, then
+  goes on. It used to find no way down its wet stair, say it was shut in, and dig a new tunnel right beside the
+  hole, into the same lake again.
+- A hole the water comes in by gets plugged more reliably: the bot tries again when the server refuses the
+  block, plugs a hole it was standing in once it has stepped back, and plugs by hand when it can find no way on.
+  From its own tunnel by the hole it now digs steps down to get under the water, where it used to walk all the
+  way back down the stair it had come up by.
+- Under the ice of a pond, the bot no longer tunnels out through the pond's wall. A stair dug up from the pond's
+  floor counted as dry after its first step, so it looked cheaper than breaking the ice overhead, and the bot
+  ran out of breath digging it. The tunnel is now priced as the flooded one it is, a block up as well as level
+  and down ([docs/route-planning.md](docs/route-planning.md)).
+- Water that runs into a block the bot dug while swimming under water is no longer plugged as a lake breaking
+  in. It is the water the bot swims in, and stopping to plug it cost a bot under a pond's ice its breath.
+- Underground, the bot no longer digs its own way up beside an open staircase. Sent to a goal high above it, it
+  looks up toward it before it plans, and as it walks it glances at a block it has only guessed at before it
+  digs it, and plans again when the way is open ([docs/route-planning.md](docs/route-planning.md)).
+- A step or a bridge block the pathfinder placed beside the bot is the bot's to take down again, as its pillars
+  are. The block's own update reaches the pathfinder before the placement settles, and it has stopped placing by
+  then, so only a block under the bot's feet was known for the pathfinder's: one placed beside it was taken for
+  one to keep, which the bot would then not break ([docs/good-neighbor.md](docs/good-neighbor.md#the-bots-own-blocks)).
+- Good-neighbor rules refuse a dig of someone's block on a bot started the usual way. The refusal was put on the
+  bot before it had its `dig`, so it never took: routes left builds alone, but a command or model-written code
+  that dug one was not refused ([docs/good-neighbor.md](docs/good-neighbor.md)).
+- A way the bot walked before is no longer joined inside a place its routes pay to enter, when that place is
+  priced the same all through, as a protected area is. A remembered way that started inside one and led out
+  went up in price nowhere along itself, so the bot walked in to get onto it. The walk onto the way now counts
+  ([docs/world-memory.md](docs/world-memory.md)).
+
 ## [1.50.2-bedrock.1.52.2] - 2026-12-14
 
 Fixes to building and to routes on both editions. The building tools speak Java's block states on Bedrock, beds and
@@ -3234,7 +3333,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...HEAD
+[1.51.0-bedrock.1.53.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...v1.51.0-bedrock.1.53.0
 [1.50.2-bedrock.1.52.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.1-bedrock.1.52.1...v1.50.2-bedrock.1.52.2
 [1.50.1-bedrock.1.52.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.0-bedrock.1.52.0...v1.50.1-bedrock.1.52.1
 [1.50.0-bedrock.1.52.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.49.0-bedrock.1.51.0...v1.50.0-bedrock.1.52.0

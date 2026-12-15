@@ -398,6 +398,12 @@ When a move or a fight comes from an order, its line says so, so the model knows
 > Your previous action 'action:collectBlocks' was interrupted by self_defense: Fighting the zombie (west,
 > very close), as I was told to.
 
+One kind of mob is backed away from whatever the orders say: a hostile mob that
+[good-neighbor rules](good-neighbor.md#players-and-animals) take for someone's, by its name tag, its being tamed
+or on a lead. The bot never fights it, and its line says why:
+
+> The zombie is coming at me (west, very close); backing away, it is someone's and I leave it alone.
+
 ## Never Looking an Enderman in the Eye
 
 An enderman turns on a player who looks at its head, within an angle that narrows with distance (about 4

@@ -62,6 +62,7 @@ test('memory uses each link it is handed, and does without the ones left out', (
     const watched = [];
     const links = {
         fieldOwnerOf: (bot, field) => (bot === agent.bot && field.min.x === 6 ? "Alex's field" : null),
+        chestOwnerOf: (bot, thing) => (bot === agent.bot && thing.name === 'chest' ? 'unclaimed' : null),
         watchRequests: who => { watched.push(who); return { behind: () => ({ asked: true, by: 'Alex' }) }; },
         useTravelGuide: guide => guides.push(guide),
         priceAt: null,
@@ -76,6 +77,8 @@ test('memory uses each link it is handed, and does without the ones left out', (
         assert.equal(handle.links.ownerOf, NO_LINKS.ownerOf, 'a link left out is done without');
         storeOf(agent).things.setField(1, 4, 1, 'wheat', { count: 12, ripe: 5, min: { x: 6, y: 1, z: 6 }, max: { x: 8, y: 1, z: 8 } });
         assert.match(getCommand('!recall').perform(agent, 'wheat'), /- wheat x12 \(5 ripe when last seen, Alex's field\) near/);
+        storeOf(agent).things.see({ x: 3, y: 1, z: 3 }, 'chest');
+        assert.match(getCommand('!recall').perform(agent, 'chest'), /- at 3, 1, 3: [^\n]*; unclaimed/);
     } finally { agent.bot.emit('end'); }
 });
 

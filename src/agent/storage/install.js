@@ -15,12 +15,22 @@ import { log } from '../library/skills.js';
 import { adoptFormerScope, scopeDir } from '../scope/files.js';
 import { requestWatcher } from './asker.js';
 import { loadChestBook } from './chest_book.js';
-import { storageCommands } from './commands.js';
+import { chestUseRefusal, ownerLabel, storageCommands } from './commands.js';
+import { isSortable, SORTABLE } from './chests.js';
+import { setChestOwners } from '../library/chest_owners.js';
+import { goodNeighborRules } from '../neighbor/rules.js';
+import { setChestRule } from '../library/chest_rule.js';
 import { setRoomMaker } from '../library/bag_room.js';
 import { setFetcher } from '../library/fetch_way.js';
 import { setStorer } from '../library/store_way.js';
-import { fetchHere, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
+import { fetchHere, holdersBeyondWalk, PUT_RANGE, putAwayHere, storeHere, stowCommands } from './stow_commands.js';
 import { watchMadeChests } from './made_chests.js';
+
+// A box over the whole of a world, for asking memory about everything it knows.
+const WORLD_MIN = Object.freeze({ x: -3e7, y: -2048, z: -3e7 }), WORLD_MAX = Object.freeze({ x: 3e7, y: 2048, z: 3e7 });
+
+/** Whose a chest is, in a word or two for a list: "unclaimed" when nobody has said. */
+const ownerWord = owner => (owner === null ? 'unclaimed' : ownerLabel(owner));
 
 /**
  * @param {object} agent - the agent, once it has a bot
@@ -90,11 +100,21 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
         return [...names];
     };
 
+    // The chests the bot remembers holding exactly this item beyond a fetch's walk, nearest first: a fetch that
+    // comes up short names them.
+    const remembered = name => holdersBeyondWalk(agent.worldMemory, name, agent.bot.entity?.position ?? null);
+    // Every chest block the bot remembers in this world, and a place it knows by name, for marking many chests
+    // at once (!markRememberedChests). Null with world memory off: then it knows only the chests it sees.
+    const rememberedChests = () => (agent.worldMemory?.isOpen ? agent.worldMemory.thingsWithin(WORLD_MIN, WORLD_MAX, { names: SORTABLE }) : null);
+    const placeNamed = name => agent.worldMemory?.placeNamed?.(name) ?? null;
+    // Whose a remembered chest is, for !recall (library/chest_owners.js): what the book was told, or "unclaimed".
+    setChestOwners(agent.bot, thing => (isSortable(thing?.name) ? ownerWord(bookNow().at(thing.x, thing.y, thing.z)?.owner ?? null) : null));
+
     // !chests lists shelves with what the bot saw on them, so it is told what memory believes too.
-    const commands = storageCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, signNear, ...deps } });
+    const commands = storageCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, signNear, rememberedChests, placeNamed, ...deps } });
     // Putting away and fetching have their own setting, and use the same chest book.
     if (config.store_and_fetch === true) {
-        commands.push(...stowCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, similar, signNear, ...deps } }));
+        commands.push(...stowCommands({ book: bookNow, save, asker: () => watcher.behind(), deps: { contentsOf, similar, remembered, signNear, ...deps } }));
         // A gathering job that fills the bag (library/bag_room.js): with the bot's own or shared chests within
         // reach of a walk, it empties its bag into them the way !putAway does, keeping what it needs, and goes
         // on. With none near, the job stops and says the bag is full: a long trip home is the model's call.
@@ -108,7 +128,7 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
         // Another module short of something (smelting, an empty bucket for a lava farm: library/fetch_way.js)
         // fetches it the way !fetchItem does: the same chests and shelves, by the same rules of whose.
         setFetcher(agent.bot, async (name, count) => {
-            const env = { contentsOf, similar, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
+            const env = { contentsOf, similar, remembered, signNear, ...deps, book: bookNow(agent), name: agent.name, ...watcher.behind() };
             try { return await fetchHere(agent.bot, name, count, env); }
             finally { save(agent); }
         });
@@ -122,6 +142,16 @@ export function installStorage(agent, { config = settings, deps = {}, bookDir = 
         });
     }
     for (const { command, action } of commands) registerCommand(command, { action });
+
+    // Good-neighbor rules over chests (good_neighbor.protect_chests): the chest skills the bot came with use the
+    // nearest chest, whoever's it is, and generated code calls them directly. They ask this first, and it answers
+    // from the chest book as !takeFromChestAt does. It lives here because the book does: with chest sorting off
+    // nobody can say whose a chest is, and those skills stay as they came.
+    if (goodNeighborRules(config).protect_chests) {
+        setChestRule(agent.bot, {
+            refusal: (block, way) => chestUseRefusal(agent.bot, block.position, way, { ...deps, book: bookNow(), name: agent.name, ...watcher.behind() }),
+        });
+    }
 
     // A chest the bot places itself needs nobody to say whose it is: that follows from who it was
     // placed for. What was noted goes into the result of whatever the bot is doing, so the model can

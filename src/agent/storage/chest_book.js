@@ -3,8 +3,9 @@
 //
 // A player sharing a base knows which chests are theirs, which are someone else's and which are for
 // everyone, because they were told. This is where the bot keeps what it was told:
-//   - the owner: a player's name, "shared" (everyone, the bot included), "me" (the bot itself), or
-//     nothing at all, which means nobody has said;
+//   - the owner: a player's name, "shared" (everyone, the bot included), "me" (the bot itself), "loot" (a
+//     chest found out in the world, which a player said is nobody's: taken from, never filled), or nothing
+//     at all, which means nobody has said;
 //   - the sorting permission: "asked" (sort it only when a player asks), "always" (the bot may tidy it
 //     whenever), or "never" (leave it as it is, even when its owner's chests are sorted);
 //   - what it is for (`holds`): groups of items ("tools"), items ("iron_ingot"), or "inbox", the chest players
@@ -29,7 +30,10 @@ const FORMAT_VERSION = 1;
 const FILE_NAME = 'chests.json';
 
 /** The owner words that are not a player's name. */
-export const ME = 'me', SHARED = 'shared';
+export const ME = 'me', SHARED = 'shared', LOOT = 'loot';
+const WORDS = [ME, SHARED, LOOT];
+/** Is this owner one of the words, and so no player? Unknown (null) is neither. */
+export const isOwnerWord = owner => WORDS.includes(lower(owner));
 /** The sorting permissions. */
 export const SORTING = Object.freeze(['always', 'asked', 'never']);
 
@@ -127,7 +131,7 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
             const entry = find(chest);
             return entry ? copy(entry) : null;
         },
-        /** Whose the chest is: a player's name, "shared", "me", or null when nobody has said. */
+        /** Whose the chest is: a player's name, "shared", "me", "loot", or null when nobody has said. */
         ownerOf: chest => find(chest)?.owner ?? null,
         /** What a player said the chest is for (a copy), [] for "anything", or null when nobody has said. */
         holdsOf(chest) {
@@ -144,7 +148,7 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
          * Someone says whose a chest is, how it may be sorted, or both.
          * @param {{x: number, y: number, z: number, also?: object|null, name?: string}} chest - as found
          * @param {object} word
-         * @param {string|null} [word.owner] - a player's name, "shared", "me", or null for unknown. Left
+         * @param {string|null} [word.owner] - a player's name, "shared", "me", "loot", or null for unknown. Left
          *   out: the owner stays as it is
          * @param {string} [word.sorting] - "always", "asked" or "never". Left out: it stays as it is,
          *   unless the owner changes, which sets it back to the new owner's default
@@ -164,7 +168,7 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
 
             if (owner !== undefined && !sameOwner(owner, entry.owner ?? null)) {
                 if (owner == null) delete entry.owner;
-                else entry.owner = sameOwner(owner, ME) ? ME : sameOwner(owner, SHARED) ? SHARED : book.spell(String(owner));
+                else entry.owner = isOwnerWord(owner) ? lower(owner) : book.spell(String(owner));
                 delete entry.sorting;       // the permission was the old owner's word
                 said.owner = entry.owner ?? null;
                 changed = true;
@@ -232,7 +236,7 @@ export function createChestBook({ scope, now = Date.now, history = 5 } = {}) {
         },
         /** The players who own a chest here, by name. */
         owners() {
-            const names = new Set(all().map(entry => entry.owner).filter(owner => owner && owner !== ME && owner !== SHARED));
+            const names = new Set(all().map(entry => entry.owner).filter(owner => owner && !isOwnerWord(owner)));
             return [...names].sort();
         },
         /** A name as the book already spells it, so "alice" and "Alice" are one owner. */

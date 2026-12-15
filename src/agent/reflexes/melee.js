@@ -44,6 +44,7 @@ import { safeCell } from './moves.js';
 import { EATING } from './item_use.js';
 import { shieldTuning } from './shield.js';
 import { looksOf } from '../perception/look_around.js';
+import { sparedBy } from '../library/mob_rule.js';
 
 const BEAT_MS = 50;                 // a game tick: how often the fight looks again
 const TICK_MS = 50;                 // the margin a swing waits beyond the recharge, for the server's clock
@@ -238,9 +239,13 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
 
             const position = bot.entity.position;
             const eye = { x: position.x, y: position.y + (bot.entity.eyeHeight ?? 1.62), z: position.z };
-            const others = foes();
-            const next = pickTarget(target ? see(target.id) : null, others, eye, reach);
-            if (!next) { ended = 'gone'; break; }
+            // A mob can become one the bot leaves alone mid-fight (a player name-tags it, tames it, says so): it is
+            // let go then, before the next swing, rather than swung at and refused.
+            const mayHit = mob => mob && !sparedBy(bot, mob);
+            const others = foes().filter(mayHit);
+            const current = target ? see(target.id) : null;
+            const next = pickTarget(mayHit(current) ? current : null, others, eye, reach);
+            if (!next) { ended = current && !mayHit(current) ? 'left alone' : 'gone'; break; }
             if (next.id !== target?.id) {
                 target = next;
                 onTarget(target);
