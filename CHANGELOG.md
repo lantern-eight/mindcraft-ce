@@ -18,6 +18,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   when the reflexes were installed after the bot had its look, which a real start never did.
 - An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
   does when its connection ends, and is not taken for crashed.
+- World memory saves what the bot remembers when the agent exits. Only the timed saves, a minute apart, ran
+  before, so up to a minute of memory was lost at each stop.
 
 ## [1.51.0-bedrock.1.53.0] - 2026-12-15
 
