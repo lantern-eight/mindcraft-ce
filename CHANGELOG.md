@@ -14,6 +14,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A note for the model (a furnace that should be done, a change world memory noticed, what "not found" means
   under fair play) is no longer lost on the result of a mode's action, which the model never reads. It waits for
   the next result of an action the model asked for.
+- Threat reflexes keep the bot from looking an enderman in the eye from a real start on. The guard went on only
+  when the reflexes were installed after the bot had its look, which a real start never did.
 
 ## [1.51.0-bedrock.1.53.0] - 2026-12-15
 
