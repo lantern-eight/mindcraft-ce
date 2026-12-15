@@ -202,8 +202,10 @@ this repository is a GitHub fork of Mindcraft-CE and holds the fix branches too.
 2. **If it can go upstream, break it off:** a branch named `fix/<what-it-fixes>`, cut from
    `upstream/develop` (fetched first), with the fix's commit cherry-picked onto it, less this fork's
    changelog and `ATTRIBUTION.md` lines (`git cherry-pick -n`, undo those files, commit with the same
-   message). Mindcraft-CE takes pull requests on `develop`, the branch this fork is built on, so the branch
-   holds the fix and nothing else. If the code being fixed has changed on `develop` since this fork last
+   message). A file the fix adds goes without this fork's `// SPDX-License-Identifier: CC0-1.0` line:
+   Mindcraft-CE marks none of its files that way, and the file comes under its license like the rest. The
+   same holds for a file offered to a library. Mindcraft-CE takes pull requests on `develop`, the branch this
+   fork is built on, so the branch holds the fix and nothing else. If the code being fixed has changed on `develop` since this fork last
    merged it, make the fix again there by hand rather than carry this fork's version over. The test must pass on
    Mindcraft-CE's code: a test that leans on this fork's code is rewritten there to use only
    Mindcraft-CE's. `develop` has no `npm test` script, so run its tests with `node --test tests/*.test.js`.
@@ -240,7 +242,8 @@ declined.
 
 - Inherited code is MIT. What this fork adds is CC0 1.0. `ATTRIBUTION.md` says which files are which.
 - **A new source file written for this fork starts with `// SPDX-License-Identifier: CC0-1.0`** and is added
-  to the list in `ATTRIBUTION.md`.
+  to the list in `ATTRIBUTION.md`. Its copy on a branch offered upstream leaves that line off (see "Fixes to
+  Inherited Code").
 - **Before copying code from another project, check its license allows it.** Keep that project's notice with
   the code and add a row to `ATTRIBUTION.md`. An idea taken without code gets a line there too.
 - **No strong copyleft.** The repository stays MIT and CC0, and a strong copyleft license would pull the work

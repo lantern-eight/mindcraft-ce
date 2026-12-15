@@ -118,8 +118,11 @@ answer, and says when new code must go through it.
    [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
    26.3.
 2. Clone this repository, check out the `framework` branch and run `npm install` in it. For Bedrock Edition,
-   check out the `framework-bedrock` branch instead and run `SKIP_BUILD=1 npm install`: the variable skips
-   a build that needs CMake and that the bot does not need. [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup.
+   check out the `framework-bedrock` branch instead and run `SKIP_BUILD=1 npm install`: the variable skips a
+   build that needs CMake and that the bot does not need. [docs/bedrock.md](docs/bedrock.md#trying-it) has the
+   rest of the Bedrock setup. The camera and the browser view (`allow_vision`, `render_bot_view`) draw with
+   packages that are an optional install: `npm install --omit=optional` leaves them out, about 450 MB and two
+   native builds less, and a native build that fails no longer stops the install.
 3. Copy `keys.example.json` to `keys.json` and fill in what your model provider needs. Choose the model in
    `andy.json` or another profile. The default profile and local providers need no paid key.
 4. Start a Minecraft Java server, or open a world to LAN. Set `host`, `port` and `auth` in `settings.js` to
@@ -242,8 +245,9 @@ What the server jar unpacks on its first start (and for Paper, downloads and pat
 each server its own copy again. Run the live scripts one at a time: they share a port and that folder.
 
 Each run's world goes in a new folder under `server_data`, and the next run clears away those over an hour old
-(`tests/helpers/test_worlds.js`), except ones holding a model run's results. `MC_TEST_KEEP_WORLDS=1` keeps them
-all, to look into a world after a run.
+(`tests/helpers/test_worlds.js`): what the server made goes, and the results a script wrote there (a model run's
+results, replies and log) stay. `MC_TEST_KEEP_WORLDS=1` keeps them all whole, to look into a world after a run. A
+server that doesn't start is stopped at once and its folder removed, and the error shows the end of its log.
 
 ## Documentation
 

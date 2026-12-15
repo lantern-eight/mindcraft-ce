@@ -10,7 +10,8 @@
 // own way) and check that the bot gets on with its job without breaking any of it, while what it placed only to
 // get somewhere (a pillar) or to use (a crafting table) it takes back. Then mobs that are someone's (named,
 // tamed, young, on a lead, fenced in) beside wild ones, a second player, and fire, lava and TNT beside a build
-// and out in the open, and a garden a player marks as a protected area in chat. The test peeks at the real blocks
+// and out in the open, and a garden a player marks as a protected area in chat. A gate the bot opens in a
+// player's fence is shut behind it, and one it found open is left open. The test peeks at the real blocks
 // and mobs to check; the bot never may.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
@@ -308,6 +309,55 @@ try {
         const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 9, 1), 2);
         assert.deepEqual(missing('oak_planks', [-1, 70, 5], [1, 71, 5]), [], `the wall is whole: ${result.text}`);
         assert.ok(bot.entity.position.z < 5, 'and the bot is still on its own side of it');
+        return { text: result.text.trim().slice(-300) };
+    });
+
+    // A closed room of bedrock, cut in two by a player's fence with a gate in it, the bot on the near side.
+    async function gatedRoom({ open }) {
+        await reset();
+        await cmd('fill -4 69 -1 4 73 11 bedrock');
+        await cmd('fill -3 70 0 3 72 10 air');
+        await cmd('fill -3 70 5 3 70 5 oak_fence');
+        await cmd(`setblock 0 70 5 ${stage.block('oak_fence_gate', { facing: 'south', open })}`);
+        await cmd(`tp ${NAME} 0.5 70 1.5 0 0`); // put back in the room: building the room moved it
+        await delay(1500);
+    }
+    // Whether the gate is open, as the server has it (the test may peek).
+    const gateOpen = () => {
+        const props = bot.blockAt(new Vec3(0, 70, 5))?.getProperties() ?? {};
+        return [true, 'true', 1, '1'].includes(props.open ?? props.open_bit);
+    };
+
+    await step('a gate the bot opens to walk through a fence is shut behind it', async () => {
+        await gatedRoom({ open: false });
+        const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 9, 1), 2);
+        assert.ok(rawName(0, 70, 5)?.endsWith('fence_gate'), `the gate stands: ${result.text}`);
+        if (stage.edition === 'bedrock') {
+            // The Bedrock pathfinder opens no gates (its canOpenDoors is off), so there is none for the bot to
+            // shut; it is not broken either.
+            assert.equal(gateOpen(), false, `still shut: ${result.text}`);
+            return { text: result.text.trim().slice(-300) };
+        }
+        assert.equal(result.status, 'ok', result.text);
+        assert.ok(bot.entity.position.z > 6, `through the gate, at ${bot.entity.position}`);
+        await waitFor(() => !gateOpen(), 3000, () => `the gate was left open: ${result.text}`);
+        assert.deepEqual(missing('oak_fence', [-3, 70, 5], [-1, 70, 5]), [], 'the fence is whole');
+        return { text: result.text.trim().slice(-300) };
+    });
+
+    await step('a gate the bot found open is left open', async () => {
+        await gatedRoom({ open: true });
+        const result = await act('test:go', () => skills.goToPosition(bot, 0, 70, 9, 1), 2);
+        if (stage.edition === 'bedrock') {
+            // The Bedrock pathfinder finds no way through an open fence gate either; the gate is left as it was.
+            assert.ok(rawName(0, 70, 5)?.endsWith('fence_gate'), `the gate stands: ${result.text}`);
+            assert.equal(gateOpen(), true, `it was shut: ${result.text}`);
+            return { text: result.text.trim().slice(-300) };
+        }
+        assert.equal(result.status, 'ok', result.text);
+        assert.ok(bot.entity.position.z > 6, `through the gate, at ${bot.entity.position}`);
+        await delay(1500);
+        assert.equal(gateOpen(), true, `it was shut: ${result.text}`);
         return { text: result.text.trim().slice(-300) };
     });
 

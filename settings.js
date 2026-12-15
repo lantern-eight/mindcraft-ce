@@ -207,9 +207,9 @@ const settings = {
     // keeps it from attacking other players; protect_animals from attacking mobs that are plainly someone's (with
     // a name tag, tamed, on a lead, fenced in) and young animals. Lava, fire and TNT are kept away from whatever
     // those protect. protect_chests (with chest_sorting on): on its own idea the bot takes from and puts into only
-    // its own, shared and loot chests, whatever opens the chest. Works with fair play on or off. See
-    // docs/good-neighbor.md.
-    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protect_players": true, "protected_areas": [] },
+    // its own, shared and loot chests, whatever opens the chest. close_gates: a gate or door the bot opened to walk
+    // through is shut behind it. Works with fair play on or off. See docs/good-neighbor.md.
+    "good_neighbor": { "protect_builds": true, "protect_chests": true, "protect_animals": true, "protect_players": true, "close_gates": true, "protected_areas": [] },
 
     // Modules of your own, by name, set up after the built-in ones in the order listed. Each name is looked for
     // in the extra_modules/ folder at the repository's root (not committed): extra_modules/<name>/index.js or
@@ -228,7 +228,7 @@ const settings = {
     "vision_image_height": 512, // screenshot height in pixels
     "vision_image_quality": 85, // JPEG quality (1-100)
     "blocked_actions" : ["!checkBlueprint", "!checkBlueprintLevel", "!getBlueprint", "!getBlueprintLevel"] , // commands to disable and remove from docs. Ex: ["!setMode"]
-    "code_timeout_mins": -1, // minutes code is allowed to run. -1 for no timeout
+    "code_timeout_mins": 10, // minutes generated code is allowed to run. -1 for no timeout
     "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
 
     "max_messages": 15, // max number of messages to keep in context

@@ -20,7 +20,15 @@ holds the fix and nothing else.
 
 ### Open
 
-None at the moment.
+| Pull request | Fix |
+|---|---|
+| [#227](https://github.com/mindcraft-ce/mindcraft-ce/pull/227) | An agent stopped by a signal (the MindServer's stop) exits through `cleanKill`, which saves its history, and with code 0, so it isn't restarted |
+| [#228](https://github.com/mindcraft-ce/mindcraft-ce/pull/228) | The model map loads a provider's adapter, and its library, only when a model of that provider is made, not every provider's at start |
+| [#229](https://github.com/mindcraft-ce/mindcraft-ce/pull/229) | The camera's packages (`prismarine-viewer`, `three`, `canvas`, `node-canvas-webgl`) are optional dependencies, loaded only when vision or the browser view is on; `postinstall` passes over the patch of one left out |
+| [#230](https://github.com/mindcraft-ce/mindcraft-ce/pull/230) | `craftRecipe` makes what one recipe can't with the item's other recipes (oak and birch planks, coal and charcoal), each step from what the last one left. The review of #201 asked for it |
+| [#231](https://github.com/mindcraft-ce/mindcraft-ce/pull/231) | Every loop in generated code checks for a stop at the top of its body, `interrupt_code` turns true at an action's deadline, and `code_timeout_mins` defaults to 10, so a loop that never waits can be stopped |
+| [#232](https://github.com/mindcraft-ce/mindcraft-ce/pull/232) | A live test server that fails to start is killed and its folder removed, one whose script exits goes with it, and one left behind is found by the next start |
+| [#233](https://github.com/mindcraft-ce/mindcraft-ce/pull/233) | Each live test server clears the worlds of runs over an hour old, keeping what their scripts wrote |
 
 ### Merged, With a Difference Kept
 
@@ -55,7 +63,7 @@ that changes from turn to turn a line of its own: `develop`'s still wrap some in
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#417](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/417) | Resetting the path drops the walk back after placing a block, and a walk back that gets nowhere is stuck |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#418](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/418) | Once a block placed from the edge is there, the bot stops backing up to the edge |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#420](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/420) | A node whose block is being dug stays where it is until the block is gone, instead of being moved a block up on every partial path update |
-| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#421](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/421) | The blocks the path digs itself don't reset it |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#421](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/421) | The blocks the path digs itself don't reset it; a search still running when one goes starts again from the world as it is, without a reset, so the dig under way goes on |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#422](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/422) | A bot that stops is moved to the middle of its block only when there is ground under that middle, not out over a drop it was held back from by the block beside it |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#423](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/423) | What a dig or a placement does after its path is reset no longer resets the next path, unlocks its locks or sets its keys |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#425](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/425) | A dig doesn't start while a block is being placed, so a new part of a route still being searched doesn't take the hand the placement clicks with |
@@ -78,6 +86,7 @@ that changes from turn to turn a line of its own: `develop`'s still wrap some in
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#443](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/443) | A search started in the air with a full block in the feet's cell (a pillar's block that landed late) starts on top of it, not inside it where only digging leads on |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#444](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/444) | A path planned again while the bot is in the air (a pillar's block that did not take) waits for the bot to land, instead of searching from over air where no move leads on |
 | mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#445](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/445) | With a goal and no route to walk this tick (a search still running, or a reset that kept the keys held), the bot lets go of the walking keys and stands, instead of walking on unsteered with the last route's keys |
+| mineflayer-pathfinder | [PrismarineJS/mineflayer-pathfinder#448](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/448) | No block is placed under the next cell from a cell with a ladder or a vine, where backing up to the edge to place it climbs, and the bot rises out of reach of the face it is to click |
 | prismarine-block | [PrismarineJS/prismarine-block#136](https://github.com/PrismarineJS/prismarine-block/pull/136) | Bedrock `getSignText` reads `FrontText` and `BackText`, and no longer throws |
 | prismarine-physics | [PrismarineJS/prismarine-physics#173](https://github.com/PrismarineJS/prismarine-physics/pull/173) | A player who holds sneak in water sinks, as the game's client makes it (1.13 and later) |
 | prismarine-physics | [Pix3lPirat3/prismarine-physics#1](https://github.com/Pix3lPirat3/prismarine-physics/pull/1) | On Bedrock a player climbs a ladder or a vine by jumping, not only by walking into a block: a vine has no block to walk into. Offered to the branch of the Bedrock physics ([PrismarineJS/prismarine-physics#152](https://github.com/PrismarineJS/prismarine-physics/pull/152)), which isn't merged yet |
@@ -126,6 +135,7 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#28](https://github.com/Pix3lPirat3/mineflayer/pull/28) | A dig that is stopped says so at once, as on Java, not a twentieth of a second later, when its end was taken for the end of the dig begun after it. Builds on #27 |
 | [#29](https://github.com/Pix3lPirat3/mineflayer/pull/29) | `dig` asked for with `'ignore'` doesn't turn to the block first, as on Java. It skipped the look only for `false`. Builds on #28 |
 | [#30](https://github.com/Pix3lPirat3/mineflayer/pull/30) | Letting go of sprint while walking on ends the sprint on the server, by letting go of forward for that one tick, as a player does. The server went on sprinting the player while forward was held, and put the walking bot forward half a block every seven ticks or so. Builds on #23 |
+| [#31](https://github.com/Pix3lPirat3/mineflayer/pull/31) | The chunks outside the area of the server's `network_chunk_publisher_update` are unloaded, so a place the bot comes back to isn't read as it was left, and a subchunk answering for a dropped column doesn't bring it back |
 
 ### Found, Not Offered
 
@@ -146,7 +156,7 @@ library's head, which is what is offered upstream once this fork's release has i
 | Fork | Its combined branch | Testing it |
 |---|---|---|
 | `mineflayer` (the Bedrock adapter) | `bedrock-combined`, on the adapter's `feat/bedrock-edition-adapter` | Link this repository's `node_modules` into the clone, then `npx -y mocha@11.0.1 --exit test/bedrock/*.test.js` and `npx -y standard@17`. Ten of the adapter's own tests and four lint errors in its files fail before any change of ours |
-| `mineflayer-pathfinder` | `bedrock-combined` (2.4.5 with PrismarineJS/mineflayer-pathfinder#388) | Its own `npm install`, then `npx mocha` |
+| `mineflayer-pathfinder` | `release-2.4.5-fixes` for Java, and `bedrock-combined` (2.4.5 with PrismarineJS/mineflayer-pathfinder#388) for Bedrock | Its own `npm install`, then `npx mocha` |
 | `minecraft-data` | `pc26_3-combined` | `npx -y ajv-cli@5 validate --strict=false` against its schemas |
 | `node-minecraft-data` | `pc26_3-combined` (the data as files, not a submodule) | Its own `npm install` and tests |
 | `prismarine-block`, `mineflayer-util-plugin` | None: one `fix/...` branch each | Their own `npm install` and tests |

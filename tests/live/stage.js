@@ -94,6 +94,8 @@ const BEDROCK_BLOCKS = {
     chest: ({ facing }) => `chest ["minecraft:cardinal_direction"="${facing}"]`,
     // An oak door is the plain wooden door there, and which half it is a bit.
     oak_door: ({ half, facing }) => `wooden_door ["minecraft:cardinal_direction"="${facing}","upper_block_bit"=${half === 'upper'}]`,
+    // An oak fence gate is the plain fence gate there.
+    oak_fence_gate: ({ facing, open = false }) => `fence_gate ["minecraft:cardinal_direction"="${facing}","in_wall_bit"=false,"open_bit"=${open}]`,
     trapped_chest: ({ facing }) => `trapped_chest ["minecraft:cardinal_direction"="${facing}"]`,
     barrel: ({ facing }) => `barrel ["facing_direction"=${{ down: 0, up: 1, ...BEDROCK_FACING }[facing]}]`,
     furnace: ({ facing }) => `furnace ["minecraft:cardinal_direction"="${facing}"]`,

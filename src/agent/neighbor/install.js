@@ -8,7 +8,8 @@
 //     plainly someone's (mobs.js; pens.js says which animals are fenced in);
 //   - `protect_chests`: on its own idea the bot takes from and puts into only the chests that are its to use.
 //     Whose a chest is comes from chest sorting's chest book (src/agent/storage/), so this one does nothing
-//     with chest sorting off.
+//     with chest sorting off;
+//   - `close_gates`: a gate or door the bot opens to walk through is shut behind it (gates.js).
 // With any of the first three on, lava, fire and TNT are kept away from what that rule protects (hazards.js).
 // Where each is enforced is enforce.js.
 //
@@ -29,7 +30,8 @@ import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
 import { installAreas } from './areas.js';
 import { scopeOf } from '../scope/scope.js';
-import { guardAttacks, guardBot, guardChests, guardHazards } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardGates, guardHazards } from './enforce.js';
+import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
 import { createPenJudge } from './pens.js';
@@ -50,7 +52,7 @@ export const goodNeighbor = defineModule({
     enabled: config => {
         const rules = goodNeighborRules(config);
         return rules.protect_builds === true || rules.protect_players === true || rules.protect_animals === true
-            || rules.protect_chests === true;
+            || rules.protect_chests === true || rules.close_gates === true;
     },
     // What the settings mean as rules, which fair play's policy reads too.
     shares: ['rules.js'],
@@ -99,6 +101,8 @@ function setup(ctx) {
     // book) and answers the CHEST_RULE slot (library/chest_rule.js); with it off there is no rule, and nothing is
     // refused.
     if (rules.protect_chests === true) guardChests(ctx, { refusal: (block, way) => chestRefusal(bot, block, way) });
+    // Gates and doors: the ones the bot opens on a walk are shut behind it.
+    if (rules.close_gates === true) guardGates(ctx, gateCloser(bot, { blockAt, javaName, edition }));
     if (!builds && !mobs) return { protector: null, grants: null, mobRule: null, stop: ctx.stop };
 
     // Lava, fire and TNT, kept from the blocks the build rule protects and the players and mobs the other does.
@@ -118,6 +122,31 @@ function setup(ctx) {
         mobRule,
         stop: ctx.stop,
     };
+}
+
+// Whether a gate's state reads open: Java gives `open` as true or false, Bedrock's `open_bit` as 1 or 0 under
+// the name `open` (the edition seam's builder names).
+const OPEN = new Set([true, 'true', 1, '1']);
+
+/** The gate closer for a bot, reading gates as the bot knows them and what stands in one as it sees it. */
+function gateCloser(bot, { blockAt, javaName, edition }) {
+    const read = ({ x, y, z }) => {
+        const block = blockAt(x, y, z);
+        if (!block?.name) return null;
+        let open = null;
+        try {
+            const props = typeof block.getProperties === 'function' && bot.registry ? edition().builderProps(block) : null;
+            if (props && 'open' in props) open = OPEN.has(props.open);
+        } catch { /* a block whose state can't be read is left as unknown */ }
+        return { name: javaName(block.name), open };
+    };
+    // Anything standing in the gate's cell, or with its feet a block under it (a door's upper half): a gate isn't
+    // shut on someone walking through behind the bot.
+    const occupied = ({ x, y, z }) => world.getNearbyEntities(bot, 8).some(entity => entity !== bot.entity
+        && entity.id !== bot.entity?.id && entity.position
+        && Math.floor(entity.position.x) === x && Math.floor(entity.position.z) === z
+        && entity.position.y >= y - 1 && entity.position.y < y + 2);
+    return createGateCloser({ read, occupied });
 }
 
 /**
