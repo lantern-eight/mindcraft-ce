@@ -2900,3 +2900,5 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     legsOf.set(bot, legs);
     return legs;
 }
+        /** The holes water came in by that the bot still keeps clear of: [{ x, y, z, at, shut }], `at` on the legs' clock. */
+        get breaches() { return [...breaches.values()].map(({ x, y, z, at, shut }) => ({ x, y, z, at: Math.round(at), shut: shut === true })); },
