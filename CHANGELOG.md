@@ -46,6 +46,12 @@ the Mindcraft-CE commit it is built on.
 - A Java live test server that doesn't start is stopped at once and its folder removed, and the error shows the
   end of its log. Old test worlds that hold a script's results lose the world and keep the results, where before
   they were kept whole and piled up.
+- A walk that digs its way through stone while its route is still being searched keeps digging. A block it dug
+  set off the search again, which stopped the dig under way and began it over, dozens of times on one walk; now
+  the running search, planned round the block before it went, is dropped, and a new one starts where the route
+  ends.
+- A walk no longer bridges a gap from a cell with a ladder or a vine in it. Backing up to the edge to place the
+  block, the bot climbed instead, out of reach of the face to click, and fell into the gap.
 
 ## [1.2.0-bedrock.1.2.0] - 2026-12-15
 
