@@ -231,6 +231,9 @@ the bot opened to get through is shut behind it, the way a player shuts a pen's 
 Iron doors and trapdoors are left alone: a hand doesn't open an iron door, and the pathfinder doesn't walk
 through trapdoors.
 
+On Bedrock the pathfinder opens no gates or doors at all: it goes round a closed one, or the walk fails (the
+gate is someone's, so it isn't broken either), and there is nothing for this rule to shut.
+
 ## Lava, Fire and TNT
 
 A bot that may not break a wall could still pour lava over it, set it alight or blow it up. So three things
