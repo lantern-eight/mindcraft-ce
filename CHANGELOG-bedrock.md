@@ -12,6 +12,23 @@ release of `framework` takes a Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.3.0-bedrock.1.3.0] - 2026-12-15
+
+Released with `framework`'s 1.3.0-bedrock.1.3.0, which it brings to `framework-bedrock`: these are the pins that
+came with it, the ones the main line's `bedrock` took with 1.52.0-bedrock.1.54.0.
+
+### Fixed
+
+- The pinned Bedrock adapter (`lantern-eight/mineflayer` `bedrock-combined`, now at `27682eb`) drops the chunks
+  outside the area the server keeps up to date for the player (`network_chunk_publisher_update`), as the game's
+  client does. It kept every chunk it was sent, so a place the bot came back to read as it was left until its
+  chunk came again, so what compares what the bot sees over time took a change made while it was away for one it
+  saw happen; and a long session held every chunk it had visited (Pix3lPirat3/mineflayer#31).
+- The pinned Bedrock pathfinder (`lantern-eight/mineflayer-pathfinder` `bedrock-combined`, now at `3f72b8a`) has
+  `main`'s two new pathfinder fixes, made again for Bedrock: a walk digging through stone while its route is
+  still being searched keeps digging, and no bridge is placed from a cell with a ladder or a vine
+  (PrismarineJS/mineflayer-pathfinder#421, #448).
+
 ## [1.1.1-bedrock.1.1.1] - 2026-12-15
 
 Released with `framework`'s 1.1.1-bedrock.1.1.1, which it brings to `framework-bedrock`: these are the pins that

@@ -1,5 +1,5 @@
 import {spawn} from 'node:child_process';
-import {mkdirSync,writeFileSync,existsSync} from 'node:fs';
+import {mkdirSync,writeFileSync,existsSync,rmSync} from 'node:fs';
 import path from 'node:path';
 import {once} from 'node:events';
 // Fork hook: reuse what the server jar unpacks on first start (see the helper).
@@ -34,8 +34,18 @@ export async function vanillaFixture(port=55918,{properties={},heap='1G'}={}) {
     const server=spawn(process.env.MC_TEST_JAVA||'/usr/lib/jvm/java-25-openjdk-amd64/bin/java',
         ['-Djava.net.preferIPv4Stack=true',...jarCacheArgs(),'-Xms256M',`-Xmx${heap}`,'-jar',jar,'nogui'],{cwd:dir,stdio:['pipe','pipe','pipe']});
     releaseOnExit(server,dir);
-    let log='';server.stdout.on('data',data=>{log+=data;});server.stderr.on('data',data=>{log+=data;});
-    await waitFor(()=>log.includes('Done ('),90000,()=>log.slice(-1800));
+    let log='',failed=null,closed=false;server.stdout.on('data',data=>{log+=data;});server.stderr.on('data',data=>{log+=data;});
+    server.once('error',error=>{failed=error;});server.once('close',()=>{closed=true;});
+    // A server that doesn't start is stopped and its folder removed, so it holds neither its port nor the disk,
+    // and the error says why it didn't start.
+    try {
+        await waitFor(()=>log.includes('Done (')||failed!==null||closed,90000,()=>log.slice(-1800));
+        if(!log.includes('Done (')) throw new Error(`The test server ended before it started (${failed?.message??`exit code ${server.exitCode}`}): ${log.slice(-1800)}`);
+    } catch(error) {
+        if(server.pid&&server.exitCode===null&&server.signalCode===null) {server.kill('SIGKILL');await once(server,'exit');}
+        rmSync(dir,{recursive:true,force:true,maxRetries:5});
+        throw error;
+    }
     return {dir,port,get log(){return log;},command:async text=>{server.stdin.write(`${text}\n`);await delay(180);},
         stop:async()=>{
             if(server.exitCode!==null) return;

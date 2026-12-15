@@ -12,6 +12,55 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.3.0-bedrock.1.3.0] - 2026-12-15
+
+The main line's 1.52.0-bedrock.1.54.0, made again on this line. A smaller footprint and steadier actions: a bot
+loads only the model providers and the camera it uses, model-written code has a time limit it can't run past, and
+an agent stopped by a signal saves its history. Good neighbor shuts the gates it opens, `craftRecipe` makes up a
+count from an item's other recipes, and walks keep digging while their route is searched and no longer bridge from
+a ladder or a vine. Here the gate closer stands in the good-neighbor module's band of the `ACTIVATE_BLOCK`
+pipeline, and the stop signals have one handler. It is built on Mindcraft-CE's commit `4b19b552`, as 1.2.0 was.
+
+### Added
+
+- Good neighbor shuts a fence gate or wooden door the bot opened to walk through, from a block past it, so
+  animals stay in their pen (`close_gates`, on by default). A gate it found open is left open, and one with
+  something standing in it is shut on the next walk once it is clear.
+
+### Changed
+
+- A bot loads only the model providers its profile uses, not every provider's library: about 95 MB less
+  memory and a second less to start for each bot. Speaking through OpenAI or Gemini loads that provider when
+  the bot first speaks.
+- The camera and the browser view (`allow_vision`, `render_bot_view`) are an optional install: prismarine-viewer,
+  three, canvas and node-canvas-webgl are optional dependencies, loaded only when vision or the view is on.
+  `npm install --omit=optional` leaves them out (about 450 MB and two native builds), a native build that fails
+  no longer stops the install, and a bot without them runs with vision off and says why. A bot that doesn't use
+  vision starts with about 30 MB less memory.
+- When no one recipe can make as many as asked, `craftRecipe` makes the rest with the item's other recipes:
+  sticks from oak and birch planks together, torches from coal and charcoal, furnaces from cobblestone and
+  cobbled deepslate. It made what the closest recipe could and stopped there.
+- Model-written code has ten minutes to run by default (`code_timeout_mins`), where before it had no limit.
+
+### Fixed
+
+- An agent stopped from the MindServer, or by SIGTERM, saves its conversation history before it exits, as it
+  does when its connection ends, and is not taken for crashed.
+- An action's time limit holds for code that holds the thread without waiting. Its timer can't fire while the
+  code runs, so the action now also keeps its deadline: past it, the stop check that skills and generated code
+  read (`bot.interrupt_code`) is true, and the action is reported as timed out.
+- Model-written code (`allow_insecure_coding`) checks for a stop at the top of every loop. A loop that never
+  awaits ends at the action's time limit, and one that awaits ends when its action is stopped, where before it
+  went on running unseen after the bot had moved on.
+- A Java live test server that doesn't start is stopped at once and its folder removed, and the error shows the
+  end of its log. Old test worlds that hold a script's results lose the world and keep the results, where before
+  they were kept whole and piled up.
+- A walk that digs its way through stone while its route is still being searched keeps digging. A block it dug
+  set off the search again, which stopped the dig under way and began it over, dozens of times on one walk; now
+  a new search starts from the world as it is without stopping the dig.
+- A walk no longer bridges a gap from a cell with a ladder or a vine in it. Backing up to the edge to place the
+  block, the bot climbed instead, out of reach of the face to click, and fell into the gap.
+
 ## [1.2.0-bedrock.1.2.0] - 2026-12-15
 
 The main line's 1.51.0-bedrock.1.53.0, made again on this line. Good-neighbor rules grow from other players'
@@ -216,7 +265,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework
+[1.3.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework-v1.3.0-bedrock.1.3.0
 [1.2.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework-v1.2.0-bedrock.1.2.0
 [1.1.1-bedrock.1.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework-v1.1.1-bedrock.1.1.1
 [1.1.0-bedrock.1.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.0.0-bedrock.1.0.0...framework-v1.1.0-bedrock.1.1.0
