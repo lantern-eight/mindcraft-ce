@@ -222,11 +222,17 @@ the bot opened to get through is shut behind it, the way a player shuts a pen's 
   stops, turns, shuts the gate and walks on. A route that ends a block past the gate shuts it there.
 - **Only what the bot opened.** A gate it found open is left open, and so is one that someone else shut or
   opened again after it.
-- **Not on anything.** When something stands in the gate (a cow that followed the bot through, a player) the
-  click is passed over. The gate stays the bot's to shut, and the next walk from near it shuts it first.
+- **Not on anyone.** When a player or a mob stands in the gate (a cow that followed the bot through) the click
+  is passed over; an item, an orb or an arrow lying there doesn't count. The gate stays the bot's to shut, and
+  a walk from near it shuts it first once it is clear, with no stop for it before then.
 - **Not on a way back.** A route that walks back through the gate leaves it open, and so does one that ends
   in it.
-- **Not when it has gone.** A gate the bot walked out of reach of is let go.
+- **Only from within reach.** A gate opened earlier is shut from a later walk only when the bot's eyes are
+  within the game's reach of it (4.5 blocks), below or above as well as along the ground. One out of reach
+  stays the bot's to shut for two minutes, for a walk that comes back near it, and is then let go.
+- **Only the walk's own click.** Once a walk ends (reached, stopped, swapped for another, or the bot dies on
+  it), its click that would have shut a gate is no longer coming: a later click on that gate, such as a skill
+  asked to open it, goes out as asked.
 
 Iron doors and trapdoors are left alone: a hand doesn't open an iron door, and the pathfinder doesn't walk
 through trapdoors.

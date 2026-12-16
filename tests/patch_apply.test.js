@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: CC0-1.0
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { choosePatches, patchedPackage } from '../patches/apply.js';

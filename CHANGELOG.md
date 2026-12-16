@@ -12,6 +12,32 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.3.1-bedrock.1.3.1] - 2026-12-15
+
+The main line's 1.52.1-bedrock.1.54.1, made again on this line: the fixes from the review of 1.52.0, to the loop
+check in generated code, the camera's load error and the gates good neighbor shuts. With one fix of this line's
+own: a plug in a hole dug up under a frozen pond is no longer dug out again for the air over the ice. It is built
+on Mindcraft-CE's commit `4b19b552`, as 1.3.0 was.
+
+### Fixed
+
+- A bot that digs up into the edge of a frozen pond and plugs the hole no longer digs its plug out again. The
+  air it had seen over the pond's ice was taken for open ground over the plug, so the next route dug it, the pond
+  ran in again, and a trip out of a cave could spend its whole time plugging and digging the same hole.
+- A camera or browser view that fails to load is said to be missing its optional packages only when one of them
+  is what's missing. A native build made for another Node, or an error in the camera's code, is reported as the
+  load failure it is, with its cause, instead of advice to reinstall.
+- The stop check at the top of every loop in model-written code returns from the function the loop is in, as the
+  check after each statement does, instead of throwing. A loop in a listener or a timer that the code left behind
+  runs after the action, while the stop flag still reads true, and the error it threw there reached no one and
+  stopped the agent. Stopped code that returns is reported as stopped, not as finished.
+- Good neighbor's gate closing (`close_gates`): a walk stopped between opening a gate and shutting it no longer
+  leaves its shutting click waiting, which passed over a later click on that gate, such as a skill asked to open
+  it, and still reported it done. An item, an orb or an arrow lying in a gate no longer holds it open, and a mob
+  standing in one no longer stops the walk at every route the pathfinder hands over. A gate opened earlier is
+  shut only from within reach of the bot's eyes, measured up and down too: from a cellar below it the click went
+  out of reach, and the gate was let go as if shut.
+
 ## [1.3.0-bedrock.1.3.0] - 2026-12-15
 
 The main line's 1.52.0-bedrock.1.54.0, made again on this line. A smaller footprint and steadier actions: a bot
@@ -265,7 +291,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework
+[1.3.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework-v1.3.1-bedrock.1.3.1
 [1.3.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework-v1.3.0-bedrock.1.3.0
 [1.2.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework-v1.2.0-bedrock.1.2.0
 [1.1.1-bedrock.1.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework-v1.1.1-bedrock.1.1.1

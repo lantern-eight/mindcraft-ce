@@ -43,6 +43,7 @@ import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
 import { notePathfinderPlacing, placementKind } from './placing.js';
 import { actionContext } from '../action_context.js';
+import { isAlive } from '../library/alive.js';
 
 const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now; farther ones come from memory
 
@@ -129,7 +130,7 @@ function setup(ctx) {
 const OPEN = new Set([true, 'true', 1, '1']);
 
 /** The gate closer for a bot, reading gates as the bot knows them and what stands in one as it sees it. */
-function gateCloser(bot, { blockAt, javaName, edition }) {
+export function gateCloser(bot, { blockAt, javaName, edition }) {
     const read = ({ x, y, z }) => {
         const block = blockAt(x, y, z);
         if (!block?.name) return null;
@@ -140,10 +141,11 @@ function gateCloser(bot, { blockAt, javaName, edition }) {
         } catch { /* a block whose state can't be read is left as unknown */ }
         return { name: javaName(block.name), open };
     };
-    // Anything standing in the gate's cell, or with its feet a block under it (a door's upper half): a gate isn't
-    // shut on someone walking through behind the bot.
+    // A player or a mob standing in the gate's cell, or with its feet a block under it (a door's upper half): a
+    // gate isn't shut on someone walking through behind the bot. An item, an orb or an arrow lying there is no
+    // one, and doesn't hold the gate open.
     const occupied = ({ x, y, z }) => world.getNearbyEntities(bot, 8).some(entity => entity !== bot.entity
-        && entity.id !== bot.entity?.id && entity.position
+        && entity.id !== bot.entity?.id && entity.position && isAlive(bot, entity)
         && Math.floor(entity.position.x) === x && Math.floor(entity.position.z) === z
         && entity.position.y >= y - 1 && entity.position.y < y + 2);
     return createGateCloser({ read, occupied });
