@@ -10,17 +10,22 @@
 //
 // What the bot opened is learned at its own clicks (`bot.activateBlock`), whoever asked for them: a gate that
 // was shut before the click and is open after it is the bot's to shut. And a click that would shut one is
-// passed over when the gate is shut already, or when something stands in it.
+// passed over when the gate is shut already, or when something stands in it. Which click on a gate is the one
+// that shuts it is known only for the route being walked: once that walk ends, a click on the gate is a plain
+// click again, whoever makes it.
 //
 // The parts here are plain code over block positions, names and states; install.js hands in how to read them.
 
-const REACH = 3.5;       // how far from a gate the bot may be, along the ground, to shut it from where it stands
+const REACH = 4.5;       // how far the bot's eyes may be from a gate's middle to click it: the game's reach
+const EYES = 1.62;       // how far above its feet the bot's eyes are
 const KEEP_MS = 120_000; // a gate the bot opened and walked away from stays its to shut for this long
 
 const cellOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) });
 const keyOf = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
 const sameColumn = (a, b) => Math.floor(a.x) === Math.floor(b.x) && Math.floor(a.z) === Math.floor(b.z);
-const along = (a, b) => Math.hypot(Math.floor(a.x) + 0.5 - b.x, Math.floor(a.z) + 0.5 - b.z);
+// How far a gate's middle is from the eyes of a bot standing at `at`.
+const reachTo = (gate, at) => Math.hypot(Math.floor(gate.x) + 0.5 - at.x, Math.floor(gate.y) + 0.5 - (at.y + EYES),
+    Math.floor(gate.z) + 0.5 - at.z);
 
 /** Whether a block name is a gate or a door a hand opens: a fence gate, or a door that isn't iron. */
 export function isHandGate(name) {
@@ -51,6 +56,14 @@ export function createGateCloser({ read, occupied = () => false, now = Date.now 
     const closer = {
         /** The gates the bot opened and has yet to shut, as cells. */
         pending: () => [...opened.values()].map(gate => ({ ...gate.position })),
+
+        /**
+         * Told when the route being walked is done with: reached, stopped, or given up for another. Its clicks
+         * are no longer coming, so a later click on one of its gates is not taken for the click that shuts it.
+         */
+        endWalk() {
+            expected.clear();
+        },
 
         /**
          * Asked before one of the bot's clicks on a block. Says whether to click: the click a route makes to shut
@@ -102,10 +115,13 @@ export function createGateCloser({ read, occupied = () => false, now = Date.now 
                     if (gateAt(position)) gates.set(keyOf(position), { position: cellOf(position), from: index });
                 }
             });
-            // A gate the bot opened earlier is shut from this route too, while it is still in reach.
+            // A gate the bot opened earlier is shut from this route too, while it is in reach and no one stands in
+            // it. One out of reach stays the bot's to shut, from a later route that comes back near it, until it is
+            // forgotten. One with someone in it gets no click, which would only stop the walk to be passed over:
+            // a route the pathfinder hands over once it is clear adds it then.
             for (const [key, gate] of opened) {
                 if (gates.has(key)) continue;
-                if (along(gate.position, at) > REACH) { opened.delete(key); continue; }
+                if (reachTo(gate.position, at) > REACH || occupied(gate.position)) continue;
                 gates.set(key, { position: gate.position, from: sameColumn(gate.position, at) ? 0 : -1, earlier: true });
             }
             let added = 0;
