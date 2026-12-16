@@ -1512,11 +1512,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Is a block under a place the bot knows to be open: in the few blocks straight over it, air it has seen, with
     // no water between? Then no lake lies on it, whatever water came in near by, and digging it leads down, away
     // from that water. In the ground kept round a hole this is the bot's way under: down by steps along the floor
-    // of its own tunnel (ducksUnderBreach), as deep as that ground goes.
+    // of its own tunnel (ducksUnderBreach), as deep as that ground goes. A lake's ice between is the lake's lid,
+    // not ground: the air over it is over the water. A bot that dug up into the edge of a frozen pond plugged the
+    // hole, then dug its plug out again for the air over the ice, and the pond ran in, 136 times in one trip.
     function underOpenGround(movements, block) {
         for (let up = 1; up <= BREACH_BELOW + 2; up++) {
             const over = movements.getBlock(block.position, 0, up, 0);
-            if (over.liquid) return false;
+            if (over.liquid || LAKE_ICE.test(javaName(over))) return false;
             if (!over.physical) return !over.unseen && !over.inferred;
         }
         return false;

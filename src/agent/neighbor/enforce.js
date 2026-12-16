@@ -79,6 +79,11 @@ export function guardGates(ctx, closer) {
         ctx.listen(bot, 'path_update', results => {
             if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
         });
+        // The route being walked is done with when it is reached, stopped, reset or swapped for another goal, or
+        // the bot dies on it. A route that follows is handed over by its own path_update.
+        for (const event of ['goal_reached', 'path_stop', 'path_reset', 'goal_updated', 'death']) {
+            ctx.listen(bot, event, () => closer.endWalk());
+        }
     }
     // The pipeline is sync: the click's own promise is handed back, and the closer hears of it once it is made.
     ctx.intercept(ACTIVATE_BLOCK, 'protect', (next, block, ...rest) => {

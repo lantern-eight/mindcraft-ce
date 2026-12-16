@@ -19,8 +19,9 @@ export const vision = defineModule({
     // Off while fair play limits sight: the camera draws dark places lit (fairplay/vision_rule.js).
     enabled: (config, profile) => config.allow_vision === true && cameraIsFair(profile, config),
     // What the rest of the agent reads of vision without the module: the settings native vision's tools and the
-    // prompt are shaped by, and the browser view of what the bot sees (`render_bot_view`), which is no camera.
-    shares: ['vision_settings.js', 'browser_viewer.js'],
+    // prompt are shaped by, and the browser view of what the bot sees (`render_bot_view`), which is no camera, with
+    // the check of its optional packages that it loads by.
+    shares: ['vision_settings.js', 'browser_viewer.js', 'viewer_packages.js'],
     setup,
 });
 
