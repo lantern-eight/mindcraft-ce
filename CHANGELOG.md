@@ -12,6 +12,13 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.3.1-bedrock.1.3.1] - 2026-12-15
+
+The main line's 1.52.1-bedrock.1.54.1, made again on this line: the fixes from the review of 1.52.0, to the loop
+check in generated code, the camera's load error and the gates good neighbor shuts. With one fix of this line's
+own: a plug in a hole dug up under a frozen pond is no longer dug out again for the air over the ice. It is built
+on Mindcraft-CE's commit `4b19b552`, as 1.3.0 was.
+
 ### Fixed
 
 - A bot that digs up into the edge of a frozen pond and plugs the hole no longer digs its plug out again. The
@@ -284,7 +291,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework
+[1.3.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework-v1.3.1-bedrock.1.3.1
 [1.3.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework-v1.3.0-bedrock.1.3.0
 [1.2.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework-v1.2.0-bedrock.1.2.0
 [1.1.1-bedrock.1.1.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.0-bedrock.1.1.0...framework-v1.1.1-bedrock.1.1.1
