@@ -68,7 +68,8 @@ export class TaskAgent {
                     ?await this.agent.prompter.promptTools(history,definitions)
                     :await this.agent.prompter.requestTools(history,prompt,definitions,null,this.model||this.agent.prompter.task_model||this.agent.prompter.chat_model,'task',{fresh:this.fresh||[]});
                 narrator.endThinking();
-                if(this.cancelJob||shouldInterrupt()) break;
+                // Fork hook (docs/core-hooks.md, 69): a training trace (src/agent/training/) marks a reply that is not used.
+                if(this.cancelJob||shouldInterrupt()) {this.agent.traces?.replyDropped(this.requestRole);break;}
                 history.push(toolCallMessage(text,calls));
                 const parsed=parseObject(text),visible=chatText(text);
                 const recorded=[text,...calls.map(c=>`Tool call ${c.name}: ${JSON.stringify(c.arguments)}`)].filter(Boolean).join('\n');
@@ -81,10 +82,12 @@ export class TaskAgent {
                     if(this.cancelJob||shouldInterrupt()) break;
                     const control=!conversation&&controls.find(t=>t.function.name===call.name);
                     let result;
+                    const started=Date.now(); // fork hook (docs/core-hooks.md, 69)
                     try {
                         if(executed>=callLimit||batchExecuted>=batchLimit) {
                             result=toolResult('blocked','This call was NOT executed because the tool-call budget was reached.','tool_budget');
                             history.push({role:'tool',name:call.name,tool_call_id:call.id,content:toolResultText(result)});
+                            this.agent.traces?.toolEnd(call,result,0); // fork hook (docs/core-hooks.md, 69)
                             continue;
                         }
                         if(control) validateArguments(control,call.arguments);
@@ -131,6 +134,8 @@ export class TaskAgent {
                     const recordedContent=snapshot ? buildingSnapshotSummary(snapshot) : content;
                     history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
                         ...(visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length ? {attachments:result.attachments} : {})});
+                    // Fork hook (docs/core-hooks.md, 69): the training trace records how the tool call ended.
+                    this.agent.traces?.toolEnd(call,result,Date.now()-started);
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);

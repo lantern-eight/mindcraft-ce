@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Training traces**, on by default (`training` in `settings.js`). Each run of a bot records every model request as the
+  model was given it, every reply as it came back, and what happened in the game around them (tool results,
+  the Brain's directives and how they ended, goals, deaths, chat) under `training/<name>/`, in files
+  made for a program to read. A run notes whether its model endpoints' replies may be used to train another
+  model, by rules you set; nothing is allowed until a rule says so. API keys are never written, nothing is sent
+  anywhere, and a recording that fails never stops the bot. See [docs/training-traces.md](docs/training-traces.md).
+
 ## [1.52.2-bedrock.1.55.0] - 2026-12-17
 
 Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix, which a bot

@@ -30,6 +30,7 @@ import { installFarming } from './farming/install.js';
 import { installStuckRecovery } from './recovery/install.js';
 import { installToolCare } from './toolcare/install.js';
 import { installTrips } from './trips/install.js';
+import { installTrainingTraces } from './training/index.js';
 import { installWorldMemory } from './memory/index.js';
 import { memoryLinks } from './library/memory_links.js';
 import { installRouting } from './corridor/install.js';
@@ -147,6 +148,9 @@ export class Agent {
         // Trips (off unless settings.trips is true): adds !goToXZ and !goToXYZ, which say how a trip may get
         // there: on foot only, digging, building, or any.
         installTrips(this);
+        // Training traces (settings.training): records this run's model calls and what happened around
+        // them, for teaching or scoring a model later. See docs/training-traces.md.
+        installTrainingTraces(this, { isBot: name => convoManager.isOtherAgent(name) });
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
