@@ -22,6 +22,11 @@ const ownOf = agentOrBot => {
     const kernel = agentOrBot ? kernelOf(agentOrBot) : null;
     return kernel ? ownLists.get(kernel) ?? null : null;
 };
+/** What a name stands for: the entry on top, unless a module withholds it anywhere down the line, which wins. */
+const held = entry => {
+    for (let each = entry; each; each = each.under) if (!each.command) return each;
+    return entry;
+};
 
 // Fork hook (docs/core-hooks.md, 64): a command the agent's `blocked_actions` names is left out wherever its
 // commands are read, whoever adds it and whenever.
@@ -37,7 +42,7 @@ const blocked = (agent, name) => !UNBLOCKABLE.has(name) && (agent?.blocked_actio
 export function getCommands(agent = null) {
     const own = ownOf(agent);
     const commands = own
-        ? [...stockCommands.filter(command => !own.has(command.name)), ...[...own.values()].map(entry => entry.command).filter(Boolean)]
+        ? [...stockCommands.filter(command => !own.has(command.name)), ...[...own.values()].map(entry => held(entry).command).filter(Boolean)]
         : stockCommands;
     return commands.filter(command => !blocked(agent, command.name));
 }
@@ -70,7 +75,7 @@ export function commandUnavailableMessage(agent, name) {
 export function getCommand(name, agent = null) {
     if (blocked(agent, name)) return undefined;
     const own = ownOf(agent)?.get(name);
-    return own ? own.command ?? undefined : stockByName.get(name);
+    return own ? held(own).command ?? undefined : stockByName.get(name);
 }
 
 /**
@@ -79,7 +84,8 @@ export function getCommand(name, agent = null) {
  * question, so isAction() treats it like the built-in ones. A name the agent has already is an error, unless
  * `replace: true` says the command is meant to stand in that one's place; one command may, a second that tries
  * is an error. `withhold: true` takes the command of that name away from the agent instead (only its `name` is
- * read): a module under whose rules the command could only be refused.
+ * read): a module under whose rules the command could only be refused. Any number of modules may withhold a name,
+ * and while one does, the agent hasn't got it, whatever was added over it.
  * @param {object} kernel - the agent's kernel (`kernelOf(agent)`)
  * @param {object} command - `name` starting with "!", `perform(agent, ...args)`
  * @param {{action?: boolean, replace?: boolean, withhold?: boolean}} [options]
@@ -95,9 +101,9 @@ export function addCommand(kernel, command, { action = false, replace = false, w
     const taken = holder !== undefined;
     if (taken && !replace && !withhold)
         throw new Error(`the command ${command.name} is another's already (to take its place, register with replace: true)`);
-    if (taken && takenOver(own, command.name))
+    if (taken && !withhold && takenOver(own, command.name))
         throw new Error(`Command ${command.name} was taken over already: two commands can't both replace it`);
-    const entry = { command: withhold ? null : command, action: !!action, under: holder ?? null, replaced: taken };
+    const entry = { command: withhold ? null : command, action: !!action, under: holder ?? null, replaced: taken && !withhold };
     own.set(command.name, entry);
     return () => {
         if (own.get(command.name) === entry) {
@@ -105,8 +111,10 @@ export function addCommand(kernel, command, { action = false, replace = false, w
             else own.delete(command.name);
             return;
         }
-        // Its place was taken: the command over it no longer has it to put back.
-        for (const other of own.values()) if (other.under === entry) other.under = null;
+        // Something stands over it: it leaves the line, and what it stood over is under the one above it now.
+        for (let other = own.get(command.name); other; other = other.under) {
+            if (other.under === entry) { other.under = entry.under; break; }
+        }
     };
 }
 
@@ -274,7 +282,9 @@ export function truncCommandMessage(message) {
 
 export function isAction(name, agent = null) {
     const own = ownOf(agent)?.get(name);
-    return own ? Boolean(own.command) && own.action : stockActions.has(stockByName.get(name));
+    if (!own) return stockActions.has(stockByName.get(name));
+    const entry = held(own);
+    return Boolean(entry.command) && entry.action;
 }
 
 /**
