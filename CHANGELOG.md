@@ -20,6 +20,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   there was air. Another block in one half no longer forgets the half still standing and what it held. On
   Bedrock Edition, a chest whose block entity hasn't come is taken as not known, not as standing alone, so a
   double chest isn't split by a read that can't tell.
+- A spot asked of `!recall` as "x z", which goes on to the map's `!mapRecall` with the map on, gets the checks
+  `!mapRecall` itself gets: outside the overworld the map's own message is given instead of the overworld's
+  ground at those coordinates, and a `!mapRecall` in `blocked_actions` is not reached this way.
 
 ## [1.52.1-bedrock.1.54.1] - 2026-12-15
 

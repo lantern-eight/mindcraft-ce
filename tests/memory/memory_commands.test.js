@@ -326,6 +326,13 @@ test('memory\'s !recall stays shown with the map off, and passes the map a spot'
         assert.equal(recallCommand.perform(agent('on'), '120, -40'), 'the map at 120, -40');
         assert.match(recallCommand.perform(agent('off'), '120 -40'), /World memory is off/, 'with the map off a spot is asked of memory');
         assert.match(recallCommand.perform(agent('on'), 'sand'), /World memory is off/, 'anything else is asked of memory');
+
+        // The map's own checks go with the question, as they would for !mapRecall itself.
+        const inNether = { ...agent('on'), bot: { entity: { position: { x: 0, y: 64, z: 0 } }, game: { dimension: 'the_nether' } } };
+        assert.match(recallCommand.perform(inNether, '120 -40'), /^Terrain data is only available in the overworld/,
+            'outside the overworld the map is not asked, so the model never gets the overworld\'s ground for the Nether');
+        const blocked = { ...agent('on'), blocked_actions: ['!mapRecall'] };
+        assert.match(recallCommand.perform(blocked, '120 -40'), /World memory is off/, 'a blocked !mapRecall is not reached through !recall');
     } finally {
         map.perform = perform;
         blacklistCommands(['!recall']);
