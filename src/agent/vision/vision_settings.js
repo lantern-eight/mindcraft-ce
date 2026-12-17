@@ -11,7 +11,8 @@ export function visionSettings(profile = {}, settings = {}) {
     return {
         buildingTools: Boolean(profile.building_tools ?? settings.building_tools ?? false),
         // Fork hook (docs/core-hooks.md, 59): off while fair play limits sight; the camera draws dark places lit.
-        nativeVision: Boolean(settings.allow_vision && (profile.native_vision ?? settings.native_vision ?? false)
+        // `allow_vision` is read as the vision module reads it (vision/index.js), so the two never disagree.
+        nativeVision: Boolean(settings.allow_vision === true && (profile.native_vision ?? settings.native_vision ?? false)
             && cameraIsFair(profile, settings)),
         maxContextImages: count(profile.max_context_images ?? settings.max_context_images ?? 4, 0, 8, 4),
         // Out of range falls back rather than clamping, as documented.
