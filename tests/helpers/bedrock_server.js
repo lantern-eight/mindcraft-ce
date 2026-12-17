@@ -29,7 +29,7 @@ export { exitOnSignals } from './test_servers.js';
 export const IMAGE = 'itzg/minecraft-bedrock-server:stable';
 // The server version the live tests last passed on. Kept the same as VERSION in
 // tests/live/bedrock-server/docker-compose.yml (a unit test checks).
-export const SERVER_VERSION = '1.26.63.1';
+export const SERVER_VERSION = '1.26.71.1';
 // The server is an x86-64 program. On an x86-64 machine this changes nothing; on an Apple silicon Mac it asks
 // Docker Desktop to emulate one. BEDROCK_TEST_PLATFORM=linux/arm64 picks the image's arm64 build instead, which
 // runs the same x86-64 server through Box64; timed with the turning scenes, it was no faster.

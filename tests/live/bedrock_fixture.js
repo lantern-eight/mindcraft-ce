@@ -20,7 +20,7 @@
 //   BEDROCK_TEST_RESET    a command that puts that server's world back as it was made and starts the server
 //                         again, for the scripts that want a fresh world partway (the routing head-to-head).
 // Either way:
-//   BEDROCK_TEST_VERSION  the Bedrock version to speak, such as 1.26.60, or "auto". "auto" if not set.
+//   BEDROCK_TEST_VERSION  the Bedrock version to speak, such as 1.26.70, or "auto". "auto" if not set.
 //   BEDROCK_TEST_DOCKER   the docker program, if `docker` is not on the PATH.
 //
 // NEVER point these at a world you care about. They dig, build, hand out items and move players around.
