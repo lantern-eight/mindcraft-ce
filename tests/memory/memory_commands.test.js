@@ -327,6 +327,31 @@ test('memory\'s commands say the bot is not in the world while it has no positio
     }
 });
 
+test('a profile\'s own world_memory turns memory on or off for its bot, over the settings', () => {
+    const w = fixtureWorld({ min: [-8, -4, -8], max: [8, 8, 8] });
+    w.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    const open = (profile, world_memory) => {
+        const bot = stubBot(w);
+        bot._client = new EventEmitter();
+        bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+        bot.worldIdentity = 'w7';
+        bot.chat = () => {};
+        const agent = {
+            name: 'OwnProfile', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+            prompter: { profile, getInitModes: () => ({}) },
+            actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+        };
+        initModes(agent);
+        const config = { fair_play: 'off', world_memory, host: 'localhost', port: 1 };
+        const handle = installWorldMemory(agent, { config, memoryDir: tempDir('profile-memory-'), perceptionOptions: { ...NO_BUDGETS } });
+        bot.emit('end');
+        return handle;
+    };
+    assert.equal(open({ world_memory: false }, true), null, 'the profile turns it off');
+    assert.ok(open({ world_memory: true }, false), 'the profile turns it on');
+    assert.ok(open({}, true), 'without a word in the profile, the settings say');
+});
+
 test('memory\'s !recall stays shown with the map off, and passes the map a spot', async () => {
     const { isCommandHidden } = await import('../../src/agent/commands/index.js');
     const { topographyList } = await import('../../src/agent/commands/topography.js');

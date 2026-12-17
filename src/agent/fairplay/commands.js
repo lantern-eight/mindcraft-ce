@@ -20,10 +20,19 @@ export const SEARCH_HINT_NO_MEMORY = ' (Fair play: you only know of things you c
  * read, rather than in each of the twenty or so skills that word it their own way. `remembers` says whether world memory is on, which decides
  * whether the sentence can point at what the bot remembers.
  */
-export function withSearchHint(result, { remembers = true } = {}) {
+export function withSearchHint(result, { remembers = false } = {}) {
     if (!result || (typeof result !== 'object' && typeof result !== 'string')) return result;
     const sentence = remembers ? SEARCH_HINT : SEARCH_HINT_NO_MEMORY;
-    const hint = text => (typeof text === 'string' && text.split('\n').some(searchedInVain) && !text.includes(sentence) ? text + sentence : text);
+    // The sentence follows the last line that searched in vain, so what comes after it (world memory's change
+    // notes) stays on lines of its own.
+    const hint = text => {
+        if (typeof text !== 'string' || text.includes(sentence)) return text;
+        const lines = text.split('\n');
+        const last = lines.findLastIndex(searchedInVain);
+        if (last < 0) return text;
+        lines[last] += sentence;
+        return lines.join('\n');
+    };
     if (typeof result === 'string') return hint(result);
     const text = hint(result.text), message = hint(result.message);
     return text === result.text && message === result.message ? result : { ...result, text, message };
