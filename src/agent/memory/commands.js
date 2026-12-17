@@ -17,6 +17,7 @@ import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
 import { scopeDir } from '../scope/files.js';
 import { topographyList } from '../commands/topography.js';
+import { terrainUnavailableMessage } from '../topography/service.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
 import { ask } from '../framework/index.js';
@@ -313,9 +314,11 @@ const chestOwnerOf = (agent, thing) => ask(agent, CHEST_OWNERS)(thing) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
 
 // The map's !mapRecall (Cartography) tells what the ground was like at a spot given by x and z. A question put
-// to this command as a spot goes on to the map whenever the map is on.
+// to this command as a spot goes on to the map whenever the map is on, with the checks !mapRecall itself gets: a
+// !mapRecall blocked for this agent is not reached this way, and outside the overworld the map has no ground to tell.
 const mapRecall = topographyList.find(command => command.name === '!mapRecall');
 const mapOn = agent => (agent.prompter?.profile?.cartography_enabled ?? settings.cartography_enabled ?? false) !== false;
+const mapBlocked = agent => (agent.blocked_actions ?? settings.blocked_actions ?? []).includes('!mapRecall');
 const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
 
 export const recallCommand = {
@@ -325,8 +328,8 @@ export const recallCommand = {
         + 'With the map on, a spot as "x z" tells what the ground there was like.',
     params: { 'what': { type: 'string', description: 'What to recall.' } },
     perform: (agent, what) => {
-        const spot = mapRecall && mapOn(agent) ? String(what ?? '').match(SPOT) : null;
-        if (spot) return mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
+        const spot = mapRecall && mapOn(agent) && !mapBlocked(agent) ? String(what ?? '').match(SPOT) : null;
+        if (spot) return terrainUnavailableMessage(agent) ?? mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
         return memoryOf(agent)
             ? recallText(memoryOf(agent), agent.bot.entity.position, what,
                 { ownerOf: field => fieldOwnerOf(agent, field), chestOwnerOf: thing => chestOwnerOf(agent, thing) }) : OFF;
