@@ -331,8 +331,8 @@ test('Bedrock daylight is worked out from the blocks over a cell, as the game do
     assert.equal(sky(5, -60, 5).sky, 15, 'glass takes none');
     assert.equal(sky(9, -51, 5).sky, 14, 'leaves take 1');
     assert.equal(sky(9, -60, 5).sky, 13, 'and each block more takes its own; the open air between takes none');
-    assert.equal(sky(13, -57, 5).sky, 12, 'ice takes 3');
-    assert.equal(sky(13, -60, 5).sky, 9, 'and water 1 a block');
+    assert.equal(sky(13, -57, 5).sky, 14, 'ice takes 1');
+    assert.equal(sky(13, -60, 5).sky, 11, 'and water 1 a block');
     assert.equal(sky(100, -60, 100), null, 'no chunk there');
 
     // The light spreads sideways, a block dimmer each step, as it does in the game: under one block, or a
