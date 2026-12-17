@@ -96,7 +96,8 @@ own: what it attaches through that one lasts until the lifetime comes again.
   the world gets its `plugins`, `firstSpawn`, `scope` and `spawn` handlers called as it attaches them.
   Modules set up together on such a bot (`runTogether`, for a test or a live scene) are told only once all
   are set up, lifetime by lifetime in the modules' order, as a real start tells them.
-- **A handler that throws stops the agent,** like a failed setup.
+- **A handler that throws stops the agent,** like a failed setup. One the bot's events bring (a spawn, a change
+  of world) stops it through its exit, so the history and the other modules' files are saved first.
 - **`end` is waited for.** Every handler is called at once, in order; the promises they return are waited
   for, up to 3 seconds, and the process exits after. The agent goes through it on every exit: a kick, a
   lost connection, `!restart`, a spawn that never came, and a stop asked by the MindServer or Ctrl-C.
