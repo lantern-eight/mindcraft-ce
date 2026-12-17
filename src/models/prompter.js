@@ -3,7 +3,7 @@ import { Examples } from '../utils/examples.js';
 import { getCommandDocs } from '../agent/commands/index.js';
 import { SkillLibrary } from "../agent/library/skill_library.js";
 import { stringifyTurns } from '../utils/text.js';
-import { getCommand } from '../agent/commands/index.js';
+import { getCommand, containsCommand, commandExists } from '../agent/commands/index.js';
 import settings from '../agent/settings.js';
 import { visionSettings } from '../agent/vision/vision_settings.js';
 import { promises as fs } from 'fs';
@@ -197,7 +197,12 @@ export class Prompter {
 
     async initExamples() {
         try {
-            this.convo_examples = new Examples(this.embedding_model, settings.num_examples);
+            // An example whose reply uses a command the agent hasn't got (blocked, withheld, or a module's that is
+            // off, like vision's look commands) would teach the model to call it: it is left out. Asked each
+            // time, as modules add and take commands while the agent runs.
+            const ownCommandsOnly = example => example.every(turn => turn.role !== 'assistant' || typeof turn.content !== 'string'
+                || !containsCommand(turn.content) || commandExists(containsCommand(turn.content), this.agent));
+            this.convo_examples = new Examples(this.embedding_model, settings.num_examples, ownCommandsOnly);
             this.coding_examples = new Examples(this.embedding_model, settings.num_examples);
             
             // Wait for both examples to load before proceeding
