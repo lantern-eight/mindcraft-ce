@@ -14,10 +14,9 @@ the Mindcraft-CE commit it is built on.
 
 ### Changed
 
-- World memory is installed before fair play, and fair play sees with memory's perception, as Mindcraft-CE took
-  world memory (its #225). A profile's own `world_memory` now turns memory on or off for that bot, as its
-  `fair_play` already did. Fair play's sentence on an empty-handed search follows the line that searched, so the
-  changes the bot noticed on the way keep lines of their own after it.
+- A profile's own `world_memory` now turns memory on or off for that bot, as its `fair_play` already did. Fair
+  play's sentence on an empty-handed search follows the line that searched, so whatever comes after it stays on
+  lines of its own.
 - When an item's recipes share ingredients in different ratios, such as magenta dye's, the bot crafts the
   combination that makes the most, where taking the recipe that could make the most first could fall short. From
   Mindcraft-CE's review of the shared-recipe crafting this fork offered (its #230).
