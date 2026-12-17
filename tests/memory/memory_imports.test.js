@@ -23,7 +23,7 @@ const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/editi
 // Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands and chunk feed,
 // the skills, the action context, and the game data.
 const CE_FILES = ['src/agent/settings.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',
-    'src/agent/topography/feed.js', 'src/agent/library/skills.js', 'src/agent/action_context.js', 'src/utils/mcdata.js'];
+    'src/agent/topography/feed.js', 'src/agent/topography/service.js', 'src/agent/library/skills.js', 'src/agent/action_context.js', 'src/utils/mcdata.js'];
 
 /** Every JavaScript file under a folder, as paths from the repository's root. */
 function sourcesUnder(dir) {

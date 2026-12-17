@@ -14,9 +14,12 @@ import { pathToFileURL } from 'node:url';
 import { alive, assertPortFree, pruneLeftoverServers, releaseOnExit } from './helpers/test_servers.js';
 import { tempDir } from './helpers/temp_dir.js';
 
+// Reading a process's command line takes `ps`, and the stand-in Javas are shell scripts.
+const posixOnly = process.platform === 'win32' && 'needs ps and a POSIX shell';
+
 /** A process that looks like a server jar to `ps`: it runs until killed, with `-jar` on its command line. */
-function standInServer() {
-    return spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', '-jar', 'server.jar'], { stdio: 'ignore' });
+function standInServer(jar = 'server.jar') {
+    return spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', '-jar', jar], { stdio: 'ignore' });
 }
 
 /** The pid of a process that has come and gone. */
@@ -31,10 +34,10 @@ function worldWith(root, name, note) {
     return dir;
 }
 
-test('a server whose script is gone is killed, and its note cleared', async () => {
+test('a server whose script is gone is killed, and its note cleared', { skip: posixOnly }, async () => {
     const root = tempDir('test-servers-');
     const server = standInServer();
-    const dir = worldWith(root, 'agent-verification-1', { server: server.pid, owner: deadPid(), host: hostname() });
+    const dir = worldWith(root, 'agent-verification-1', { server: server.pid, owner: deadPid(), host: hostname(), jar: 'server.jar' });
     await new Promise(resolve => setTimeout(resolve, 200));
     const exited = once(server, 'exit'); // listened for first: the cleanup waits until the server is gone
     assert.deepEqual(await pruneLeftoverServers({ root }), [server.pid]);
@@ -60,7 +63,20 @@ test('a pid that now belongs to something other than a server jar is not killed'
     const root = tempDir('test-servers-');
     const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     try {
-        worldWith(root, 'reused', { server: other.pid, owner: deadPid(), host: hostname() });
+        worldWith(root, 'reused', { server: other.pid, owner: deadPid(), host: hostname(), jar: 'server.jar' });
+        assert.deepEqual(await pruneLeftoverServers({ root }), []);
+        assert.ok(alive(other.pid));
+    } finally {
+        other.kill('SIGKILL');
+    }
+});
+
+test('a pid reused by a server running another jar is not killed', { skip: posixOnly }, async () => {
+    const root = tempDir('test-servers-');
+    const other = standInServer('other.jar');
+    try {
+        worldWith(root, 'reused-jar', { server: other.pid, owner: deadPid(), host: hostname(), jar: 'server.jar' });
+        await new Promise(resolve => setTimeout(resolve, 200));
         assert.deepEqual(await pruneLeftoverServers({ root }), []);
         assert.ok(alive(other.pid));
     } finally {
@@ -73,7 +89,7 @@ test('a server is noted in its folder, and killed when its script exits without 
     // A script that starts a stand-in server, ties it to itself and exits at once.
     const script = `
         import { spawn } from 'node:child_process';
-        import { releaseOnExit } from ${JSON.stringify(path.resolve('tests/helpers/test_servers.js'))};
+        import { releaseOnExit } from ${JSON.stringify(pathToFileURL(path.resolve('tests/helpers/test_servers.js')).href)};
         const server = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', '-jar', 'x'], { stdio: 'ignore' });
         releaseOnExit(server, ${JSON.stringify(root)});
         console.log(server.pid);
@@ -81,7 +97,9 @@ test('a server is noted in its folder, and killed when its script exits without 
     const ran = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
     const pid = Number(ran.stdout.trim());
     assert.ok(pid > 0, ran.stderr);
-    assert.equal(JSON.parse(readFileSync(path.join(root, 'test-server.json'), 'utf8')).server, pid);
+    const note = JSON.parse(readFileSync(path.join(root, 'test-server.json'), 'utf8'));
+    assert.equal(note.server, pid);
+    assert.equal(note.jar, 'x');
     await new Promise(resolve => setTimeout(resolve, 300));
     assert.equal(alive(pid), false);
 });
@@ -99,9 +117,6 @@ test('a port in use says so at once', async () => {
 });
 
 // ---- The fixture -----------------------------------------------------------------------------------------
-
-// Reading a process's command line takes `ps`, and the stand-in Javas are shell scripts.
-const posixOnly = process.platform === 'win32' && 'needs ps and a POSIX shell';
 
 async function freePort() {
     const probe = createServer();

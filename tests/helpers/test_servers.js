@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: CC0-1.0
 // A Java test server goes with the script that started it.
 //
-// Every Java live script starts a throwaway server as a child process and stops it in its `finally`. A script
-// that never got there (killed, timed out, or ended by an error before its `try`) left the server running: it
-// kept its 1 GB heap and held its port, and the next script on that port waited 90 s for a server that could
-// not bind and then failed with an unrelated line from the server's log. This ties each server to its script:
+// The live scripts start a throwaway server as a child process and stop it when they are done. A server must not
+// outlive its script: it holds its port and a gigabyte of memory, and the next script on that port can't start
+// one of its own. So:
 //
 // - when the script's process exits, however it exits, its server is killed (the world is thrown away anyway);
 // - Ctrl-C and kill end the script the ordinary way, so the above happens then too;
 // - a server whose script was killed outright (kill -9) is found by the next start, from a note left in its
 //   world folder, and killed;
-// - a port still in use says so at once, instead of after a 90 s wait.
+// - a port still in use says so at once, before a server is started on it.
 //
 // The Bedrock scripts' throwaway servers (bedrock_server.js) do the same for their containers.
 import { createServer } from 'node:net';
@@ -44,8 +43,15 @@ export function alive(pid) {
 
 /** The command line of a running process, or '' if it can't be read. */
 function commandOf(pid) {
-    const ps = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' });
+    const ps = spawnSync('ps', ['-p', String(pid), '-ww', '-o', 'command='], { encoding: 'utf8' });
     return ps.status === 0 ? ps.stdout.trim() : '';
+}
+
+/** The jar path a spawned child was started with (`-jar <path>`), or null. */
+function jarOf(child) {
+    const args = child.spawnargs ?? [];
+    const at = args.indexOf('-jar');
+    return at >= 0 && typeof args[at + 1] === 'string' ? args[at + 1] : null;
 }
 
 /**
@@ -55,8 +61,9 @@ function commandOf(pid) {
  * @param {string} dir - its world folder
  */
 export function releaseOnExit(child, dir) {
+    const jar = jarOf(child);
     try {
-        writeFileSync(path.join(dir, NOTE), JSON.stringify({ server: child.pid, owner: process.pid, host: hostname() }));
+        writeFileSync(path.join(dir, NOTE), JSON.stringify({ server: child.pid, owner: process.pid, host: hostname(), ...(jar ? { jar } : {}) }));
     } catch { /* a server without a note is still killed on exit */ }
     const kill = () => {
         if (child.exitCode === null && child.signalCode === null) {
@@ -86,12 +93,16 @@ export async function pruneLeftoverServers({ root = 'server_data' } = {}) {
         let held;
         try { held = JSON.parse(readFileSync(note, 'utf8')); } catch { continue; }
         if (held.host !== hostname() || alive(held.owner)) continue;
-        // Only a process that still is a server jar: a pid can be reused once its process is gone.
-        if (alive(held.server) && commandOf(held.server).includes('-jar')) {
-            try {
-                process.kill(held.server, 'SIGKILL');
-                killed.push(held.server);
-            } catch { /* not ours to kill after all */ }
+        // Only a process that is still the noted server jar: a pid can be reused once its process is gone.
+        if (alive(held.server)) {
+            const command = commandOf(held.server);
+            const matchesJar = typeof held.jar !== 'string' || !held.jar || command.includes(held.jar);
+            if (command.includes('-jar') && matchesJar) {
+                try {
+                    process.kill(held.server, 'SIGKILL');
+                    killed.push(held.server);
+                } catch { /* not ours to kill after all */ }
+            }
         }
         rmSync(note, { force: true });
     }

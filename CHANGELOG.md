@@ -12,6 +12,57 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.4.1-bedrock.1.4.1] - 2026-12-17
+
+The main line's 1.52.2-bedrock.1.54.2, made again on this line: Mindcraft-CE's changes through its commit `0192aebd`,
+which took world memory and every fix the fork offered. World memory's review fixes come with it, as does crafting
+that finds the best mix of recipes sharing an ingredient, with Mindcraft-CE's own fixes for Gemini, Claude and fair
+play's searches. It is built on Mindcraft-CE's commit `0192aebd`.
+
+### Changed
+
+- A profile's own `world_memory` now turns memory on or off for that bot, as its `fair_play` already did. Fair
+  play's sentence on an empty-handed search follows the line that searched, so whatever comes after it stays on
+  lines of its own.
+- When an item's recipes share ingredients in different ratios, such as magenta dye's, the bot crafts the
+  combination that makes the most, where taking the recipe that could make the most first could fall short. From
+  Mindcraft-CE's review of the shared-recipe crafting this fork offered (its #230).
+- A model or api the bot doesn't know is reported as unknown straight away, without loading every provider's
+  library to look for it (Mindcraft-CE's #228).
+
+### Fixed
+
+- Gemini: the safety settings, the profile's `params`, and an image request's system message reach the API, where
+  the library ignored them; the profile's `url` is used as the API's address; and an image request with no model
+  named uses `gemini-3.5-flash`, as text requests do, where it named no model at all (Mindcraft-CE's #223).
+- Claude: a bot's first turn, with no conversation before it, is sent as the one message it is, without a stray
+  `_` message before it that was marked for caching (Mindcraft-CE's #222).
+- Fair play's searches answer nothing, instead of throwing or reading the world raw, while the bot has no
+  position (before it spawns, or while it respawns), and pass over mobs whose position hasn't come yet
+  (Mindcraft-CE's #224).
+- World memory writes its list of which saved regions hold which blocks whenever it changes, not only once every
+  region is written. A timed save that left a region for later kept the old list on disk, so after a restart a
+  search by name never opened that region: blocks it remembered, such as sand, that `!recall` and fair play's
+  searches couldn't find.
+- A double chest with one half broken is remembered as the single chest left standing. The broken cell stayed
+  part of the chest, so once the other half was seen again, memory and fair play's searches showed a chest where
+  there was air. Another block in one half no longer forgets the half still standing and what it held. On
+  Bedrock Edition, a chest whose block entity hasn't come is taken as not known, not as standing alone, so a
+  double chest isn't split by a read that can't tell.
+- A spot asked of `!recall` as "x z", which goes on to the map's `!mapRecall` with the map on, gets the checks
+  `!mapRecall` itself gets: outside the overworld the map's own message is given instead of the overworld's
+  ground at those coordinates, and a `!mapRecall` in `blocked_actions` is not reached this way.
+- A name moved from a bare named spot to another place takes the spot with it. It stayed behind as a nameless
+  place that nothing could reach or forget, listed by `!places` as an unnamed site with nothing there.
+- `!namePlace` no longer renames a place that already has a name. Naming a mine entrance a few blocks from "home"
+  turned home into "mine"; now the new name is a spot of its own beside it, and the reply says the old name is
+  kept.
+- `!recall`, `!places`, `!namePlace` and `!rememberToldPlace` answer "You are not in the world right now" while the
+  bot has no position (before it spawns, or while it respawns), instead of throwing.
+- A world memory file that is valid JSON but not the shape memory saves (a list where a list belongs, things with
+  a position, the trail's crumbs and links whole) is set aside as damaged, as a file that isn't JSON is, instead of
+  stopping the bot from starting.
+
 ## [1.4.0-bedrock.1.4.0] - 2026-12-17
 
 The fixes from a review of 1.3.1. A swing refused for reach no longer uses up a player's leave to hunt, and a click
@@ -329,7 +380,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework
+[1.4.1-bedrock.1.4.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework-v1.4.1-bedrock.1.4.1
 [1.4.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework-v1.4.0-bedrock.1.4.0
 [1.3.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework-v1.3.1-bedrock.1.3.1
 [1.3.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework-v1.3.0-bedrock.1.3.0

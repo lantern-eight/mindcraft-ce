@@ -16,7 +16,7 @@ import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { namePlace, placesText, recallCommand, recallText, withNotes } from '../../src/agent/memory/commands.js';
+import { namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
@@ -113,9 +113,18 @@ test('!places lists what is where, and !namePlace names the place the bot stands
     const { memory } = filled();
     assert.equal(placesText(memory, HERE), 'PLACES YOU KNOW (nearest first)\n- an unnamed site near 22, 64, 4: chest 2, furnace 1, oak_door 1, red_bed 1 (22 blocks east)');
     assert.equal(namePlace(memory, { x: 21.5, y: 64, z: 3.5 }, ' home '), 'This place is now called "home".');
-    assert.match(placesText(memory, { x: 21.5, y: 64, z: 3.5 }), /- "home" near 22, 64, 4: .* \(you are here\)$/);
+    // Named where the bot stood, the place is told from that spot.
+    assert.match(placesText(memory, { x: 21.5, y: 64, z: 3.5 }), /- "home" near 21, 64, 3: .* \(you are here\)$/);
     assert.equal(namePlace(memory, { x: -200.5, y: 70, z: 9.5 }, 'lookout'), 'There is no known site here, so this spot is saved as "lookout".');
     assert.match(placesText(memory, HERE), /- "lookout" near -201, 70, 9: nothing remembered there \(\d+ blocks west\)$/);
+
+    // A name already given nearby is not taken over: the new name is a spot of its own beside it.
+    assert.equal(namePlace(memory, { x: -197.5, y: 70, z: 9.5 }, 'mine'),
+        'Saved this spot as "mine". "lookout" nearby keeps its name.');
+    assert.equal(memory.places.byName('lookout').spot.x, -200.5, 'the doorstep is still "lookout"');
+    assert.equal(memory.places.byName('mine').spot.x, -197.5);
+    assert.equal(namePlace(memory, { x: 22.5, y: 64, z: 4.5 }, 'kitchen'), 'Saved this spot as "kitchen". "home" nearby keeps its name.');
+    assert.equal(memory.places.byName('home').kind, 'found', 'a named site keeps its name too');
 
     const empty = openMemory({ baseDir: tempDir('recall-'), scope: SCOPE });
     assert.match(placesText(empty, HERE), /^You don't know of any places yet\./);
@@ -285,6 +294,64 @@ test('with fair play off, world_memory still records only what was in view, and 
     }
 });
 
+test('memory\'s commands say the bot is not in the world while it has no position', () => {
+    const w = fixtureWorld({ min: [-8, -4, -8], max: [8, 8, 8] });
+    w.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    w.set('chest', 3, 1, 3);
+    const bot = stubBot(w);
+    bot._client = new EventEmitter();
+    bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+    bot.worldIdentity = 'w6';
+    bot.chat = () => {};
+    const agent = {
+        name: 'NoPosition', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+        prompter: { profile: {}, getInitModes: () => ({}) },
+        actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+    };
+    initModes(agent);
+    const config = { fair_play: 'off', world_memory: true, host: 'localhost', port: 1 };
+    installWorldMemory(agent, { config, memoryDir: tempDir('no-position-memory-'), perceptionOptions: { ...NO_BUDGETS } });
+    const entity = bot.entity;
+    try {
+        // Before the bot spawns, or while it respawns, it stands nowhere: nothing can be told from where it is.
+        for (const noPosition of [null, { id: 1 }]) {
+            bot.entity = noPosition;
+            assert.equal(recallCommand.perform(agent, 'chest'), 'You are not in the world right now.');
+            assert.equal(placesCommand.perform(agent), 'You are not in the world right now.');
+            assert.equal(namePlaceCommand.perform(agent, 'here'), 'You are not in the world right now.');
+            assert.equal(rememberToldPlaceCommand.perform(agent, 'farm', '10 64 10'), 'You are not in the world right now.');
+        }
+    } finally {
+        bot.entity = entity;
+        bot.emit('end');
+    }
+});
+
+test('a profile\'s own world_memory turns memory on or off for its bot, over the settings', () => {
+    const w = fixtureWorld({ min: [-8, -4, -8], max: [8, 8, 8] });
+    w.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    const open = (profile, world_memory) => {
+        const bot = stubBot(w);
+        bot._client = new EventEmitter();
+        bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+        bot.worldIdentity = 'w7';
+        bot.chat = () => {};
+        const agent = {
+            name: 'OwnProfile', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+            prompter: { profile, getInitModes: () => ({}) },
+            actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+        };
+        initModes(agent);
+        const config = { fair_play: 'off', world_memory, host: 'localhost', port: 1 };
+        const handle = installWorldMemory(agent, { config, memoryDir: tempDir('profile-memory-'), perceptionOptions: { ...NO_BUDGETS } });
+        bot.emit('end');
+        return handle;
+    };
+    assert.equal(open({ world_memory: false }, true), null, 'the profile turns it off');
+    assert.ok(open({ world_memory: true }, false), 'the profile turns it on');
+    assert.ok(open({}, true), 'without a word in the profile, the settings say');
+});
+
 test('memory\'s !recall stays shown with the map off, and passes the map a spot', async () => {
     const { isCommandHidden } = await import('../../src/agent/commands/index.js');
     const { topographyList } = await import('../../src/agent/commands/topography.js');
@@ -299,6 +366,13 @@ test('memory\'s !recall stays shown with the map off, and passes the map a spot'
         assert.equal(recallCommand.perform(agent('on'), '120, -40'), 'the map at 120, -40');
         assert.match(recallCommand.perform(agent('off'), '120 -40'), /World memory is off/, 'with the map off a spot is asked of memory');
         assert.match(recallCommand.perform(agent('on'), 'sand'), /World memory is off/, 'anything else is asked of memory');
+
+        // The map's own checks go with the question, as they would for !mapRecall itself.
+        const inNether = { ...agent('on'), bot: { entity: { position: { x: 0, y: 64, z: 0 } }, game: { dimension: 'the_nether' } } };
+        assert.match(recallCommand.perform(inNether, '120 -40'), /^Terrain data is only available in the overworld/,
+            'outside the overworld the map is not asked, so the model never gets the overworld\'s ground for the Nether');
+        const blocked = { ...agent('on'), blocked_actions: ['!mapRecall'] };
+        assert.match(recallCommand.perform(blocked, '120 -40'), /World memory is off/, 'a blocked !mapRecall is not reached through !recall');
     } finally {
         map.perform = perform;
     }

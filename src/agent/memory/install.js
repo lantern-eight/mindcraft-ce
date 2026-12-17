@@ -121,8 +121,9 @@ export const RECORDING_RULES = sightRules({ fov_degrees: 360 });
 export const worldMemory = defineModule({
     name: 'world_memory',
     about: 'The bot remembers what it has seen: chests, places, the ground it walked',
-    // The shipped settings turn world memory on. A config that leaves the key out gets none.
-    enabled: config => config.world_memory === true,
+    // The shipped settings turn world memory on, and a profile's own `world_memory` wins for its bot. A config
+    // that leaves the key out gets none.
+    enabled: (config, profile) => ({ ...config, ...profile }).world_memory === true,
     // The two files that only know about blocks: what a chest, a door or a crop is, and block states by name.
     shares: ['kinds.js', 'block_state.js'],
     setup,
