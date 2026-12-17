@@ -12,6 +12,31 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Fixed
+
+- An NPC goal that gathers a block no longer fails before it starts. It asked for the bot's builds in a way the
+  framework had removed.
+- With good neighbor's `protect_animals` on, a swing that fair play refuses for reach, or that the combat plugin
+  just doesn't make, no longer uses up a player's `!allowHunt` leave. Only a hit that goes out does.
+- With good neighbor's `close_gates` on, a click that fair play or the rule for lava, fire and TNT refuses no
+  longer uses up the click a walk planned to shut a gate, which left the gate open.
+- A module that fails at a spawn or a change of world ends the agent through its exit, so the history and world
+  memory are saved first. Before, the process died without saving them.
+- While an agent exits and its modules save, the bot does nothing more: its modes stop and the action it was on
+  is stopped, so nothing it does lands after the history was saved.
+- A player's message that a good-neighbor word (`!allowBreak`, `!allowHunt`, a protected area) fails to read now
+  reaches the model. Before, it was dropped, and the bot never answered it.
+- A profile that blocks `!entities` or `!nearbyBlocks` no longer fails every prompt that has `$STATS`. A command
+  the agent hasn't got is left out of `$STATS` and `$INVENTORY`.
+- The prompt's examples leave out any that use a command the agent hasn't got: one it blocks, one a module
+  withholds, or `!lookAtPlayer` and `!lookAtPosition` with vision off. The default profile's example taught the
+  model to call `!lookAtPlayer` when the bot had no camera.
+- `!lookAtPlayer` and `!lookAtPosition` called before the bot is in the world say the camera isn't ready, instead
+  of failing. Native vision reads `allow_vision` as the vision module does, so the two agree on whether there is
+  a camera.
+- Two modules that both withhold a command no longer stop the agent from starting, and while one withholds a
+  command, a command another module adds over it doesn't bring it back.
+
 ## [1.3.1-bedrock.1.3.1] - 2026-12-15
 
 The main line's 1.52.1-bedrock.1.54.1, made again on this line: the fixes from the review of 1.52.0, to the loop
