@@ -9,8 +9,28 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- World memory is installed before fair play, and fair play sees with memory's perception, as Mindcraft-CE took
+  world memory (its #225). A profile's own `world_memory` now turns memory on or off for that bot, as its
+  `fair_play` already did. Fair play's sentence on an empty-handed search follows the line that searched, so the
+  changes the bot noticed on the way keep lines of their own after it.
+- When an item's recipes share ingredients in different ratios, such as magenta dye's, the bot crafts the
+  combination that makes the most, where taking the recipe that could make the most first could fall short. From
+  Mindcraft-CE's review of the shared-recipe crafting this fork offered (its #230).
+- A model or api the bot doesn't know is reported as unknown straight away, without loading every provider's
+  library to look for it (Mindcraft-CE's #228).
+
 ### Fixed
 
+- Gemini: the safety settings, the profile's `params`, and an image request's system message reach the API, where
+  the library ignored them; the profile's `url` is used as the API's address; and an image request with no model
+  named uses `gemini-3.5-flash`, as text requests do, where it named no model at all (Mindcraft-CE's #223).
+- Claude: a bot's first turn, with no conversation before it, is sent as the one message it is, without a stray
+  `_` message before it that was marked for caching (Mindcraft-CE's #222).
+- Fair play's searches answer nothing, instead of throwing or reading the world raw, while the bot has no
+  position (before it spawns, or while it respawns), and pass over mobs whose position hasn't come yet
+  (Mindcraft-CE's #224).
 - World memory writes its list of which saved regions hold which blocks whenever it changes, not only once every
   region is written. A timed save that left a region for later kept the old list on disk, so after a restart a
   search by name never opened that region: blocks it remembered, such as sand, that `!recall` and fair play's
