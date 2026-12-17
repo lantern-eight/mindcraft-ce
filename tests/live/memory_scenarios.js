@@ -127,9 +127,9 @@ try {
     initModes(agent);
     const memoryDir = tempDir('memory-live-');
     const MEMORY_DIR = memoryDir;
-    // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
-    installFairPlay(agent, { memoryDir });
+    // Memory opens first, as the agent installs it, and fair play (unless MC_TEST_FAIR=off) sees with its eyes.
     const handle = installWorldMemory(agent, { memoryDir, links: memoryLinks });
+    installFairPlay(agent);
     assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });

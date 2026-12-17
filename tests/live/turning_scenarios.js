@@ -64,6 +64,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -86,7 +88,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('turning-live-') });
+    installWorldMemory(agent, { memoryDir: tempDir('turning-live-'), links: memoryLinks });
+    const handle = installFairPlay(agent);
     assert.ok(handle, 'fair play is on');
     console.log(JSON.stringify({ view: LIVE_VIEW, turn: LIVE_TURN, turnSpeed: handle.policy?.turn_speed ?? null }));
 

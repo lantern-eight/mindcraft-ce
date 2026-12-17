@@ -427,7 +427,7 @@ without one it isn't given:
 | `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |
 | `useTravelGuide(guide)` | Hands travel the navigator as the guide it asks before it plans a walk | Travel never follows the trail; `!goToPlace` and the commands still use it |
 
-`src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` and fair play's installer pass them.
+`src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` passes them.
 `NO_LINKS` in `install.js` is the list. Code outside the folder imports only `index.js`, and `kinds.js` and
 `block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
 sides of this.

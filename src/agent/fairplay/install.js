@@ -11,18 +11,16 @@
 //   3. Permission watch: if the server makes the bot an operator or puts it outside survival, strict fair
 //      play stops acting and says why, instead of quietly playing with powers a survival player lacks.
 //   4. On spawn (and on every respawn, since the dimension may change): the perception service, and the
-//      fair query provider for world.js. With world memory on, memory opens it and the two share it.
+//      fair query provider for world.js. With world memory on (memory/install.js, installed first), the
+//      perception is memory's, so a search also finds what the bot remembers seeing.
 //   5. Reach guard, on the first spawn: the bot's click, dig, place and hit methods only work on targets
 //      within a player's reach and in view.
 //   6. For the model: a sentence added to an empty-handed search explaining that "not found" now means
 //      "not seen".
-//   7. World memory, when `world_memory` is on, opened first so that it records with fair play's eyes
-//      (src/agent/memory/install.js, which also runs with fair play off). With it off, the bot knows only
-//      what it touches and sees now.
-//   8. Fair legs, on the first spawn: the pathfinder plans its routes over what the bot has seen, not
+//   7. Fair legs, on the first spawn: the pathfinder plans its routes over what the bot has seen, not
 //      over every loaded block (legs/fair_legs.js).
-//   9. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (stairs_down.js).
-//  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
+//   8. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (stairs_down.js).
+//   9. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
@@ -53,9 +51,8 @@ import { installCorridors } from '../corridor/install.js';
 import { stuckHolder } from '../recovery/install.js';
 import { farView } from '../perception/skyline.js';
 import { withSearchHint } from './commands.js';
-import { asAction, installWorldMemory } from '../memory/index.js';
+import { asAction } from '../memory/index.js';
 import { scopeOf } from '../scope/scope.js';
-import { memoryLinks } from '../library/memory_links.js';
 import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import * as worldModule from '../library/world.js';
@@ -115,8 +112,7 @@ export function watchPermissions(bot, { onViolation, onClear }) {
  * @param {object} [options.wiringWorld] - what the wiring check asks; world.js, or a stand-in in tests
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000, memoryDir = null, perceptionOptions = {},
-    wiringWorld = worldModule } = {}) {
+export function installFairPlay(agent, { config = settings, perceptionOptions = {}, wiringWorld = worldModule } = {}) {
     const policy = resolvePolicy({ ...config, ...(agent.prompter?.profile ?? {}) });
     const narrowView = (policy.fov_degrees ?? 360) < 360 && policy.sight !== 'all';
     if (policy.mode === 'off') return null;
@@ -140,15 +136,12 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     if (agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
         agent.actions.runAction = async (label, fn, options) => {
-            // An empty-handed search gets one sentence explaining what "not found" means under fair play.
-            // And, with world memory on, any change the bot noticed along the way, once. Both go only on a
-            // result the model reads (read_by_model.js).
+            // An empty-handed search gets one sentence explaining what "not found" means under fair play, only
+            // on a result the model reads (read_by_model.js).
             const reason = violation ?? wiringBroken;
             if (!reason) {
                 const result = await runAction(label, fn, options);
-                if (!resultReadByModel(label, options)) return result;
-                const hinted = withSearchHint(result, { remembers: !!agent.worldMemory });
-                return agent.worldMemory ? agent.worldMemory.withNotes(hinted) : hinted;
+                return resultReadByModel(label, options) ? withSearchHint(result, { remembers: Boolean(agent.worldMemory) }) : result;
             }
             const text = `Refused: fair play is on, but ${reason}.`;
             return { status: 'blocked', text, code: 'fair_play', success: false, message: text, interrupted: false, timedout: false };
@@ -228,28 +221,35 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     };
     let runner = null;
 
-    // World memory opens first, so that its spawn comes before fair play's and both see with one perception.
-    const memoryHandle = installWorldMemory(agent, { config, rules: policy, memoryDir, perceptionOptions, wrapActions: false, saveEveryMs, links: memoryLinks });
+    // What the bot sees with, one perception per world and dimension.
+    const seeWith = (perception, scope) => {
+        handle.perception = perception;
+        handle.scope = scope;
+        perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
+        registerFairPlay(bot, { perception, policy });
+        setWorldQueries(fairQueries);
+    };
+    // World memory, installed first, opens a perception for each world and dimension under these same rules, and
+    // stops it. Its spawn listener comes before fair play's, so a spawn finds the new one already here.
+    const memory = agent.worldMemory ?? null;
+    memory?.onPerception(perception => seeWith(perception, memory.scope));
 
-    // Each spawn may be a new dimension (or a new world identity). With world memory on, memory has opened this
-    // one's perception; without it, fair play makes its own.
+    // Each spawn may be a new dimension (or a new world identity). Without world memory, fair play makes its own
+    // perception for it.
+    let wiredFor = null;
     const onSpawn = () => {
         permissions.check();
-        if (memoryHandle) {
-            if (handle.perception === memoryHandle.perception) return;
-            handle.perception = memoryHandle.perception;
-            handle.scope = memoryHandle.scope;
-        } else {
+        if (!memory) {
             const scope = scopeOf(bot, config);
-            if (handle.scope === scope && handle.perception) return;
-            handle.perception?.stop();
-            handle.scope = scope;
-            handle.perception = createPerception({ bot, rules: policy, ...perceptionOptions });
-            handle.perception.start();
+            if (handle.scope !== scope || !handle.perception) {
+                handle.perception?.stop();
+                const perception = createPerception({ bot, rules: policy, ...perceptionOptions });
+                seeWith(perception, scope);
+                perception.start();
+            }
         }
-        handle.perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
-        registerFairPlay(bot, { perception: handle.perception, policy });
-        setWorldQueries(fairQueries);
+        if (!handle.perception || wiredFor === handle.perception) return;
+        wiredFor = handle.perception;
         // By the first spawn the bot's plugins are loaded, so its methods exist to be wrapped.
         // A dig the pathfinder asks for aims at the nearest part of the block, as a player does, not its middle.
         // Before the reach guard wraps dig, so the guard's checks come first.
@@ -315,7 +315,7 @@ export function installFairPlay(agent, { config = settings, saveEveryMs = 60_000
     if (bot.entity?.position && bot.registry) onSpawn(); // already spawned (tests, late install)
 
     // Memory stops its own perception and saves itself at the end.
-    bot.on('end', () => { handle.legs?.stop(); if (!memoryHandle) handle.perception?.stop(); });
+    bot.on('end', () => { handle.legs?.stop(); if (!memory) handle.perception?.stop(); });
 
     // Through a player's screen, a way for the model to have the bot turn round and look.
     if (narrowView) registerCommand(lookAroundCommandSpec, { action: true });

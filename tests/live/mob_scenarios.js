@@ -67,6 +67,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -94,7 +96,8 @@ try {
     // The bot's own look, before anything wraps it (fair play paces turns, and a paced turn's steps go
     // through the gaze guard), for the enderman scene's comparison.
     const unguardedLook = bot.look;
-    const fair = installFairPlay(agent, { memoryDir: tempDir('mob-memory-') });
+    installWorldMemory(agent, { memoryDir: tempDir('mob-memory-'), links: memoryLinks });
+    const fair = installFairPlay(agent);
     assert.ok(fair, 'fair play installed');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('mob-orders-') });

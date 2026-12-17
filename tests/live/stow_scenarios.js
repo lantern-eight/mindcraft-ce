@@ -55,6 +55,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { installStorage } = await import('../../src/agent/storage/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -83,7 +85,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('stow-live-') });
+    installWorldMemory(agent, { memoryDir: tempDir('stow-live-'), links: memoryLinks });
+    const handle = installFairPlay(agent);
     assert.ok(storeOf(agent), 'fair play and world memory are on');
     const storage = installStorage(agent, { bookDir: tempDir('stow-live-book-') });
     assert.ok(storage?.commands.includes('!putAway') && storage.commands.includes('!fetchItem'), 'putting away and fetching are on');

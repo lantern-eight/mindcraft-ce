@@ -15,9 +15,9 @@ const DIR = 'src/agent/memory/';
 
 // What memory is built on, by folder.
 const BUILT_ON = ['src/agent/memory/', 'src/agent/perception/', 'src/agent/edition/', 'src/agent/scope/'];
-// Mindcraft-CE's own files it plugs into: the settings, the command list, Cartography's commands and chunk feed,
+// Mindcraft-CE's own files it plugs into: the settings, fair play's policy, the command list, Cartography's commands and chunk feed,
 // the skills, the action context, and the game data.
-const CE_FILES = ['src/agent/settings.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',
+const CE_FILES = ['src/agent/settings.js', 'src/agent/fairplay/policy.js', 'src/agent/commands/index.js', 'src/agent/commands/topography.js',
     'src/agent/topography/feed.js', 'src/agent/topography/service.js', 'src/agent/library/skills.js', 'src/agent/action_context.js', 'src/utils/mcdata.js'];
 // What code outside memory may import of it.
 const PUBLIC = ['src/agent/memory/index.js', 'src/agent/memory/kinds.js', 'src/agent/memory/block_state.js'];

@@ -16,6 +16,7 @@ import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
+import { memoryLinks } from '../../src/agent/library/memory_links.js';
 import { namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -163,7 +164,7 @@ test('saved places live in world memory, behind the same calls the old place ban
     assert.equal(bank.recallPlace('nowhere'), undefined);
 });
 
-test('world_memory: true turns it all on through the fair-play installer, per world, and saves it', async () => {
+test('world_memory: true turns it on, installed before fair play, which sees with its eyes, per world, and saves it', async () => {
     const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
     w.fill('stone', [-16, 0, -16], [16, 0, 16]);
     w.set('chest', 3, 1, 3);
@@ -184,7 +185,8 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
     const memoryDir = tempDir('fair-memory-');
     // Seeing all around: the chest and the sand are on different sides of the bot.
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
-    const handle = installFairPlay(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
+    installWorldMemory(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS }, links: memoryLinks });
+    const handle = installFairPlay(agent, { config, perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.ok(storeOf(agent), 'world memory is open');
         assert.equal(storeOf(agent).scope, 'world:w1/overworld');
@@ -272,7 +274,7 @@ test('with fair play off, world_memory still records only what was in view, and 
     initModes(agent);
     const memoryDir = tempDir('plain-memory-');
     const config = { fair_play: 'off', world_memory: true, host: 'localhost', port: 1 };
-    assert.equal(installFairPlay(agent, { config, memoryDir }), null, 'fair play is off');
+    assert.equal(installFairPlay(agent, { config }), null, 'fair play is off');
     const handle = installWorldMemory(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.equal(agent.worldMemory, handle);

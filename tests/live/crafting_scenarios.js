@@ -53,6 +53,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -75,7 +77,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installFairPlay(agent, { memoryDir: tempDir('crafting-live-') });
+    installWorldMemory(agent, { memoryDir: tempDir('crafting-live-'), links: memoryLinks });
+    installFairPlay(agent);
 
     const count = name => bot.inventory.items().filter(item => item.name === name).reduce((sum, item) => sum + item.count, 0);
     const bag = () => Object.fromEntries(bot.inventory.items().map(item => [item.name, count(item.name)]));
