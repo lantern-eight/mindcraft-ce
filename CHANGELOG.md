@@ -23,6 +23,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - A spot asked of `!recall` as "x z", which goes on to the map's `!mapRecall` with the map on, gets the checks
   `!mapRecall` itself gets: outside the overworld the map's own message is given instead of the overworld's
   ground at those coordinates, and a `!mapRecall` in `blocked_actions` is not reached this way.
+- A name moved from a bare named spot to another place takes the spot with it. It stayed behind as a nameless
+  place that nothing could reach or forget, listed by `!places` as an unnamed site with nothing there.
 
 ## [1.52.1-bedrock.1.54.1] - 2026-12-15
 
