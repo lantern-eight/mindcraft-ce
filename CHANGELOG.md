@@ -12,6 +12,19 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.4.0-bedrock.1.4.0] - 2026-12-17
+
+The fixes from a review of 1.3.1. A swing refused for reach no longer uses up a player's leave to hunt, and a click
+refused no longer loses the click that shuts a gate. A module that fails at a spawn no longer ends the agent unsaved,
+and the bot stops acting once it exits. The prompt keeps to the commands the agent has. Modules now leave nothing
+behind on the agent when they are taken off. It is built on Mindcraft-CE's commit `4b19b552`, as 1.3.1 was.
+
+### Added
+
+- For a module of one's own (docs/framework.md): the `PROTECTOR` slot, good-neighbor rules' say over whose blocks
+  the bot may break, and two innermost bands, `tally` on `ATTACK` (what a hit that goes out uses up) and `route` on
+  `ACTIVATE_BLOCK` (the clicks a walk makes on gates), each past every band that can refuse.
+
 ### Fixed
 
 - An NPC goal that gathers a block no longer fails before it starts. It asked for the bot's builds in a way the
@@ -316,7 +329,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework
+[1.4.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework-v1.4.0-bedrock.1.4.0
 [1.3.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework-v1.3.1-bedrock.1.3.1
 [1.3.0-bedrock.1.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.2.0-bedrock.1.2.0...framework-v1.3.0-bedrock.1.3.0
 [1.2.0-bedrock.1.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.1.1-bedrock.1.1.1...framework-v1.2.0-bedrock.1.2.0
