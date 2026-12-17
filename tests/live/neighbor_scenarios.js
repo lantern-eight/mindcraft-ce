@@ -45,6 +45,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
@@ -73,7 +75,8 @@ try {
         };
         agent.actions = new ActionManager(agent);
         initModes(agent);
-        handle = installFairPlay(agent, { memoryDir });
+        installWorldMemory(agent, { memoryDir, links: memoryLinks });
+        handle = installFairPlay(agent);
         assert.ok(handle, 'fair play installed');
         neighbor = installGoodNeighbor(agent, { config, areasDir });
         assert.ok(neighbor, 'good-neighbor rules installed');

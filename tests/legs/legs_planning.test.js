@@ -15,11 +15,12 @@ import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
-import { wayPriceAt } from '../../src/agent/library/memory_links.js';
+import { memoryLinks, wayPriceAt } from '../../src/agent/library/memory_links.js';
 import { fairLegsOf, installFairLegs } from '../../src/agent/legs/fair_legs.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
+import { installWorldMemory } from '../../src/agent/memory/install.js';
 import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { initModes } from '../../src/agent/modes.js';
 import { setWorldQueries } from '../../src/agent/library/world_queries.js';
@@ -1416,7 +1417,9 @@ test('installing fair play gives the bot fair legs, unless the policy says route
         const agent = { name: 'Fairy', bot, task: null, openChat: () => {}, prompter: { profile: {}, getInitModes: () => ({}) } };
         initModes(agent);
         const dir = tempDir('legs-install-');
-        const handle = installFairPlay(agent, { config: { host: 'localhost', port: 1, ...config }, memoryDir: dir, perceptionOptions: NO_BUDGETS });
+        const settings = { host: 'localhost', port: 1, ...config };
+        installWorldMemory(agent, { config: settings, memoryDir: dir, perceptionOptions: NO_BUDGETS, links: memoryLinks });
+        const handle = installFairPlay(agent, { config: settings, perceptionOptions: NO_BUDGETS });
         return { bot, handle };
     };
     try {

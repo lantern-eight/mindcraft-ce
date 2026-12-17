@@ -142,10 +142,13 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
         name(id, name, { by = null } = {}) {
             const place = places.get(resolve(id));
             if (!place) return null;
+            // A name belongs to one place, so it moves here. A bare named spot, or a told place, was only ever the
+            // name, and goes with it, as in remember().
             for (const other of places.values()) {
                 if (other === place || !sameName(other, String(name).trim())) continue;
                 other.name = null;
-                if (other.kind === 'told') places.delete(other.id); // a told place is nothing without its name
+                delete other.spot;
+                if (other.kind === 'named' || other.kind === 'told') places.delete(other.id);
             }
             place.name = String(name).trim();
             place.namedBy = by;
@@ -300,7 +303,18 @@ export function createPlaces({ scope, now = Date.now, joinDistance = 24 } = {}) 
 export function loadPlaces(dir, options = {}) {
     const places = createPlaces(options);
     const data = readJsonFile(path.join(dir, FILE_NAME), {
-        check: d => (d.version !== FORMAT_VERSION || d.scope !== options.scope ? 'version or scope mismatch' : null),
+        check: d => {
+            if (!d || typeof d !== 'object' || d.version !== FORMAT_VERSION || d.scope !== options.scope)
+                return 'version or scope mismatch';
+            if (!Array.isArray(d.places ?? [])) return 'places must be an array';
+            if (!Array.isArray(d.merged ?? [])) return 'merged must be an array';
+            if ((d.places ?? []).some(place => !place || typeof place !== 'object' || !Number.isFinite(place.id)))
+                return 'each place needs an id';
+            if ((d.merged ?? []).some(pair => !Array.isArray(pair) || pair.length !== 2))
+                return 'merged must be pairs';
+            if (d.nextId !== undefined && !Number.isFinite(d.nextId)) return 'nextId must be a number';
+            return null;
+        },
     });
     if (data) places._restore(data);
     return places;

@@ -48,6 +48,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { exploreCommands } = await import('../../src/agent/explore/commands.js');
 
@@ -70,7 +72,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('explore-live-') });
+    installWorldMemory(agent, { memoryDir: tempDir('explore-live-'), links: memoryLinks });
+    const handle = installFairPlay(agent);
     assert.ok(storeOf(agent), 'world memory is on');
     const [exploreCommand, exploreForCommand] = exploreCommands({ memoryOf: () => agent.worldMemory });
 

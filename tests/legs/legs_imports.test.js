@@ -18,6 +18,7 @@ const IMPORTS_FAIR_PLAY = {
     'src/agent/reflexes/creeper_reflex.js': 'Asks for the bot\'s fair-play handle, to tell whether a spot is in view.',
     'src/agent/vision/vision_settings.js': 'Asks fair play\'s rules whether native vision\'s camera shows more than the bot may see (core hook 59).',
     'src/agent/commands/index.js': 'Asks fair play\'s rules whether the camera\'s commands show more than the bot may see (core hook 60).',
+    'src/agent/memory/install.js': 'Records under fair play\'s rules of sight when it is on, so that fair play can see with memory\'s eyes.',
 };
 
 function* sourceFiles(dir) {
