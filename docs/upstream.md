@@ -9,7 +9,7 @@ How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.50.0-bedrock.1.52.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.52.2-bedrock.1.54.2`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -18,36 +18,8 @@ Pull requests to [mindcraft-ce/mindcraft-ce](https://github.com/mindcraft-ce/min
 branch this fork is built on. Each comes from a `fix/...` branch of this repository, cut from `develop`, so it
 holds the fix and nothing else.
 
-### Open
-
-| Pull request | Fix |
-|---|---|
-| [#227](https://github.com/mindcraft-ce/mindcraft-ce/pull/227) | An agent stopped by a signal (the MindServer's stop) exits through `cleanKill`, which saves its history, and with code 0, so it isn't restarted |
-| [#228](https://github.com/mindcraft-ce/mindcraft-ce/pull/228) | The model map loads a provider's adapter, and its library, only when a model of that provider is made, not every provider's at start |
-| [#229](https://github.com/mindcraft-ce/mindcraft-ce/pull/229) | The camera's packages (`prismarine-viewer`, `three`, `canvas`, `node-canvas-webgl`) are optional dependencies, loaded only when vision or the browser view is on; `postinstall` passes over the patch of one left out |
-| [#230](https://github.com/mindcraft-ce/mindcraft-ce/pull/230) | `craftRecipe` makes what one recipe can't with the item's other recipes (oak and birch planks, coal and charcoal), each step from what the last one left. The review of #201 asked for it |
-| [#231](https://github.com/mindcraft-ce/mindcraft-ce/pull/231) | Every loop in generated code checks for a stop at the top of its body, `interrupt_code` turns true at an action's deadline, and `code_timeout_mins` defaults to 10, so a loop that never waits can be stopped |
-| [#232](https://github.com/mindcraft-ce/mindcraft-ce/pull/232) | A live test server that fails to start is killed and its folder removed, one whose script exits goes with it, and one left behind is found by the next start |
-| [#233](https://github.com/mindcraft-ce/mindcraft-ce/pull/233) | Each live test server clears the worlds of runs over an hour old, keeping what their scripts wrote |
-
-### Merged, With a Difference Kept
-
-Every other fix this fork has offered Mindcraft-CE is in `develop`, and this fork is on a release that has it.
-Two of them, #138 and #140 (creepers and running from mobs), were closed and merged as one in the maintainer's
-own form, [#145](https://github.com/mindcraft-ce/mindcraft-ce/pull/145), which this fork takes. In one,
-[#132](https://github.com/mindcraft-ce/mindcraft-ce/pull/132), the maintainer chose other wording, and this
-fork keeps its own:
-`getFirstBlockAboveHead` stops at the first spot it has no block for and says "unknown (incomplete scan)" on
-`develop`, where this fork says how far up that spot is ("unknown (2 blocks up)"). Under fair play that spot
-is one the bot hasn't seen, not a scan that failed, and its height is what tells the model how much open space
-there is.
-
-Two of this fork's own features are in `develop` too, as reviewed there, and this fork has taken their reviewed
-form: fair play's searches ([#190](https://github.com/mindcraft-ce/mindcraft-ce/pull/190)), and the prompt
-layout with Claude's cache markers ([#221](https://github.com/mindcraft-ce/mindcraft-ce/pull/221)). Fair play
-here goes further than the searches ([fair-play.md](fair-play.md)). And this fork's default prompts give each part
-that changes from turn to turn a line of its own: `develop`'s still wrap some in labels, such as
-`Summarized memory:'$MEMORY'`, which stay in the system prompt round the layout's note.
+Every fix this fork has offered Mindcraft-CE is merged into `develop`, and this fork is on a release that has
+it. None is open.
 
 ## Libraries
 
