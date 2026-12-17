@@ -33,7 +33,7 @@ services:
     environment:
       EULA: "TRUE"
       # The version the live tests last passed on. A full build number, or LATEST.
-      VERSION: "1.26.63.1"
+      VERSION: "1.26.71.1"
       SERVER_NAME: "bot-test"
       LEVEL_NAME: "bot-test"
       # The scenes are built on flat ground, and bedrock_spawn_check.js --clear only works on a flat world.
