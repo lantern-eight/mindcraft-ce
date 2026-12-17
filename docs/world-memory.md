@@ -74,7 +74,7 @@ however much the bot remembers.
 |---|---|
 | `!recall(what)` | What the bot remembers, nearest first. `what` can be a block type (`sand`, `iron_ore`), a kind of thing (`chest`, `door`, `bed`, `containers`), an item (`iron`, answered from the containers it opened and the shelves whose fronts it saw), an animal (`cow`), a crop (`wheat`), a place name, or `changes` |
 | `!places` | The places it knows, nearest first, and what is at each |
-| `!namePlace(name)` | Names the place the bot is standing in |
+| `!namePlace(name)` | Names the place the bot is standing in. A place that already has a name keeps it, and the new name is a spot of its own beside it |
 | `!rememberHere(name)`, `!goToRememberedPlace(name)` | As before, now kept in world memory |
 | `!rememberToldPlace(name, where)` | Remembers a place a player gave the position of: `"300 64 -120"`, or `"300 -120"` when they gave no height |
 | `!goToPlace(name)` | Walks to any place it knows by name: found, named or told |
