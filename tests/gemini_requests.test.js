@@ -47,7 +47,7 @@ test('Gemini text and vision requests serialize systemInstruction, params, and v
     const textReply = await model.sendRequest([{ role: 'user', content: 'hello' }], 'TEXT_SYS');
     assert.equal(textReply, 'ok');
     assert.equal(requests.length, 1);
-    assert.match(requests[0].path, /gemini-2\.5-flash:generateContent$/);
+    assert.match(requests[0].path, /gemini-3\.5-flash:generateContent$/);
     assert.equal(requests[0].body.systemInstruction?.parts?.[0]?.text, 'TEXT_SYS');
     assert.equal(requests[0].body.generationConfig?.temperature, 0.25);
     assert.equal(requests[0].body.generationConfig?.maxOutputTokens, 512);
@@ -60,7 +60,7 @@ test('Gemini text and vision requests serialize systemInstruction, params, and v
     );
     assert.equal(visionReply, 'ok');
     assert.equal(requests.length, 2);
-    assert.match(requests[1].path, /gemini-2\.5-flash:generateContent$/);
+    assert.match(requests[1].path, /gemini-3\.5-flash:generateContent$/);
     assert.equal(requests[1].body.systemInstruction?.parts?.[0]?.text, 'VISION_SYS');
     assert.equal(requests[1].body.generationConfig?.temperature, 0.25);
     assert.equal(requests[1].body.generationConfig?.maxOutputTokens, 512);

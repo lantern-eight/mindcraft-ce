@@ -3,6 +3,9 @@ import { strictFormat } from '../utils/text.js';
 import { getKey } from '../utils/keys.js';
 
 
+// The model a request uses when the profile names none: the same for text and for images.
+const DEFAULT_MODEL = 'gemini-3.5-flash';
+
 export class Gemini {
     static prefix = 'google';
     constructor(model_name, url, params) {
@@ -47,7 +50,7 @@ export class Gemini {
         }
 
         const result = await this.genAI.models.generateContent({
-            model: this.model_name || "gemini-3.5-flash",
+            model: this.model_name || DEFAULT_MODEL,
             contents: contents,
             config: {
                 safetySettings: this.safetySettings,
@@ -87,7 +90,7 @@ export class Gemini {
         try {
             console.log('Awaiting Google API vision response...');
             const result = await this.genAI.models.generateContent({
-                model: this.model_name || "gemini-2.5-flash",
+                model: this.model_name || DEFAULT_MODEL,
                 contents: contents,
                 config: {
                     safetySettings: this.safetySettings,
