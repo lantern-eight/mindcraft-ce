@@ -282,15 +282,17 @@ export async function goToPlace(agent, name, { goTo, settle = async () => {} }) 
     return `You are where you were told "${place.name}" is, but you haven't seen the spot itself yet. Look around, or ask whoever told you.`;
 }
 
-/** Names the place the bot is standing in, or the bare spot when it is in none. */
+/**
+ * Names the place the bot is standing in when it has no name yet, or else the bare spot. A place that already has
+ * a name keeps it (places.remember), so naming a spot beside "home" never renames home.
+ */
 export function namePlace(memory, here, name) {
-    const place = memory.places.at(here);
-    if (place) {
-        memory.places.name(place.id, name);
-        return `This place is now called "${String(name).trim()}".`;
-    }
-    memory.places.remember(name, here, { crumb: memory.trail.current });
-    return `There is no known site here, so this spot is saved as "${String(name).trim()}".`;
+    const label = String(name).trim();
+    const site = memory.places.at(here);
+    const place = memory.places.remember(label, here, { crumb: memory.trail.current });
+    if (site && place.id === site.id) return `This place is now called "${label}".`;
+    if (site?.name && site.name.toLowerCase() !== label.toLowerCase()) return `Saved this spot as "${label}". "${site.name}" nearby keeps its name.`;
+    return `There is no known site here, so this spot is saved as "${label}".`;
 }
 
 /**
@@ -363,7 +365,7 @@ export const forgetPlaceCommand = {
 
 export const namePlaceCommand = {
     name: '!namePlace',
-    description: 'Give a name to the place you are standing in (a site you found, or just this spot).',
+    description: 'Give a name to the place you are standing in (a site you found, or just this spot). A place that already has a name keeps it.',
     params: { 'name': { type: 'string', description: 'The name for this place.' } },
     perform: (agent, name) => (memoryOf(agent) ? namePlace(memoryOf(agent), agent.bot.entity.position, name) : OFF),
 };

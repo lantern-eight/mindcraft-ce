@@ -28,6 +28,9 @@ the Mindcraft-CE commit it is built on.
   ground at those coordinates, and a `!mapRecall` in `blocked_actions` is not reached this way.
 - A name moved from a bare named spot to another place takes the spot with it. It stayed behind as a nameless
   place that nothing could reach or forget, listed by `!places` as an unnamed site with nothing there.
+- `!namePlace` no longer renames a place that already has a name. Naming a mine entrance a few blocks from "home"
+  turned home into "mine"; now the new name is a spot of its own beside it, and the reply says the old name is
+  kept.
 
 ## [1.4.0-bedrock.1.4.0] - 2026-12-17
 
