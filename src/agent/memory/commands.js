@@ -17,6 +17,7 @@ import { confirm, parseWhere, seenSpot } from './told.js';
 import { loadPlaces } from './places.js';
 import { scopeDir } from '../scope/files.js';
 import { topographyList } from '../commands/topography.js';
+import { terrainUnavailableMessage } from '../topography/service.js';
 import settings from '../settings.js';
 import { storeOf } from './handle.js';
 
@@ -277,15 +278,17 @@ export async function goToPlace(agent, name, { goTo, settle = async () => {} }) 
     return `You are where you were told "${place.name}" is, but you haven't seen the spot itself yet. Look around, or ask whoever told you.`;
 }
 
-/** Names the place the bot is standing in, or the bare spot when it is in none. */
+/**
+ * Names the place the bot is standing in when it has no name yet, or else the bare spot. A place that already has
+ * a name keeps it (places.remember), so naming a spot beside "home" never renames home.
+ */
 export function namePlace(memory, here, name) {
-    const place = memory.places.at(here);
-    if (place) {
-        memory.places.name(place.id, name);
-        return `This place is now called "${String(name).trim()}".`;
-    }
-    memory.places.remember(name, here, { crumb: memory.trail.current });
-    return `There is no known site here, so this spot is saved as "${String(name).trim()}".`;
+    const label = String(name).trim();
+    const site = memory.places.at(here);
+    const place = memory.places.remember(label, here, { crumb: memory.trail.current });
+    if (site && place.id === site.id) return `This place is now called "${label}".`;
+    if (site?.name && site.name.toLowerCase() !== label.toLowerCase()) return `Saved this spot as "${label}". "${site.name}" nearby keeps its name.`;
+    return `There is no known site here, so this spot is saved as "${label}".`;
 }
 
 /** Adds any change notes not yet shown to an action's result, so the model hears of them once, in passing. */
@@ -303,11 +306,22 @@ const fieldOwnerOf = (agent, field) => agent.worldMemory?.links?.fieldOwnerOf(ag
 // Whose a remembered chest is, the same way (its `chestOwnerOf` link).
 const chestOwnerOf = (agent, thing) => agent.worldMemory?.links?.chestOwnerOf(agent.bot, thing) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
+const NOT_IN_WORLD = 'You are not in the world right now.';
+
+// Asks memory something from where the bot stands. Before it spawns, or while it respawns, it stands nowhere.
+function fromHere(agent, ask) {
+    const memory = memoryOf(agent);
+    if (!memory) return OFF;
+    const here = agent.bot?.entity?.position;
+    return here ? ask(memory, here) : NOT_IN_WORLD;
+}
 
 // The map's !mapRecall (Cartography) tells what the ground was like at a spot given by x and z. A question put
-// to this command as a spot goes on to the map whenever the map is on.
+// to this command as a spot goes on to the map whenever the map is on, with the checks !mapRecall itself gets: a
+// !mapRecall blocked for this agent is not reached this way, and outside the overworld the map has no ground to tell.
 const mapRecall = topographyList.find(command => command.name === '!mapRecall');
 const mapOn = agent => (agent.prompter?.profile?.cartography_enabled ?? settings.cartography_enabled ?? false) !== false;
+const mapBlocked = agent => (agent.blocked_actions ?? settings.blocked_actions ?? []).includes('!mapRecall');
 const SPOT = /^\s*(-?\d+)\s*[\s,]\s*(-?\d+)\s*$/;
 
 // Registered in place of fair play's own !recall, which only knows block types.
@@ -318,18 +332,17 @@ export const recallCommand = {
         + 'With the map on, a spot as "x z" tells what the ground there was like.',
     params: { 'what': { type: 'string', description: 'What to recall.' } },
     perform: (agent, what) => {
-        const spot = mapRecall && mapOn(agent) ? String(what ?? '').match(SPOT) : null;
-        if (spot) return mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
-        return memoryOf(agent)
-            ? recallText(memoryOf(agent), agent.bot.entity.position, what,
-                { ownerOf: field => fieldOwnerOf(agent, field), chestOwnerOf: thing => chestOwnerOf(agent, thing) }) : OFF;
+        const spot = mapRecall && mapOn(agent) && !mapBlocked(agent) ? String(what ?? '').match(SPOT) : null;
+        if (spot) return terrainUnavailableMessage(agent) ?? mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
+        return fromHere(agent, (memory, here) => recallText(memory, here, what,
+            { ownerOf: field => fieldOwnerOf(agent, field), chestOwnerOf: thing => chestOwnerOf(agent, thing) }));
     },
 };
 
 export const placesCommand = {
     name: '!places',
     description: 'List the places you know of, nearest first, with what you remember at each.',
-    perform: agent => (memoryOf(agent) ? placesText(memoryOf(agent), agent.bot.entity.position) : OFF),
+    perform: agent => fromHere(agent, placesText),
 };
 
 export const rememberToldPlaceCommand = {
@@ -340,8 +353,8 @@ export const rememberToldPlaceCommand = {
         'name': { type: 'string', description: 'What to call the place.' },
         'where': { type: 'string', description: 'The position the player gave, e.g. "300 64 -120" or "300 -120".' },
     },
-    perform: (agent, name, where) => (memoryOf(agent)
-        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, agent.worldMemory?.asker?.() ?? {}) : OFF),
+    perform: (agent, name, where) => fromHere(agent,
+        (memory, here) => tellPlace(memory, here, name, where, agent.worldMemory?.asker?.() ?? {})),
 };
 
 export const forgetPlaceCommand = {
@@ -353,7 +366,7 @@ export const forgetPlaceCommand = {
 
 export const namePlaceCommand = {
     name: '!namePlace',
-    description: 'Give a name to the place you are standing in (a site you found, or just this spot).',
+    description: 'Give a name to the place you are standing in (a site you found, or just this spot). A place that already has a name keeps it.',
     params: { 'name': { type: 'string', description: 'The name for this place.' } },
-    perform: (agent, name) => (memoryOf(agent) ? namePlace(memoryOf(agent), agent.bot.entity.position, name) : OFF),
+    perform: (agent, name) => fromHere(agent, (memory, here) => namePlace(memory, here, name)),
 };

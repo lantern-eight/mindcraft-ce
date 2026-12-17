@@ -23,7 +23,7 @@ test('a Bedrock chest names the other half of its double chest in its block enti
 
 test('a single chest, a chest the bot only remembers, and a pairing that cannot be one name no other half', () => {
     assert.equal(bedrockEdition.otherHalfOf({ position: { x: 2, y: 0, z: 0 }, entity: entity({ x: 2, y: 0, z: 0 }) }), null, 'no pairing');
-    assert.equal(bedrockEdition.otherHalfOf({ position: { x: 2, y: 0, z: 0 } }), null, 'remembered: no block entity');
+    assert.equal(bedrockEdition.otherHalfOf({ position: { x: 2, y: 0, z: 0 } }), undefined, 'remembered: no block entity, so not known');
     assert.equal(bedrockEdition.otherHalfOf({ position: { x: 2, y: 0, z: 0 }, entity: entity({ pairx: 4, pairz: 0 }) }), null, 'two blocks away');
     assert.equal(bedrockEdition.otherHalfOf({ position: { x: 2, y: 0, z: 0 }, entity: entity({ pairx: 3, pairz: 1 }) }), null, 'corner to corner');
     assert.equal(bedrockEdition.otherHalfOf(null), null);

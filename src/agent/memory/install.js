@@ -2,16 +2,17 @@
 // Turns world memory on for one agent, behind its own setting (`world_memory`), with fair play on or off.
 //
 // Memory records only what was in view. Those are perception's eyes (perception/perception.js): it says what the
-// bot saw, and only that is stored, so memory is never x-ray. Memory needs the eyes and nothing of fair play:
-// no reach limit, chat guard, operator check or fair answers to world.js come with it. With fair play on, the
-// fair-play installer opens memory itself, with its own rules of sight, and the two share one perception.
-// Opened alone, memory makes a perception just to record, under strict sight all round the bot (nothing
-// behind a wall, in every direction), and world.js keeps answering as the stock bot does.
+// bot saw, and only that is stored, so memory is never x-ray. Memory needs the eyes and nothing else of fair
+// play: no reach limit, chat guard, operator check or fair answers to world.js come with it. With fair play on,
+// memory records under fair play's rules of sight and fair play answers from memory's perception, so the two
+// see alike and a search finds what the bot remembers as well as what it sees. With fair play off, memory
+// records under strict sight all round the bot (nothing behind a wall, in every direction), and world.js keeps
+// answering as the stock bot does: what memory holds is asked for with !recall.
 //
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
 //
 // Memory imports only what it is built on (perception, the edition seam, the per-world scope) and Mindcraft-CE's
-// files, none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block
+// files (fair play's policy among them), none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block
 // is, who asked for what the bot is doing, how a trip may get past a blockage, the hook travel asks before it
 // plans a walk) it is handed as links when it is installed; NO_LINKS says what each is for, and what memory does
 // without it. library/memory_links.js fills them in for this fork.
@@ -19,7 +20,8 @@ import { routeMemory } from './route_memory.js';
 import settings from '../settings.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { blacklistCommands, getCommand, registerCommand } from '../commands/index.js';
+import { resolvePolicy } from '../fairplay/policy.js';
+import { registerCommand } from '../commands/index.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { waypointListener } from './waypoints.js';
@@ -147,9 +149,8 @@ export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOption
 }
 
 /**
- * The rules of sight memory records under when it is given none: strict sight all round the bot. Only what a
- * line from its eyes reaches, in every direction, as nothing turns the bot to look. Fair play gives memory its
- * own rules, so that the two see alike.
+ * The rules of sight memory records under with fair play off: strict sight all round the bot. Only what a line
+ * from its eyes reaches, in every direction, as nothing turns the bot to look.
  */
 export const RECORDING_RULES = sightRules({ fov_degrees: 360 });
 
@@ -160,26 +161,29 @@ process.once('exit', () => { for (const save of savedAtExit) save(); });
 
 /**
  * Turns world memory on for an agent, once: opens it at every spawn into a new world or dimension, records what
- * the bot sees, saves it, and adds the commands that ask it. The fair-play installer calls this itself when fair
- * play is on, so that the two share one perception; agent.js calls it after that, which then finds it already on.
+ * the bot sees, saves it, adds the commands that ask it, and adds what the bot noticed had changed to the result
+ * of the action it noticed it during. Called from agent.js before fair play is installed, so that fair play can
+ * see with memory's eyes.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options]
- * @param {object} [options.config] - the settings
- * @param {object} [options.rules] - the rules of sight to record under; RECORDING_RULES when not given
+ * @param {object} [options.config] - the settings; the profile's own win
+ * @param {object} [options.rules] - the rules of sight to record under: fair play's when it is on, else
+ *   RECORDING_RULES
  * @param {string} [options.memoryDir] - where each world's memory is kept
- * @param {boolean} [options.wrapActions] - add change notes to action results here. Fair play adds them itself,
- *   with its own sentence for an empty-handed search, so that the two come in one order
  * @param {object} [options.links] - what memory is handed of the modules round it; see NO_LINKS for each, and
  *   for what memory does without it
  * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
  */
 export function installWorldMemory(agent, { config = settings, rules = null, memoryDir = null, perceptionOptions = {},
-    wrapActions = true, saveEveryMs = 60_000, links = NO_LINKS } = {}) {
+    saveEveryMs = 60_000, links = NO_LINKS } = {}) {
     if (agent.worldMemory) return agent.worldMemory;
+    const merged = { ...config, ...(agent.prompter?.profile ?? {}) };
     // The shipped settings turn world memory on. A config that leaves the key out gets none.
-    if (config.world_memory !== true) return null;
+    if (merged.world_memory !== true) return null;
     const bot = agent.bot;
-    const sight = rules ?? RECORDING_RULES;
+    const policy = resolvePolicy(merged);
+    const sight = rules ?? (policy.mode === 'off' ? RECORDING_RULES : policy);
+    if (agent.fairPlay) console.warn('[world memory] Installed after fair play, which then sees without what the bot remembers. Install world memory first.');
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
     const perceptionListeners = new Set();
     links = withDefaults(links);
@@ -207,7 +211,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         withNotes: result => withNotes(result, handle[STORE]),
         /**
          * Calls `listener(perception)` with each new perception memory opens (one per world and dimension),
-         * and with the one open now. Fair play hangs its own wiring on it.
+         * and with the one open now. Fair play sees with it.
          * @returns {() => void} stops listening
          */
         onPerception(listener) {
@@ -226,7 +230,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
 
     // Each spawn may be a new dimension (or a new world identity), and each scope has its own memory.
     const onSpawn = () => {
-        const scope = scopeOf(bot, config);
+        const scope = scopeOf(bot, merged);
         if (handle.scope === scope && handle.perception) return;
         handle.save({ budgetMs: Infinity });
         handle[RECORDER]?.stop();
@@ -258,7 +262,7 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
         lastSave();
     });
 
-    if (wrapActions && agent.actions?.runAction) {
+    if (agent.actions?.runAction) {
         const runAction = agent.actions.runAction.bind(agent.actions);
         // Notes go only on a result the model reads: an action it asked for ("action:..."), not a mode's, a
         // goal's or one run again from idle (`resumed`), whose results go to no one, and a change said once there
@@ -272,7 +276,6 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
     // the map's !mapRecall.
-    if (getCommand('!recall') && getCommand('!recall') !== recallCommand) blacklistCommands(['!recall']);
     registerCommand(recallCommand);
     registerCommand(placesCommand);
     registerCommand(namePlaceCommand);

@@ -41,6 +41,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { guardGaze, stares } = await import('../../src/agent/reflexes/gaze.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const world = await import('../../src/agent/library/world.js');
@@ -68,7 +70,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('narrow-view-memory-') });
+    installWorldMemory(agent, { memoryDir: tempDir('narrow-view-memory-'), links: memoryLinks });
+    const handle = installFairPlay(agent);
     assert.ok(handle, 'fair play installed');
     guardGaze(bot);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });

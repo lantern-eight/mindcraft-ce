@@ -11,7 +11,8 @@ import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { createPlaces, loadPlaces } from '../../src/agent/memory/places.js';
 import { openMemory } from '../../src/agent/memory/store.js';
-import { placeBank } from '../../src/agent/memory/install.js';
+import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
+import { memoryLinks } from '../../src/agent/library/memory_links.js';
 import { checkTold, parseWhere, seenSpot } from '../../src/agent/memory/told.js';
 import { goToPlace, placesText, recallText, tellPlace, withNotes } from '../../src/agent/memory/commands.js';
 import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
@@ -225,7 +226,8 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
     };
     initModes(agent);
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
-    const handle = installFairPlay(agent, { config, memoryDir: tempDir('told-install-'), perceptionOptions: { ...NO_BUDGETS } });
+    installWorldMemory(agent, { config, memoryDir: tempDir('told-install-'), perceptionOptions: { ...NO_BUDGETS }, links: memoryLinks });
+    const handle = installFairPlay(agent, { config, perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.ok(getCommand('!goToPlace'), 'the walk is registered too');
         await agent.handleMessage('system', JSON.stringify(['camp', '50 50']));

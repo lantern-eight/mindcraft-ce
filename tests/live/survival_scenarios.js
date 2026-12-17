@@ -61,6 +61,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -85,7 +87,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: tempDir('survival-memory-') });
+    installWorldMemory(agent, { memoryDir: tempDir('survival-memory-'), links: memoryLinks });
+    const fair = installFairPlay(agent);
     assert.ok(fair, 'fair play installed');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('survival-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');

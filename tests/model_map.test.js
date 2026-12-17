@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import nodeModule from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -27,20 +28,32 @@ function importsOf(body) {
     return JSON.parse(child.stdout.trim().split('\n').at(-1));
 }
 
+// The import hook needs Node 22.15 or later; on an older Node the tests that use it skip.
+const noHooks = typeof nodeModule.registerHooks !== 'function' && 'needs module.registerHooks (Node 22.15 or later)';
+
 const PROVIDER_LIBRARIES = ['openai', '@anthropic-ai/sdk', '@google/genai', '@mistralai/mistralai', 'groq-sdk',
     '@cerebras/cerebras_cloud_sdk', '@huggingface/inference', 'replicate'];
 
-test('the model map loads no provider library until a model of that provider is made', () => {
+test('the model map loads no provider library until a model of that provider is made', { skip: noHooks }, () => {
     const loaded = importsOf(`selectAPI('gpt-4o'); selectAPI('anthropic/claude-x'); createModel(selectAPI('ollama/test'));`);
     assert.deepEqual(PROVIDER_LIBRARIES.filter(name => loaded.includes(name)), [],
         'naming a model loads nothing, and an ollama model needs none of these');
 });
 
-test('making a model loads its provider, and only its provider', () => {
+test('making a model loads its provider, and only its provider', { skip: noHooks }, () => {
     // LM Studio's adapter talks to it through the openai library, and needs no key.
     const loaded = importsOf(`createModel(selectAPI('lmstudio/some-model'));`);
     assert.ok(loaded.includes('openai'));
     assert.deepEqual(PROVIDER_LIBRARIES.filter(name => name !== 'openai' && loaded.includes(name)), []);
+});
+
+test('an unknown model or api throws without loading any provider library', { skip: noHooks }, () => {
+    const loaded = importsOf(`
+        for (const call of [() => selectAPI('nobody/model'), () => selectAPI({ api: 'nobody', model: 'x' }),
+            () => createModel({ api: 'nobody', model: 'x' })]) {
+            try { call(); } catch (error) { if (!/Unknown (api|model)/.test(error.message)) throw error; }
+        }`);
+    assert.deepEqual(PROVIDER_LIBRARIES.filter(name => loaded.includes(name)), []);
 });
 
 test('model names resolve to their api as before', () => {
