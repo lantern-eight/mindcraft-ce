@@ -12,6 +12,10 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.52.2-bedrock.1.55.0] - 2026-12-17
+
+Released with `main`'s 1.52.2-bedrock.1.55.0, which it brings to `bedrock`: these are the pins that came with it.
+
 ### Changed
 
 - The pinned protocol library (`lantern-eight/bedrock-protocol` `bedrock-combined`, now at `190b867`) is release
