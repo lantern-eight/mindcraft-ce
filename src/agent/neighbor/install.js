@@ -38,6 +38,7 @@ import { createPenJudge } from './pens.js';
 import { createHuntLeave, takeHuntLeave } from './hunt_leave.js';
 import { chestRefusal } from '../library/chest_rule.js';
 import { MOB_RULE } from '../library/points.js';
+import { PROTECTOR } from './points.js';
 import { COMMANDS } from '../commands/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
@@ -287,6 +288,8 @@ function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
         grantsAt: (x, y, z) => grants.grantsAt(x, y, z),
     });
     guardBot(ctx, protector);
+    // What another module asks of the rule: whether a block is someone's, and a say in it (farming's fields).
+    ctx.provide(PROTECTOR, { refusal: block => protector.refusal(block), permit: fn => protector.permit(fn) });
     // What world memory asks of the rules: whether a remembered block in the way is someone's, and whether a
     // block the bot just placed is to stay or to take down again.
     ctx.provide(BLOCK_OWNER, cell => protector.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null);

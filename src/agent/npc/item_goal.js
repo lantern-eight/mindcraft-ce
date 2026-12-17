@@ -4,6 +4,7 @@ import * as mc from '../../utils/mcdata.js';
 import { itemSatisfied, ownedCounts } from './utils.js';
 import { ask } from '../framework/index.js';
 import { EXPLORE_WAY } from '../library/points.js';
+import { npcOf } from './points.js';
 
 
 const blacklist = [
@@ -155,7 +156,7 @@ class ItemNode {
         let inventory = ownedCounts(this.manager.agent.bot);
         let init_quantity = inventory[this.name] || 0;
         if (this.type === 'block') {
-            await skills.collectBlock(this.manager.agent.bot, this.source, quantity, this.manager.agent.npc.getBuiltPositions());
+            await skills.collectBlock(this.manager.agent.bot, this.source, quantity, npcOf(this.manager.agent)?.getBuiltPositions() ?? []);
         } else if (this.type === 'smelt') {
             let to_smelt_name = this.recipe[0].node.name;
             let to_smelt_quantity = Math.min(quantity, inventory[to_smelt_name] || 1);

@@ -28,7 +28,7 @@ import { fieldOwnerWords, loadFieldBook } from './field_book.js';
 import { STORER } from '../storage/points.js';
 import { FIELD_OWNERS, WORLD_MEMORY } from '../memory/points.js';
 import { cropPermits, soilTiller } from './neighborly.js';
-import { protectorOf } from '../neighbor/index.js';
+import { PROTECTOR } from '../neighbor/points.js';
 import { MODES } from '../tick/points.js';
 import { fieldTendingMode } from './mode.js';
 import { holdJump } from './tend.js';
@@ -84,12 +84,12 @@ function setup(ctx) {
     // up, so that it does not matter which of the two was set up first.
     const permits = cropPermits({ book: bookNow, behind });
     ctx.at('plugins', life => {
-        const protector = protectorOf(agent.bot);
+        const protector = ctx.ask(PROTECTOR);
         if (protector) life.own(protector.permit(permits.permit));
     });
 
     // Soil is free to till unless it is someone's (neighborly.js), save what the bot laid for the player asking.
-    const mayTill = (a, behind) => soilTiller({ refusal: protectorOf(a.bot)?.refusal ?? null,
+    const mayTill = (a, behind) => soilTiller({ refusal: ask(a, PROTECTOR)?.refusal ?? null,
         memory: ask(a, WORLD_MEMORY) ?? null, behind });
 
     // World memory, while a world is open: the rounds ask it for fields the bot remembers.

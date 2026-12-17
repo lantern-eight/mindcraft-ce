@@ -547,7 +547,9 @@ export class Agent {
         const INTERVAL = 300;
         let last = Date.now();
         setTimeout(async () => {
-            while (true) {
+            // Fork hook (docs/core-hooks.md, 67): the loop stops once the agent is exiting, so no mode acts on
+            // the world while the modules save.
+            while (!this._exiting) {
                 let start = Date.now();
                 await this.update(start - last);
                 let remaining = INTERVAL - (Date.now() - start);
@@ -595,6 +597,14 @@ export class Agent {
     // Ends the process, once the modules have done what they must first (saving their files), which is waited
     // for up to a deadline. The first call decides the exit code; a later one waits for the same exit.
     exit(code = 1) {
+        // Once an exit starts the bot does nothing more: the update loop (and with it the modes) stops, and the
+        // action running now is stopped, so nothing the bot does lands after the history was saved.
+        if (!this._exiting) {
+            try {
+                this.actions?.cancelResume?.();
+                this.actions?.stop?.()?.catch?.(() => {});
+            } catch (error) { console.error(`[exit] ${this.name}: could not stop the action running`, error?.message || error); }
+        }
         this._exiting ??= endModules(this)
             .catch(error => console.error(`[exit] ${this.name}: the modules did not end cleanly`, error?.message || error))
             .then(() => process.exit(code));

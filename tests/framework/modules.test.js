@@ -82,6 +82,41 @@ test('the agent exits only once its modules have ended, with the first exit code
     assert.deepEqual(events, ['saved', ['exit', 0]]);
 });
 
+test('a module that fails at a spawn ends the agent through its exit: the history and the other modules are saved first', async t => {
+    for (const fails of [() => { throw new Error('no map'); }, async () => { throw new Error('no map'); }]) {
+        const events = [];
+        const agent = new Agent();
+        const bot = Object.assign(new EventEmitter(), { game: { dimension: 'overworld' } });
+        Object.assign(agent, {
+            name: 'Andy', bot, prompter: { profile: {} }, spawned: true,
+            history: { add: async (role, msg) => { events.push(['add', role, msg]); }, save: async () => { events.push('save'); } },
+        });
+        t.mock.method(console, 'error', () => {});
+        t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+        startModules(agent, [
+            { name: 'saver', setup: ctx => ctx.at('end', () => { events.push('saved'); }) },
+            { name: 'broken', setup: ctx => ctx.at('spawn', fails) },
+        ], { config: ALL_OFF });
+        bot.emit('spawn'); // thrown here, it would land in mineflayer's event, and end the process unsaved
+        await new Promise(resolve => setImmediate(resolve));
+        await agent._exiting;
+        assert.deepEqual(events.slice(1), ['save', 'saved', ['exit', 1]]);
+        assert.match(events[0][2], /A module failed: Module "broken" failed at "spawn": no map/);
+        t.mock.restoreAll();
+    }
+});
+
+test('once the agent is exiting, the action running is stopped and none is resumed', async t => {
+    const events = [];
+    const agent = new Agent();
+    agent.name = 'Andy';
+    agent.actions = { cancelResume: () => events.push('no resume'), stop: async () => { events.push('stopped'); } };
+    createKernel({ agent, log: quiet }).add({ name: 'saver', setup: ctx => ctx.at('end', () => { events.push('saved'); }) });
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+    await agent.exit(0);
+    assert.deepEqual(events, ['no resume', 'stopped', 'saved', ['exit', 0]]);
+});
+
 test('an agent with no modules has nothing to wait for at the end', async () => {
     await endModules({ name: 'andy' });
     await endModules(new Agent());

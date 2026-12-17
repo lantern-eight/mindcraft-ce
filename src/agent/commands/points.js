@@ -15,7 +15,8 @@ import { addCommand } from './index.js';
  *   what another's does in its place. One command may take a name over; a second that tries is an error.
  *   Without it, a name that is taken is an error too: the module's command would go missing.
  * - `withhold: true` takes the command of that name away from the agent, for as long as the module is on: only
- *   the entry's `name` is read. For a command that, under the module's rules, could only be refused.
+ *   the entry's `name` is read. For a command that, under the module's rules, could only be refused. Any number
+ *   of modules may withhold one name, and while one does, a command added over it doesn't bring it back.
  * Read them with `getCommand(name, agent)` and `getCommands(agent)` (index.js): asked with no agent, those
  * answer Mindcraft-CE's commands alone.
  */
