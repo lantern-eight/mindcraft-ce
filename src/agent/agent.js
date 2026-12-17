@@ -116,12 +116,13 @@ export class Agent {
         });
 
         initModes(this);
+        // World memory (settings.world_memory): the bot remembers what it has seen. Before fair play, which then
+        // sees with memory's eyes and finds what the bot remembers as well. The links hand it what it uses of this
+        // fork's other modules.
+        installWorldMemory(this, { links: memoryLinks });
         // Fair play (off unless settings.fair_play says otherwise): locks cheat mode, guards slash
         // commands, and on spawn makes every world search answer only from what the bot has seen.
         installFairPlay(this);
-        // World memory (settings.world_memory): the bot remembers what it has seen. Fair play opens it itself
-        // when it is on; this opens it when fair play is off. The links hand it what it uses of this fork's other modules.
-        installWorldMemory(this, { links: memoryLinks });
         // This fork's routing (settings.corridors) with fair play off. Fair play installs its own when it is on.
         installRouting(this);
         // Chest sorting (off unless settings.chest_sorting is true): adds the chest commands.

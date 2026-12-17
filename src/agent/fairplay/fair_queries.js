@@ -53,9 +53,11 @@ function mergeNearest(first, second, origin, count) {
 }
 
 export const fairQueries = Object.freeze({
-    findBlocks(bot, options) {
+    findBlocks(bot, options = {}) {
         const reg = registrations.get(bot);
-        if (!reg || reg.policy.sight === 'all') return bot.findBlocks(options);
+        if (!reg) return bot.findBlocks(options);
+        if (!bot.entity?.position) return [];
+        if (reg.policy.sight === 'all') return bot.findBlocks(options);
         const fair = reg.perception.findBlocks(options);
         if (!anyRawBlocks(reg.policy)) return fair;
         const rawMatching = restrictToRaw(bot, options.matching, name => allowsRawBlock(reg.policy, name));
@@ -66,7 +68,9 @@ export const fairQueries = Object.freeze({
 
     blockAt(bot, position) {
         const reg = registrations.get(bot);
-        if (!reg || reg.policy.sight === 'all') return bot.blockAt(position);
+        if (!reg) return bot.blockAt(position);
+        if (!bot.entity?.position) return null;
+        if (reg.policy.sight === 'all') return bot.blockAt(position);
         const known = reg.perception.blockAt(position);
         if (known) return known;
         if (anyRawBlocks(reg.policy)) {
@@ -82,7 +86,9 @@ export const fairQueries = Object.freeze({
     // unknown, and so for unsafe.
     believedAt(bot, position) {
         const reg = registrations.get(bot);
-        if (!reg || reg.policy.sight === 'all') return bot.blockAt(position);
+        if (!reg) return bot.blockAt(position);
+        if (!bot.entity?.position) return null;
+        if (reg.policy.sight === 'all') return bot.blockAt(position);
         const known = reg.perception.believedAt(Math.floor(position.x), Math.floor(position.y), Math.floor(position.z));
         if (known) return known;
         return fairQueries.blockAt(bot, position); // a block the policy lets through walls
@@ -91,15 +97,16 @@ export const fairQueries = Object.freeze({
     entities(bot) {
         const reg = registrations.get(bot);
         if (!reg) return Object.values(bot.entities);
+        if (!bot.entity?.position) return [];
         const { policy } = reg;
         // By id: a mob that just slipped out of view comes from perception as a stand-in where it was last
         // seen, and a switch that lets it be known through walls puts the live one in its place.
         const known = new Map(reg.perception.entities().map(e => [e.id, e]));
-        if (bot.entity) known.set(bot.entity.id, bot.entity); // the bot always knows where it is
-        if (bot.entity && (policy.mobs_through_walls === true || policy.players_through_walls === true)) {
+        known.set(bot.entity.id, bot.entity); // the bot always knows where it is
+        if (policy.mobs_through_walls === true || policy.players_through_walls === true) {
             const here = bot.entity.position;
-            for (const entity of Object.values(bot.entities)) {
-                if (allowsRawEntity(policy, entity) && entity.position.distanceTo(here) <= policy.entity_distance)
+            for (const entity of Object.values(bot.entities ?? {})) {
+                if (entity?.position && allowsRawEntity(policy, entity) && entity.position.distanceTo(here) <= policy.entity_distance)
                     known.set(entity.id, entity);
             }
         }
@@ -123,10 +130,11 @@ export const fairQueries = Object.freeze({
 
     nearestEntity(bot, match = () => true) {
         if (!registrations.has(bot)) return bot.nearestEntity(match);
-        const here = bot.entity.position;
+        const here = bot.entity?.position;
+        if (!here) return null;
         let best = null, bestDistance = Infinity;
         for (const entity of fairQueries.entities(bot)) {
-            if (entity === bot.entity || !match(entity)) continue;
+            if (entity === bot.entity || !entity?.position || !match(entity)) continue;
             const d = entity.position.distanceSquared(here);
             if (d < bestDistance) { best = entity; bestDistance = d; }
         }

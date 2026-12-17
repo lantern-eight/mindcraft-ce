@@ -48,6 +48,8 @@ try {
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
     const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
+    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -71,7 +73,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('hazard-memory-') });
+    installWorldMemory(agent, { memoryDir: tempDir('hazard-memory-'), links: memoryLinks });
+    const handle = installFairPlay(agent);
     assert.ok(handle, 'fair play installed');
     await stage.freezeDay();
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);

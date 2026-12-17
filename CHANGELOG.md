@@ -9,6 +9,57 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.52.2-bedrock.1.54.2] - 2026-12-17
+
+Mindcraft-CE's changes through its commit `0192aebd`, which merged world memory and every fix this fork offered.
+World memory's review fixes and its reviewed wiring with fair play come back here, as does crafting that finds the
+best mix of recipes sharing an ingredient, with Mindcraft-CE's own fixes for Gemini, Claude and fair play's searches.
+
+### Changed
+
+- World memory is installed before fair play, and fair play sees with memory's perception, as Mindcraft-CE took
+  world memory (its #225). A profile's own `world_memory` now turns memory on or off for that bot, as its
+  `fair_play` already did. Fair play's sentence on an empty-handed search follows the line that searched, so the
+  changes the bot noticed on the way keep lines of their own after it.
+- When an item's recipes share ingredients in different ratios, such as magenta dye's, the bot crafts the
+  combination that makes the most, where taking the recipe that could make the most first could fall short. From
+  Mindcraft-CE's review of the shared-recipe crafting this fork offered (its #230).
+- A model or api the bot doesn't know is reported as unknown straight away, without loading every provider's
+  library to look for it (Mindcraft-CE's #228).
+
+### Fixed
+
+- Gemini: the safety settings, the profile's `params`, and an image request's system message reach the API, where
+  the library ignored them; the profile's `url` is used as the API's address; and an image request with no model
+  named uses `gemini-3.5-flash`, as text requests do, where it named no model at all (Mindcraft-CE's #223).
+- Claude: a bot's first turn, with no conversation before it, is sent as the one message it is, without a stray
+  `_` message before it that was marked for caching (Mindcraft-CE's #222).
+- Fair play's searches answer nothing, instead of throwing or reading the world raw, while the bot has no
+  position (before it spawns, or while it respawns), and pass over mobs whose position hasn't come yet
+  (Mindcraft-CE's #224).
+- World memory writes its list of which saved regions hold which blocks whenever it changes, not only once every
+  region is written. A timed save that left a region for later kept the old list on disk, so after a restart a
+  search by name never opened that region: blocks it remembered, such as sand, that `!recall` and fair play's
+  searches couldn't find.
+- A double chest with one half broken is remembered as the single chest left standing. The broken cell stayed
+  part of the chest, so once the other half was seen again, memory and fair play's searches showed a chest where
+  there was air. Another block in one half no longer forgets the half still standing and what it held. On
+  Bedrock Edition, a chest whose block entity hasn't come is taken as not known, not as standing alone, so a
+  double chest isn't split by a read that can't tell.
+- A spot asked of `!recall` as "x z", which goes on to the map's `!mapRecall` with the map on, gets the checks
+  `!mapRecall` itself gets: outside the overworld the map's own message is given instead of the overworld's
+  ground at those coordinates, and a `!mapRecall` in `blocked_actions` is not reached this way.
+- A name moved from a bare named spot to another place takes the spot with it. It stayed behind as a nameless
+  place that nothing could reach or forget, listed by `!places` as an unnamed site with nothing there.
+- `!namePlace` no longer renames a place that already has a name. Naming a mine entrance a few blocks from "home"
+  turned home into "mine"; now the new name is a spot of its own beside it, and the reply says the old name is
+  kept.
+- `!recall`, `!places`, `!namePlace` and `!rememberToldPlace` answer "You are not in the world right now" while the
+  bot has no position (before it spawns, or while it respawns), instead of throwing.
+- A world memory file that is valid JSON but not the shape memory saves (a list where a list belongs, things with
+  a position, the trail's crumbs and links whole) is set aside as damaged, as a file that isn't JSON is, instead of
+  stopping the bot from starting.
+
 ## [1.52.1-bedrock.1.54.1] - 2026-12-15
 
 Fixes from the review of 1.52.0. Good neighbor's gate closing keeps to the walk's own click, the bot's real reach and
@@ -3412,7 +3463,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.1-bedrock.1.54.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.54.2...HEAD
+[1.52.2-bedrock.1.54.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.1-bedrock.1.54.1...v1.52.2-bedrock.1.54.2
 [1.52.1-bedrock.1.54.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.0-bedrock.1.54.0...v1.52.1-bedrock.1.54.1
 [1.52.0-bedrock.1.54.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.51.0-bedrock.1.53.0...v1.52.0-bedrock.1.54.0
 [1.51.0-bedrock.1.53.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.50.2-bedrock.1.52.2...v1.51.0-bedrock.1.53.0

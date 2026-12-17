@@ -419,7 +419,8 @@ export const javaEdition = Object.freeze({
      * it, so here there is never anything more to say.
      *
      * @param {{position: {x:number, y:number, z:number}, entity?: object}} block - a block the bot can see
-     * @returns {{x:number, y:number, z:number}|null}
+     * @returns {{x:number, y:number, z:number}|null|undefined} the other half's cell; null when it has none; undefined
+     *   when that isn't known (an edition that keeps it in a block entity the bot hasn't been sent)
      */
     otherHalfOf(block) {
         return null;
