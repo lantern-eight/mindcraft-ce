@@ -11,6 +11,7 @@ import { VisionInterpreter } from '../src/agent/vision/vision_interpreter.js';
 import { runAlone } from '../src/agent/framework/index.js';
 import { vision } from '../src/agent/vision/index.js';
 import { VISION } from '../src/agent/vision/points.js';
+import { visionSettings } from '../src/agent/vision/vision_settings.js';
 import { answer } from './helpers/slots.js';
 
 /** An agent with the vision module on: its look commands, and no camera until its bot is in the world. */
@@ -299,4 +300,12 @@ test('new brain request after stop waits for the cancelled task rather than inje
     const active = system.activeTask;
     resolvers[1]();
     await active;
+});
+
+test('the look commands asked before the bot is in the world say the camera isn\'t ready, and native vision reads allow_vision as the module does', async () => {
+    const agent = withVision({ actions: { runAction: async (_label, fn) => { await fn(); } } });
+    assert.match(await getCommand('!lookAtPlayer', agent).perform(agent, 'Steve', 'at'), /camera is not ready/);
+    assert.match(await getCommand('!lookAtPosition', agent).perform(agent, 1, 2, 3), /camera is not ready/);
+    assert.equal(visionSettings({ native_vision: true }, { allow_vision: 'true' }).nativeVision, false);
+    assert.equal(visionSettings({ native_vision: true }, { allow_vision: true }).nativeVision, true);
 });

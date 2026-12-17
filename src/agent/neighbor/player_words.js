@@ -10,7 +10,8 @@ import { originOf } from '../turn/origin.js';
 
 /**
  * Listens to what players say, for as long as the module is on: in the `answer` band of `MESSAGE`
- * (turn/points.js), a player's own message that `take` takes is answered there and never reaches the model.
+ * (turn/points.js), a player's own message that `take` takes is answered there and never reaches the model; one
+ * that `take` throws on is passed on.
  * Messages from the bot itself, from the system, or from another bot are passed on untouched: none of them
  * speaks as a player.
  * @param {object} ctx - the module's context
@@ -23,7 +24,9 @@ import { originOf } from '../turn/origin.js';
 export function listenToPlayers(ctx, { take, origin = source => originOf(ctx.agent, source) }) {
     ctx.intercept(MESSAGE, 'answer', (next, source, message, ...rest) => {
         if (origin(source) === 'player') {
-            let taken = true;
+            // A word that could not be taken goes on to the model, as any other message: what a player said is
+            // never lost to a fault here, and the model has no command that would act on it in their place.
+            let taken = false;
             try { taken = take(source, message); }
             catch (error) { console.warn('[good neighbor] a player\'s word could not be taken:', error?.message ?? error); }
             if (taken) return true;

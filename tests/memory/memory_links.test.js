@@ -14,7 +14,7 @@ import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { answer } from '../helpers/slots.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
-import { ask } from '../../src/agent/framework/index.js';
+import { ask, kernelOf } from '../../src/agent/framework/index.js';
 import { TRAVEL_GUIDE } from '../../src/agent/library/points.js';
 import { ASKER } from '../../src/agent/turn/points.js';
 import { askerOf } from '../../src/agent/turn/asker.js';
@@ -152,4 +152,20 @@ test('what the bot builds is kept only while good-neighbor rules are on', () => 
         withAction(action, () => assert.equal(ask(agent, PLACEMENT_KIND)(wall), 'kept', 'rules on'));
     } finally { rules.stop(); }
     assert.equal(ask(agent, PLACEMENT_KIND)(wall), 'temporary', 'and off again');
+});
+
+test('taken off the agent, memory closes its world and gives the agent back its own place bank', () => {
+    const agent = plainAgent();
+    const bank = agent.memory_bank;
+    const handle = install(agent);
+    assert.notEqual(agent.memory_bank, bank, 'saved places live in world memory');
+    assert.ok(agent.memory && agent.worldMemory);
+    let stopped = 0;
+    const stop = handle.perception.stop;
+    handle.perception.stop = () => { stopped++; stop(); };
+    kernelOf(agent).remove('world_memory');
+    assert.equal(stopped, 1, 'the world open was closed by the kernel');
+    assert.equal(agent.memory_bank, bank);
+    assert.equal(agent.memory, undefined);
+    assert.equal(agent.worldMemory, undefined);
 });

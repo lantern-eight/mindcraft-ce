@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { guardBot } from '../../src/agent/neighbor/enforce.js';
+import { PROTECTOR } from '../../src/agent/neighbor/points.js';
 import { ME, SHARED, createFieldBook } from '../../src/agent/farming/field_book.js';
 import { CROP_HINT, cropPermits, soilTiller } from '../../src/agent/farming/neighborly.js';
 import { installFarming } from '../../src/agent/farming/install.js';
@@ -93,7 +94,8 @@ test('installed farming answers the good-neighbor protector of its bot, and stop
     const world = fixtureWorld({ min: [-4, -2, -4], max: [8, 4, 4] });
     const bot = stubBot(world);
     const protector = createProtector({ read: () => null });
-    const unguard = attach(bot, ctx => { guardBot(ctx, protector); return ctx.stop; });
+    // Good-neighbor rules, as their module sets them up: the dig guarded, and the protector answered.
+    const unguard = attach(bot, ctx => { guardBot(ctx, protector); ctx.provide(PROTECTOR, protector); return ctx.stop; });
     try {
         const agent = withModes({ name: 'Andy', bot, handleMessage: async () => {} });
         const bookDir = tempDir('farming-neighbor-');
@@ -152,7 +154,7 @@ test('farming set up before the good-neighbor rules still answers their protecto
     const protector = createProtector({ read: () => null });
     const agent = withModes({ name: 'Andy', bot, handleMessage: async () => {} });
     const bookDir = tempDir('farming-neighbor-');
-    const neighbor = { name: 'good_neighbor', setup: ctx => guardBot(ctx, protector) };
+    const neighbor = { name: 'good_neighbor', setup: ctx => { guardBot(ctx, protector); ctx.provide(PROTECTOR, protector); } };
     runTogether([farming, neighbor], agent, { config: { farming: true, world_id: 'test' }, bookDir });
     try {
         kernelOf(agent).module('farming').handle.book().mark(row(0), { owner: ME });

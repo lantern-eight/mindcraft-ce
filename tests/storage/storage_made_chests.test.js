@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { chestDug, chestPlaced, watchMadeChests } from '../../src/agent/storage/made_chests.js';
+import { attach } from '../helpers/attach.js';
 
 const SCOPE = 'localhost:25565/test/overworld';
 const OWN_IDEA = { asked: false, by: null }, UNKNOWN = { asked: null, by: null };
@@ -121,16 +122,23 @@ test('a chest the bot digs up is forgotten; half of a double chest leaves the ot
 
 /** A bot that is only its events, with mineflayer's habit of dropping every digging listener when it dies. */
 function eventBot() {
-    const bot = new EventEmitter();
+    const bot = Object.assign(new EventEmitter(), { game: { dimension: 'overworld' } });
     bot.on('death', () => bot.removeAllListeners('diggingCompleted'));
     return bot;
+}
+
+/** Watches a bot's chests as the chest-sorting module does, and has it spawn. Returns what takes the watch off. */
+function watch(bot, options) {
+    const stop = attach(bot, ctx => { watchMadeChests(ctx, options); return ctx.stop; });
+    bot.emit('spawn');
+    return stop;
 }
 
 test('watching a bot: placing a chest is written down, saved, and said in the result of what the bot is doing', () => {
     const bot = eventBot(), book = createChestBook({ scope: SCOPE });
     const said = [];
     let saves = 0, behind = asked('Alice');
-    watchMadeChests(bot, { book: () => book, behind: () => behind, save: () => { saves++; }, say: text => said.push(text) });
+    watch(bot, { book: () => book, behind: () => behind, save: () => { saves++; }, say: text => said.push(text) });
 
     bot.emit('blockPlaced', { name: 'air', position: { x: 3, y: 70, z: 9 } }, block('chest', 3, 70, 9));
     assert.equal(book.ownerOf(found(3, 70, 9)), 'Alice');
@@ -148,13 +156,15 @@ test('watching a bot: placing a chest is written down, saved, and said in the re
     assert.equal(saves, 2);
 });
 
-test('watching a bot: it still notices a chest it digs up after it has died', async () => {
+test('watching a bot: it still notices a chest it digs up after it has died and respawned', async () => {
     const bot = eventBot(), book = createChestBook({ scope: SCOPE });
-    const stop = watchMadeChests(bot, { book: () => book, behind: () => OWN_IDEA });
+    const stop = watch(bot, { book: () => book, behind: () => OWN_IDEA });
     book.mark(found(3, 70, 9), { owner: 'Alice' });
     bot.emit('death');
-    await new Promise(resolve => setImmediate(resolve));
+    bot.emit('spawn');
     bot.emit('diggingCompleted', { name: 'air', position: { x: 3, y: 70, z: 9 } });
+    assert.equal(book.size, 0);
+    assert.equal(bot.listenerCount('diggingCompleted'), 1, 'listened for once');
     assert.equal(book.size, 0);
 
     stop();
@@ -162,14 +172,14 @@ test('watching a bot: it still notices a chest it digs up after it has died', as
     bot.emit('diggingCompleted', { name: 'air', position: { x: 3, y: 70, z: 9 } });
     bot.emit('blockPlaced', null, block('chest', 5, 70, 9));
     bot.emit('death');
-    await new Promise(resolve => setImmediate(resolve));
+    bot.emit('spawn');
     bot.emit('diggingCompleted', { name: 'air', position: { x: 3, y: 70, z: 9 } });
     assert.equal(book.size, 1, 'once stopped it listens to nothing');
 });
 
 test('watching a bot: a book that cannot be opened does not break placing a block', () => {
     const bot = eventBot();
-    watchMadeChests(bot, { book: () => { throw new Error('no world yet'); }, behind: () => OWN_IDEA, warn: () => {} });
+    watch(bot, { book: () => { throw new Error('no world yet'); }, behind: () => OWN_IDEA, warn: () => {} });
     assert.doesNotThrow(() => bot.emit('blockPlaced', null, block('chest', 3, 70, 9)));
     assert.doesNotThrow(() => bot.emit('diggingCompleted', { name: 'air', position: { x: 3, y: 70, z: 9 } }));
 });

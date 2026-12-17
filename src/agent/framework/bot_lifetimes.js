@@ -22,12 +22,19 @@ const pluginsLoaded = bot => typeof bot.chat === 'function' || !!bot.entity;
  * @param {object} bot - a mineflayer bot, or a stand-in for one
  * @param {object} [options]
  * @param {(bot: object) => string} [options.scope] - names the world and dimension the bot is in
+ * @param {(error: Error) => void} [options.onFailure] - told when a module's handler throws at a lifetime the bot's
+ *   events bring, which would otherwise throw inside mineflayer's event, where no one catches it. Left out, the
+ *   error is thrown there
  * @returns {() => void} stops telling the kernel, as disposing of the kernel does
  */
-export function followBot(kernel, bot, { scope = scopeOf } = {}) {
+export function followBot(kernel, bot, { scope = scopeOf, onFailure = null } = {}) {
     let lastScope = null;
-    const onPlugins = () => kernel.enter('plugins');
-    const onSpawn = () => {
+    const guarded = fn => () => {
+        if (!onFailure) return fn();
+        try { fn(); } catch (error) { onFailure(error); }
+    };
+    const onPlugins = guarded(() => kernel.enter('plugins'));
+    const onSpawn = guarded(() => {
         // A bot whose plugins were never announced (it was handed over already spawned) has them by now.
         kernel.enter('plugins');
         kernel.enter('firstSpawn');
@@ -37,7 +44,7 @@ export function followBot(kernel, bot, { scope = scopeOf } = {}) {
             kernel.enter('scope', now);
         }
         kernel.enter('spawn');
-    };
+    });
     const tells = typeof bot.on === 'function';
     if (tells) {
         bot.on('inject_allowed', onPlugins);

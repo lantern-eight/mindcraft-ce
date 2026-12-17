@@ -96,7 +96,8 @@ own: what it attaches through that one lasts until the lifetime comes again.
   the world gets its `plugins`, `firstSpawn`, `scope` and `spawn` handlers called as it attaches them.
   Modules set up together on such a bot (`runTogether`, for a test or a live scene) are told only once all
   are set up, lifetime by lifetime in the modules' order, as a real start tells them.
-- **A handler that throws stops the agent,** like a failed setup.
+- **A handler that throws stops the agent,** like a failed setup. One the bot's events bring (a spawn, a change
+  of world) stops it through its exit, so the history and the other modules' files are saved first.
 - **`end` is waited for.** Every handler is called at once, in order; the promises they return are waited
   for, up to 3 seconds, and the process exits after. The agent goes through it on every exit: a kick, a
   lost connection, `!restart`, a spawn that never came, and a stop asked by the MindServer or Ctrl-C.
@@ -221,7 +222,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
 
 | Registry | Where | An entry's options |
 |---|---|---|
-| `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read) |
+| `COMMANDS` | `src/agent/commands/points.js` | `action: true` for a command that makes the bot do something (`asAction`, `src/agent/action/as_action.js`, makes its `perform` one of the bot's actions). `replace: true` to take a name over from the command that has it. `withhold: true` takes the command of that name away from the agent (only its `name` is read); any number of modules may withhold one name, and a withhold wins over a command added over it |
 | `MODES` | `src/agent/tick/points.js` | `before` or `after` names the mode it goes next to; the list's order is the modes' priority, tried from the top at every tick. `replace: true` to take a name over from the mode that has it, and its place when none is given |
 
 - **A module's entries are its own.** They leave the list when the module is taken off the agent, and what one
@@ -295,6 +296,7 @@ THE LIFE: the bot's own moments
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
+| `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, which farming asks and adds to |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.
