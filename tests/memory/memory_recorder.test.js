@@ -118,6 +118,41 @@ test('a game that keeps a double chest\'s pairing outside the state still makes 
     }
 });
 
+test('a double chest whose pairing can\'t be read this time stays one thing', () => {
+    // As on Bedrock: the pairing is in the block entity, which is not always there to read. Not knowing is no
+    // news; only a block entity that names no partner, or another one, splits the pair.
+    const halfOf = block => block.entity ? (block.entity.pair ?? null) : undefined;
+    registerEdition('pc', { ...javaEdition, otherHalfOf: halfOf });
+    try {
+        let entities = true;
+        const { memory, lookAround, now } = setup(w => {
+            w.set('chest', 3, 1, 3, { facing: 'north', type: 'single' });
+            w.set('chest', 4, 1, 3, { facing: 'north', type: 'single' });
+        }, {
+            prepare: bot => {
+                const blockAt = bot.blockAt;
+                const pairs = { '3,1,3': { x: 4, y: 1, z: 3 }, '4,1,3': { x: 3, y: 1, z: 3 } };
+                bot.blockAt = pos => {
+                    pos.floored();
+                    const block = blockAt(pos);
+                    const pair = pairs[`${pos.x},${pos.y},${pos.z}`];
+                    return block && pair && entities ? Object.assign(block, { entity: { pair } }) : block && Object.assign(block, { entity: undefined });
+                };
+            },
+        });
+        lookAround();
+        assert.deepEqual([memory.things.get(3, 1, 3), memory.things.get(3, 1, 3).also].map(p => p.x).sort(), [3, 4]);
+        entities = false;
+        now.advance(60_000);
+        lookAround();
+        const chest = memory.things.get(3, 1, 3);
+        assert.deepEqual([chest, chest.also].map(p => p?.x).sort(), [3, 4], 'still one thing in both cells');
+        assert.equal(memory.things.count('chest'), 1);
+    } finally {
+        registerEdition('pc', javaEdition);
+    }
+});
+
 test('a sign is remembered with what it says, read from the block as the bot sees it', () => {
     const { memory, lookAround } = setup(w => {
         w.set('oak_sign', 3, 1, 3);
