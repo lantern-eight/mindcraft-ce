@@ -18,6 +18,11 @@ the Mindcraft-CE commit it is built on.
   region is written. A timed save that left a region for later kept the old list on disk, so after a restart a
   search by name never opened that region: blocks it remembered, such as sand, that `!recall` and fair play's
   searches couldn't find.
+- A double chest with one half broken is remembered as the single chest left standing. The broken cell stayed
+  part of the chest, so once the other half was seen again, memory and fair play's searches showed a chest where
+  there was air. Another block in one half no longer forgets the half still standing and what it held. On
+  Bedrock Edition, a chest whose block entity hasn't come is taken as not known, not as standing alone, so a
+  double chest isn't split by a read that can't tell.
 
 ## [1.4.0-bedrock.1.4.0] - 2026-12-17
 

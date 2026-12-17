@@ -601,10 +601,13 @@ export const bedrockEdition = Object.freeze({
     /**
      * A Bedrock chest's state says only which way it faces. Whether it is half of a double chest, and
      * which block is the other half, is in its block entity: `pairx` and `pairz`, the other half's
-     * place. The two halves stand side by side on one level, so anything else is not a pairing.
+     * place. The two halves stand side by side on one level, so anything else is not a pairing. Without the
+     * block entity (a block only remembered, or one whose entity hasn't come yet) whether it has a partner
+     * isn't known: undefined, which world memory takes as no news, where null says it stands alone.
      */
     otherHalfOf(block) {
         const fields = block?.entity?.value ?? block?.entity;
+        if (block && fields == null) return undefined;
         const read = key => { const field = fields?.[key]; return field && typeof field === 'object' ? field.value : field; };
         const x = read('pairx'), z = read('pairz');
         const at = block?.position;
