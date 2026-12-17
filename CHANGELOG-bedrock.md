@@ -12,6 +12,12 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+### Changed
+
+- The pinned protocol library (`lantern-eight/bedrock-protocol` `bedrock-combined`, now at `190b867`) is release
+  3.62.0 with the HTTP hand-off still merged on top. It speaks Bedrock 1.26.70, so the bot joins a current
+  server, 1.26.70 or its 1.26.71 hotfix; with 3.61.0 it spoke 1.26.60, which such a server refuses.
+
 ## [1.52.0-bedrock.1.54.0] - 2026-12-15
 
 Released with `main`'s 1.52.0-bedrock.1.54.0, which it brings to `bedrock`: these are the pins that came with it.

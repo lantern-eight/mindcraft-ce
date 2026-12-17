@@ -19,8 +19,7 @@ import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-
-const BEDROCK_VERSION = '1.26.60';
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
 // Game data as a bot has it once the server has said hello: the server says whether state numbers are
 // hashes, and current servers say yes.
@@ -332,8 +331,8 @@ test('Bedrock daylight is worked out from the blocks over a cell, as the game do
     assert.equal(sky(5, -60, 5).sky, 15, 'glass takes none');
     assert.equal(sky(9, -51, 5).sky, 14, 'leaves take 1');
     assert.equal(sky(9, -60, 5).sky, 13, 'and each block more takes its own; the open air between takes none');
-    assert.equal(sky(13, -57, 5).sky, 12, 'ice takes 3');
-    assert.equal(sky(13, -60, 5).sky, 9, 'and water 1 a block');
+    assert.equal(sky(13, -57, 5).sky, 14, 'ice takes 1');
+    assert.equal(sky(13, -60, 5).sky, 11, 'and water 1 a block');
     assert.equal(sky(100, -60, 100), null, 'no chunk there');
 
     // The light spreads sideways, a block dimmer each step, as it does in the game: under one block, or a

@@ -8,8 +8,8 @@ import registryFactory from 'prismarine-registry';
 import blockFactory from 'prismarine-block';
 import Vec3 from 'vec3';
 import { goToBed } from '../../src/agent/library/skills.js';
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
-const BEDROCK_VERSION = '1.26.60'; // the version the Bedrock tests read game data for
 const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
 const Block = blockFactory(registry);
 

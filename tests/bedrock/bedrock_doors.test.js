@@ -10,8 +10,7 @@ import blockFactory from 'prismarine-block';
 import { Vec3 } from 'vec3';
 import { HAND_OPENED_DOORS } from '../../src/utils/mcdata.js';
 import { useDoor, startDoorInterval } from '../../src/agent/library/skills.js';
-
-const BEDROCK_VERSION = '1.26.60'; // the version the Bedrock tests read game data for
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
 test('every Bedrock door a hand opens is on the list useDoor looks for', () => {
     const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
