@@ -1,8 +1,12 @@
 # Cartography
 
 [Cartography for Mindcraft-CE](https://github.com/milkucha/cartography-service) is a separate map service.
-The bot sends it the chunks it loads, and the service builds a terrain map of the Overworld from what the bot
-has seen. Setup is in the [README](../README.md#cartography).
+The bot sends it the land, and the service builds a terrain map of the Overworld from it. It is off by default:
+`cartography_enabled` in `settings.js` turns it on, and the service's own README says how to run it.
+
+What the bot sends depends on fair play. With fair play off, on Java Edition, it sends the chunks the server
+sends it, as Mindcraft-CE does. Under fair play, and on Bedrock Edition always, the map is fed from world
+memory instead: only what the bot has seen ([docs/world-memory.md](world-memory.md#the-map)).
 
 ## Settings
 
@@ -18,14 +22,16 @@ token. A profile with its own URL sends only its own token, never the global one
 
 ## Routing
 
-`!goToCoordinates` and `!goToRememberedPlace` ask the service for a route when the target is far: its chunk
-isn't loaded, or it is 96 or more blocks away. The bot then walks the route one waypoint at a time with the
-normal pathfinder. Routes only cross ground the bot has seen, go around wide water and cliffs, and follow the
-shoreline when water is in the way.
+Every walk to a far target asks the service for a route first, not only `!goToCoordinates` and
+`!goToRememberedPlace`: the target is far when its chunk isn't loaded, or it is 96 or more blocks away. The
+bot then walks the route one waypoint at a time, each with the same walk any other goal gets. Routes only cross
+ground the map knows, go around wide water and cliffs, and follow the shoreline when water is in the way.
 
-Plain pathfinding is used instead for near targets, outside the Overworld, and when the service can't be
-reached. In cheat mode, a target with a known height is teleported to as usual. Set
-`topography_routing: false` to turn routing off.
+Where the map can't help, the bot's own long walk takes over ([docs/corridors.md](corridors.md#with-the-map)):
+for near targets, when the service can't be reached, when there is no route from where the bot stands, and
+from the edge of the land the map knows, on to the target. Routing applies only in the Overworld, and not in
+cheat mode to a target with a known height (fair play keeps cheat mode off). Set `topography_routing: false`
+to turn it off.
 
 ### Hand-back
 
@@ -36,11 +42,13 @@ A routed trip stops and reports to the model when something needs a decision:
 - it reaches a known place or settlement
 - night falls with a long way still to go
 - the route becomes much longer
-- it reaches the edge of the explored map, or the route can't be walked
+
+A route that comes to the edge of the map, or can't be walked, hands the rest of the trip to the bot's own
+long walk instead of to the model.
 
 To change these limits, set `topography_handback` to an object with keys from `HANDBACK` in
 `src/agent/library/route_travel.js`. A number replaces the default, and `null` or `false` turns that check
-off:
+off. The same list is used by a long walk along corridors, so one setting covers both:
 
 ```json
 "topography_handback": { "lowHealth": 4, "playerNear": null }
@@ -48,6 +56,11 @@ off:
 
 ### Getting stuck
 
-A routed trip handles getting stuck itself instead of the `unstuck` mode: like the mode, it moves the bot
-3 blocks away after 20 seconds without progress, then plans a new route. It does this at most twice per trip.
-After that, or if the bot gets stuck again within 10 blocks of an earlier spot, the `unstuck` mode takes over.
+With `stuck_recovery` on, which is the default, a stuck bot on a route is handled by stuck recovery
+([docs/stuck-recovery.md](stuck-recovery.md)): the route stands aside while recovery works, and its time limit
+on a leg counts only time with no new block reached.
+
+With it off, a routed trip handles getting stuck itself instead of the `unstuck` mode: like the mode, it moves
+the bot 3 blocks away after 20 seconds without progress, then plans a new route. It does this at most twice per
+trip. After that, or if the bot gets stuck again within 10 blocks of an earlier spot, the `unstuck` mode takes
+over.
