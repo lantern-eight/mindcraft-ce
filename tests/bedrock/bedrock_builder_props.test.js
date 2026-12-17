@@ -10,7 +10,7 @@ import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { Vec3 } from 'vec3';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-import { GAME_VERSION } from '../helpers/game_version.js';
+import { GAME_VERSION, BEDROCK_VERSION } from '../helpers/game_version.js';
 
 test('a stair, a door, a slab and a log read as Java names them', () => {
     assert.deepEqual(javaProps('oak_stairs', { weirdo_direction: 3, upside_down_bit: 0, 'minecraft:corner': 'none' }),
@@ -42,7 +42,7 @@ test('on Java the seam hands the block\'s own properties on, and lists a propert
 
 test('on Bedrock a stair may be asked to face any of the four ways, top or bottom, in Java\'s words', { skip: needsBedrockLibraries }, () => {
     // Game data as a bot has it once the server has said hello, with state numbers as hashes.
-    const registry = registryFactory('bedrock_1.26.60');
+    const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
     registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
     assert.deepEqual(bedrockEdition.builderValues(registry, 'oak_stairs', 'facing').sort(), ['east', 'north', 'south', 'west']);
     assert.deepEqual(bedrockEdition.builderValues(registry, 'oak_stairs', 'half').sort(), ['bottom', 'top']);
@@ -76,7 +76,7 @@ test('a Bedrock bed has a facing and a part in Java\'s words, and its other half
 });
 
 test('on Bedrock a bed may be asked to face any of the four ways', { skip: needsBedrockLibraries }, () => {
-    const registry = registryFactory('bedrock_1.26.60');
+    const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
     registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
     assert.deepEqual(bedrockEdition.builderValues(registry, 'bed', 'facing').sort(), ['east', 'north', 'south', 'west']);
 });
