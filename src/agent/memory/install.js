@@ -191,19 +191,20 @@ function setup(ctx) {
     };
     Object.defineProperties(handle, Object.getOwnPropertyDescriptors(memoryQuestions(handle)));
 
-    /** Stops looking and saves everything: before another world is opened, and at the end. */
+    /**
+     * Stops looking and saves everything. The kernel calls it when the world's stretch ends (another world is
+     * opened, or the module is taken off), and it is called at the end and when the bot's connection ends.
+     */
     const close = () => {
         handle[RECORDER]?.stop();
         handle.perception?.stop();
         handle.save({ budgetMs: Infinity });
     };
 
-    // Every world and dimension has its own memory, opened when the bot comes to it. A respawn in the same one
-    // changes nothing.
+    // Every world and dimension has its own memory, opened when the bot comes to it, and closed by the kernel
+    // when the bot leaves it. A respawn in the same one is not a new scope, and changes nothing.
     ctx.at('scope', life => {
         const scope = scopeOf(bot, config);
-        if (handle.scope === scope && handle.perception) return;
-        close();
         // The rules of sight in force are asked for now, not at setup, so that it does not matter which module
         // was set up first. With none in force memory looks for itself, all round the bot.
         const inForce = ask(bot, SIGHT_RULES);
@@ -216,6 +217,7 @@ function setup(ctx) {
         Object.assign(handle, { [STORE]: memory, [RECORDER]: recorder, perception, navigator });
         recorder.start();
         handle.perception.start();
+        life.own(close);
         // Under rules in force, what memory perceives is what the bot perceives.
         if (inForce) life.provide(PERCEPTION, perception);
         for (const listener of perceptionListeners) listener(handle.perception);
@@ -224,7 +226,7 @@ function setup(ctx) {
     const saveTimer = ctx.every(saveEveryMs, () => handle.save());
     saveTimer.unref?.();
     // The end of the bot, and the end of the process, which comes without it when the agent is told to stop.
-    ctx.listen(bot, 'end', () => { clearInterval(saveTimer); close(); });
+    ctx.listen(bot, 'end', close);
     ctx.at('end', close);
 
     // Every way of opening a container block goes through the bot's openBlock, so one observer of it sees them
@@ -255,10 +257,19 @@ function setup(ctx) {
         try { agent.openChat?.(reply); } catch { /* chat may not be ready yet */ }
         return true;
     });
-    // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places.
-    if (agent.memory_bank) agent.memory_bank = placeBank(() => handle[STORE], agent.memory_bank);
+    // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places. What memory puts on
+    // the agent is taken off again when the module is, and the agent's own bank put back.
+    if (agent.memory_bank) {
+        const own = agent.memory_bank, bank = placeBank(() => handle[STORE], own);
+        agent.memory_bank = bank;
+        ctx.own(() => { if (agent.memory_bank === bank) agent.memory_bank = own; });
+    }
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
-    agent.memory ??= routeMemory(() => handle[STORE]);
+    if (agent.memory == null) {
+        const routes = routeMemory(() => handle[STORE]);
+        agent.memory = routes;
+        ctx.own(() => { if (agent.memory === routes) delete agent.memory; });
+    }
 
     agent.worldMemory = handle;
     ctx.own(() => { if (agent.worldMemory === handle) delete agent.worldMemory; });

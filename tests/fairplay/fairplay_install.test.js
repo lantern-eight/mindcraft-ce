@@ -12,7 +12,8 @@ import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { withinAttackReach } from '../../src/agent/library/attack_reach.js';
 import { installFairPlay, lockModes, watchPermissions } from '../../src/agent/fairplay/install.js';
-import { fairQueries } from '../../src/agent/fairplay/fair_queries.js';
+import { fairQueries, fairPlayOf } from '../../src/agent/fairplay/fair_queries.js';
+import { kernelOf } from '../../src/agent/framework/index.js';
 import { makeChatGuard, guardChat, chatPieces, cleanChat, runsAsCommand } from '../../src/agent/fairplay/chat_guard.js';
 import { Agent } from '../../src/agent/agent.js';
 import { serverProxy } from '../../src/agent/mindserver_proxy.js';
@@ -350,6 +351,26 @@ test('a new dimension gets its own perception on respawn', () => {
     bot.emit('spawn');
     assert.notEqual(handle.perception, first);
     assert.equal(handle.scope, 'world:w1/the_nether');
+    bot.emit('end');
+});
+
+test('what fair play wires in at a spawn is undone by the kernel: once at a respawn, and all of it when fair play is taken off', () => {
+    const { agent, bot, handle } = fairAgent(() => {});
+    const ticks = () => bot.listenerCount('physicsTick');
+    const watching = ticks();
+    const heard = [];
+    handle.onHeard(sound => heard.push(sound));
+    bot.emit('spawn'); // a respawn in the same world
+    assert.equal(ticks(), watching, 'the look watch is there once');
+    handle.perception.hearSound('entity.zombie.ambient', new Vec3(3, 1, 0));
+    assert.equal(heard.length, 1, 'a sound is passed on once');
+    const perception = handle.perception;
+    kernelOf(agent).remove('fair_play');
+    assert.equal(fairPlayOf(bot), null, 'the queries are no longer fair play\'s');
+    assert.equal(ticks(), 0, 'nothing of fair play\'s, the look watch included, still watches the ticks');
+    assert.equal(agent.fairPlay, undefined);
+    perception.hearSound?.('entity.zombie.ambient', new Vec3(3, 1, 0));
+    assert.equal(heard.length, 1, 'nothing is heard through it');
     bot.emit('end');
 });
 

@@ -151,6 +151,7 @@ function setup(ctx) {
     ctx.own(addPlaceCosts(agent.bot, zones));
     const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
     agent.threatReflexes = handle;
+    ctx.own(() => { if (agent.threatReflexes === handle) delete agent.threatReflexes; });
     return handle;
 }
 

@@ -32,7 +32,7 @@ import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
 import { editionOf } from '../edition/index.js';
-import { fairQueries, registerFairPlay } from './fair_queries.js';
+import { fairQueries, registerFairPlay, unregisterFairPlay, fairPlayOf } from './fair_queries.js';
 import { WORLD_QUERIES, worldQueries } from '../library/world_queries.js';
 import { checkFairWiring } from './wiring_check.js';
 import { createCodeRunner } from './code_runner.js';
@@ -294,20 +294,26 @@ function setup(ctx) {
         life.own(() => perception.stop());
         life.provide(PERCEPTION, perception);
     });
-    // Every spawn, once each module has done what a new world asks of it: the permissions are checked, and a
-    // perception that is not the one of the spawn before is wired in.
-    const onSpawn = () => {
+    // Every spawn, once each module has done what a new world asks of it: the permissions are checked, and the
+    // perception in force is wired in. The wiring is the spawn's: the kernel undoes it at the next spawn, which
+    // wires it in again, and when fair play is taken off. A perception that is not the one of the spawn before
+    // is checked too.
+    const onSpawn = life => {
         permissions.check();
         const perception = ask(bot, PERCEPTION);
-        if (!perception || perception === handle.perception) return;
+        if (!perception) return;
+        const fresh = perception !== handle.perception;
         handle.perception = perception;
-        handle.scope = scopeOf(bot, config);
-        handle.perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); });
-        registerFairPlay(bot, { perception: handle.perception, policy });
+        if (fresh) handle.scope = scopeOf(bot, config);
+        life.own(perception.onHeard(sound => { for (const listener of heardListeners) listener(sound); }));
+        registerFairPlay(bot, { perception, policy });
+        life.own(() => { if (fairPlayOf(bot)?.perception === perception) unregisterFairPlay(bot); });
         // Which ways the bot has looked lately, for looking round before a search gives up, and when idle.
-        handle.looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
+        const looks = watchLooks(bot, { getScreen: () => handle.perception?.screenNow?.() ?? null });
+        handle.looks = looks;
+        life.own(() => { looks.stop(); if (handle.looks === looks) handle.looks = null; });
         answerSkills();
-        checkWiring();
+        if (fresh) checkWiring();
     };
 
     // With every rule loosened to "see everything" there is nothing to check. Otherwise a check that
@@ -344,6 +350,7 @@ function setup(ctx) {
     }
 
     agent.fairPlay = handle;
+    ctx.own(() => { if (agent.fairPlay === handle) delete agent.fairPlay; });
     console.log(`[fair play] ${policy.mode} mode is on.`);
     const profile = agent.prompter?.profile ?? {};
     if (config.allow_vision && !cameraIsFair(profile, config))
