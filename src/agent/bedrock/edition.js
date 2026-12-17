@@ -846,7 +846,7 @@ export const bedrockEdition = Object.freeze({
      * The light at a cell. A Bedrock server sends none: the game works it out on the player's own device,
      * from the blocks. So `sky`, the daylight, is worked out here the same way: 15 under the open sky, less
      * what each block over the cell takes of it (the game data's `filterLight`: all of it for stone, 1 for
-     * leaves and water, 3 for ice, none for glass), and from there spread sideways, up and down, a block
+     * leaves, water and ice, none for glass), and from there spread sideways, up and down, a block
      * dimmer each step (spreadOver). So it reads as Java's does: the ground under a ledge is lit, and only a
      * cell deep in a cave reads 0. No dimension but the overworld has a sky. `block`, the light of lamps, is
      * null: a caller judges it from the lamps the bot has seen, as fair legs do. Null for a cell in no
