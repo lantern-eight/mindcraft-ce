@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createKernel, defineRegistry } from '../../src/agent/framework/index.js';
 import { COMMANDS } from '../../src/agent/commands/points.js';
 import { MODES } from '../../src/agent/tick/points.js';
-import { getCommand, isAction } from '../../src/agent/commands/index.js';
+import { getCommand, getCommands, isAction } from '../../src/agent/commands/index.js';
 import { initModes, modeNamed } from '../../src/agent/modes.js';
 
 /** A registry over a plain list, which refuses a name twice. */
@@ -116,6 +116,29 @@ test('a command\'s name is another\'s only when the module says it takes it over
     assert.equal(getCommand('!testRecall', agent).perform(), 'what was seen', 'the command it took the place of is back');
     kernel.dispose();
     assert.equal(getCommand('!testRecall', agent), undefined);
+});
+
+test('any number of modules may withhold a command, and while one does, nothing added over it brings it back', () => {
+    const agent = {};
+    const kernel = createKernel({ agent });
+    assert.ok(getCommand('!attackPlayer', agent), 'a stock command');
+    const withhold = name => ({ name, setup: ctx => ctx.register(COMMANDS, { name: '!attackPlayer' }, { withhold: true }) });
+    kernel.add(withhold('neighbor'));
+    kernel.add(withhold('arena'));
+    assert.equal(getCommand('!attackPlayer', agent), undefined);
+    kernel.add({ name: 'duel', setup: ctx => ctx.register(COMMANDS, command('!attackPlayer', 'a duel'), { replace: true, action: true }) });
+    assert.equal(getCommand('!attackPlayer', agent), undefined, 'still withheld');
+    assert.equal(isAction('!attackPlayer', agent), false);
+    assert.ok(!getCommands(agent).some(each => each.name === '!attackPlayer'));
+    kernel.remove('neighbor');
+    assert.equal(getCommand('!attackPlayer', agent), undefined, 'the other module still withholds it');
+    kernel.remove('arena');
+    assert.equal(getCommand('!attackPlayer', agent).perform(), 'a duel', 'withheld by none, the command over it has it');
+    kernel.remove('duel');
+    assert.equal(getCommand('!attackPlayer', agent).name, '!attackPlayer');
+    assert.notEqual(getCommand('!attackPlayer', agent).perform, undefined);
+    assert.equal(getCommand('!attackPlayer', agent), getCommand('!attackPlayer'), 'the stock command is back');
+    kernel.dispose();
 });
 
 test('two agents of the process each have their own module\'s command, under the same name', () => {

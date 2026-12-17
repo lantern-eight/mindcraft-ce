@@ -60,8 +60,13 @@ export const DIG = ofBot('dig', 'dig', 'Breaks a block', ['protect', 'reach', 'a
 export const PLACE_BLOCK = ofBot('place_block', 'placeBlock', 'Places a block against another', ['protect', 'reach'], { sync: true });
 /** `bot._placeBlockWithOptions(referenceBlock, faceVector, options)`: what placeBlock is built on. Bands as for placeBlock. */
 export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_placeBlockWithOptions', 'Places a block against another, with options', ['protect', 'reach'], { sync: true });
-/** `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). Bands as for placeBlock. */
-export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'reach'], { sync: true });
+/**
+ * `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). `protect` and `reach` as for placeBlock.
+ * - `route`: the clicks a walk makes on the gates and doors it goes through (good-neighbor rules): a click that
+ *   would shut one already shut is passed over, and each that goes out is noted. It is the innermost band, so only
+ *   a click nothing refused is counted as made.
+ */
+export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'reach', 'route'], { sync: true });
 /**
  * `bot.activateItem(offHand)`: the item in the hand used where the bot looks (a bucket emptied, a flint and steel
  * struck at nothing in reach). Not async in mineflayer, and it stays a plain call.
@@ -109,8 +114,10 @@ export const PUT_SELECTED_ITEM_RANGE = ofBot('put_selected_item_range', 'putSele
  *   band: a hit that is refused is not weighed for reach.
  * - `reach`: whether a player could land the hit. A swing that may not be made is refused to an action, and
  *   just not made for the plugin.
+ * - `tally`: what a hit that goes out uses up (a player's leave to hunt, good-neighbor rules). It is the innermost
+ *   band, so a swing refused or not made uses up nothing.
  */
-export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['protect', 'reach'], { sync: true });
+export const ATTACK = ofBot('attack', 'attack', 'Hits a mob', ['protect', 'reach', 'tally'], { sync: true });
 /**
  * `bot.pvp.attack(entity)`: the combat plugin (mineflayer-pvp) set on a mob, which it then chases and hits on
  * its own timer, each hit through `ATTACK`.

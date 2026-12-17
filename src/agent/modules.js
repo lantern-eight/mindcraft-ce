@@ -66,7 +66,8 @@ export async function listModules(config = settings) {
 
 /**
  * Sets up an agent's modules, once it has its bot, and has the bot's lifetimes told to them. A module that fails
- * to set up throws from here, which stops the agent.
+ * to set up throws from here, which stops the agent. One that fails later, at a spawn or a change of world, stops
+ * it too, through its exit, so the history and the other modules' files are saved first.
  * @param {object} agent - the agent, with `bot` and `prompter`
  * @param {object[]} manifests - from `listModules`
  * @param {object} [options]
@@ -74,10 +75,16 @@ export async function listModules(config = settings) {
  * @returns {object} the agent's kernel
  */
 export function startModules(agent, manifests, { config = settings } = {}) {
-    const kernel = createKernel({ agent, config, profile: agent.prompter?.profile ?? {} });
+    const onFailure = error => {
+        if (typeof agent.exit !== 'function') throw error;
+        console.error(`[modules] ${agent.name}: ${error.message}`, error.cause?.stack ?? error.stack ?? '');
+        if (agent.spawned && typeof agent.cleanKill === 'function') agent.cleanKill(`A module failed: ${error.message}`, 1);
+        else agent.exit(1);
+    };
+    const kernel = createKernel({ agent, config, profile: agent.prompter?.profile ?? {}, onFailure });
     kernel.bind(agent.bot);
     kernel.load(manifests);
-    followBot(kernel, agent.bot, { scope: bot => scopeOf(bot, config) });
+    followBot(kernel, agent.bot, { scope: bot => scopeOf(bot, config), onFailure });
     return kernel;
 }
 

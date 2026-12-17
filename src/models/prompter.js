@@ -3,7 +3,7 @@ import { Examples } from '../utils/examples.js';
 import { getCommandDocs } from '../agent/commands/index.js';
 import { SkillLibrary } from "../agent/library/skill_library.js";
 import { stringifyTurns } from '../utils/text.js';
-import { getCommand } from '../agent/commands/index.js';
+import { getCommand, containsCommand, commandExists } from '../agent/commands/index.js';
 import settings from '../agent/settings.js';
 import { visionSettings } from '../agent/vision/vision_settings.js';
 import { promises as fs } from 'fs';
@@ -197,7 +197,12 @@ export class Prompter {
 
     async initExamples() {
         try {
-            this.convo_examples = new Examples(this.embedding_model, settings.num_examples);
+            // An example whose reply uses a command the agent hasn't got (blocked, withheld, or a module's that is
+            // off, like vision's look commands) would teach the model to call it: it is left out. Asked each
+            // time, as modules add and take commands while the agent runs.
+            const ownCommandsOnly = example => example.every(turn => turn.role !== 'assistant' || typeof turn.content !== 'string'
+                || !containsCommand(turn.content) || commandExists(containsCommand(turn.content), this.agent));
+            this.convo_examples = new Examples(this.embedding_model, settings.num_examples, ownCommandsOnly);
             this.coding_examples = new Examples(this.embedding_model, settings.num_examples);
             
             // Wait for both examples to load before proceeding
@@ -224,15 +229,21 @@ export class Prompter {
         prompt = prompt.replaceAll('$NARRATION_RULES', narrationInstructions(this.profile));
         prompt = prompt.replaceAll('$NAME', this.agent.name);
 
+        // A command the agent hasn't got (blocked by its profile, or withheld by a module) adds nothing.
+        const readOut = async name => {
+            const command = getCommand(name, this.agent);
+            return command ? await command.perform(this.agent) : null;
+        };
         if (prompt.includes('$STATS')) {
-            let stats = await getCommand('!stats', this.agent).perform(this.agent) + '\n';
-            stats += await getCommand('!entities', this.agent).perform(this.agent) + '\n';
-            stats += await getCommand('!nearbyBlocks', this.agent).perform(this.agent);
-            prompt = prompt.replaceAll('$STATS', stats);
+            const stats = [];
+            for (const name of ['!stats', '!entities', '!nearbyBlocks']) {
+                const text = await readOut(name);
+                if (text != null) stats.push(text);
+            }
+            prompt = prompt.replaceAll('$STATS', stats.join('\n'));
         }
         if (prompt.includes('$INVENTORY')) {
-            let inventory = await getCommand('!inventory', this.agent).perform(this.agent);
-            prompt = prompt.replaceAll('$INVENTORY', inventory);
+            prompt = prompt.replaceAll('$INVENTORY', await readOut('!inventory') ?? '');
         }
         const topographyEnabled = this.profile?.cartography_enabled ?? settings.cartography_enabled ?? false;
         const perceptionEnabled = topographyEnabled && (this.profile?.topography_perception ?? settings.topography_perception ?? true);

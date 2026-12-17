@@ -17,7 +17,10 @@
 //     weighed for reach.
 //   - The bot's attacks are stood in the same way (the `protect` band of `ATTACK`, and of `CHASE` for the combat
 //     plugin), for the rule about players and mobs (mobs.js): every swing by a skill, a reflex or generated code
-//     goes through one of the two.
+//     goes through one of the two. A player's leave to hunt is used up in the innermost band, `tally`, by a swing
+//     that goes out: one refused for reach, or not made, uses up nothing.
+//   - The gate closer (gates.js) hears of every click on a block in the innermost band of `ACTIVATE_BLOCK`,
+//     `route`: a click refused for a hazard or for reach leaves the steps it planned as they were.
 //   - Placing a block, clicking one, and using the item in the hand are stood in the same way (the `protect`
 //     band of each), for the rule about lava, fire and TNT (hazards.js): each asks only when one of those is in
 //     the bot's hand, about the spot it would land.
@@ -68,8 +71,9 @@ function adviceFor(reason, where) {
 /**
  * Has a module's bot shut the gates and doors it opens to walk through (gates.js), for as long as the module is
  * on: each route the pathfinder is about to walk is handed to the closer, which adds the clicks that shut them,
- * and every click of the bot's on a block goes through it (the `protect` band of `ACTIVATE_BLOCK`), so it learns
- * which gates the bot opened and can pass over a shutting click not needed.
+ * and every click of the bot's on a block goes through it (the `route` band of `ACTIVATE_BLOCK`, past the bands
+ * that can refuse a click), so it learns which gates the bot opened and can pass over a shutting click not needed.
+ * A click refused before it reaches the closer leaves the route's planned steps as they were.
  * @param {object} ctx - the module's context
  * @param {object} closer - from gates.js
  */
@@ -86,7 +90,7 @@ export function guardGates(ctx, closer) {
         }
     }
     // The pipeline is sync: the click's own promise is handed back, and the closer hears of it once it is made.
-    ctx.intercept(ACTIVATE_BLOCK, 'protect', (next, block, ...rest) => {
+    ctx.intercept(ACTIVATE_BLOCK, 'route', (next, block, ...rest) => {
         const position = block?.position;
         const way = position ? closer.beforeClick(position) : { click: true, opening: false };
         if (!way.click) return Promise.resolve(undefined);
@@ -140,8 +144,13 @@ export function guardAttacks(ctx, rule) {
         const reason = rule.refusal(entity);
         if (reason && bot.pvp?.target === entity) { bot.pvp.forceStop?.(); return undefined; }
         if (reason) throw attackRefusal(reason);
-        rule.struck(entity);
         return next(entity, ...rest);
+    });
+    // Counted where the swing goes out, past every band that could refuse it or let it not be made.
+    ctx.intercept(ATTACK, 'tally', (next, entity, ...rest) => {
+        const result = next(entity, ...rest);
+        rule.struck(entity);
+        return result;
     });
     ctx.intercept(CHASE, 'protect', (next, entity, ...rest) => {
         const reason = rule.refusal(entity);

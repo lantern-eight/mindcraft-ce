@@ -21,6 +21,7 @@ const { bot, room } = fakeChestBot({ chests: {
 const listeners = {};
 bot.on = (name, fn) => { (listeners[name] ??= []).push(fn); };
 bot.off = (name, fn) => { listeners[name] = (listeners[name] ?? []).filter(listener => listener !== fn); };
+bot.removeListener = bot.off;
 bot.emit = (name, ...args) => { for (const fn of [...(listeners[name] ?? [])]) fn(...args); };
 const agent = {
     name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
@@ -39,6 +40,8 @@ const installed = installStorage(agent, {
         hands: { pauseMs: 0, settleMs: 0 },
     },
 });
+// The bot comes into the world: what chest sorting watches at each spawn is watched from here.
+bot.emit('spawn');
 const book = () => installed.book();
 const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 
@@ -91,8 +94,8 @@ test('a chest the bot places is written down as it is placed, and one it digs up
 
 // Last in the file: it takes chest sorting off the agent the tests above share.
 test('taken off the agent, chest sorting stops writing down the chests the bot places', () => {
-    const watched = ['blockPlaced', 'death', 'diggingCompleted'];
-    assert.ok(watched.some(name => listeners[name]?.length), 'it was watching');
+    const watched = ['blockPlaced', 'diggingCompleted'];
+    assert.deepEqual(watched.map(name => listeners[name]?.length ?? 0), [1, 1], 'it was watching');
     kernelOf(agent).remove('chest_sorting');
-    assert.deepEqual(watched.map(name => listeners[name]?.length ?? 0), [0, 0, 0]);
+    assert.deepEqual(watched.map(name => listeners[name]?.length ?? 0), [0, 0]);
 });
