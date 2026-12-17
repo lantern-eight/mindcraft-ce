@@ -314,6 +314,15 @@ const fieldOwnerOf = (agent, field) => ask(agent, FIELD_OWNERS)(field) ?? null;
 // Whose a remembered chest is, as whoever keeps a chest book says (points.js).
 const chestOwnerOf = (agent, thing) => ask(agent, CHEST_OWNERS)(thing) ?? null;
 const OFF = 'World memory is off (set world_memory to true in settings.js).';
+const NOT_IN_WORLD = 'You are not in the world right now.';
+
+// Asks memory something from where the bot stands. Before it spawns, or while it respawns, it stands nowhere.
+function fromHere(agent, ask) {
+    const memory = memoryOf(agent);
+    if (!memory) return OFF;
+    const here = agent.bot?.entity?.position;
+    return here ? ask(memory, here) : NOT_IN_WORLD;
+}
 
 // The map's !mapRecall (Cartography) tells what the ground was like at a spot given by x and z. A question put
 // to this command as a spot goes on to the map whenever the map is on, with the checks !mapRecall itself gets: a
@@ -332,16 +341,15 @@ export const recallCommand = {
     perform: (agent, what) => {
         const spot = mapRecall && mapOn(agent) && !mapBlocked(agent) ? String(what ?? '').match(SPOT) : null;
         if (spot) return terrainUnavailableMessage(agent) ?? mapRecall.perform(agent, Number(spot[1]), Number(spot[2]));
-        return memoryOf(agent)
-            ? recallText(memoryOf(agent), agent.bot.entity.position, what,
-                { ownerOf: field => fieldOwnerOf(agent, field), chestOwnerOf: thing => chestOwnerOf(agent, thing) }) : OFF;
+        return fromHere(agent, (memory, here) => recallText(memory, here, what,
+            { ownerOf: field => fieldOwnerOf(agent, field), chestOwnerOf: thing => chestOwnerOf(agent, thing) }));
     },
 };
 
 export const placesCommand = {
     name: '!places',
     description: 'List the places you know of, nearest first, with what you remember at each.',
-    perform: agent => (memoryOf(agent) ? placesText(memoryOf(agent), agent.bot.entity.position) : OFF),
+    perform: agent => fromHere(agent, placesText),
 };
 
 export const rememberToldPlaceCommand = {
@@ -352,8 +360,8 @@ export const rememberToldPlaceCommand = {
         'name': { type: 'string', description: 'What to call the place.' },
         'where': { type: 'string', description: 'The position the player gave, e.g. "300 64 -120" or "300 -120".' },
     },
-    perform: (agent, name, where) => (memoryOf(agent)
-        ? tellPlace(memoryOf(agent), agent.bot.entity.position, name, where, askerOf(agent).behind()) : OFF),
+    perform: (agent, name, where) => fromHere(agent,
+        (memory, here) => tellPlace(memory, here, name, where, askerOf(agent).behind())),
 };
 
 export const forgetPlaceCommand = {
@@ -367,5 +375,5 @@ export const namePlaceCommand = {
     name: '!namePlace',
     description: 'Give a name to the place you are standing in (a site you found, or just this spot). A place that already has a name keeps it.',
     params: { 'name': { type: 'string', description: 'The name for this place.' } },
-    perform: (agent, name) => (memoryOf(agent) ? namePlace(memoryOf(agent), agent.bot.entity.position, name) : OFF),
+    perform: (agent, name) => fromHere(agent, (memory, here) => namePlace(memory, here, name)),
 };

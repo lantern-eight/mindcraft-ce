@@ -16,7 +16,7 @@ import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installWorldMemory, placeBank } from '../../src/agent/memory/install.js';
-import { namePlace, placesText, recallCommand, recallText, withNotes } from '../../src/agent/memory/commands.js';
+import { namePlace, namePlaceCommand, placesCommand, placesText, recallCommand, recallText, rememberToldPlaceCommand, withNotes } from '../../src/agent/memory/commands.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { actionsOver } from '../helpers/actions.js';
 import { readByModel } from '../../src/agent/turn/result.js';
@@ -290,6 +290,39 @@ test('with fair play off, world_memory still records only what was in view, and 
             assert.deepEqual(readByModel(agent, { status: 'ok', text: 'done', message: 'done' }), { status: 'ok', text: 'done (noted)', message: 'done (noted)' });
         } finally { handle.withNotes = withNotes; }
     } finally {
+        bot.emit('end');
+    }
+});
+
+test('memory\'s commands say the bot is not in the world while it has no position', () => {
+    const w = fixtureWorld({ min: [-8, -4, -8], max: [8, 8, 8] });
+    w.fill('stone', [-8, 0, -8], [8, 0, 8]);
+    w.set('chest', 3, 1, 3);
+    const bot = stubBot(w);
+    bot._client = new EventEmitter();
+    bot.game = { gameMode: 'survival', dimension: 'overworld', minY: -64, height: 384 };
+    bot.worldIdentity = 'w6';
+    bot.chat = () => {};
+    const agent = {
+        name: 'NoPosition', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+        prompter: { profile: {}, getInitModes: () => ({}) },
+        actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
+    };
+    initModes(agent);
+    const config = { fair_play: 'off', world_memory: true, host: 'localhost', port: 1 };
+    installWorldMemory(agent, { config, memoryDir: tempDir('no-position-memory-'), perceptionOptions: { ...NO_BUDGETS } });
+    const entity = bot.entity;
+    try {
+        // Before the bot spawns, or while it respawns, it stands nowhere: nothing can be told from where it is.
+        for (const noPosition of [null, { id: 1 }]) {
+            bot.entity = noPosition;
+            assert.equal(recallCommand.perform(agent, 'chest'), 'You are not in the world right now.');
+            assert.equal(placesCommand.perform(agent), 'You are not in the world right now.');
+            assert.equal(namePlaceCommand.perform(agent, 'here'), 'You are not in the world right now.');
+            assert.equal(rememberToldPlaceCommand.perform(agent, 'farm', '10 64 10'), 'You are not in the world right now.');
+        }
+    } finally {
+        bot.entity = entity;
         bot.emit('end');
     }
 });
