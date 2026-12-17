@@ -28,6 +28,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - `!namePlace` no longer renames a place that already has a name. Naming a mine entrance a few blocks from "home"
   turned home into "mine"; now the new name is a spot of its own beside it, and the reply says the old name is
   kept.
+- `!recall`, `!places`, `!namePlace` and `!rememberToldPlace` answer "You are not in the world right now" while the
+  bot has no position (before it spawns, or while it respawns), instead of throwing.
+- A world memory file that is valid JSON but not the shape memory saves (a list where a list belongs, things with
+  a position, the trail's crumbs and links whole) is set aside as damaged, as a file that isn't JSON is, instead of
+  stopping the bot from starting.
 
 ## [1.52.1-bedrock.1.54.1] - 2026-12-15
 
