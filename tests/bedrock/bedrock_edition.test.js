@@ -19,8 +19,7 @@ import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-
-const BEDROCK_VERSION = '1.26.60';
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
 // Game data as a bot has it once the server has said hello: the server says whether state numbers are
 // hashes, and current servers say yes.

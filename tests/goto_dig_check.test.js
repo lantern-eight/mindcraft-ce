@@ -13,6 +13,7 @@ import { setSettings } from '../src/agent/settings.js';
 import { initBot } from '../src/utils/mcdata.js';
 import { goToPosition } from '../src/agent/library/skills.js';
 import { needsBedrockLibraries } from './helpers/bedrock_libraries.js';
+import { BEDROCK_VERSION } from './helpers/game_version.js';
 
 const version = '1.21.11';
 
@@ -129,10 +130,10 @@ test('on Bedrock, where a thin layer of snow is named snow_layer, a walk through
     // The list of snow is in Java's names. Bedrock calls the thin layer "snow_layer" and the whole block "snow":
     // read by its own name, the layer was no snow, and a walk stopped at the first one in its way.
     const { default: registryFactory } = await import('prismarine-registry');
-    const registry = registryFactory('bedrock_1.26.60');
+    const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
     registry.handleStartGame({ block_network_ids_are_hashes: true, itemstates: registry.itemsArray.map(item => ({ name: `minecraft:${item.name}`, runtime_id: item.id, component_based: false })) });
     // The game data the skills use from here on is Bedrock's, handed over as a Bedrock bot hands it over on login.
-    setSettings({ ...settings, minecraft_version: '1.26.60', minecraft_edition: 'bedrock', host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...settings, minecraft_version: BEDROCK_VERSION, minecraft_edition: 'bedrock', host: '127.0.0.1', port: 1, auth: 'offline' });
     const loader = initBot('GameData');
     loader.on('error', () => {});
     loader.registry = registry;
