@@ -1,5 +1,5 @@
 const settings = {
-    "minecraft_version": "26.3", // "auto" for whatever the server runs, a Java version such as "26.3", or a Bedrock one such as "1.26.60"
+    "minecraft_version": "26.3", // "auto" for whatever the server runs, a Java version such as "26.3", or a Bedrock one such as "1.26.70"
     // Which Minecraft the server runs: "java" or "bedrock". Bedrock Edition needs the libraries the
     // `bedrock` branch pins, and that branch defaults to it. For "bedrock", minecraft_version is a Bedrock
     // version or "auto", and port is the Bedrock server's: 19132 unless it was changed. For "java", set

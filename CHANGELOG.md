@@ -9,6 +9,16 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix. The bot
+  speaks 1.26.70 on the `bedrock` branch, whose pins say what that takes; `minecraft-data` moves to 3.120.0
+  for its game data, still with the 26.3 work and this fork's data fixes merged in. A 1.26.70 server refuses a
+  client that speaks 1.26.60, so the bot could not join one before. The Bedrock unit tests read 1.26.70's data,
+  and the Bedrock live tests run on a 1.26.71 server.
+- Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
+  the daylight the bot works out from the blocks follows the game data.
+
 ## [1.52.2-bedrock.1.54.2] - 2026-12-17
 
 Mindcraft-CE's changes through its commit `0192aebd`, which merged world memory and every fix this fork offered.
