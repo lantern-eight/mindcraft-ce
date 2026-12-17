@@ -224,15 +224,21 @@ export class Prompter {
         prompt = prompt.replaceAll('$NARRATION_RULES', narrationInstructions(this.profile));
         prompt = prompt.replaceAll('$NAME', this.agent.name);
 
+        // A command the agent hasn't got (blocked by its profile, or withheld by a module) adds nothing.
+        const readOut = async name => {
+            const command = getCommand(name, this.agent);
+            return command ? await command.perform(this.agent) : null;
+        };
         if (prompt.includes('$STATS')) {
-            let stats = await getCommand('!stats', this.agent).perform(this.agent) + '\n';
-            stats += await getCommand('!entities', this.agent).perform(this.agent) + '\n';
-            stats += await getCommand('!nearbyBlocks', this.agent).perform(this.agent);
-            prompt = prompt.replaceAll('$STATS', stats);
+            const stats = [];
+            for (const name of ['!stats', '!entities', '!nearbyBlocks']) {
+                const text = await readOut(name);
+                if (text != null) stats.push(text);
+            }
+            prompt = prompt.replaceAll('$STATS', stats.join('\n'));
         }
         if (prompt.includes('$INVENTORY')) {
-            let inventory = await getCommand('!inventory', this.agent).perform(this.agent);
-            prompt = prompt.replaceAll('$INVENTORY', inventory);
+            prompt = prompt.replaceAll('$INVENTORY', await readOut('!inventory') ?? '');
         }
         const topographyEnabled = this.profile?.cartography_enabled ?? settings.cartography_enabled ?? false;
         const perceptionEnabled = topographyEnabled && (this.profile?.topography_perception ?? settings.topography_perception ?? true);
