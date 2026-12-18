@@ -26,6 +26,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - The `vllm` provider starts again. It gave its client an empty API key, which the client takes for none and
   refuses, so a profile naming a `vllm` model stopped the agent as it loaded.
+- On Bedrock, the bot crafts what takes any stone of a kind: stone tools, a furnace and a brewing stand, from
+  cobblestone, cobbled deepslate or blackstone. A Bedrock server writes such an ingredient as a tag, and the bot
+  took a tag's items to be those with the tag's word in their name, which fits planks and no stone. It said it
+  lacked the resources while holding them. The same held for what takes any wooden slab (a composter, a barrel,
+  a lectern), soul sand or soul soil (a soul torch, a soul campfire), either mushroom (a stew) and a metal nugget
+  (a name tag). And a bot holding leggings and no egg is no longer taken to have an egg.
 
 ## [1.52.2-bedrock.1.55.0] - 2026-12-17
 
