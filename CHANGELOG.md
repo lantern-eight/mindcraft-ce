@@ -41,6 +41,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   keep to that once found: a bot buried in gravel climbed out on top of the rock and could not get down, and one
   walked round a whole field of deep snow. With this fork's legs, the walk plans as before, with farmland priced
   and the good-neighbor rule keeping builds standing.
+- **On Bedrock, the shield stops arrows again.** Mindcraft-CE's own watch for arrows raised and turned the
+  shield as well as the threat reflexes, and each undid what the other had done. With the threat reflexes on,
+  theirs is the one that raises it.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 

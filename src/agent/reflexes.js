@@ -6,6 +6,7 @@ import { Vec3 } from 'vec3';
 import { onTick } from '../utils/tick.js';
 import { worldQueries } from './library/world_queries.js';
 import { editionOf } from './edition/index.js';
+import { hasShieldReflex } from './reflexes/shield.js';
 
 // Every entity and local block lookup goes through the fair-play provider, like the modes and skills do.
 const knownEntities = bot => worldQueries().entities(bot);
@@ -300,6 +301,9 @@ function watchProjectiles(bot) {
         const lower = () => { if (mine) { mine = false; try { bot.deactivateItem?.(); } catch (err) { /* nothing held */ } } };
         const shield = bot.inventory?.slots?.[45];
         if (!reflexOn(bot, 'self_defense') || !shield || !shield.name.includes('shield')) { lower(); return; }
+        // Fork hook (docs/core-hooks.md, 74): with the threat reflexes' shield (reflexes/shield.js), that one raises
+        // and faces it, and this watch leaves it alone.
+        if (hasShieldReflex(bot)) { lower(); return; }
         // the bow duel has its own shield and its own facing, between all the archers at once: left to it
         if (bot.in_duel) { if (mine) lower(); return; }
         const entities = knownEntities(bot);
