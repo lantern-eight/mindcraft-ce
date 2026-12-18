@@ -1,10 +1,16 @@
 // Which mobs the bot hunts, and which it fights: a hostile one always, a neutral one only once it has turned on
 // the bot. That takes remembering what each has done, which is kept here for the life of the process (one bot).
+import { editionOf } from '../edition/index.js';
+
+// Fork hook (docs/core-hooks.md, 72): what a mob shows (its age, its anger) is asked of the edition seam, with
+// the game data of the bot watchAggro was given; before that, Java's.
+let watched = null;
+const seam = () => editionOf(watched?.registry);
 
 export function isHuntable(mob) {
     if (!mob || !mob.name) return false;
     const animals = ['chicken', 'cow', 'llama', 'mooshroom', 'pig', 'rabbit', 'sheep'];
-    return animals.includes(mob.name.toLowerCase()) && !mob.metadata?.[16]; // metadata 16 is not baby
+    return animals.includes(mob.name.toLowerCase()) && !seam().isBaby(mob, watched?.registry);
 }
 
 // ---- neutral mobs ----
@@ -12,9 +18,10 @@ export function isHuntable(mob) {
 // an enderman attacks when looked at, a piglin attacks a bot with no gold on. Striking one that is calm is how
 // most bots died in the nether. What the server tells the client, tried on a server:
 //   - who hurt the bot ("entityHurt" with its source): exact, and the surest sign
-//   - the "aggressive" bit of a mob's flags (metadata 15, bit 4): on while it runs at its target, but off again
+//   - the "aggressive" bit of a mob's flags: on while it runs at its target, but off again
 //     between its swings, so it is remembered for a while when seen
-//   - an enderman's "creepy" field (metadata 17): on for as long as it is angry
+//   - an enderman's "creepy" field: on for as long as it is angry
+// Those two are Java's, read by the edition seam's isAngered; Bedrock has a flag of its own.
 // Never sent: whom a mob is after. An angry one near the bot is taken to be after the bot.
 // Fork hook (docs/core-hooks.md): also by Bedrock's name for the zombified piglin, `zombie_pigman`.
 const NEUTRAL = new Set(['zombified_piglin', 'zombie_pigman', 'enderman', 'piglin', 'wolf', 'bee', 'polar_bear', 'llama', 'trader_llama', 'panda', 'dolphin', 'goat']);
@@ -29,8 +36,7 @@ export function noteAggro(entity, ms = 45000) {
 
 function isAngry(mob) {
     if ((angry_until.get(mob.id) ?? 0) > Date.now()) return true;
-    if ((Number(mob.metadata?.[15] ?? 0) & 4) !== 0) return true;
-    return mob.name === 'enderman' && mob.metadata?.[17] === true;
+    return seam().isAngered(watched?.registry, mob);
 }
 
 /** True for a mob that only fights when provoked. A piglin is one for a bot that wears gold. */
@@ -41,11 +47,12 @@ export function isNeutral(mob) {
 
 /** Keeps track of which mobs have turned on the bot. Called once, right after initBot. */
 export function watchAggro(bot) {
+    watched = bot;
     bot.on?.('entityHurt', (entity, source) => {
         if (entity === bot.entity && source && source !== bot.entity && source.type !== 'player') noteAggro(source);
     });
     bot.on?.('entityUpdate', (entity) => {
-        if (NEUTRAL.has(entity?.name) && (Number(entity.metadata?.[15] ?? 0) & 4) !== 0) noteAggro(entity, 15000);
+        if (NEUTRAL.has(entity?.name) && seam().isAngered(bot.registry, entity)) noteAggro(entity, 15000);
     });
     bot.on?.('entityGone', (entity) => angry_until.delete(entity?.id));
     const gold = setInterval(() => {
@@ -69,9 +76,9 @@ export function isHarmless(mob) {
     return HARMLESS_TYPES.has(mob.type);
 }
 
-/** A baby piglin: it plays, takes gold and never fights (metadata 17, read off a server). */
+/** A baby piglin: it plays, takes gold and never fights. */
 export function isBabyPiglin(mob) {
-    return mob?.name === 'piglin' && mob.metadata?.[17] === true;
+    return mob?.name === 'piglin' && seam().isBaby(mob, watched?.registry);
 }
 
 // Mobs the game data types as "mob" or "hostile" that never attack a player who leaves them alone: the

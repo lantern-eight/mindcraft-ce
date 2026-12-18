@@ -166,7 +166,7 @@ function installMobRule(agent, rules, { blockAt, javaName, edition, blockCommand
     const rule = createMobRule({
         rules: { players: rules.protect_players === true, animals: rules.protect_animals === true },
         isHostile: entity => mc.isHostile(entity),
-        isBaby: entity => Boolean(bot.registry) && edition().isBaby(entity),
+        isBaby: entity => Boolean(bot.registry) && edition().isBaby(entity, bot.registry),
         isTamed: entity => Boolean(bot.registry) && edition().isTamed(bot.registry, entity),
         nameTagOf,
         onLead: entity => Boolean(leads?.held(entity)),

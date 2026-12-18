@@ -5,6 +5,7 @@
 import { Vec3 } from 'vec3';
 import { onTick } from '../utils/tick.js';
 import { worldQueries } from './library/world_queries.js';
+import { editionOf } from './edition/index.js';
 
 // Every entity and local block lookup goes through the fair-play provider, like the modes and skills do.
 const knownEntities = bot => worldQueries().entities(bot);
@@ -280,10 +281,10 @@ function watchProjectiles(bot) {
         let found = null, found_distance = 24;
         for (const entity of knownEntities(bot)) {
             if (entity === bot.entity || entity.isValid === false) continue;
-            let aiming;
-            if (entity.name === 'blaze') aiming = !!((entity.metadata?.[16] ?? 0) & 1); // alight: about to shoot
-            else if (AIMERS.has(entity.name)) aiming = !!((entity.metadata?.[8] ?? 0) & 1); // its hand is in use
-            else continue;
+            // a blaze alight, or the hand of one that shoots in use: about to shoot. Fork hook (docs/core-hooks.md,
+            // 72): asked of the edition seam.
+            if (entity.name !== 'blaze' && !AIMERS.has(entity.name)) continue;
+            const aiming = editionOf(bot.registry).isDrawing(bot.registry, entity, eye);
             if (!aiming) continue;
             const distance = entity.position.distanceTo(bot.entity.position);
             if (distance >= found_distance) continue;

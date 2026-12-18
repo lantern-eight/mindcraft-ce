@@ -2,6 +2,7 @@ import * as skills from './library/skills.js';
 import * as world from './library/world.js';
 import * as mc from '../utils/mcdata.js';
 import { sparedBy } from './library/mob_rule.js';
+import { editionOf } from './edition/index.js';
 import { say, execute } from './modes.js'; // (modes.js imports this file too: neither uses the other until a mode updates)
 
 // (z1) What to do about the enemies around the bot is one decision, and three modes act on it:
@@ -205,7 +206,9 @@ export const combat = {
         // blast at the bot's back. without a shield, a close or lit creeper is also stopped for so the bot backs off
         const off_hand = bot.inventory?.slots?.[45];
         const has_shield = !!off_hand && off_hand.name.includes('shield');
-        const creeper = !!near_creeper && (has_shield || bot.entity.position.distanceTo(near_creeper.position) < 5 || (near_creeper.metadata?.[16] ?? -1) > 0);
+        // Fork hook (docs/core-hooks.md, 72): a creeper's fuse is asked of the edition seam, here and below.
+        const lit = !!near_creeper && editionOf(bot.registry).isFusing(bot.registry, near_creeper);
+        const creeper = !!near_creeper && (has_shield || bot.entity.position.distanceTo(near_creeper.position) < 5 || lit);
         // a bot that is busy and getting somewhere keeps going for walkers, hitting in passing;
         // but under active arrow fire or near a creeper it responds immediately before dropping to critical health
         if (!creeper && (!under_fire || go_on) && !retreat && !stand && !agent.isIdle() && (go_on || moving || !hurt || now - combat.action_since < 2000)) {
@@ -233,7 +236,7 @@ export const combat = {
             // (z1) the bot does not go to its enemies. A creeper about to blow up is got away from, and whatever
             // else has come within reach is hit from where the bot stands
             const distance = bot.entity.position.distanceTo(enemy.position);
-            if (creeper && flees && !has_shield && (distance < 5 || (near_creeper.metadata?.[16] ?? -1) > 0))
+            if (creeper && flees && !has_shield && (distance < 5 || lit))
                 return { owner: 'self_preservation', message: 'A creeper! Getting away from it.', run: async () => {
                     await skills.avoidEnemies(agent.bot, 12, 8);
                 } };

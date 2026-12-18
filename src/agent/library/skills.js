@@ -715,7 +715,7 @@ function entityAlive(bot, entity) {
     if (!near.includes(entity)) return false;
     // (y1b) a mob is dead at the blow that takes its health to nothing, and has dropped what it drops. The server
     // takes it away a second later, when it has fallen over: a second that used to be spent swinging at it
-    const health = entity.type === 'player' ? null : entity.metadata?.[9];
+    const health = entity.type === 'player' ? null : editionOf(bot.registry).healthOf(bot.registry, entity); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
     return !(typeof health === 'number' && health <= 0);
 }
 
@@ -1152,7 +1152,7 @@ async function archerDuel(bot, wanted = null, range = 40, retreat_health = 0, al
                 let s = seen.get(e.id);
                 const seen_before = !!s;
                 if (!s) seen.set(e.id, s = { drawing: false, draw_start: 0, shot_at: 0, from: e.position.clone(), from_t: now, vel: new Vec3(0, 0, 0) });
-                const drawing = !!((e.metadata?.[8] ?? 0) & 1);
+                const drawing = editionOf(bot.registry).isDrawing(bot.registry, e, bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
                 const first = !seen_before;
                 // one already drawing when first seen may be about to let go
                 if (drawing && !s.drawing) { s.draw_start = first ? now - 700 : now; draws_seen++; }
@@ -1634,7 +1634,7 @@ function nextArrow(bot, range = 16) {
         let s = seen.get(e.id);
         const fresh = !s || now - s.at > 300; // not watched lately: a draw seen now may be nearly done
         if (!s) seen.set(e.id, s = { drawing: false, draw_start: 0, shot_at: 0, at: now });
-        const drawing = !!((e.metadata?.[8] ?? 0) & 1);
+        const drawing = editionOf(bot.registry).isDrawing(bot.registry, e, bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
         if (drawing && (!s.drawing || fresh)) s.draw_start = fresh ? now - 700 : now;
         if (!drawing && s.drawing && !fresh) s.shot_at = now;
         s.drawing = drawing; s.at = now;
@@ -1699,7 +1699,7 @@ async function meleeFight(bot, pick, retreat_health = 0) {
             // the creeper still within 5 blocks (the fuse burns a second and a half).
             // Otherwise a creeper is fought with a shield as without one, below: hit and stepped back from. Standing
             // behind the shield until it blew up left a crater every time, and the creeper was never killed
-            const fuse_lit = target.name === 'creeper' && (target.metadata?.[16] ?? -1) > 0;
+            const fuse_lit = editionOf(bot.registry).isFusing(bot.registry, target); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
             if (!fuse_lit) target.lit_since = null;
             else target.lit_since ??= now;
             const room_behind = () => {
@@ -1726,7 +1726,7 @@ async function meleeFight(bot, pick, retreat_health = 0) {
             // between swings it stands off beyond 4 blocks, coming in only for the blow
             if (target.name === 'creeper' && Math.abs(dy) <= 3) { // (y2e) with a shield too
                 lowerShield();
-                const lit = (target.metadata?.[16] ?? -1) > 0;
+                const lit = editionOf(bot.registry).isFusing(bot.registry, target); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
                 const waiting = last_swing > 0 && now - last_swing < swingCooldown(bot) - 200;
                 if ((lit && dist < 7.5) || (waiting && dist < 4.2)) {
                     if (following) { bot.pathfinder.setGoal(null); following = null; }
@@ -3220,16 +3220,14 @@ export function ownAir(bot) {
      **/
     if (bot.ownAirSet) return;
     bot.ownAirSet = true;
-    const keys = bot.registry.entitiesByName?.player?.metadataKeys;
-    const found = keys ? keys.indexOf('air_supply') : -1;
-    const key = found >= 0 ? found : 1;
-    const read = () => {
-        const ticks = bot.entity?.metadata?.[key];
-        return typeof ticks === 'number' ? Math.round(ticks / 15) : 20;
-    };
-    try {
-        Object.defineProperty(bot, 'oxygenLevel', { get: read, set: () => {}, configurable: true, enumerable: true });
-    } catch (err) { /* left as it was */ }
+    // Fork hook (docs/core-hooks.md, 72): the bot's own air is read through the edition seam. On Bedrock the
+    // adapter's oxygenLevel reads the bot's own already (air is null), and is left as it is.
+    const air = editionOf(bot.registry).airOf(bot);
+    if (air) {
+        try {
+            Object.defineProperty(bot, 'oxygenLevel', { get: air.read, set: () => {}, configurable: true, enumerable: true });
+        } catch (err) { /* left as it was */ }
+    }
     // mineflayer's digTime treats any water block at eye level as submerged (5x slower), even thin flowing water
     // whose surface is below eye height (e.g. level 4..7 while standing in a 1-block-deep hole). Match the server's
     // actual fluid-height check so digs in shallow flowing water run at true 1x speed instead of 5x (47s obsidian).
@@ -3251,8 +3249,8 @@ export function ownAir(bot) {
         };
     }
     // the server sends a full air supply after a respawn only if it differs from the default, so start full
-    bot.on?.('death', () => { if (bot.entity?.metadata) bot.entity.metadata[key] = 300; });
-    bot.on?.('spawn', () => { if (bot.entity?.metadata && !(bot.entity.metadata[key] > 0)) bot.entity.metadata[key] = 300; });
+    bot.on?.('death', () => air?.refill());
+    bot.on?.('spawn', () => { if (air && !(air.read() > 0)) air.refill(); });
 }
 
 export function isWaterBlock(block) {
@@ -4492,7 +4490,8 @@ export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64
     }
     let block;
     if (blockType === 'water' || blockType === 'lava') {
-        let blocks = world.getNearestBlocksWhere(bot, block => block.name === blockType && block.metadata === 0, range, 1);
+        // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+        let blocks = world.getNearestBlocksWhere(bot, block => mc.javaNameOf(block.name) === blockType && editionOf(bot.registry).liquidLevel(block) === 0, range, 1);
         if (blocks.length === 0) {
             log(bot, `Could not find any source ${blockType} in ${range} blocks, looking for uncollectable flowing instead...`);
             blocks = world.getNearestBlocksWhere(bot, block => block.name === blockType, range, 1);
@@ -5145,7 +5144,7 @@ export async function digIn(bot) {
         for (const p of cells) {
             if (bot.interrupt_code) return false;
             // abort if a creeper lights its fuse right outside our half-built shelter
-            const lit_creeper = world.getNearestEntityWhere(bot, e => e.name === 'creeper' && (e.metadata?.[16] ?? -1) > 0, 5.5);
+            const lit_creeper = world.getNearestEntityWhere(bot, e => editionOf(bot.registry).isFusing(bot.registry, e), 5.5); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
             if (lit_creeper) return false;
             if (solidAt(bot, p)) continue;
             const item = shelterItems(bot)[0];
@@ -5257,7 +5256,7 @@ async function doorFight(bot) {
                 if (!door) { await open(want); await weaponInHand(bot); in_line = now; continue; }
                 const arrow = shieldInOffhand(bot) ? nextArrow(bot) : null;
                 const creeper_vis = creeper_any && clearShot(bot, aimPoint(creeper_any));
-                const creeper_lit = creeper_any && (creeper_any.metadata?.[16] ?? -1) > 0;
+                const creeper_lit = creeper_any && editionOf(bot.registry).isFusing(bot.registry, creeper_any); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
                 const target = close.find(e => Math.hypot(e.position.x - me.x, e.position.z - me.z) <= 3.3 && Math.abs(e.position.y - me.y) < 2 && clearShot(bot, aimPoint(e)));
                 if (target || creeper_vis) in_line = now;
                 if (creeper_lit) {
@@ -6094,19 +6093,14 @@ export async function goToSurface(bot) {
     return await climbToSurface(bot, { goToPosition, log });
 }
 
-// (y1b) what the animals themselves tell: a young one, and a sheep without its wool (bit 16 of its wool field).
-// Where a field is in the metadata differs between versions of the game (wool is 17 up to 1.21, 18 in 26.1), so
-// it is looked up by name
+// (y1b) what the animals themselves tell: a young one, and a sheep without its wool. Fork hook (docs/core-hooks.md,
+// 72): both are asked of the edition seam, which finds them by name on Java and as entity flags on Bedrock.
 
 const MILKED = ['cow', 'mooshroom', 'goat'];
 // (y2b) what is sown on farmland and the plant that then stands there, and what a hoe turns to farmland
 const SOWN = { wheat_seeds: 'wheat', carrot: 'carrots', potato: 'potatoes', beetroot_seeds: 'beetroots', melon_seeds: 'melon_stem', pumpkin_seeds: 'pumpkin_stem', torchflower_seeds: 'torchflower_crop', pitcher_pod: 'pitcher_crop' };
 const TILLED = ['dirt', 'grass_block', 'dirt_path'];
 const farmUse = (toolName, blockName) => (!!SOWN[toolName] && blockName === 'farmland') || (toolName.endsWith('_hoe') && TILLED.includes(blockName));
-function metaField(bot, entity, key, fallback) {
-    const index = bot.registry?.entitiesByName?.[entity.name]?.metadataKeys?.indexOf(key) ?? -1;
-    return entity.metadata?.[index >= 0 ? index : fallback];
-}
 
 export async function useToolOn(bot, toolName, targetName, found=null) {
     assertActionOwner(bot);
@@ -6136,11 +6130,12 @@ export async function useToolOn(bot, toolName, targetName, found=null) {
         log(bot, `Used ${toolName}.`);
     } else if (found?.entity || world.isEntityType(targetName)) {
         // (y1b) of a type, the nearest one the tool does something to
-        const isShorn = (e) => (Number(metaField(bot, e, 'wool', 17) ?? 0) & 0x10) !== 0;
+        // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+        const isShorn = (e) => editionOf(bot.registry).isShorn(bot.registry, e);
         const fits = (e) => {
             if (e.name !== targetName) return false;
-            if (toolName === 'shears' && e.name === 'sheep') return !(metaField(bot, e, 'baby', 16) === true) && !isShorn(e);
-            if (toolName === 'bucket' && MILKED.includes(e.name)) return !(metaField(bot, e, 'baby', 16) === true);
+            if (toolName === 'shears' && e.name === 'sheep') return !editionOf(bot.registry).isBaby(e, bot.registry) && !isShorn(e);
+            if (toolName === 'bucket' && MILKED.includes(e.name)) return !editionOf(bot.registry).isBaby(e, bot.registry);
             return true;
         };
         const given = !['shears', 'bucket', 'hand'].includes(toolName);
@@ -6200,7 +6195,8 @@ export async function useToolOn(bot, toolName, targetName, found=null) {
     } else {
         let block;
         if (targetName === 'water' || targetName === 'lava') {
-            let blocks = world.getNearestBlocksWhere(bot, block => block.name === targetName && block.metadata === 0, 64, 1);
+            // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+            let blocks = world.getNearestBlocksWhere(bot, block => mc.javaNameOf(block.name) === targetName && editionOf(bot.registry).liquidLevel(block) === 0, 64, 1);
             if (blocks.length === 0) {
                 log(bot, `Could not find any source ${targetName}.`);
                 return false;
@@ -6257,7 +6253,7 @@ function bucketVantages(bot, source_pos) {
     const HURTS = ['fire', 'soul_fire', 'lava', 'water', 'bubble_column', 'sweet_berry_bush', 'wither_rose', 'powder_snow', 'cobweb', 'cactus'];
     const BAD_FLOOR = ['magma_block', 'cactus', 'campfire', 'soul_campfire'];
     const open = (block) => block && block.boundingBox === 'empty' && !HURTS.includes(block.name) && block._properties?.waterlogged !== true;
-    const shallow = (block) => block && block.name === 'water' && block.metadata > 0 && block.metadata < 8;
+    const shallow = (block) => { const level = editionOf(bot.registry).liquidLevel(block); return mc.javaNameOf(block?.name ?? '') === 'water' && level > 0 && level < 8; }; // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
     const found = [];
     for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) for (let dy = -3; dy <= 4; dy++) {
         const feet = source_pos.offset(dx, dy, dz);
@@ -6308,7 +6304,7 @@ async function fillBucketFrom(bot, source) {
         const aim = aimFrom(bot, eyes(), source.position);
         if (aim && await useIt(aim)) { log(bot, `Filled a bucket with ${liquid}.`); return true; }
         const still = queryBlock(bot, source.position);
-        if (!still || still.name !== liquid || still.metadata !== 0) break;
+        if (!still || mc.javaNameOf(still.name) !== liquid || editionOf(bot.registry).liquidLevel(still) !== 0) break; // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
     }
     log(bot, `The bucket came away empty from the ${liquid} at ${source.position.x}, ${source.position.y}, ${source.position.z}.`);
     return false;

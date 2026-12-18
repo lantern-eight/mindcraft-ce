@@ -26,6 +26,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 - **A Bedrock bot starts again.** Mindcraft-CE's reflexes on the physics tick need the tick loop, which the
   Bedrock start-up didn't run, so the agent stopped as it logged in.
+- **On Bedrock, Mindcraft-CE's new skills read what a mob shows.** A lit creeper, a drawn bow, a shorn sheep, a
+  lamb, an angered mob and the bot's own air were read from Java's numbered entries, which Bedrock doesn't have:
+  shearing failed, and the bot never ran out of air. They are asked of the edition seam now, and a drowned
+  drawing back its trident counts as about to throw on Java.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 

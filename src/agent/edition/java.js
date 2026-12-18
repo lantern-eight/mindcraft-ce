@@ -144,8 +144,12 @@ function tableSize(registry) {
 const PROFESSIONS = ['unemployed', 'armorer', 'butcher', 'cartographer', 'cleric', 'farmer', 'fisherman',
     'fletcher', 'leatherworker', 'librarian', 'mason', 'nitwit', 'shepherd', 'toolsmith', 'weaponsmith'];
 
-// A mob's age, at the index the game gives an animal's (see isBaby below).
-const isBaby = entity => Boolean(entity?.metadata?.[16]);
+// A mob's age: its `baby` entry found by name when the game data is at hand, else at the index the game gives
+// an animal's (see isBaby below).
+const isBaby = (entity, registry) => {
+    const at = registry ? entryOf(registry, entity?.name, 'baby') : -1;
+    return Boolean(entity?.metadata?.[at >= 0 ? at : 16]);
+};
 
 // Where a creeper's fuse is kept in its metadata, found by name once per game data (see isFusing).
 const fuseEntries = new WeakMap(); // registry -> { swell, ignited } metadata indexes, or null
@@ -187,6 +191,7 @@ const HORSE_KIN = new Set(['horse', 'donkey', 'mule', 'llama', 'trader_llama', '
 const HAND_ACTIVE = 0x01;   // living_entity_flags: the mob is using what it holds (drawing a bow)
 const AGGRESSIVE = 0x04;    // mob_flags: the mob has a target, and raises its arms or its weapon at it
 const BLAZE_CHARGED = 0x01; // a blaze's own flags: it glows and smokes before it fires
+const SHORN = 0x10;          // a sheep's `wool` entry: its colour in the low bits, this bit once it is shorn
 // Mobs that shoot with a bow, and mobs that shoot with a crossbow (a piglin only when it holds one).
 const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'illusioner']);
 const CROSSBOW_SHOOTERS = new Set(['pillager', 'piglin']);
@@ -492,14 +497,16 @@ export const javaEdition = Object.freeze({
 
     /**
      * Is this mob a baby? Anyone can see that by looking. Java keeps it as a flag in the mob's metadata,
-     * at the index the game gives an animal's age: 16 in current versions (the entity's own entries run
-     * 0 to 7, a living one's 8 to 14, a mob's 15).
+     * its `baby` entry, found by name in the game data when that is given. Without it, at the index the game
+     * gives an animal's age: 16 in current versions (the entity's own entries run 0 to 7, a living one's 8 to
+     * 14, a mob's 15); a piglin keeps its age one entry later.
      *
      * @param {object} entity - a mob the bot can see
+     * @param {object} [registry] - the bot's game data
      * @returns {boolean}
      */
-    isBaby(entity) {
-        return isBaby(entity);
+    isBaby(entity, registry) {
+        return isBaby(entity, registry);
     },
 
     /**
@@ -587,7 +594,8 @@ export const javaEdition = Object.freeze({
     /**
      * Is this mob about to loose a shot? It is the moment a player raises a shield: a skeleton holds its bow
      * up all the while it has a target, but draws it for about a second before each arrow, and a player sees
-     * the string pulled back. Java keeps the draw as the hand-active bit of `living_entity_flags`. A crossbow
+     * the string pulled back, and a drowned draws back its trident before it throws. Java keeps both as the
+     * hand-active bit of `living_entity_flags`. A crossbow
      * shows nothing between loaded and loosed, so one loading or held up loaded counts; a ghast or a blaze
      * winding up is its own tell (as isAiming reads them).
      *
@@ -597,7 +605,7 @@ export const javaEdition = Object.freeze({
      * @returns {boolean}
      */
     isDrawing(registry, entity, at) {
-        if (BOW_SHOOTERS.has(entity?.name)) return flagOf(registry, entity, 'living_entity_flags', HAND_ACTIVE);
+        if (BOW_SHOOTERS.has(entity?.name) || entity?.name === 'drowned') return flagOf(registry, entity, 'living_entity_flags', HAND_ACTIVE);
         return javaEdition.isAiming(registry, entity, at);
     },
 
@@ -613,6 +621,80 @@ export const javaEdition = Object.freeze({
      */
     isAggressive(registry, entity) {
         return flagOf(registry, entity, 'mob_flags', AGGRESSIVE);
+    },
+
+    /**
+     * Has a mob that leaves a player alone turned on someone? A player sees an enderman shake and scream, a
+     * zombified piglin run at them. Java: the aggressive bit of `mob_flags` while it runs at its target (off
+     * again between its swings), or an enderman's `creepy` entry, on for as long as it is angry.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {object} entity - a mob the bot can see
+     * @returns {boolean}
+     */
+    isAngered(registry, entity) {
+        if (flagOf(registry, entity, 'mob_flags', AGGRESSIVE)) return true;
+        return entity?.name === 'enderman' && fieldOf(registry, entity, 'creepy') === true;
+    },
+
+    /**
+     * Has this sheep been shorn? A player sees it bare. Java keeps it as a bit of the sheep's `wool` entry,
+     * found by name.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {object} entity - a mob the bot can see
+     * @returns {boolean} false for anything that isn't a sheep
+     */
+    isShorn(registry, entity) {
+        return entity?.name === 'sheep' && flagOf(registry, entity, 'wool', SHORN);
+    },
+
+    /**
+     * A mob's health as the server last sent it: Java keeps it in the mob's `health` entry, found by name. A
+     * player sees a mob die at the blow that takes it to nothing; the server takes it away a second later.
+     *
+     * @param {object} registry - the bot's game data
+     * @param {object} entity - a mob the bot can see
+     * @returns {number|null} null when the server sent none
+     */
+    healthOf(registry, entity) {
+        const health = fieldOf(registry, entity, 'health');
+        return typeof health === 'number' ? health : null;
+    },
+
+    /**
+     * How far a block of water or lava has run, as Java's `level`: 0 where it springs (a bucket fills there),
+     * 1 to 7 as it spreads, 8 and more where it falls.
+     *
+     * @param {object|null} block - a block, as the bot knows it
+     * @returns {number|null} null for anything but water or lava, or a level not known
+     */
+    liquidLevel(block) {
+        if (block?.name !== 'water' && block?.name !== 'lava') return null;
+        let level;
+        try { level = Number(block.getProperties?.()?.level); } catch { level = NaN; }
+        return Number.isFinite(level) ? level : null;
+    },
+
+    /**
+     * The bot's own air, as a player sees its bubbles. mineflayer sets `bot.oxygenLevel` from any entity's
+     * air (no test that the entity is the bot), so beside another bot, or a mob in water, a drowning bot reads
+     * full air. The bot's own is its entity's `air_supply` entry, found by name.
+     *
+     * @param {object} bot - the mineflayer bot
+     * @returns {{read: () => number, refill: () => void}} `read`: 0 to 20; `refill`: full again, for after a
+     *     respawn, when the server sends a full air supply only if it differs from the default
+     */
+    airOf(bot) {
+        const at = entryOf(bot.registry, 'player', 'air_supply');
+        const key = at >= 0 ? at : 1;
+        return {
+            read() {
+                const ticks = bot.entity?.metadata?.[key];
+                return typeof ticks === 'number' ? Math.round(ticks / 15) : 20;
+            },
+            refill() { if (bot.entity?.metadata) bot.entity.metadata[key] = 300; },
+        };
     },
 
     /**
