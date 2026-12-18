@@ -87,7 +87,7 @@ export function compactBuildingInspections(history, limit = 2, {summaries = fals
     return history;
 }
 
-export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
+export async function sendToolRequest(provider, turns, systemMessage, tools = [], responseFormat = null, {signal, role, trace = null, nativeVision = false, buildingTools = false, maxContextImages = 4, maxContextBuildingInspections = 2} = {}) {
     const model = provider.model_name || defaults[provider.constructor.prefix];
     if (!model) throw new Error('Select an explicit model for native tool calling');
     const params = { ...(provider.params || {}) };
@@ -122,6 +122,9 @@ export async function sendToolRequest(provider, turns, systemMessage, tools = []
         }
         turn.content = parts.length > 1 ? parts : parts[0].text;
     }
+    // Fork hook (docs/core-hooks.md, 68): a training trace (src/agent/training/) is given the conversation as the
+    // model gets it, before it is reshaped for one provider's API.
+    trace?.sent(history, params, model);
     if (provider.anthropic) {
         const messages = history.map(systemNoteInPlace).map(turn => {
             if (turn.role === 'tool') return { role: 'user', content: [{ type: 'tool_result', tool_use_id: turn.tool_call_id, content: turn.content }] };
