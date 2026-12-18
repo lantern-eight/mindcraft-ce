@@ -214,10 +214,13 @@ async function javaStage(port) {
         /**
          * Summons a mob that stays where it is put and shows whose it is, one mark at a time: `name` (a name
          * tag), `tamed`, `young`, or `leashedTo` (the cell of a fence it is tied to). With no mark it is a grown
-         * one like any other. Answers false when this edition's console can't make that mark.
+         * one like any other. With `wits` it still looks about and can turn on a player, as in summonStill. Answers
+         * false when this edition's console can't make that mark.
          */
-        async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo } = {}) {
-            const marks = ['NoAI:1b', 'PersistenceRequired:1b', young ? 'Age:-24000' : 'Age:0'];
+        async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo, wits = false } = {}) {
+            // With `wits`, as in summonStill: it looks about and can turn on a player, but takes no step.
+            const still = wits ? 'attributes:[{id:"minecraft:movement_speed",base:0.0}]' : 'NoAI:1b';
+            const marks = [still, 'PersistenceRequired:1b', young ? 'Age:-24000' : 'Age:0'];
             if (name) marks.push(`CustomName:"${name}"`);
             if (tamed) marks.push(JAVA_HORSE_KIN.has(kind) ? 'Tame:1b' : 'Owner:[I;1,2,3,4]');
             if (leashedTo) marks.push(`leash:[I;${leashedTo.join(',')}]`);
@@ -441,7 +444,8 @@ async function bedrockStage() {
             await cmd(`summon ${kind} ${x} ${y} ${z} 0 0 ${BEDROCK_GROWN[kind]}`);
         },
         // A Bedrock console names a mob as it summons it, and has an event for a tamed one and for a young one.
-        // It can't tie a mob to a fence. The mob is slowed until it can't take a step, as in `summonStill`.
+        // It can't tie a mob to a fence. The mob is slowed until it can't take a step, as in `summonStill`, and
+        // keeps its wits either way.
         async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo } = {}) {
             if (leashedTo) return false;
             if (name) await cmd(`summon ${kind} ${name} ${x} ${y} ${z}`);
