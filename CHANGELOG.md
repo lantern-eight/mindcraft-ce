@@ -37,6 +37,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot sunk in powder snow climbs out by digging.** A walk that may not dig planned a step up out of the
   snow, which a body in it can't take, and stopped there with no path. It now plans no such step, so the walk
   that may dig is the one taken.
+- **A walk digs where it must again.** Mindcraft-CE's walks first look for a way that breaks no blocks, and
+  keep to that once found: a bot buried in gravel climbed out on top of the rock and could not get down, and one
+  walked round a whole field of deep snow. With this fork's legs, the walk plans as before, with farmland priced
+  and the good-neighbor rule keeping builds standing.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 

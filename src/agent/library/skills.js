@@ -3,6 +3,7 @@ import * as world from "./world.js";
 import { worldQueries } from './world_queries.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
 import { walkWith, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
@@ -3653,7 +3654,9 @@ export async function goToGoal(bot, goal) {
     keepToWay(knownWay, nonDestructiveMovements, destructiveMovements, intactMovements, traceless);
     // Fork hook (docs/core-hooks.md, 42): a trip told to only walk, or only dig, or only build, plans that way.
     shapeForTrip(bot, nonDestructiveMovements, destructiveMovements, intactMovements, traceless);
-    const intact = bot.entity.isInWater ? null : await searchPath(bot, intactMovements, goal, pathfind_timeout / 2);
+    // Fork hook (docs/core-hooks.md, 73): where the fork's legs plan the walk, farmland is priced in the searches
+    // below and the good-neighbor rule keeps builds standing, so these two are not made.
+    const intact = bot.entity.isInWater || fairLegsOf(bot) ? null : await searchPath(bot, intactMovements, goal, pathfind_timeout / 2);
     if (bot.interrupt_code) return false;
     const over_farmland = intact?.status === 'success' && intact.path?.some(move => move.trampling ||
         queryBlock(bot, new Vec3(move.x, move.y - 1, move.z))?.name === 'farmland');
