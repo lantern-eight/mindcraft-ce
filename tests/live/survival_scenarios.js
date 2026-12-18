@@ -67,6 +67,8 @@ try {
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
+    // The reflexes on the physics tick, as agent.start installs them right after initBot.
+    (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
     const cmd = stage.cmd;

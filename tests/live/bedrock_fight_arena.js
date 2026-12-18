@@ -82,6 +82,8 @@ try {
     shieldTuning.beat = !NO_BEAT;
 
     bot = initBot(NAME);
+    // The reflexes on the physics tick, as agent.start installs them right after initBot.
+    (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await Promise.race([once(bot, 'spawn'), delay(30000).then(() => { throw new Error('No spawn within 30 s'); })]);
     await delay(2500);
