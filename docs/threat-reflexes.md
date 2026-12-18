@@ -67,6 +67,11 @@ switches, not to `cowardice`: stepping out of a blast or out of a skeleton's sig
 stepping out of lava. `cowardice` keeps its stock meaning and stays off by default; `self_defense` keeps its
 switch, and the actions that pause it still do.
 
+Mindcraft's own combat plans (`src/agent/combat.js`: getting away from a mob the bot can't fight, shooting
+back at archers and flyers, building up out of a pack's reach) are made for `aggression` alone while the
+reflexes are on ([core hook](core-hooks.md) 71). Getting away and defending in place are the reflexes' work, and
+`self_preservation` keeps the rest of its own: the water bucket, burning, eating to heal.
+
 ## What the Creeper Reflex Does
 
 It follows how the game behaves (Java Edition): a creeper lights its fuse when its target is within 3

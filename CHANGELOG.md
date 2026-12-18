@@ -15,6 +15,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies. The
   bow skills pick only mobs the bot may attack. See [docs/good-neighbor.md](docs/good-neighbor.md).
 
+### Changed
+
+- **With the threat reflexes on, Mindcraft-CE's combat plans are made for `aggression` alone.** Its getting
+  away from mobs ran in `self_preservation`, ahead of the mob reflex, and took its turn: a skeleton was run
+  from instead of hidden from. Its shots went to `self_defense`, which is the reflexes' fight and never took
+  them. See [docs/threat-reflexes.md](docs/threat-reflexes.md).
+
+### Fixed
+
+- **A Bedrock bot starts again.** Mindcraft-CE's reflexes on the physics tick need the tick loop, which the
+  Bedrock start-up didn't run, so the agent stopped as it logged in.
+
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 
 The first step toward training a model of your own on how this agent plays. Every run of a bot is recorded in a

@@ -64,7 +64,10 @@ export const combat = {
         const modes = agent.bot.modes;
         const paused = name => typeof modes.isPaused === 'function' ? modes.isPaused(name) : false;
         if (paused('self_defense') || paused('aggression')) return null;
-        const defends = modes.isOn('self_defense'), goes = modes.isOn('aggression'), flees = modes.isOn('self_preservation');
+        // Fork hook (docs/core-hooks.md, 71): with the threat reflexes on, the fork's fight (the mode named
+        // self_defense) and its mob reflex answer threats, so plans are made for aggression alone.
+        const reflexes = Boolean(agent.threatReflexes);
+        const defends = !reflexes && modes.isOn('self_defense'), goes = modes.isOn('aggression'), flees = !reflexes && modes.isOn('self_preservation');
         if (!defends && !goes && !flees) return null;
         const shooter = defends ? 'self_defense' : 'aggression';
         const can_attack = defends || goes;
