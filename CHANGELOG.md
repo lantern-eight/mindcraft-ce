@@ -22,6 +22,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
   Without a profile it plays recorded replies and costs nothing.
 
+### Fixed
+
+- The `vllm` provider starts again. It gave its client an empty API key, which the client takes for none and
+  refuses, so a profile naming a `vllm` model stopped the agent as it loaded.
+
 ## [1.52.2-bedrock.1.55.0] - 2026-12-17
 
 Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix, which a bot
