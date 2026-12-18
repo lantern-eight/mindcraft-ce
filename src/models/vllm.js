@@ -16,7 +16,8 @@ export class VLLM {
         else
             vllm_config.baseURL = 'http://0.0.0.0:8000/v1';
 
-        vllm_config.apiKey = ""
+        // A vLLM server asks for no key, but the client will not start without one: an empty key counts as none.
+        vllm_config.apiKey = 'vllm';
 
         this.vllm = new OpenAIApi(vllm_config);
     }

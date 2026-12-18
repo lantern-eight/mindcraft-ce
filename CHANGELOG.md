@@ -9,6 +9,37 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.53.0-bedrock.1.56.0] - 2026-12-18
+
+The first step toward training a model of your own on how this agent plays. Every run of a bot is recorded in a
+form a program can train from, and a gym plays small scenarios with a model as the whole agent and checks each
+one. Two fixes came out of building them: the `vllm` provider starts again, and on Bedrock the bot crafts stone
+tools and a furnace.
+
+### Added
+
+- **Training traces**, on by default (`training` in `settings.js`). Each run of a bot records every model request as the
+  model was given it, every reply as it came back, and what happened in the game around them (tool results,
+  the Brain's directives and how they ended, goals, deaths, chat) under `training/<name>/`, in files
+  made for a program to read. A run notes whether its model endpoints' replies may be used to train another
+  model, by rules you set; nothing is allowed until a rule says so. API keys are never written, nothing is sent
+  anywhere, and a recording that fails never stops the bot. See [docs/training-traces.md](docs/training-traces.md).
+- **The gym** (`node tests/live/gym.js`, [docs/gym.md](docs/gym.md)): a model plays a set of small scenarios as the
+  whole agent on a throwaway server, a program checks each one, and the round is a table of how many passed, how
+  long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
+  Without a profile it plays recorded replies and costs nothing.
+
+### Fixed
+
+- The `vllm` provider starts again. It gave its client an empty API key, which the client takes for none and
+  refuses, so a profile naming a `vllm` model stopped the agent as it loaded.
+- On Bedrock, the bot crafts what takes any stone of a kind: stone tools, a furnace and a brewing stand, from
+  cobblestone, cobbled deepslate or blackstone. A Bedrock server writes such an ingredient as a tag, and the bot
+  took a tag's items to be those with the tag's word in their name, which fits planks and no stone. It said it
+  lacked the resources while holding them. The same held for what takes any wooden slab (a composter, a barrel,
+  a lectern), soul sand or soul soil (a soul torch, a soul campfire), either mushroom (a stew) and a metal nugget
+  (a name tag). And a bot holding leggings and no egg is no longer taken to have an egg.
+
 ## [1.52.2-bedrock.1.55.0] - 2026-12-17
 
 Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix, which a bot
@@ -3478,7 +3509,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...HEAD
+[1.53.0-bedrock.1.56.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...v1.53.0-bedrock.1.56.0
 [1.52.2-bedrock.1.55.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.54.2...v1.52.2-bedrock.1.55.0
 [1.52.2-bedrock.1.54.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.1-bedrock.1.54.1...v1.52.2-bedrock.1.54.2
 [1.52.1-bedrock.1.54.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.0-bedrock.1.54.0...v1.52.1-bedrock.1.54.1

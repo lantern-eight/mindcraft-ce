@@ -96,6 +96,18 @@ const settings = {
         "goal_check": true // evidence-based goal checks; used with Brain mode
     },
 
+    // Training traces: every model request and reply, and what happened in the game around them, recorded under
+    // training/<name>/ so that a run of the bot can later teach or score a model. Nothing is sent anywhere,
+    // and API keys are never written; chat and names are recorded as they were. See docs/training-traces.md.
+    "training": {
+        "capture": true, // false records nothing
+        "includeImages": true, // false leaves pictures out of the record
+        "maxRunMb": 500, // a run stops recording when its folder reaches this size
+        // Which model endpoints' replies may be used for training: { rule, provider, host, model, trainingUse }.
+        // An endpoint no rule names is unknown, and a run with one is marked not usable.
+        "rules": []
+    },
+
     // Shared usage limits across model roles and decisions. null means no limit.
     // Daily/hourly usage survives restart; session usage resets. In-flight requests can cross a cap.
     // If a configured limit cannot be measured, further requests pause rather than assuming zero usage.

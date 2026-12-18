@@ -326,10 +326,14 @@ export class Prompter {
     }
 
     // The messages with the fresh block of `parts` after them, filled in now. The bot's state is read only once
-    // it is in the world.
-    withFresh(messages, parts, examples = null) {
+    // it is in the world. `filled`, when given, is handed what each part read, by its placeholder.
+    withFresh(messages, parts, examples = null, filled = null) {
         const inWorld = Boolean(this.agent.bot?.entity?.position && this.agent.bot?.inventory);
-        return appendFresh(messages, parts, part => this.replaceStrings(part, messages, examples), { inWorld });
+        return appendFresh(messages, parts, async part => {
+            const text = await this.replaceStrings(part, messages, examples);
+            if (filled) filled[part] = text;
+            return text;
+        }, { inWorld });
     }
 
     async checkCooldown() {
@@ -383,7 +387,9 @@ export class Prompter {
         { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
         await this.checkCooldown();
-        const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples);
+        // Fork hook (docs/core-hooks.md, 67): a training trace (src/agent/training/) keeps the fresh block's parts.
+        const filled = this.traces?.recording ? {} : null;
+        const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples, filled);
         if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0)) throw new Error('Request cancelled');
         const seconds = this.profile.request_timeout_seconds ?? settings.request_timeout_seconds ?? 120;
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('request_timeout_seconds must be positive');
@@ -394,9 +400,12 @@ export class Prompter {
         let abort;
         let text, calls;
         const vision = visionSettings(this.profile, settings);
+        // Fork hook (docs/core-hooks.md, 67): the training trace records this request, its reply or its error.
+        const trace = this.traces?.open({ role, model, system: prompt, tools, responseFormat: response_format,
+            messages, sent: requestMessages, fresh: filled });
         try {
             [text, calls] = await this.usage.run(role, () => Promise.race([
-                sendToolRequest(model, requestMessages, prompt, tools, response_format, {signal, role,
+                sendToolRequest(model, requestMessages, prompt, tools, response_format, {signal, role, trace,
                     nativeVision: vision.nativeVision, buildingTools: vision.buildingTools, maxContextImages: vision.maxContextImages,
                     maxContextBuildingInspections: vision.maxContextBuildingInspections}),
                 new Promise((_, reject) => {
@@ -405,6 +414,10 @@ export class Prompter {
                     if (signal.aborted) abort();
                 }),
             ]));
+            trace?.reply(text, calls);
+        } catch (error) {
+            trace?.fail(error);
+            throw error;
         } finally {
             signal.removeEventListener('abort', abort);
             this.pendingControllers.delete(controller);
