@@ -17,6 +17,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   made for a program to read. A run notes whether its model endpoints' replies may be used to train another
   model, by rules you set; nothing is allowed until a rule says so. API keys are never written, nothing is sent
   anywhere, and a recording that fails never stops the bot. See [docs/training-traces.md](docs/training-traces.md).
+- **The gym** (`node tests/live/gym.js`, [docs/gym.md](docs/gym.md)): a model plays a set of small scenarios as the
+  whole agent on a throwaway server, a program checks each one, and the round is a table of how many passed, how
+  long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
+  Without a profile it plays recorded replies and costs nothing.
 
 ## [1.52.2-bedrock.1.55.0] - 2026-12-17
 
