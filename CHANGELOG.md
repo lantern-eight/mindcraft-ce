@@ -34,6 +34,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   lamb, an angered mob and the bot's own air were read from Java's numbered entries, which Bedrock doesn't have:
   shearing failed, and the bot never ran out of air. They are asked of the edition seam now, and a drowned
   drawing back its trident counts as about to throw on Java.
+- **A bot sunk in powder snow climbs out by digging.** A walk that may not dig planned a step up out of the
+  snow, which a body in it can't take, and stopped there with no path. It now plans no such step, so the walk
+  that may dig is the one taken.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 

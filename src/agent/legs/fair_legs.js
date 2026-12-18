@@ -1324,7 +1324,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      * powder snow when it can, and a bot that has sunk into it digs its own way out. A player sunk in powder
      * snow can't jump out of it (on Bedrock the server holds them in it), so the first step from where the bot
      * stands also digs the snow it stands in: only there, since the snow on later steps is dug by the steps
-     * into them, and digging a cell already open would fail.
+     * into them, and digging a cell already open would fail. A walk that may not dig wades through powder snow
+     * on level ground, priced, and never steps up out of it (climbsOutOfPowder): a body in it can't jump.
      */
     function digPowder(movements, node, move) {
         const cells = [[move.x, move.y + 1, move.z], [move.x, move.y, move.z]];
@@ -1338,6 +1339,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             move.cost += POWDER_PRICE;
             if (movements.canDig && !move.toBreak.some(b => b.x === x && b.y === y && b.z === z)) move.toBreak.push(new Vec3(x, y, z));
         }
+    }
+
+    // A step up, by a walk that may not dig, from where the body stands in powder snow or jumps into it.
+    function climbsOutOfPowder(movements, node, move) {
+        if (movements.canDig || move.y <= node.y) return false;
+        return [0, 1, 2].some(dy => isPowder(believed(node.x, node.y + dy, node.z)));
     }
 
     // How high a body stands above the floor of a cell it walks into: the top of a low block lying in it, such
@@ -1654,7 +1661,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
-        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move));
+        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move));
         const flood = floodAt(movements, node);
         for (const move of neighbors) {
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
