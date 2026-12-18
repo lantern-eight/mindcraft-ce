@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
 import { javaShapes, keepOpensHeard, recipesLikeGameData, stepToTheMiddle } from '../../src/agent/bedrock/java_shapes.js';
+import { itemTagsFor } from '../../src/agent/bedrock/item_tags.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -134,9 +135,10 @@ test('a bot without containers is left alone', () => {
 
 // ---- Recipes ----
 
-// A bot with the adapter's recipe book: its own form of a recipe, and its own calls.
-function recipeBot({ holding = [], more = () => ({}), onCraft = () => {} } = {}) {
-    const items = { oak_log: 1, oak_planks: 2, birch_planks: 3, stick: 4, wooden_pickaxe: 5, crafting_table: 6 };
+// A bot with the adapter's recipe book: its own form of a recipe, and its own calls. `also` is more items
+// for its registry, and `tags` gives the registry its list of what each tag means, as a joined bot has.
+function recipeBot({ holding = [], more = () => ({}), onCraft = () => {}, also = {}, tags = false } = {}) {
+    const items = { oak_log: 1, oak_planks: 2, birch_planks: 3, stick: 4, wooden_pickaxe: 5, crafting_table: 6, ...also };
     const planksFromLog = { id: 900, type: 'shapeless', result: { type: items.oak_planks, count: 4 }, ingredients: [{ name: 'oak_log', id: items.oak_log, count: 1 }], shape: null, requiresTable: false };
     const pickaxe = { id: 901, type: 'shaped', width: 3, height: 3, result: { type: items.wooden_pickaxe, count: 1 }, requiresTable: true,
         ingredients: [{ tag: 'minecraft:planks', count: 1 }, { tag: 'minecraft:planks', count: 1 }, { tag: 'minecraft:planks', count: 1 }, { name: 'stick', id: items.stick, count: 1 }, { name: 'stick', id: items.stick, count: 1 }],
@@ -155,6 +157,7 @@ function recipeBot({ holding = [], more = () => ({}), onCraft = () => {} } = {})
         closeWindow: window => { closed.push(window); bot.currentWindow = null; },
         currentWindow: null,
     };
+    if (tags) bot.registry.itemTags = itemTagsFor(bot.registry);
     javaShapes(bot);
     return { bot, items, crafted, closed, planksFromLog, pickaxe };
 }
@@ -217,6 +220,36 @@ test('only recipes the bot holds every ingredient of are handed out, as on Java'
     // One plank is not enough for a recipe that takes two.
     const short = recipeBot({ holding: ['oak_planks'], more: sticks });
     assert.deepEqual(short.bot.recipesFor(short.items.stick, null, 1, null), []);
+});
+
+test('a tag whose word is in no item\'s name is held by the items it means', () => {
+    // "Any stone a tool is made of" names no item. Matched by its word it was held by nothing, and a bot with
+    // cobblestone was handed no recipe for a stone pickaxe.
+    const stone = { tag: 'minecraft:stone_tool_materials', count: 1 };
+    const stick = items => ({ name: 'stick', id: items.stick, count: 1 });
+    const stonePickaxe = items => ({ [items.stone_pickaxe]: [{ id: 920, type: 'shaped', width: 3, height: 3, result: { type: items.stone_pickaxe, count: 1 },
+        requiresTable: true, ingredients: [stone, stone, stone, stick(items), stick(items)],
+        shape: [stone, stone, stone, null, stick(items), null, null, stick(items), null] }] });
+    const also = { cobblestone: 7, blackstone: 8, stone_pickaxe: 9 };
+    const holding = ['cobblestone', 'blackstone', 'cobblestone', 'stick', 'stick'];
+    const { bot, items } = recipeBot({ holding, more: stonePickaxe, also, tags: true });
+    const [recipe] = bot.recipesFor(items.stone_pickaxe, null, 1, true);
+    assert.ok(recipe, 'two kinds of stone are three stones between them');
+    assert.deepEqual(recipe.inShape[0].map(cell => cell.id), [items.cobblestone, items.cobblestone, items.cobblestone], 'counted as the kind held');
+    assert.deepEqual(recipesLikeGameData(bot, items.stone_pickaxe)[0].inShape[0], [items.cobblestone, items.cobblestone, items.cobblestone]);
+    assert.deepEqual(recipeBot({ holding: ['cobblestone', 'stick', 'stick'], more: stonePickaxe, also, tags: true }).bot
+        .recipesFor(items.stone_pickaxe, null, 1, true), [], 'one stone is not three');
+    // With nothing held, the first item of the tag stands for it, so a recipe still says what it takes.
+    assert.equal(recipesLikeGameData(recipeBot({ more: stonePickaxe, also, tags: true }).bot, items.stone_pickaxe)[0].inShape[0][0], items.cobblestone);
+});
+
+test('a tag is not held by an item that only has its word in its name', () => {
+    const cake = items => ({ [items.cake]: [{ id: 930, type: 'shapeless', result: { type: items.cake, count: 1 }, requiresTable: true,
+        ingredients: [{ tag: 'minecraft:egg', count: 1 }], shape: null }] });
+    const also = { egg: 7, brown_egg: 8, leather_leggings: 9, cake: 10 };
+    const hands = holding => recipeBot({ holding, more: cake, also, tags: true });
+    assert.deepEqual(hands(['leather_leggings']).bot.recipesFor(10, null, 1, true), [], 'leggings are no egg');
+    assert.equal(hands(['brown_egg']).bot.recipesFor(10, null, 1, true)[0].ingredients[0].id, 8, 'an egg of another colour is');
 });
 
 test('a screen the craft opened is closed after it; one open before is left to whoever opened it', async () => {
