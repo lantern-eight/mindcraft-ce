@@ -135,6 +135,16 @@ test('the bot is created with the Bedrock options and the plugins that work ther
     assert.ok(calls.plugins.every(plugin => typeof plugin === 'function'));
 });
 
+test('the bot has the tick loop the reflexes run on: the early phase at once, the late one after the plugins', async () => {
+    const { bot, createBot } = fakeMineflayer();
+    initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });
+    assert.deepEqual(bot.tick_phases, { early: true, late: false });
+    bot.emit('inject_allowed');
+    assert.deepEqual(bot.tick_phases, { early: true, late: true });
+    const { installReflexes } = await import('../../src/agent/reflexes.js');
+    assert.doesNotThrow(() => installReflexes(bot));
+});
+
 test('the agent sets up eating by name, as on Java, and finds the Bedrock eater there', () => {
     // The agent calls these two when it starts, on either edition. tests/bedrock/bedrock_eating.test.js has what
     // the eater then does.
