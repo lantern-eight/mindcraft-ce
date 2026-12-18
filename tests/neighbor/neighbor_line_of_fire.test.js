@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { arrowSpeed, firstHit } from '../../src/agent/neighbor/line_of_fire.js';
 import { guardShots } from '../../src/agent/neighbor/enforce.js';
+import '../../src/agent/bedrock/edition.js'; // registers the Bedrock edition
 
 const EAST = -Math.PI / 2; // mineflayer's yaw facing +x
 const at = (x, y, z) => ({ x, y, z });
@@ -43,7 +44,7 @@ test('the arrow falls as it flies: aimed level at a mob far off, it drops under 
     assert.equal(firstHit({ from: eye, yaw: EAST, pitch: 0, speed: 3, entities: [low], solidAt: open }), low);
 });
 
-function bowBot({ entities, held = 'bow' }) {
+function bowBot({ entities, held = 'bow', bedrock = false }) {
     const bot = new EventEmitter();
     const sent = [];
     Object.assign(bot, {
@@ -54,6 +55,14 @@ function bowBot({ entities, held = 'bow' }) {
         deactivateItem() { this.usingHeldItem = false; sent.push('loose'); },
         setQuickBarSlot(slot) { this.quickBarSlot = slot; sent.push(`slot ${slot}`); },
     });
+    if (bedrock) {
+        // The pinned Bedrock library keeps its own flag, read through a getter that can't be set.
+        bot.registry = { version: { type: 'bedrock' } };
+        delete bot.usingHeldItem;
+        Object.defineProperty(bot, 'usingHeldItem', { configurable: true, get() { return !!bot._usingItem; } });
+        bot.activateItem = function () { this._usingItem = true; sent.push('draw'); };
+        bot.deactivateItem = function () { this._usingItem = false; sent.push('loose'); };
+    }
     let clock = 0;
     const held_ = [];
     bot.on('shot_held', event => held_.push(event));
@@ -72,6 +81,18 @@ test('a player in the line of fire: the draw is put down, no arrow is let go', (
     assert.equal(bot.usingHeldItem, false);
     assert.equal(held.length, 1);
     assert.equal(held[0].entity, player);
+    stop();
+});
+
+test('on Bedrock, where the in-use flag can only be read, the draw is put down all the same, and said', () => {
+    const player = { ...mob('player', 5.5), type: 'player' };
+    const { bot, sent, held, wait, stop } = bowBot({ entities: [player, mob('skeleton', 12.5)], bedrock: true });
+    bot.activateItem();
+    wait(1000);
+    bot.deactivateItem();
+    assert.deepEqual(sent, ['draw', 'slot 1', 'slot 0']);
+    assert.equal(bot.usingHeldItem, false);
+    assert.equal(held.length, 1);
     stop();
 });
 

@@ -27,6 +27,7 @@ import pf from 'mineflayer-pathfinder';
 import { takeTrust } from '../library/chest_rule.js';
 import { hazardOf } from './hazards.js';
 import { arrowSpeed, firstHit } from './line_of_fire.js';
+import { editionOf } from '../edition/index.js';
 
 const guarded = new WeakMap(); // bot -> protector
 let patched = false;
@@ -233,7 +234,7 @@ export function guardShots(bot, rule, { entitiesNear, solidAt, now = Date.now })
             const slot = bot.quickBarSlot;
             bot.setQuickBarSlot((slot + 1) % 9);
             bot.setQuickBarSlot(slot);
-            bot.usingHeldItem = false;
+            editionOf(bot.registry).endItemUse(bot);
             bot.emit?.('shot_held', { entity: target, reason });
             return undefined;
         };

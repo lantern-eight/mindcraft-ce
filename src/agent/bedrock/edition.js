@@ -1001,6 +1001,17 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * Marks the item in use as no longer in use, once a draw was put down without a shot. The pinned library's
+     * `usingHeldItem` only reads a flag of its own, which it clears on a release or a use completed: a draw put
+     * down by turning the hotbar is neither, so the flag is cleared here.
+     *
+     * @param {object} bot
+     */
+    endItemUse(bot) {
+        bot._usingItem = false;
+    },
+
+    /**
      * Which furnace blocks the bot can smelt in. All three, as on Java. Bedrock's blast furnace and smoker
      * open windows of their own kind, with their own name for the input slot; the pinned library knows both,
      * and gives their windows the same calls as a furnace's.

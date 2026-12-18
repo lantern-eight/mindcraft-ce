@@ -903,6 +903,16 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Marks the item in use as no longer in use, once a draw was put down without a shot (the hotbar turned to
+     * another slot and back, which the game takes as a stop). mineflayer's `usingHeldItem` is a plain flag here.
+     *
+     * @param {object} bot
+     */
+    endItemUse(bot) {
+        bot.usingHeldItem = false;
+    },
+
+    /**
      * Which furnace blocks the bot can smelt in: those whose window it can put into and take out of. On
      * Java all three open the same furnace window (input, fuel, output), so all three.
      *
