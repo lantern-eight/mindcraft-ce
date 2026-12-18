@@ -79,7 +79,7 @@ export const combat = {
         // its face, an idle bot answers every archer that has it in sight
         if (can_attack && agent.isIdle() && skills.canShoot(bot) && !world.getNearestEntityWhere(bot, entity => mc.isHostile(entity), 5)
             && !world.getNearestEntityWhere(bot, entity => entity.name === 'creeper', 7)
-            && skills.archersInSight(bot, 32).length > 0 && !skills.walkerArrives(bot) && !skills.creeperComing(bot)) { // (y2e) not with a walker about to arrive, and a creeper on its way is shot first
+            && skills.archersInSight(bot, 32).some(entity => !sparedBy(bot, entity)) && !skills.walkerArrives(bot) && !skills.creeperComing(bot)) { // (y2e) not with a walker about to arrive, and a creeper on its way is shot first
             return { owner: shooter, message: 'Archers! Shooting back.', run: async () => {
                 await skills.fightArchers(agent.bot, !goes);
             } };
@@ -89,8 +89,8 @@ export const combat = {
         // an idle bot answers any within range, a busy one when it is hit or the thing is near
         // (y2e) and an idle bot with a bow does not wait for what walks at it to arrive: it shoots it on its way,
         // a creeper first, and has the sword out when it is a few steps off
-        const flyers = can_attack && skills.canShoot(bot) ? skills.flyersInSight(bot, 48) : [];
-        const walkers = can_attack && skills.canShoot(bot) && agent.isIdle() ? skills.walkersToShoot(bot) : [];
+        const flyers = can_attack && skills.canShoot(bot) ? skills.flyersInSight(bot, 48).filter(entity => !sparedBy(bot, entity)) : [];
+        const walkers = can_attack && skills.canShoot(bot) && agent.isIdle() ? skills.walkersToShoot(bot).filter(entity => !sparedBy(bot, entity)) : [];
         if (can_attack && (walkers.length || (flyers.length && (agent.isIdle() || now - bot.lastDamageTime < 5000 || flyers[0].position.distanceTo(bot.entity.position) < 24)))
             && !world.getNearestEntityWhere(bot, entity => mc.isHostile(entity) && !skills.isFlyer(entity), 5)
             && !world.getNearestEntityWhere(bot, entity => entity.name === 'creeper', 7)
@@ -165,7 +165,7 @@ export const combat = {
         // (being cornered changes nothing here: fists do not get a bot out of that corner)
         const outmatched = safeOutmatched(bot, enemy) &&
             (agent.isIdle() || hurt || bot.entity.position.distanceTo(enemy.position) < 6);
-        const bow_answer = !near_creeper && skills.canShoot(bot) && skills.archersInSight(bot, 24).length > 0;
+        const bow_answer = !near_creeper && skills.canShoot(bot) && skills.archersInSight(bot, 24).some(entity => !sparedBy(bot, entity));
         // (y2a) not to a blaze that hangs over a drop: isClearPath calls a bridge built out to it a way, and the
         // bot left the bridge it was on to build one toward the blaze
         // (z1) and not by a way that is no walk: down a hole, down a ladder, over a gap, round by a long tunnel. The

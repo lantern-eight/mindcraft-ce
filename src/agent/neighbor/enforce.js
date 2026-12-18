@@ -16,6 +16,8 @@
 //     mineflayer's plugins load, a moment after it is made, so the wrap goes on then.
 //   - `bot.attack` is wrapped the same way, and the combat plugin's `attack`, for the rule about players and
 //     mobs (mobs.js): every swing by a skill, a reflex or generated code goes through one of the two.
+//   - `bot.deactivateItem`, which lets go a drawn bow, is wrapped for the same rule: an arrow whose flight
+//     would hit a player or a mob the rule spares before anything else is not let go (line_of_fire.js).
 //   - `bot.placeBlock`, `bot.activateBlock` and `bot.activateItem` are wrapped for the rule about lava, fire
 //     and TNT (hazards.js): each asks only when one of those is in the bot's hand, about the spot it would land.
 //   - `bot.openBlock` is wrapped for the rule about chests (the chest book's, asked through
@@ -24,6 +26,7 @@
 import pf from 'mineflayer-pathfinder';
 import { takeTrust } from '../library/chest_rule.js';
 import { hazardOf } from './hazards.js';
+import { arrowSpeed, firstHit } from './line_of_fire.js';
 
 const guarded = new WeakMap(); // bot -> protector
 let patched = false;
@@ -187,6 +190,58 @@ export function guardAttacks(bot, rule) {
         mobRules.delete(bot);
         if (attack && bot.attack === guardedAttack) bot.attack = attack;
         if (chase && pvp.attack === guardedChase) pvp.attack = chase;
+    };
+}
+
+/**
+ * Puts one bot's bow under the rule for players and mobs: a drawn arrow that would hit a player or a mob the
+ * rule spares, before anything else on its way, is not let go. The draw is put down instead, as a player
+ * puts it down, by turning to another slot of the hotbar and back, which the game takes as a stop without a
+ * shot. The bot hears of it as a `shot_held` event with the reason, since a skill drawing in a loop has no
+ * refusal to read. Nothing is asked of a draw of anything but a bow in the main hand.
+ * @param {object} bot - the mineflayer bot
+ * @param {{refusal: (entity: object) => object|null}} rule - from mobs.js
+ * @param {object} options
+ * @param {() => object[]} options.entitiesNear - the mobs and players the bot knows of round it
+ * @param {(x: number, y: number, z: number) => boolean} options.solidAt - whether the bot knows a cell to be solid
+ * @param {() => number} [options.now]
+ * @returns {() => void} undoes it
+ */
+export function guardShots(bot, rule, { entitiesNear, solidAt, now = Date.now }) {
+    let drawnAt = null;
+    let activate = null, guardedActivate = null, deactivate = null, guardedDeactivate = null;
+    const bowInHand = () => bot.heldItem?.name === 'bow';
+    const cancel = oncePluginsLoad(bot, () => {
+        activate = bot.activateItem;
+        guardedActivate = bot.activateItem = function (offHand = false, ...rest) {
+            if (!offHand && bowInHand()) drawnAt = now();
+            return activate.call(this, offHand, ...rest);
+        };
+        deactivate = bot.deactivateItem;
+        guardedDeactivate = bot.deactivateItem = function (...args) {
+            const since = drawnAt;
+            drawnAt = null;
+            if (since === null || !bowInHand() || !bot.entity) return deactivate.apply(this, args);
+            const me = bot.entity;
+            const target = firstHit({
+                from: { x: me.position.x, y: me.position.y + (me.eyeHeight ?? 1.62) - 0.1, z: me.position.z },
+                yaw: me.yaw, pitch: me.pitch, speed: arrowSpeed(now() - since),
+                entities: entitiesNear().filter(entity => entity !== me && entity.id !== me.id), solidAt,
+            });
+            const reason = target ? rule.refusal(target) : null;
+            if (!reason) return deactivate.apply(this, args);
+            const slot = bot.quickBarSlot;
+            bot.setQuickBarSlot((slot + 1) % 9);
+            bot.setQuickBarSlot(slot);
+            bot.usingHeldItem = false;
+            bot.emit?.('shot_held', { entity: target, reason });
+            return undefined;
+        };
+    }, () => typeof bot.deactivateItem === 'function' && typeof bot.activateItem === 'function');
+    return () => {
+        cancel();
+        if (activate && bot.activateItem === guardedActivate) bot.activateItem = activate;
+        if (deactivate && bot.deactivateItem === guardedDeactivate) bot.deactivateItem = deactivate;
     };
 }
 

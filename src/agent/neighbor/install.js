@@ -28,7 +28,7 @@ import { createGrants, grantListener } from './grants.js';
 import { installAreas } from './areas.js';
 import { scopeOf } from '../scope/scope.js';
 import convoManager from '../conversation.js';
-import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, oncePluginsLoad } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, oncePluginsLoad } from './enforce.js';
 import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
@@ -173,7 +173,14 @@ function installMobRule(agent, rules, { blockAt, javaName, edition, blockCommand
         penned: entity => pens.penned(entity),
         leave,
     });
-    const unguard = guardAttacks(bot, rule);
+    const unguardHits = guardAttacks(bot, rule);
+    // An arrow is a hit too, on whatever it meets first on its way: as far as the bot knows, a cell it hasn't
+    // seen is open.
+    const unguardShots = guardShots(bot, rule, {
+        entitiesNear: () => world.getNearbyEntities(bot, 96),
+        solidAt: (x, y, z) => blockAt(x, y, z)?.boundingBox === 'block',
+    });
+    const unguard = () => { unguardHits(); unguardShots(); };
     setMobRule(bot, rule);
     // With players never attacked, the command for it is only a way to be refused.
     if (rules.protect_players === true) blockCommands(['!attackPlayer']);

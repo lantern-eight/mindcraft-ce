@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
+  and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies. The
+  bow skills pick only mobs the bot may attack. See [docs/good-neighbor.md](docs/good-neighbor.md).
+
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 
 The first step toward training a model of your own on how this agent plays. Every run of a bot is recorded in a

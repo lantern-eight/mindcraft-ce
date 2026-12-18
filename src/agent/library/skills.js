@@ -1031,7 +1031,8 @@ export async function shootFlyers(bot, retreat_health = 0, walkers = false) {
         if (walkers && walkerArrives(bot)) { await weaponInHand(bot); return stop('close'); }
         // (y2e) an archer that has the bot in sight is answered from behind the shield, not with the back to it
         if (walkers && archersInSight(bot, 32).length && !creeperComing(bot)) return stop('close');
-        const target = (walkers ? walkersToShoot(bot)[0] : null) ?? flyersInSight(bot, 56)[0];
+        // Fork hook (docs/core-hooks.md, 64): not one the bot leaves alone.
+        const target = (walkers ? walkersToShoot(bot).find(e => !sparedBy(bot, e)) : null) ?? flyersInSight(bot, 56).find(e => !sparedBy(bot, e));
         if (!target) return stop('done');
         if (!bowAim(bot, aimPoint(target))) {
             // out of the bow's reach: wait a moment for it to come nearer, and give up if it does not
@@ -1133,7 +1134,8 @@ async function archerDuel(bot, wanted = null, range = 40, retreat_health = 0, al
             if (retreat_health && !shield && bot.health < retreat_health) return finish('hurt');
             const now = Date.now();
             const me = bot.entity.position;
-            const archers = archersInSight(bot, range);
+            // Fork hook (docs/core-hooks.md, 64): an archer the bot leaves alone is no target for its bow.
+            const archers = archersInSight(bot, range).filter(e => !sparedBy(bot, e));
             if (!archers.length) return finish('done');
             // what walks up is the sword's business, and sooner so than an archer: a creeper at 5 blocks is too late
             if (world.getNearestEntityWhere(bot, e => e.name === 'creeper', 6.5)) return finish('close');
@@ -1290,10 +1292,10 @@ async function duelRounds(bot, wanted = null, stay = false) {
         if (outcome !== 'done' && outcome !== 'reposition') return outcome;
         // (z1) for a bot that is not to go after its enemies: it shoots from where it stands, and what it has no
         // line to from there is left
-        if (stay) return archersInSight(bot, 40).length ? 'no_shot' : 'done';
+        if (stay) return archersInSight(bot, 40).some(e => !sparedBy(bot, e)) ? 'no_shot' : 'done';
         const me = bot.entity.position;
         const hidden = wanted && entityAlive(bot, wanted) ? wanted : world.getNearbyEntities(bot, Infinity)
-            .filter(e => ARCHERS.includes(e.name) && e.isValid !== false && e.position.distanceTo(me) <= 44)
+            .filter(e => ARCHERS.includes(e.name) && e.isValid !== false && e.position.distanceTo(me) <= 44 && !sparedBy(bot, e))
             .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0];
         if (!hidden) return 'done';
         const cur_dist = me.distanceTo(hidden.position);
