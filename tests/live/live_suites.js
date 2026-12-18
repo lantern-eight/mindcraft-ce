@@ -9,13 +9,18 @@
 const BOTH_EDITIONS = ['smoke_scenarios', 'fairplay_perception_smoke', 'fairplay_scenarios', 'narrow_view_scenarios', 'look_first_scenarios',
     'memory_scenarios', 'navigator_scenarios', 'legs_scenarios', 'hazard_scenarios', 'travel_scenarios', 'explore_scenarios', 'turning_scenarios', 'mining_scenarios',
     'neighbor_scenarios', 'storage_scenarios', 'stow_scenarios', 'storage_agent_scenarios', 'smelting_scenarios', 'farming_scenarios', 'danger_scenarios', 'mob_scenarios', 'threat_scenarios',
-    'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'agent_scenarios', 'narration_scenarios', 'crafting_scenarios'];
+    'combat_scenarios', 'survival_scenarios', 'villager_scenarios', 'skills_scenarios', 'agent_scenarios', 'narration_scenarios', 'crafting_scenarios'];
 
 // Each edition's suite. A script about something only one edition has goes in that edition's list alone.
 export const JAVA_SCRIPTS = [...BOTH_EDITIONS];
 export const BEDROCK_SCRIPTS = [...BOTH_EDITIONS];
 
 export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
+
+// The scripts also run once with fair play off (MC_TEST_FAIR=off): what the bot does with every mob and block
+// known to it, as a server with fair play turned off runs it. A scene that reads differently there says so
+// itself (live_view.js, LIVE_FAIR). Run with the view `all`, which fair play off doesn't look through.
+export const FAIR_OFF = ['combat_scenarios'];
 
 // Fair play can see through a player's screen or all around (fov_degrees), and people run it both ways, so a
 // release runs the scenes both ways (live_view.js reads MC_TEST_VIEW).
@@ -29,7 +34,7 @@ export const TYPICAL_MINUTES = {
     memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 11, hazard_scenarios: 2, travel_scenarios: 1,
     explore_scenarios: 4, turning_scenarios: 1.8, mining_scenarios: 1.8, neighbor_scenarios: 3.5, storage_scenarios: 2.8,
     stow_scenarios: 2.4, storage_agent_scenarios: 0.8, smelting_scenarios: 14, farming_scenarios: 10, danger_scenarios: 1.5,
-    mob_scenarios: 6.3, threat_scenarios: 6, survival_scenarios: 5, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
+    mob_scenarios: 6.3, threat_scenarios: 6, combat_scenarios: 4.5, survival_scenarios: 5, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
     narration_scenarios: 0.8, crafting_scenarios: 2.5,
 };
 
