@@ -118,6 +118,8 @@ try {
     bot.on('threat_reflex', event => {
         if (event.event === 'decided' || event.event === 'done') reflexEvents.push(`${((Date.now() - sceneStart) / 1000).toFixed(1)}s ${event.event} ${event.stance ?? ''} ${event.ended ?? event.key ?? ''}`.trim());
     });
+    let heldShots = 0;
+    bot.on('shot_held', () => { heldShots++; });
     bot.on('shot_held', event => reflexEvents.push(`${((Date.now() - sceneStart) / 1000).toFixed(1)}s shot held (${event.entity?.name ?? 'something'} in the way)`));
     const did = () => [(bot.modes.behavior_log ?? '').trim().split('\n').slice(-12).join(' | '), reflexEvents.slice(-12).join('; ')].filter(Boolean).join(' || ');
 
@@ -159,7 +161,7 @@ try {
         await faceExactly(bot, (180 - facing) * Math.PI / 180, 0);
         messages.length = 0;
         bot.modes.behavior_log = '';
-        reflexEvents = []; sceneStart = Date.now();
+        reflexEvents = []; sceneStart = Date.now(); heldShots = 0;
         damage = 0; lastHealth = bot.health; otherDamage = 0; otherHealth = other.health;
     }
     const BOW = [['bow', 1], ['arrow', 64]];
@@ -185,42 +187,47 @@ try {
         return { arrowsShot: arrows - count('arrow'), damage };
     });
 
+    // The skeletons in the next three have their wits, so each is one the bot would shoot at, but for what the
+    // step puts in the way: a wall, a player, a name tag.
     await step('a skeleton behind a wall: no arrow is shot at it', async () => {
         await reset({ kit: BOW });
         await cmd('fill 8 70 -3 8 73 3 stone');
-        await stage.summonStill('skeleton', 12.5, 70, 0.5);
+        await stage.summonStill('skeleton', 12.5, 70, 0.5, { wits: true });
         await waitFor(() => raw('skeleton').length === 1, 5000);
         await noBurning();
         const arrows = count('arrow');
         await delay(10000);
-        assert.equal(arrows - count('arrow'), 0, `${arrows - count('arrow')} arrows shot at a skeleton behind a wall`);
+        assert.equal(arrows - count('arrow'), 0, `${arrows - count('arrow')} arrows shot at a skeleton behind a wall: ${did()}`);
         return {};
     });
 
     await step('another player in the line of fire: the bot holds its shot', async () => {
         await reset({ kit: BOW });
-        await cmd('fill 12 70 -1 14 72 1 stone');
-        await stage.summonStill('skeleton', 13.5, 73, 0.5);
-        await cmd(`tp ${OTHER} 5.5 70 0.5`);
+        await stage.giveEffect(NAME, 'resistance', 60, 4);
+        // On the ground, straight ahead: an arrow at it flies level, through the player standing between.
+        await stage.summonStill('skeleton', 12.5, 70, 0.5, { wits: true });
+        await cmd(`tp ${OTHER} 6.5 70 0.5`);
         await waitFor(() => raw('skeleton').length === 1, 5000);
         await noBurning();
         const arrows = count('arrow');
         await delay(10000);
-        assert.equal(otherDamage, 0, `the other player was hit for ${otherDamage}`);
-        assert.equal(arrows - count('arrow'), 0, `${arrows - count('arrow')} arrows shot with a player in the way`);
-        return {};
+        assert.equal(arrows - count('arrow'), 0, `${arrows - count('arrow')} arrows shot with a player in the way: ${did()}`);
+        // The skeleton's own arrows may hit the player; the bot's are what count, and one was drawn and held.
+        assert.ok(heldShots > 0, `no shot was drawn and held, so nothing was tested: ${did()}`);
+        return { heldShots };
     });
 
     await step('a named skeleton, which good-neighbor rules leave alone: no arrow is shot at it', async () => {
         await reset({ kit: BOW });
+        await stage.giveEffect(NAME, 'resistance', 60, 2);
         await cmd('fill 12 70 -1 14 72 1 stone');
-        await stage.summonOwned('skeleton', 13.5, 73, 0.5, { name: 'Bones' });
+        await stage.summonOwned('skeleton', 13.5, 73, 0.5, { name: 'Bones', wits: true });
         await waitFor(() => raw('skeleton').length === 1, 5000);
         await noBurning();
         const arrows = count('arrow');
         await delay(10000);
         assert.equal(raw('skeleton').length, 1, 'the named skeleton is still there');
-        assert.equal(arrows - count('arrow'), 0, `${arrows - count('arrow')} arrows shot at a named skeleton`);
+        assert.equal(arrows - count('arrow'), 0, `${arrows - count('arrow')} arrows shot at a named skeleton: ${did()}`);
         return {};
     });
 
@@ -243,25 +250,46 @@ try {
         // The dirt goes in the first slot of the hotbar, the one in hand.
         await reset({ kit: [['dirt', 1], ['iron_sword', 1]] });
         assert.equal(held(), 'dirt', 'the bot starts with dirt in hand');
-        await stage.summonStill('phantom', 6.5, 80, 0.5);
+        // Ahead and up where a player looking ahead sees it (one straight overhead is out of a player's view), kept
+        // from burning in the noon sun.
+        await stage.summonStill('phantom', 14.5, 76, 0.5);
         await waitFor(() => raw('phantom').length === 1, 5000);
+        await stage.giveEffect('@e[type=phantom]', 'fire_resistance', 600, 0);
         await waitFor(() => held() === 'iron_sword', 10000, () => `holding ${held()}`);
         return {};
     });
 
     // ---- Melee ----
 
-    await step('a pack of four zombies, aggression on, cobblestone at hand: the bot builds up out of their reach', async () => {
+    // Mindcraft-CE builds up out of a pack's reach as part of `aggression`. With the threat reflexes on, the
+    // fight takes the pack first: with no orders in the profile, a bot with a sword fights zombies however many
+    // come. So with --stock the pack is built away from, and with the reflexes it is beaten on the ground.
+    // Under fair play Mindcraft-CE doesn't build up: it asks for the six cells over the bot to be known open, and
+    // a look into open sky shows none past the third (nothing there to see). It fights on the ground instead.
+    const TOWERS = STOCK && LIVE_FAIR === 'off';
+    await step(TOWERS
+        ? 'a pack of four zombies, aggression on, cobblestone at hand: the bot builds up out of their reach'
+        : 'a pack of four zombies, aggression on, a sword and cobblestone at hand: the fight beats them on the ground', async () => {
         await reset({ kit: [['iron_sword', 1], ['cobblestone', 32]] });
         await stage.giveEffect(NAME, 'resistance', 60, 2);
+        // A player about to build up has seen the open sky over their head; a look level doesn't show it.
+        const ahead = bot.entity.yaw;
+        await faceExactly(bot, ahead, Math.PI / 2 - 0.05);
+        await delay(500);
+        recorderOf(agent)?.tick({ budgetMs: Infinity });
+        await faceExactly(bot, ahead, 0);
         // Aggression comes on once the whole pack is in view: the decision is made on what the bot sees, and a
         // fight begun on the first zombie to show is not given up for the pack that follows it.
         await stage.summonTogether('zombie', [[6.5, 70, -2.5], [6.5, 70, 3.5], [7.5, 70, 0.5], [5.5, 70, 0.5]], NAME);
         await waitFor(() => raw('zombie').length === 4, 5000);
         bot.modes.setOn('aggression', true);
-        await waitFor(() => bot.entity.position.y >= 72, 20000,
-            () => `the bot stayed on the ground at y ${bot.entity.position.y.toFixed(1)}: ${did()}`);
-        return { damage, peakY: Number(bot.entity.position.y.toFixed(1)) };
+        if (TOWERS) {
+            await waitFor(() => bot.entity.position.y >= 72, 20000,
+                () => `the bot stayed on the ground at y ${bot.entity.position.y.toFixed(1)}: ${did()}`);
+            return { damage, peakY: Number(bot.entity.position.y.toFixed(1)) };
+        }
+        await waitFor(() => raw('zombie').length === 0, 40000, () => `${raw('zombie').length} zombies left, ${damage} damage taken: ${did()}`);
+        return { damage };
     });
 
     await step('a small slime at the bot\'s feet: it is swiped at where the bot stands', async () => {

@@ -675,8 +675,9 @@ illagers were seen, a walk out of the middle of one, and the zones an evoker in 
 explosion heard leave (see the [README](../README.md#tests)).
 `tests/live/combat_scenarios.js` checks Mindcraft's own ranged and pack fighting, and the good-neighbor rules
 on the bow: an archer on a ledge and a blaze shot down, no arrow at what is behind a wall, at a named skeleton,
-or with a player in the line of fire, the sword for phantoms, towering out of a pack's reach (aggression on).
-The fleet runs it under fair play and again with fair play off.
+or with a player in the line of fire, the sword for phantoms, a small slime swiped at, and a zombie pack with
+aggression on (beaten on the ground by the fight; with `--stock` and fair play off, built away from). The fleet
+runs it under fair play and again with fair play off.
 `tests/live/fight_arena.js` measures how a fight goes once the bot has chosen one: rounds of zombies,
 skeletons and spiders against kits from bare hands to iron, each run several times, with wins, time, damage
 and swings per kill. It is a yardstick, run before and after a change to the fight.
