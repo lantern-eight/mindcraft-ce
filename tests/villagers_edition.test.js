@@ -43,7 +43,7 @@ test('!entities counts villagers under one name, whatever the game calls them', 
     };
     const bot = { username: 'Bot', entity: { position: new Vec3(0, 64, 0) }, entities, players: {} };
     const text = getCommand('!entities').perform({ name: 'Bot', bot });
-    assert.match(text, /entities: 2 villager\(s\) - Adults: \(1:Librarian L1\) - Baby IDs: 2 \(babies cannot trade\)/);
+    assert.match(text, /entities: 2 villager\(s\): id 1 \(Librarian L1\) at \(1, 64, 0\), 1 away; id 2 \(baby, cannot trade\)/);
     assert.match(text, /entities: 1 cow\(s\)/);
     assert.doesNotMatch(text, /trader_v9/, 'the game\'s own name for them is not shown');
 }));

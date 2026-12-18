@@ -221,7 +221,7 @@ function fairAgent(build, config = { ...ALL_AROUND, host: 'localhost', port: 1 }
     prepare(bot);
     const ran = [];
     const agent = {
-        name: 'Fairy', bot, task: null, openChat: () => {},
+        name: 'Fairy', bot, openChat: () => {},
         prompter: { profile: {}, getInitModes: () => ({}) },
         // Stands in for CE's action runner: records the label; a label with "search" in it comes back empty-handed.
         actions: { runAction: async (label) => {

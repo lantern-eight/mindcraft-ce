@@ -48,11 +48,10 @@ function agentWith(custom = {}, build = () => {}) {
 test('!newAction code runs with the fair facade, not the raw bot', async () => {
     const { agent, chats, done } = agentWith();
     const coder = new Coder(agent);
-    const staged = await coder._stageCode("return [typeof bot._client, typeof bot.world, typeof agent, typeof process];");
-    assert.deepEqual(await staged.func.main(agent.bot), ['undefined', 'undefined', 'undefined', 'undefined'],
-        'main() ignores the raw bot it is handed');
-    const cheat = await coder._stageCode("bot.chat('/give @s diamond 64');");
-    await assert.rejects(cheat.func.main(agent.bot), /Slash commands are off/);
+    const run = async code => coder._compileCode((await coder._stageCode(code)).src).main();
+    assert.deepEqual(await run("return [typeof bot._client, typeof bot.world, typeof agent, typeof process];"),
+        ['undefined', 'undefined', 'undefined', 'undefined']);
+    await assert.rejects(run("bot.chat('/give @s diamond 64');"), /Slash commands are off/);
     assert.deepEqual(chats, []);
     done();
 });
@@ -114,10 +113,13 @@ test('with generated_code "off", code writing is refused before any model call',
     done();
 });
 
-test('with generated_code "raw", CE runs code exactly as before (measuring only)', async () => {
+test('with generated_code "raw", code runs in CE\'s own sandbox instead of the fair runner (measuring only)', async () => {
     const { agent, done } = agentWith({ generated_code: 'raw' });
     assert.equal(agent.fairPlay.codeRunner(), null);
-    const staged = await new Coder(agent)._stageCode('return typeof bot._client;');
-    assert.equal(await staged.func.main(agent.bot), 'object');
+    const coder = new Coder(agent);
+    const compiled = coder._compileCode((await coder._stageCode('return [typeof bot.entity, typeof agent];')).src);
+    assert.deepEqual(await compiled.main(), ['object', 'undefined']);
+    const raw = coder._compileCode((await coder._stageCode('return typeof bot._client;')).src);
+    await assert.rejects(raw.main(), /not available in generated code/);
     done();
 });

@@ -154,31 +154,25 @@ test('the hunting mode passes over an animal that is left alone', async () => {
     assert.deepEqual(wild.attacked, [2], 'the wild one behind it is hunted');
 });
 
-test('stock self-defense backs away from a hostile mob that is left alone, and does not fight it', async () => {
+test('stock self-defense does not hit a hostile mob that is left alone, in reach as it is', async () => {
     const { bot, attacked } = botAmong([mob(1, 'zombie', 2, { type: 'hostile', kept: 'it has a name tag' })]);
-    const goals = [];
-    bot.pathfinder.setGoal = goal => { goals.push(goal); bot.interrupt_code = true; };
-    bot.pathfinder.stop = () => {};
+    bot.attack = entity => attacked.push(entity.id);
+    bot.pathfinder.isBuilding = () => false;
+    bot.lastDamageTime = 0;
     const modes = modesOf(bot, 'self_defense');
     await modes.run();
-    assert.deepEqual(modes.started, ['mode:self_defense']);
+    assert.deepEqual(modes.started, []);
     assert.deepEqual(attacked, []);
-    assert.equal(goals[0]?.constructor.name, 'GoalInvert');
-    assert.match(bot.modes.behavior_log, /Backing away from a zombie I leave alone/);
 });
 
-test('stock self-defense fights the hostile mob it may, past a nearer one it leaves alone', async () => {
-    const { bot, attacked } = botAmong([mob(1, 'zombie', 2, { type: 'hostile', kept: 'it has a name tag' }), mob(2, 'zombie', 4, { type: 'hostile' })]);
-    const goals = [];
-    // A back-off is cut short as soon as it starts, so a wrong turn ends the test rather than running on.
-    bot.pathfinder.setGoal = goal => { goals.push(goal); if (goal?.constructor.name === 'GoalInvert') bot.interrupt_code = true; };
-    bot.pathfinder.stop = () => {};
+test('stock self-defense hits the hostile mob in reach it may, past a nearer one it leaves alone', async () => {
+    const { bot, attacked } = botAmong([mob(1, 'zombie', 2, { type: 'hostile', kept: 'it has a name tag' }), mob(2, 'zombie', 3, { type: 'hostile' })]);
+    bot.attack = entity => attacked.push(entity.id);
+    bot.pathfinder.isBuilding = () => false;
+    bot.lastDamageTime = 0;
     const modes = modesOf(bot, 'self_defense');
     await modes.run();
-    assert.deepEqual(modes.started, ['mode:self_defense']);
-    assert.deepEqual(attacked, [2], 'the wild zombie is fought');
-    assert.equal(goals.some(goal => goal?.constructor.name === 'GoalInvert'), false, 'no backing away');
-    assert.match(bot.modes.behavior_log, /Fighting zombie!/);
+    assert.deepEqual(attacked, [2], 'the wild zombie is struck');
 });
 
 test('the reflexes know which mobs around are left alone, of those in view', () => {

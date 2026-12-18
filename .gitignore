@@ -3,6 +3,9 @@
 node_modules/
 code_records/
 scratch.js
+scratch/
+claude.md
+human_goals.md
 bots/**/action-code/**
 bots/**/
 keys.json
@@ -20,10 +23,6 @@ jill_*.json
 src/models/logs/*
 server_data/*
 results/*
-tasks/construction_tasks/test_multiagent_construction_tasks.json
-tasks/construction_tasks/train_multiagent_construction_tasks.json
-tasks/construction_tasks/test/**
-tasks/construction_tasks/train/**
 server_data*
 **/.DS_Store
 src/mindcraft-py/__pycache__/
@@ -40,3 +39,6 @@ src/agent/commands/tools/augments/
 
 # The machines the fleet runner (tests/live/fleet.js) uses: names and addresses, kept out of the repository.
 /fleet.json
+
+sessions/
+bots/firehose*.jsonl
