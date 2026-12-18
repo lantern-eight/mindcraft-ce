@@ -14,6 +14,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
   and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies. The
   bow skills pick only mobs the bot may attack. See [docs/good-neighbor.md](docs/good-neighbor.md).
+- **The fight shoots back with a bow.** With a bow and arrows, the threat reflexes' fight takes Mindcraft-CE's
+  shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
+  from where the bot stands instead of hidden from. See [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
 
 ### Changed
 

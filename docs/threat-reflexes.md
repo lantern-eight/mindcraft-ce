@@ -69,8 +69,9 @@ switch, and the actions that pause it still do.
 
 Mindcraft's own combat plans (`src/agent/combat.js`: getting away from a mob the bot can't fight, shooting
 back at archers and flyers, building up out of a pack's reach) are made for `aggression` alone while the
-reflexes are on ([core hook](core-hooks.md) 71). Getting away and defending in place are the reflexes' work, and
-`self_preservation` keeps the rest of its own: the water bucket, burning, eating to heal.
+reflexes are on ([core hook](core-hooks.md) 71). Getting away and defending in place are the reflexes' work
+(the fight shoots back with a bow: [The Fight](#the-fight)), and `self_preservation` keeps the rest of its own:
+the water bucket, burning, eating to heal.
 
 ## What the Creeper Reflex Does
 
@@ -244,6 +245,16 @@ longer holds, and the mob reflex deals with it as with any mob (cover from an ar
 **One owner per threat.** The mob reflex and the fight share claims: the one that takes a mob keeps it for
 5 s, so they don't take turns over it, each stopping the other. A fight doesn't hold back a crowd retreat or
 an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from.
+
+**With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
+(a skeleton, a stray or a bogged) that has come for the bot and that the fight won't rush (one up on a ledge,
+or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
+with a clear line to the mob, not at low health, not with a melee mob within 5 (that is a fight in reach, or
+a retreat), not with a creeper within 7 (the creeper reflex's), and not at a mob a standing order says to
+flee from or leave alone. An archer the fight shoots at is not hidden from. How it shoots is Mindcraft-CE's
+(`fightArchers` and `shootFlyers` in `skills.js`), each arrow under the good-neighbor guard on the bow (no
+player or spared mob in its path, [good-neighbor.md](good-neighbor.md)). A mob the bow can't finish is left to
+the rest of the reflexes for a while, as one the fight gives up on.
 
 ## The Shield
 

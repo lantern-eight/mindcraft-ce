@@ -20,13 +20,17 @@
 //   - How it fights is melee.js's: swings timed to the weapon, turning to whichever mob is in reach, stepping
 //     back between swings when crowded, a carried shield put in the off-hand and held up while an archer draws. Once started, it goes on to the next mob that has come for it (and
 //     that it would take on: joinsFight in mob_decide.js) without stopping in between, claiming each.
+//   - With a bow and arrows and no melee fight to take, it shoots (shotTargets in mob_decide.js): an archer that
+//     has come for the bot, or a ghast, a blaze or a phantom, that an arrow reaches from where the bot stands.
+//     How it shoots is Mindcraft-CE's (skills.js): the archers in sight from where it stands (`fightArchers`),
+//     or the flyers in sight (`shootFlyers`), each arrow under the good-neighbor guard on the bow.
 import convoManager from '../conversation.js';
 import * as world from '../library/world.js';
-import { log } from '../library/skills.js';
+import { log, fightArchers, shootFlyers } from '../library/skills.js';
 import { describeDirection } from '../perception/perception.js';
-import { chooseFight, joinsFight, fightScope, LOW_HEALTH } from './mob_decide.js';
+import { chooseFight, joinsFight, fightScope, shotTargets, LOW_HEALTH } from './mob_decide.js';
 import { fightMelee } from './melee.js';
-import { mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
+import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
 import { shotComing, shotWindow } from './shield.js';
 
@@ -72,7 +76,11 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
         // The choice is made without the path first; only the one mob it picks is asked about.
         const orderOf = ordersFor(orders, self);
         const pick = chooseFight(mobs, self, { ownerOf, givenUp: isGivenUp, orderOf });
-        if (!pick) return;
+        if (!pick) {
+            const shots = self.shoots ? shotTargets(mobs, self, { shootable: inBowShot(bot), ownerOf, givenUp: isGivenUp, orderOf }) : [];
+            if (shots.length) shoot(agent, shots, self).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));
+            return;
+        }
         const entity = mobInView(bot, pick.id);
         if (!entity) return;
         if (!(await world.isClearPath(bot, entity))) { unreachable.set(pick.id, now() + UNREACHABLE_MS); return; }
@@ -127,6 +135,33 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
             claims.claim(`id:${last}`, MODE_NAME, 1000); // a moment more, so nothing snatches it as it falls
         }
         bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'fight', ended, blocks, mode: MODE_NAME });
+        tellModel(agent, pick, interrupted, result, line);
+    }
+
+    // The shots: an archer is shot at with the rest of the archers in sight, from where the bot stands; a ghast,
+    // a blaze or a phantom with the rest of the flyers.
+    async function shoot(agent, shots, self) {
+        const bot = agent.bot;
+        const pick = shots[0];
+        mode.active = true;
+        for (const mob of shots) claims.claim(`id:${mob.id}`, MODE_NAME, CLAIM_MS);
+        const interrupted = agent.actions.currentActionLabel;
+        const where = describeDirection(self.position, pick.position).text;
+        const line = `Shooting at the ${pick.name.replace(/_/g, ' ')} (${where}).`;
+        say(agent, line);
+        bot.emit?.('threat_reflex', { event: 'decided', at: performance.now(), stance: 'shoot', key: `id:${pick.id}`, mode: MODE_NAME });
+        let result, ended = null;
+        try {
+            result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
+                if (pick.name === 'skeleton' || pick.name === 'stray' || pick.name === 'bogged') ended = (await fightArchers(bot, true)) ? 'gone' : 'no shot';
+                else ended = await shootFlyers(bot, LOW_HEALTH);
+                // One the bow couldn't finish is left to the rest of the reflexes for a while.
+                if (ended !== 'gone' && ended !== 'done') unreachable.set(pick.id, now() + UNREACHABLE_MS);
+            }, { timeout: -1 });
+        } finally {
+            mode.active = false;
+        }
+        bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'shoot', ended, mode: MODE_NAME });
         tellModel(agent, pick, interrupted, result, line);
     }
 

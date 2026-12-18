@@ -3,7 +3,7 @@
 // taken only one mob at a time and only when fit for it, and one owner per threat.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideMobThreat, chooseFight, joinsFight, ordersAfterGivingUp, fightScope, LOW_HEALTH, isRanged, isMelee, explainsHit } from '../../src/agent/reflexes/mob_decide.js';
+import { decideMobThreat, chooseFight, joinsFight, ordersAfterGivingUp, fightScope, shotTargets, LOW_HEALTH, isRanged, isMelee, explainsHit } from '../../src/agent/reflexes/mob_decide.js';
 import { createClaims } from '../../src/agent/reflexes/claims.js';
 
 const self = (fields = {}) => ({ position: { x: 0, y: 64, z: 0 }, health: 20, food: 20, gameMode: 'survival', ...fields });
@@ -230,4 +230,46 @@ test('a hit is put down to a mob in view only on the side it came from: hit from
     assert.equal(explainsHit(zombie, null, here), true, 'no side felt: the zombie in view will do');
     const far = { name: 'zombie', position: { x: 0, y: 64, z: -12 }, distance: 12, aggressive: false };
     assert.equal(explainsHit(far, { x: 0, z: -1 }, here), false, 'one that couldn\'t have dealt it, whichever side');
+});
+
+// ---- The shots (shotTargets): Mindcraft-CE's bow, taken over by the fight ----
+
+const archer = (fields = {}) => self({ shoots: true, ...fields });
+const ids = list => list.map(mob => mob.id);
+
+test('with a bow: an archer that has come for the bot and the flyers in view are shot, nearest first', () => {
+    const skeleton = mob('skeleton', 12, { aiming: true });
+    const blaze = mob('blaze', 20);
+    const phantom = mob('phantom', 9, { aggressive: false });
+    assert.deepEqual(ids(shotTargets([skeleton, blaze, phantom], archer())), [phantom.id, skeleton.id, blaze.id]);
+    assert.deepEqual(shotTargets([skeleton, blaze], self()), [], 'no bow, no shots');
+    assert.deepEqual(shotTargets([mob('skeleton', 12, { aiming: false, aggressive: false })], archer()), [], 'an archer minding its own business');
+    assert.deepEqual(shotTargets([mob('ghast', 60)], archer()), [], 'a ghast beyond 48');
+    assert.deepEqual(shotTargets([mob('zombie', 10)], archer()), [], 'a zombie is the sword\'s');
+});
+
+test('no shots at low health, with a melee mob close, a creeper near, or in creative', () => {
+    const blaze = () => mob('blaze', 15);
+    assert.deepEqual(shotTargets([blaze()], archer({ health: LOW_HEALTH - 1 })), []);
+    assert.deepEqual(shotTargets([mob('zombie', 3), blaze()], archer()), [], 'a zombie in reach is a fight or a retreat');
+    assert.deepEqual(shotTargets([mob('creeper', 6, { aggressive: false }), blaze()], archer()), [], 'the creeper reflex\'s');
+    assert.equal(shotTargets([mob('creeper', 10, { aggressive: false }), blaze()], archer()).length, 1, 'a creeper further off');
+    assert.deepEqual(shotTargets([blaze()], archer({ gameMode: 'creative' })), []);
+});
+
+test('only what an arrow reaches, what is free to take on, and what no order keeps it from', () => {
+    const blaze = mob('blaze', 15);
+    assert.deepEqual(shotTargets([blaze], archer(), { shootable: () => false }), [], 'no clear shot');
+    assert.deepEqual(shotTargets([blaze], archer(), { givenUp: id => id === blaze.id }), [], 'given up on');
+    assert.deepEqual(shotTargets([blaze], archer(), { ownerOf: () => 'mob_safety' }), [], 'another reflex has it');
+    assert.equal(shotTargets([blaze], archer(), { ownerOf: () => 'self_defense' }).length, 1, 'the fight has it already');
+    assert.deepEqual(shotTargets([blaze], archer(), { orderOf: () => ({ stance: 'flee' }) }), [], 'told to flee');
+    assert.equal(shotTargets([blaze], archer(), { orderOf: () => ({ stance: 'fight' }) }).length, 1, 'told to fight');
+    assert.deepEqual(shotTargets([{ ...blaze, seenNow: false }], archer()), [], 'a stand-in is never shot at');
+});
+
+test('rule 4: a skeleton the fight will shoot is not hidden from', () => {
+    const skeleton = mob('skeleton', 12, { aiming: true });
+    assert.equal(decideMobThreat([skeleton], archer()).stance, 'take_cover', 'the decision alone still hides');
+    assert.equal(decideMobThreat([skeleton], archer(), { shooting: m => m.id === skeleton.id }).stance, 'ignore');
 });
