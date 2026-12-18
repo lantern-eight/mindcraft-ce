@@ -16,7 +16,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   bow skills pick only mobs the bot may attack. See [docs/good-neighbor.md](docs/good-neighbor.md).
 - **The fight shoots back with a bow.** With a bow and arrows, the threat reflexes' fight takes Mindcraft-CE's
   shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
-  from where the bot stands instead of hidden from. See [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
+  from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
+  a sword in hand with phantoms about and no bow. See [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
 
 ### Changed
 

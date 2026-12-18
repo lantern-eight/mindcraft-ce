@@ -24,11 +24,16 @@
 //     has come for the bot, or a ghast, a blaze or a phantom, that an arrow reaches from where the bot stands.
 //     How it shoots is Mindcraft-CE's (skills.js): the archers in sight from where it stands (`fightArchers`),
 //     or the flyers in sight (`shootFlyers`), each arrow under the good-neighbor guard on the bow.
+//   - With nothing to fight or shoot, Mindcraft-CE's small answers: a slime or a magma cube in reach is swiped
+//     at where the bot stands, whatever it is doing (cubeToSwipe), and with phantoms in view and no bow the
+//     weapon is put in hand while the bot is idle (armForPhantoms).
 import convoManager from '../conversation.js';
 import * as world from '../library/world.js';
 import { log, fightArchers, shootFlyers } from '../library/skills.js';
 import { describeDirection } from '../perception/perception.js';
-import { chooseFight, joinsFight, fightScope, shotTargets, LOW_HEALTH } from './mob_decide.js';
+import { armForPhantoms, chooseFight, cubeToSwipe, joinsFight, fightScope, shotTargets, LOW_HEALTH } from './mob_decide.js';
+import { bestWeapon } from './decide.js';
+import { editionOf } from '../edition/index.js';
 import { fightMelee } from './melee.js';
 import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
@@ -41,6 +46,7 @@ const TELL_AGAIN_MS = 60000;
 // A mob the fight couldn't find a way to is passed over for this long, then asked about again. Meanwhile the
 // mob reflex deals with it (gaveUpOn): an archer on a ledge is hidden from, not stood under.
 const UNREACHABLE_MS = 5000;
+const SWIPE_MS = 600; // between swipes at a slime or a magma cube in reach
 
 /**
  * @param {object} options
@@ -56,6 +62,7 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
     const dying = new Set();
 
     const unreachable = new Map(); // mob id -> until when
+    let swipedAt = 0;
     const isGivenUp = id => (givenUp.get(id) ?? 0) > now() || (unreachable.get(id) ?? 0) > now();
 
     const mode = {
@@ -79,6 +86,7 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
         if (!pick) {
             const shots = self.shoots ? shotTargets(mobs, self, { shootable: inBowShot(bot), ownerOf, givenUp: isGivenUp, orderOf }) : [];
             if (shots.length) shoot(agent, shots, self).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));
+            else answerSmall(agent, mobs, self, orderOf).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));
             return;
         }
         const entity = mobInView(bot, pick.id);
@@ -163,6 +171,37 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
         }
         bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'shoot', ended, mode: MODE_NAME });
         tellModel(agent, pick, interrupted, result, line);
+    }
+
+    // A slime or a magma cube in reach is swiped at where the bot stands, once a beat, without an action: it
+    // neither stops the bot's work nor is gone after. With phantoms about and no bow, the weapon goes in hand.
+    async function answerSmall(agent, mobs, self, orderOf) {
+        const bot = agent.bot;
+        const edition = editionOf(bot.registry);
+        // The hand is left alone while the pathfinder digs or builds with it.
+        const handFree = () => !bot.targetDigBlock && !bot.pathfinder?.isBuilding?.();
+        const weaponInHand = async () => {
+            const weapon = bestWeapon(bot.inventory.items().map(item => item.name), edition.meleeOf);
+            if (!weapon || bot.heldItem?.name === weapon || !handFree()) return;
+            const item = bot.inventory.items().find(i => i.name === weapon);
+            if (item) await bot.equip(item, 'hand');
+        };
+        const cube = cubeToSwipe(mobs, self, { orderOf, givenUp: isGivenUp, aggression: Boolean(bot.modes?.isOn?.('aggression')) });
+        if (cube) {
+            if (now() - swipedAt < SWIPE_MS) return;
+            swipedAt = now();
+            const entity = mobInView(bot, cube.id);
+            if (!entity) return;
+            try {
+                await weaponInHand();
+                await bot.lookAt(entity.position.offset(0, (entity.height ?? 0.5) * 0.6, 0), true);
+                bot.attack(entity);
+            } catch { /* refused, gone, or the hand busy: there is another beat */ }
+            return;
+        }
+        if (armForPhantoms(mobs, self) && agent.isIdle() && !/sword|_axe/.test(bot.heldItem?.name ?? '')) {
+            try { await weaponInHand(); } catch { /* next round */ }
+        }
     }
 
     // As the stock reflex did: when the fight stopped what the bot was doing, the model is told. Once per mob.

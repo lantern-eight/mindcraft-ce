@@ -27,7 +27,8 @@
 // A bow and arrows add the shots (shotTargets, run by `self_defense`): an archer that has come for the bot, or a
 // ghast, a blaze or a phantom in view, that the bot has a clear shot at, is shot from where the bot stands. Not
 // while a melee mob is close (that is a fight in reach, or a retreat) or a creeper near (the creeper reflex's).
-// These are Mindcraft-CE's own shots (src/agent/combat.js), taken over by the fight.
+// These are Mindcraft-CE's own shots (src/agent/combat.js), taken over by the fight, as are its swipe at a
+// slime or a magma cube in reach (cubeToSwipe) and its weapon in hand for phantoms (armForPhantoms).
 //
 // Gear widens rules 4 to 6 (fightScope): armed with a sword or an axe, three melee mobs at once are a fight,
 // not a crowd, and an archer (a skeleton or its kin) is rushed instead of hidden from; in a full iron set or
@@ -298,6 +299,43 @@ export function shotTargets(mobs, self, { shootable = () => true, ownerOf = () =
         .filter(mob => (SHOT_DOWN.has(mob.name) && mob.distance <= SHOOT_WITHIN) || (isArcher(mob) && comesFor(mob)))
         .filter(mob => free(mob) && shootable(mob))
         .sort((a, b) => a.distance - b.distance);
+}
+
+// Mindcraft-CE's swipe (combat.js): a slime or a magma cube hops slowly and harms only by touch, and shows the
+// game no target, so the fight never takes one on; one in reach is swiped at where the bot stands, never gone after.
+const CUBES = new Set(['slime', 'magma_cube']);
+const SWIPE_WITHIN = 3.2;
+
+/**
+ * The slime or magma cube to swipe at where the bot stands: the nearest in reach that the bot is free to hit
+ * (not one it was told to leave alone or keep away from, not one given up on). None with aggression on, which
+ * goes after cubes itself, or in creative.
+ * @param {object[]} mobs - as for decideMobThreat
+ * @param {object} self - as for decideMobThreat
+ * @param {object} [extra]
+ * @param {(mob: object) => {stance: string}|null} [extra.orderOf]
+ * @param {(id: number) => boolean} [extra.givenUp]
+ * @param {boolean} [extra.aggression] - whether the aggression mode is on
+ * @returns {object|null}
+ */
+export function cubeToSwipe(mobs, self, { orderOf = noOrders, givenUp = () => false, aggression = false } = {}) {
+    if (aggression || self.gameMode === 'creative' || self.gameMode === 'spectator') return null;
+    const stanceOf = mob => orderOf(mob)?.stance ?? null;
+    return mobs.filter(mob => mob.seenNow && CUBES.has(mob.name) && mob.distance <= SWIPE_WITHIN && !givenUp(mob.id)
+        && stanceOf(mob) !== 'ignore' && stanceOf(mob) !== 'flee')
+        .sort((a, b) => a.distance - b.distance)[0] ?? null;
+}
+
+/**
+ * Whether to have the weapon in hand for phantoms (Mindcraft-CE's, combat.js): one is in view, the bot has a
+ * sword or an axe and no bow. A phantom swoops faster than a weapon is taken out, and the reflex that hits one
+ * in reach (src/agent/reflexes.js) hits with whatever is held.
+ * @param {object[]} mobs - as for decideMobThreat
+ * @param {object} self - as for decideMobThreat, with `armed` and `shoots`
+ */
+export function armForPhantoms(mobs, self) {
+    if (self.shoots || !self.armed || self.gameMode === 'creative' || self.gameMode === 'spectator') return false;
+    return mobs.some(mob => mob.seenNow && mob.name === 'phantom');
 }
 
 /**

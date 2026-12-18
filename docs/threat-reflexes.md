@@ -256,6 +256,16 @@ flee from or leave alone. An archer the fight shoots at is not hidden from. How 
 player or spared mob in its path, [good-neighbor.md](good-neighbor.md)). A mob the bow can't finish is left to
 the rest of the reflexes for a while, as one the fight gives up on.
 
+Two smaller answers are Mindcraft-CE's too. **A slime or a magma cube in reach** (3.2 blocks) is swiped at where
+the bot stands, whatever it is doing, and never gone after: it hops slowly, harms only by touch, and shows the
+game no target, so the fight never takes one on. With `aggression` on, cubes are aggression's. **With phantoms
+in view and no bow**, a bot with a sword or an axe puts it in hand while idle: a phantom swoops faster than a
+weapon is taken out, and the reflex that hits one in reach (`src/agent/reflexes.js`) hits with whatever is held.
+
+Building up out of a pack's reach (`towerFight`) stays `aggression`'s. With the threat reflexes on, the fight
+takes a pack first where its gear and the standing orders say to (a bot with a sword fights zombies however
+many come), and the mob reflex backs away from the rest.
+
 ## The Shield
 
 A shield the bot carries goes in its off-hand as a fight or a move away from danger starts, when the
