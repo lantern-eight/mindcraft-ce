@@ -15,6 +15,8 @@
 //   4. Sticks asked for twice over with bamboo and planks both in the bag: the planks' recipe, which can be made
 //      that many times, not the bamboo's, which can be made once.
 //   5. Three pickaxes in a row at a crafting table the bot puts down.
+//   6. A stone pickaxe from cobblestone and a furnace from cobbled deepslate: recipes that take any stone of a
+//      kind, which a Bedrock server writes as a tag and not as the stones.
 import assert from 'node:assert/strict';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -157,6 +159,20 @@ try {
         assert.equal(count('wooden_pickaxe'), 3, `pickaxes made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
         assert.equal(count('oak_planks'), 0, `planks used; the bag holds ${JSON.stringify(bag())}`);
         assert.equal(count('stick'), 0, `sticks used; the bag holds ${JSON.stringify(bag())}`);
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+    }));
+
+    await step('6: a stone pickaxe and a furnace, from two of the stones their recipes take', () => roundsOf(async () => {
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+        await startWith({ cobblestone: 3, stick: 2, crafting_table: 1 });
+        assert.ok(await craft('stone_pickaxe', 1, 60000), said());
+        assert.equal(count('stone_pickaxe'), 1, `pickaxe made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
+        assert.equal(count('cobblestone'), 0, `cobblestone used; the bag holds ${JSON.stringify(bag())}`);
+        await cmd(`fill -3 -60 -3 3 -57 3 air`);
+        await startWith({ cobbled_deepslate: 8, crafting_table: 1 });
+        assert.ok(await craft('furnace', 1, 60000), said());
+        assert.equal(count('furnace'), 1, `furnace made; the bag holds ${JSON.stringify(bag())}. The bot said: ${said()}`);
+        assert.equal(count('cobbled_deepslate'), 0, `deepslate used; the bag holds ${JSON.stringify(bag())}`);
         await cmd(`fill -3 -60 -3 3 -57 3 air`);
     }));
 

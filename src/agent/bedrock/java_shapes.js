@@ -14,6 +14,7 @@
 //
 // This is a mineflayer plugin: load it after the bot is created and it runs once the adapter's own
 // plugins are in place.
+import { fitsTag } from './item_tags.js';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -101,14 +102,9 @@ const ADAPTER_RECIPE = Symbol("the adapter's own form of a recipe");
 
 // A recipe may ask for "any planks" instead of one kind. For the arithmetic the skills do (do I hold
 // enough?) that has to be one item: the kind the bot is holding if it holds one, else the first kind the
-// game data lists. The match is by name, as the adapter's own is: it has no table of what belongs to a tag.
-function tagFits(tag) {
-    const stem = String(tag).replace(/^minecraft:/, '').replace(/s$/, '');
-    return name => typeof name === 'string' && name.includes(stem);
-}
-
+// game data lists. What belongs to a tag is item_tags.js's to say.
 function itemForTag(bot, tag) {
-    const fits = tagFits(tag);
+    const fits = fitsTag(bot.registry, tag);
     const held = bot.inventory?.items?.().find(item => fits(item.name));
     if (held) return held.type;
     const listed = (bot.registry?.itemsArray ?? []).find(item => fits(item.name));
@@ -143,7 +139,7 @@ function holdsIngredients(bot, recipe) {
         need.set(key, (need.get(key) ?? 0) + (ingredient.count || 1));
     }
     for (const [key, count] of need) {
-        const fits = typeof key === 'string' ? (fitsTag => item => fitsTag(item.name))(tagFits(key.slice(1))) : item => item.type === key;
+        const fits = typeof key === 'string' ? (fits => item => fits(item.name))(fitsTag(bot.registry, key.slice(1))) : item => item.type === key;
         if (items.filter(fits).reduce((n, item) => n + (item.count ?? 1), 0) < count) return false;
     }
     return true;
