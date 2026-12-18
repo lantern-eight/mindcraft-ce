@@ -166,7 +166,9 @@ player sees of it:
 | Any other mob: a cow on a hillside, a zombie, a skeleton | Yes |
 
 The last two rows of "no" are for animals, which leave a player alone: a zombie shut in a pit, or a baby zombie,
-is fought like any other.
+is fought like any other. Hostile here is what a mob is (a zombie, a skeleton), or a neutral mob showing its
+anger: a cow or a llama the bot has struck is not made an enemy by that, so a fenced-in one it hunts on a
+player's leave uses that leave up.
 
 Asked to attack a kind of mob, the bot takes the nearest one it may: the wild cow, not the calf beside it.
 Its hunting passes over the ones that are someone's, and its self-defense backs away from a hostile mob that is.

@@ -165,7 +165,12 @@ function installMobRule(agent, rules, { blockAt, javaName, edition, blockCommand
     const leave = createHuntLeave();
     const rule = createMobRule({
         rules: { players: rules.protect_players === true, animals: rules.protect_animals === true },
-        isHostile: entity => mc.isHostile(entity),
+        // Hostile by what it is (a zombie), or a neutral mob showing its own anger: not an animal the bot went for.
+        // Mindcraft-CE remembers each mob the bot attacks as provoked for a while (library/mobs.js noteAggro), and
+        // its isHostile counts that, so a fenced-in cow the bot hunts on leave would pass as hostile, its hits
+        // would use none of the leave, and the leave would go on to the next cow in the pen.
+        isHostile: entity => mc.isHostile(entity) && !mc.isHarmless(entity)
+            && (!mc.isNeutral(entity) || (Boolean(bot.registry) && edition().isAngered(bot.registry, entity))),
         isBaby: entity => Boolean(bot.registry) && edition().isBaby(entity, bot.registry),
         isTamed: entity => Boolean(bot.registry) && edition().isTamed(bot.registry, entity),
         nameTagOf,
