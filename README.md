@@ -124,8 +124,9 @@ answer, and says when new code must go through it.
    match it.
 5. Run `node main.js`.
 
-Model providers, profiles, online servers, Docker and the rest are covered in
-[docs/setup.md](docs/setup.md).
+Model providers, profiles, online servers, Docker and the rest are covered in Mindcraft-CE's guides, listed in
+[docs/README.md](docs/README.md): [getting started](docs/getting-started.md), [models](docs/models.md),
+[profiles](docs/profiles.md), [running](docs/running.md) and [configuration](docs/configuration.md).
 
 ## Fair-Play Settings
 
@@ -266,7 +267,7 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/explore.md](docs/explore.md) | Exploring: the two commands, how the bot keeps its heading and gets round what is in the way, and why it is fair |
 | [docs/prompt-caching.md](docs/prompt-caching.md) | How a model request is laid out so its start repeats, and the cache markers Claude gets |
 | [docs/edition-seam.md](docs/edition-seam.md) | What differs between Java and Bedrock below mineflayer, the one place this fork asks about it, and how to add a question |
-| [docs/setup.md](docs/setup.md) | Setup and configuration: providers, profiles, servers, Docker (inherited from Mindcraft-CE) |
+| [docs/README.md](docs/README.md) | Mindcraft-CE's guides: getting started, models and providers, profiles, running on servers and in Docker, configuration (inherited) |
 | [docs/agent-system.md](docs/agent-system.md) | Native tools and the Brain, Task and RP agents (inherited) |
 | [docs/bedrock.md](docs/bedrock.md) | Bedrock Edition: what works, what doesn't, how to try it and how to test it |
 | [docs/core-hooks.md](docs/core-hooks.md) | Every edit this fork makes to an inherited file, and why |
@@ -322,7 +323,7 @@ The merge is the easy part. What to expect, and what to do after it:
 
 | What upstream changed | What happens | What to do |
 |---|---|---|
-| `README.md` | A conflict every time, because this fork's is rewritten | Keep this one. Copy anything useful from theirs into [docs/setup.md](docs/setup.md) |
+| `README.md` | A conflict every time, because this fork's is rewritten | Keep this one. Setup and configuration live in Mindcraft-CE's guides under `docs/` ([docs/README.md](docs/README.md)), which merge as they are |
 | A file this fork hooks | Usually merges by itself. Now and then, a conflict at the hook | Fix it by hand. [docs/core-hooks.md](docs/core-hooks.md) lists every hook and why it is there |
 | New code that searches the bot directly | Merges cleanly | A lint test fails and names the line. Send the search through `world.js` |
 | A change next to one of this fork's own edits | Merges cleanly but can come out wrong: a function both sides added, now there twice, or this fork's condition left in front of their new branch so it never runs | Read `git diff HEAD` of every inherited file that merged by itself |

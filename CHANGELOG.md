@@ -21,6 +21,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- **Setup and configuration are Mindcraft-CE's new guides.** `docs/setup.md`, the fork's copy of Mindcraft-CE's
+  old setup guide, is gone: [docs/README.md](docs/README.md) lists the guides that replace it (getting started,
+  models, profiles, running, configuration), with this fork's game versions and a pointer to Bedrock.
 - **Each release's route round and perception bench result is a file of its own.** They were kept in one file
   each that grew with every release: the routes' was 745 KB. Now `tests/live/route_results/` and
   `tests/live/perception_bench_results/` hold a file named after each release, so a release adds two files, and

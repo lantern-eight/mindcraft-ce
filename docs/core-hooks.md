@@ -177,7 +177,7 @@ These inherited files are also changed, with no effect on how the bot behaves:
 
 | File | Change |
 |---|---|
-| `README.md` | Rewritten for this fork. Mindcraft-CE's setup and configuration guide moved to `docs/setup.md` |
+| `README.md` | Rewritten for this fork. Setup and configuration are in Mindcraft-CE's guides under `docs/` ([docs/README.md](README.md)) |
 | `package.json`, `package-lock.json` | A `version` field for this fork's own releases, and a `license` field naming both licenses. `mineflayer` and `minecraft-data` come from GitHub, and `overrides` pin `minecraft-protocol`, `prismarine-chunk` and `prismarine-physics` the same way, for Minecraft 26.3; `mineflayer-pathfinder` comes from GitHub for a fix of this fork's (see [Dependencies Pinned to a Branch](#dependencies-pinned-to-a-branch)). The camera's packages (`prismarine-viewer`, `three`, `canvas`, `node-canvas-webgl`) are `optionalDependencies`, and `postinstall` runs `patches/apply.js`, which runs patch-package as before but passes over the patch of an optional package left out of the install |
 | `.gitignore` | Ignores `plans/`, the folder for private working notes, and `training/`, where training traces are written |
 | `docker-compose.yml` | Mounts `./training` beside `./bots`, so the training traces a container records are kept on the host |

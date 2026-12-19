@@ -406,7 +406,8 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `docs/upstream.md`, `docs/prompt-caching.md`, `docs/training-traces.md`, `docs/gym.md`
 - `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, and this file, and on the `bedrock` branch `CHANGELOG-bedrock.md`
 
-`docs/setup.md` is Mindcraft-CE's setup guide with its links adjusted, and stays under MIT.
+Mindcraft-CE's guides in `docs/` (listed in `docs/README.md`) stay under MIT; `docs/getting-started.md`,
+`docs/configuration.md` and `docs/FAQ.md` name this fork's game versions.
 
 ## Keeping This File True
 
