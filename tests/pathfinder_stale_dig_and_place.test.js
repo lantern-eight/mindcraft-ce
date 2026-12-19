@@ -18,7 +18,7 @@ async function tickUntil(bot, check, limit = 100) {
     assert.fail('timed out waiting');
 }
 
-test('a placement answered after its path was dropped leaves the next placement alone', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('a placement answered after its path was dropped leaves the next placement alone', async t => {
     const bot = pathfinderBot({ blocks: flat, position: new Vec3(0.5, 70, 0.5), items: [{ name: 'dirt', count: 16 }] });
     t.after(() => bot.end());
     const resets = [];
@@ -26,9 +26,9 @@ test('a placement answered after its path was dropped leaves the next placement 
     bot.pathfinder.setGoal(new pf.goals.GoalBlock(0, 72, 0)); // two blocks up: a pillar
     await tickUntil(bot, () => bot.pending('place'));
     const first = bot.pending('place');
-    // A block changes beside the pillar: the path is dropped. The next one places a block of its own, once the
-    // first is answered (see pathfinder_one_at_a_time.test.js).
-    bot.setBlock(new Vec3(1, 70, 0), 'dirt');
+    // The path is dropped: sent again, as a new walk to the same place is. The next one places a block of its
+    // own, once the first is answered (see pathfinder_one_at_a_time.test.js).
+    bot.pathfinder.setGoal(new pf.goals.GoalBlock(0, 72, 0));
     await bot.tick(2);
     resets.length = 0;
     first.fail(); // the server refuses the first placement, late
