@@ -31,7 +31,7 @@ src/agent/commands/tools/augments/
 /plans/
 
 # Training traces (docs/training-traces.md): what each run of a bot recorded, on this computer only.
-/training/
+/training
 
 # The machines the fleet runner (tests/live/fleet.js) uses: names and addresses, kept out of the repository.
 /fleet.json

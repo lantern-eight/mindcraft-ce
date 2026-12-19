@@ -11,9 +11,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
-- Pulling this release no longer swaps a checkout's `server_data` folder for a link: 1.54.0 tracked a link of that
-  name by mistake, and checking it out removed the folder (the fleet's rounds and caches) to put the link in its
-  place. Git now ignores `server_data` whether it is a folder or a link.
+- **Updating to 1.54.0 removed a checkout's `server_data` folder.** 1.54.0 tracked a link named `server_data` by
+  mistake, and git removed the folder, which it ignores and so counts as expendable, to put the link in its place:
+  the live tests' rounds, route maps and caches went with it. The link is gone, and git ignores `server_data` and
+  `training` by name, whether each is a folder or a link, so nothing can be tracked over the training traces either.
+  A test fails if anything is tracked there, or if any tracked file is a link.
 
 ## [1.54.0-bedrock.1.57.0] - 2026-12-19
 
