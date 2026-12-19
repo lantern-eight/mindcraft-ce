@@ -5,13 +5,13 @@ import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
 import { fillOrder } from './fill_order.js';
-import { walkWith, wastedDigPrice } from './last_resort.js';
+import { walkWith, walkHandlesStuck, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
 import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
-import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, pitWayOut } from './look_first.js';
+import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { digsStairs } from './dig_down_way.js';
 import { smeltWayOf } from './smelt_way.js';
@@ -3533,6 +3533,9 @@ export async function goToGoal(bot, goal) {
     let stuck_error = null;
     const onPathReset = (reason) => {
         if (reason !== 'stuck') return;
+        // Fork hook (docs/core-hooks.md, 39): an installed way of walking that deals with getting stuck (looks round,
+        // backs out, tries another way) decides when the walk gives up; counted here too, it was ended after one try.
+        if (walkHandlesStuck()) return;
         const pos = bot.entity.position;
         stuck_resets = stuck_pos && stuck_pos.distanceTo(pos) < 1 ? stuck_resets + 1 : 1;
         stuck_pos = pos.clone();
@@ -5657,6 +5660,10 @@ export async function goToSurface(bot) {
             }
         }
         if (spots.length === 0) return null;
+        // Fork hook (docs/core-hooks.md, 20): where none of these is known to be ground under open air (a sealed
+        // cave's roofs, under fair play), the way is up, to the highest of them (look_first.js).
+        const up = climbToward(bot, spots, pos);
+        if (up) return up;
         // the ground level around here, not a tree or a tower, nor the bottom of a shaft
         const heights = spots.map(spot => spot.y).sort((a, b) => a - b);
         const surface_y = heights[Math.floor(heights.length / 2)];
