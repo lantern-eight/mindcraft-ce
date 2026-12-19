@@ -29,7 +29,7 @@ test('a dig whose update drops the path is finished, not called off', async t =>
     assert.equal(bot.pathfinder.goal, null, 'the goal was reached');
 });
 
-test('sand a dig brings down is waited for, when the dig\'s update dropped the path', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('sand a dig brings down is waited for, when the dig\'s update dropped the path', { skip: "the fork's pathfinder digs on and digs again what falls in (dugCells, digOutHead), where Mindcraft-CE's waits for the sand to land" }, async t => {
     const bot = pathfinderBot({ blocks: underSand, position: new Vec3(0.5, 70, 0.5) });
     t.after(() => bot.end());
     bot.pathfinder.keepPathOnOwnChanges = false;
