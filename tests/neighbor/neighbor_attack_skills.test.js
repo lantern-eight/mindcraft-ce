@@ -13,11 +13,12 @@ import { setSearchLook } from '../../src/agent/library/search_look.js';
 import { mobsAround, ordersFor } from '../../src/agent/reflexes/mobs.js';
 import { chooseFight, decideMobThreat, joinsFight } from '../../src/agent/reflexes/mob_decide.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { dies } from '../helpers/deaths.js';
 
 const registry = minecraftData(GAME_VERSION);
 
 // A bot with what the attack skills and the modes touch, at the origin with these mobs around. A mob the
-// combat plugin is told to attack dies at once.
+// combat plugin is told to attack dies at once, where the bot sees it die.
 function botAmong(mobs) {
     const attacked = [];
     const bot = {
@@ -26,7 +27,7 @@ function botAmong(mobs) {
         entities: {},
         modes: { pause: () => {}, isOn: () => false },
         inventory: { items: () => [] },
-        pvp: { attack: mob => { attacked.push(mob.id); mobs.splice(mobs.indexOf(mob), 1); delete bot.entities[mob.id]; }, stop: () => {} },
+        pvp: { attack: mob => { attacked.push(mob.id); dies(mob); mobs.splice(mobs.indexOf(mob), 1); delete bot.entities[mob.id]; }, stop: () => {} },
         pathfinder: {
             movements: null, setMovements: () => {}, goto: async () => {},
             getPathTo: async () => ({ status: 'success', path: [] }),

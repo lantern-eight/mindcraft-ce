@@ -28,6 +28,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   each that grew with every release: the routes' was 745 KB. Now `tests/live/route_results/` and
   `tests/live/perception_bench_results/` hold a file named after each release, so a release adds two files, and
   the records are read in release order.
+- **Generated code runs through one runner.** Mindcraft-CE's code now compiles through `compile(src)`, which
+  hands back the function to run; under fair play that is fair play's runner, which gives the code the fair bot
+  and plain values only, and otherwise Mindcraft-CE's sandbox. Augments compile the same way.
 - **With the threat reflexes on, Mindcraft-CE's combat plans are made for `aggression` alone.** Its getting
   away from mobs ran in `self_preservation`, ahead of the mob reflex, and took its turn: a skeleton was run
   from instead of hidden from. Its shots went to `self_defense`, which is the reflexes' fight and never took
@@ -60,6 +63,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
   goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
   list counted as food there. They ask the edition seam now, as everything else that needs the table does.
+- **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
+  the block under its next step without turning to it, which only a bot that sees all round can do: through a
+  player's view it stopped at once, saying lava, water or a drop was on every side. It looks down at each cell
+  before it digs it or steps onto it now.
 - **With fair play off, the bot fights hand to hand again.** The fight's sprint at a mob read the cells on the
   way as plain spots, which only fair play's reads took: with it off, each fight failed and began again without
   a swing, and a bot with a sword died to one skeleton. The bot's own reads take a plain spot now too.

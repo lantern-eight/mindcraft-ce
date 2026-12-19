@@ -11,11 +11,11 @@ import { loader as autoEat } from 'mineflayer-auto-eat';
 import plugin from 'mineflayer-armor-manager';
 import { editionOf } from '../agent/edition/index.js';
 import { placeClear } from '../agent/library/place_clear.js';
-import { watchAggro } from '../agent/library/mobs.js';
+import { watchAggro, watchDeaths } from '../agent/library/mobs.js';
 import { startTickPhase } from './tick.js';
 // Which mobs are enemies depends on what they have done to the bot, which is kept in mobs.js. The names stay here
 // for the many callers of mc.isHostile.
-export { isHuntable, isHostile, isNeutral, isHarmless, isBabyPiglin, noteAggro } from '../agent/library/mobs.js';
+export { isHuntable, isHostile, isNeutral, isHarmless, isBabyPiglin, isLitCreeper, noteAggro, hasDied } from '../agent/library/mobs.js';
 const armorManager = plugin;
 let mc_version = settings.minecraft_version;
 let mcdata = null;
@@ -63,25 +63,6 @@ function enableFabricRegistrySync(bot) {
  * @typedef {string} BlockName
 */
 
-// Woods whose trees have logs. Newer woods are listed with the version that added them; on an older
-// version their names match nothing, so the list can run ahead of the game.
-export const WOOD_TYPES = ['oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark_oak', 'mangrove', 'cherry',
-    'pale_oak', // 1.21.4+
-    'poplar'];  // 26.3+
-export const MATCHING_WOOD_BLOCKS = [
-    'log',
-    'planks',
-    'sign',
-    'boat',
-    'fence_gate',
-    'door',
-    'fence',
-    'slab',
-    'stairs',
-    'button',
-    'pressure_plate',
-    'trapdoor'
-];
 export const WOOL_COLORS = [
     'white',
     'orange',
@@ -205,6 +186,7 @@ export function initBot(username) {
 
     const bot = createBot(options);
     watchAggro(bot);
+    watchDeaths(bot);
     // what acts before the pathfinder and the other plugins in a tick: see tick.js
     startTickPhase(bot, 'early');
     bot._client.on('login', packet => {
@@ -269,7 +251,7 @@ export function initBot(username) {
  * @returns {{baby: boolean, profession: string|null, level: number|null}|null} null when not a villager
  */
 export function villagerOf(mob) {
-    return editionOf(mcdata).villagerOf(mob);
+    return editionOf(mcdata).villagerOf(mob, mcdata);
 }
 
 /**
@@ -318,6 +300,13 @@ export function actsWhenClicked(blockName) {
 const AIR_BLOCKS = new Set(['air', 'cave_air', 'void_air']);
 export function isAir(blockName) {
     return AIR_BLOCKS.has(blockName);
+}
+
+// Snow in each of its block forms: a layer, a full block, and powder snow. All of them break by hand in a moment,
+// though a layer and a block drop nothing without a shovel.
+const SNOW_BLOCKS = new Set(['snow', 'snow_block', 'powder_snow']);
+export function isSnow(blockName) {
+    return SNOW_BLOCKS.has(javaNameOf(blockName)); // Fork hook (docs/core-hooks.md, 72): the list is in Java's names
 }
 
 // The game's own names carry a `minecraft:` namespace, which models often write. The data is keyed by the

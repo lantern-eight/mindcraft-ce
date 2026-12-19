@@ -361,7 +361,7 @@ export function getNearbyPlayers(bot, maxDistance) {
     return res;
 }
 
-// Helper function to get villager profession from metadata
+// A villager's job and level, like "Librarian L2", or "Unknown".
 export function getVillagerProfession(entity) {
     // Where the game keeps a villager's job and age differs by edition, so the edition seam is asked.
     const villager = mc.villagerOf(entity);
@@ -477,11 +477,9 @@ export function getNearbyEntityTypes(bot) {
 }
 
 export function isEntityType(name) {
-    /**
-     * Check if a given name is a valid entity type.
-     * @param {string} name - The name of the entity type to check.
-     * @returns {boolean} - True if the name is a valid entity type, false otherwise.
-     */
+    // Check if a given name is a valid entity type.
+    // @param {string} name - The name of the entity type to check.
+    // @returns {boolean} - True if the name is a valid entity type, false otherwise.
     return mc.getEntityId(name) !== null;
 }
 
@@ -524,12 +522,10 @@ export function getNearbyBlockTypes(bot, distance=16) {
 }
 
 export async function isClearPath(bot, target) {
-    /**
-     * Check if there is a path to the target that requires no digging or placing blocks.
-     * @param {Bot} bot - The bot to get the path for.
-     * @param {Entity} target - The target to path to.
-     * @returns {boolean} - True if there is a clear path, false otherwise.
-     */
+    // Check if there is a path to the target that requires no digging or placing blocks.
+    // @param {Bot} bot - The bot to get the path for.
+    // @param {Entity} target - The target to path to.
+    // @returns {boolean} - True if there is a clear path, false otherwise.
     const kept = keptVerdict(bot, target); // fork hook: an answer found a moment ago (path_verdicts.js)
     if (kept !== undefined) return kept;
     let movements = new pf.Movements(bot);
@@ -556,16 +552,14 @@ export async function isClearPath(bot, target) {
 }
 
 export async function isEasyPath(bot, target, max_drop = 1) {
-    /**
-     * Check if there is a way to the target that is a short walk, and one the bot could walk back: no digging
-     * or placing, no door, no jump over a gap, no drop of more than max_drop, nothing climbed or dropped straight
-     * down (a ladder, a vine, a hole), and not much longer than the straight line. This is the test for going to
-     * an enemy: by any other way the bot arrives among them with no way out, and they can come to it instead.
-     * @param {Bot} bot - The bot to get the path for.
-     * @param {Entity} target - The target to path to.
-     * @param {number} max_drop - The furthest drop a step of the way may have. Defaults to 1.
-     * @returns {boolean} - True if there is such a way, false otherwise.
-     */
+    // Check if there is a way to the target that is a short walk, and one the bot could walk back: no digging
+    // or placing, no door, no jump over a gap, no drop of more than max_drop, nothing climbed or dropped straight
+    // down (a ladder, a vine, a hole), and not much longer than the straight line. This is the test for going to
+    // an enemy: by any other way the bot arrives among them with no way out, and they can come to it instead.
+    // @param {Bot} bot - The bot to get the path for.
+    // @param {Entity} target - The target to path to.
+    // @param {number} max_drop - The furthest drop a step of the way may have. Defaults to 1.
+    // @returns {boolean} - True if there is such a way, false otherwise.
     const movements = new pf.Movements(bot);
     movements.canDig = false;
     movements.scafoldingBlocks = [];
@@ -611,7 +605,8 @@ export function shouldPlaceTorch(bot) {
     if (!nearest_torch) {
         const block = worldQueries().blockAt(bot, pos);
         let has_torch = bot.inventory.findInventoryItem('torch');
-        return has_torch && block?.name === 'air';
+        // in a cave the bot stands in cave_air
+        return has_torch && mc.isAir(block?.name);
     }
     return false;
 }

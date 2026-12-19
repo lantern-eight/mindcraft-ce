@@ -144,8 +144,8 @@ function tableSize(registry) {
 const PROFESSIONS = ['unemployed', 'armorer', 'butcher', 'cartographer', 'cleric', 'farmer', 'fisherman',
     'fletcher', 'leatherworker', 'librarian', 'mason', 'nitwit', 'shepherd', 'toolsmith', 'weaponsmith'];
 
-// A mob's age: its `baby` entry found by name when the game data is at hand, else at the index the game gives
-// an animal's (see isBaby below).
+// A mob's age: its `baby` entry found by name when the game data is at hand (entryOf), else at the index the game
+// gives an animal's (see isBaby below).
 const isBaby = (entity, registry) => {
     const at = registry ? entryOf(registry, entity?.name, 'baby') : -1;
     return Boolean(entity?.metadata?.[at >= 0 ? at : 16]);
@@ -156,23 +156,28 @@ const fuseEntries = new WeakMap(); // registry -> { swell, ignited } metadata in
 function fuseEntriesOf(registry) {
     if (!registry || typeof registry !== 'object') return null;
     if (!fuseEntries.has(registry)) {
-        const keys = registry.entitiesByName?.creeper?.metadataKeys ?? [];
-        const swell = keys.indexOf('swell_dir'), ignited = keys.indexOf('is_ignited');
+        const swell = entryOf(registry, 'creeper', 'swell_dir'), ignited = entryOf(registry, 'creeper', 'is_ignited');
         fuseEntries.set(registry, swell < 0 ? null : { swell, ignited });
     }
     return fuseEntries.get(registry);
 }
 
 // Where a mob's flags are kept in its metadata, found by name once per game data and kind of mob (see
-// isAiming and isAggressive). Every mob has `living_entity_flags` and `mob_flags`; a few have more.
+// isAiming and isAggressive). Every mob has `living_entity_flags` and `mob_flags`; a few have more. Game data
+// before 1.19.4 names no fields, so there the fields Mindcraft reads are at the places they have had since 1.17
+// (a baby piglin's one later), and the rest are not known.
+const OLD_PLACES = { living_entity_flags: 8, health: 9, mob_flags: 15, swell_dir: 16, flags: 16, baby: 16 };
 const flagEntries = new WeakMap(); // registry -> Map(kind -> { name -> metadata index })
 function entryOf(registry, kind, name) {
     if (!registry || typeof registry !== 'object') return -1;
     if (!flagEntries.has(registry)) flagEntries.set(registry, new Map());
     const kinds = flagEntries.get(registry);
     if (!kinds.has(kind)) {
-        const keys = registry.entitiesByName?.[kind]?.metadataKeys ?? [];
-        kinds.set(kind, Object.fromEntries(keys.map((key, index) => [key, index])));
+        const keys = registry.entitiesByName?.[kind]?.metadataKeys;
+        const pig = registry.entitiesByName?.pig;
+        const namesNone = Boolean(pig) && !pig.metadataKeys; // game data before 1.19.4: it has the mobs, and names no fields
+        kinds.set(kind, keys ? Object.fromEntries(keys.map((key, index) => [key, index]))
+            : namesNone ? { ...OLD_PLACES, ...(kind === 'piglin' ? { baby: 17 } : {}) } : {});
     }
     return kinds.get(kind)[name] ?? -1;
 }
@@ -754,15 +759,16 @@ export const javaEdition = Object.freeze({
      * with no job, as a novice. So a villager the server sent no such entry for is that: unemployed, level 1.
      *
      * @param {object} entity - a mob the bot can see
+     * @param {object} [registry] - the bot's game data, to find its `baby` entry by name
      * @returns {{baby: boolean, profession: string|null, level: number|null}|null} null when it is not a
      *     villager; a job this list lacks, or a level that isn't a whole number, is null
      */
-    villagerOf(entity) {
+    villagerOf(entity, registry) {
         if (entity?.name !== 'villager') return null;
         const data = Object.values(entity.metadata ?? {})
             .find(value => value && typeof value === 'object' && value.villagerProfession !== undefined);
-        if (!data) return { baby: isBaby(entity), profession: PROFESSIONS[0], level: 1 };
-        return { baby: isBaby(entity), profession: PROFESSIONS[data.villagerProfession] ?? null, level: Number.isInteger(data.level) ? data.level : null };
+        if (!data) return { baby: isBaby(entity, registry), profession: PROFESSIONS[0], level: 1 };
+        return { baby: isBaby(entity, registry), profession: PROFESSIONS[data.villagerProfession] ?? null, level: Number.isInteger(data.level) ? data.level : null };
     },
 
     /**
