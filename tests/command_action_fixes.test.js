@@ -14,9 +14,10 @@ import { executeTool } from '../src/agent/commands/tool_registry.js';
 import { initModes } from '../src/agent/modes.js';
 import { serverProxy } from '../src/agent/mindserver_proxy.js';
 import { MemoryBank } from '../src/agent/memory_bank.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 async function loadGameData() {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
     const bot = initBot('GameData');
     bot.on('error', () => {});
     bot.emit('login');
@@ -278,7 +279,7 @@ test('!followPlayer accepts seconds and cleans up its goal and paused modes', as
     const goals = [], unpaused = [];
     const bot = {
         output: '', interrupt_code: false, entity: me,
-        registry: registryFactory(rootSettings.minecraft_version),
+        registry: registryFactory(GAME_VERSION),
         entities: { 0: me, 1: steve }, players: { Steve: { username: 'Steve' } },
         modes: { exists: () => true, isOn: () => false, pause() {}, unpause: name => unpaused.push(name) },
         pathfinder: { setMovements() {}, setGoal: goal => goals.push(goal) },

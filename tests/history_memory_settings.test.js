@@ -7,6 +7,7 @@ import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
 import { History } from '../src/agent/history.js';
 import { Prompter } from '../src/models/prompter.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 const spec = JSON.parse(readFileSync(new URL('../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
 
@@ -125,7 +126,7 @@ test('initBot asks the server for the configured view distance, and 0 keeps mine
     t.mock.method(console, 'log', () => {});
     const mc = await import('../src/utils/mcdata.js');
     async function botWith(settings) {
-        setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline', ...settings });
+        setSettings({ ...rootSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline', ...settings });
         const bot = mc.initBot('ViewDistanceTest');
         bot.on('error', () => {});
         bot.end();
@@ -138,7 +139,7 @@ test('initBot asks the server for the configured view distance, and 0 keeps mine
     assert.equal(await botWith({ bot_view_distance: 0 }), 'far');
     const olderSettings = { ...rootSettings };
     delete olderSettings.bot_view_distance;
-    setSettings({ ...olderSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...olderSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
     const bot = mc.initBot('ViewDistanceTest');
     bot.on('error', () => {});
     bot.end();

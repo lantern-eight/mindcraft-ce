@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
-import rootSettings from '../settings.js';
 import * as skills from '../src/agent/library/skills.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 test('goToNearestBlock ignores stale collect_failed entries and picks the nearest block', async () => {
     const near = new Vec3(-10, 64, 0);
@@ -12,8 +12,8 @@ test('goToNearestBlock ignores stale collect_failed entries and picks the neares
     const me = { id: 1, type: 'player', username: 'Andy', position: new Vec3(0.5, 64, 0.5) };
     const bot = {
         username: 'Andy', output: '', interrupt_code: false,
-        version: rootSettings.minecraft_version,
-        registry: registryFactory(rootSettings.minecraft_version),
+        version: GAME_VERSION,
+        registry: registryFactory(GAME_VERSION),
         entity: me, entities: { 1: me }, players: {},
         modes: { exists: () => false, isOn: () => false, pause() {}, unpause() {} },
         findBlocks: ({ matching, maxDistance = 16, count = 1, point }) => {

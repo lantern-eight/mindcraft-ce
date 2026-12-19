@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { Vec3 } from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import { pathfinderBot } from './helpers/pathfinder_bot.js';
+import { needsJavaMineflayer } from './helpers/bedrock_libraries.js';
 
 const require = createRequire(import.meta.url);
 const registry = require('minecraft-data')('1.21.11');
@@ -31,7 +32,9 @@ function diggingBot() {
 }
 const block = (name, position) => ({ name, type: registry.blocksByName[name].id, boundingBox: name === 'water' ? 'empty' : 'block', position });
 
-test('a dig that leaves water is finished, not aborted', async () => {
+// The fix is in the Java pin of mineflayer (PrismarineJS/mineflayer#4257). A Bedrock bot digs with the adapter's own
+// dig, which takes a block turned to water for broken.
+test('a dig that leaves water is finished, not aborted', { skip: needsJavaMineflayer }, async () => {
     for (const dug of ['ice', 'oak_slab']) { // oak_slab: a waterlogged one turns to water
         const bot = diggingBot();
         const position = new Vec3(1, 64, 1);

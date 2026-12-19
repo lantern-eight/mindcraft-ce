@@ -7,11 +7,12 @@ import Vec3 from 'vec3';
 import PrismarineRecipe from 'prismarine-recipe';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 // craftRecipe reads recipes from mcdata.js, which loads its game data when a bot logs in. A bot pointed at
 // a closed port never connects; telling it that it logged in loads the data all the same.
 async function loadGameData() {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
     const mc = await import('../src/utils/mcdata.js');
     const bot = mc.initBot('GameData');
     bot.on('error', () => {});
@@ -25,7 +26,7 @@ async function loadGameData() {
  * `stopAfter` crafts. With `oneAtATime` it crafts one at a time with a resync in between, as on a real server.
  */
 function stoppedCrafter(mc, items, { stopAfter, oneAtATime = false }) {
-    const { Recipe } = PrismarineRecipe(rootSettings.minecraft_version);
+    const { Recipe } = PrismarineRecipe(GAME_VERSION);
     const counts = { ...items };
     const count = itemId => counts[mc.getItemName(itemId)] ?? 0;
     let crafts = 0;

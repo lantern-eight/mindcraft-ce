@@ -23,7 +23,7 @@ const block = (name, position, extra = {}) => ({
 let gameData;
 async function loadGameData() {
     if (!gameData) {
-        setSettings({ ...rootSettings, minecraft_version: '1.21.11', host: '127.0.0.1', port: 1, auth: 'offline' });
+        setSettings({ ...rootSettings, minecraft_version: '1.21.11', minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
         const mc = await import('../src/utils/mcdata.js');
         const bot = mc.initBot('GameData');
         bot.on('error', () => {});

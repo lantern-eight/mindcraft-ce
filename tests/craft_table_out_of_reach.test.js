@@ -8,11 +8,12 @@ import Vec3 from 'vec3';
 import registryFactory from 'prismarine-registry';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 // craftRecipe reads recipes from mcdata.js, which loads its game data when a bot logs in. A bot pointed at
 // a closed port never connects; telling it that it logged in loads the data all the same.
 async function loadGameData() {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
     const mc = await import('../src/utils/mcdata.js');
     const bot = mc.initBot('GameData');
     bot.on('error', () => {});
@@ -37,8 +38,8 @@ function strandedCrafter(mc) {
     const block = (name, position) => ({ name, type: mc.getBlockId(name), position, drops: name === 'air' ? [] : [1],
         diggable: name !== 'air', boundingBox: name === 'air' ? 'empty' : 'block' });
     const bot = {
-        output: '', interrupt_code: false, version: rootSettings.minecraft_version,
-        registry: registryFactory(rootSettings.minecraft_version),
+        output: '', interrupt_code: false, version: GAME_VERSION,
+        registry: registryFactory(GAME_VERSION),
         entity: { position: new Vec3(0.5, 64, 0.2), height: 1.8, width: 0.6 },
         inventory: { slots, items: () => slots, findInventoryItem: name => slots.find(s => s.name === name) ?? null },
         modes: { isOn: () => false, pause: () => {}, unpause: () => {} },

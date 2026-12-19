@@ -6,6 +6,7 @@ import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
 import { onTick, startTickPhase } from '../src/utils/tick.js';
 import { installReflexes } from '../src/agent/reflexes.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 function closeBot(bot) {
     try { bot.end(); } catch (err) { /* already closed */ }
@@ -18,7 +19,7 @@ function closeBot(bot) {
 test('initBot registers early before plugins and starts the late phase after inject_allowed', async t => {
     t.mock.method(console, 'log', () => {});
     t.mock.method(console, 'warn', () => {});
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
     const mc = await import('../src/utils/mcdata.js');
     const bot = mc.initBot('TickOrderTest');
     bot.on('error', () => {});
@@ -54,7 +55,7 @@ test('matchServerHitbox matches Paper single-precision player dimensions', async
 test('initBot applies the server hitbox on login once physics is injected', async t => {
     t.mock.method(console, 'log', () => {});
     t.mock.method(console, 'warn', () => {});
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
     const mc = await import('../src/utils/mcdata.js');
     const bot = mc.initBot('HitboxLoginTest');
     bot.on('error', () => {});

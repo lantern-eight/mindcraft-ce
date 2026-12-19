@@ -9,7 +9,8 @@ import { attackEntity } from '../src/agent/library/skills.js';
 import { setWorldQueries } from '../src/agent/library/world_queries.js';
 import { guardBotActions, withAction } from '../src/agent/action_context.js';
 import { handBusy } from '../src/agent/hand.js';
-import settings from '../settings.js';
+import { watchAggro } from '../src/agent/library/mobs.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 const require = createRequire(import.meta.url);
 
@@ -18,7 +19,7 @@ function archerBot(target) {
     const bow = { name: 'bow', type: 1, count: 1 };
     const arrows = { name: 'arrow', type: 2, count: 32 };
     const bot = {
-        registry: require('prismarine-registry')(settings.minecraft_version),
+        registry: require('prismarine-registry')(GAME_VERSION),
         username: 'andy', output: '', interrupt_code: false,
         entity: { id: 0, position: new Vec3(0, 64, 0), eyeHeight: 1.62 },
         entities: { [target.id]: target },
@@ -33,6 +34,8 @@ function archerBot(target) {
         pathfinder: { setMovements() {}, stop() {}, goto: async () => {} },
         nearestEntity: () => null,
     };
+    // As the agent does right after initBot: what a mob shows (its health) is read in this bot's game data.
+    watchAggro(bot);
     return bot;
 }
 
@@ -40,7 +43,7 @@ function archerBot(target) {
 let next_id = 5;
 const zombie = () => ({ id: next_id++, type: 'hostile', name: 'zombie', height: 1.95, position: new Vec3(8, 64, 0), metadata: [] });
 // A death as the server tells it: the mob's health goes to nothing, then the mob is taken away.
-const HEALTH = require('minecraft-data')(settings.minecraft_version).entitiesByName.zombie.metadataKeys.indexOf('health');
+const HEALTH = require('minecraft-data')(GAME_VERSION).entitiesByName.zombie.metadataKeys.indexOf('health');
 const dies = mob => { mob.metadata[HEALTH] = 0; };
 const standInFor = mob => Object.freeze(Object.create(mob, { position: { value: mob.position.clone() } }));
 

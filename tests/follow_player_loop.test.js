@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
-import rootSettings from '../settings.js';
 import { ActionManager } from '../src/agent/action_manager.js';
 import { guardBotActions } from '../src/agent/action_context.js';
 import * as skills from '../src/agent/library/skills.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -20,7 +20,7 @@ function followBot({ itemCollecting = false } = {}) {
     const paused = new Set();
     const bot = Object.assign(new EventEmitter(), {
         username: 'Bot', output: '', interrupt_code: false, entity: me,
-        registry: registryFactory(rootSettings.minecraft_version),
+        registry: registryFactory(GAME_VERSION),
         entities: { 0: me, 1: steve }, players: { Steve: { username: 'Steve' } },
         inventory: { emptySlotCount: () => 30, items: () => [] },
         modes: {

@@ -9,11 +9,12 @@ import Vec3 from 'vec3';
 import registryFactory from 'prismarine-registry';
 import rootSettings from '../settings.js';
 import { setSettings } from '../src/agent/settings.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 // smeltItem reads smelting data from mcdata.js, which loads its game data when a bot logs in. A bot pointed
 // at a closed port never connects; telling it that it logged in loads the data all the same.
 async function loadGameData() {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, minecraft_version: GAME_VERSION, minecraft_edition: 'java', host: '127.0.0.1', port: 1, auth: 'offline' });
     const mc = await import('../src/utils/mcdata.js');
     const bot = mc.initBot('GameData');
     bot.on('error', () => {});
@@ -124,8 +125,8 @@ test('a furnace it placed that would not open is taken back', async () => {
     // Collecting it is a walk and a dig; here it is enough to see the bot set out to collect a furnace.
     const collecting = [];
     bot.on('mining_progress', ({ type }) => collecting.push(type));
-    bot.registry = registryFactory(rootSettings.minecraft_version);
-    bot.version = rootSettings.minecraft_version;
+    bot.registry = registryFactory(GAME_VERSION);
+    bot.version = GAME_VERSION;
     bot.pathfinder = { setMovements() {}, setGoal() {}, stop() {}, goto: () => Promise.reject(new Error('No path to the goal!')),
         getPathFromTo: function* () { yield { result: { status: 'noPath', path: [] } }; } };
     assert.equal(await smeltItem(bot, 'raw_iron', 1), false);

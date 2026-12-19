@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import Vec3 from 'vec3';
 import { attackNearest, attackEntity } from '../src/agent/library/skills.js';
-import settings from '../settings.js';
 import { dies } from './helpers/deaths.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 const require = createRequire(import.meta.url);
 
@@ -15,7 +15,7 @@ function swordBot(mobs, onAttack = () => {}) {
     const sword = { name: 'iron_sword', type: 3, count: 1 };
     const me = { id: 0, type: 'player', name: 'player', username: 'andy', position: new Vec3(0, 64, 0) };
     const bot = {
-        registry: require('prismarine-registry')(settings.minecraft_version),
+        registry: require('prismarine-registry')(GAME_VERSION),
         username: 'andy', output: '', interrupt_code: false,
         entity: me,
         entities: { 0: me },

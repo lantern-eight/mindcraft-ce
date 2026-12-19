@@ -6,12 +6,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
-import rootSettings from '../settings.js';
 import { getCommand } from '../src/agent/commands/index.js';
 import { showVillagerTrades } from '../src/agent/library/skills.js';
 import { villagerOf } from '../src/utils/mcdata.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
-const registry = registryFactory(rootSettings.minecraft_version);
+const registry = registryFactory(GAME_VERSION);
 const villager = (id, metadata) => ({ id, name: 'villager', type: 'mob', entityType: registry.entitiesByName.villager.id,
     position: new Vec3(id, 64, 0), metadata });
 const librarian = { 18: { villagerType: 2, villagerProfession: 9, level: 2 } };

@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
-import rootSettings from '../settings.js';
 import { ActionManager } from '../src/agent/action_manager.js';
 import { guardBotActions } from '../src/agent/action_context.js';
 import { getCommand } from '../src/agent/commands/index.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -19,7 +19,7 @@ function setup(t) {
     const steve = { id: 1, type: 'player', username: 'Steve', position: new Vec3(3, 64, 0) };
     const bot = Object.assign(new EventEmitter(), {
         username: 'Bot', output: '', interrupt_code: false, entity: me,
-        registry: registryFactory(rootSettings.minecraft_version),
+        registry: registryFactory(GAME_VERSION),
         entities: { 0: me, 1: steve }, players: { Steve: { username: 'Steve' } },
         modes: { exists: () => true, isOn: () => false, pause() {}, unpause() {}, unPauseAll() {} },
         pathfinder: { setMovements() {}, setGoal() {}, stop() {}, isMoving: () => false },
