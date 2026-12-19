@@ -105,6 +105,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   - Mindcraft-CE's reflexes can hold the walk still while an arrow or a fireball comes, and its fight can ask
     whether the walk is about to dig or build. On this fork's pathfinder both asked for nothing: the walk
     went on under the reflex, and the fight never stood its ground before a slow way on.
+- **A bot under a lid of ice waits to stand on the bottom before it breaks through.** The drowning reflex
+  sinks to the bottom and digs the ice over its head, and dug anyway once it had waited 2.5 s to land. A dig's
+  time is fixed as it starts, five times as long off the ground: on Bedrock, where a bot resting on the bottom
+  can be counted on the ground a second late, a dig of the ice took 19 s and the bot ran out of air. It now
+  waits a little longer when the dig would be that slow, and digs only one that is quick as it will be timed.
 - **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks ended the walk right after
   stuck recovery's first try, before it backed out or tried another way. With stuck recovery on, the count is
   left to it.
