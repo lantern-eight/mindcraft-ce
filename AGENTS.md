@@ -39,8 +39,9 @@ play**: the bot may only know and do what a human survival player could.
   library pins changed.
 - Setup and configuration are Mindcraft-CE's guides in `docs/`, indexed in `docs/README.md`, with a
   `docs/site-meta.json` entry each for CE's docs site. A page in `docs/` keeps their format: one leading `#`
-  title, relative `.md` links, GitHub callouts only, no front matter. A new page gets an entry in
-  `docs/site-meta.json` and a line in `docs/README.md`.
+  title, relative `.md` links, GitHub callouts only, no front matter. A new page about the bot gets an
+  entry in `docs/site-meta.json` and a line in `docs/README.md`; `docs/core-hooks.md` and `docs/upstream.md`,
+  about this fork's own upkeep, get neither.
 
 ## Private Notes Stay Out of Git
 
