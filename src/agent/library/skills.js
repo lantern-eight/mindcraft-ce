@@ -3983,7 +3983,9 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         try {
             // far below and not far off: ask the search once, briefly. with no path, or a path that dives
             // further under water than one breath can cover, dig down in dry rock instead of diving into a flooded cave
-            if (above() > 16 && horizontal() <= 48 && bot.game?.gameMode !== 'creative') {
+            // Fork hook (docs/core-hooks.md, 73): with the fork's legs the walk plans digging and breath under water
+            // itself, so it goes first; the staircase is left for when that walk fails (below).
+            if (above() > 16 && horizontal() <= 48 && bot.game?.gameMode !== 'creative' && !fairLegsOf(bot)) {
                 const quick = await searchPath(bot, routeMovements(bot, 'destructive'), new pf.goals.GoalNear(x, y, z, min_distance), 1500);
                 const tooWet = quick?.status === 'success' && pathSubmergedRun(quick.path) > 12;
                 if ((quick?.status !== 'success' || tooWet) && !bot.interrupt_code) {

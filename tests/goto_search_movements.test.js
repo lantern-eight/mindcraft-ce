@@ -8,6 +8,10 @@ import { fixtureWorld } from './helpers/fixture_world.js';
 import { diggingBot, loadGameData } from './helpers/digging_bot.js';
 import Vec3 from 'vec3';
 import { goToGoal, goToPosition } from '../src/agent/library/skills.js';
+import { NO_BUDGETS } from './helpers/fixture_world.js';
+import { createPerception } from '../src/agent/perception/perception.js';
+import { resolvePolicy } from '../src/agent/fairplay/policy.js';
+import { installFairLegs } from '../src/agent/legs/fair_legs.js';
 
 // A bot on open ground whose searches answer with `answers`, one per search, in order. It records the
 // Movements it was told to walk with, and whether it set off.
@@ -92,4 +96,30 @@ test('the quick look for a way down to a deep goal leaves out what the walk woul
     const stone = bot.blockAt(new Vec3(1, 20, 0));
     assert.equal(probe.exclusionBreak(stone), 100, 'stone by hand is priced out');
     assert.equal(probe.safeToBreak(stone), false);
+});
+
+test('with this fork\'s legs, a deep goal is walked to first: no quick look and no staircase ahead of the walk', async () => {
+    // The legs plan digging and breath under water themselves. Mindcraft-CE's quick look, and the staircase it
+    // digs when that finds no way or a wet one, came before the legs' walk: beside a flooded stair the staircase
+    // dug a tunnel three wide, a block every twelve seconds, where the legs' walk went down in one.
+    loadGameData();
+    const world = fixtureWorld({ min: [-4, -6, -4], max: [8, 30, 4] });
+    world.fill('stone', [-4, -6, -4], [8, 20, 4]);
+    const walks = [];
+    const bot = diggingBot(world, {
+        position: [0.5, 21, 0.5], items: ['diamond_pickaxe'],
+        onGoto: (b, goal) => { walks.push(goal); b.entity.position = new Vec3(goal.x + 0.5, goal.y, goal.z + 0.5); return Promise.resolve(); },
+    });
+    const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
+    const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
+    const legs = installFairLegs(bot, { getPerception: () => perception, checkEveryMs: 0 });
+    try {
+        await goToPosition(bot, 2, 0, 0, 1);
+        // goToPosition's quick look is the one search given a second and a half
+        assert.deepEqual(bot.pathfinder.searches.filter(s => s.timeout === 1500), [], 'no quick look ahead of the walk');
+        assert.ok(walks.length > 0, 'it walked');
+        assert.doesNotMatch(bot.output, /digging down toward it in steps|dives too far/);
+    } finally {
+        legs?.uninstall?.();
+    }
 });

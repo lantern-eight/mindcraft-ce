@@ -133,8 +133,8 @@ export function diggingBot(world, { position = [0.5, 1, 0.5], items = [], onSear
         pathfinder: {
             movements: null,
             searches: [],
-            *getPathFromTo(movements, _start, goal) {
-                bot.pathfinder.searches.push({ movements, goal });
+            *getPathFromTo(movements, _start, goal, { timeout } = {}) {
+                bot.pathfinder.searches.push({ movements, goal, timeout });
                 yield { result: onSearch?.(bot, goal) ?? { status: 'noPath', path: [] } };
             },
             setMovements(movements) { bot.pathfinder.movements = movements; },
