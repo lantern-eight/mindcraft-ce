@@ -16,7 +16,10 @@ Mindcraft-CE patches its own copy of the pathfinder. The patch here ports its fi
 
 - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
   stop asked for while nothing is moving leaves the keys alone.
-- A shut door or fence gate is passed only by the straight step into it, which clicks it open.
+- A shut door or fence gate is passed only by the straight step into it, which clicks it open. Every door, gate
+  and trapdoor a hand opens counts, found by name: the list it was taken from left out cherry, pale oak,
+  mangrove, bamboo, crimson, warped and copper ones, the spruce trapdoor, and Bedrock's oak `trapdoor`,
+  `fence_gate` and `wooden_door`. Whether one stands open is read from Java's `open` or Bedrock's `open_bit`.
 - A weight from `exclusionAreasBreak` under 100 is added to the cost of the move that breaks the block, as the
   step and place weights are; 100 or more still keeps the block from being broken.
 - Composters, cauldrons and hoppers are a floor the bot sinks into a little. A step on to one costs `hollowCost`
@@ -111,7 +114,10 @@ An open trapdoor right above a ladder that faces the same way is climbed like th
 since 1.9. Prismarine-physics knew that for 1.9 to 1.20 only, and its list of trapdoors stopped at
 cherry, so a bot on a newer server climbed to the top rung under the trapdoor the pathfinder had just
 opened and fell back down, every time. The patch keeps the rule on from 1.21 and counts every trapdoor
-by name.
+by name. It reads the hatch and the ladder in either edition's names: Java's `open` and `facing`, Bedrock's
+`open_bit` and `direction` on the trapdoor and `facing_direction` on the ladder. A Bedrock 1.26.70 server lets
+a player climb the open hatch too: the climb through it passed there with the rule, and stopped under the hatch
+without it.
 
 ## PVP 1.3.2
 

@@ -21,7 +21,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A ladder up through a shut trapdoor is climbed.** The walk clicks the hatch open from the rung under it and
   climbs on through, where it used to dig the trapdoor out of its way. On a server of 1.21 or newer the bot used
   to fall back from the top rung under an open hatch, every time: the physics' rule that an open trapdoor over a
-  ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. See
+  ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. It works on Bedrock too,
+  whose oak trapdoor is plain `trapdoor` and keeps its state as `open_bit` and `direction`. See
   [patches/README.md](patches/README.md#prismarine-physics-1111).
 
 ### Changed
@@ -51,6 +52,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
+  old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
+  Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
+  that as `open_bit`. See [patches/README.md](patches/README.md#pathfinder-245).
 - **A Bedrock bot starts again.** Mindcraft-CE's reflexes on the physics tick need the tick loop, which the
   Bedrock start-up didn't run, so the agent stopped as it logged in.
 - **On Bedrock, Mindcraft-CE's new skills read what a mob shows.** A lit creeper, a drawn bow, a shorn sheep, a

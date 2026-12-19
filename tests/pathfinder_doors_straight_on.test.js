@@ -58,3 +58,25 @@ test('a shut door is clicked open straight on, both halves of it', t => {
     assert.deepEqual(straight.toBreak, [], 'the upper half is opened with the lower, not dug');
     assert.deepEqual(at(neighbors(bot, 0, 70, 1), 1, 70, 0), [], 'and no diagonal into it');
 });
+
+test('every door, gate and trapdoor a hand opens is one the bot opens, of any wood or of copper; iron is not', t => {
+    const bot = withBlocks(flat, []);
+    t.after(() => bot.end());
+    const movements = new pf.Movements(bot);
+    const openable = name => movements.openable.has(bot.registry.blocksByName[name].id);
+    for (const name of ['oak_door', 'cherry_door', 'crimson_door', 'copper_door', 'waxed_oxidized_copper_door', 'spruce_trapdoor',
+        'bamboo_trapdoor', 'copper_trapdoor', 'oak_fence_gate', 'mangrove_fence_gate', 'warped_fence_gate']) {
+        assert.ok(openable(name), `${name} opens by hand`);
+    }
+    for (const name of ['iron_door', 'iron_trapdoor']) assert.ok(!openable(name), `${name} opens only by redstone`);
+});
+
+test('a door that reads open the Bedrock way, as open_bit, is walked through; shut, it is not', t => {
+    const bot = withBlocks(flat, []);
+    t.after(() => bot.end());
+    const movements = new pf.Movements(bot);
+    // Bedrock's oak door: named wooden_door, its state open_bit 1 or 0, with no `open`
+    const door = open_bit => ({ name: 'wooden_door', openable: true, safe: false, position: new Vec3(1, 70, 0), getProperties: () => ({ open_bit }) });
+    assert.equal(movements.safeOrBreak(door(1), []), 0);
+    assert.equal(movements.safeOrBreak(door(0), []), 100);
+});
