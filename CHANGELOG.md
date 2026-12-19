@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- Pulling this release no longer swaps a checkout's `server_data` folder for a link: 1.54.0 tracked a link of that
+  name by mistake, and checking it out removed the folder (the fleet's rounds and caches) to put the link in its
+  place. Git now ignores `server_data` whether it is a folder or a link.
+
 ## [1.54.0-bedrock.1.57.0] - 2026-12-19
 
 Mindcraft-CE's changes through its commit `8aa43f5b`: its integration of the original Mindcraft's improvements
