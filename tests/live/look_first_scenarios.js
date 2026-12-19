@@ -241,7 +241,10 @@ try {
         const result = await act('test:surface', () => skills.goToSurface(bot));
         const lines = result.text.split('\n').filter(line => /Going up|surface|higher/.test(line));
         assert.equal(result.status, 'ok', result.text);
-        assert.doesNotMatch(lines[0], /y=81/, 'the first words do not give away the surface');
+        // What it said before it got there names no level it couldn't see: under the cave's roof it climbs
+        // without a word, and the only line may be its arrival.
+        const before = lines.filter(line => !/Reached the surface/.test(line));
+        assert.ok(!before.some(line => /y=81/.test(line)), `the words before it got out do not give away the surface: ${before.join(' | ')}`);
         assert.ok(feet().y >= 81, `it got to y ${feet().y}: ${result.text}\n${around(feet())}`);
         assert.match(result.text, /Reached the surface at y=8\d/);
         return { said: lines };
