@@ -52,6 +52,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **On Bedrock, a dig keeps the pace of the moment.** A dig took its speed from the instant it began, so a bot at
+  the bottom of a pool that bobbed off it for a tick just then broke a lid of ice five times slower, and drowned
+  under it. Now the break builds up tick by tick, each at the bot's speed then, as a player's client counts it.
 - **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
   old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
   Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
