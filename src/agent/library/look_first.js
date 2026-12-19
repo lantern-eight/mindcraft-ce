@@ -195,6 +195,22 @@ export function pitWayOut(bot) {
 }
 
 /**
+ * Where goToSurface heads, of the column tops it found round the bot (each the cell over the highest solid
+ * block the bot knows of in its column), or null to judge by the ground level among them as it does. Under fair
+ * play the bot knows little of the rock round it: a cave's roof, seen from below, is the top of its column as far
+ * as the bot knows, and the ground level of a cave's roofs is no surface. A top is ground under open air when the
+ * bot has seen the two cells over it open. With none of those known, the surface is somewhere over what the bot
+ * knows, and the way on is up: to the highest top it knows of, the nearest of those, to look again from there.
+ * With fair play off every cell is known, and this is always null.
+ */
+export function climbToward(bot, spots, pos) {
+    const seenOpen = spot => Boolean(knownBlockAt(bot, spot)) && Boolean(knownBlockAt(bot, spot.offset(0, 1, 0)));
+    if (spots.some(seenOpen)) return null;
+    const highest = Math.max(...spots.map(spot => spot.y));
+    return spots.filter(spot => spot.y === highest).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
+}
+
+/**
  * Waits for the bot to be on its feet. The walk counts a cell reached as soon as the bot is in it, which on
  * a pillar can be the top of a jump; judged from there, the pit it is about to drop back into looks like
  * open ground. A bot with no physics (a test's) has no onGround, and is taken as standing.

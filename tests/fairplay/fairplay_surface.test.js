@@ -73,6 +73,26 @@ test('under a ceiling the first words do not give the surface away', async t => 
     assert.doesNotMatch(bot.output.split('\n')[0], /21/);
 });
 
+test('from a sealed cave under fair play it climbs, round after round, until it is out on top', async t => {
+    // As the live scene has it: a hill of stone ten blocks over the ground, with a cave two high in it at the
+    // ground's level. The cave's roofs are all the bot knows of the rock: their level is no surface, and the
+    // way is up.
+    loadGameData();
+    const world = fixtureWorld({ min: [-10, -4, -10], max: [10, 30, 10] });
+    world.fill('stone', [-10, -4, -10], [10, -1, 10]);
+    world.fill('stone', [-6, 0, -6], [6, 10, 6]);
+    world.fill('air', [-2, 0, -2], [2, 1, 2]);
+    const { bot, goals } = walkingBot(world, [0.5, 0, 0.5], {
+        // the climb digs its way: the cells it stands and has its head in are open
+        onArrive: (b, goal) => world.fill('air', [goal.x, goal.y, goal.z], [goal.x, goal.y + 1, goal.z]),
+    });
+    underFairPlay(t, bot, world);
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.ok(goals.every((goal, i) => i === 0 || goal.y > goals[i - 1].y), `each climb went higher: ${goals.map(g => g.y)}`);
+    assert.equal(Math.floor(bot.entity.position.y), 11);
+    assert.match(bot.output, /Reached the surface at y=11/);
+});
+
 test('at the surface already, the bot says so and stays', async () => {
     const { bot, goals } = walkingBot(ground(), [0.5, 21, 0.5]);
     assert.equal(await goToSurface(bot), true, bot.output);
