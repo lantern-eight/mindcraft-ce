@@ -678,4 +678,8 @@ aggression on (beaten on the ground by the fight; with `--stock` and fair play o
 runs it under fair play and again with fair play off.
 `tests/live/fight_arena.js` measures how a fight goes once the bot has chosen one: rounds of zombies,
 skeletons and spiders against kits from bare hands to iron, each run several times, with wins, time, damage
-and swings per kill. It is a yardstick, run before and after a change to the fight.
+and swings per kill. It is a yardstick, run before and after a change to the fight. Two bow kits, a bow and a
+bow with a stone sword, run only when `--kit` names them, with `--orders=none`, since a bot told to fight
+rushes a skeleton with whatever it holds. Against one and two skeletons, three runs each, bare hands won none
+on either edition; the bow alone won 4 of 6 on Java and 5 of 6 on Bedrock, and the bow with a sword all 6 on
+both.

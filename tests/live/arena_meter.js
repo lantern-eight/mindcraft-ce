@@ -15,7 +15,7 @@ export const ROUNDS = [
     { name: '2 skeletons', mobs: [['skeleton', 7, 3], ['skeleton', -7, -3]] },
     { name: 'mixed', mobs: [['zombie', 7, 0], ['zombie', -6, 3], ['skeleton', 0, 7], ['spider', 5, -5]] },
 ];
-export const KIT_NAMES = ['bare hands', 'stone sword', 'copper sword', 'iron kit', 'stone sword and shield', 'iron kit and shield'];
+export const KIT_NAMES = ['bare hands', 'stone sword', 'copper sword', 'iron kit', 'stone sword and shield', 'iron kit and shield', 'bow', 'bow and stone sword'];
 export const ROUND_MS = 45000;
 const LANDED_WITHIN_MS = 500; // a flinch this soon after a swing at a mob is that swing landing
 
