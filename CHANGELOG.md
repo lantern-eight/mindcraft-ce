@@ -12,6 +12,13 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Changed
+
+- Git ignores `training`, where training traces are written, by name, whether it is a folder or a link, as it
+  already did `server_data`: a tracked file or link of that name would have git remove the traces on the next
+  checkout. A test fails if anything is tracked at either path, if any tracked file is a link, or if either name
+  stops being ignored (main's 1.54.1).
+
 ## [1.4.1-bedrock.1.4.1] - 2026-12-17
 
 The main line's 1.52.2-bedrock.1.54.2, made again on this line: Mindcraft-CE's changes through its commit `0192aebd`,

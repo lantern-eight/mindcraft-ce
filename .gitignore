@@ -38,5 +38,8 @@ src/agent/commands/tools/augments/
 # Modules of the user's own, named in the extra_modules setting (docs/framework.md).
 /extra_modules/
 
+# Training traces (docs/training-traces.md): what each run of a bot recorded, on this computer only.
+/training
+
 # The machines the fleet runner (tests/live/fleet.js) uses: names and addresses, kept out of the repository.
 /fleet.json
