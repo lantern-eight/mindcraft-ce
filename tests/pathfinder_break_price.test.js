@@ -15,7 +15,7 @@ function neighbors(bot, node, weight) {
 }
 const at = (moves, x, y, z) => moves.find(move => move.x === x && move.y === y && move.z === z);
 
-test('a step through a wall costs the price of each block it breaks', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, t => {
+test('a step through a wall costs the price of each block it breaks', t => {
     // A wall of stone, two blocks high, at x = 1.
     const wall = (x, y) => y <= 69 ? 'dirt' : x === 1 && y <= 71 ? 'stone' : 'air';
     const bot = pathfinderBot({ blocks: wall, position: new Vec3(0.5, 70, 0.5) });
@@ -28,7 +28,7 @@ test('a step through a wall costs the price of each block it breaks', { skip: "t
     assert.equal(at(neighbors(bot, node, 100), 1, 70, 0), undefined, 'and 100 forbids it');
 });
 
-test('a pillar up from a cell with a torch in it costs the price of the torch', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, t => {
+test('a pillar up from a cell with a torch in it costs the price of the torch', t => {
     const torch = (x, y, z) => y <= 69 ? 'stone' : x === 0 && y === 70 && z === 0 ? 'torch' : 'air';
     const bot = pathfinderBot({ blocks: torch, position: new Vec3(0.5, 70, 0.5), items: [{ name: 'dirt', count: 8 }] });
     t.after(() => bot.end());
