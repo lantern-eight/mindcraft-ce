@@ -142,7 +142,7 @@ These files, and only these, differ between `main` and `bedrock`. Every other fi
 | File | What `bedrock` has |
 |---|---|
 | `package.json`, `package-lock.json` | The Bedrock library pins, and `overrides` that make the whole tree use them |
-| The patches in `patches/` whose line numbers the pins move (today mineflayer-pathfinder's and prismarine-block's) | The same changes, at the pinned branches' line numbers |
+| The patches in `patches/` whose line numbers the pins move (today mineflayer-pathfinder's, prismarine-block's and prismarine-physics') | The same changes, at the pinned branches' line numbers |
 | `settings.js`, `src/mindcraft/public/settings_spec.json` | The Bedrock defaults: `minecraft_edition` `"bedrock"`, `minecraft_version` `"auto"`, `port` 19132. Only those values differ; the keys and comments are the same |
 | `docs/core-hooks.md` | The pins, under "For Bedrock Edition", and the two rows of "Housekeeping Edits" about the files above |
 | `CHANGELOG-bedrock.md` | Only on `bedrock`: the releases of its pins alone |
