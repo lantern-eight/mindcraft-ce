@@ -50,6 +50,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock, a hurt bot eats to heal.** Mindcraft-CE's eating when hurt and not full looked for food in the
   game data's food table, which Bedrock's game data doesn't have: the bot sat at half health with bread in its
   pack. The food table is asked of the edition seam.
+- **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
+  goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
+  list counted as food there. They ask the edition seam now, as everything else that needs the table does.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 
