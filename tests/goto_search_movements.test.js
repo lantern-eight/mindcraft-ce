@@ -45,7 +45,7 @@ test('a stop during the search for a way round farmland ends the action before i
     assert.equal(bot.pathfinder.walkMovements, null, 'no walk was set up');
 });
 
-test('the walk on the scout\'s way still prices landings on farmland', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async () => {
+test('the walk on the scout\'s way still prices landings on farmland', async () => {
     // The scout found a way over farmland, and there is no way round that leaves no trace: the walk goes the
     // scout's way, breaking nothing, but its own search still prefers a level way round the crop.
     const { bot, walked } = searchingBot([
