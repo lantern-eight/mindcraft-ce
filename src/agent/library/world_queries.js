@@ -9,21 +9,27 @@
 // The setter lives here rather than in world.js on purpose: world.js is handed to generated code, so a
 // setter there would let that code swap the provider back.
 
+import { Vec3 } from 'vec3';
+
+// A spot as mineflayer reads one. The fair provider takes any {x, y, z}, and so do the callers that plan
+// moves cell by cell; mineflayer's blockAt needs a Vec3.
+const spot = position => (position && typeof position.floored !== 'function' ? new Vec3(position.x, position.y, position.z) : position);
+
 const rawQueries = Object.freeze({
     /** Positions of matching blocks, nearest first (mineflayer's findBlocks options). */
-    findBlocks: (bot, options) => bot.findBlocks(options),
+    findBlocks: (bot, options) => (typeof bot?.findBlocks === 'function' ? bot.findBlocks(options) : []),
     /** The block at a position, or null. */
-    blockAt: (bot, position) => bot.blockAt(position),
+    blockAt: (bot, position) => (typeof bot?.blockAt === 'function' ? bot.blockAt(spot(position)) : null),
     /**
      * What the bot believes fills a cell, for planning a move there: like blockAt, but open space the bot
      * has seen and remembers comes back as air, where blockAt says nothing. Null: never seen. The raw answer
      * is the live block.
      */
-    believedAt: (bot, position) => bot.blockAt(position),
+    believedAt: (bot, position) => (typeof bot?.blockAt === 'function' ? bot.blockAt(spot(position)) : null),
     /** Every entity the bot knows about, itself included. */
-    entities: (bot) => Object.values(bot.entities),
+    entities: (bot) => Object.values(bot?.entities ?? {}),
     /** The nearest entity (not the bot itself) that matches. */
-    nearestEntity: (bot, match) => bot.nearestEntity(match),
+    nearestEntity: (bot, match) => (typeof bot?.nearestEntity === 'function' ? bot.nearestEntity(match) : null),
     /**
      * Whether one side of a block is in view, for choosing which side to place a block against. `face` is
      * a unit step out of that side. Stock Mindcraft never asked, so the raw answer is always yes.
@@ -44,5 +50,15 @@ export function worldQueries() {
 
 /** Installs a provider; missing methods fall back to the raw ones. Pass null to restore the default. */
 export function setWorldQueries(provider) {
-    current = provider ? Object.freeze({ ...rawQueries, ...provider }) : rawQueries;
+    if (!provider) {
+        current = rawQueries;
+        return;
+    }
+    const merged = { ...rawQueries, ...provider };
+    // A provider that replaces one block reader replaces the other's default too, unless it supplies both.
+    if (typeof provider.blockAt === 'function' && typeof provider.believedAt !== 'function')
+        merged.believedAt = provider.blockAt;
+    if (typeof provider.believedAt === 'function' && typeof provider.blockAt !== 'function')
+        merged.blockAt = provider.believedAt;
+    current = Object.freeze(merged);
 }

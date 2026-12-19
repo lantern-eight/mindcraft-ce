@@ -12,6 +12,24 @@ Bedrock part above it.
 
 ## [Unreleased]
 
+## [1.54.0-bedrock.1.57.0] - 2026-12-19
+
+Released with `main`'s 1.54.0-bedrock.1.57.0, which it brings to `bedrock`: these are the patches that came with it.
+
+### Fixed
+
+- Bedrock's dig keeps the pace of the moment (`patches/mineflayer+4.39.0.patch`, on the adapter's
+  `lib/bedrock_plugins/digging.js`). It took its speed from the instant it began, so a bot at the bottom of a
+  pool that bobbed off it then broke a lid of ice five times slower and drowned under it; the break now builds
+  up a tick at a time, at the bot's speed in each.
+
+### Changed
+
+- The pathfinder and physics patches carry `main`'s new changes at the Bedrock pins' line numbers: Mindcraft-CE's
+  pathfinder fixes, every door, gate and trapdoor in Bedrock's names (`trapdoor`, `fence_gate`, `wooden_door`,
+  and `open_bit` for whether one stands open), and the climb up a ladder through an open trapdoor over it, read
+  from Bedrock's `direction` and `facing_direction`.
+
 ## [1.52.2-bedrock.1.55.0] - 2026-12-17
 
 Released with `main`'s 1.52.2-bedrock.1.55.0, which it brings to `bedrock`: these are the pins that came with it.

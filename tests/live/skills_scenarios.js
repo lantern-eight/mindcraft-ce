@@ -161,6 +161,31 @@ const walk = [
         assert.equal(blockName(2, 0, -2), 'cobblestone', said());
         assert.ok(bot.output.includes(`${SNOW_BLOCK} in the way`), `the snow block was built over: ${said()}`);
     } },
+    // Mindcraft-CE's !fillBlocks: block by block from what the bot holds, or with cheat mode on, one /fill.
+    { name: 'fillBlocks: a box filled by hand, from what the bot holds', async run() {
+        await give('cobblestone', 8);
+        const [a, b] = [at(2, 0, -1), at(3, 0, 0)];
+        const ok = await withinTime(skills.fillBlocks(bot, 'cobblestone', a.x, a.y, a.z, b.x, b.y + 1, b.z), 90000, 'fillBlocks');
+        assert.ok(ok, said());
+        for (const [dx, dy, dz] of [[2, 0, -1], [3, 0, -1], [2, 0, 0], [3, 0, 0], [2, 1, -1], [3, 1, -1], [2, 1, 0], [3, 1, 0]])
+            assert.equal(blockName(dx, dy, dz), 'cobblestone', `${dx},${dy},${dz}: ${said()}`);
+        assert.equal(count('cobblestone'), 0, 'every block came from the bot\'s own');
+    } },
+    { name: 'fillBlocks: with cheat mode on, one /fill from the console, nothing held', async run() {
+        const modes = bot.modes;
+        bot.modes = { ...modes, isOn: name => name === 'cheat' };
+        await cmd(`op ${NAME}`);
+        try {
+            const [a, b] = [at(2, 0, -1), at(4, 2, 1)];
+            const ok = await withinTime(skills.fillBlocks(bot, 'cobblestone', a.x, a.y, a.z, b.x, b.y, b.z), 30000, 'fillBlocks');
+            assert.ok(ok, said());
+            assert.match(bot.output, /Filled \(/, said());
+            for (const [dx, dy, dz] of [[2, 0, -1], [4, 2, 1], [3, 1, 0]]) assert.equal(blockName(dx, dy, dz), 'cobblestone', `${dx},${dy},${dz}: ${said()}`);
+        } finally {
+            bot.modes = modes;
+            await cmd(`deop ${NAME}`);
+        }
+    } },
     { name: 'breakBlockAt: break the block at a spot', async run() {
         await setblock(2, 0, -2, 'cobblestone'); await give('iron_pickaxe', 1);
         const ok = await withinTime(skills.breakBlockAt(bot, at(2, 0, -2).x, at(2, 0, -2).y, at(2, 0, -2).z), 30000, 'breakBlockAt');
@@ -336,14 +361,16 @@ const walk = [
         assert.ok(await withinTime(skills.useToolOn(bot, 'bucket', 'water'), 40000, 'useToolOn'), said());
         await waitFor(() => count('water_bucket') === 1, 3000, () => `the bot holds ${JSON.stringify(bot.inventory.items().map(item => item.name))}; ${said()}`);
     } },
-    { name: 'goToSurface: get on top of what is overhead', async run() {
-        // One block over the bot's head, and open sky over that. The surface there is the block's top, and
-        // the way up is a pillar of the bot's own blocks, which the pathfinder builds.
-        await give('dirt', 8);
+    { name: 'goToSurface: out from under what is overhead, to open sky', async run() {
+        // One block over the bot's head, and open sky all round it. Mindcraft-CE's goToSurface goes to the nearest
+        // open ground under the sky: here the ground beside, at the level around, not the top of the block.
         await setblock(0, 2, 0, 'cobblestone');
         await delay(500);
         assert.ok(await withinTime(skills.goToSurface(bot), 40000, 'goToSurface'), said());
-        assert.ok(bot.entity.position.y >= at(0, 3, 0).y - 0.1, `the bot is ${(bot.entity.position.y - G).toFixed(1)} blocks up, and the top is 3 up; ${said()}`);
+        const feet = bot.entity.position.floored();
+        const over = [1, 2, 3, 4, 5].map(up => bot.blockAt(feet.offset(0, up, 0))?.name);
+        assert.ok(over.every(name => name === 'air'), `over the bot's head: ${over}; ${said()}`);
+        assert.ok(Math.abs(bot.entity.position.y - G) < 0.5, `the bot is ${(bot.entity.position.y - G).toFixed(1)} blocks up, on the ground; ${said()}`);
     } },
     { name: 'defendSelf: fight off a zombie', async run() {
         // The test world is peaceful, so monsters are let in for this scene only. Going back to peaceful

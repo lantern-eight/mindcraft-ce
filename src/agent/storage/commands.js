@@ -550,7 +550,7 @@ export function markChests(bot, whichText, distance, ownerText, sortingText, dep
  */
 async function sortPools(bot, picked, { whose = null, distance = null } = {}, env) {
     // The game's own answers where it has them: how many of an item fit in a slot, and what is food.
-    const groupOf = grouper({ isFood: name => Boolean(bot.registry.foodsByName?.[name]) });
+    const groupOf = grouper({ isFood: name => Boolean(editionOf(bot.registry).foodsOf(bot.registry)[name]) });
     const blocks = [];
     let opened = 0, clean = true;
     // What each chest is for goes with it into the plan. The inbox is not sorted: what is in it is waiting

@@ -85,8 +85,10 @@ function setup({ guard, cheatOn = false } = {}) {
         guard, isCheatOn: () => cheatOn,
         chatGuard: makeChatGuard(resolvePolicy({ fair_play: 'strict' })),
     });
-    const run = (body, ...params) => runner.compileBody(params.map(p => p[0]), body)(...params.map(p => p[1]));
-    return { bot, runner, run, skillCalls, perceived, addBlock, zombie, hidden };
+    // A function body run as CE's runners run code: `src` is a function of the bot and then plain values.
+    const source = (body, names = []) => `(async (bot${names.map(n => ', ' + n).join('')}) => {\n${body}\n})`;
+    const run = (body, ...params) => runner.runner.compile(source(body, params.map(p => p[0]))).main(...params.map(p => p[1]));
+    return { bot, runner, run, source, skillCalls, perceived, addBlock, zombie, hidden };
 }
 
 test('a slash command from generated code is refused and never reaches the real bot', async () => {
@@ -149,11 +151,11 @@ test('entity snapshots carry what a player can see, not hidden metadata like mob
 });
 
 test('host globals, dynamic import and the agent are unreachable', async () => {
-    const { run, runner } = setup();
+    const { run, runner, source } = setup();
     const kinds = await run(`return [typeof process, typeof require, typeof agent, typeof globalThis.process,
         typeof setTimeout];`);
     assert.deepEqual(kinds, ['undefined', 'undefined', 'undefined', 'undefined', 'undefined']);
-    assert.throws(() => runner.compileBody([], `await import('fs');`), /import/i);
+    assert.throws(() => runner.runner.compile(source(`await import('fs');`)), /import/i);
 });
 
 test('skills still work: they receive the real bot, and snapshots turn back into live objects', async () => {
@@ -231,10 +233,11 @@ test('each compiled snippet gets a fresh compartment, so code cannot leave traps
     assert.equal(await run(`return typeof globalThis.trap;`), 'undefined');
 });
 
-test('parameters are passed by name and must be plain identifiers', async () => {
-    const { run, runner } = setup();
+test('inputs are passed by position after the bot, and only plain values', async () => {
+    const { run, runner, source } = setup();
     assert.equal(await run(`return count * 2;`, ['count', 21]), 42);
-    assert.throws(() => runner.compileBody(['a) => {}; (b'], 'return 1;'), /parameter/i);
+    await assert.rejects(runner.runner.compile(source('return 1;', ['x'])).main({ live: true }), /only plain values/);
+    assert.equal(runner.runner.compile(source('return 1;')).unwrap('thrown'), 'thrown', 'nothing to unwrap');
 });
 
 test('results that refer back to themselves come back as finite copies, each shared object copied once', () => {

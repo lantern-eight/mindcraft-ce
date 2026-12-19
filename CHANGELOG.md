@@ -9,6 +9,138 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.54.0-bedrock.1.57.0] - 2026-12-19
+
+Mindcraft-CE's changes through its commit `8aa43f5b`: its integration of the original Mindcraft's improvements
+(#236) with the review fixes offered back for it (#242), Minecraft 26.1 support (#234), fixes to tool loops and
+goal retries (#241), and its refreshed guides. They come in as one design with this fork's own: one runner for
+generated code, one owner for the shield, Mindcraft-CE's `goToSurface` and staircase with this fork's looking, and
+Mindcraft-CE's pathfinder fixes on this fork's pathfinder. Doors, gates and trapdoors of every kind are opened on
+the way, and on Bedrock a dig keeps the pace of the moment.
+
+### Added
+
+- **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
+  and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies. The
+  bow skills pick only mobs the bot may attack. See [docs/good-neighbor.md](docs/good-neighbor.md).
+- **The fight shoots back with a bow.** With a bow and arrows, the threat reflexes' fight takes Mindcraft-CE's
+  shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
+  from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
+  a sword in hand with phantoms about and no bow. See [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
+- **A ladder up through a shut trapdoor is climbed.** The walk clicks the hatch open from the rung under it and
+  climbs on through, where it used to dig the trapdoor out of its way. On a server of 1.21 or newer the bot used
+  to fall back from the top rung under an open hatch, every time: the physics' rule that an open trapdoor over a
+  ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. It works on Bedrock too,
+  whose oak trapdoor is plain `trapdoor` and keeps its state as `open_bit` and `direction`. See
+  [patches/README.md](patches/README.md#prismarine-physics-1111).
+
+### Changed
+
+- **Setup and configuration are Mindcraft-CE's new guides.** `docs/setup.md`, the fork's copy of Mindcraft-CE's
+  old setup guide, is gone: [docs/README.md](docs/README.md) lists the guides that replace it (getting started,
+  models, profiles, running, configuration), with this fork's game versions and a pointer to Bedrock.
+- **Each release's route round and perception bench result is a file of its own.** They were kept in one file
+  each that grew with every release: the routes' was 745 KB. Now `tests/live/route_results/` and
+  `tests/live/perception_bench_results/` hold a file named after each release, so a release adds two files, and
+  the records are read in release order.
+- **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
+  columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
+  the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
+  surface. This fork's own column climb is gone. In a sealed cave under fair play, where all it knows of the rock
+  is the roof, it climbs instead of taking the roofs' level for the ground, nor the floor of a cave two high whose
+  roof it hasn't seen yet; and from the top step of its stairs, a block down in the hilltop, it steps up onto the
+  top.
+- **Under fair play, `!digDown` digs Mindcraft-CE's staircase.** It is the one `goToPosition` digs toward a goal
+  far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
+  block when it has one, where this fork's own staircase stopped. This fork's staircase is gone.
+- **Generated code runs through one runner.** Mindcraft-CE's code now compiles through `compile(src)`, which
+  hands back the function to run; under fair play that is fair play's runner, which gives the code the fair bot
+  and plain values only, and otherwise Mindcraft-CE's sandbox. Augments compile the same way.
+- **With the threat reflexes on, Mindcraft-CE's combat plans are made for `aggression` alone.** Its getting
+  away from mobs ran in `self_preservation`, ahead of the mob reflex, and took its turn: a skeleton was run
+  from instead of hidden from. Its shots went to `self_defense`, which is the reflexes' fight and never took
+  them. See [docs/threat-reflexes.md](docs/threat-reflexes.md).
+
+### Fixed
+
+- **On Bedrock, a dig keeps the pace of the moment.** A dig took its speed from the instant it began, so a bot at
+  the bottom of a pool that bobbed off it for a tick just then broke a lid of ice five times slower, and drowned
+  under it. Now the break builds up tick by tick, each at the bot's speed then, as a player's client counts it.
+- **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
+  stand from its middle, but the walk there stops up to 0.3 off it, and from there the aim ran past the bucket's
+  reach: about one fill in three by a pool failed under fair play. A place now counts by what holds from anywhere
+  the walk may stop, and after a place that gives no aim the bot plans again from what it saw on its way (see
+  [docs/core-hooks.md](docs/core-hooks.md), 77).
+- **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
+  old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
+  Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
+  that as `open_bit`. See [patches/README.md](patches/README.md#pathfinder-245).
+- **A Bedrock bot starts again.** Mindcraft-CE's reflexes on the physics tick need the tick loop, which the
+  Bedrock start-up didn't run, so the agent stopped as it logged in.
+- **On Bedrock, Mindcraft-CE's new skills read what a mob shows.** A lit creeper, a drawn bow, a shorn sheep, a
+  lamb, an angered mob and the bot's own air were read from Java's numbered entries, which Bedrock doesn't have:
+  shearing failed, and the bot never ran out of air. They are asked of the edition seam now, and a drowned
+  drawing back its trident counts as about to throw on Java.
+- **A bot sunk in powder snow climbs out by digging.** A walk that may not dig planned a step up out of the
+  snow, which a body in it can't take, and stopped there with no path. It now plans no such step, so the walk
+  that may dig is the one taken.
+- **A walk digs where it must again.** Mindcraft-CE's walks first look for a way that breaks no blocks, and
+  keep to that once found: a bot buried in gravel climbed out on top of the rock and could not get down, and one
+  walked round a whole field of deep snow. With this fork's legs, the walk plans as before, with farmland priced
+  and the good-neighbor rule keeping builds standing. The same goes for a goal far below: the legs' walk goes
+  first, and Mindcraft-CE's staircase is dug only when that walk fails.
+- **On Bedrock, the shield stops arrows again.** Mindcraft-CE's own watch for arrows raised and turned the
+  shield as well as the threat reflexes, and each undid what the other had done. With the threat reflexes on,
+  theirs is the one that raises it.
+- **A box filled by hand under fair play is filled whole.** Mindcraft-CE's `fillBlocks` set blocks down the
+  same order whichever side the bot stood on, and one placed near the bot hid the face the next behind it went
+  against: half a box was filled. Each layer now starts with the cells farthest from the bot.
+- **On Bedrock, a hurt bot eats to heal.** Mindcraft-CE's eating when hurt and not full looked for food in the
+  game data's food table, which Bedrock's game data doesn't have: the bot sat at half health with bread in its
+  pack. The food table is asked of the edition seam.
+- **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
+  goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
+  list counted as food there. They ask the edition seam now, as everything else that needs the table does.
+- **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
+  the block under its next step without turning to it, which only a bot that sees all round can do: through a
+  player's view it stopped at once, saying lava, water or a drop was on every side. It looks down at each cell
+  before it digs it or steps onto it now.
+- **With fair play off, the bot fights hand to hand again.** The fight's sprint at a mob read the cells on the
+  way as plain spots, which only fair play's reads took: with it off, each fight failed and began again without
+  a swing, and a bot with a sword died to one skeleton. The bot's own reads take a plain spot now too.
+- **Mindcraft-CE's pathfinder fixes are on this fork's pathfinder too.** This fork pins a pathfinder of its own,
+  so Mindcraft-CE's fixes to its copy are ported onto it:
+  - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
+    bot pinned by a mob never stopped, and a fight that stopped the walk kept a block in hand.
+  - Only the straight step into a shut door or gate goes through it. A diagonal under a shut gate, or a step
+    down into one, walked the bot into it until it was stuck.
+  - A break exclusion's weight under 100 is a price on the dig, as the step and place weights are. The walk of
+    last resort dug blocks its tools can't harvest as cheaply as any other.
+  - Hoppers, composters and cauldrons are a floor the bot sinks into, priced so a path goes round one. They
+    were planned as empty space, so a bot crossing one dug it out of the floor.
+  - Pillars and bridges are built with dirt and cobblestone, never with blocks the bot is collecting.
+  - A landing on farmland is priced in the pathfinder itself, so Mindcraft-CE's way round a field works with
+    this fork's legs off too. With them on, the price of a landing is the pathfinder's (about sixty blocks of
+    walking, from thirty), and a jump up onto farmland, which can't trample it, is no longer priced.
+  - No dig or placement starts while a dropped path's placement is still unanswered, so two requests to the
+    server don't overlap.
+  - A dig that leaves water (ice over water, a waterlogged block) is finished, not aborted after five seconds,
+    and a block on the path that is water by the time the bot gets there is passed by. The bot used to stop a
+    block short of the goal there.
+  - Mindcraft-CE's reflexes can hold the walk still while an arrow or a fireball comes, and its fight can ask
+    whether the walk is about to dig or build. On this fork's pathfinder both asked for nothing: the walk
+    went on under the reflex, and the fight never stood its ground before a slow way on.
+- **A bot under a lid of ice waits to stand on the bottom before it breaks through.** The drowning reflex
+  sinks to the bottom and digs the ice over its head, and dug anyway once it had waited 2.5 s to land. A dig's
+  time is fixed as it starts, five times as long off the ground: on Bedrock, where a bot resting on the bottom
+  can be counted on the ground a second late, a dig of the ice took 19 s and the bot ran out of air. It now
+  waits a little longer when the dig would be that slow, and digs only one that is quick as it will be timed.
+- **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks ended the walk right after
+  stuck recovery's first try, before it backed out or tried another way. With stuck recovery on, the count is
+  left to it.
+- **On Bedrock, a fight knows when its mob dies.** Mindcraft-CE counts a kill only when the bot saw the death,
+  and the watch for deaths wasn't started on Bedrock: every kill was "Lost sight of pig; it may still be alive".
+
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 
 The first step toward training a model of your own on how this agent plays. Every run of a bot is recorded in a
@@ -3509,7 +3641,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...HEAD
+[1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0
 [1.53.0-bedrock.1.56.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...v1.53.0-bedrock.1.56.0
 [1.52.2-bedrock.1.55.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.54.2...v1.52.2-bedrock.1.55.0
 [1.52.2-bedrock.1.54.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.1-bedrock.1.54.1...v1.52.2-bedrock.1.54.2

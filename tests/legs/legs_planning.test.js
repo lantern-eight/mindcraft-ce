@@ -2509,6 +2509,15 @@ test('powder snow is dug through and costs more: a way round on firm ground is t
     const wade = movesFrom(m4, 3, 1, 0)['4,1,0'];
     assert.equal(wade.dig, 0);
     assert.ok(wade.cost > 5);
+
+    // But it never plans a step up out of the snow: a body in powder snow can't jump. Sunk in it beside a
+    // block, only a walk that may dig climbs onto the block.
+    const ledge = setup(w => { drift(false)(w); w.set('stone', 11, 1, 0); }, { position: [10.5, 1, 0.5] });
+    ledge.lookAround();
+    const climb = new pf.Movements(ledge.bot);
+    assert.ok(movesFrom(climb, 10, 1, 0)['11,2,0'], 'digging, it climbs out');
+    climb.canDig = false;
+    assert.equal(movesFrom(climb, 10, 1, 0)['11,2,0'], undefined, 'not digging, it does not plan to');
 });
 
 test('snow lying too deep to step up onto is dug off the step, and snow the bot can walk onto is left', () => {
