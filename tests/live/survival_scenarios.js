@@ -27,7 +27,7 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
-import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
+import { fairPlaySettings, faceToward, LIVE_FAIR } from '../helpers/live_view.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -93,7 +93,7 @@ try {
     initModes(agent);
     installWorldMemory(agent, { memoryDir: tempDir('survival-memory-'), links: memoryLinks });
     const fair = installFairPlay(agent);
-    assert.ok(fair, 'fair play installed');
+    assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('survival-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
