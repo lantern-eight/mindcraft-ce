@@ -32,7 +32,7 @@ test('no diagonal into a shut fence gate', t => {
     assert.deepEqual(clicks(straight), ['1,70,1']);
 });
 
-test('no diagonal under a shut fence gate at head height', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, t => {
+test('no diagonal under a shut fence gate at head height', t => {
     const bot = withBlocks(flat, [[new Vec3(1, 71, 1), 'oak_fence_gate', gate]]);
     t.after(() => bot.end());
     for (const move of at(neighbors(bot, 0, 70, 0), 1, 70, 1)) {
@@ -40,7 +40,7 @@ test('no diagonal under a shut fence gate at head height', { skip: "the fork's p
     }
 });
 
-test('no step down into a shut fence gate', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, t => {
+test('no step down into a shut fence gate', t => {
     // The bot on a step at x = 0, the gate on the floor below the step.
     const step = (x, y) => y <= 69 || (x === 0 && y === 70) ? 'stone' : 'air';
     const bot = withBlocks(step, [[new Vec3(1, 70, 0), 'oak_fence_gate', gate]]);

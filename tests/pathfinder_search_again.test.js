@@ -16,7 +16,7 @@ for (let z = 0; z >= -6; z--) open.add(`1,${z}`);
 for (let x = 1; x <= 8; x++) open.add(`${x},-6`);
 const passages = (x, y, z) => (y === 70 || y === 71) && open.has(`${x},${z}`) ? 'air' : 'bedrock';
 
-test('the path of a search started again after a timed-out one is walked from where the bot is', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('the path of a search started again after a timed-out one is walked from where the bot is', { skip: "the fork's pathfinder doesn't walk out a timed-out search (Mindcraft-CE's walkOutTimeouts), so it never searches again from there" }, async t => {
     const bot = pathfinderBot({ blocks: passages, position: new Vec3(0.5, 70, 0.5) });
     t.after(() => bot.end());
     // a search that thinks a little each tick, and runs out of time before it finds the way round
