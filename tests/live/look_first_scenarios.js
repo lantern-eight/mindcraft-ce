@@ -129,6 +129,20 @@ try {
         return { text: result.text.trim() };
     });
 
+    // Mindcraft-CE's !fillBlocks. Fair play keeps cheat mode off, so the box is filled by hand, every block
+    // looked at and placed within reach like any other; and a cheat /fill could never leave the chat guard.
+    await step('fillBlocks under fair play: asked for cheat mode it is refused, and the box is filled by hand from the dirt held', async () => {
+        await reset();
+        assert.equal(bot.modes.setOn('cheat', true), false, 'cheat mode stays off under fair play');
+        assert.equal(bot.modes.isOn('cheat'), false);
+        const result = await act('test:fill', () => skills.fillBlocks(bot, 'dirt', 3, 70, -1, 4, 71, 0));
+        assert.equal(result.status, 'ok', `${result.text}\n${around(new Vec3(3, 70, 0))}`);
+        const cells = [[3, 70, -1], [4, 70, -1], [3, 70, 0], [4, 70, 0], [3, 71, -1], [4, 71, -1], [3, 71, 0], [4, 71, 0]];
+        assert.deepEqual(cells.filter(([x, y, z]) => rawName(x, y, z) !== 'dirt'), [], result.text);
+        assert.match(result.text, /Filled 8 of 8 blocks with dirt/);
+        return { text: result.text.trim() };
+    });
+
     await step('a stair asked to face north, from north of its spot, is placed from the south, looking north', async () => {
         await reset();
         await cmd(`give ${NAME} oak_stairs 4`);

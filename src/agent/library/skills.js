@@ -4,6 +4,7 @@ import { worldQueries } from './world_queries.js';
 import { followKnownWay, keepToWay } from './travel_guide.js';
 import { shapeForTrip } from './trip_way.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
+import { fillOrder } from './fill_order.js';
 import { walkWith, wastedDigPrice } from './last_resort.js';
 import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 // Fork hook (docs/core-hooks.md, 27): a skill that searches may look around first.
@@ -453,21 +454,18 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     let placed = 0;
     let already = 0;
     let failed = [];
-    for (let y = min_y; y <= max_y; y++) {
-        for (let x = min_x; x <= max_x; x++) {
-            for (let z = min_z; z <= max_z; z++) {
-                if (bot.interrupt_code) return false;
-                const existing = queryBlock(bot, new Vec3(x, y, z));
-                if (existing && existing.name === block_name) {
-                    already++;
-                    continue;
-                }
-                const success = await placeBlock(bot, block_name, x, y, z);
-                if (success) placed++;
-                else if (queryBlock(bot, new Vec3(x, y, z))?.name === block_name) already++; // something else placed it first
-                else failed.push(`(${x}, ${y}, ${z})`);
-            }
+    // Fork hook (docs/core-hooks.md, 75): a layer at a time from the bottom, the cells farthest from the bot first.
+    for (const [x, y, z] of fillOrder({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
+        if (bot.interrupt_code) return false;
+        const existing = queryBlock(bot, new Vec3(x, y, z));
+        if (existing && existing.name === block_name) {
+            already++;
+            continue;
         }
+        const success = await placeBlock(bot, block_name, x, y, z);
+        if (success) placed++;
+        else if (queryBlock(bot, new Vec3(x, y, z))?.name === block_name) already++; // something else placed it first
+        else failed.push(`(${x}, ${y}, ${z})`);
     }
     log(bot, `Filled ${placed} of ${volume} blocks with ${block_name}.`
         + (already > 0 ? ` ${already} were already ${block_name}.` : '')

@@ -44,6 +44,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock, the shield stops arrows again.** Mindcraft-CE's own watch for arrows raised and turned the
   shield as well as the threat reflexes, and each undid what the other had done. With the threat reflexes on,
   theirs is the one that raises it.
+- **A box filled by hand under fair play is filled whole.** Mindcraft-CE's `fillBlocks` set blocks down the
+  same order whichever side the bot stood on, and one placed near the bot hid the face the next behind it went
+  against: half a box was filled. Each layer now starts with the cells farthest from the bot.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 
