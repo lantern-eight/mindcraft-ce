@@ -210,12 +210,30 @@ try {
         await cmd(`tp ${OTHER} 6.5 70 0.5`);
         await waitFor(() => raw('skeleton').length === 1, 5000);
         await noBurning();
+        // The bot's own arrows (the skeleton's may hit the player too): each one that spawns at the bot is
+        // followed, and how near it came to the player's body kept. A shot lobbed over the player's head is let
+        // go, as a player would; one that meets the player is not.
+        const passerby = () => bot.players?.[OTHER]?.entity;
+        const closest = new Map(); // arrow id -> nearest it came to the player's middle
+        const follow = entity => {
+            if (!closest.has(entity.id)) return;
+            const body = passerby()?.position;
+            if (body) closest.set(entity.id, Math.min(closest.get(entity.id), entity.position.distanceTo(body.offset(0, 0.9, 0))));
+        };
+        const onSpawn = entity => {
+            if (entity.name !== 'arrow' || entity.position.distanceTo(bot.entity.position.offset(0, 1.5, 0)) > 2.5) return;
+            closest.set(entity.id, Infinity);
+            follow(entity);
+        };
+        bot.on('entitySpawn', onSpawn);
+        bot.on('entityMoved', follow);
         const arrows = count('arrow');
-        await delay(10000);
-        assert.equal(arrows - count('arrow'), 0, `${arrows - count('arrow')} arrows shot with a player in the way: ${did()}`);
-        // The skeleton's own arrows may hit the player; the bot's are what count, and one was drawn and held.
+        try { await delay(10000); } finally { bot.off('entitySpawn', onSpawn); bot.off('entityMoved', follow); }
+        const near = [...closest.values()].filter(distance => distance < 1.2);
+        assert.equal(near.length, 0, `${near.length} of the bot's arrows met the player (nearest ${near.map(d => d.toFixed(1))}): ${did()}`);
+        // And the guard was put to the test: a shot was drawn that would have met the player, and held.
         assert.ok(heldShots > 0, `no shot was drawn and held, so nothing was tested: ${did()}`);
-        return { heldShots };
+        return { heldShots, shot: arrows - count('arrow'), nearest: Math.min(...closest.values()) };
     });
 
     await step('a named skeleton, which good-neighbor rules leave alone: no arrow is shot at it', async () => {
@@ -296,7 +314,7 @@ try {
     await step('a small slime at the bot\'s feet: it is swiped at where the bot stands', async () => {
         await reset({ kit: [['iron_sword', 1]] });
         await stage.giveEffect(NAME, 'resistance', 60, 4);
-        await cmd('summon slime 2.0 70 0.5 {Size:0,PersistenceRequired:1b}');
+        await stage.summonSmall('slime', 2.0, 70, 0.5);
         await waitFor(() => raw('slime').length >= 1, 5000);
         await waitFor(() => raw('slime').length === 0, 20000, () => `the slime is still there, ${flat(bot.entity.position, raw('slime')[0].position).toFixed(1)} away`);
         return { damage };
