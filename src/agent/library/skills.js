@@ -5892,8 +5892,10 @@ function bucketVantages(bot, source_pos) {
         const at_feet = queryBlock(bot, feet);
         const wet = shallow(at_feet);
         if ((!open(at_feet) && !wet) || !open(queryBlock(bot, feet.offset(0, 1, 0)))) continue;
-        const eye = feet.offset(0.5, 1.62, 0.5);
-        const seen = aimsFrom(bot, eye, source_pos).length;
+        // Fork hook (docs/core-hooks.md, 77): the walk there stops up to 0.3 from the middle, so a place counts by the
+        // aims that hold from wherever in that it stops.
+        const eyes = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]].map(([x, z]) => feet.offset(x, 1.62, z));
+        const seen = Math.min(...eyes.map(eye => aimsFrom(bot, eye, source_pos).length));
         if (seen === 0) continue;
         const by_lava = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, z]) => [0, -1].some(y => queryBlock(bot, feet.offset(x, y, z))?.name === 'lava'));
         const cost = (7 - seen) * 1.5 + feet.offset(0.5, 0, 0.5).distanceTo(bot.entity.position) * 0.5 + (by_lava ? 4 : 0) + (wet ? 6 : 0);
@@ -5923,9 +5925,14 @@ async function fillBucketFrom(bot, source) {
     const standing_dry = !bot.entity.isInWater && !bot.entity.isInLava && bot.entity.onGround;
     const here = standing_dry ? aimFrom(bot, eyes(), source.position) : null;
     if (here && await useIt(here)) { log(bot, `Filled a bucket with ${liquid}.`); return true; }
-    const places = bucketVantages(bot, source.position);
+    // Fork hook (docs/core-hooks.md, 77): the places to stand are worked out again after each one that gave no aim,
+    // from what the bot has seen on its way there, leaving out those it tried.
+    const tried = [];
+    let places = bucketVantages(bot, source.position);
     if (places.length === 0) return null;
-    for (const feet of places.slice(0, 3)) {
+    for (let attempt = 0; attempt < 3 && places.length > 0; attempt++) {
+        const feet = places[0];
+        tried.push(feet);
         if (bot.interrupt_code) return false;
         await goToPosition(bot, feet.x + 0.5, feet.y, feet.z + 0.5, 0.3);
         if (bot.interrupt_code) return false;
@@ -5933,6 +5940,7 @@ async function fillBucketFrom(bot, source) {
         if (aim && await useIt(aim)) { log(bot, `Filled a bucket with ${liquid}.`); return true; }
         const still = queryBlock(bot, source.position);
         if (!still || mc.javaNameOf(still.name) !== liquid || editionOf(bot.registry).liquidLevel(still) !== 0) break; // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+        places = bucketVantages(bot, source.position).filter(place => !tried.some(done => done.equals(place)));
     }
     log(bot, `The bucket came away empty from the ${liquid} at ${source.position.x}, ${source.position.y}, ${source.position.z}.`);
     return false;

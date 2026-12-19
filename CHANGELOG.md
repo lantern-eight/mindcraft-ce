@@ -56,6 +56,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock, a dig keeps the pace of the moment.** A dig took its speed from the instant it began, so a bot at
   the bottom of a pool that bobbed off it for a tick just then broke a lid of ice five times slower, and drowned
   under it. Now the break builds up tick by tick, each at the bot's speed then, as a player's client counts it.
+- **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
+  stand from its middle, but the walk there stops up to 0.3 off it, and from there the aim ran past the bucket's
+  reach: about one fill in three by a pool failed under fair play. A place now counts by what holds from anywhere
+  the walk may stop, and after a place that gives no aim the bot plans again from what it saw on its way (see
+  [docs/core-hooks.md](docs/core-hooks.md), 77).
 - **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
   old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
   Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
