@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Each release's route round, kept in the repository: tests/live/route_results.json.
+// Each release's route round, kept in the repository: tests/live/route_results/, a file for each release
+// (release_records.js).
 //
 // A round of route trips lives in server_data/, which isn't tracked and is cleared after 30 days, so a release
 // would have nothing to compare its routes with once the last release's round is gone. Each release keeps a
@@ -10,11 +11,11 @@
 //
 // A record is a yardstick, not a check: a trip over natural land can miss, and the times depend on the machines
 // and how busy they were. It names no machine, only how many there were: the file is public.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { baselineOf } from './release_baseline.js';
+import { keepRecord, readRecords } from './release_records.js';
 import { summarize } from './round_check.js';
 
-export const RESULTS_FILE = 'tests/live/route_results.json';
+export const RESULTS_DIR = 'tests/live/route_results';
 
 // What a group keeps, in this order: the trips and arrivals, the times of those that arrived, and the counts.
 const KEPT = ['trips', 'arrived', 'secondsMid', 'secondsSlowest', 'deaths', 'loopedDeaths', 'trapped', 'trappedSeconds',
@@ -60,19 +61,17 @@ export function recordOf(round, { release, date, gameVersions = {} }) {
 }
 
 /** The recorded releases, oldest first. */
-export function readResults(file = RESULTS_FILE) {
-    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).releases ?? [] : [];
+export function readResults(dir = RESULTS_DIR) {
+    return readRecords(dir);
 }
 
 /**
  * Adds a release's record, in place of one recorded before for the same release and view.
  * @returns {object[]} the releases now recorded
  */
-export function addResult(record, file = RESULTS_FILE) {
-    const releases = readResults(file).filter(r => r.release !== record.release || r.view !== record.view);
-    releases.push(record);
-    writeFileSync(file, `${JSON.stringify({ releases }, null, 2)}\n`);
-    return releases;
+export function addResult(record, dir = RESULTS_DIR) {
+    keepRecord(dir, record, kept => kept.view === record.view);
+    return readResults(dir);
 }
 
 /**

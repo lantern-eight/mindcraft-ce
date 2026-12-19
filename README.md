@@ -232,7 +232,7 @@ Claude and checks that the requests are read from Claude's prompt cache (see
 
 `fairplay_perception_bench.js` times fair play's perception rather than checking it, once per release. It
 makes a world of normal terrain from a fixed seed, takes each timing five times, and compares the middle
-values with the last release's, kept in `tests/live/perception_bench_results.json` under the seed and game
+values with the last release's, kept in `tests/live/perception_bench_results/` (a file for each release) under the seed and game
 version they were measured on (one seed makes different land in different game versions). It fails if a fair
 timing is more than 1.5 times its last value plus 3 ms; `--record` saves the result for the version in
 `package.json`. Its plain timings are taken seeing all around, as releases before the narrow view were; those

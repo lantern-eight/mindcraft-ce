@@ -299,7 +299,7 @@ of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed bac
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
   `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a
   trip stood trapped, deaths in a loop, digs, placings, swims and failed legs. Each release keeps its full route
-  round's record in `tests/live/route_results.json` (`--record`), and `--against=release` compares a round with
+  round's record in `tests/live/route_results/`, a file named after it (`--record`), and `--against=release` compares a round with
   the release the checkout is built on (on the "Release X" commit, the one before X), so the comparison doesn't
   need an old round still in `server_data/`. Once X's tag is on the branch, `--record` refuses to overwrite X's
   record.

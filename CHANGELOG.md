@@ -21,6 +21,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Changed
 
+- **Each release's route round and perception bench result is a file of its own.** They were kept in one file
+  each that grew with every release: the routes' was 745 KB. Now `tests/live/route_results/` and
+  `tests/live/perception_bench_results/` hold a file named after each release, so a release adds two files, and
+  the records are read in release order.
 - **With the threat reflexes on, Mindcraft-CE's combat plans are made for `aggression` alone.** Its getting
   away from mobs ran in `self_preservation`, ahead of the mob reflex, and took its turn: a skeleton was run
   from instead of hidden from. Its shots went to `self_defense`, which is the reflexes' fight and never took
