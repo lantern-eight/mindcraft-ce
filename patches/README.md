@@ -120,6 +120,12 @@ ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave a
 ids to `isOnLadder` so the bot can climb them. The package is a transitive dependency resolved to
 1.11.1 in `package-lock.json`, and `patches/apply.js` applies the patch with the others.
 
+An open trapdoor right above a ladder that faces the same way is climbed like the ladder, in the game
+since 1.9. Prismarine-physics knew that for 1.9 to 1.20 only, and its list of trapdoors stopped at
+cherry, so a bot on a newer server climbed to the top rung under the trapdoor the pathfinder had just
+opened and fell back down, every time. The patch keeps the rule on from 1.21 and counts every trapdoor
+by name.
+
 ## PVP 1.3.2
 
 Combat follows the current `physicsTick` event. Its stop handler registers before

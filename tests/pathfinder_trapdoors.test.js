@@ -31,7 +31,7 @@ const digs = move => move.toBreak.map(pos => `${pos.x},${pos.y},${pos.z}`);
 // A ladder up the north face of a stone wall at z = 1, from the stone floor (y 69) to a hatch at y 72.
 const shaft = (x, y, z) => y <= 69 ? 'stone' : z === 1 ? 'stone' : x === 0 && z === 0 && y <= 71 ? 'ladder' : 'air';
 
-test('up a ladder under a closed hatch, the climb clicks it open and a plain step up digs it', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, t => {
+test('up a ladder under a closed hatch, the climb clicks it open and a plain step up digs it', t => {
     const bot = withTrapdoors(shaft, [[new Vec3(0, 72, 0), 'top']]);
     t.after(() => bot.end());
     const moves = neighbors(bot, 0, 70, 0);

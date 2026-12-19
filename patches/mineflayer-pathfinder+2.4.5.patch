@@ -154,7 +154,7 @@ index 0b8b9de..994129f 100644
        // otherwise chaining waypoints does not work properly.
        setTimeout(() => {
 diff --git a/node_modules/mineflayer-pathfinder/lib/movements.js b/node_modules/mineflayer-pathfinder/lib/movements.js
-index 875f604..b4bbe67 100644
+index 875f604..91a17eb 100644
 --- a/node_modules/mineflayer-pathfinder/lib/movements.js
 +++ b/node_modules/mineflayer-pathfinder/lib/movements.js
 @@ -50,7 +50,7 @@ class Movements {
@@ -216,7 +216,7 @@ index 875f604..b4bbe67 100644
      })
      registry.blocksArray.forEach(block => {
 -      if (this.interactableBlocks.has(block.name) && block.name.toLowerCase().includes('gate') && !block.name.toLowerCase().includes('iron')) {
-+      if (this.interactableBlocks.has(block.name) && (block.name.endsWith('_fence_gate') || block.name.endsWith('_door')) && !block.name.toLowerCase().includes('iron')) {
++      if (this.interactableBlocks.has(block.name) && (block.name.endsWith('_fence_gate') || block.name.endsWith('_door') || block.name.endsWith('_trapdoor')) && !block.name.toLowerCase().includes('iron')) {
          // console.info(block)
          this.openable.add(block.id)
        }
@@ -268,21 +268,35 @@ index 875f604..b4bbe67 100644
        for (const j in items) {
          const item = items[j]
          if (item.type === id) return item
-@@ -292,7 +338,13 @@ class Movements {
+@@ -238,8 +284,10 @@ class Movements {
+       }
+     }
+     b.climbable = this.climbables.has(b.type)
+-    b.safe = (b.boundingBox === 'empty' || b.climbable || this.carpets.has(b.type)) && !this.blocksToAvoid.has(b.type)
+-    b.physical = b.boundingBox === 'block' && !this.fences.has(b.type)
++    // An open trapdoor stands against one side of its cell: the bot goes through it, and can't stand on it.
++    const openTrapdoor = this.openable.has(b.type) && b.name.endsWith('trapdoor') && b._properties?.open === true
++    b.safe = (b.boundingBox === 'empty' || b.climbable || this.carpets.has(b.type) || openTrapdoor) && !this.blocksToAvoid.has(b.type)
++    b.physical = b.boundingBox === 'block' && !this.fences.has(b.type) && !openTrapdoor
+     b.replaceable = this.replaceables.has(b.type) && !b.physical
+     b.liquid = this.liquids.has(b.type) || b.isWaterlogged === true
+     b.height = pos.y + dy
+@@ -292,7 +340,14 @@ class Movements {
      cost += this.exclusionStep(block) // Is excluded so can't move or break
      cost += this.getNumEntitiesAt(block.position, 0, 0, 0) * this.entityCost
      if (block.safe) return cost
 +    // An open door or gate is passed through. A shut one is opened only by the step straight into it
 +    // (getMoveForward), with a click, and no other move goes through it: nothing would open it for that move,
-+    // and the bot would walk into it.
++    // and the bot would walk into it. A shut trapdoor is opened only by the climb up through it
++    // (getMoveClimbUpThroughTrapdoor), and dug by any other move, as any other block is.
 +    if (block.openable && (block.getProperties?.().open ?? block._properties?.open) === true) return cost
-+    if (block.openable && this.canOpenDoors) return 100
++    if (block.openable && this.canOpenDoors && !block.name.endsWith('trapdoor')) return 100
      if (!this.safeToBreak(block)) return 100 // Can't break, so can't move
 +    cost += this.exclusionBreak(block) // under 100, a price on breaking it
      toBreak.push(block.position)
  
      if (block.physical) cost += this.getNumEntitiesAt(block.position, 0, 1, 0) * this.entityCost // Add entity cost if there is an entity above (a breakable block) that will fall
-@@ -303,6 +355,9 @@ class Movements {
+@@ -303,6 +358,9 @@ class Movements {
      const digTime = block.digTime(tool ? tool.type : null, false, false, false, enchants, effects)
      const laborCost = (1 + 3 * digTime / 1000) * this.digCost
      cost += laborCost
@@ -292,7 +306,7 @@ index 875f604..b4bbe67 100644
      return cost
    }
  
-@@ -397,16 +452,17 @@ class Movements {
+@@ -397,16 +455,18 @@ class Movements {
          cost += this.exclusionBreak(blockD)
          toBreak.push(blockD.position)
        }
@@ -303,8 +317,9 @@ index 875f604..b4bbe67 100644
      }
  
 -    cost += this.safeOrBreak(blockB, toBreak)
-+    // Open fence gates and doors: the step straight into a shut one clicks it open
-+    const clickC = this.canOpenDoors && blockC.openable && !blockC.getProperties().open
++    // Open fence gates and doors: the step straight into a shut one clicks it open. A shut trapdoor in the way is
++    // stood on (getMoveJumpUp) or dug: opened, its panel swings up into the cell the bot walks into.
++    const clickC = this.canOpenDoors && blockC.openable && !blockC.name.endsWith('trapdoor') && !blockC.getProperties().open
 +    if (!(clickC && blockC.name.endsWith('_door') && blockB.type === blockC.type)) cost += this.safeOrBreak(blockB, toBreak) // a door's upper half opens with its lower
      if (cost > 100) return
  
@@ -314,7 +329,7 @@ index 875f604..b4bbe67 100644
        toPlace.push({ x: node.x + dir.x, y: node.y, z: node.z + dir.z, dx: 0, dy: 0, dz: 0, useOne: true }) // Indicate that a block should be used on this block not placed
      } else {
        cost += this.safeOrBreak(blockC, toBreak)
-@@ -424,6 +480,9 @@ class Movements {
+@@ -424,6 +484,9 @@ class Movements {
  
      const blockC = this.getBlock(node, dir.x, 0, dir.z) // Landing block or standing on block when jumping up by 1
      const y = blockC.physical ? 1 : 0
@@ -324,7 +339,7 @@ index 875f604..b4bbe67 100644
  
      const block0 = this.getBlock(node, 0, -1, 0)
  
-@@ -432,6 +491,7 @@ class Movements {
+@@ -432,6 +495,7 @@ class Movements {
      const blockB1 = this.getBlock(node, 0, y + 1, dir.z)
      const blockC1 = this.getBlock(node, 0, y, dir.z)
      const blockD1 = this.getBlock(node, 0, y - 1, dir.z)
@@ -332,7 +347,7 @@ index 875f604..b4bbe67 100644
      cost1 += this.safeOrBreak(blockB1, toBreak1)
      cost1 += this.safeOrBreak(blockC1, toBreak1)
      if (blockD1.height - block0.height > 1.2) cost1 += this.safeOrBreak(blockD1, toBreak1)
-@@ -441,6 +501,7 @@ class Movements {
+@@ -441,6 +505,7 @@ class Movements {
      const blockB2 = this.getBlock(node, dir.x, y + 1, 0)
      const blockC2 = this.getBlock(node, dir.x, y, 0)
      const blockD2 = this.getBlock(node, dir.x, y - 1, 0)
@@ -340,7 +355,33 @@ index 875f604..b4bbe67 100644
      cost2 += this.safeOrBreak(blockB2, toBreak2)
      cost2 += this.safeOrBreak(blockC2, toBreak2)
      if (blockD2.height - block0.height > 1.2) cost2 += this.safeOrBreak(blockD2, toBreak2)
-@@ -570,6 +631,7 @@ class Movements {
+@@ -552,6 +617,25 @@ class Movements {
+     neighbors.push(new Move(blockLand.position.x, blockLand.position.y, blockLand.position.z, node.remainingBlocks - toPlace.length, cost, toBreak, toPlace))
+   }
+ 
++  // Up a ladder or vine through the closed trapdoor two blocks over the bot: it climbs a block, opens the
++  // trapdoor with a click, and climbs into its cell (an open trapdoor over a ladder is climbed like one), with
++  // its head in the cell above that. That cell has to be free already: what is in it can't be dug from under
++  // the shut trapdoor. Without this move, the trapdoor is dug (getMoveUp).
++  getMoveClimbUpThroughTrapdoor (node, neighbors) {
++    if (!this.canOpenDoors || !this.getBlock(node, 0, 0, 0).climbable) return
++    const hatch = this.getBlock(node, 0, 2, 0)
++    if (!hatch.openable || !hatch.name.endsWith('trapdoor') || hatch._properties?.open === true) return
++    if (!this.getBlock(node, 0, 3, 0).safe) return
++
++    let cost = 2 // a block climbed, and a click
++    const toBreak = []
++    cost += this.safeOrBreak(this.getBlock(node, 0, 1, 0), toBreak)
++    if (cost > 100) return
++
++    const toPlace = [{ x: node.x, y: node.y + 2, z: node.z, dx: 0, dy: 0, dz: 0, useOne: true }]
++    neighbors.push(new Move(node.x, node.y + 2, node.z, node.remainingBlocks - toPlace.length, cost, toBreak, toPlace))
++  }
++
+   getMoveUp (node, neighbors) {
+     const block1 = this.getBlock(node, 0, 0, 0)
+     if (block1.liquid) return
+@@ -570,6 +654,7 @@ class Movements {
  
        if (!block1.replaceable) {
          if (!this.safeToBreak(block1)) return
@@ -348,8 +389,11 @@ index 875f604..b4bbe67 100644
          toBreak.push(block1.position)
        }
  
-@@ -740,8 +802,19 @@ class Movements {
+@@ -738,10 +823,22 @@ class Movements {
+ 
+     this.getMoveDown(node, neighbors)
      this.getMoveUp(node, neighbors)
++    this.getMoveClimbUpThroughTrapdoor(node, neighbors)
      this.getMoveWaterExit(node, neighbors)
  
 +    // A move that ends standing on a hollow block costs hollowCost more (read through getBlock, so a provider
