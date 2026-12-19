@@ -1,8 +1,16 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index cca9939..6e18026 100644
+index cca9939..f223009 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
-@@ -99,6 +99,7 @@ function inject (bot) {
+@@ -50,6 +50,7 @@ function inject (bot) {
+   let sinking = false
+   let backingToEdge = false // moveToEdge is holding back and sneak
+   let stopPathing = false
++  let stopRequestedAt = 0 // when the stop under way was asked for: it is forced after a second
+   const physics = new Physics(bot)
+   const lockPlaceBlock = new Lock()
+   const lockEquipItem = new Lock()
+@@ -99,6 +100,7 @@ function inject (bot) {
    }
  
    bot.pathfinder.getPathTo = (movements, goal, timeout) => {
@@ -10,17 +18,25 @@ index cca9939..6e18026 100644
      const generator = bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout })
      const { value: { result, astarContext: context } } = generator.next()
      astarContext = context
-@@ -314,6 +315,9 @@ function inject (bot) {
+@@ -314,6 +316,17 @@ function inject (bot) {
    }
  
    bot.pathfinder.stop = () => {
-+    // Nothing is running, so there is nothing to stop; the flag would otherwise survive until the
-+    // next goal and stop that one instead.
-+    if (!stateGoal && path.length === 0) return
++    // Nothing is running, so there is nothing to stop: the keys and the bot's motion belong to whoever else is
++    // moving it, and the flag would otherwise survive until the next goal and stop that one instead.
++    if (!stateGoal && path.length === 0 && !digging && !placing) return
++    if (path.length === 0) {
++      // A goal whose path is still to come has no node to stop at, so the stop is now.
++      stopPathing = false
++      resetPath('stop')
++      stop()
++      return
++    }
++    if (!stopPathing) stopRequestedAt = performance.now()
      stopPathing = true
    }
  
-@@ -330,10 +334,17 @@ function inject (bot) {
+@@ -330,10 +343,17 @@ function inject (bot) {
    function postProcessPath (path) {
      for (let i = 0; i < path.length; i++) {
        const curPoint = path[i]
@@ -40,7 +56,22 @@ index cca9939..6e18026 100644
          curPoint.x = Math.floor(curPoint.x) + 0.5
          curPoint.y = Math.floor(curPoint.y)
          curPoint.z = Math.floor(curPoint.z) + 0.5
-@@ -880,6 +891,7 @@ function inject (bot) {
+@@ -722,6 +742,14 @@ function inject (bot) {
+   }
+ 
+   function monitorMovement () {
++    // A stop waits for the bot to reach its next node, so it doesn't stop halfway over an edge. A bot that can't
++    // get there, pinned by a mob or stuck on a block, would never stop at all: after a second it stops where it
++    // is. The path goes the way any dropped path does: its dig is stopped and its placement and walk back to the
++    // middle let go (resetPath, which ends in stop() while one is asked for).
++    if (stopPathing && performance.now() - stopRequestedAt > 1000) {
++      resetPath('stop')
++      return
++    }
+     // Test freemotion
+     if (stateMovements && stateMovements.allowFreeMotion && stateGoal && stateGoal.entity) {
+       const target = stateGoal.entity
+@@ -880,6 +908,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -48,7 +79,7 @@ index cca9939..6e18026 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -924,6 +936,7 @@ function inject (bot) {
+@@ -924,6 +953,7 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -56,7 +87,7 @@ index cca9939..6e18026 100644
                  if (bot.pathfinder.LOSWhenPlacingBlocks && toPlace.returnPos) returningPos = toPlace.returnPos.clone()
                })
                .catch(_ignoreError => {
-@@ -1010,6 +1023,9 @@ function inject (bot) {
+@@ -1010,6 +1040,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)

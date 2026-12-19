@@ -24,7 +24,7 @@ test('stop() with nothing to stop leaves the keys, the speed and the place of th
     assert.equal(bot.entity.position.x, 0.8, 'not moved to the middle of its block');
 });
 
-test('stop() with a goal and no path yet stops at once', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('stop() with a goal and no path yet stops at once', async t => {
     const bot = pathfinderBot({ blocks: flat, position: new Vec3(0.5, 70, 0.5) });
     t.after(() => bot.end());
     const walk = bot.pathfinder.goto(new pf.goals.GoalBlock(8, 70, 0));
@@ -53,7 +53,7 @@ async function stopAfter(bot, started) {
     await bot.tick(2);
 }
 
-test('a stop forced mid-dig stops the dig', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('a stop forced mid-dig stops the dig', async t => {
     const wall = (x, y) => y <= 69 ? 'stone' : x === 2 && y <= 71 ? 'obsidian' : 'air';
     const bot = pathfinderBot({ blocks: wall, position: new Vec3(0.5, 70, 0.5) });
     t.after(() => bot.end());
@@ -64,7 +64,7 @@ test('a stop forced mid-dig stops the dig', { skip: "the fork's pathfinder pin h
     assert.equal(bot.pathfinder.goal, null);
 });
 
-test('a stop forced mid-placement leaves the bot not building', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('a stop forced mid-placement leaves the bot not building', async t => {
     const bot = pathfinderBot({ blocks: flat, position: new Vec3(0.5, 70, 0.5), items: [{ name: 'dirt', count: 16 }] });
     t.after(() => bot.end());
     bot.pathfinder.setGoal(new pf.goals.GoalBlock(0, 72, 0));
