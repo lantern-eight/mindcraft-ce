@@ -25,6 +25,8 @@ import './edition.js'; // fair play, world memory and chest sorting read Bedrock
 import { bedrockNamesFor } from './names.js';
 import { loadReflectMetadataForLockdown } from './lockdown_ready.js';
 import { translateNamesWith } from '../memory/kinds.js';
+import { startTickPhase } from '../../utils/tick.js';
+import { watchAggro, watchDeaths } from '../library/mobs.js';
 
 const require = createRequire(import.meta.url);
 
@@ -228,6 +230,10 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     loadReflectMetadataForLockdown();
     const bot = createBot(bedrockBotOptions(settings, username));
     acceptServerKey(bot._client);
+    // The one tick loop, in two phases around the plugins, as on Java (src/utils/tick.js): the reflexes run on it.
+    startTickPhase(bot, 'early');
+    watchAggro(bot); // which neutral mobs have turned on the bot, as on Java
+    watchDeaths(bot); // which mobs it has seen die, as on Java: a fight counts only a kill it saw (mobs.hasDied)
 
     // The same plugins as on Java, in the same order, except the one that eats. Each of these four was
     // reported working on the Bedrock adapter by the adapter's author. The one that eats can't be loaded
@@ -244,6 +250,7 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     // before: Java's click at the crosshair, with no turn, hasn't been tried on the Bedrock adapter's placing.
     bot.loadPlugin(placeClearWith({ clickLagTicks: 3, clickAtCrosshair: false }));
     bot.autoEat = bedrockEater(bot);
+    bot.once('inject_allowed', () => startTickPhase(bot, 'late'));
 
     bot.once('spawn', () => {
         guardBotActions(bot);

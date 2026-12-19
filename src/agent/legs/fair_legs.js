@@ -142,12 +142,12 @@ const FAR_REPLAN_GAP_MS = 3000;
 // are the only way up, a route still takes them.
 const VINE_CLIMB_PRICE = 6;
 // Farmland is a field someone sowed. A player walks round a field rather than across it, and never jumps or
-// drops onto one: landing from any height tramples farmland back to dirt and uproots what grows there. So a step
-// onto farmland costs FIELD_PRICE on top, and one that lands on it, down a drop or at the end of a running jump,
-// TRAMPLE_PRICE more. Where a field is the only way, a route still crosses it, on foot. A bot tending its own
-// field walks it as before: what it works on is a step or two away, and a short way costs little more.
+// drops onto one. So a step onto farmland costs FIELD_PRICE on top; one that lands on it, down a drop or at the
+// end of a running jump, and tramples it back to dirt is priced by the pathfinder itself (trampleCost, read
+// through these legs' getBlock, so from what the bot believes). Where a field is the only way, a route still
+// crosses it, on foot. A bot tending its own field walks it as before: what it works on is a step or two away,
+// and a short way costs little more.
 const FIELD_PRICE = 3;
-const TRAMPLE_PRICE = 30;
 // A running jump across a gap costs this much on top of the pathfinder's price, which is one block's walk
 // whatever the jump's length: a jump is taken only where it saves a real way round, as a player takes one.
 const LEAP_PRICE = 2;
@@ -1324,7 +1324,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
      * powder snow when it can, and a bot that has sunk into it digs its own way out. A player sunk in powder
      * snow can't jump out of it (on Bedrock the server holds them in it), so the first step from where the bot
      * stands also digs the snow it stands in: only there, since the snow on later steps is dug by the steps
-     * into them, and digging a cell already open would fail.
+     * into them, and digging a cell already open would fail. A walk that may not dig wades through powder snow
+     * on level ground, priced, and never steps up out of it (climbsOutOfPowder): a body in it can't jump.
      */
     function digPowder(movements, node, move) {
         const cells = [[move.x, move.y + 1, move.z], [move.x, move.y, move.z]];
@@ -1338,6 +1339,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             move.cost += POWDER_PRICE;
             if (movements.canDig && !move.toBreak.some(b => b.x === x && b.y === y && b.z === z)) move.toBreak.push(new Vec3(x, y, z));
         }
+    }
+
+    // A step up, by a walk that may not dig, from where the body stands in powder snow or jumps into it.
+    function climbsOutOfPowder(movements, node, move) {
+        if (movements.canDig || move.y <= node.y) return false;
+        return [0, 1, 2].some(dy => isPowder(believed(node.x, node.y + dy, node.z)));
     }
 
     // How high a body stands above the floor of a cell it walks into: the top of a low block lying in it, such
@@ -1654,7 +1661,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
-        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move));
+        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move));
         const flood = floodAt(movements, node);
         for (const move of neighbors) {
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
@@ -1674,11 +1681,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             }
             if (move.flood || roofedWater(movements, move)) move.cost += ROOFED_WATER_PRICE;
             const ground = movements.getBlock(move, 0, -1, 0);
-            if (ground && !ground.unseen && javaName(ground) === 'farmland') {
-                move.cost += FIELD_PRICE;
-                const leap = Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1;
-                if (move.y < node.y || leap) move.cost += TRAMPLE_PRICE;
-            }
+            if (ground && !ground.unseen && javaName(ground) === 'farmland') move.cost += FIELD_PRICE;
             if (move.toBreak?.length) {
                 // What water near a dig costs is weighed against digging somewhere else instead, so it grows with
                 // the price these movements put on a dig, as the dig itself does.

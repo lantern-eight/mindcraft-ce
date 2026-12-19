@@ -166,7 +166,9 @@ player sees of it:
 | Any other mob: a cow on a hillside, a zombie, a skeleton | Yes |
 
 The last two rows of "no" are for animals, which leave a player alone: a zombie shut in a pit, or a baby zombie,
-is fought like any other.
+is fought like any other. Hostile here is what a mob is (a zombie, a skeleton), or a neutral mob showing its
+anger: a cow or a llama the bot has struck is not made an enemy by that, so a fenced-in one it hunts on a
+player's leave uses that leave up.
 
 Asked to attack a kind of mob, the bot takes the nearest one it may: the wild cow, not the calf beside it.
 Its hunting passes over the ones that are someone's, and its self-defense backs away from a hostile mob that is.
@@ -305,6 +307,7 @@ chests are used as in stock Mindcraft.
 | The price of a step | Every route search pays a little to step into a protected area, so routes go round one when that is short |
 | The bot's own dig | Commands, skills and model-written code, and the pathfinder's digging when its plan was made before the bot could see what it was digging |
 | The bot's own attack | Every hit, by a command, a skill, a mode or model-written code, and every target the combat plugin is set on. With `protect_players` on, the model has no `!attackPlayer` command either |
+| The bot's own arrows | Every bow shot, by a skill, a mode or model-written code: as the bow is let go, the arrow's flight is worked out from where the bot aims and how long it drew, and if the first one it would hit is a player or a mob left alone, the draw is put down and no arrow flies. The bow skills pick only targets they may hit ([core hook](core-hooks.md) 64) |
 | The bot's own placing and using | A lava bucket emptied, flint and steel or a fire charge used on a block, TNT placed: by a command, a skill or model-written code. It is asked only with one of those in the bot's hand, and not for a click that opens or uses a block (a chest, a table, a bed, a door) |
 | Where a target is picked | `!attack`, hunting, self-defense and the [threat reflexes](threat-reflexes.md) ask which mobs are left alone before they pick one ([core hook](core-hooks.md) 64), so the bot goes for one it may attack, and backs away from a hostile mob it may not. A fight asks again before every swing, so a mob named or tamed mid-fight is let go, and a named creeper is backed off from without the hit |
 | The chest skills | `takeFromChest` and `putInChest` ask before they walk to the nearest chest ([core hook](core-hooks.md) 65), so `!takeFromChest`, `!putInChest` and model-written code that calls them get the reason as their result |
@@ -383,6 +386,7 @@ Each switch works by itself: `protect_animals`, `protect_players` and `close_gat
   bot has seen none of the fence of.
 - **Only mobs are covered.** Armor stands, item frames, boats and minecarts are not, nor a villager with no
   name tag outside a pen.
+- **An arrow's flight is worked out, not watched.** A mob that steps into the way after the bow is let go is hit, and a shot at a target far off is judged by where that target stands as it is let go.
 - **The bot doesn't hit back at a player,** nor at a tamed wolf set on it. All it can do is get away.
 - **Lava, fire and TNT are stopped at the bot's hand only.** Lava the bot lets loose by digging out what held
   it back, a block set with `/setblock` in cheat mode, a dispenser the bot loads and a creeper it leads to a
@@ -413,7 +417,8 @@ The code is in `src/agent/neighbor/`:
 | `hazards.js` | The rule for lava, fire and TNT: why one may not be used at a spot, or nothing |
 | `areas.js` | Protected areas players mark in the game: reading `!protectArea`, `!unprotectArea` and `!protectedAreas` from a player's own chat message, keeping the areas per world, and pricing a step into one for every route (`src/agent/library/place_costs.js`) |
 | `player_words.js` | Hears what players type before any model does, for the words only a player can say (`!allowBreak`, `!allowHunt`, `!protectArea`) |
-| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, the bot's `placeBlock`, `activateBlock` and `activateItem`, and the bot's `openBlock` (the windows it hands back). It also hands each route to `gates.js` before it is walked (`path_update`) |
+| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, the bot's `placeBlock`, `activateBlock` and `activateItem`, the bot's `deactivateItem` with a bow drawn (by `line_of_fire.js`), and the bot's `openBlock` (the windows it hands back). It also hands each route to `gates.js` before it is walked (`path_update`) |
+| `line_of_fire.js` | What an arrow let go now would hit first: its flight tick by tick, as the game moves it, against the mobs round the bot and the blocks it knows |
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
 | `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting |
 

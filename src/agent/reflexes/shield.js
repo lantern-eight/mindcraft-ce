@@ -103,7 +103,15 @@ export function shotWindow(now = Date.now) {
  * @param {object} options.use - the use-item channel (item_use.js)
  * @param {() => number} [options.now]
  */
+// The bots whose shield this module raises: the one owner of it (Mindcraft-CE's projectile watch in
+// reflexes.js leaves such a bot's shield alone).
+const owners = new WeakSet();
+
+/** Whether the bot's shield is raised by this module. */
+export const hasShieldReflex = bot => owners.has(bot);
+
 export function createShield(bot, { use, now = Date.now }) {
+    owners.add(bot);
     let up = false, raisedAt = null;
     const edition = () => editionOf(bot.registry);
     const has = () => offHandOf(bot)?.name === 'shield';

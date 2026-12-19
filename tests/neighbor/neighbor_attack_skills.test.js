@@ -13,11 +13,12 @@ import { setSearchLook } from '../../src/agent/library/search_look.js';
 import { mobsAround, ordersFor } from '../../src/agent/reflexes/mobs.js';
 import { chooseFight, decideMobThreat, joinsFight } from '../../src/agent/reflexes/mob_decide.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { dies } from '../helpers/deaths.js';
 
 const registry = minecraftData(GAME_VERSION);
 
 // A bot with what the attack skills and the modes touch, at the origin with these mobs around. A mob the
-// combat plugin is told to attack dies at once.
+// combat plugin is told to attack dies at once, where the bot sees it die.
 function botAmong(mobs) {
     const attacked = [];
     const bot = {
@@ -26,7 +27,7 @@ function botAmong(mobs) {
         entities: {},
         modes: { pause: () => {}, isOn: () => false },
         inventory: { items: () => [] },
-        pvp: { attack: mob => { attacked.push(mob.id); mobs.splice(mobs.indexOf(mob), 1); delete bot.entities[mob.id]; }, stop: () => {} },
+        pvp: { attack: mob => { attacked.push(mob.id); dies(mob); mobs.splice(mobs.indexOf(mob), 1); delete bot.entities[mob.id]; }, stop: () => {} },
         pathfinder: {
             movements: null, setMovements: () => {}, goto: async () => {},
             getPathTo: async () => ({ status: 'success', path: [] }),
@@ -154,31 +155,25 @@ test('the hunting mode passes over an animal that is left alone', async () => {
     assert.deepEqual(wild.attacked, [2], 'the wild one behind it is hunted');
 });
 
-test('stock self-defense backs away from a hostile mob that is left alone, and does not fight it', async () => {
+test('stock self-defense does not hit a hostile mob that is left alone, in reach as it is', async () => {
     const { bot, attacked } = botAmong([mob(1, 'zombie', 2, { type: 'hostile', kept: 'it has a name tag' })]);
-    const goals = [];
-    bot.pathfinder.setGoal = goal => { goals.push(goal); bot.interrupt_code = true; };
-    bot.pathfinder.stop = () => {};
+    bot.attack = entity => attacked.push(entity.id);
+    bot.pathfinder.isBuilding = () => false;
+    bot.lastDamageTime = 0;
     const modes = modesOf(bot, 'self_defense');
     await modes.run();
-    assert.deepEqual(modes.started, ['mode:self_defense']);
+    assert.deepEqual(modes.started, []);
     assert.deepEqual(attacked, []);
-    assert.equal(goals[0]?.constructor.name, 'GoalInvert');
-    assert.match(bot.modes.behavior_log, /Backing away from a zombie I leave alone/);
 });
 
-test('stock self-defense fights the hostile mob it may, past a nearer one it leaves alone', async () => {
-    const { bot, attacked } = botAmong([mob(1, 'zombie', 2, { type: 'hostile', kept: 'it has a name tag' }), mob(2, 'zombie', 4, { type: 'hostile' })]);
-    const goals = [];
-    // A back-off is cut short as soon as it starts, so a wrong turn ends the test rather than running on.
-    bot.pathfinder.setGoal = goal => { goals.push(goal); if (goal?.constructor.name === 'GoalInvert') bot.interrupt_code = true; };
-    bot.pathfinder.stop = () => {};
+test('stock self-defense hits the hostile mob in reach it may, past a nearer one it leaves alone', async () => {
+    const { bot, attacked } = botAmong([mob(1, 'zombie', 2, { type: 'hostile', kept: 'it has a name tag' }), mob(2, 'zombie', 3, { type: 'hostile' })]);
+    bot.attack = entity => attacked.push(entity.id);
+    bot.pathfinder.isBuilding = () => false;
+    bot.lastDamageTime = 0;
     const modes = modesOf(bot, 'self_defense');
     await modes.run();
-    assert.deepEqual(modes.started, ['mode:self_defense']);
-    assert.deepEqual(attacked, [2], 'the wild zombie is fought');
-    assert.equal(goals.some(goal => goal?.constructor.name === 'GoalInvert'), false, 'no backing away');
-    assert.match(bot.modes.behavior_log, /Fighting zombie!/);
+    assert.deepEqual(attacked, [2], 'the wild zombie is struck');
 });
 
 test('the reflexes know which mobs around are left alone, of those in view', () => {

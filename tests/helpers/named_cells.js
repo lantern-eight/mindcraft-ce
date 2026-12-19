@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // A small world of named cells, and a provider for world.js that knows only some of them.
 //
-// For tests of skills that read the world through world.js (look_first.js, stairs_down.js). The raw bot
+// For tests of skills that read the world through world.js (look_first.js). The raw bot
 // knows every cell, the provider only the ones the test says the bot perceives, the way fair play's
 // perception does. So a test can tell when a skill reads past what the bot perceives: its words or its
 // choices would name a block it couldn't know.

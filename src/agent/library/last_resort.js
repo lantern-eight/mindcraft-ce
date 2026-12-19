@@ -48,3 +48,12 @@ export function wastedDigPrice(bot, block) {
 export function walkWith(bot, goal, log, go) {
     return resorts?.walk ? resorts.walk(bot, goal, log, go) : go();
 }
+
+/**
+ * Whether an installed way of walking deals with a walk that keeps getting stuck: it then decides when to try
+ * something else and when to give up, and goToGoal's own count of stuck resets stands aside.
+ * @returns {boolean}
+ */
+export function walkHandlesStuck() {
+    return Boolean(resorts?.walk);
+}

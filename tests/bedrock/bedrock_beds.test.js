@@ -37,7 +37,11 @@ function botAmong(blocks) {
         output: '', interrupt_code: false, isSleeping: false,
         entity: { position: new Vec3(0.5, 64, 0.5) },
         modes: { isOn: name => name === 'cheat', pause: () => {} },
-        chat: () => {},
+        // a teleport moves the bot, which goToPosition waits to see
+        chat: message => {
+            const to = message.match(/^\/tp @s (\S+) (\S+) (\S+)$/);
+            if (to) bot.entity.position = new Vec3(Number(to[1]), Number(to[2]), Number(to[3]));
+        },
         findBlocks: ({ matching, count = 1 }) => blocks.filter(matching)
             .sort((a, b) => a.position.distanceTo(bot.entity.position) - b.position.distanceTo(bot.entity.position))
             .slice(0, count).map(b => b.position),

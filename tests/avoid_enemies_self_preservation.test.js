@@ -84,6 +84,7 @@ test('sand or gravel in the bot\'s head is dug out before it steps away', async 
             : { name: 'air', position, boundingBox: 'empty' },
         tool: { equipForBlock: async () => {} },
         dig: async block => { done.push(`dig ${block.name} at y ${block.position.y}`); },
+        digTime: () => 0,
         pathfinder: { setMovements() { done.push('step away'); throw new Error('no way out in this stand-in'); }, setGoal() {}, stop() {} },
         nearestEntity: () => null,
     };

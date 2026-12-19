@@ -38,10 +38,14 @@ const cellText = p => `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)
 const holds = (bot, test) => Boolean(bot.inventory?.items?.().some(test));
 /** What would get the bot out, of what it doesn't hold: a model told it needs what it has goes for the wrong thing. */
 function wanting(bot) {
-    const building = bot.pathfinder?.movements?.scafoldingBlocks ?? [];
+    // What the pathfinder would build with: its own count leaves out what the bot is collecting.
+    const movements = bot.pathfinder?.movements;
+    const building = movements?.countScaffoldingItems
+        ? movements.countScaffoldingItems() > 0
+        : holds(bot, item => (movements?.scafoldingBlocks ?? []).includes(item.type));
     return [
         !holds(bot, item => item.name.endsWith('_pickaxe')) && 'a pickaxe',
-        !holds(bot, item => building.includes(item.type)) && 'blocks to build with',
+        !building && 'blocks to build with',
     ].filter(Boolean).join(' or ');
 }
 

@@ -330,3 +330,48 @@ test('with its eyes pushed up into the roof, it sinks them out of it before look
         setWorldQueries(null);
     }
 });
+
+test('under a lid of ice, a bot counted on the bottom late waits to land before it digs, not a dig five times as slow', async () => {
+    // As on Bedrock: the bot rests on the bottom, but the game counts it on the ground only a moment after the
+    // usual wait to sink is over. A dig's time is fixed as it starts, and a dig of the ice begun off the ground
+    // took 19 s, with the bot out of air.
+    const { setWorldQueries } = await import('../../src/agent/library/world_queries.js');
+    const lid = {};
+    for (let x = 0; x <= 2; x++) for (let z = 0; z <= 2; z++) lid[`${x},63,${z}`] = 'ice';
+    const plain = pond(lid);
+    // Ice takes 0.75 s by hand in the air, five times that under water, and five times again off the ground.
+    const cells = pos => {
+        const block = plain(pos);
+        if (block?.name === 'ice') block.digTime = (_tool, _creative, inWater, offGround) => 750 * (inWater ? 5 : 1) * (offGround ? 5 : 1);
+        return block;
+    };
+    setWorldQueries({ believedAt: (_bot, pos) => cells(pos) });
+    try {
+        const started = Date.now();
+        const digs = [];
+        const breath = createBreath({ now: () => 0, walk: async () => false, swim: async () => true });
+        const position = { ...bottom, offset(dx, dy, dz) { return { x: this.x + dx, y: this.y + dy, z: this.z + dz }; } };
+        const bot = {
+            oxygenLevel: 15, entity: { position, yaw: 0, onGround: false }, game: { gameMode: 'survival' },
+            blockAt: pos => ({ ...cells({ x: Math.floor(pos.x), y: Math.floor(pos.y), z: Math.floor(pos.z) }), position: pos }),
+            setControlState() {}, look: async () => {},
+            pathfinder: { movements: { safeToBreak: () => true } }, canDigBlock: () => true,
+            dig: async block => { digs.push({ at: Date.now() - started, onGround: bot.entity.onGround, y: block.position.y }); },
+            modes: { behavior_log: '', flushBehaviorLog() { return ''; } },
+        };
+        // On the bottom from the start, counted there only after 2.9 s.
+        setTimeout(() => { bot.entity.onGround = true; }, 2900);
+        const agent = {
+            bot, shut_up: true, isIdle: () => true, self_prompter: { isActive: () => false }, handleMessage() {},
+            actions: { currentActionLabel: '', async runAction(_label, fn) { await fn(); return {}; } },
+        };
+        breath.round(agent);
+        bot.oxygenLevel = 14; breath.round(agent);
+        while (!digs.length && Date.now() - started < 6000) await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(digs.length, 1, 'it broke the ice');
+        assert.equal(digs[0].y, 63);
+        assert.equal(digs[0].onGround, true, `the dig began on the ground (at ${digs[0].at} ms)`);
+    } finally {
+        setWorldQueries(null);
+    }
+});

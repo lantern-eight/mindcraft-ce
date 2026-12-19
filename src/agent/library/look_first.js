@@ -112,30 +112,14 @@ export function sideToPlaceAgainst(bot, target, dirs, isEmpty, actsWhenClicked =
 }
 
 // ---- Going up to the surface ----
+//
+// Mindcraft-CE's goToSurface (skills.js) finds the ground level in the columns around the bot from what it knows,
+// and goes there, again and again until it is there. These are what it asks of this module (core hook 20): a look
+// up before each round, as a player climbing out does; a wait to land before each judgment; a walk that climbs
+// again when a pillar drops it back short; and, where the surface it finds is the cell the bot stands in, whether
+// that cell is a pit to climb out of.
 
-// One round goes up to the highest ground the bot knows of; from there it looks again. Underground with
-// nothing remembered that is only the ceiling, so the climb goes a few blocks at a time.
-const MAX_ROUNDS = 16;
 const LOOK_UP = 1.45; // radians: nearly straight up (the game stops a look at 90 degrees)
-
-/**
- * What the bot knows of the column above its head: the highest block in it, and whether every cell up to
- * the top of the world is known to be open sky.
- */
-function columnAbove(bot) {
-    const feet = cellOf(bot.entity.position);
-    const top = (bot.game?.minY ?? -64) + (bot.game?.height ?? 384) - 1;
-    let highest = null, open = true;
-    for (let y = feet.y + 2; y <= top; y++) {
-        const block = knownBlockAt(bot, new Vec3(feet.x, y, feet.z));
-        if (!block) { open = false; continue; }
-        if (isAir(block.name)) continue;
-        highest = block;
-        open = false;
-    }
-    return { highest, open };
-}
-
 const SIDEWAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const solid = block => Boolean(block) && !isAir(block.name) && block.boundingBox === 'block';
 
@@ -180,11 +164,68 @@ function pitExit(bot) {
 }
 
 /**
+ * A bot standing in a hole one block deep, walled in at its feet but not at its head, can step up and out.
+ * So can one on the top step of a staircase it dug up out of the ground: walled in on three sides, with the
+ * step it came up by open on the fourth, its head just over the ground; or with that ground a block over its feet
+ * on two sides, and a hole the climb dug on a third. Returns the cell to step up to, on ground the bot knows of
+ * with room to stand, or null when it isn't so walled in or knows of no way out.
+ */
+function stepOut(bot) {
+    const feet = cellOf(bot.entity.position);
+    const sides = SIDEWAYS.map(([dx, dz]) => new Vec3(feet.x + dx, feet.y, feet.z + dz));
+    const room = side => [1, 2].every(up => {
+        const block = knownBlockAt(bot, side.offset(0, up, 0));
+        return block && !solid(block) && block.boundingBox === 'empty';
+    });
+    const steps = sides.filter(side => solid(knownBlockAt(bot, side)) && room(side));
+    if (steps.length === 0) return null;
+    if (sides.filter(side => solid(knownBlockAt(bot, side))).length >= 3) return steps[0].offset(0, 1, 0);
+    // A notch in a hilltop: ground a block over the bot's feet on two sides or more, and on the others no more than
+    // one way on at its own level, open over a floor it knows (the step it came up by). A cell open over nothing
+    // known to stand on is a hole its climb dug, no way on.
+    const wayOn = side => {
+        const at = knownBlockAt(bot, side);
+        return Boolean(at) && !solid(at) && solid(knownBlockAt(bot, side.offset(0, -1, 0)));
+    };
+    if (steps.length >= 2 && sides.filter(wayOn).length <= 1) return steps[0].offset(0, 1, 0);
+    return null;
+}
+
+/**
+ * Where to go to get out of the cell the bot stands in, when that cell is open ground at about the level
+ * around it but is walled in: up its own column to the lowest wall's top, or a step up onto the ground beside.
+ * Returns the cell to go to, or null when the bot isn't in a pit.
+ */
+export function pitWayOut(bot) {
+    const feet = cellOf(bot.entity.position);
+    const exitY = pitExit(bot);
+    if (exitY !== null) return new Vec3(feet.x, exitY, feet.z);
+    return stepOut(bot);
+}
+
+/**
+ * Where goToSurface heads, of the column tops it found round the bot (each the cell over the highest solid
+ * block the bot knows of in its column), or null to judge by the ground level among them as it does. Under fair
+ * play the bot knows little of the rock round it: a cave's roof, seen from below, is the top of its column as far
+ * as the bot knows, and the ground level of a cave's roofs is no surface. A top is ground under open air when the
+ * bot has seen the three cells over it open: a cave two high has two open cells over its floor, and until the bot
+ * has seen the roof over them, its floor is the top of that column as far as the bot knows. With none of those
+ * known, the surface is somewhere over what the bot knows, and the way on is up: to the highest top it knows of,
+ * the nearest of those, to look again from there. With fair play off every cell is known, and this is always null.
+ */
+export function climbToward(bot, spots, pos) {
+    const seenOpen = spot => [0, 1, 2].every(up => Boolean(knownBlockAt(bot, spot.offset(0, up, 0))));
+    if (spots.some(seenOpen)) return null;
+    const highest = Math.max(...spots.map(spot => spot.y));
+    return spots.filter(spot => spot.y === highest).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
+}
+
+/**
  * Waits for the bot to be on its feet. The walk counts a cell reached as soon as the bot is in it, which on
  * a pillar can be the top of a jump; judged from there, the pit it is about to drop back into looks like
  * open ground. A bot with no physics (a test's) has no onGround, and is taken as standing.
  */
-async function landed(bot, timeoutMs = 2000) {
+export async function landed(bot, timeoutMs = 2000) {
     const started = Date.now();
     while (bot.entity?.onGround === false && Date.now() - started < timeoutMs) await new Promise(resolve => setTimeout(resolve, 50));
 }
@@ -193,7 +234,7 @@ async function landed(bot, timeoutMs = 2000) {
  * Walks up to a height over the column, and stands there. A pillar's last block can fail to go down at the
  * top of a jump, and the bot drops back a block short; then it tries again, as a player would.
  */
-async function climbTo(bot, goToPosition, x, y, z) {
+export async function climbTo(bot, goToPosition, x, y, z) {
     for (let tries = 0; tries < 3; tries++) {
         const before = Math.floor(bot.entity.position.y);
         await goToPosition(bot, x, y, z, 0);
@@ -204,95 +245,13 @@ async function climbTo(bot, goToPosition, x, y, z) {
 }
 
 /**
- * Looks up the column. At a player's turning speed (fairplay/turn_speed.js) the turn takes a moment, and a
- * newer look, the walk's last step say, ends it part way; so it is asked again until the bot faces up.
+ * Looks up the column. Through a player's screen the cells straight overhead are out of a level look. At a
+ * player's turning speed (fairplay/turn_speed.js) the turn takes a moment, and a newer look, the walk's last
+ * step say, ends it part way; so it is asked again until the bot faces up.
  */
-async function lookUp(bot) {
+export async function lookUp(bot) {
     for (let tries = 0; tries < 3 && bot.look; tries++) {
         await bot.look(bot.entity.yaw, LOOK_UP, true);
         if (!(Math.abs(bot.entity.pitch - LOOK_UP) > 0.05)) return;
     }
-}
-
-/**
- * A bot standing in a hole one block deep, walled in at its feet but not at its head, can step up and out.
- * So can one on the top step of a staircase it dug up out of the ground: walled in on three sides, with the
- * step it came up by open on the fourth, its head just over the ground. A climb out digs such a staircase
- * (a route never digs straight up), and taken for the surface the bot stood there, a block down in the
- * ground. Returns the cell to step up to, on ground the bot knows of with room to stand, or null when it
- * isn't so walled in (open on two sides or more) or knows of no way out.
- */
-function stepOut(bot) {
-    const feet = cellOf(bot.entity.position);
-    const sides = SIDEWAYS.map(([dx, dz]) => new Vec3(feet.x + dx, feet.y, feet.z + dz));
-    if (sides.filter(side => solid(knownBlockAt(bot, side))).length < 3) return null;
-    const room = side => [1, 2].every(up => {
-        const block = knownBlockAt(bot, side.offset(0, up, 0));
-        return block && !solid(block) && block.boundingBox === 'empty';
-    });
-    const way = sides.find(side => solid(knownBlockAt(bot, side)) && room(side));
-    return way ? way.offset(0, 1, 0) : null;
-}
-
-/**
- * Goes up to the surface over the bot's own column. Mindcraft's version read the whole column from the
- * world data and went straight to the top of it, which told the model the height of the surface above a
- * sealed cave. This one goes to the highest block the bot knows of above it (the ceiling, or ground it
- * remembers from earlier), looks again from there, and stops when it sees open sky overhead and can
- * step out sideways. With fair play off the bot knows the whole column, so the first round goes all the
- * way, as before.
- *
- * @param {object} bot
- * @param {object} options
- * @param {(bot, x, y, z, minDistance) => Promise<boolean>} options.goToPosition - skills.goToPosition
- * @param {(bot, text) => void} options.log - skills.log
- * @returns {Promise<boolean>} true once the bot stands under open sky
- */
-export async function climbToSurface(bot, { goToPosition, log }) {
-    for (let round = 0; round < MAX_ROUNDS; round++) {
-        await landed(bot);
-        const feetY = Math.floor(bot.entity.position.y);
-        // Looking up the column, as a player climbing out does. Through a player's screen the cells straight
-        // overhead are out of a level look.
-        await lookUp(bot);
-        const { highest, open } = columnAbove(bot);
-        if (open) {
-            const exitY = pitExit(bot);
-            if (exitY === null) {
-                // In a hole a block deep (a pillar whose last block didn't go down leaves one), it steps up
-                // and out onto the ground beside it, as a player would, rather than stand in the hole.
-                const out = stepOut(bot);
-                if (out) {
-                    await climbTo(bot, goToPosition, out.x, out.y, out.z);
-                    if (Math.floor(bot.entity.position.y) > feetY) {
-                        log(bot, `Reached the surface at y=${Math.floor(bot.entity.position.y)}.`);
-                        return true;
-                    }
-                }
-                log(bot, round === 0 ? `Already at the surface, with open sky above, at y=${feetY}.` : `Reached the surface at y=${feetY}.`);
-                return true;
-            }
-            const feet = cellOf(bot.entity.position);
-            log(bot, `Open sky above, but walls all round: climbing to y=${exitY} to step out.`);
-            await climbTo(bot, goToPosition, feet.x, exitY, feet.z);
-            if (Math.floor(bot.entity.position.y) <= feetY) {
-                log(bot, `Could not climb out of the pit at y=${Math.floor(bot.entity.position.y)}.`);
-                return false;
-            }
-            continue;
-        }
-        if (!highest) {
-            log(bot, `Can't tell where the surface is: you can't see anything above you.`);
-            return false;
-        }
-        const goal = highest.position.offset(0, 1, 0);
-        log(bot, `Going up to the highest ground you know of above you, at y=${goal.y}.`);
-        await climbTo(bot, goToPosition, goal.x, goal.y, goal.z);
-        if (Math.floor(bot.entity.position.y) <= feetY) {
-            log(bot, `Could not get any higher than y=${Math.floor(bot.entity.position.y)}.`);
-            return false;
-        }
-    }
-    log(bot, `Climbed to y=${Math.floor(bot.entity.position.y)}, but there is still no open sky above.`);
-    return false;
 }

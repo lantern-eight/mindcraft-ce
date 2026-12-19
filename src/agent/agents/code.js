@@ -1,19 +1,41 @@
 import { readFileSync } from 'fs';
-import { writeFile, mkdir } from 'fs/promises';
-import { fileURLToPath, pathToFileURL } from 'url';
-import path from 'path';
 import { codeAgentResponseFormat } from './responseFormat.js';
 import settings from '../settings.js';
 import { createLogger } from '../../utils/logger.js';
 import { guardLoops } from '../loop_guard.js';
+import { codeRunnerFor, hostError } from '../coder.js';
+import BaseTool from '../commands/base_tool.js';
+import CommandProperty from '../commands/property.js';
 
 const log = createLogger('CodeAgent');
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const augmentsPath = path.join(__dirname, '..', 'commands', 'tools', 'augments');
-
 const augmentRegistries = new WeakMap();
+
+/**
+ * A generated augment: a tool whose body is model-written code. Each call runs that code in the agent's code
+ * sandbox, like !newAction's, as an action with the code time limit. The code gets bot, args (the call's
+ * arguments by name, which are plain values) and the sandbox's skills, world, Vec3 and log.
+ */
+export class AugmentTool extends BaseTool {
+    constructor(name, description, parameters, source, timeout) {
+        super(name, description, parameters.map(p => new CommandProperty(p.name, p.description, p.type, !!p.required)));
+        this.source = source;
+        this.timeout = timeout;
+    }
+
+    async execute(agent, ...values) {
+        const compiled = codeRunnerFor(agent).compile(this.source);
+        const actionFn = async () => {
+            try {
+                await compiled.main(...values);
+            } catch (error) {
+                throw hostError(compiled, error);
+            }
+        };
+        const code_return = await agent.actions.runAction(`action:${this.name}`, actionFn, { timeout: this.timeout });
+        return code_return.message;
+    }
+}
 
 export function getAugment(name, agent) {
     return getAugmentRegistry(agent).get(name);
@@ -59,9 +81,8 @@ export class CodeAgent {
 
     async generateAugment(spec) {
         if (!settings.allow_insecure_coding) throw new Error('Code generation is disabled');
+        this.agent.fairPlay?.codeRunner(); // Fork hook (docs/core-hooks.md, 7): throws when fair play turns code writing off
         validateAugmentSpec(spec);
-        // Fair play may turn code writing off; checked before spending a model call.
-        const fairRunner = this.agent.fairPlay?.codeRunner();
         const { augment_name, description, parameters, task_context } = spec;
         log.info(`Generating augment: ${augment_name}`);
 
@@ -93,20 +114,14 @@ export class CodeAgent {
 
             // A loop that never awaits would hold the thread past every stop and time limit; each one checks for a stop.
             const functionBody = guardLoops(response.function_body);
-            const source = this._buildAugmentFile(
-                augment_name, description, parameters, functionBody
-            );
+            const source = this._buildAugmentSource(parameters, functionBody);
 
             try {
-                // Fair play: keep the augment in memory and run it in the fair-play compartment,
-                // instead of writing a module into src/ and importing it with full host access.
-                const tool = fairRunner
-                    ? this._registerFair(fairRunner, spec, functionBody)
-                    : await this._saveAndRegister(augment_name, source);
+                const tool = this._register(augment_name, description, parameters, source);
                 log.info(`Generated augment: ${augment_name}`);
                 return tool;
             } catch (error) {
-                log.error(`Save failed (attempt ${attempt}):`, error.message);
+                log.error(`Registering failed (attempt ${attempt}):`, error.message);
                 continue;
             }
         }
@@ -144,64 +159,25 @@ export class CodeAgent {
         ];
     }
 
-    _buildAugmentFile(name, description, parameters, functionBody) {
-        const className = name.charAt(0).toUpperCase() + name.slice(1) + 'Tool';
-
-        const paramConstructors = parameters.map(p =>
-            `            new CommandProperty(${JSON.stringify(p.name)}, ${JSON.stringify(p.description)}, ${JSON.stringify(p.type)}, ${!!p.required})`
-        ).join(',\n');
-
-        const paramNames = parameters.map(p => p.name).join(', ');
-        const argsObj = parameters.map(p => p.name).join(', ');
-
-        return `import BaseTool from "../../base_tool.js";
-import CommandProperty from "../../property.js";
-import * as skills from "../../../library/skills.js";
-import * as world from "../../../library/world.js";
-import { Vec3 } from "vec3";
-
-class ${className} extends BaseTool {
-    constructor() {
-        super(${JSON.stringify(name)}, ${JSON.stringify(description)}, [
-${paramConstructors}
-        ]);
+    // The code the runner compiles: the parameters come in as plain values, and args is built from them.
+    // The function body is wrapped in a function of its own so its declarations can't clash with these.
+    _buildAugmentSource(parameters, functionBody) {
+        const names = parameters.map(p => p.name).join(', ');
+        return `(async (bot${names ? ', ' + names : ''}) => {
+const args = Object.freeze({ ${names} });
+return await (async () => {
+${functionBody}
+})();
+})`;
     }
 
-    async execute(agent, ${paramNames}) {
-        const bot = agent.bot;
-        const args = { ${argsObj} };
-        const log = skills.log;
-        const actionFn = async () => {
-${functionBody.split('\n').map(line => '            ' + line).join('\n')}
-        };
-        const code_return = await agent.actions.runAction('action:${name}', actionFn, { timeout: ${settings.code_timeout_mins} });
-        return code_return.message;
-    }
-}
-
-export default ${className};
-`;
-    }
-
-    async _saveAndRegister(fileName, source) {
-        await mkdir(augmentsPath, { recursive: true });
-
-        if (!/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(fileName)) throw new Error("Invalid augment name");
-        const filePath = path.join(augmentsPath, `${this.agent.name}-${fileName}.js`);
-        await writeFile(filePath, source, 'utf8');
-        log.info(`Saved to ${filePath}`);
-
-        const fileUrl = pathToFileURL(filePath).href;
-        const module = await import(`${fileUrl}?t=${Date.now()}`);
-        const ToolClass = module.default;
-
-        if (!ToolClass || typeof ToolClass !== 'function')
-            throw new Error(`${fileName}.js did not export a valid class`);
-
-        const toolInstance = new ToolClass();
-        getAugmentRegistry(this.agent).set(toolInstance.name, toolInstance);
-        log.info(`Registered augment: ${toolInstance.name}`);
-        return toolInstance;
+    _register(name, description, parameters, source) {
+        // Compiled here as well as on each call, so code that does not parse is a failed attempt, not a tool.
+        codeRunnerFor(this.agent).compile(source);
+        const tool = new AugmentTool(name, description, parameters, source, settings.code_timeout_mins);
+        getAugmentRegistry(this.agent).set(tool.name, tool);
+        log.info(`Registered augment: ${tool.name}`);
+        return tool;
     }
 
     _parseResponse(response) {
@@ -210,29 +186,5 @@ export default ${className};
         else if (clean.startsWith('```')) clean = clean.slice(3);
         if (clean.endsWith('```')) clean = clean.slice(0, -3);
         return JSON.parse(clean.trim());
-    }
-
-    // Builds and registers an augment tool whose body runs in the fair-play code runner. It keeps the
-    // shape of the generated module (named parameters, an `args` object, `bot`/`skills`/`world`/`log`),
-    // minus `agent`. Like CE's own augments, it lasts for this session only.
-    _registerFair(runner, { augment_name, description, parameters }, functionBody) {
-        const names = parameters.map(p => p.name);
-        const body = `const args = Object.freeze({ ${names.join(', ')} });\n${functionBody}`;
-        const run = runner.compileBody(names, body);
-        const tool = {
-            name: augment_name,
-            description,
-            parameters: parameters.map(p => ({ name: p.name, description: p.description, type: p.type, is_required: !!p.required })),
-            is_action: true,
-            execute: async (agent, ...args) => {
-                let output;
-                const code_return = await agent.actions.runAction(`action:${augment_name}`,
-                    async () => { output = await run(...args); }, { timeout: settings.code_timeout_mins });
-                return code_return.message || (output === undefined ? 'Done.' : String(output));
-            },
-        };
-        getAugmentRegistry(this.agent).set(tool.name, tool);
-        log.info(`Registered fair-play augment: ${tool.name}`);
-        return tool;
     }
 }

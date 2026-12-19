@@ -157,11 +157,13 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
   bot hasn't seen is answered as `unseen`, not "Already matches"; cheat mode sets both halves, seen or not, as
   it does the target. A `walkToCoordinates` that fails reports only the blocks round the bot that it knows
   ([block-state-tools.md](block-state-tools.md)).
-- `!digDown` digs a staircase, one block forward for each block down, the way the bot faces. Each block it
-  will stand on is in view before it steps onto it. It stops at lava or water it uncovers, a drop of more
-  than two blocks, or a block it can't dig, and says which.
-- `!goToSurface` climbs to the highest ground the bot knows of above it, looks again from there, and stops
-  under open sky. It no longer names the height of a surface it hasn't seen.
+- `!digDown` digs a staircase, one block forward for each block down, the way the bot faces: Mindcraft-CE's
+  staircase toward a goal far below, aimed ahead. Each block it will stand on is in view before it steps onto
+  it. Water or lava it uncovers it steps aside from (lava it closes off with a block, when it has one); it
+  stops where it finds no safe way further down, or a block it can't dig, and says why.
+- `!goToSurface` looks up the column, goes to the ground level it knows of in the columns about it (in a closed
+  cave, that is the roof: it climbs there and looks again), and stops on open ground that isn't walled in. It
+  never names the height of a surface it hasn't seen.
 
 ## The Server's Part
 
@@ -240,7 +242,8 @@ Fair play is honest about what it doesn't cover yet:
   to a lighter form of it: its target must be within reach and have been in view within the last second.
 - **Told a spot by its coordinates, the bot looks from at most three blocks away.** A block still hidden
   from there (buried a little deeper) is refused as unseen; the bot doesn't dig its way down to look.
-- **`!digDown` digs its staircase the way the bot happens to face,** not a way it chose for being safe.
+- **`!digDown` aims its staircase the way the bot happens to face,** not a way it chose for being safe; it turns
+  aside only for what it uncovers.
 - **The vision camera (`allow_vision`) is Mindcraft's own:** 75° tall on an 800 by 512 picture, about 100°
   across, against fair play's screen of 70° tall at 16:9, about 102° across. Across it is the same; it shows a
   few degrees more above and below. Its renderer reads no light level, so a dark cave or the land at night
@@ -309,5 +312,5 @@ The live tests need Node 22, Java 25, and `MC_TEST_SERVER_JAR` pointing at a Min
 They start their own throwaway server, build each scene from the server console, and make no model calls.
 `tests/live/fairplay_perception_bench.js` times perception on a world of normal terrain from a fixed seed, and
 compares the timings with those of the release the checkout is built on (on the "Release X" commit, the one
-before X) in `tests/live/perception_bench_results.json`. It is run once per release, with `--record` to save the
+before X) in `tests/live/perception_bench_results/`, a file for each release. It is run once per release, with `--record` to save the
 new result, which it refuses once X's tag is on the branch; `--port=N` times against a server already running instead.

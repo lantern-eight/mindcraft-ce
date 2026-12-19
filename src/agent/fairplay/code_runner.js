@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
-// The fair-play code runner: one place where all model-written code runs.
+// The fair-play code runner: where model-written code runs under fair play.
 //
-// CE has three ways to run generated code, and only one is sandboxed: `!newAction` runs in an SES
-// compartment but is handed the raw bot; `executeCode` uses host `new Function` with the whole agent;
-// generated augments are written into src/ and imported as real modules. SES confines globals, not
-// capabilities: whatever objects you hand in, the code can use. So containment here means handing in
-// different objects:
+// Mindcraft-CE runs all model-written code (`!newAction`, `executeCode`, augments) through one runner per agent,
+// `codeRunnerFor(agent)` in coder.js, whose `compile(src)` returns `{ main, unwrap }`. Its own runner is a
+// sandbox over the real bot that keeps out what it lists as dangerous. Under fair play `codeRunnerFor` hands
+// out this one instead, with the same contract. SES confines globals, not capabilities: whatever objects you
+// hand in, the code can use. So containment here means handing in different objects:
 //   bot     the fair facade (fair_bot.js), not mineflayer's bot
 //   skills  CE's skills, re-bound so each call swaps the facade for the real bot inside
 //   world   CE's world queries, re-bound the same way (fair once world.js uses the fair provider)
@@ -21,10 +21,6 @@
 // need it.
 import { lockdown, makeCompartment } from '../library/lockdown.js';
 import { createFairBot } from './fair_bot.js';
-
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
-// Names the runner itself puts in scope; a parameter with one of these names would shadow it.
-const RESERVED = new Set(['bot', 'skills', 'world', 'Vec3', 'log', 'console', 'agent', 'args', 'arguments', 'eval']);
 
 /**
  * @param {object} options
@@ -93,27 +89,21 @@ export function createCodeRunner({ realBot, skills, world, log, Vec3, perception
     }
 
     /**
-     * Compiles a function body (what executeCode and augments produce) into a callable.
-     * @param {string[]} paramNames - plain identifiers, passed by position after nothing else
-     * @param {string} body - the function body; may use await
-     * @returns {(...args) => Promise<any>} runs with the fair bot in scope; results come back as snapshots
+     * CE's runner contract (coder.js): `src` evaluates to a function taking the bot and then plain values;
+     * `main(...inputs)` runs it with the fair bot. Results come back as snapshots, and what the code throws
+     * comes back as it was thrown, so `unwrap` has nothing to undo.
      */
-    function compileBody(paramNames, body) {
-        for (const name of paramNames) {
-            if (!IDENTIFIER.test(name) || RESERVED.has(name)) throw new Error(`Invalid parameter name: ${name}`);
-        }
-        const fn = compile(`(async (${paramNames.join(', ')}) => {\n${body}\n})`);
-        return async (...args) => toSafe(await fn(...args));
-    }
+    const runner = {
+        compile(src) {
+            const fn = compile(src);
+            const main = async (...inputs) => {
+                if (inputs.some(input => input !== null && (typeof input === 'object' || typeof input === 'function')))
+                    throw new TypeError('Generated code takes only plain values as inputs.');
+                return toSafe(await fn(fairBot, ...inputs));
+            };
+            return { main, unwrap: error => error };
+        },
+    };
 
-    /**
-     * Compiles CE's exec template, which evaluates to `async (bot) => { ... }`, and returns a
-     * `main()` that runs it with the fair bot. This is what !newAction uses.
-     */
-    function compileTemplate(templateSource) {
-        const fn = compile(templateSource);
-        return { main: async () => toSafe(await fn(fairBot)) };
-    }
-
-    return { fairBot, endowments, compile, compileBody, compileTemplate };
+    return { fairBot, endowments, compile, runner };
 }
