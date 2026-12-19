@@ -32,6 +32,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
   the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
   surface. This fork's own column climb is gone.
+- **Under fair play, `!digDown` digs Mindcraft-CE's staircase.** It is the one `goToPosition` digs toward a goal
+  far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
+  block when it has one, where this fork's own staircase stopped. This fork's staircase is gone.
 - **Generated code runs through one runner.** Mindcraft-CE's code now compiles through `compile(src)`, which
   hands back the function to run; under fair play that is fair play's runner, which gives the code the fair bot
   and plain values only, and otherwise Mindcraft-CE's sandbox. Augments compile the same way.

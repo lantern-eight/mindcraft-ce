@@ -7,7 +7,7 @@
 // Under fair play these skills look at a block before they decide anything from it (look_first.js):
 // told to break or build at a spot inside the ground, the bot goes to look, and says it can't see the
 // block instead of naming it. Placing picks a side the bot can see. digDown digs a staircase that sees
-// each block it will stand on before stepping onto it (stairs_down.js), and goToSurface climbs by what
+// each block it will stand on before stepping onto it (digDownToward in skills.js), and goToSurface climbs by what
 // the bot knows of the column above it. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
@@ -207,7 +207,7 @@ try {
         const start = feet();
         const result = await act('test:dig', () => skills.digDown(bot, 4));
         assert.equal(result.status, 'ok', result.text);
-        assert.match(result.text, /Dug down 4 blocks as a staircase heading east/);
+        assert.match(result.text, /Dug down 4 blocks/);
         assert.doesNotMatch(result.text, /lava/);
         assert.equal(start.y - feet().y, 4, `it went down ${start.y - feet().y}`);
         assert.ok(feet().x >= start.x + 3, `it went east, to x ${feet().x}`);
@@ -216,15 +216,16 @@ try {
         return { text: result.text.trim() };
     });
 
-    await step('digDown stops at lava it uncovers under the next step, before stepping onto it', async () => {
+    await step('digDown steps aside from lava it uncovers under the next step, and is never burned', async () => {
         await reset({ facing: -90 }); // east
         await cmd('setblock 3 66 0 lava'); // under the third step
         await delay(800);
         const start = feet();
         const result = await act('test:dig', () => skills.digDown(bot, 6));
-        assert.notEqual(result.status, 'ok', result.text);
-        assert.match(result.text, /stopped: there is lava under the next step, at 3, 66, 0/);
-        assert.equal(start.y - feet().y, 2, `it went down ${start.y - feet().y}`);
+        // Round the lava and on down, or stopped with the reason said: never into it.
+        if (result.status === 'ok') assert.equal(start.y - feet().y, 6, `it went down ${start.y - feet().y}`);
+        else assert.match(result.text, /Dug down \d+ blocks .*\(/);
+        assert.notEqual(rawName(feet().x, feet().y, feet().z), 'lava', 'it is not standing in the lava');
         await delay(1500);
         assert.equal(bot.health, 20, 'and it did not get burned');
         return { text: result.text.trim() };

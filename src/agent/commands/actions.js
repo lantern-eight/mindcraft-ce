@@ -531,7 +531,7 @@ export const actionsList = [
     },
     {
         name: '!digDown',
-        description: 'Digs down a specified distance. Under fair play it digs a staircase, one block forward for each block down, so the bot moves the way it faces as it digs; otherwise it digs straight down. Stops at lava, water, a big drop, or a block it cannot dig.',
+        description: 'Digs down a specified distance. Under fair play it digs a staircase, one block forward for each block down, so the bot moves the way it faces as it digs, and steps aside round water or lava it uncovers (closing lava off with a block when it has one); otherwise it digs straight down. Stops where it finds no safe way further down, or a block it cannot dig, and says why.',
         params: {'distance': { type: 'int', description: 'Distance to dig down', domain: [1, Number.MAX_SAFE_INTEGER] }},
         perform: runAsAction(async (agent, distance) => {
             return await skills.digDown(agent.bot, distance);
@@ -539,7 +539,7 @@ export const actionsList = [
     },
     {
         name: '!goToSurface',
-        description: 'Climbs to the surface: to the highest ground the bot knows of above it, looking again on the way, until it stands under open sky.',
+        description: 'Goes up to the surface: the ground level it knows of around it (in a closed cave, the roof: it climbs there and looks again), the top of water over it, or in the Nether the open ground under the roof. Climbs out of a pit or shaft it stands in.',
         params: {},
         perform: runAsAction(async (agent) => {
             return await skills.goToSurface(agent.bot);

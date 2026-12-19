@@ -13,7 +13,7 @@ import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
-import { digDownWayOf } from './dig_down_way.js';
+import { digsStairs } from './dig_down_way.js';
 import { smeltWayOf } from './smelt_way.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
@@ -4137,6 +4137,18 @@ async function placeAgainst(bot, against, face, item) {
     return bot.blockAt(cell)?.boundingBox === 'block';
 }
 
+// Fork hook (docs/core-hooks.md, 21): digDown as a staircase, the way the bot faces (to the nearest of the four
+// sides), down `distance` blocks. True when it got all the way.
+async function stairsDown(bot, distance) {
+    const yaw = bot.entity.yaw ?? 0;
+    // mineflayer's yaw 0 faces north (-z), and turns toward the west (-x)
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const [dx, dz] = Math.abs(sin) > Math.abs(cos) ? [-Math.sign(sin), 0] : [0, -Math.sign(cos)];
+    const feet = bot.entity.position.floored();
+    const lower = await digDownToward(bot, feet.x + dx * distance, feet.y - distance, feet.z + dz * distance, 0);
+    return lower !== null && lower >= distance;
+}
+
 async function digDownToward(bot, x, y, z, stop_above = 3) {
     /**
      * Get down toward a place far below when no path to it can be found: a staircase, dug one step at a time. A
@@ -5521,9 +5533,9 @@ export async function digDown(bot, distance = 10) {
      * @example
      * await skills.digDown(bot, 10);
      **/
-    // An installed way of digging down takes over: under fair play, a staircase (dig_down_way.js).
-    const way = digDownWayOf(bot);
-    if (way) return await way(bot, distance);
+    // Fork hook (docs/core-hooks.md, 21): under fair play, a staircase (dig_down_way.js): the one goToPosition digs
+    // toward a goal far below, aimed `distance` blocks down and as far ahead the way the bot faces.
+    if (digsStairs(bot)) return await stairsDown(bot, distance);
 
     let start_block_pos = bot.blockAt(bot.entity.position).position;
     const inWater = () => [0, 1].some(dy => bot.blockAt(bot.entity.position.offset(0, dy, 0))?.name === 'water');
