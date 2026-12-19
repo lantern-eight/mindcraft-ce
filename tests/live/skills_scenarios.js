@@ -161,6 +161,31 @@ const walk = [
         assert.equal(blockName(2, 0, -2), 'cobblestone', said());
         assert.ok(bot.output.includes(`${SNOW_BLOCK} in the way`), `the snow block was built over: ${said()}`);
     } },
+    // Mindcraft-CE's !fillBlocks: block by block from what the bot holds, or with cheat mode on, one /fill.
+    { name: 'fillBlocks: a box filled by hand, from what the bot holds', async run() {
+        await give('cobblestone', 8);
+        const [a, b] = [at(2, 0, -1), at(3, 0, 0)];
+        const ok = await withinTime(skills.fillBlocks(bot, 'cobblestone', a.x, a.y, a.z, b.x, b.y + 1, b.z), 90000, 'fillBlocks');
+        assert.ok(ok, said());
+        for (const [dx, dy, dz] of [[2, 0, -1], [3, 0, -1], [2, 0, 0], [3, 0, 0], [2, 1, -1], [3, 1, -1], [2, 1, 0], [3, 1, 0]])
+            assert.equal(blockName(dx, dy, dz), 'cobblestone', `${dx},${dy},${dz}: ${said()}`);
+        assert.equal(count('cobblestone'), 0, 'every block came from the bot\'s own');
+    } },
+    { name: 'fillBlocks: with cheat mode on, one /fill from the console, nothing held', async run() {
+        const modes = bot.modes;
+        bot.modes = { ...modes, isOn: name => name === 'cheat' };
+        await cmd(`op ${NAME}`);
+        try {
+            const [a, b] = [at(2, 0, -1), at(4, 2, 1)];
+            const ok = await withinTime(skills.fillBlocks(bot, 'cobblestone', a.x, a.y, a.z, b.x, b.y, b.z), 30000, 'fillBlocks');
+            assert.ok(ok, said());
+            assert.match(bot.output, /Filled \(/, said());
+            for (const [dx, dy, dz] of [[2, 0, -1], [4, 2, 1], [3, 1, 0]]) assert.equal(blockName(dx, dy, dz), 'cobblestone', `${dx},${dy},${dz}: ${said()}`);
+        } finally {
+            bot.modes = modes;
+            await cmd(`deop ${NAME}`);
+        }
+    } },
     { name: 'breakBlockAt: break the block at a spot', async run() {
         await setblock(2, 0, -2, 'cobblestone'); await give('iron_pickaxe', 1);
         const ok = await withinTime(skills.breakBlockAt(bot, at(2, 0, -2).x, at(2, 0, -2).y, at(2, 0, -2).z), 30000, 'breakBlockAt');
