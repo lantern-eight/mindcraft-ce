@@ -53,6 +53,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
   goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
   list counted as food there. They ask the edition seam now, as everything else that needs the table does.
+- **With fair play off, the bot fights hand to hand again.** The fight's sprint at a mob read the cells on the
+  way as plain spots, which only fair play's reads took: with it off, each fight failed and began again without
+  a swing, and a bot with a sword died to one skeleton. The bot's own reads take a plain spot now too.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 

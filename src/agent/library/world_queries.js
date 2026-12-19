@@ -9,17 +9,23 @@
 // The setter lives here rather than in world.js on purpose: world.js is handed to generated code, so a
 // setter there would let that code swap the provider back.
 
+import { Vec3 } from 'vec3';
+
+// A spot as mineflayer reads one. The fair provider takes any {x, y, z}, and so do the callers that plan
+// moves cell by cell; mineflayer's blockAt needs a Vec3.
+const spot = position => (position && typeof position.floored !== 'function' ? new Vec3(position.x, position.y, position.z) : position);
+
 const rawQueries = Object.freeze({
     /** Positions of matching blocks, nearest first (mineflayer's findBlocks options). */
     findBlocks: (bot, options) => (typeof bot?.findBlocks === 'function' ? bot.findBlocks(options) : []),
     /** The block at a position, or null. */
-    blockAt: (bot, position) => (typeof bot?.blockAt === 'function' ? bot.blockAt(position) : null),
+    blockAt: (bot, position) => (typeof bot?.blockAt === 'function' ? bot.blockAt(spot(position)) : null),
     /**
      * What the bot believes fills a cell, for planning a move there: like blockAt, but open space the bot
      * has seen and remembers comes back as air, where blockAt says nothing. Null: never seen. The raw answer
      * is the live block.
      */
-    believedAt: (bot, position) => (typeof bot?.blockAt === 'function' ? bot.blockAt(position) : null),
+    believedAt: (bot, position) => (typeof bot?.blockAt === 'function' ? bot.blockAt(spot(position)) : null),
     /** Every entity the bot knows about, itself included. */
     entities: (bot) => Object.values(bot?.entities ?? {}),
     /** The nearest entity (not the bot itself) that matches. */
