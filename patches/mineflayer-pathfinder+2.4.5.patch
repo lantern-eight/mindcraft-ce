@@ -1,5 +1,5 @@
 diff --git a/node_modules/mineflayer-pathfinder/index.js b/node_modules/mineflayer-pathfinder/index.js
-index cca9939..3208784 100644
+index cca9939..1027a0b 100644
 --- a/node_modules/mineflayer-pathfinder/index.js
 +++ b/node_modules/mineflayer-pathfinder/index.js
 @@ -41,6 +41,11 @@ function inject (bot) {
@@ -91,7 +91,22 @@ index cca9939..3208784 100644
        // On the ground, or swimming: a block over the water (a roof of ice, say) is dug from under it, as the bot
        // floats against it. Waiting to land first, the bot sank to the bottom, too far below the roof to reach it
        // or too long without air, and drowned there.
-@@ -869,6 +903,7 @@ function inject (bot) {
+@@ -824,7 +858,13 @@ function inject (bot) {
+         // nothing to dig, and digging air fails and would drop the whole path. Go on to the rest of the step.
+         // So with a block that has turned into water or lava, as ice dug over water does: a liquid can't be dug,
+         // and the dig of it never finished.
+-        if (block && (airTypes.has(block.type) || bot.pathfinder.movements?.liquids.has(block.type))) return
++        // The steps past a dig were left on the cells the search gave them (postProcessPath stops at a dig), to
++        // be moved to the spots to stand on when the dig is done. No dig, no update of its block: they are moved
++        // here. Left on their cells, the walk aimed at block corners, and its last step ended a block short.
++        if (block && (airTypes.has(block.type) || bot.pathfinder.movements?.liquids.has(block.type))) {
++          path = postProcessPath(path)
++          return
++        }
+         digging = true
+         plannedDig = new Vec3(b.x, b.y, b.z)
+         // Noted as dug by this step as soon as it starts: the block can fall back in before the dig's own end
+@@ -869,6 +909,7 @@ function inject (bot) {
      // TODO: sneak when placing or make sure the block is not interactive
      if (placing || nextPoint.toPlace.length > 0) {
        if (!placing) {
@@ -99,7 +114,7 @@ index cca9939..3208784 100644
          placing = true
          placingBlock = nextPoint.toPlace.shift()
          fullStop()
-@@ -880,6 +915,7 @@ function inject (bot) {
+@@ -880,6 +921,7 @@ function inject (bot) {
          bot.activateBlock(bot.blockAt(new Vec3(placingBlock.x, placingBlock.y, placingBlock.z))).then(() => {
            lockUseBlock.release()
            placingBlock = nextPoint.toPlace.shift()
@@ -107,7 +122,7 @@ index cca9939..3208784 100644
          }, err => {
            console.error(err)
            lockUseBlock.release()
-@@ -916,6 +952,7 @@ function inject (bot) {
+@@ -916,6 +958,7 @@ function inject (bot) {
              if (interactableBlocks.includes(refBlock.name)) {
                bot.setControlState('sneak', true)
              }
@@ -115,7 +130,7 @@ index cca9939..3208784 100644
              bot.placeBlock(refBlock, new Vec3(toPlace.dx, toPlace.dy, toPlace.dz))
                .then(function () {
                  if (generation !== pathGeneration) return
-@@ -924,12 +961,14 @@ function inject (bot) {
+@@ -924,12 +967,14 @@ function inject (bot) {
                  // flight): back held without sneak walks the bot off the edge behind it.
                  bot.setControlState('back', false)
                  bot.setControlState('sneak', false)
@@ -130,7 +145,7 @@ index cca9939..3208784 100644
                  if (generation !== pathGeneration) return
                  lockPlaceBlock.release()
                  placing = false
-@@ -1010,6 +1049,9 @@ function inject (bot) {
+@@ -1010,6 +1055,9 @@ function inject (bot) {
        else if (over < -0.1) sinking = false
        bot.setControlState('jump', !sinking)
        bot.setControlState('sprint', false)

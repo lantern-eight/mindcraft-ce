@@ -20,13 +20,18 @@ function diggingBot() {
     bot._client = { write: (name, packet) => bot.packets.push(packet) };
     bot.swingArm = () => {};
     bot.lookAt = () => Promise.resolve();
+    // What the fork's mineflayer pin asks of the bot besides: the dig's action ids (the old ones, on 1.21.11)
+    // and the sequence number each block_dig carries.
+    bot.supportFeature = () => false;
+    let sequence = 0;
+    bot._nextSequence = () => ++sequence;
     require('mineflayer/lib/plugins/digging.js')(bot);
     bot.digTime = () => 5;
     return bot;
 }
 const block = (name, position) => ({ name, type: registry.blocksByName[name].id, boundingBox: name === 'water' ? 'empty' : 'block', position });
 
-test('a dig that leaves water is finished, not aborted', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async () => {
+test('a dig that leaves water is finished, not aborted', async () => {
     for (const dug of ['ice', 'oak_slab']) { // oak_slab: a waterlogged one turns to water
         const bot = diggingBot();
         const position = new Vec3(1, 64, 1);
@@ -39,7 +44,7 @@ test('a dig that leaves water is finished, not aborted', { skip: "the fork's pat
     }
 });
 
-test('an update to another solid block mid-dig is not taken for the end of the dig', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async () => {
+test('an update to another solid block mid-dig is not taken for the end of the dig', async () => {
     const bot = diggingBot();
     const position = new Vec3(1, 64, 1);
     let done = false;
@@ -73,7 +78,7 @@ test('the pathfinder takes ice it dug that turned to water for a finished dig, a
     assert.equal(bot.pathfinder.goal, null, 'the goal was reached');
 });
 
-test('a block on the path that is water by the time the bot gets to it is passed by, not dug', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('a block on the path that is water by the time the bot gets to it is passed by, not dug', async t => {
     const bot = pathfinderBot({ blocks: iceWall, position: new Vec3(0.5, 70, 0.5) });
     t.after(() => bot.end());
     // The ice the first path digs turns to water after that path was planned, without the pathfinder hearing of
