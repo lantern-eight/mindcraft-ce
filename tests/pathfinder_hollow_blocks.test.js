@@ -13,7 +13,7 @@ import { installReflexes } from '../src/agent/reflexes.js';
 // A stone floor at y 69 with a strip of hoppers across it at x = 2.
 const hopperStrip = (x, y) => y < 69 ? 'stone' : y === 69 ? (x === 2 ? 'hopper' : 'stone') : 'air';
 
-test('a step on to a hopper costs more than one on to stone, and is no dig', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, t => {
+test('a step on to a hopper costs more than one on to stone, and is no dig', t => {
     const bot = pathfinderBot({ blocks: hopperStrip, position: new Vec3(1.5, 70, 0.5) });
     t.after(() => bot.end());
     const movements = new pf.Movements(bot);
@@ -26,7 +26,7 @@ test('a step on to a hopper costs more than one on to stone, and is no dig', { s
     assert.equal(hopper.cost, stone.cost + movements.hollowCost);
 });
 
-test('a path goes round a single hopper in the floor', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, async t => {
+test('a path goes round a single hopper in the floor', async t => {
     const oneHopper = (x, y, z) => y < 69 ? 'stone' : y === 69 ? (x === 2 && z === 0 ? 'hopper' : 'stone') : 'air';
     const bot = pathfinderBot({ blocks: oneHopper, position: new Vec3(0.5, 70, 0.5) });
     t.after(() => bot.end());

@@ -154,7 +154,7 @@ index 0b8b9de..994129f 100644
        // otherwise chaining waypoints does not work properly.
        setTimeout(() => {
 diff --git a/node_modules/mineflayer-pathfinder/lib/movements.js b/node_modules/mineflayer-pathfinder/lib/movements.js
-index 875f604..917b6e7 100644
+index 875f604..5f0aa7f 100644
 --- a/node_modules/mineflayer-pathfinder/lib/movements.js
 +++ b/node_modules/mineflayer-pathfinder/lib/movements.js
 @@ -50,7 +50,7 @@ class Movements {
@@ -166,16 +166,24 @@ index 875f604..917b6e7 100644
  
      this.liquids = new Set()
      this.liquids.add(registry.blocksByName.water.id)
-@@ -66,7 +66,7 @@ class Movements {
+@@ -66,7 +66,15 @@ class Movements {
  
      this.climbables = new Set()
      this.climbables.add(registry.blocksByName.ladder.id)
 -    // this.climbables.add(registry.blocksByName.vine.id)
 +    this.climbables.add(registry.blocksByName.vine.id)
++    // Hollow blocks: open boxes a bot can stand on, but sinks into a little, with walls round it to get out over.
++    // Standing on one costs hollowCost, so that the search goes round one where it can and over one where that
++    // is the only way. Digging one costs as much again (see safeOrBreak).
++    this.hollowBlocks = new Set()
++    this.hollowCost = 10
++    for (const name of ['composter', 'cauldron', 'water_cauldron', 'lava_cauldron', 'powder_snow_cauldron', 'hopper']) {
++      if (registry.blocksByName[name]) this.hollowBlocks.add(registry.blocksByName[name].id)
++    }
      this.emptyBlocks = new Set()
  
      this.replaceables = new Set()
-@@ -96,13 +96,13 @@ class Movements {
+@@ -96,13 +104,13 @@ class Movements {
        }
      })
      registry.blocksArray.forEach(block => {
@@ -191,7 +199,7 @@ index 875f604..917b6e7 100644
  
      this.exclusionAreasStep = []
      this.exclusionAreasBreak = []
-@@ -292,7 +292,13 @@ class Movements {
+@@ -292,7 +300,13 @@ class Movements {
      cost += this.exclusionStep(block) // Is excluded so can't move or break
      cost += this.getNumEntitiesAt(block.position, 0, 0, 0) * this.entityCost
      if (block.safe) return cost
@@ -205,7 +213,17 @@ index 875f604..917b6e7 100644
      toBreak.push(block.position)
  
      if (block.physical) cost += this.getNumEntitiesAt(block.position, 0, 1, 0) * this.entityCost // Add entity cost if there is an entity above (a breakable block) that will fall
-@@ -397,16 +403,17 @@ class Movements {
+@@ -303,6 +317,9 @@ class Movements {
+     const digTime = block.digTime(tool ? tool.type : null, false, false, false, enchants, effects)
+     const laborCost = (1 + 3 * digTime / 1000) * this.digCost
+     cost += laborCost
++    // Digging a hollow block costs what standing on it does, and the dig on top: else a composter, quick to dig,
++    // is dug out of the floor to stand in its place, where walking over it was the way.
++    if (this.hollowBlocks.has(block.type)) cost += this.hollowCost
+     return cost
+   }
+ 
+@@ -397,16 +414,17 @@ class Movements {
          cost += this.exclusionBreak(blockD)
          toBreak.push(blockD.position)
        }
@@ -227,7 +245,7 @@ index 875f604..917b6e7 100644
        toPlace.push({ x: node.x + dir.x, y: node.y, z: node.z + dir.z, dx: 0, dy: 0, dz: 0, useOne: true }) // Indicate that a block should be used on this block not placed
      } else {
        cost += this.safeOrBreak(blockC, toBreak)
-@@ -424,6 +431,9 @@ class Movements {
+@@ -424,6 +442,9 @@ class Movements {
  
      const blockC = this.getBlock(node, dir.x, 0, dir.z) // Landing block or standing on block when jumping up by 1
      const y = blockC.physical ? 1 : 0
@@ -237,7 +255,7 @@ index 875f604..917b6e7 100644
  
      const block0 = this.getBlock(node, 0, -1, 0)
  
-@@ -432,6 +442,7 @@ class Movements {
+@@ -432,6 +453,7 @@ class Movements {
      const blockB1 = this.getBlock(node, 0, y + 1, dir.z)
      const blockC1 = this.getBlock(node, 0, y, dir.z)
      const blockD1 = this.getBlock(node, 0, y - 1, dir.z)
@@ -245,7 +263,7 @@ index 875f604..917b6e7 100644
      cost1 += this.safeOrBreak(blockB1, toBreak1)
      cost1 += this.safeOrBreak(blockC1, toBreak1)
      if (blockD1.height - block0.height > 1.2) cost1 += this.safeOrBreak(blockD1, toBreak1)
-@@ -441,6 +452,7 @@ class Movements {
+@@ -441,6 +463,7 @@ class Movements {
      const blockB2 = this.getBlock(node, dir.x, y + 1, 0)
      const blockC2 = this.getBlock(node, dir.x, y, 0)
      const blockD2 = this.getBlock(node, dir.x, y - 1, 0)
@@ -253,7 +271,7 @@ index 875f604..917b6e7 100644
      cost2 += this.safeOrBreak(blockB2, toBreak2)
      cost2 += this.safeOrBreak(blockC2, toBreak2)
      if (blockD2.height - block0.height > 1.2) cost2 += this.safeOrBreak(blockD2, toBreak2)
-@@ -570,6 +582,7 @@ class Movements {
+@@ -570,6 +593,7 @@ class Movements {
  
        if (!block1.replaceable) {
          if (!this.safeToBreak(block1)) return
@@ -261,8 +279,15 @@ index 875f604..917b6e7 100644
          toBreak.push(block1.position)
        }
  
-@@ -742,6 +755,12 @@ class Movements {
+@@ -740,8 +764,19 @@ class Movements {
+     this.getMoveUp(node, neighbors)
+     this.getMoveWaterExit(node, neighbors)
  
++    // A move that ends standing on a hollow block costs hollowCost more (read through getBlock, so a provider
++    // that answers from what the bot has seen is asked too)
++    for (const move of neighbors) {
++      if (this.hollowBlocks.has(this.getBlock(move, 0, -1, 0).type)) move.cost += this.hollowCost
++    }
      return neighbors
    }
 +
