@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.54.0-bedrock.1.57.0] - 2026-12-19
+
+Mindcraft-CE's changes through its commit `8aa43f5b`: its integration of the original Mindcraft's improvements
+(#236) with the review fixes offered back for it (#242), Minecraft 26.1 support (#234), fixes to tool loops and
+goal retries (#241), and its refreshed guides. They come in as one design with this fork's own: one runner for
+generated code, one owner for the shield, Mindcraft-CE's `goToSurface` and staircase with this fork's looking, and
+Mindcraft-CE's pathfinder fixes on this fork's pathfinder. Doors, gates and trapdoors of every kind are opened on
+the way, and on Bedrock a dig keeps the pace of the moment.
+
 ### Added
 
 - **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
@@ -3632,7 +3641,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...HEAD
+[1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0
 [1.53.0-bedrock.1.56.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...v1.53.0-bedrock.1.56.0
 [1.52.2-bedrock.1.55.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.54.2...v1.52.2-bedrock.1.55.0
 [1.52.2-bedrock.1.54.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.1-bedrock.1.54.1...v1.52.2-bedrock.1.54.2
