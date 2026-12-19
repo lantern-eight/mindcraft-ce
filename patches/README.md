@@ -30,6 +30,13 @@ Mindcraft-CE patches its own copy of the pathfinder. The patch here ports its fi
   above it is free. Any other move through a closed trapdoor digs it, and one lying closed on the floor is
   stepped on, not opened.
 - No dig or placement starts while a placement of a dropped path is still unanswered by the server.
+- A move that lands on farmland from above, or at the end of a running jump at the level it left, costs
+  `trampleCost` (60) more and is marked `trampling`; with `neverTrample` it is no move at all. Read through
+  `getBlock`, so fair play's legs answer from what the bot believes. A jump up onto farmland, a step into water
+  standing on it and a climb down onto it are no landing.
+- `bot.pathfinder.holdUntil`, a time from `performance.now()`: until then the walk leaves the keys and the look
+  alone, and the wait isn't counted against the step. Mindcraft-CE's reflexes set it while an arrow or a
+  fireball comes at the bot. `bot.pathfinder.workAhead(steps = 6)` says whether the next steps dig or place.
 - A block on the path that is air, water or lava by the time the bot gets to it is passed by, and the steps
   after it are moved to the spots to stand on, as a finished dig moves them.
 

@@ -94,11 +94,17 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   - Hoppers, composters and cauldrons are a floor the bot sinks into, priced so a path goes round one. They
     were planned as empty space, so a bot crossing one dug it out of the floor.
   - Pillars and bridges are built with dirt and cobblestone, never with blocks the bot is collecting.
+  - A landing on farmland is priced in the pathfinder itself, so Mindcraft-CE's way round a field works with
+    this fork's legs off too. With them on, the price of a landing is the pathfinder's (about sixty blocks of
+    walking, from thirty), and a jump up onto farmland, which can't trample it, is no longer priced.
   - No dig or placement starts while a dropped path's placement is still unanswered, so two requests to the
     server don't overlap.
   - A dig that leaves water (ice over water, a waterlogged block) is finished, not aborted after five seconds,
     and a block on the path that is water by the time the bot gets there is passed by. The bot used to stop a
     block short of the goal there.
+  - Mindcraft-CE's reflexes can hold the walk still while an arrow or a fireball comes, and its fight can ask
+    whether the walk is about to dig or build. On this fork's pathfinder both asked for nothing: the walk
+    went on under the reflex, and the fight never stood its ground before a slow way on.
 - **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks ended the walk right after
   stuck recovery's first try, before it backed out or tried another way. With stuck recovery on, the count is
   left to it.
