@@ -28,6 +28,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   each that grew with every release: the routes' was 745 KB. Now `tests/live/route_results/` and
   `tests/live/perception_bench_results/` hold a file named after each release, so a release adds two files, and
   the records are read in release order.
+- **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
+  columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
+  the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
+  surface. This fork's own column climb is gone.
 - **Generated code runs through one runner.** Mindcraft-CE's code now compiles through `compile(src)`, which
   hands back the function to run; under fair play that is fair play's runner, which gives the code the fair bot
   and plain values only, and otherwise Mindcraft-CE's sandbox. Augments compile the same way.

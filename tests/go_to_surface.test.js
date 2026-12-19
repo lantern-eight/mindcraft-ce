@@ -37,7 +37,7 @@ function underFairPlay(t, bot, world) {
     t.after(() => { setWorldQueries(null); unregisterFairPlay(bot); });
 }
 
-test('on the seabed, the surface is the top of the water', { skip: "goToSurface and the fork's climbToSurface are not one yet" }, async () => {
+test('on the seabed, the surface is the top of the water', async () => {
     loadGameData();
     // water wider than the columns the bot looks at, so no column has dry ground on top
     const world = fixtureWorld({ min: [-8, -2, -8], max: [8, 16, 8] });
@@ -74,8 +74,9 @@ test('with fair play off the same bot goes straight for the surface', async () =
     assert.equal(goals[0].y, 21);
 });
 
-test('the climb goes on from each place it reaches, until it is out', { skip: "goToSurface and the fork's climbToSurface are not one yet" }, async t => {
-    // Each walk reaches its goal through the rock, as a walk that digs up would, and opens the cells it passes.
+test('the climb goes on from each place it reaches, until it is out', async t => {
+    // Each walk reaches its goal through the rock, as a walk that digs up would, and opens the cells it passes. It
+    // ends standing on ground: straight up its own column, the pillar it built is under it.
     const world = cave();
     const { bot, goals } = walkingBot(world, [0.5, 0, 0.5]);
     const goto = bot.pathfinder.goto;
@@ -83,6 +84,7 @@ test('the climb goes on from each place it reaches, until it is out', { skip: "g
         const from = bot.entity.position.floored();
         for (let y = from.y; y <= goal.y + 1; y++) world.set('air', from.x, y, from.z);
         world.set('air', goal.x, goal.y, goal.z).set('air', goal.x, goal.y + 1, goal.z);
+        if (goal.x === from.x && goal.z === from.z) world.set('stone', goal.x, goal.y - 1, goal.z);
         await goto(goal);
     };
     underFairPlay(t, bot, world);
@@ -92,7 +94,7 @@ test('the climb goes on from each place it reaches, until it is out', { skip: "g
     assert.ok(goals.length > 1, `it looked again on the way up (${goals.length} walks)`);
 });
 
-test('in the Nether the bot goes to the open ground under the roof, not over it', { skip: "goToSurface and the fork's climbToSurface are not one yet" }, async () => {
+test('in the Nether the bot goes to the open ground under the roof, not over it', async () => {
     loadGameData();
     const world = fixtureWorld({ min: [-8, 90, -8], max: [8, 132, 8] });
     world.fill('netherrack', [-8, 90, -8], [8, 99, 8]);

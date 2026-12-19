@@ -11,7 +11,7 @@ import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
-import { lookFirst, knownBlockAt, sideToPlaceAgainst, climbToSurface } from './look_first.js';
+import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { digDownWayOf } from './dig_down_way.js';
 import { smeltWayOf } from './smelt_way.js';
@@ -5627,8 +5627,68 @@ export async function goToSurface(bot) {
      * @param {MinecraftBot} bot, reference to the minecraft bot.
      * @returns {Promise<boolean>} true if the surface was reached, false otherwise.
      **/
-    // Climbs by what the bot knows of the column above it, looking again as it goes (look_first.js).
-    return await climbToSurface(bot, { goToPosition, log });
+    // The surface is read from what the bot knows of the columns around it, not just its own, so the bottom of a
+    // shaft open to the sky does not count. Underground it may know only the roof over its head: it climbs to the
+    // highest place it knows of, looks again from there, and goes on until the place it finds is where it is.
+    const nether = /nether/.test(bot.game?.dimension ?? '');
+    const bottom = bot.game?.minY ?? -64;
+    // in the Nether, never the roof: only what is under it. And with no sky to climb toward, only ground with room
+    // the bot knows is free
+    const top = nether ? NETHER_ROOF_Y - 1 : bottom + (bot.game?.height ?? 384) - 1;
+    const radius = 4;
+    const surfaceNear = (pos) => {
+        const spots = [];
+        for (let dx = -radius; dx <= radius; dx++) {
+            for (let dz = -radius; dz <= radius; dz++) {
+                const spot = columnTop(bot, pos.x + dx, pos.z + dz, top, bottom, nether);
+                if (spot) spots.push(spot);
+            }
+        }
+        if (spots.length === 0) return null;
+        // the ground level around here, not a tree or a tower, nor the bottom of a shaft
+        const heights = spots.map(spot => spot.y).sort((a, b) => a - b);
+        const surface_y = heights[Math.floor(heights.length / 2)];
+        return spots
+            .filter(spot => Math.abs(spot.y - surface_y) <= 2)
+            .sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
+    };
+    let last_spot = null;
+    let stalled = 0;
+    for (let round = 0; round < 64 && !bot.interrupt_code; round++) {
+        // Fork hook (docs/core-hooks.md, 20): judged on its feet, not from the top of a jump, and after a look up the
+        // column, which a player's view doesn't take in while looking ahead (look_first.js).
+        await landed(bot);
+        await lookUp(bot);
+        const pos = bot.entity.position.floored();
+        let spot = surfaceNear(pos);
+        if (!spot) {
+            log(bot, 'Could not find the surface near here.');
+            return false;
+        }
+        let pit = false;
+        if (spot.distanceTo(pos) < 1) {
+            // Fork hook (20): at the level around it, but walled in (a shaft or a pocket its climb dug, or a hole a
+            // block deep) is not the surface yet: the way out is up to the lowest wall's top, or a step up beside.
+            const out = pitWayOut(bot);
+            if (!out) {
+                log(bot, round === 0 ? `Already on the surface at y=${pos.y}.` : `Reached the surface at y=${pos.y}.`);
+                return true;
+            }
+            spot = out;
+            pit = true;
+        }
+        // the same place again, or no higher for two tries: the way there is not getting anywhere
+        if (last_spot?.equals(spot) || stalled >= 2) {
+            log(bot, `Could not reach the surface at ${spot}.`);
+            return false;
+        }
+        last_spot = spot;
+        if (pit) log(bot, `Open sky above, but walls all round: climbing to y=${spot.y} to step out.`);
+        await climbTo(bot, goToPosition, spot.x, spot.y, spot.z); // Fork hook (20): climbs again when it drops back short
+        stalled = bot.entity.position.y > pos.y + 0.5 ? 0 : stalled + 1;
+    }
+    log(bot, `Could not reach the surface, stopped at ${bot.entity.position.floored()}.`);
+    return false;
 }
 
 // (y1b) what the animals themselves tell: a young one, and a sheep without its wool. Fork hook (docs/core-hooks.md,

@@ -160,8 +160,9 @@ play, and routes are planned over every loaded block, as stock Mindcraft does.
 - `!digDown` digs a staircase, one block forward for each block down, the way the bot faces. Each block it
   will stand on is in view before it steps onto it. It stops at lava or water it uncovers, a drop of more
   than two blocks, or a block it can't dig, and says which.
-- `!goToSurface` climbs to the highest ground the bot knows of above it, looks again from there, and stops
-  under open sky. It no longer names the height of a surface it hasn't seen.
+- `!goToSurface` looks up the column, goes to the ground level it knows of in the columns about it (in a closed
+  cave, that is the roof: it climbs there and looks again), and stops on open ground that isn't walled in. It
+  never names the height of a surface it hasn't seen.
 
 ## The Server's Part
 
