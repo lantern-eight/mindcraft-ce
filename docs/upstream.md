@@ -9,7 +9,7 @@ How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherit
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.53.0-bedrock.1.56.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `1.54.1-bedrock.1.57.1`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
@@ -18,8 +18,9 @@ Pull requests to [mindcraft-ce/mindcraft-ce](https://github.com/mindcraft-ce/min
 branch this fork is built on. Each comes from a `fix/...` branch of this repository, cut from `develop`, so it
 holds the fix and nothing else.
 
-Every fix this fork has offered Mindcraft-CE is merged into `develop`, and this fork is on a release that has
-it. None is open.
+| Pull request | Fix |
+|---|---|
+| [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open |
 
 ## Libraries
 
@@ -108,6 +109,7 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#29](https://github.com/Pix3lPirat3/mineflayer/pull/29) | `dig` asked for with `'ignore'` doesn't turn to the block first, as on Java. It skipped the look only for `false`. Builds on #28 |
 | [#30](https://github.com/Pix3lPirat3/mineflayer/pull/30) | Letting go of sprint while walking on ends the sprint on the server, by letting go of forward for that one tick, as a player does. The server went on sprinting the player while forward was held, and put the walking bot forward half a block every seven ticks or so. Builds on #23 |
 | [#31](https://github.com/Pix3lPirat3/mineflayer/pull/31) | The chunks outside the area of the server's `network_chunk_publisher_update` are unloaded, so a place the bot comes back to isn't read as it was left, and a subchunk answering for a dropped column doesn't bring it back |
+| [#32](https://github.com/Pix3lPirat3/mineflayer/pull/32) | A dig counts its break a tick at a time, at the speed the bot has in each tick, as the game's client does. It took its speed from the moment it began, so a bot bobbing off the bottom of a pool just then broke a lid of ice five times slower. Builds on #29. The `bedrock` branch carries it as a hunk of its mineflayer patch |
 
 ### Found, Not Offered
 

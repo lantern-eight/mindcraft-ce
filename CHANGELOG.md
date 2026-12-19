@@ -9,6 +9,20 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.54.1-bedrock.1.57.1] - 2026-12-19
+
+Updating a checkout to 1.54.0 removed its `server_data` folder, to put a link tracked by mistake in its place.
+This release takes the link out and keeps `server_data` and the training traces out of git's way. It changes no
+code the bot runs, so it has no perception bench or route round of its own: 1.54.0's are the last.
+
+### Fixed
+
+- **Updating to 1.54.0 removed a checkout's `server_data` folder.** 1.54.0 tracked a link named `server_data` by
+  mistake, and git removed the folder, which it ignores and so counts as expendable, to put the link in its place:
+  the live tests' rounds, route maps and caches went with it. The link is gone, and git ignores `server_data` and
+  `training` by name, whether each is a folder or a link, so nothing can be tracked over the training traces either.
+  A test fails if anything is tracked there, or if any tracked file is a link.
+
 ## [1.54.0-bedrock.1.57.0] - 2026-12-19
 
 Mindcraft-CE's changes through its commit `8aa43f5b`: its integration of the original Mindcraft's improvements
@@ -3641,7 +3655,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...HEAD
+[1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1
 [1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0
 [1.53.0-bedrock.1.56.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...v1.53.0-bedrock.1.56.0
 [1.52.2-bedrock.1.55.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.54.2...v1.52.2-bedrock.1.55.0
