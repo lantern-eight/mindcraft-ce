@@ -135,6 +135,16 @@ test('the bot is created with the Bedrock options and the plugins that work ther
     assert.ok(calls.plugins.every(plugin => typeof plugin === 'function'));
 });
 
+test('a mob the bot sees die is known to have died, as on Java: a fight counts only a kill it saw', async () => {
+    const { bot, createBot } = fakeMineflayer();
+    initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });
+    const { hasDied } = await import('../../src/agent/library/mobs.js');
+    const pig = { id: 41, type: 'mob', name: 'pig' };
+    assert.equal(hasDied(pig), false);
+    bot.emit('entityDead', pig); // the adapter's word for the death animation
+    assert.equal(hasDied(pig), true);
+});
+
 test('the bot has the tick loop the reflexes run on: the early phase at once, the late one after the plugins', async () => {
     const { bot, createBot } = fakeMineflayer();
     initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });

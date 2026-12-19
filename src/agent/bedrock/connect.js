@@ -26,7 +26,7 @@ import { bedrockNamesFor } from './names.js';
 import { loadReflectMetadataForLockdown } from './lockdown_ready.js';
 import { translateNamesWith } from '../memory/kinds.js';
 import { startTickPhase } from '../../utils/tick.js';
-import { watchAggro } from '../library/mobs.js';
+import { watchAggro, watchDeaths } from '../library/mobs.js';
 
 const require = createRequire(import.meta.url);
 
@@ -233,6 +233,7 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     // The one tick loop, in two phases around the plugins, as on Java (src/utils/tick.js): the reflexes run on it.
     startTickPhase(bot, 'early');
     watchAggro(bot); // which neutral mobs have turned on the bot, as on Java
+    watchDeaths(bot); // which mobs it has seen die, as on Java: a fight counts only a kill it saw (mobs.hasDied)
 
     // The same plugins as on Java, in the same order, except the one that eats. Each of these four was
     // reported working on the Bedrock adapter by the adapter's author. The one that eats can't be loaded
