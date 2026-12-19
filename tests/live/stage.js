@@ -289,6 +289,8 @@ async function javaStage(port) {
          * baby now and then, which runs as fast as a player sprints), a creeper whose blast reaches nothing.
          */
         async summon(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {PersistenceRequired:1b${JAVA_SUMMONED[kind] ?? ''}}`); },
+        /** Summons a slime or a magma cube of the smallest size, one that stays in the world. */
+        async summonSmall(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {Size:0,PersistenceRequired:1b}`); },
         /**
          * Summons mobs of a kind at `spots` ([x, y, z] each) that all turn on a player in the same moment. Left
          * to themselves each picks its target on a clock of its own; a mob a player hurt turns on that player at
@@ -542,6 +544,10 @@ async function bedrockStage() {
         async summon(kind, x, y, z) {
             await noGriefing();
             await cmd(`summon ${kind} ${x} ${y} ${z}${BEDROCK_SUMMONED[kind] ?? ''}`);
+        },
+        // A Bedrock slime or magma cube is given its size by the event the game's own small ones spawn with.
+        async summonSmall(kind, x, y, z) {
+            await cmd(`summon ${kind} ${x} ${y} ${z} 0 0 minecraft:spawn_small`);
         },
         // A Bedrock console can't have a mob hurt by a player's hand. Mobs leave a player in creative mode
         // alone: summoned while the player is in creative, they all turn on it together once it is back in
