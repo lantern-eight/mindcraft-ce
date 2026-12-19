@@ -473,6 +473,27 @@ test('a Bedrock creeper\'s lit fuse is its ignited flag', () => {
     assert.equal(bedrockEdition.isFusing(null, { name: 'tnt_minecart', metadata: { flags: { ignited: true } } }), false, 'only a creeper');
 });
 
+test('Bedrock reads a shorn sheep and an angered mob from the entity flags, and leaves Java\'s entries be', () => {
+    assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { flags: { sheared: true } } }), true);
+    assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { flags: { sheared: false } } }), false);
+    assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { 18: 0x10 } }), false, 'Java\'s entry means nothing on Bedrock');
+    assert.equal(bedrockEdition.isAngered(null, { name: 'wolf', metadata: { flags: { angry: true } } }), true);
+    assert.equal(bedrockEdition.isAngered(null, { name: 'enderman', metadata: { 17: true } }), false);
+    assert.equal(bedrockEdition.healthOf(null, { name: 'cow', metadata: { 9: 0 } }), null, 'health is not in the metadata on Bedrock');
+});
+
+test('Bedrock tells how far water and lava have run by their depth, under either name', () => {
+    const block = (name, depth) => ({ name, getProperties: () => ({ liquid_depth: depth }) });
+    assert.equal(bedrockEdition.liquidLevel(block('water', 0)), 0);
+    assert.equal(bedrockEdition.liquidLevel(block('flowing_water', 3)), 3);
+    assert.equal(bedrockEdition.liquidLevel(block('flowing_lava', 0)), 0);
+    assert.equal(bedrockEdition.liquidLevel({ name: 'stone', getProperties: () => ({}) }), null);
+});
+
+test('Bedrock leaves the bot\'s air to the adapter, which reads the bot\'s own', () => {
+    assert.equal(bedrockEdition.airOf({}), null);
+});
+
 test('a Bedrock villager is read from its own name and named metadata', () => {
     const villager = (metadata) => ({ name: 'villager_v2', metadata });
     assert.deepEqual(bedrockEdition.villagerOf(villager({ variant: 5, trade_tier: 0, flags: { baby: false } })),

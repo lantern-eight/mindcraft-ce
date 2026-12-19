@@ -1,8 +1,15 @@
 # Cartography
 
 [Cartography for Mindcraft-CE](https://github.com/milkucha/cartography-service) is a separate map service.
-The bot sends it the land, and the service builds a terrain map of the Overworld from it. It is off by default:
-`cartography_enabled` in `settings.js` turns it on, and the service's own README says how to run it.
+The bot sends it the land, and the service builds a terrain map of the Overworld from it. It is off by default.
+Start the service, then turn it on in `settings.js` or a profile:
+
+```bash
+python main.py --name my-world   # in the cartography-service checkout
+```
+```json
+{ "cartography_enabled": true, "cartography_service_url": "http://127.0.0.1:8090" }
+```
 
 What the bot sends depends on fair play. With fair play off, on Java Edition, it sends the chunks the server
 sends it, as Mindcraft-CE does. Under fair play, and on Bedrock Edition always, the map is fed from world

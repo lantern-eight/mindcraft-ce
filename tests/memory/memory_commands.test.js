@@ -177,7 +177,7 @@ test('world_memory: true turns it on, installed before fair play, which sees wit
     bot.chat = () => {};
     bot.entity.onGround = true;
     const agent = {
-        name: 'Fairy', bot, task: null, openChat: () => {}, memory_bank: new MemoryBank(),
+        name: 'Fairy', bot, openChat: () => {}, memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
         actions: { runAction: async () => ({ success: true, text: 'done', message: 'done' }) },
     };

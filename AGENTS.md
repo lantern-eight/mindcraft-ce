@@ -37,6 +37,11 @@ play**: the bot may only know and do what a human survival player could.
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` records what its
   library pins changed.
+- Setup and configuration are Mindcraft-CE's guides in `docs/`, indexed in `docs/README.md`, with a
+  `docs/site-meta.json` entry each for CE's docs site. A page in `docs/` keeps their format: one leading `#`
+  title, relative `.md` links, GitHub callouts only, no front matter. A new page about the bot gets an
+  entry in `docs/site-meta.json` and a line in `docs/README.md`; `docs/core-hooks.md` and `docs/upstream.md`,
+  about this fork's own upkeep, get neither.
 
 ## Private Notes Stay Out of Git
 
@@ -137,7 +142,7 @@ These files, and only these, differ between `main` and `bedrock`. Every other fi
 | File | What `bedrock` has |
 |---|---|
 | `package.json`, `package-lock.json` | The Bedrock library pins, and `overrides` that make the whole tree use them |
-| The patches in `patches/` whose line numbers the pins move (today mineflayer-pathfinder's and prismarine-block's) | The same changes, at the pinned branches' line numbers |
+| The patches in `patches/` whose line numbers the pins move (today mineflayer-pathfinder's, prismarine-block's and prismarine-physics'), and mineflayer's, which also patches a file only the Bedrock pin has (`lib/bedrock_plugins/digging.js`) | The same changes, at the pinned branches' line numbers, and that file's fix |
 | `settings.js`, `src/mindcraft/public/settings_spec.json` | The Bedrock defaults: `minecraft_edition` `"bedrock"`, `minecraft_version` `"auto"`, `port` 19132. Only those values differ; the keys and comments are the same |
 | `docs/core-hooks.md` | The pins, under "For Bedrock Edition", and the two rows of "Housekeeping Edits" about the files above |
 | `CHANGELOG-bedrock.md` | Only on `bedrock`: the releases of its pins alone |
@@ -245,7 +250,7 @@ declined.
    release: a trip over natural land can miss. Read how many trips arrive on each route, and look into a route
    that does worse than it has been doing:
    `node tests/live/round_check.js <round> --against=release` compares it with the last release's routes, kept
-   in `tests/live/route_results.json`, and also counts the trips that stood trapped, died in a loop, dug or swam
+   in `tests/live/route_results/`, and also counts the trips that stood trapped, died in a loop, dug or swam
    more than before.
    The `fix/` branches it broke off are offered upstream, when the maintainer says so, and their lines are in
    `docs/upstream.md`.
@@ -254,10 +259,10 @@ declined.
    notes, step 3), with its compare link at the bottom of `CHANGELOG.md`; the version goes in `package.json` and in both
    places at the top of `package-lock.json`. With the version set, run `node
    tests/live/fairplay_perception_bench.js --record`: it must pass against the last release's timings, and
-   its result in `tests/live/perception_bench_results.json` goes in this commit. So does the full route round's
+   its result, the file `tests/live/perception_bench_results/X.json`, goes in this commit. So does the full route round's
    record, from that round on the final commit alone (never reruns or extra trips added to it): `node
-   tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results.json` under
-   the version. Only for a release, not for each commit on a working branch.
+   tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results/X.json`.
+   Each release's records are a file of their own, named after it, so this commit adds two files. Only for a release, not for each commit on a working branch.
 3. When approved, push the branch and open its pull request into `main`. Once it is merged,
    put a signed, annotated tag `vX` on the merge commit and push the tag. **Every release is a GitHub
    release, not only a tag:** pushing the tag runs `.github/workflows/release.yml`, which publishes the

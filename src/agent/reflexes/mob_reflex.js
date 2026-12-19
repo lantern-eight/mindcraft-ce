@@ -25,9 +25,9 @@ import { holdActions } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
-import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp } from './mob_decide.js';
+import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp, shotTargets } from './mob_decide.js';
 import { backAwayFacing, retreatFrom, takeCover } from './moves.js';
-import { mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
+import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
 import { shotComing, shotWindow } from './shield.js';
 
@@ -70,7 +70,11 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
         if (!mode.on || mode.active || !bot?.entity) return;
         while (hits.length && now() - hits[0].at > HITS_KEPT_MS) hits.shift();
         const self = selfOf(bot);
-        const decision = decideMobThreat(mobsAround(bot, dying), self, { hits, now: now(), ownerOf: claims.ownerOf, orderOf: ordersAfterGivingUp(ordersFor(orders, self), gaveUp), gaveUp });
+        const mobs = mobsAround(bot, dying);
+        const orderOf = ordersAfterGivingUp(ordersFor(orders, self), gaveUp);
+        // What the fight will shoot is not hidden from: the bot shoots back from where it stands.
+        const shots = self.shoots ? new Set(shotTargets(mobs, self, { shootable: inBowShot(bot), ownerOf: claims.ownerOf, givenUp: gaveUp, orderOf }).map(mob => mob.id)) : null;
+        const decision = decideMobThreat(mobs, self, { hits, now: now(), ownerOf: claims.ownerOf, orderOf, gaveUp, shooting: mob => Boolean(shots?.has(mob.id)) });
         // Not awaited: the move runs as an action, and the round must not hold up the mode loop.
         if (MOVES.has(decision.stance)) act(agent, decision, self).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));
     }

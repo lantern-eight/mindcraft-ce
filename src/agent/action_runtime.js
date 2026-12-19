@@ -22,6 +22,62 @@ export class ActionManager {
         // Set (to any truthy value) while the running action handles its own stuck recovery: the
         // `unstuck` mode stands aside. Whoever sets it clears it when the action ends or hands back.
         this.handlesStuck = null;
+        // Actions that asked to start and have not taken over yet. A mode does not cut in while one waits.
+        this.waiting = 0;
+        // The mode whose action a command waits on to finish before it takes over, while it waits (see
+        // _waitForModes); null otherwise. The modes ranked above it still run and may cut in ahead of the command.
+        this.waitingOn = null;
+        // Mode starts under way that cut in ahead of a waiting command.
+        this.cuttingIn = 0;
+    }
+    /**
+     * True while an action has asked to start and has not taken over yet, or a stop is under way. The bot is
+     * not idle then, modes hold back, and a mode that ends does not prompt the model about the action it
+     * interrupted: the model's next action is already on its way.
+     */
+    get waitingToStart() {
+        return this.waiting > 0;
+    }
+    async _waitForModes(label, cancelledBeforeStart = () => false) {
+        if (label.startsWith('mode:')) return;
+        const bot = this.agent.bot;
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const is_combat = label === 'action:attack' || label === 'action:attackPlayer';
+        // do not drop the shield mid-creeper-fuse or cut off an active self-defense action mid-fight/retreat
+        // (z1) a fight is a fight whichever of the three modes it runs as (combat.js)
+        const fighting = () => this.executing && !!bot?.in_combat && ['mode:aggression', 'mode:self_defense', 'mode:self_preservation'].includes(this.currentActionLabel);
+        // a mode ranked above the one waited on that cut in ahead of the command, starting or running
+        const cutIn = () => this.cuttingIn > 0 || (this.executing && !!this.owner?.cutIn);
+        // What the command waits on now, as {mode, limit}, or null when it can go ahead.
+        const awaited = () => {
+            // a command does not cut in on the bot saving its own life. self_preservation only runs to get to
+            // air, out of lava or fire, or away at low health, and a command that ended it was taking the place of
+            // the swim to air every few seconds: the bot drowned with both of them unfinished. The command
+            // waits for it, for twelve seconds at most
+            if (this.executing && this.currentActionLabel === 'mode:self_preservation' && !bot?.in_combat)
+                return {mode: 'self_preservation', limit: 12000};
+            // an attack command takes over a fight at once, unless the bot is holding up its shield to a creeper
+            if (fighting() && !bot?.interrupt_code && (!is_combat || bot?.shielding_creeper))
+                return {mode: this.currentActionLabel.slice('mode:'.length), limit: is_combat ? 2500 : 8000};
+            // a mode that cut in ahead of the command is waited for within the same wait
+            if (this.waitingOn && cutIn()) return {mode: this.waitingOn, limit: null};
+            return null;
+        };
+        // The limit counts from when the command began to wait on that mode. Only modes ranked above it can start
+        // during the wait, so the mode waited on only ever moves up the list, and the wait as a whole is bounded.
+        let deadline = 0;
+        try {
+            for (let on = awaited(); on && !cancelledBeforeStart(); on = awaited()) {
+                if (on.mode !== this.waitingOn) {
+                    this.waitingOn = on.mode;
+                    deadline = Date.now() + on.limit;
+                }
+                if (Date.now() >= deadline) break;
+                await sleep(100);
+            }
+        } finally {
+            this.waitingOn = null;
+        }
     }
     reportProgress(message) {
         this.progress.report(message);
@@ -32,7 +88,15 @@ export class ActionManager {
         // Fork hook (docs/core-hooks.md): run from idle, its result goes to no one (read_by_model.js).
         return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true, resumed: true});
     }
-    async runAction(label, fn, {timeout = 10, resume = false} = {}) {
+    /**
+     * Runs an action once the one before it has been stopped.
+     * @param {string} label - 'action:<command>' for a command, 'mode:<name>' for a mode.
+     * @param {() => Promise<any>} fn - the action.
+     * @param {{timeout?: number, resume?: boolean, cutIn?: boolean}} options - timeout in minutes (0 or less for none);
+     *   resume to run it again when the bot is idle; cutIn for a mode ranked above the one a waiting command waits
+     *   on, which starts ahead of that command instead of after it.
+     */
+    async runAction(label, fn, {timeout = 10, resume = false, cutIn = false} = {}) {
         if (resume) {
             this.resume_func = fn;
             this.resume_name = label;
@@ -45,31 +109,43 @@ export class ActionManager {
             (resume && this.resumeVersion !== resumeVersion);
         // Fork hook: while a reflex holds starts (action_hold.js), wait for it, or be turned down.
         if (heldFrom(this.agent, label)) { const held = await waitOutHold(this.agent, label); if (held) return held; }
-        let release;
-        const previous = this.startQueue;
-        this.startQueue = new Promise(resolve => { release = resolve; });
-        await previous;
+        // A command that waits on a mode holds the start queue only to let that mode finish. A mode ranked above it
+        // goes ahead of the command, as it would cut in on the mode itself, and the command goes on waiting.
+        const cuts_in = cutIn && this.waitingOn !== null && label.startsWith('mode:');
+        let release = () => {};
+        const previous = cuts_in ? Promise.resolve() : this.startQueue;
+        if (!cuts_in) this.startQueue = new Promise(resolve => { release = resolve; });
+        this.waiting++;
+        if (cuts_in) this.cuttingIn++;
         let owner;
         try {
-            if (cancelledBeforeStart()) return this._cancelledBeforeStart();
-            const heldNow = refusedByHold(this.agent, label); // fork hook: a hold that began while this waited its turn
-            if (heldNow) return heldNow;
-            await this._stopCurrent();
-            // A stop that came while this start waited its turn, or while the old action was being
-            // stopped, was meant for this one as well.
-            if (cancelledBeforeStart()) return this._cancelledBeforeStart();
-            this.agent.clearBotLogs();
-            const controller = new AbortController();
-            // The deadline is kept on the owner as well as in a timer: code that never waits keeps the timer from
-            // firing, but it still reads `bot.interrupt_code`, which turns true once the deadline has passed.
-            owner = {id: ++this.sequence, bot: this.agent.bot, controller, signal: controller.signal, cleanups:new Set(),
-                deadline: timeout > 0 ? Date.now() + timeout * 60000 : Infinity};
-            this.owner = owner;
-            this.executing = true;
-            this.currentActionLabel = label;
-            this.currentActionFn = fn;
-            this.progress.reset();
-        } finally { release(); }
+            await previous;
+            try {
+                if (cancelledBeforeStart()) return this._cancelledBeforeStart();
+                await this._waitForModes(label, cancelledBeforeStart);
+                if (cancelledBeforeStart()) return this._cancelledBeforeStart();
+                const heldNow = refusedByHold(this.agent, label); // fork hook: a hold that began while this waited its turn
+                if (heldNow) return heldNow;
+                await this._stopCurrent();
+                // A stop that came while this start waited its turn, or while the old action was being
+                // stopped, was meant for this one as well.
+                if (cancelledBeforeStart()) return this._cancelledBeforeStart();
+                this.agent.clearBotLogs();
+                const controller = new AbortController();
+                // The deadline is kept on the owner as well as in a timer: code that never waits keeps the timer from
+                // firing, but it still reads `bot.interrupt_code`, which turns true once the deadline has passed.
+                owner = {id: ++this.sequence, bot: this.agent.bot, controller, signal: controller.signal, cleanups:new Set(),
+                    deadline: timeout > 0 ? Date.now() + timeout * 60000 : Infinity, cutIn: cuts_in};
+                this.owner = owner;
+                this.executing = true;
+                this.currentActionLabel = label;
+                this.currentActionFn = fn;
+                this.progress.reset();
+            } finally { release(); }
+        } finally {
+            this.waiting--;
+            if (cuts_in) this.cuttingIn--;
+        }
         const timeUp = () => {
             if (this.owner === owner && !owner.signal.aborted) {
                 owner.timedout = true;
@@ -119,12 +195,16 @@ export class ActionManager {
                 this.owner = null;
                 this.currentActionLabel = '';
                 this.currentActionFn = null;
+                // what the action paused was paused for the action: modes must come back even when it was
+                // cancelled or threw (an aborted action does not emit idle)
+                this.agent.bot?.modes?.unPauseAll?.();
                 if (!owner.signal.aborted) this.agent.bot.emit('idle');
             }
         }
     }
     _finish(owner, result, output) {
-        const ended = {...result, success: ['ok', 'partial'].includes(result.status), message: result.text || output,
+        const text = result.text || output;
+        const ended = {...result, text, success: ['ok', 'partial'].includes(result.status), message: text,
             interrupted: owner.signal.aborted, timedout: Boolean(owner.timedout)};
         if (this.owner === owner) this.lastResult = ended;
         this.agent.bot.emit('action_complete', {id: owner.id, result: ended});
@@ -137,7 +217,13 @@ export class ActionManager {
     /** Stops the current action and anything already asked to start. */
     async stop() {
         this.stopCount++;
-        await this._stopCurrent();
+        // prevent modes from starting a new action during the poll gap while stop() waits for executing to clear
+        this.waiting++;
+        try {
+            await this._stopCurrent();
+        } finally {
+            this.waiting--;
+        }
     }
     async _stopCurrent() {
         const owner = this.owner;
@@ -151,6 +237,7 @@ export class ActionManager {
             this.executing = false;
             this.currentActionLabel = '';
             this.currentActionFn = null;
+            this.agent.bot?.modes?.unPauseAll?.();
         }
     }
     cancelResume() {
@@ -159,8 +246,26 @@ export class ActionManager {
         this.resume_name = '';
     }
     getBotOutputSummary() {
-        const output = String(this.agent.bot.output || '');
+        let output = String(this.agent.bot.output || '');
         this.agent.bot.output = '';
+        if (output.length <= 4000) return output;
+
+        // Collapse runs of lines that differ only in their numbers, like repeated block placements, before
+        // shortening the middle; results and errors are logged last, so most of the end is kept.
+        const shape = (line) => line.replace(/-?\d+(\.\d+)?/g, '#');
+        const lines = output.split('\n');
+        const collapsed = [];
+        for (let i = 0; i < lines.length;) {
+            let end = i;
+            while (end + 1 < lines.length && shape(lines[end + 1]) === shape(lines[i])) end++;
+            if (end - i >= 3) {
+                collapsed.push(lines[i], `(...${end - i - 1} more lines like this...)`, lines[end]);
+            } else {
+                collapsed.push(...lines.slice(i, end + 1));
+            }
+            i = end + 1;
+        }
+        output = collapsed.join('\n');
         return output.length > 4000 ? `${output.slice(0,1500)}\n...\n${output.slice(-2500)}` : output;
     }
 }

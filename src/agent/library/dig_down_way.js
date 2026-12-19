@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: CC0-1.0
-// Where digDown asks how to dig down.
+// Whether digDown digs a staircase for this bot.
 //
 // Mindcraft's digDown digs the column under the bot's feet, and before each block reads the two below it
 // for lava, water or a drop. A player standing there can't see those: they are still inside the ground.
-// A module can install another way of digging down for a bot; fair play installs a staircase, which sees
-// each block it will stand on before stepping onto it (stairs_down.js). With nothing installed, digDown is
-// the stock one.
+// Fair play turns on the staircase instead: Mindcraft-CE's staircase toward a goal far below (digDownToward
+// in skills.js), which sees each block it will stand on before stepping onto it. Without it, digDown is the
+// stock one.
 //
 // The setter lives here rather than in skills.js on purpose: skills.js is handed to generated code, so a
-// setter there would let that code swap the way back.
+// setter there would let that code turn the staircase off.
 
-const ways = new WeakMap(); // bot -> (bot, distance) => Promise<boolean>
+const stairs = new WeakSet(); // the bots that dig down as a staircase
 
 /**
- * Installs the way for one bot, or removes it with null.
+ * Turns the staircase on or off for one bot.
  * @param {object} bot
- * @param {((bot: object, distance: number) => Promise<boolean>)|null} fn
+ * @param {boolean} on
  */
-export function setDigDownWay(bot, fn) {
-    if (fn) ways.set(bot, fn);
-    else ways.delete(bot);
+export function setDigsStairs(bot, on) {
+    if (on) stairs.add(bot);
+    else stairs.delete(bot);
 }
 
-/** The way installed for this bot, or null for the stock one. */
-export function digDownWayOf(bot) {
-    return ways.get(bot) ?? null;
+/** Whether this bot digs down as a staircase. */
+export function digsStairs(bot) {
+    return stairs.has(bot);
 }

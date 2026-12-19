@@ -10,6 +10,7 @@ import { guardAttacks, mobRuleOf } from '../../src/agent/neighbor/enforce.js';
 import { sparedBy, setMobRule } from '../../src/agent/library/mob_rule.js';
 import { huntLeaveListener } from '../../src/agent/neighbor/hunt_leave.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
+import { noteAggro } from '../../src/utils/mcdata.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
 import minecraftData from 'minecraft-data';
 import { GAME_VERSION } from '../helpers/game_version.js';
@@ -319,6 +320,23 @@ test('installed, the bot is refused a fenced-in animal, a calf, a named mob and 
     bot.attack(animal('cow', 3.5, 3.5));
     assert.equal(bot.hits.length, 3, 'stopped, nothing is refused');
     assert.equal(sparedBy(bot, animal('cow', 3.5, 3.5)), null);
+});
+
+test('installed, a fenced-in animal the bot went for still uses up the leave: being struck makes it no enemy', async () => {
+    const bot = farmBot();
+    const agent = { bot, name: 'Bot', handleMessage: async () => false, openChat: () => {} };
+    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } }, blockCommands: () => {} });
+    try {
+        await agent.handleMessage('Steve', '!allowHunt cow');
+        const first = animal('cow', 3.5, 3.5), second = animal('cow', 2.5, 2.5);
+        // As Mindcraft-CE's attack skills do: the mob attacked on purpose is remembered as provoked.
+        noteAggro(first, 60000);
+        bot.attack(first);
+        bot.attack(first);
+        assert.deepEqual(bot.hits, [first.id, first.id]);
+        noteAggro(second, 60000);
+        assert.throws(() => bot.attack(second), error => error.reason === 'penned', 'the leave went on the first cow');
+    } finally { on.stop(); }
 });
 
 test('installed, each half of the rule follows its own setting', () => {

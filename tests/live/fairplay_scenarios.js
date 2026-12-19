@@ -84,7 +84,7 @@ try {
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {
-        name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
+        name: NAME, bot, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
         self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
@@ -389,11 +389,11 @@ try {
         await faceToward(bot, new Vec3(...IN_VIEW).offset(0.5, 0.5, 0.5));
         await delay(800);
         const runner = handle.codeRunner();
-        const found = await runner.compileBody([], `
+        const found = await runner.runner.compile(`(async bot => {
             const all = bot.findBlocks({ matching: block => block.name === 'diamond_ore', maxDistance: 16, count: 10 });
             const buried = bot.blockAt(new Vec3(${BURIED[0].join(', ')}));
             return { all: all.map(p => [p.x, p.y, p.z]), buried: buried ? buried.name : null };
-        `)();
+        })`).main();
         assert.deepEqual(found.all, [IN_VIEW], JSON.stringify(found));
         assert.equal(found.buried, null);
         return found;

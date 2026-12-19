@@ -71,3 +71,13 @@ test('world.js itself offers no way to swap the provider, since generated code i
     assert.equal('setWorldQueries' in world, false);
     assert.equal(Object.isFrozen(worldQueries()), true);
 });
+
+test('the bot\'s own reads take a plain cell, as the fair provider does', () => {
+    // The fight plans a sprint cell by cell with plain {x, y, z}; mineflayer's blockAt needs a Vec3, and with
+    // fair play off every such read threw, so the fight failed and started again without a swing.
+    const { bot } = rawBot();
+    const raw = worldQueries();
+    assert.equal(raw.blockAt(bot, { x: 2, y: 64, z: 0 })?.name, 'oak_log');
+    assert.equal(raw.believedAt(bot, { x: 1.4, y: 63.2, z: 0.9 })?.name, 'stone');
+    assert.equal(raw.believedAt(bot, new Vec3(2, 64, 0))?.name, 'oak_log');
+});

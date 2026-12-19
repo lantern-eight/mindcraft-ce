@@ -12,7 +12,7 @@
 //   3. Health under 6, with a hostile in view or a hit felt just now: flee, far.
 //   4. A ranged mob in view aiming at the bot (a bow raised or drawn, a crossbow held up), within 16:
 //      take cover. Not whenever one is in view: at night that is the difference between a bot that
-//      works and one that keeps running.
+//      works and one that keeps running. Nor one the fight will rush (fightScope), or shoot (shotTargets).
 //   5. Two or more melee mobs in view within 8 that have picked a target (or are within 5, about to): retreat
 //      from all of them. A single zombie is a fair fight; two at once killed an unarmed player in measured
 //      trials. A fight already started on one of them doesn't hold this back.
@@ -23,6 +23,12 @@
 //      that has picked a target, none that shoots): retreat away from where the hits came from.
 //   Anything else: ignore. Rule 6, a lone melee mob in a fair fight, is the fight's (chooseFight below,
 //   run by `self_defense`).
+//
+// A bow and arrows add the shots (shotTargets, run by `self_defense`): an archer that has come for the bot, or a
+// ghast, a blaze or a phantom in view, that the bot has a clear shot at, is shot from where the bot stands. Not
+// while a melee mob is close (that is a fight in reach, or a retreat) or a creeper near (the creeper reflex's).
+// These are Mindcraft-CE's own shots (src/agent/combat.js), taken over by the fight, as are its swipe at a
+// slime or a magma cube in reach (cubeToSwipe) and its weapon in hand for phantoms (armForPhantoms).
 //
 // Gear widens rules 4 to 6 (fightScope): armed with a sword or an axe, three melee mobs at once are a fight,
 // not a crowd, and an archer (a skeleton or its kin) is rushed instead of hidden from; in a full iron set or
@@ -89,6 +95,10 @@ export function explainsHit(mob, direction, here) {
 }
 
 const isArcher = mob => ARCHERS.has(mob.name);
+// What a bow answers wherever it is in view: it flies, or keeps off and fires, out of a sword's reach.
+const SHOT_DOWN = new Set(['ghast', 'blaze', 'phantom']);
+const SHOOT_WITHIN = 48;
+const CREEPER_NEAR = 7;
 
 /**
  * How many mobs at once the bot takes on by its own judgment: a lone melee mob bare-handed (measured trials
@@ -131,12 +141,13 @@ function comesFor(mob) {
  * @param {(key: string) => string|null} [extra.ownerOf] - which reflex has taken a mob (the claims)
  * @param {(mob: object) => {stance: string, distance?: number}|null} [extra.orderOf] - the standing order
  *     that applies to a mob now
+ * @param {(mob: object) => boolean} [extra.shooting] - whether the fight will shoot this mob (shotTargets)
  * @param {(id: number) => boolean} [extra.gaveUp] - whether the fight gave up on a mob lately (or couldn't
  *     reach it): an archer it would have rushed is then hidden from again
  * @returns {{stance: string, key?: string, from?: object[], ids?: number[], reason?: string, distance?: number}}
  *     `ids`: the mobs it is about, whose places `from` holds as they were
  */
-export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), ownerOf = () => null, orderOf = noOrders, gaveUp = () => false } = {}) {
+export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), ownerOf = () => null, orderOf = noOrders, gaveUp = () => false, shooting = () => false } = {}) {
     if (self.gameMode === 'creative' || self.gameMode === 'spectator') return ignore;
     const seen = mobs.filter(mob => mob.seenNow && mob.distance <= SEEN_WITHIN);
     const recent = hits.filter(hit => now - hit.at <= HITS_WITHIN_MS);
@@ -160,8 +171,8 @@ export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), owner
     // gave up on (out of reach, or its hits didn't land).
     const rushed = mob => isArcher(mob) && archers.length <= scope.archers && coming.length <= scope.melee && !gaveUp(mob.id);
 
-    // 4. A mob aiming at the bot: out of its line of sight, unless the fight will rush it.
-    const aiming = seen.find(mob => own(mob) && isRanged(mob) && mob.aiming && mob.distance <= AIM_WITHIN && !rushed(mob));
+    // 4. A mob aiming at the bot: out of its line of sight, unless the fight will rush it or shoot it.
+    const aiming = seen.find(mob => own(mob) && isRanged(mob) && mob.aiming && mob.distance <= AIM_WITHIN && !rushed(mob) && !shooting(mob));
     if (aiming) return { stance: 'take_cover', key: `id:${aiming.id}`, from: [{ ...aiming.position }], ids: [aiming.id], reason: 'aiming', name: aiming.name, distance: AIM_WITHIN + 2 };
 
     // A standing order to back away: from every mob so ordered that has come for the bot, at once.
@@ -255,6 +266,76 @@ export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () =
     const mob = [...melee, ...archers].filter(other => stanceOf(other) === null && free(other)).sort((a, b) => a.distance - b.distance)[0];
     if (!mob) return null;
     return reachable(mob) ? mob : null;
+}
+
+/**
+ * The mobs the fight would shoot, nearest first: with a bow and arrows (`self.shoots`), an archer that has come
+ * for the bot, or a ghast, a blaze or a phantom in view within 48, that the bot has a clear shot at and is free
+ * to take on (no order to flee or to ignore it, not given up on, not another reflex's). None at low health,
+ * while a melee mob is close, or with a creeper near.
+ * @param {object[]} mobs - as for decideMobThreat
+ * @param {object} self - as for decideMobThreat, with `shoots`
+ * @param {object} [extra]
+ * @param {(mob: object) => boolean} [extra.shootable] - whether an arrow would reach it from where the bot stands
+ * @param {(key: string) => string|null} [extra.ownerOf]
+ * @param {(id: number) => boolean} [extra.givenUp]
+ * @param {(mob: object) => {stance: string}|null} [extra.orderOf]
+ * @returns {object[]}
+ */
+export function shotTargets(mobs, self, { shootable = () => true, ownerOf = () => null, givenUp = () => false, orderOf = noOrders } = {}) {
+    if (self.gameMode === 'creative' || self.gameMode === 'spectator') return [];
+    if (!self.shoots || self.health < LOW_HEALTH) return [];
+    const seen = mobs.filter(mob => mob.seenNow);
+    if (seen.some(mob => mob.name === 'creeper' && mob.distance <= CREEPER_NEAR)) return [];
+    if (seen.some(mob => isMelee(mob) && mob.distance <= CLOSE)) return [];
+    const stanceOf = mob => orderOf(mob)?.stance ?? null;
+    const free = mob => {
+        if (givenUp(mob.id)) return false;
+        const owner = ownerOf(`id:${mob.id}`);
+        return !owner || owner === 'self_defense';
+    };
+    return seen
+        .filter(mob => stanceOf(mob) === null || stanceOf(mob) === 'fight')
+        .filter(mob => (SHOT_DOWN.has(mob.name) && mob.distance <= SHOOT_WITHIN) || (isArcher(mob) && comesFor(mob)))
+        .filter(mob => free(mob) && shootable(mob))
+        .sort((a, b) => a.distance - b.distance);
+}
+
+// Mindcraft-CE's swipe (combat.js): a slime or a magma cube hops slowly and harms only by touch, and shows the
+// game no target, so the fight never takes one on; one in reach is swiped at where the bot stands, never gone after.
+const CUBES = new Set(['slime', 'magma_cube']);
+const SWIPE_WITHIN = 3.2;
+
+/**
+ * The slime or magma cube to swipe at where the bot stands: the nearest in reach that the bot is free to hit
+ * (not one it was told to leave alone or keep away from, not one given up on). None with aggression on, which
+ * goes after cubes itself, or in creative.
+ * @param {object[]} mobs - as for decideMobThreat
+ * @param {object} self - as for decideMobThreat
+ * @param {object} [extra]
+ * @param {(mob: object) => {stance: string}|null} [extra.orderOf]
+ * @param {(id: number) => boolean} [extra.givenUp]
+ * @param {boolean} [extra.aggression] - whether the aggression mode is on
+ * @returns {object|null}
+ */
+export function cubeToSwipe(mobs, self, { orderOf = noOrders, givenUp = () => false, aggression = false } = {}) {
+    if (aggression || self.gameMode === 'creative' || self.gameMode === 'spectator') return null;
+    const stanceOf = mob => orderOf(mob)?.stance ?? null;
+    return mobs.filter(mob => mob.seenNow && CUBES.has(mob.name) && mob.distance <= SWIPE_WITHIN && !givenUp(mob.id)
+        && stanceOf(mob) !== 'ignore' && stanceOf(mob) !== 'flee')
+        .sort((a, b) => a.distance - b.distance)[0] ?? null;
+}
+
+/**
+ * Whether to have the weapon in hand for phantoms (Mindcraft-CE's, combat.js): one is in view, the bot has a
+ * sword or an axe and no bow. A phantom swoops faster than a weapon is taken out, and the reflex that hits one
+ * in reach (src/agent/reflexes.js) hits with whatever is held.
+ * @param {object[]} mobs - as for decideMobThreat
+ * @param {object} self - as for decideMobThreat, with `armed` and `shoots`
+ */
+export function armForPhantoms(mobs, self) {
+    if (self.shoots || !self.armed || self.gameMode === 'creative' || self.gameMode === 'spectator') return false;
+    return mobs.some(mob => mob.seenNow && mob.name === 'phantom');
 }
 
 /**
