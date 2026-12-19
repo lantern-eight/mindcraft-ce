@@ -94,6 +94,9 @@ the Mindcraft-CE commit it is built on.
 
 ### Changed
 
+- **Setup and configuration are Mindcraft-CE's new guides.** `docs/setup.md`, the fork's copy of Mindcraft-CE's
+  old setup guide, is gone: [docs/README.md](docs/README.md) lists the guides that replace it (getting started,
+  models, profiles, running, configuration), with this fork's game versions and a pointer to Bedrock.
 - **An agent's output is kept in `bots/<name>/output.log`** as well as shown in the console, with a line at each
   start and end, and the last lines a crashing process printed come before the line that says it exited
   (Mindcraft-CE #236, #242). A start can carry a note (`-q`) that goes into the bot's behavior log without

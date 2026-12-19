@@ -44,6 +44,10 @@ play**: the bot may only know and do what a human survival player could.
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
   changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` records what its
   library pins changed.
+- Setup and configuration are Mindcraft-CE's guides in `docs/`, indexed in `docs/README.md`, with a
+  `docs/site-meta.json` entry each for CE's docs site. A page in `docs/` keeps their format: one leading `#`
+  title, relative `.md` links, GitHub callouts only, no front matter. A new page gets an entry in
+  `docs/site-meta.json` and a line in `docs/README.md`.
 
 ## Private Notes Stay Out of Git
 
