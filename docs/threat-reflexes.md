@@ -307,6 +307,7 @@ direction and a rough distance), takes it as the skeleton it sees on that side, 
 just before the next shot is due until the arrow lands (`shot_beat.js`). The first arrow comes unwarned. It
 does so backing out of a skeleton's range with no cover near: in a walled pen, an unarmed bot took 4 damage
 from a skeleton with a shield, against 11 without. Measured live, the beat holds to within a tenth of a second.
+With fair play off there is no hearing, so no beat: on Bedrock the shield then never goes up against an archer.
 A back-away that runs out of time ends just after a shot lands: ended with the shield up, or just before the
 next shot, it would leave the shield down while the reflex decides again, and that arrow would get through.
 The fight doesn't keep the beat: it mostly kills a skeleton
