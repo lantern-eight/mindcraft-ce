@@ -183,3 +183,31 @@ test('a look up cut short by a newer look is asked again until the bot faces up'
     await goToSurface(bot);
     assert.ok(looks >= 2, `looked again (${looks} looks)`);
 });
+
+// The top of the hill at 20, and the bot on the top step of the stairs its climb dug, its head out over the hill:
+// the step it came up by is open on one side (south), and another cell the climb dug, open to below, on another
+// (west). As in a live scene, where the bot said it had reached the surface at 80, a block down in a hilltop
+// whose top was 81.
+function notch() {
+    const world = ground();
+    world.set('air', 0, 20, 0);
+    world.fill('air', [-1, 18, 0], [-1, 20, 0]);
+    world.set('air', 0, 20, -1);
+    return world;
+}
+
+test('on the top step of its stairs, a block down in the hilltop, the bot steps up onto the top', async () => {
+    const { bot, goals } = walkingBot(notch(), [0.5, 20, 0.5]);
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.equal(goals.length, 1, bot.output);
+    assert.equal(goals[0].y, 21);
+    assert.match(bot.output, /Reached the surface at y=21/);
+});
+
+test('under fair play too, by the ground it has seen beside it', async t => {
+    const world = notch();
+    const { bot, goals } = walkingBot(world, [0.5, 20, 0.5]);
+    underFairPlay(t, bot, world);
+    assert.equal(await goToSurface(bot), true, bot.output);
+    assert.equal(goals[0]?.y, 21, bot.output);
+});
