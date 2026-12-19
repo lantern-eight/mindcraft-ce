@@ -38,8 +38,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
   the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
   surface. This fork's own column climb is gone. In a sealed cave under fair play, where all it knows of the rock
-  is the roof, it climbs instead of taking the roofs' level for the ground, and from the top step of its stairs,
-  a block down in the hilltop, it steps up onto the top.
+  is the roof, it climbs instead of taking the roofs' level for the ground, nor the floor of a cave two high whose
+  roof it hasn't seen yet; and from the top step of its stairs, a block down in the hilltop, it steps up onto the
+  top.
 - **Under fair play, `!digDown` digs Mindcraft-CE's staircase.** It is the one `goToPosition` digs toward a goal
   far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
   block when it has one, where this fork's own staircase stopped. This fork's staircase is gone.

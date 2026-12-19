@@ -93,6 +93,24 @@ test('from a sealed cave under fair play it climbs, round after round, until it 
     assert.match(bot.output, /Reached the surface at y=11/);
 });
 
+test('in a cave two high, a floor whose roof the bot has not seen yet is no surface: the way is still up', async t => {
+    // As a live scene in the narrow view had it: the bot knows the cave's floor and the two open cells over each
+    // cell of it, but has seen the roof only over its own head. Two open cells over ground are all a cave two
+    // high has, so they say nothing of open air; it walked along the floor, got no higher, and gave up.
+    loadGameData();
+    const world = fixtureWorld({ min: [-10, -4, -10], max: [10, 30, 10] });
+    world.fill('stone', [-10, -4, -10], [10, -1, 10]);
+    world.fill('stone', [-6, 0, -6], [6, 10, 6]);
+    world.fill('air', [-2, 0, -2], [2, 1, 2]);
+    const known = new Set([[0, 2, 0]].map(cell => cell.join()));
+    for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (const y of [-1, 0, 1]) known.add([x, y, z].join());
+    const { bot, goals } = walkingBot(world, [0.5, 0, 0.5], { arrives: false });
+    setWorldQueries({ blockAt: (b, pos) => (known.has([pos.x, pos.y, pos.z].map(Math.floor).join()) ? b.blockAt(pos) : null) });
+    t.after(() => setWorldQueries(null));
+    await goToSurface(bot);
+    assert.equal(goals[0]?.y, 3, `up through the roof over its head first, not along the floor: ${goals.map(g => g.toString()).join(' ')}`);
+});
+
 test('at the surface already, the bot says so and stays', async () => {
     const { bot, goals } = walkingBot(ground(), [0.5, 21, 0.5]);
     assert.equal(await goToSurface(bot), true, bot.output);

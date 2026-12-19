@@ -208,12 +208,13 @@ export function pitWayOut(bot) {
  * block the bot knows of in its column), or null to judge by the ground level among them as it does. Under fair
  * play the bot knows little of the rock round it: a cave's roof, seen from below, is the top of its column as far
  * as the bot knows, and the ground level of a cave's roofs is no surface. A top is ground under open air when the
- * bot has seen the two cells over it open. With none of those known, the surface is somewhere over what the bot
- * knows, and the way on is up: to the highest top it knows of, the nearest of those, to look again from there.
- * With fair play off every cell is known, and this is always null.
+ * bot has seen the three cells over it open: a cave two high has two open cells over its floor, and until the bot
+ * has seen the roof over them, its floor is the top of that column as far as the bot knows. With none of those
+ * known, the surface is somewhere over what the bot knows, and the way on is up: to the highest top it knows of,
+ * the nearest of those, to look again from there. With fair play off every cell is known, and this is always null.
  */
 export function climbToward(bot, spots, pos) {
-    const seenOpen = spot => Boolean(knownBlockAt(bot, spot)) && Boolean(knownBlockAt(bot, spot.offset(0, 1, 0)));
+    const seenOpen = spot => [0, 1, 2].every(up => Boolean(knownBlockAt(bot, spot.offset(0, up, 0))));
     if (spots.some(seenOpen)) return null;
     const highest = Math.max(...spots.map(spot => spot.y));
     return spots.filter(spot => spot.y === highest).sort((a, b) => a.distanceTo(pos) - b.distanceTo(pos))[0];
