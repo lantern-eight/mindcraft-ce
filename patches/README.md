@@ -92,6 +92,12 @@ with no collision box in place of the one dug: broken ice over water, and a
 broken waterlogged block, leave water. A missing confirmation rejects after five
 seconds; interruption removes the block listener and settles the pending dig.
 
+On `bedrock` the patch also fixes Bedrock's own dig (`lib/bedrock_plugins/digging.js`, a file only the
+Bedrock pin has). The server breaks the block from the time it is dug, and the dig said when it was done from
+the bot's speed at the moment it began: a bot at the bottom of a pool that bobbed off it for that moment took
+the off-the-ground speed, five times slower, for the whole dig, and drowned under a lid of ice. The break now
+builds up a tick at a time at the bot's speed in that tick, as a player's client counts it.
+
 ## Prismarine-block 1.23.0
 
 Modern block materials can describe tool-tier restrictions such as
