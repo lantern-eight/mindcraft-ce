@@ -6,58 +6,37 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-This is the latest published npm release checked on September 30, 2026. The patch
-backports the following changes from PrismarineJS master:
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at `8c8f6bf`: the 2.4.5
+release with PrismarineJS master's fixes and this fork's walking fixes on top (digging out what falls back
+into a dug cell, swimming up through holes, climbing down vines, digging from a ladder, letting go of the keys
+while there is no route, waiting to land before planning again, among others; the pin's own history has each).
+Two are offered upstream as PrismarineJS/mineflayer-pathfinder#444 and #445.
 
-- [Unreachable and partial path results, and idle stop handling](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/375)
-  (`84c3bd29a7fb`). An empty failed search must reject; a partial search must keep
-  waiting. Calling stop while idle must not cancel the next action.
-- [Door and gate waypoint processing](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/372)
-  (`e37bff8992dd`). Interaction nodes use the floor center, and opening a door
-  does not prevent later waypoints from being processed.
-- [Correct placement exclusion block](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/351)
-  (`874949196ac1`).
-- [Pass the node to GoalBreakBlock.isEnd](https://github.com/PrismarineJS/mineflayer-pathfinder/commit/d69a02904bc8).
-- [Diagonal corner cuts and raised diagonal jumps](https://github.com/PrismarineJS/mineflayer-pathfinder/pull/393)
-  (`1d4d316f0044`). A diagonal is planned only when both cells beside it are open,
-  and a raised block is climbed straight on. The walker can't cut a solid corner,
-  so it stood still at every turn of a tunnel one block wide.
+Mindcraft-CE patches its own copy of the pathfinder. The patch here ports its fixes onto the pin:
 
-Local changes clear a rejected goal, enable wooden doors and fence gates, finish
-door interaction state, release jump after placement, and allow escape from lava
-while restoring lava avoidance after leaving it. Cave, twisting and weeping vines
-are climbed like ladders and vines, as the patched prismarine-physics climbs them.
+- A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
+  stop asked for while nothing is moving leaves the keys alone.
+- A shut door or fence gate is passed only by the straight step into it, which clicks it open.
+- A weight from `exclusionAreasBreak` under 100 is added to the cost of the move that breaks the block, as the
+  step and place weights are; 100 or more still keeps the block from being broken.
+- Composters, cauldrons and hoppers are a floor the bot sinks into a little. A step on to one costs `hollowCost`
+  (10) more, and digging one costs that on top of the dig, so a path goes round a single one and over a row of
+  them.
+- Bridges and pillars are built with dirt and cobblestone (`scafoldingBlocks`). `scaffoldWithBuildingBlocks`
+  adds a longer list of common building blocks, never sand or gravel. It is off by default, so planks, logs and
+  glass the bot carries for something else are not used up. Blocks in `bot.reserved_blocks` (what the bot is
+  collecting) are never used.
+- A closed trapdoor two blocks over a ladder or vine is opened with a click and climbed through, when the cell
+  above it is free. Any other move through a closed trapdoor digs it, and one lying closed on the floor is
+  stepped on, not opened.
+- No dig or placement starts while a placement of a dropped path is still unanswered by the server.
+- A block on the path that is air, water or lava by the time the bot gets to it is passed by, and the steps
+  after it are moved to the spots to stand on, as a finished dig moves them.
 
-`GoalLookAtBlock` measures reach from the bot's eye rather than adding eye height
-to the target block. The old expression could reject an otherwise visible log
-three blocks overhead, even when the bot was standing directly underneath it.
-
-Nothing is written into the local world ahead of the server. A placed block is
-there once the server's update shows it, and a dig ends with the server's update
-of the dug block (see Mineflayer below). The path the bot is walking is kept
-through its own digs and placements (`keepPathOnOwnChanges`), so a tunnel or a
-pillar isn't searched for again after every block, and a goal met part way
-along that path ends the walk there.
-
-Bridges and pillars are built with dirt and cobblestone (`scafoldingBlocks`).
-`scaffoldWithBuildingBlocks` adds a longer list of common building blocks, never
-sand or gravel. It is off by default, so planks, logs and glass the bot carries
-for something else are not used up.
-
-A closed trapdoor two blocks over a ladder or vine is opened with a click and
-climbed through, when the cell above it is free. Any other move through a closed
-trapdoor digs it, and one lying closed on the floor is stepped on, not opened.
-
-Composters, cauldrons and hoppers are a floor the bot sinks into a little. A step
-on to one costs `hollowCost` (10) more, and digging one costs that on top of the
-dig, so a path goes round a single one and over a row of them.
-
-A weight from `exclusionAreasBreak` under 100 is added to the cost of the move
-that breaks the block, as the step and place weights are; 100 or more still
-keeps the block from being broken.
-
-A walking bot has reached a node within 0.175 of the middle of its block, and a
-swimming or climbing one within 0.35.
+Where the two differ by design: the pin digs on through sand and gravel and digs again what falls in, where
+Mindcraft-CE's copy waits for the falling block to land; the pin keeps its path through any block change that
+no step of it uses; and a node counts as reached within 0.35 of the middle
+of its block, where Mindcraft-CE's copy asks a walking bot for 0.175. The pin climbs ladders and vines only.
 
 ## Collectblock 1.6.0
 
@@ -117,8 +96,9 @@ Enchantments, water and airborne penalties still apply.
 
 Vanilla lets a player climb cave vines, twisting vines and weeping vines as well as ladders and
 ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave and nether vine block
-ids to `isOnLadder` so the bot can climb them. The package is a transitive dependency resolved to
-1.11.1 in `package-lock.json`, and `patches/apply.js` applies the patch with the others.
+ids to `isOnLadder` so the bot can climb them (the pathfinder still plans climbs on ladders and vines
+only). `package.json` overrides the package with this fork's own, `lantern-eight/prismarine-physics` at
+`860b030`, and `patches/apply.js` applies the patch with the others.
 
 An open trapdoor right above a ladder that faces the same way is climbed like the ladder, in the game
 since 1.9. Prismarine-physics knew that for 1.9 to 1.20 only, and its list of trapdoors stopped at

@@ -18,6 +18,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
   from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
   a sword in hand with phantoms about and no bow. See [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
+- **A ladder up through a shut trapdoor is climbed.** The walk clicks the hatch open from the rung under it and
+  climbs on through, where it used to dig the trapdoor out of its way. On a server of 1.21 or newer the bot used
+  to fall back from the top rung under an open hatch, every time: the physics' rule that an open trapdoor over a
+  ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. See
+  [patches/README.md](patches/README.md#prismarine-physics-1111).
 
 ### Changed
 
@@ -31,7 +36,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
   columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
   the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
-  surface. This fork's own column climb is gone.
+  surface. This fork's own column climb is gone. In a sealed cave under fair play, where all it knows of the rock
+  is the roof, it climbs instead of taking the roofs' level for the ground.
 - **Under fair play, `!digDown` digs Mindcraft-CE's staircase.** It is the one `goToPosition` digs toward a goal
   far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
   block when it has one, where this fork's own staircase stopped. This fork's staircase is gone.
@@ -77,6 +83,27 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **With fair play off, the bot fights hand to hand again.** The fight's sprint at a mob read the cells on the
   way as plain spots, which only fair play's reads took: with it off, each fight failed and began again without
   a swing, and a bot with a sword died to one skeleton. The bot's own reads take a plain spot now too.
+- **Mindcraft-CE's pathfinder fixes are on this fork's pathfinder too.** This fork pins a pathfinder of its own,
+  so Mindcraft-CE's fixes to its copy are ported onto it:
+  - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
+    bot pinned by a mob never stopped, and a fight that stopped the walk kept a block in hand.
+  - Only the straight step into a shut door or gate goes through it. A diagonal under a shut gate, or a step
+    down into one, walked the bot into it until it was stuck.
+  - A break exclusion's weight under 100 is a price on the dig, as the step and place weights are. The walk of
+    last resort dug blocks its tools can't harvest as cheaply as any other.
+  - Hoppers, composters and cauldrons are a floor the bot sinks into, priced so a path goes round one. They
+    were planned as empty space, so a bot crossing one dug it out of the floor.
+  - Pillars and bridges are built with dirt and cobblestone, never with blocks the bot is collecting.
+  - No dig or placement starts while a dropped path's placement is still unanswered, so two requests to the
+    server don't overlap.
+  - A dig that leaves water (ice over water, a waterlogged block) is finished, not aborted after five seconds,
+    and a block on the path that is water by the time the bot gets there is passed by. The bot used to stop a
+    block short of the goal there.
+- **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks ended the walk right after
+  stuck recovery's first try, before it backed out or tried another way. With stuck recovery on, the count is
+  left to it.
+- **On Bedrock, a fight knows when its mob dies.** Mindcraft-CE counts a kill only when the bot saw the death,
+  and the watch for deaths wasn't started on Bedrock: every kill was "Lost sight of pig; it may still be alive".
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 
