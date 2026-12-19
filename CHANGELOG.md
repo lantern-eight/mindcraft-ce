@@ -47,6 +47,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A box filled by hand under fair play is filled whole.** Mindcraft-CE's `fillBlocks` set blocks down the
   same order whichever side the bot stood on, and one placed near the bot hid the face the next behind it went
   against: half a box was filled. Each layer now starts with the cells farthest from the bot.
+- **On Bedrock, a hurt bot eats to heal.** Mindcraft-CE's eating when hurt and not full looked for food in the
+  game data's food table, which Bedrock's game data doesn't have: the bot sat at half health with bread in its
+  pack. The food table is asked of the edition seam.
 
 ## [1.53.0-bedrock.1.56.0] - 2026-12-18
 

@@ -1600,7 +1600,7 @@ const BAD_FOOD = ['rotten_flesh', 'spider_eye', 'poisonous_potato', 'pufferfish'
 
 /** Something in the inventory that is good to eat, or null. */
 function foodItem(bot) {
-    const foods = bot.registry?.foodsByName ?? {};
+    const foods = editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
     return (bot.inventory?.items?.() ?? []).find(i => foods[i.name] && !BAD_FOOD.includes(i.name)) ?? null;
 }
 
