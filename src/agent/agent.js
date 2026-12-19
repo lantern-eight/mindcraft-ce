@@ -316,7 +316,7 @@ export class Agent {
         convoManager.endAllConversations();
     }
 
-    async handleMessage(source, message, max_responses=null) {
+    async handleMessage(source, message, max_responses=null, onResult=null) {
         const legacyStopGeneration = this.legacyStopGeneration;
         if (!source || !message) {
             console.warn('Received empty message from', source);
@@ -375,7 +375,7 @@ export class Agent {
         if (this.agentSystem) {
             this.prompting = (this.prompting ?? 0) + 1;
             try {
-                return await this.agentSystem.handleMessage(source, message, checkInterrupt, max_responses);
+                return await this.agentSystem.handleMessage(source, message, checkInterrupt, max_responses, onResult);
             } finally {
                 this.prompting = Math.max(0, (this.prompting ?? 1) - 1);
             }
@@ -454,6 +454,7 @@ export class Agent {
             this.history.save();
         }
 
+        if (typeof onResult === 'function') onResult({stalled:false,usedTool:used_command,progressed:used_command});
         return used_command;
     }
 
