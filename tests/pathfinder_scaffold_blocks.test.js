@@ -28,7 +28,7 @@ test('dirt and cobblestone are', t => {
     assert.equal(movements.getScaffoldingItem().name, 'cobblestone');
 });
 
-test('other building blocks when asked for, and never sand or gravel, which fall', { skip: "the fork's pathfinder pin has not taken Mindcraft-CE's fix yet" }, t => {
+test('other building blocks when asked for, and never sand or gravel, which fall', t => {
     const bot = carrying([{ name: 'stone_bricks', count: 6 }, { name: 'sand', count: 9 }, { name: 'gravel', count: 9 }]);
     t.after(() => bot.end());
     const movements = new pf.Movements(bot);

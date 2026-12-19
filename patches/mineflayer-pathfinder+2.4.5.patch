@@ -154,7 +154,7 @@ index 0b8b9de..994129f 100644
        // otherwise chaining waypoints does not work properly.
        setTimeout(() => {
 diff --git a/node_modules/mineflayer-pathfinder/lib/movements.js b/node_modules/mineflayer-pathfinder/lib/movements.js
-index 875f604..5f0aa7f 100644
+index 875f604..b4bbe67 100644
 --- a/node_modules/mineflayer-pathfinder/lib/movements.js
 +++ b/node_modules/mineflayer-pathfinder/lib/movements.js
 @@ -50,7 +50,7 @@ class Movements {
@@ -183,7 +183,35 @@ index 875f604..5f0aa7f 100644
      this.emptyBlocks = new Set()
  
      this.replaceables = new Set()
-@@ -96,13 +104,13 @@ class Movements {
+@@ -76,9 +84,27 @@ class Movements {
+     this.replaceables.add(registry.blocksByName.water.id)
+     this.replaceables.add(registry.blocksByName.lava.id)
+ 
++    // What the bot builds bridges and pillars with: dirt and cobblestone, which it gathers by the stack and needs
++    // for nothing else. An empty list means no building at all.
+     this.scafoldingBlocks = []
+     this.scafoldingBlocks.push(registry.itemsByName.dirt.id)
+     this.scafoldingBlocks.push(registry.itemsByName.cobblestone.id)
++    // With scaffoldWithBuildingBlocks on, also the other common full blocks after them, cheapest first, for a
++    // bot that has no stack of either. Off by default: these are what crafting and building take (planks for a
++    // crafting table, logs, glass), and a bridge would spend them without a word. No blocks that fall (sand,
++    // gravel): one can only be placed where something holds it up, which the search can't count on.
++    this.scaffoldWithBuildingBlocks = false
++    const buildingNames = ['cobbled_deepslate', 'netherrack', 'coarse_dirt', 'rooted_dirt', 'stone', 'deepslate',
++      'andesite', 'diorite', 'granite', 'tuff', 'calcite', 'blackstone', 'basalt', 'end_stone', 'mud', 'packed_mud',
++      'moss_block', 'sandstone', 'red_sandstone', 'stone_bricks', 'bricks']
++    for (const item of registry.itemsArray) {
++      if (item.name.endsWith('_planks')) buildingNames.push(item.name)
++    }
++    buildingNames.push('glass')
++    for (const item of registry.itemsArray) {
++      if (/_(log|stem)$/.test(item.name) && !item.name.startsWith('stripped_')) buildingNames.push(item.name)
++    }
++    this.buildingBlocks = buildingNames.filter(name => registry.itemsByName[name]).map(name => registry.itemsByName[name].id)
+ 
+     const Block = require('prismarine-block')(bot.registry)
+     this.fences = new Set()
+@@ -96,13 +122,13 @@ class Movements {
        }
      })
      registry.blocksArray.forEach(block => {
@@ -199,7 +227,48 @@ index 875f604..5f0aa7f 100644
  
      this.exclusionAreasStep = []
      this.exclusionAreasBreak = []
-@@ -292,7 +300,13 @@ class Movements {
+@@ -145,10 +171,29 @@ class Movements {
+     return weight
+   }
+ 
++  // Items the bot is not to build with: what it is collecting (bot.reserved_blocks, set by the skills:
++  // a Map of item name to the time in ms until which it is kept). A bot sent for logs otherwise pillars up a
++  // tree with the logs it has and leaves them there.
++  reservedItem (id) {
++    const reserved = this.bot.reserved_blocks
++    if (!reserved || reserved.size === 0) return false
++    const item = this.bot.registry.items[id]
++    return !!item && reserved.get(item.name) > Date.now()
++  }
++
++  // The kinds of item to build with, in the order they are used. The search counts them (countScaffoldingItems)
++  // and the executor places them (getScaffoldingItem) from this one list, so it never plans a bridge out of
++  // blocks it then won't place.
++  scaffoldingItemIds () {
++    if (!this.scaffoldWithBuildingBlocks || this.scafoldingBlocks.length === 0) return this.scafoldingBlocks
++    return [...this.scafoldingBlocks, ...this.buildingBlocks.filter(id => !this.scafoldingBlocks.includes(id))]
++  }
++
+   countScaffoldingItems () {
+     let count = 0
+     const items = this.bot.inventory.items()
+-    for (const id of this.scafoldingBlocks) {
++    for (const id of this.scaffoldingItemIds()) {
++      if (this.reservedItem(id)) continue
+       for (const j in items) {
+         const item = items[j]
+         if (item.type === id) count += item.count
+@@ -159,7 +204,8 @@ class Movements {
+ 
+   getScaffoldingItem () {
+     const items = this.bot.inventory.items()
+-    for (const id of this.scafoldingBlocks) {
++    for (const id of this.scaffoldingItemIds()) {
++      if (this.reservedItem(id)) continue
+       for (const j in items) {
+         const item = items[j]
+         if (item.type === id) return item
+@@ -292,7 +338,13 @@ class Movements {
      cost += this.exclusionStep(block) // Is excluded so can't move or break
      cost += this.getNumEntitiesAt(block.position, 0, 0, 0) * this.entityCost
      if (block.safe) return cost
@@ -213,7 +282,7 @@ index 875f604..5f0aa7f 100644
      toBreak.push(block.position)
  
      if (block.physical) cost += this.getNumEntitiesAt(block.position, 0, 1, 0) * this.entityCost // Add entity cost if there is an entity above (a breakable block) that will fall
-@@ -303,6 +317,9 @@ class Movements {
+@@ -303,6 +355,9 @@ class Movements {
      const digTime = block.digTime(tool ? tool.type : null, false, false, false, enchants, effects)
      const laborCost = (1 + 3 * digTime / 1000) * this.digCost
      cost += laborCost
@@ -223,7 +292,7 @@ index 875f604..5f0aa7f 100644
      return cost
    }
  
-@@ -397,16 +414,17 @@ class Movements {
+@@ -397,16 +452,17 @@ class Movements {
          cost += this.exclusionBreak(blockD)
          toBreak.push(blockD.position)
        }
@@ -245,7 +314,7 @@ index 875f604..5f0aa7f 100644
        toPlace.push({ x: node.x + dir.x, y: node.y, z: node.z + dir.z, dx: 0, dy: 0, dz: 0, useOne: true }) // Indicate that a block should be used on this block not placed
      } else {
        cost += this.safeOrBreak(blockC, toBreak)
-@@ -424,6 +442,9 @@ class Movements {
+@@ -424,6 +480,9 @@ class Movements {
  
      const blockC = this.getBlock(node, dir.x, 0, dir.z) // Landing block or standing on block when jumping up by 1
      const y = blockC.physical ? 1 : 0
@@ -255,7 +324,7 @@ index 875f604..5f0aa7f 100644
  
      const block0 = this.getBlock(node, 0, -1, 0)
  
-@@ -432,6 +453,7 @@ class Movements {
+@@ -432,6 +491,7 @@ class Movements {
      const blockB1 = this.getBlock(node, 0, y + 1, dir.z)
      const blockC1 = this.getBlock(node, 0, y, dir.z)
      const blockD1 = this.getBlock(node, 0, y - 1, dir.z)
@@ -263,7 +332,7 @@ index 875f604..5f0aa7f 100644
      cost1 += this.safeOrBreak(blockB1, toBreak1)
      cost1 += this.safeOrBreak(blockC1, toBreak1)
      if (blockD1.height - block0.height > 1.2) cost1 += this.safeOrBreak(blockD1, toBreak1)
-@@ -441,6 +463,7 @@ class Movements {
+@@ -441,6 +501,7 @@ class Movements {
      const blockB2 = this.getBlock(node, dir.x, y + 1, 0)
      const blockC2 = this.getBlock(node, dir.x, y, 0)
      const blockD2 = this.getBlock(node, dir.x, y - 1, 0)
@@ -271,7 +340,7 @@ index 875f604..5f0aa7f 100644
      cost2 += this.safeOrBreak(blockB2, toBreak2)
      cost2 += this.safeOrBreak(blockC2, toBreak2)
      if (blockD2.height - block0.height > 1.2) cost2 += this.safeOrBreak(blockD2, toBreak2)
-@@ -570,6 +593,7 @@ class Movements {
+@@ -570,6 +631,7 @@ class Movements {
  
        if (!block1.replaceable) {
          if (!this.safeToBreak(block1)) return
@@ -279,7 +348,7 @@ index 875f604..5f0aa7f 100644
          toBreak.push(block1.position)
        }
  
-@@ -740,8 +764,19 @@ class Movements {
+@@ -740,8 +802,19 @@ class Movements {
      this.getMoveUp(node, neighbors)
      this.getMoveWaterExit(node, neighbors)
  
