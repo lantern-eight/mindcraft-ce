@@ -97,3 +97,14 @@ export function startModules(agent, manifests, { config = settings } = {}) {
 export async function endModules(agent) {
     await kernelOf(agent)?.end({ deadlineMs: END_DEADLINE_MS });
 }
+
+/**
+ * The modules' end for a process that is going already and waits for nothing (an uncaught error, a
+ * `process.exit` that did not come through the agent's): every "end" handler is called, and what it does at once
+ * is done. World memory's last save is synchronous, so it is written. After `endModules` this does nothing: the
+ * end comes once.
+ * @param {object} agent
+ */
+export function endModulesNow(agent) {
+    kernelOf(agent)?.end({ deadlineMs: 0 });
+}

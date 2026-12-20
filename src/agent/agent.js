@@ -17,7 +17,7 @@ import { speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
-import { listModules, startModules, endModules } from './modules.js';
+import { listModules, startModules, endModules, endModulesNow } from './modules.js';
 import { readByModel } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
@@ -106,6 +106,7 @@ export class Agent {
         // This fork's modules (src/agent/modules.js), each off unless its setting turns it on. One that fails to
         // set up throws, and the agent does not start without it.
         startModules(this, modules);
+        this.endModulesOnExit();
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
@@ -597,18 +598,28 @@ export class Agent {
     // Ends the process, once the modules have done what they must first (saving their files), which is waited
     // for up to a deadline. The first call decides the exit code; a later one waits for the same exit.
     exit(code = 1) {
+        if (this._exiting) return this._exiting;
+        // Held before anything is stopped or ended: a module that reaches the exit again from its own end (through
+        // cleanKill, say) waits for this one, and its exit code does not get in first.
+        let begun;
+        this._exiting = new Promise(resolve => { begun = resolve; });
         // Once an exit starts the bot does nothing more: the update loop (and with it the modes) stops, and the
         // action running now is stopped, so nothing the bot does lands after the history was saved.
-        if (!this._exiting) {
-            try {
-                this.actions?.cancelResume?.();
-                this.actions?.stop?.()?.catch?.(() => {});
-            } catch (error) { console.error(`[exit] ${this.name}: could not stop the action running`, error?.message || error); }
-        }
-        this._exiting ??= endModules(this)
+        try {
+            this.actions?.cancelResume?.();
+            this.actions?.stop?.()?.catch?.(() => {});
+        } catch (error) { console.error(`[exit] ${this.name}: could not stop the action running`, error?.message || error); }
+        begun(endModules(this)
             .catch(error => console.error(`[exit] ${this.name}: the modules did not end cleanly`, error?.message || error))
-            .then(() => process.exit(code));
+            .then(() => process.exit(code)));
         return this._exiting;
+    }
+
+    // A process that ends any other way (an uncaught error, a `process.exit` somewhere else) waits for nothing.
+    // The modules are still told of the end as it goes, so what they do at once is done: world memory's last
+    // save is synchronous, and is written. After `exit` this does nothing, as the end comes once.
+    endModulesOnExit(proc = process) {
+        proc.once('exit', () => endModulesNow(this));
     }
 
     // A stop asked for from outside the process (the MindServer stops an agent with SIGINT, a service manager

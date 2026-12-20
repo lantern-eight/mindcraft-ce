@@ -13,6 +13,9 @@ import { Refusal } from './points.js';
  * @property {string} by - who attached it, for the listing and for errors
  */
 
+/** `fn` as a function that always answers with a promise: what it throws before it waits arrives as a rejection. */
+const promised = fn => (...args) => new Promise(resolve => { resolve(fn(...args)); });
+
 /**
  * The chain of one pipeline.
  * @param {import('./points.js').Pipeline} point
@@ -35,7 +38,7 @@ export function createChain(point, { compare = () => 0, log = console } = {}) {
     function link(entry, next) {
         // In an async pipeline every step answers with a promise, whatever the interceptor is: one that throws
         // before it waits for anything arrives as a rejection to the one outside it, as to the caller.
-        const call = point.sync ? (...args) => entry.fn(next, ...args) : async (...args) => entry.fn(next, ...args);
+        const call = point.sync ? (...args) => entry.fn(next, ...args) : promised((...args) => entry.fn(next, ...args));
         if (!point.refused) return call;
         const shaped = (error, args) => {
             if (error instanceof Refusal) return point.refused(error, ...args);
@@ -46,7 +49,7 @@ export function createChain(point, { compare = () => 0, log = console } = {}) {
             : async (...args) => { try { return await call(...args); } catch (error) { return shaped(error, args); } };
     }
     /** The interceptors over `base` as one function, the outermost called first. */
-    const compose = base => sorted(entries).reduceRight((next, entry) => link(entry, next), point.sync ? base : async (...args) => base(...args));
+    const compose = base => sorted(entries).reduceRight((next, entry) => link(entry, next), point.sync ? base : promised(base));
 
     /**
      * Tells the observers how a call ended. One that throws is reported, and the others are still told; so is one

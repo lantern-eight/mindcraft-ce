@@ -3,9 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Agent } from '../../src/agent/agent.js';
 import { MODULES, listModules, startModules, endModules } from '../../src/agent/modules.js';
 import { createKernel, kernelOf } from '../../src/agent/framework/index.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const quiet = { log() {}, warn() {}, error() {} };
 /** Settings with every module off. */
@@ -120,4 +125,65 @@ test('once the agent is exiting, the action running is stopped and none is resum
 test('an agent with no modules has nothing to wait for at the end', async () => {
     await endModules({ name: 'andy' });
     await endModules(new Agent());
+});
+
+test('a module that reaches the exit again from its own end waits for the same exit, and its code does not get in first', async t => {
+    const events = [];
+    const agent = new Agent();
+    agent.name = 'Andy';
+    createKernel({ agent, log: quiet }).add({ name: 'hasty', setup: ctx => ctx.at('end', () => { events.push('ended'); agent.exit(1); }) });
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
+    await agent.exit(0);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['ended', ['exit', 0]]);
+});
+
+test('a process that goes without the agent\'s exit still tells the modules of the end, once', async t => {
+    const saver = events => ({ name: 'saver', setup: ctx => ctx.at('end', () => { events.push('saved'); }) });
+    // An uncaught error, or a process.exit somewhere else: nothing is waited for, and what is done at once is done.
+    const events = [];
+    const agent = new Agent();
+    agent.name = 'Andy';
+    createKernel({ agent, log: quiet }).add(saver(events));
+    const proc = new EventEmitter();
+    agent.endModulesOnExit(proc);
+    proc.emit('exit', 1);
+    assert.deepEqual(events, ['saved'], 'by the time the event has been handled');
+
+    // After the agent's own exit the end has come already.
+    const later = [];
+    const other = new Agent();
+    other.name = 'Steve';
+    createKernel({ agent: other, log: quiet }).add(saver(later));
+    t.mock.method(process, 'exit', code => { later.push(['exit', code]); });
+    other.endModulesOnExit(proc);
+    await other.exit(0);
+    proc.emit('exit', 0);
+    assert.deepEqual(later, ['saved', ['exit', 0]]);
+    // An agent that never got its modules has nothing to end.
+    const bare = new Agent();
+    bare.endModulesOnExit(proc);
+    proc.emit('exit', 1);
+});
+
+test('a real process that dies of an uncaught error has told its modules of the end', async () => {
+    const root = fileURLToPath(new URL('../..', import.meta.url));
+    const src = file => JSON.stringify(new URL(`../../src/agent/${file}`, import.meta.url).href);
+    const file = path.join(tempDir('uncaught-'), 'saved.txt');
+    const code = `
+        import { writeFileSync } from 'node:fs';
+        import { Agent } from ${src('agent.js')};
+        import { createKernel } from ${src('framework/index.js')};
+        const agent = new Agent();
+        agent.name = 'Andy';
+        createKernel({ agent }).add({ name: 'saver', setup: ctx => ctx.at('end', () => writeFileSync(${JSON.stringify(file)}, 'saved')) });
+        agent.endModulesOnExit();
+        setTimeout(() => { throw new Error('the roof fell in'); }, 0);`;
+    const { error, stderr } = await new Promise(resolve => {
+        execFile(process.execPath, ['--input-type=module', '-e', code], { cwd: root, timeout: 60000, killSignal: 'SIGKILL' },
+            (error, stdout, stderr) => resolve({ error, stderr }));
+    });
+    assert.equal(error?.code, 1, `the process ends as an uncaught error ends it\n${stderr}`);
+    assert.match(stderr, /the roof fell in/);
+    assert.equal(readFileSync(file, 'utf8'), 'saved');
 });

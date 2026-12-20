@@ -26,6 +26,18 @@ the Mindcraft-CE commit it is built on.
 - Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
   the daylight the bot works out from the blocks follows the game data.
 
+### Fixed
+
+- **World memory is saved when the bot's process dies of an error nothing caught.** The modules are told of
+  the end as the process goes, so a save done at once, as world memory's last one is, is written.
+- An exit that a module's own end reaches again (through `cleanKill`, say) waits for the first one, whose exit
+  code stands; before, the second call's code could get in first.
+- A module whose setup failed is forgotten, so it can be set up again, and modules set up together are all set
+  up or none is: before, the ones set up ahead of the failure stayed on, never told of the world.
+- A kernel is one agent's. A module set up on an agent whose bot already had a kernel made for another object
+  (a test helper handed the bare bot) was handed that object as its agent, and read no profile; it is now
+  refused, with the reason.
+
 ## [1.4.1-bedrock.1.4.1] - 2026-12-17
 
 The main line's 1.52.2-bedrock.1.54.2, made again on this line: Mindcraft-CE's changes through its commit `0192aebd`,

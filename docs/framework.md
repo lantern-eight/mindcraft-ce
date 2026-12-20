@@ -98,9 +98,15 @@ own: what it attaches through that one lasts until the lifetime comes again.
   are set up, lifetime by lifetime in the modules' order, as a real start tells them.
 - **A handler that throws stops the agent,** like a failed setup. One the bot's events bring (a spawn, a change
   of world) stops it through its exit, so the history and the other modules' files are saved first.
+- **Modules set up together are all set up, or none is.** When one fails, the ones set up with it are taken
+  off again, and a module whose setup threw is forgotten, so the same call can be made again.
 - **`end` is waited for.** Every handler is called at once, in order; the promises they return are waited
-  for, up to 3 seconds, and the process exits after. The agent goes through it on every exit: a kick, a
-  lost connection, `!restart`, a spawn that never came, and a stop asked by the MindServer or Ctrl-C.
+  for, up to 3 seconds, and the process exits after. The agent goes through it on every exit
+  (`agent.exit`): a kick, a lost connection, `!restart`, a spawn that never came, and a stop asked by the
+  MindServer or Ctrl-C. A module that reaches the exit again from its own end waits for the same exit.
+- **A process that goes any other way still calls `end`, and waits for nothing.** An uncaught error, or a
+  `process.exit` that did not come through the agent's: the handlers are called as the process exits, and
+  only what they do at once is done. So save synchronously at `end` if you can, as world memory does.
 
 ## Slots
 
@@ -324,6 +330,26 @@ must not be able to reach the kernel and detach a guard.
 on, each lifetime with the modules attached at it, each slot with the module that answers it, each pipeline
 with who stands in it, and each registry with what was added to it. The same setup always gives the same text, so two
 listings can be compared line by line.
+
+## By Hand: Tests, Live Scenes, a Host of Your Own
+
+An agent started the usual way gets its modules from the list. A test or a live scene sets them up itself:
+
+| Call | What it does |
+|---|---|
+| `runAlone(manifest, agent, options)` | Sets one module up on an agent, which gets a kernel if it has none. Answers the module's handle, or null when its settings leave it off |
+| `runTogether(manifests, agent, options)` | Sets several up together, as a start does: on a bot already in the world, each is told of the world only once all are set up |
+| `installX(agent, options)` | Each module's own installer (`installSmelting`, `installToolCare`, ...): that module alone, through `runAlone`. `installFairPlay` sets world memory and routing up with it |
+
+`options.config` is the settings to go by, in place of `settings.js`. `tests/helpers/slots.js` answers a slot
+for a test (`answer`, `silence`), and `tests/helpers/attach.js` sets up one piece of a module.
+
+- **A kernel is one agent's.** Hand every call the same agent object: a bot whose kernel was made for another
+  object (a helper handed the bot by itself, before the agent) refuses a module set up on the agent, since
+  that module would be handed the other object as `ctx.agent`. Set the agent's modules up first, or make the
+  agent object once and hand it to every call.
+- **A host of its own ends the kernel before its process goes** (`kernelOf(agent).end()`), which is where a
+  module makes its last save. An `Agent` does this on every way out.
 
 ## Your Own Modules
 
