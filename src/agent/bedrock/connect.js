@@ -25,6 +25,7 @@ import './edition.js'; // fair play, world memory and chest sorting read Bedrock
 import { bedrockNamesFor } from './names.js';
 import { loadReflectMetadataForLockdown } from './lockdown_ready.js';
 import { translateNamesWith } from '../memory/kinds.js';
+import { startBotWatches } from '../../utils/bot_watches.js';
 
 const require = createRequire(import.meta.url);
 
@@ -228,6 +229,9 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     loadReflectMetadataForLockdown();
     const bot = createBot(bedrockBotOptions(settings, username));
     acceptServerKey(bot._client);
+    // The tick loop in its two phases around the plugins, and the mob watches, as on Java (src/utils/bot_watches.js):
+    // the tick reflexes run on the loop, and a fight counts only a kill the death watch saw (mobs.hasDied).
+    startBotWatches(bot);
 
     // The same plugins as on Java, in the same order, except the one that eats. Each of these four was
     // reported working on the Bedrock adapter by the adapter's author. The one that eats can't be loaded

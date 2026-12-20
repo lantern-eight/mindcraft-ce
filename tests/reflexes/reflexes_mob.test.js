@@ -11,7 +11,7 @@ import { heldFrom } from '../../src/agent/action_hold.js';
 import { initModes } from '../../src/agent/modes.js';
 import { installThreatReflexes } from '../../src/agent/reflexes/install.js';
 import { ask } from '../../src/agent/framework/index.js';
-import { COMBAT_TAKEN } from '../../src/agent/tick/points.js';
+import { COMBAT_TAKEN, SHIELD_BEARER } from '../../src/agent/tick/points.js';
 import { followedTo, FOLLOW_PER_S } from '../../src/agent/reflexes/mob_reflex.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
@@ -107,9 +107,10 @@ test('lava and water come first, the mob reflex sits right after the creeper ref
     bot.stopWalking();
 });
 
-test('the threat reflexes take Mindcraft-CE\'s defence, retreat and creeper answers (COMBAT_TAKEN)', () => {
+test('the threat reflexes take Mindcraft-CE\'s defence, retreat and creeper answers (COMBAT_TAKEN), and its shield (SHIELD_BEARER)', () => {
     const { agent, bot } = makeAgent();
     assert.deepEqual(ask(agent, COMBAT_TAKEN), { defend: true, flee: true, creepers: true });
+    assert.equal(ask(agent, SHIELD_BEARER), true);
     bot.stopWalking();
 });
 

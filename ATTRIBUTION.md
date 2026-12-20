@@ -349,6 +349,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/vision/index.js` and `src/agent/vision/points.js` (the rest of `src/agent/vision/` is MIT, `commands.js` holding Mindcraft-CE's `!lookAtPlayer` and `!lookAtPosition` moved there from `src/agent/commands/actions.js`)
 - `src/agent/npc/index.js` and `src/agent/npc/points.js` (the rest of `src/agent/npc/` is Mindcraft-CE's, MIT)
 - `src/agent/self_prompting/` (all files but `commands.js`, Mindcraft-CE's `!goal` and `!endGoal` moved there from `src/agent/commands/actions.js`, which is MIT)
+- `src/agent/tick_reflexes/index.js` (the rest of `src/agent/tick_reflexes/` is MIT: `reflexes.js` is Mindcraft-CE's `src/agent/reflexes.js` moved there), `src/utils/bot_watches.js`
 - `src/agent/corridor/` (all files)
 - `src/agent/framework/` (all files), `src/agent/modules.js`, `src/agent/body/` (all files), `src/agent/action/` (all files), `src/agent/turn/` (all files), `src/agent/tick/` (all files), `src/agent/commands/points.js`
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
@@ -392,7 +393,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/seeded_land.js`, `tests/helpers/cartography_service.js`, `tests/helpers/cartography_client.js`,
   `tests/helpers/loaded_feed.js`, `tests/helpers/bedrock_server.js`, `tests/helpers/test_servers.js`, `tests/helpers/fleet_plan.js`, `tests/helpers/cave_routes.js`, `tests/helpers/route_map/` (all files),
   `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_line.js`, `tests/helpers/command_watch.js`, `tests/helpers/whole_agent.js`, `tests/helpers/slots.js`, `tests/helpers/modes.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/wiring_trace_preload.mjs`,
-  `tests/helpers/viewer_packages.js`
+  `tests/helpers/viewer_packages.js`, `tests/helpers/tick_reflexes.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,

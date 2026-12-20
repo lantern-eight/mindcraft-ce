@@ -44,3 +44,11 @@ export const MODES = defineRegistry({
  */
 export const COMBAT_TAKEN = defineSlot({ name: 'combat_taken', about: 'Which of Mindcraft-CE\'s combat answers a module gives instead' });
 
+/**
+ * Whether a module raises the bot's shield: true when one does.
+ *
+ * Mindcraft-CE's arrow watch (the tick reflexes) raises the shield in the off hand against what is shot at the bot
+ * and turns it to it. A module with its own shield (the threat reflexes') answers, and the arrow watch stands aside,
+ * so the one shield has one owner. With no answer the arrow watch has it.
+ */
+export const SHIELD_BEARER = defineSlot({ name: 'shield_bearer', about: 'Whether a module raises the bot\'s shield, so Mindcraft-CE\'s arrow watch stands aside' });

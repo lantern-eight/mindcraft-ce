@@ -135,6 +135,26 @@ test('the bot is created with the Bedrock options and the plugins that work ther
     assert.ok(calls.plugins.every(plugin => typeof plugin === 'function'));
 });
 
+test('a mob the bot sees die is known to have died, as on Java: a fight counts only a kill it saw', async () => {
+    const { bot, createBot } = fakeMineflayer();
+    initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });
+    const { hasDied } = await import('../../src/agent/library/mobs.js');
+    const pig = { id: 41, type: 'mob', name: 'pig' };
+    assert.equal(hasDied(pig), false);
+    bot.emit('entityDead', pig); // the adapter's word for the death animation
+    assert.equal(hasDied(pig), true);
+});
+
+test('the bot has the tick loop the reflexes run on: the early phase at once, the late one after the plugins', async () => {
+    const { bot, createBot } = fakeMineflayer();
+    initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });
+    assert.deepEqual(bot.tick_phases, { early: true, late: false });
+    bot.emit('inject_allowed');
+    assert.deepEqual(bot.tick_phases, { early: true, late: true });
+    const { installTickReflexes } = await import('../../src/agent/tick_reflexes/index.js');
+    assert.doesNotThrow(() => installTickReflexes({ bot }));
+});
+
 test('the agent sets up eating by name, as on Java, and finds the Bedrock eater there', () => {
     // The agent calls these two when it starts, on either edition. tests/bedrock/bedrock_eating.test.js has what
     // the eater then does.

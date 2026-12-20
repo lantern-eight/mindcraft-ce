@@ -36,6 +36,14 @@ the Mindcraft-CE commit it is built on.
   hand. With the threat reflexes on, their fight, mob reflex and creeper reflex keep those parts, and the plans
   are made for `aggression` alone. Each bot keeps its own plans: bots that share a process no longer reset each
   other's.
+- **Mindcraft-CE's reflexes on the physics tick, on both editions.** Whatever else is moving it, the bot bats a
+  ghast's fireball back at the ghast, hits a phantom that swoops into reach, is not carried into lava, keeps the
+  sneak held at a bridge's edge until there is ground under it, and climbs out of a composter, cauldron or hopper
+  it fell into. With a shield in the off hand and the threat reflexes off, it raises the shield and turns to
+  what is shot at it; the threat reflexes' own shield has the job when they are on, and the two never fight over
+  it. A meal, a drawn bow and a raised shield are one use of the hand at a time, so a meal doesn't drop the
+  shield mid-block, a hit in passing doesn't swap the item out of a meal, and a bow drawn with the shield up
+  lowers it first.
 - **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
   survival; a profile can set it for one bot.
 

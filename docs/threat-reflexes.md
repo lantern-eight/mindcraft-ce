@@ -616,9 +616,8 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `mobs.js` | The hostile mobs around, read the fair way, with the tells the seam reads |
 | `claims.js` | One owner per threat. Pure |
 | `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
-| `shield.js` | The shield: put in the off-hand, raised and lowered, and which mob a shot is coming from |
+| `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
-| `item_use.js` | One owner of the use-item channel the shield, eating and a bow share, and the eating plugin made to ask it |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |
 | `glance.js` | The glance: turning toward a hit, a sound or a shot from what the bot can't see, and the notes of what it looked at |
 | `danger_zones.js` | The zones: where, how wide, for how long, and what a cell costs to be in. Pure |

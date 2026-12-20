@@ -11,6 +11,7 @@ import { Agent } from '../../src/agent/agent.js';
 import { MODULES, listModules, startModules, endModules } from '../../src/agent/modules.js';
 import { createKernel, kernelOf } from '../../src/agent/framework/index.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { startTickPhase } from '../../src/utils/tick.js';
 
 const quiet = { log() {}, warn() {}, error() {} };
 /** Settings with every module off. */
@@ -18,7 +19,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
     good_neighbor: { protect_builds: false, protect_players: false, protect_animals: false, protect_chests: false, close_gates: false }, explore: false, farming: false, stuck_recovery: false, tool_care: false, trips: false };
 
 test('the modules are listed in the order they are set up in', () => {
-    assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'npc_goals', 'fair_play', 'world_memory', 'routing',
+    assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'npc_goals', 'tick_reflexes', 'fair_play', 'world_memory', 'routing',
         'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
@@ -26,9 +27,9 @@ test('the modules are listed in the order they are set up in', () => {
 test('each of the fork\'s modules is off until its setting turns it on, and Mindcraft-CE\'s are on', () => {
     const on = config => MODULES.filter(module => !module.enabled || module.enabled(config, {})).map(module => module.name);
     const inOrder = names => names.sort((a, b) => MODULES.findIndex(m => m.name === a) - MODULES.findIndex(m => m.name === b));
-    // Self-prompting is Mindcraft-CE's own, on as it always was. Routing is always set up: it routes long walks
-    // over the map whenever the map is on.
-    const always = ['self_prompting', 'routing'];
+    // Self-prompting and the tick reflexes are Mindcraft-CE's own, on as they always were. Routing is always set
+    // up: it routes long walks over the map whenever the map is on.
+    const always = ['self_prompting', 'tick_reflexes', 'routing'];
     assert.deepEqual(on(ALL_OFF), always);
     assert.deepEqual(on({}), always);
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips'])
@@ -50,6 +51,7 @@ test('the list an agent runs is the built-in modules, then its extra modules', a
 test('starting the modules gives the agent a kernel, found from the agent and its bot, that follows the bot', () => {
     const seen = [];
     const bot = Object.assign(new EventEmitter(), { game: { dimension: 'overworld' } });
+    startTickPhase(bot, 'early'); // as initBot does: the tick reflexes run on it
     const agent = { name: 'andy', bot, prompter: { profile: { name: 'andy' } } };
     const kernel = startModules(agent, [...MODULES, { name: 'watch', setup: ctx => {
         seen.push(['setup', ctx.profile.name]);
@@ -58,7 +60,7 @@ test('starting the modules gives the agent a kernel, found from the agent and it
     } }], { config: { ...ALL_OFF, world_id: 'home' } });
     assert.equal(kernelOf(agent), kernel);
     assert.equal(kernelOf(bot), kernel);
-    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'routing', 'watch']);
+    assert.deepEqual(kernel.modules.filter(module => module.on).map(module => module.name), ['self_prompting', 'tick_reflexes', 'routing', 'watch']);
     bot.emit('inject_allowed');
     bot.emit('spawn');
     assert.deepEqual(seen, [['setup', 'andy'], 'plugins', 'world:home/overworld']);

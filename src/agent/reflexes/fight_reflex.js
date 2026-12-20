@@ -43,10 +43,9 @@ const UNREACHABLE_MS = 5000;
  * @param {object} options.claims - shared with the mob reflex (claims.js)
  * @param {object} [options.orders] - the standing orders (orders.js); none means the bot's own judgment
  * @param {object} [options.shield] - the bot's shield (shield.js); none: the fight has no shield
- * @param {object} [options.use] - the use-item channel (item_use.js)
  * @param {() => number} [options.now]
  */
-export function createFightReflex({ claims, orders = null, shield = null, use = null, now = Date.now }) {
+export function createFightReflex({ claims, orders = null, shield = null, now = Date.now }) {
     const givenUp = new Map(); // mob id -> until when
     const told = new Map();
     const dying = new Set();
@@ -110,7 +109,7 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
                 const window = shotWindow(now);
                 const coming = () => { const id = window(shotComing(mobsAround(bot, dying), bot.entity.position)); return id === null ? null : see(id); };
                 const outcome = await fightMelee(bot, {
-                    first: pick.id, see, foes, shield, use, shotComing: coming,
+                    first: pick.id, see, foes, shield, shotComing: coming,
                     onTarget: entity => claims.claim(`id:${entity.id}`, MODE_NAME, CLAIM_MS),
                     stop: () => (bot.health ?? 20) < LOW_HEALTH || lapsed(),
                     maxMs: FIGHT_MS,

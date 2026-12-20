@@ -69,10 +69,28 @@ export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_plac
 export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'reach', 'route'], { sync: true });
 /**
  * `bot.activateItem(offHand)`: the item in the hand used where the bot looks (a bucket emptied, a flint and steel
- * struck at nothing in reach). Not async in mineflayer, and it stays a plain call.
+ * struck at nothing in reach), or held in use (a bow drawn, a shield raised in the off hand, a meal). Not async in
+ * mineflayer, and it stays a plain call.
  * - `protect`: as for placeBlock.
+ * - `hand`: what the hand is busy with (src/agent/hand.js), noted as the item goes to use (Mindcraft-CE's tick
+ *   reflexes). It is the innermost band, so only a use nothing refused is noted.
  */
-export const ACTIVATE_ITEM = ofBot('activate_item', 'activateItem', 'Uses the held item', ['protect'], { sync: true });
+export const ACTIVATE_ITEM = ofBot('activate_item', 'activateItem', 'Uses the held item', ['protect', 'hand'], { sync: true });
+/**
+ * `bot.deactivateItem()`: the item in use let go of (a bow's arrow loosed, a shield lowered, a meal stopped). Not
+ * async in mineflayer.
+ * - `protect`: whether it may be let go of now (an arrow loosed at what is someone's: good-neighbor rules).
+ * The hand's record watches it (an observer, Mindcraft-CE's tick reflexes): however the call ends, the item is
+ * taken to be let go of.
+ */
+export const DEACTIVATE_ITEM = ofBot('deactivate_item', 'deactivateItem', 'Lets go of the item in use', ['protect'], { sync: true });
+/**
+ * `bot.consume()`: the food in hand eaten, to the end of the meal. mineflayer starts it itself, not through
+ * `activateItem`.
+ * - `hand`: the hand held for the meal (src/agent/hand.js), and a raised shield lowered first (Mindcraft-CE's
+ *   tick reflexes).
+ */
+export const CONSUME = ofBot('consume', 'consume', 'Eats the food in hand', ['hand']);
 /** `bot.openContainer(block)`. `reach`: as for a dig. */
 export const OPEN_CONTAINER = ofBot('open_container', 'openContainer', 'Opens a container', ['reach']);
 /** `bot.openChest(block)`. `reach`: as for a dig. */
@@ -187,9 +205,12 @@ export const HARVEST_TOOL = definePipeline({
 /**
  * `bot.autoEat.eat(...)`: a meal the eating plugin starts on its own.
  * - `share`: whether the hands are free for it. A meal passed up answers `false`, as the plugin's own does.
+ * - `hand`: the hand held for the whole meal (src/agent/hand.js), and the use let go of when it is over
+ *   (Mindcraft-CE's tick reflexes). The plugin waits for the server to say the meal is eaten, which can be later
+ *   than a press of the button is taken to last. It is inside `share`, so a meal passed up holds nothing.
  */
 export const EAT = definePipeline({
-    name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['share'],
+    name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['share', 'hand'],
     method: { of: agent => agent.bot?.autoEat, name: 'eat', at: 'firstSpawn' },
 });
 
