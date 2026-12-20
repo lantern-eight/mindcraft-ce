@@ -74,6 +74,23 @@ the Mindcraft-CE commit it is built on.
   its result; its modes, switched without a word in chat; what the model is shown now, with the last system
   prompt; and whether the browser view started, with why it didn't. Agents can be made stopped and connected
   later. A refused action is said on the card, and the settings form checks each field's type before it sends.
+- **Training traces**, on by default (`training` in `settings.js`). Each run of a bot records every model request
+  as the model was given it, every reply as it came back, and what happened in the game around them (tool
+  results, the Brain's directives and how they ended, goals, deaths, chat) under `training/<name>/`, in files
+  made for a program to read. A run notes whether its model endpoints' replies may be used to train another
+  model, by rules you set; nothing is allowed until a rule says so. API keys are never written, nothing is sent
+  anywhere, and a recording that fails never stops the bot. The recorder is the module `training`, and a run
+  names the release line that made it (`fork.line`, trace schema 2). See
+  [docs/training-traces.md](docs/training-traces.md).
+- **The gym** (`node tests/live/gym.js`, [docs/gym.md](docs/gym.md)): a model plays a set of small scenarios as the
+  whole agent on a throwaway server, a program checks each one, and the round is a table of how many passed, how
+  long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
+  Without a profile it plays recorded replies and costs nothing.
+- **Points for what the agent asks of its models and what it says.** A module can stand round each request a
+  model is sent (`MODEL_CALL`) and each typed decision (`DECISION`), see what the usage meter counts of each
+  answer (`MODEL_USAGE`), and see or keep back what the bot says, to whom and where it went (`REPLY`). A
+  module's `end` handler is told why the agent is ending (`{ reason, code }`): the words it was stopped with, or
+  the exit code. See [docs/framework.md](docs/framework.md#every-point).
 
 ### Changed
 

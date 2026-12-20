@@ -22,7 +22,7 @@ import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { mapSourceFor } from './memory/index.js';
 import { selfPrompterOf } from './self_prompting/points.js';
-import { offerMessage, takeTurn } from './turn/message.js';
+import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -127,7 +127,7 @@ export class Agent {
         const spawnTimeout = setTimeout(() => {
             const msg = `Bot has not spawned after ${spawnTimeoutDuration} seconds. Exiting.`;
             log(this.name, msg);
-            this.exit(1);
+            this.exit(1, msg);
         }, spawnTimeoutDuration * 1000);
         this.bot.once('spawn', async () => {
             try {
@@ -147,7 +147,7 @@ export class Agent {
 
             } catch (error) {
                 console.error('Error in spawn event:', error);
-                this.exit(0);
+                this.exit(0, `Error in spawn event: ${error?.message || error}`);
             }
         });
     }
@@ -474,8 +474,18 @@ export class Agent {
         return result;
     }
 
-    async routeResponse(to_player, message) {
-        if (this.shut_up) return;
+    /**
+     * Says an answer to whoever it is for: to another bot's conversation when one is going on, else in open chat.
+     * It goes out through REPLY (turn/points.js), which the modules stand round.
+     * @returns {Promise<'chat'|'bot'|null>} where the words went; null when the bot is to be quiet
+     */
+    routeResponse(to_player, message) {
+        this._routeReply ??= (...args) => this._routeResponse(...args);
+        return sayReply(this, this._routeReply, to_player, message);
+    }
+
+    async _routeResponse(to_player, message) {
+        if (this.shut_up) return null;
         let self_prompt = to_player === 'system' || to_player === this.name;
         if (self_prompt && this.last_sender) {
             // this is for when the agent is prompted by system while still in conversation
@@ -486,15 +496,24 @@ export class Agent {
         if (convoManager.isOtherAgent(to_player) && convoManager.inConversation(to_player)) {
             // if we're in an ongoing conversation with the other bot, send the response to it
             convoManager.sendToBot(to_player, message);
+            return 'bot';
         }
-        else {
-            // otherwise, use open chat
-            this.openChat(message);
-            // note that to_player could be another bot, but if we get here the conversation has ended
-        }
+        // otherwise, use open chat
+        // note that to_player could be another bot, but if we get here the conversation has ended
+        this._openChat(message);
+        return 'chat';
     }
 
-    async openChat(message) {
+    /**
+     * Says words in open chat, to no one in particular, through REPLY (turn/points.js).
+     * @returns {Promise<'chat'|null>}
+     */
+    openChat(message) {
+        this._openReply ??= async (_to, words) => { await this._openChat(words); return 'chat'; };
+        return sayReply(this, this._openReply, null, message);
+    }
+
+    async _openChat(message) {
         let to_translate = message;
         let remaining = '';
         let command_name = containsCommand(message);
@@ -729,12 +748,13 @@ export class Agent {
                 console.error(`[onDisconnect] ${this.name}: failed to save before exiting`, error?.message || error);
             }
         }
-        return this.exit(1);
+        return this.exit(1, msg);
     }
 
     // Ends the process, once the modules have done what they must first (saving their files), which is waited
-    // for up to a deadline. The first call decides the exit code; a later one waits for the same exit.
-    exit(code = 1) {
+    // for up to a deadline. The first call decides the exit code and the reason the modules are told; a later
+    // one waits for the same exit.
+    exit(code = 1, reason = null) {
         if (this._exiting) return this._exiting;
         // Held before anything is stopped or ended: a module that reaches the exit again from its own end (through
         // cleanKill, say) waits for this one, and its exit code does not get in first.
@@ -746,7 +766,7 @@ export class Agent {
             this.actions?.cancelResume?.();
             this.actions?.stop?.()?.catch?.(() => {});
         } catch (error) { console.error(`[exit] ${this.name}: could not stop the action running`, error?.message || error); }
-        begun(endModules(this)
+        begun(endModules(this, { reason, code })
             .catch(error => console.error(`[exit] ${this.name}: the modules did not end cleanly`, error?.message || error))
             .then(() => process.exit(code)));
         return this._exiting;
@@ -756,7 +776,7 @@ export class Agent {
     // The modules are still told of the end as it goes, so what they do at once is done: world memory's last
     // save is synchronous, and is written. After `exit` this does nothing, as the end comes once.
     endModulesOnExit(proc = process) {
-        proc.once('exit', () => endModulesNow(this));
+        proc.once('exit', code => endModulesNow(this, { code }));
     }
 
     // A stop asked for from outside the process (the MindServer stops an agent with SIGINT, a service manager
@@ -765,7 +785,7 @@ export class Agent {
     // crashed and started again. A bot that never spawned has no history to save, and only its modules end.
     exitOnStopSignals(proc = process) {
         for (const signal of ['SIGINT', 'SIGTERM']) {
-            proc.once(signal, () => (this.spawned ? this.cleanKill(`Stopped (${signal}).`, 0) : this.exit(0)));
+            proc.once(signal, () => (this.spawned ? this.cleanKill(`Stopped (${signal}).`, 0) : this.exit(0, `Stopped (${signal}).`)));
         }
     }
 
@@ -784,6 +804,6 @@ export class Agent {
             console.error(`[cleanKill] ${this.name}: failed to send exit message`, error?.message || error);
         }
         this.history.save();
-        return this.exit(code);
+        return this.exit(code, msg);
     }
 }

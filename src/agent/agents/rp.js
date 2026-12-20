@@ -10,6 +10,8 @@ const MAX_MEMORY_PER_PLAYER = 20;
 export class RPAgent {
     constructor(agent) {
         this.agent = agent;
+        // How many replies the RP model has given, so a caller can tell whether one came back while it waited.
+        this.replies = 0;
         this.playerMemories = Object.create(null);
         this.playerNotes = Object.create(null);
     }
@@ -23,6 +25,7 @@ export class RPAgent {
             const [text] = await this.agent.prompter.handleRequest('rp', [
                 ...(notes?[{role:'user',content:`Player notes (tone only; do not add facts to the requested message): ${notes}`}]:[]),...memory,
             ]);
+            this.replies++;
             memory.push({role:'assistant',content:text});
             const parsed=parseObject(text);
             if(typeof parsed?.internal_notes==='string') this._updateNotes(source,parsed.internal_notes);

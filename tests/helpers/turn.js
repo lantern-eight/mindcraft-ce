@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // A test agent's message handling, made of the same points as the agent's own (src/agent/turn/message.js):
-// a message is offered to the modules (MESSAGE), and the agent's turn at it runs under TURN.
-import { offerMessage, takeTurn } from '../../src/agent/turn/message.js';
+// a message is offered to the modules (MESSAGE), the agent's turn at it runs under TURN, and what it says goes out
+// through REPLY.
+import { offerMessage, sayReply, takeTurn } from '../../src/agent/turn/message.js';
 
 /**
  * A `handleMessage` for a test's agent, as the agent's own is: the message is offered to the modules, and when
@@ -25,4 +26,14 @@ export function handling(own = async () => 'model') {
 export function turnOf(own) {
     const turn = (...args) => own(...args);
     return function (source, ...rest) { return takeTurn(this, turn, source, ...rest); };
+}
+
+/**
+ * What a test agent says, as `routeResponse` and `openChat` say it: `own(to, message)` run through REPLY, and
+ * answering where the words went (`'chat'`, `'bot'` or null). A method: `this` is the agent.
+ * @param {Function} own
+ */
+export function replying(own) {
+    const say = (...args) => own(...args);
+    return function (to, message) { return sayReply(this, say, to, message); };
 }

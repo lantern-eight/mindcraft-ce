@@ -1,6 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import path from 'node:path';
+import { run } from '../agent/framework/index.js';
+import { callModel } from './model_call.js';
+import { MODEL_USAGE } from './points.js';
 
 const roles=new AsyncLocalStorage();
 const requests=new AsyncLocalStorage();
@@ -17,8 +20,10 @@ export function normalizeUsage(response={}) {
         written:Math.min(Math.max(valid(input)-valid(cached),0),valid(write)),cost:Number.isFinite(u.cost)&&u.cost>=0?u.cost:null};
 }
 export class UsageMeter {
-    constructor(config={}, {now=Date.now,file=null}={}) {
-        this.config=config||{};this.now=now;this.file=file;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
+    // agent: the agent whose models are metered, whose modules stand round each request and each count
+    // (MODEL_CALL, MODEL_USAGE, points.js). Without one nothing stands round them.
+    constructor(config={}, {now=Date.now,file=null,agent=null}={}) {
+        this.config=config||{};this.now=now;this.file=file;this.agent=agent;this.sessionCost=0;this.calls=0;this.events=[];this.byRole={};this.instrumented=new WeakSet();
         this.day=this.dayKey();this.dayCost=0;this.dayUnpriced=0;this.unpricedCalls=0;
         for(const key of ['usd_per_session','usd_per_day','tokens_per_hour'])
             if(this.config[key]!=null&&(!Number.isFinite(this.config[key])||this.config[key]<0)) throw new Error(`Invalid usage_budget.${key}`);
@@ -44,7 +49,13 @@ export class UsageMeter {
             (c.tokens_per_hour!=null&&this.events.reduce((n,e)=>n+e.tokens,0)>=c.tokens_per_hour);
         if(exceeded) throw Object.assign(new Error('Model usage budget reached; raise the configured limit or wait for its window to reset.'),{code:'budget_exhausted'});
     }
+    // Counts one provider answer, through MODEL_USAGE: what is counted of it is what the modules standing there
+    // are told, inside the request it belongs to.
     record(response,role='text',pricing=null,latencyMs=0) {
+        this._count??=(...args)=>this.count(...args);
+        return run(this.agent,MODEL_USAGE,this._count,response,role,pricing,latencyMs);
+    }
+    count(response,role='text',pricing=null,latencyMs=0) {
         this.refresh();
         const usage=normalizeUsage(response);
         const reported=Boolean(response.usage||response.usageMetadata||response.prompt_eval_count!==undefined||response.eval_count!==undefined);
@@ -71,6 +82,16 @@ export class UsageMeter {
         return usage;
     }
     run(role,fn) {return roles.run(role,fn);}
+    // A plain completion or a picture request goes out through MODEL_CALL (points.js), as a request of the role it
+    // runs under; an embedding is sent as it is.
+    send(model,key,send,args) {
+        if(key!=='sendRequest'&&key!=='sendVisionRequest') return send();
+        const [turns,system,image=null,signal=null]=args;
+        const vision=key==='sendVisionRequest';
+        return callModel(this.agent,{role:roles.getStore()||'text',kind:'text',model,system:system??'',tools:[],responseFormat:null,
+            messages:Array.isArray(turns)?turns:[],sent:Array.isArray(turns)?turns:[],fresh:null,prepared:null,
+            image:vision?image:null,signal:vision&&signal instanceof AbortSignal?signal:null},send);
+    }
     snapshot() {this.refresh();return {calls:this.calls,session_cost_usd:this.sessionCost,day_cost_usd:this.dayCost,
         tokens_last_hour:this.events.reduce((n,e)=>n+e.tokens,0),unmetered_calls:this.events.filter(e=>e.unknownTokens).length,
         unpriced_calls:this.unpricedCalls,roles:structuredClone(this.byRole)};}
@@ -89,7 +110,9 @@ export class UsageMeter {
                 if(current?.model===model&&current.running) return await original.apply(this,args);
                 meter.assertAvailable();
                 const request={model,running:true,recorded:false};
-                return await requests.run(request,async()=>{
+                // What is counted of the answer is counted inside the request (MODEL_CALL), so that whoever stands
+                // round it is told whose answer it was.
+                return await requests.run(request,()=>meter.send(model,key,async()=>{
                     const start=meter.now();
                     try {
                         const result=await original.apply(this,args);
@@ -101,7 +124,7 @@ export class UsageMeter {
                     } finally {
                         request.running=false;
                     }
-                });
+                },args));
             };
         }
         const targets=[[model,'send'],[model,'sendToolRequest'],[model.openai?.chat?.completions,'create'],[model.groq?.chat?.completions,'create'],

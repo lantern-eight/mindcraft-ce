@@ -24,6 +24,20 @@ export const MESSAGE = definePipeline({ name: 'message', about: 'A message that 
 export const TURN = definePipeline({ name: 'turn', about: 'The agent answering a message or running a player\'s command', bands: ['turn'] });
 
 /**
+ * Words the bot says: an answer routed to whoever it is for (`agent.routeResponse`, run with `(to, message)`), or
+ * words said in open chat with no one named (`agent.openChat`, run with `(null, message)`). It answers where the
+ * words went: `'chat'` (open chat, or whispered to the players `only_chat_with` names), `'bot'` (another bot's
+ * conversation, which never reaches the game's chat), or null when nothing was said (the bot was told to be
+ * quiet). A reply to another bot shown in open chat as well (`chat_bot_messages`) is said again there, as words
+ * of its own. A refusal keeps the words back, and answers null.
+ * - `words`: what the bot says, and whether it says it.
+ *
+ * What a module only watches (everything the bot said, and to whom) it observes here. `CHAT` (body/points.js) is
+ * the game's own chat, which a reply to another bot never reaches.
+ */
+export const REPLY = definePipeline({ name: 'reply', about: 'Words the bot says, to someone or to everyone', bands: ['words'], refused: () => null });
+
+/**
  * Who is behind what the bot is doing now: `{ behind(), soleAsker() }`, each answering
  * `{ asked: boolean|null, by: string|null }` (asker.js, which also starts the keeping of it: ask through its
  * `askerOf`, not here).

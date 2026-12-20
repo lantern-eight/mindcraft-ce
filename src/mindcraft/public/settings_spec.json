@@ -362,6 +362,16 @@
         },
         "description": "Optional task model roster; entries contain id, model, optional scores, notes and pricing."
     },
+    "training": {
+        "type": "object",
+        "default": {
+            "capture": true,
+            "includeImages": true,
+            "maxRunMb": 500,
+            "rules": []
+        },
+        "description": "Training traces: records every model request and reply, and what happened in the game around them, under training/<name>/, so that a run of the bot can later teach or score a model. capture false records nothing; includeImages false leaves pictures out; a run stops recording at maxRunMb; rules name the model endpoints whose replies may be trained on ({ rule, provider, host, model, trainingUse }), and a run with an endpoint no rule allows is marked not usable. Nothing is sent anywhere and API keys are never written. See docs/training-traces.md."
+    },
     "decisions": {
         "type": "object",
         "default": {

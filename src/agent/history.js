@@ -1,12 +1,16 @@
 import { writeFileSync, readFileSync, mkdirSync, existsSync, renameSync } from 'fs';
 import settings from './settings.js';
 import { selfPrompterOf } from './self_prompting/points.js';
+import { Facts } from '../utils/facts.js';
 
 
 export class History {
     constructor(agent) {
         this.agent = agent;
         this.name = agent.name;
+        // What the history tells of itself (src/utils/facts.js): `summarized` ({ memory }) when the model has
+        // rewritten the memory summary, as old turns leave the conversation.
+        this.events = new Facts();
         this.memory_fp = `./bots/${this.name}/memory.json`;
         this.full_history_fp = undefined;
 
@@ -56,6 +60,7 @@ export class History {
             memory += `...(Memory truncated to ${cutoff} chars. Compress it more next time)`;
         }
 
+        this.events.tell('summarized', { memory });
         return memory;
     }
 

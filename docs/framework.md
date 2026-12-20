@@ -71,6 +71,16 @@ The rules:
 **No module writes a teardown.** Everything attached through `ctx` belongs to the stretch it was attached
 in, and the kernel undoes it, newest first, when the stretch ends.
 
+**Facts, for what a module only needs to hear of.** Some parts of the agent tell what happened in them, where
+it happens, on an emitter of their own (`src/utils/facts.js`), which a module hears through `listen`: the
+agent system's `agent.agentSystem.events` (a directive started or ended, work stopped from outside the Brain, a
+Brain tool's or a Task tool's result, a goal, a model reply not used), the prompter's `agent.prompter.events`
+(a conversation reply overtaken by a newer message), the history's `agent.history.events` (the memory summary
+rewritten) and the modes' `modeSayingsOf(bot.modes)` from `src/agent/modes.js` (what a mode says). A fact
+changes nothing, and a listener that throws never reaches the code that told it. Each emitter's comment lists
+its facts. Where a module has to stand in the way of something, or keep context while it is done, it is a
+pipeline instead. The training recorder (`src/agent/training/`) hears them all.
+
 ## Lifetimes
 
 A lifetime is a moment in the agent's life a module can attach at. The handler is given a `ctx` of its
@@ -83,7 +93,7 @@ own: what it attaches through that one lasts until the lifetime comes again.
 | `firstSpawn` | The bot first stands in the world | Once |
 | `scope` | The bot is in another world or dimension than at the spawn before. Handed the scope's name | Each change |
 | `spawn` | Every spawn, a respawn after a death included | Every time |
-| `end` | Before the process exits | Once |
+| `end` | Before the process exits. Handed why: `{ reason, code }` | Once |
 
 - **At a spawn the order is** `firstSpawn` (the first time), `scope` (when it changed), then `spawn`.
 - **A respawn is not a new scope.** What is built per world or dimension (a view of the land, a memory
@@ -104,6 +114,9 @@ own: what it attaches through that one lasts until the lifetime comes again.
   for, up to 3 seconds, and the process exits after. The agent goes through it on every exit
   (`agent.exit`): a kick, a lost connection, `!restart`, a spawn that never came, and a stop asked by the
   MindServer or Ctrl-C. A module that reaches the exit again from its own end waits for the same exit.
+- **`end` is told why.** Its handler is called `fn(ctx, { reason, code })`: `reason` is the shutdown message in
+  words (a kick, a lost connection, `Stopped (SIGINT).`), and `code` the exit code. Either is `null` when it is
+  not known, as for a process that dies of an uncaught error, which has only its code.
 - **A process that goes any other way still calls `end`, and waits for nothing.** An uncaught error, or a
   `process.exit` that did not come through the agent's: the handlers are called as the process exits, and
   only what they do at once is done. So save synchronously at `end` if you can, as world memory does.
@@ -227,6 +240,11 @@ typed or ran from the MindServer page (`agent.runUserCommand`). It lasts until w
 Who is behind what the bot is doing now, a player who asked or the bot's own idea, is kept once for the agent
 in its `turn` band, for every module that asks (`askerOf`, `src/agent/turn/asker.js`).
 
+**What the bot says is the pipeline `REPLY`:** an answer routed to whoever it is for (`agent.routeResponse`), or
+words said in open chat with no one named (`agent.openChat`, a mode's or a reflex's say). It answers where the
+words went: open chat, another bot's conversation (which never reaches the game's chat, so `CHAT` does not see
+it), or nowhere, when the bot is to be quiet.
+
 **What the bot's body does is in `src/agent/body/points.js`:** its looks, digs, placing, clicks, hits,
 movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's own method, with a line on
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
@@ -278,10 +296,13 @@ THE TURN: a message comes in, and the model answers it
   a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS                        the commands it is told of, and may call
+    the request goes out       MODEL_CALL record               prompter.requestTools, the usage meter
+    its answer is counted      MODEL_USAGE                     the usage meter
   it calls a command           ACTION    guard                 agent.actions.runAction
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
     a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
   the result is read           RESULT    news > notes > hint   readByModel
+  the bot says something       REPLY     words                 agent.routeResponse, agent.openChat
   ... and the model is asked again, until it calls nothing
 
 THE TICK: what the bot does unasked
@@ -311,7 +332,7 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE`, `TURN` and `RESULT`; the slot `ASKER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE`, `TURN`, `REPLY` and `RESULT`; the slot `ASKER` |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
@@ -324,6 +345,7 @@ THE LIFE: the bot's own moments
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, which farming asks and adds to |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
+| `src/models/points.js` | What the agent asks of models: `MODEL_CALL`, each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE`, what the usage meter counts of each answer, inside the request it belongs to; `DECISION`, each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.
 `tests/framework/points_catalog.test.js` keeps this table whole: a point that is defined and not listed here
@@ -409,11 +431,13 @@ there that you would run yourself.
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/commands/points.js`, `src/agent/tick/points.js` | The registries: the commands the model has, and the modes |
-| `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, and a result as the model reads it |
-| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage` and `takeTurn`, which run the message's and the turn's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
+| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
+| `src/models/points.js`, `src/models/model_call.js` | The pipelines round what the agent asks of models, and `callModel` and `askDecision`, which the prompter, the usage meter and the decision service run them with |
+| `src/utils/facts.js` | `Facts`: an emitter on which a part of the agent tells what happened in it, for modules that listen |
 | `tests/framework/` | The tests of all of the above, the guard on what is imported of a module, the list of every point kept whole, and one module of every kind of point on an agent (`a_module_of_ones_own.test.js`) |
 | `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |
 | `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/vision.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, stands in for the action runner, or gives its agent the vision module without a camera that draws |

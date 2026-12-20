@@ -14,6 +14,7 @@ services:
       - ./keys.json:/app/keys.json
       - ./profiles:/app/profiles
       - ./bots:/app/bots
+      - ./training:/app/training
     ports:
       - "127.0.0.1:3000-3003:3000-3003" # bot viewers: http://localhost:3000/
       - "127.0.0.1:8080:8080" # MindServer control/UI

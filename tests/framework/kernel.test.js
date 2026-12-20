@@ -248,6 +248,26 @@ test('the end calls every handler at once, in order, and waits for the slow ones
     assert.throws(() => kernel.add({ name: 'c', setup() {} }), /cannot be added to an agent that is ending/);
 });
 
+test('every end handler is told why the agent is ending, and the first call\'s reason is the one told', async () => {
+    const told = [];
+    const kernel = createKernel({ log: quiet });
+    kernel.load([
+        { name: 'a', setup: ctx => ctx.at('end', (life, why) => { told.push(['a', why]); }) },
+        { name: 'b', setup: ctx => ctx.at('end', (life, why) => { told.push(['b', why]); }) },
+    ]);
+    const ending = kernel.end({ reason: 'Kicked: server closed', code: 1 });
+    assert.equal(kernel.end({ reason: 'later', code: 0 }), ending);
+    await ending;
+    assert.deepEqual(told, [['a', { reason: 'Kicked: server closed', code: 1 }], ['b', { reason: 'Kicked: server closed', code: 1 }]]);
+
+    // An end with nothing said tells nulls, not words made up.
+    const bare = createKernel({ log: quiet });
+    let why = null;
+    bare.add({ name: 'c', setup: ctx => ctx.at('end', (life, given) => { why = given; }) });
+    await bare.end();
+    assert.deepEqual(why, { reason: null, code: null });
+});
+
 test('the end gives up at the deadline and says who was late; a handler that fails does not stop the others', async () => {
     const said = [];
     const seen = [];

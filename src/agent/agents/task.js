@@ -20,8 +20,10 @@ const controls = [
 ];
 
 export class TaskAgent {
-    constructor(agent, messageQueue) {
-        this.agent=agent;this.messageQueue=messageQueue;this.is_running=false;this.cancelJob=false;
+    // events: where the Task tells how each tool call ended (`tool_end`) and of a reply it did not use
+    // (`reply_dropped`): the agent system's (system.js).
+    constructor(agent, messageQueue, {events=null}={}) {
+        this.agent=agent;this.messageQueue=messageQueue;this.events=events;this.is_running=false;this.cancelJob=false;
         this.currentTaskDescription=null;this.currentStep=0;this.allowedTools=null;this.lastResults=[];
         this.pendingVisionRequest=null;
     }
@@ -73,7 +75,7 @@ export class TaskAgent {
                     ?await this.agent.prompter.promptTools(history,definitions)
                     :await this.agent.prompter.requestTools(history,prompt,definitions,null,this.model||this.agent.prompter.task_model||this.agent.prompter.chat_model,'task',{fresh:this.fresh||[]});
                 narrator.endThinking();
-                if(this.cancelJob||shouldInterrupt()) break;
+                if(this.cancelJob||shouldInterrupt()) {this.events?.tell('reply_dropped',{role:this.requestRole,reason:'interrupted'});break;}
                 history.push(toolCallMessage(text,calls));
                 const parsed=parseObject(text),visible=chatText(text);
                 const recorded=[text,...calls.map(c=>`Tool call ${c.name}: ${JSON.stringify(c.arguments)}`)].filter(Boolean).join('\n');
@@ -87,10 +89,12 @@ export class TaskAgent {
                     if(this.cancelJob||shouldInterrupt()) break;
                     const control=!conversation&&controls.find(t=>t.function.name===call.name);
                     let result;
+                    const started=Date.now();
                     try {
                         if(executed>=callLimit||batchExecuted>=batchLimit) {
                             result=toolResult('blocked','This call was NOT executed because the tool-call budget was reached.','tool_budget');
                             history.push({role:'tool',name:call.name,tool_call_id:call.id,content:toolResultText(result)});
+                            this.events?.tell('tool_end',{call,result,ms:0});
                             continue;
                         }
                         if(control) validateArguments(control,call.arguments);
@@ -149,6 +153,7 @@ export class TaskAgent {
                     }
                     history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
                         ...(visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length ? {attachments:result.attachments} : {})});
+                    this.events?.tell('tool_end',{call,result,ms:Date.now()-started});
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);
