@@ -12,8 +12,42 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+### Added
+
+- **A ladder up through a shut trapdoor is climbed.** The walk clicks the hatch open from the rung under it and
+  climbs on through, where it used to dig the trapdoor out of its way. On a server of 1.21 or newer the bot used
+  to fall back from the top rung under an open hatch, every time: the physics' rule that an open trapdoor over a
+  ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. It works on Bedrock too,
+  whose oak trapdoor is plain `trapdoor` and keeps its state as `open_bit` and `direction`. See
+  [patches/README.md](patches/README.md#prismarine-physics-1111).
+
 ### Changed
 
+- **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
+  old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
+  Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
+  that as `open_bit`. See [patches/README.md](patches/README.md#pathfinder-245).
+- **Mindcraft-CE's pathfinder fixes are on this fork's pathfinder too** (main's 1.54.0). This fork pins a
+  pathfinder of its own, so Mindcraft-CE's fixes to its copy are ported onto it:
+  - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
+    bot pinned by a mob never stopped, and a fight that stopped the walk kept a block in hand.
+  - Only the straight step into a shut door or gate goes through it. A diagonal under a shut gate, or a step
+    down into one, walked the bot into it until it was stuck.
+  - A break exclusion's weight under 100 is a price on the dig, as the step and place weights are. The walk of
+    last resort dug blocks its tools can't harvest as cheaply as any other.
+  - Hoppers, composters and cauldrons are a floor the bot sinks into, priced so a path goes round one. They
+    were planned as empty space, so a bot crossing one dug it out of the floor.
+  - Pillars and bridges are built with dirt and cobblestone, never with blocks the bot is collecting.
+  - A landing on farmland is priced in the pathfinder itself. With this fork's legs on, the price of a landing
+    is the pathfinder's (about sixty blocks of walking, from thirty), and a jump up onto farmland, which can't
+    trample it, is no longer priced.
+  - No dig or placement starts while a dropped path's placement is still unanswered, so two requests to the
+    server don't overlap.
+  - A dig that leaves water (ice over water, a waterlogged block) is finished, not aborted after five seconds,
+    and a block on the path that is water by the time the bot gets there is passed by. The bot used to stop a
+    block short of the goal there.
+- The camera's viewer meshes the world with one worker: each keeps its own copy of the world and block data,
+  about 350 MB.
 - Git ignores `training`, where training traces are written, by name, whether it is a folder or a link, as it
   already did `server_data`: a tracked file or link of that name would have git remove the traces on the next
   checkout. A test fails if anything is tracked at either path, if any tracked file is a link, or if either name
