@@ -26,12 +26,16 @@ import { chestsAround, forgetGone, labelOf, ownerLabel, purposesOn, real } from 
 import { LOOT, ME, SHARED } from './chest_book.js';
 import { isSortable } from './chests.js';
 import { grouper } from './item_groups.js';
+import { editionOf } from '../edition/index.js';
 import { cleanName, keepPlan } from './keep_plan.js';
 import { fileInbox } from './inbox.js';
 import { fitFor, isInbox } from './purposes.js';
 import { fetchItem, lookInto, putAway } from './stow.js';
 import { ANY, putInto, takeFrom, useOne } from './take_put.js';
 import { asAction } from '../action/as_action.js';
+
+/** The game's food table, from the edition seam: Bedrock's game data has none. */
+const foodsOf = bot => editionOf(bot.registry).foodsOf(bot.registry);
 
 /** How far away chests may be to put things away in them, at most. A storage room, not the whole base. */
 export const PUT_RANGE = 32;
@@ -157,7 +161,7 @@ export async function putAwayHere(bot, whatText, whoseText, distance, deps = {})
     const what = cleanName(String(whatText ?? '').replace(/^["']|["']$/g, '')) ?? 'all';
     const everything = ['all', 'everything', 'any', 'stuff'].includes(what);
     const bag = bagOf(bot);
-    const plan = keepPlan(bag, { only: everything ? undefined : [what], foods: bot.registry.foodsByName });
+    const plan = keepPlan(bag, { only: everything ? undefined : [what], foods: foodsOf(bot) });
     if (!everything && !bag.some(item => item.name === what)) return toolResult('failed', `You have no ${what} to put away.`);
     if (!plan.store.length) return toolResult('ok', 'Nothing to put away: everything you carry is something you keep with you.');
 
@@ -169,7 +173,7 @@ export async function putAwayHere(bot, whatText, whoseText, distance, deps = {})
     }
     const report = await putAway(chests, {
         items: plan.store, hands: hands(bot, env), from: here(bot), stackSize: sizeOf(bot),
-        groupOf: grouper({ isFood: name => Boolean(bot.registry.foodsByName?.[name]) }), checkpoint: () => assertActionOwner(bot),
+        groupOf: grouper({ isFood: name => Boolean(foodsOf(bot)[name]) }), checkpoint: () => assertActionOwner(bot),
     });
 
     const { lines, n } = storedLines(report);
@@ -203,7 +207,7 @@ export async function storeHere(bot, items, { whose = ANY, distance = 16 } = {},
     const wanted = keepPlan(bag, { only: asked.map(({ name }) => name),
         keep: Object.fromEntries(asked.map(({ name, count }) => [name, Math.max(0, carried(name) - count)])) }).store;
     if (!wanted.length) return { status: 'none', text: '', stored: 0 };
-    const groupOf = grouper({ isFood: name => Boolean(bot.registry.foodsByName?.[name]) });
+    const groupOf = grouper({ isFood: name => Boolean(foodsOf(bot)[name]) });
     const { chests } = chestsToPutIn(bot, wanted, whose, distance, env, { meantOnly: true, groupOf });
     if (!chests.length) return { status: 'none', text: '', stored: 0 };
     const report = await putAway(chests, {
@@ -479,7 +483,7 @@ export async function fileInboxHere(bot, whoseText, distance, deps = {}) {
     }
     const report = await fileInbox(fromInboxes, usable.filter(chest => !isInbox(chest.holds)), {
         hands: hands(bot, env), from: here(bot), stackSize: sizeOf(bot),
-        groupOf: grouper({ isFood: name => Boolean(bot.registry.foodsByName?.[name]) }), checkpoint: () => assertActionOwner(bot),
+        groupOf: grouper({ isFood: name => Boolean(foodsOf(bot)[name]) }), checkpoint: () => assertActionOwner(bot),
     });
 
     const filed = {};

@@ -238,7 +238,7 @@ export function isHuntable(mob) {
     if (!mob || !mob.name) return false;
     const animals = ['chicken', 'cow', 'llama', 'mooshroom', 'pig', 'rabbit', 'sheep'];
     // Never a baby. Where the game keeps a mob's age differs by edition, so the edition seam is asked.
-    return animals.includes(mob.name.toLowerCase()) && !editionOf(mcdata).isBaby(mob);
+    return animals.includes(mob.name.toLowerCase()) && !editionOf(mcdata).isBaby(mob, mcdata);
 }
 
 /**

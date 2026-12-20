@@ -294,7 +294,7 @@ const modes_list = [
             }
             if (entity_in_view && this.staring) {
                 // Fork hook: a baby's age as the edition keeps it, not Java's metadata entry 16 (docs/core-hooks.md, 13)
-                let isbaby = entity.type !== 'player' && editionOf(agent.bot.registry).isBaby(entity);
+                let isbaby = entity.type !== 'player' && editionOf(agent.bot.registry).isBaby(entity, agent.bot.registry);
                 let height = isbaby ? entity.height/2 : entity.height;
                 agent.bot.lookAt(entity.position.offset(0, height, 0));
             }

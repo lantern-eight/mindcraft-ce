@@ -153,7 +153,7 @@ const byCount = list => list.sort((a, b) => b.count - a.count || compareNames(a.
  * @param {object} [options]
  * @param {string|string[]} [options.only]
  * @param {object|string[]|string} [options.keep] - counts to keep by name, -1 for all
- * @param {object} [options.foods] - the game's food table (`foodsByName`); without it a table of common food is used
+ * @param {object} [options.foods] - the game's food table (the edition seam's `foodsOf`); without it a table of common food is used
  * @returns {{keep: {name: string, count: number}[], store: {name: string, count: number, slots: number[]}[]}}
  *   sorted by count, highest first, then by name. `slots` are the inventory slots to store from, in the
  *   order to take them: a stack the plan keeps whole is not among them, and one it keeps part of comes last

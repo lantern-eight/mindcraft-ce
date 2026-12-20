@@ -87,6 +87,12 @@ the Mindcraft-CE commit it is built on.
   lacked the resources while holding them. The same held for what takes any wooden slab (a composter, a barrel,
   a lectern), soul sand or soul soil (a soul torch, a soul campfire), either mushroom (a stew) and a metal nugget
   (a name tag). And a bot holding leggings and no egg is no longer taken to have an egg.
+- **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
+  goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
+  list counted as food there. They ask the edition seam now, as everything else that needs the table does.
+- **On Java, a baby piglin is known for one.** Its age was read from the entry an animal keeps it in, one
+  before a piglin's; it is found by name in the game data now. The good-neighbor rule that leaves the young
+  alone, the idle look at a mob's eyes and the hunting mode all ask the same way.
 
 ## [1.4.1-bedrock.1.4.1] - 2026-12-17
 
