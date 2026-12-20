@@ -19,6 +19,7 @@ import { layoutPrompt, freshParts, withFresh as appendFresh } from './prompt_lay
 import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/service.js';
 import { selfPrompterOf } from '../agent/self_prompting/points.js';
 import { codeEnvironment } from '../agent/coder.js';
+import { isFailureReply } from './failure_replies.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,6 +27,94 @@ const __dirname = path.dirname(__filename);
 // Every native tool request gets the bot's stats and inventory in its fresh block, whatever its template
 // names, as on Mindcraft-CE.
 const TOOL_STATE = ['$STATS', '$INVENTORY'];
+
+// Messages can carry plain text or structured content blocks. Only text is searched for a code task.
+function messageText(content) {
+    if (typeof content === 'string') return content;
+    if (!Array.isArray(content)) return '';
+    return content
+        .filter(part => part && part.type === 'text' && typeof part.text === 'string')
+        .map(part => part.text).join('\n');
+}
+
+// Parse the first string argument of a legacy !newAction(...) call, including prompts with parentheses or
+// escaped quotes, and text before/after the command. Returns the first call's prompt, matching executeCommand.
+function parseLegacyNewAction(text) {
+    const finder = /(^|[^\w])!newAction\b/g;
+    let found;
+    while ((found = finder.exec(text)) !== null) {
+        const nameEnd = found.index + found[0].length;
+        let open = nameEnd;
+        while (/\s/.test(text[open] ?? '')) open++;
+        if (text[open] !== '(') continue;
+        let depth = 1, quote = null, escape = false, close = -1;
+        for (let i = open + 1; i < text.length; i++) {
+            const ch = text[i];
+            if (quote) {
+                if (escape) escape = false;
+                else if (ch === '\\') escape = true;
+                else if (ch === quote) quote = null;
+                continue;
+            }
+            if (ch === '"' || ch === "'") { quote = ch; continue; }
+            if (ch === '(') depth++;
+            else if (ch === ')' && --depth === 0) { close = i; break; }
+        }
+        if (close < 0) continue;
+        let inside = text.substring(open + 1, close).trimStart();
+        let prompt;
+        if (inside[0] === '"' || inside[0] === "'") {
+            const quoteChar = inside[0];
+            let value = '', esc = false, end = -1;
+            for (let i = 1; i < inside.length; i++) {
+                const ch = inside[i];
+                if (esc) {
+                    value += ({ n: '\n', r: '\r', t: '\t' }[ch] ?? ch);
+                    esc = false;
+                    continue;
+                }
+                if (ch === '\\') { esc = true; continue; }
+                if (ch === quoteChar) { end = i; break; }
+                value += ch;
+            }
+            if (end < 0) continue;
+            prompt = value;
+        } else {
+            prompt = inside.trim();
+        }
+        return prompt;
+    }
+    return null;
+}
+
+// Also accept a JSON command block, like the one newer Mindcraft prompts use:
+// ```command
+// {"name": "newAction", "params": {"prompt": "..."}}
+// ```
+function parseCommandBlockNewAction(text) {
+    for (const match of text.matchAll(/```([^\n`]*)\n([\s\S]*?)```/g)) {
+        const label = match[1].trim().toLowerCase();
+        if (!['', 'json', 'command'].includes(label)) continue;
+        let json;
+        try { json = JSON.parse(match[2].trim()); } catch (err) { continue; }
+        if (!json || typeof json !== 'object' || Array.isArray(json)) continue;
+        const name = json.name ?? json.command ?? json.commandName;
+        if (typeof name !== 'string' || name.replace(/^!/, '') !== 'newAction') continue;
+        const params = json.params ?? json.parameters ?? json.args ?? json.arguments;
+        const prompt = params && !Array.isArray(params) ? params.prompt
+            : Array.isArray(params) && typeof params[0] === 'string' ? params[0] : undefined;
+        if (typeof prompt === 'string') return prompt;
+    }
+    return null;
+}
+
+function newActionPromptFromMessage(message) {
+    const text = messageText(message?.content);
+    if (!text) return null;
+    const prompt = parseLegacyNewAction(text);
+    if (prompt !== null) return prompt;
+    return parseCommandBlockNewAction(text);
+}
 
 export class Prompter {
     constructor(agent, profile) {
@@ -284,9 +373,11 @@ export class Prompter {
                 ? 'Every available tool is given to you through the native function interface.'
                 : getCommandDocs(this.agent));
         if (prompt.includes('$CODE_DOCS')) {
-            const code_task_content = (messages || []).slice().reverse().find(msg =>
-                msg.role !== 'system' && msg.content.includes('!newAction(')
-            )?.content?.match(/!newAction\((.*?)\)/)?.[1] || '';
+            const recent = Array.isArray(messages) ? messages.slice().reverse() : [];
+            const code_task_content = recent
+                .filter(msg => msg && msg.role !== 'system')
+                .map(newActionPromptFromMessage)
+                .find(text => text !== null && text !== undefined) ?? '';
 
             prompt = prompt.replaceAll(
                 '$CODE_DOCS',
@@ -395,6 +486,9 @@ export class Prompter {
         let abort;
         let text, calls;
         const vision = visionSettings(this.profile, settings);
+        // Kept for the MindServer page, which shows the last conversation request's prompt. Brain/Task/RP
+        // requests must not overwrite it.
+        if (role === 'conversation') this.last_system_prompt = prompt;
         try {
             [text, calls] = await this.usage.run(role, () => Promise.race([
                 sendToolRequest(model, requestMessages, prompt, tools, response_format, {signal, role,
@@ -480,6 +574,7 @@ export class Prompter {
             let generation;
 
             try {
+                this.last_system_prompt = system; // kept for the MindServer page, which shows it as it was sent
                 generation = await this.usage.run('conversation', () => this.chat_model.sendRequest(request, system));
                 if (typeof generation !== 'string') {
                     console.error('Error: Generated response is not a string', generation);
@@ -540,6 +635,9 @@ export class Prompter {
         prompt = await this.replaceStrings(prompt, null, null, to_summarize);
         let resp = await this.usage.run('summary', () => this.chat_model.sendRequest([], prompt));
         await this._saveLog(prompt, to_summarize, resp, 'memSaving');
+        // A provider answers a failed request with a failure reply, which is no summary: the caller keeps the
+        // turns and tries again later.
+        if (isFailureReply(resp)) throw new Error(`Memory summary request failed: ${resp}`);
         if (resp?.includes('</think>')) {
             const [_, afterThink] = resp.split('</think>');
             resp = afterThink;

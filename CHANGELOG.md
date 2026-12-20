@@ -63,6 +63,9 @@ the Mindcraft-CE commit it is built on.
   replacing `bot.activateBlock`. See [docs/good-neighbor.md](docs/good-neighbor.md#gates-and-doors).
 - **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
   survival; a profile can set it for one bot.
+- **A `claude-code` model api** (Mindcraft-CE #236): requests go through the signed-in Claude Code CLI, billed
+  to its plan instead of an API key, with the CLI's tools, settings and MCP servers off and no credentials
+  passed to it. `profiles/claude_code.json` uses it, and `settings.js` lists it.
 
 ### Changed
 
@@ -198,6 +201,14 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **A memory summary that failed is not kept as the summary** (Mindcraft-CE #236). A provider answers a failed
+  request with a reply such as "My brain disconnected, try again.", which the summary took for what to remember;
+  it now counts as a failed request, and the turns stay for the next try.
+- **A picture is sent to the vision model with its prompt once**, as the system prompt, where most providers sent
+  it twice, and a vision request that calls the provider's own text request is counted once against the usage
+  limits (Mindcraft-CE #236).
+- **The code docs find the `!newAction` they are for** when its prompt has parentheses or escaped quotes, or comes
+  as a command block (Mindcraft-CE #236): the docs picked for the code request were picked for a cut-off prompt.
 - **The self-prompting module's clock survives an error, and stops at the agent's end.** One error in the
   self-prompter's update was thrown out of the clock and reached the process as an uncaught one; it is logged
   and the clock goes on. As the agent exits the clock stops, so the loop is not started again while the modules
