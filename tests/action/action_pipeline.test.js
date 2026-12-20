@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { ActionManager } from '../../src/agent/action_manager.js';
-import { ACTION, CODE_RUNNER, codeRunnerFor } from '../../src/agent/action/points.js';
+import { ACTION, CODE_RUNNER } from '../../src/agent/action/points.js';
+import { codeEnvironment, codeRunnerFor } from '../../src/agent/coder.js';
 import { asAction } from '../../src/agent/action/as_action.js';
 import { answer } from '../helpers/slots.js';
 import { Refusal } from '../../src/agent/framework/index.js';
@@ -90,14 +91,20 @@ test('a module\'s command made an action answers the result\'s words, or the who
     assert.deepEqual(labels, ['action:tidy', 'action:tidy']);
 });
 
-test('the model\'s code is run the stock way unless a module answers for it', () => {
+test('the model\'s code runs in Mindcraft-CE\'s sandbox unless a module answers for it', () => {
     const agent = agentWithRunner();
-    assert.equal(codeRunnerFor(agent), null);
-    assert.equal(codeRunnerFor({ bot: {} }), null, 'an agent with no modules at all');
-    const runner = { compileBody: () => {} };
+    const stock = codeRunnerFor(agent);
+    assert.equal(typeof stock.compile, 'function', 'the sandbox runner');
+    assert.equal(codeRunnerFor(agent), stock, 'one per agent, so its code shares one sandbox');
+    assert.notEqual(codeRunnerFor(agentWithRunner()), stock, 'and each agent its own');
+    assert.equal(typeof codeRunnerFor({ bot: {} }).compile, 'function', 'an agent with no modules at all');
+    assert.match(codeEnvironment(agent), /`mcData`.*`require` for these packages/, 'the prompt names what the sandbox gives');
+    const runner = { compile: () => {}, gives: ['`bot`', '`log(bot, message)`'] };
     let off = false;
     answer(agent, CODE_RUNNER, () => { if (off) throw new Error('Writing code is turned off.'); return runner; });
     assert.equal(codeRunnerFor(agent), runner);
+    assert.equal(codeEnvironment(agent), 'Your code has `bot` and `log(bot, message)`.', 'and what the module\'s gives');
     off = true;
     assert.throws(() => codeRunnerFor(agent), /turned off/, 'the words are for the model');
+    assert.equal(codeEnvironment(agent), '', 'with code writing off, the prompt names nothing');
 });

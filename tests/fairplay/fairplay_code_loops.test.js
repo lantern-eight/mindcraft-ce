@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const src = file => JSON.stringify(new URL(`../../src/agent/${file}`, import.meta.url).href);
+const helper = file => JSON.stringify(new URL(`../helpers/${file}`, import.meta.url).href);
 
 /** Runs an ES module in a child process, killed after `limitMs`, with an agent whose code goes to the fair runner. */
 function scenario(body, limitMs = 60000) {
@@ -20,15 +21,19 @@ function scenario(body, limitMs = 60000) {
         import { ActionManager } from ${src('action_manager.js')};
         import { guardBotActions } from ${src('action_context.js')};
         import { createCodeRunner } from ${src('fairplay/code_runner.js')};
+        import { CODE_RUNNER } from ${src('action/points.js')};
+        import { answer } from ${helper('slots.js')};
         const bot = Object.assign(new EventEmitter(), { output: '', interrupt_code: false, modes: { pause() {} } });
         guardBotActions(bot);
         const runner = createCodeRunner({ realBot: bot, skills: {}, world: {}, Vec3, perception: {},
             log: (b, message) => { b.output += message + '\\n'; } });
-        const agent = { name: 'FairLoopTest', bot, fairPlay: { codeRunner: () => runner },
+        const agent = { name: 'FairLoopTest', bot,
             prompter: { profile: { code_agent: 'Write the body.' } },
             clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
             requestInterrupt() { bot.interrupt_code = true; } };
         agent.actions = new ActionManager(agent);
+        // As fair play answers it.
+        answer(agent, CODE_RUNNER, () => runner.runner);
         const done = value => { console.log('RESULT ' + JSON.stringify(value)); process.exit(0); };
         ${body}`;
     return new Promise((resolve, reject) => {

@@ -170,6 +170,19 @@ the Mindcraft-CE commit it is built on.
   and the Bedrock live tests run on a 1.26.71 server.
 - Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
   the daylight the bot works out from the blocks follows the game data.
+- **Generated code runs through one runner, in Mindcraft-CE's new sandbox when fair play is off** (Mindcraft-CE
+  #236, #242). `!newAction`, the `executeCode` tool and generated augments all compile through `compile(src)`,
+  which hands back the function to run: under fair play fair play's runner, which gives the code the fair bot
+  and plain values only, and otherwise Mindcraft-CE's sandbox, where everything the code is handed goes through
+  a membrane and it may `require` a short list of packages. Augments are no longer written into `src/` as
+  modules. A code request the bot was stopped during is waited out, a code block cut off mid-answer is said to
+  be, and what the code threw reaches the model without the host calling into it. Under fair play the code
+  still stops at the next statement once its action is stopped, as in the sandbox. The coding prompts name what
+  the runner in force gives (`$CODE_ENV`): the sandbox's `mcData`, `goals` and `require` with fair play off, and
+  not under fair play, whose runner has none of them.
+- **For module authors: `CODE_RUNNER` answers a runner with Mindcraft-CE's `compile()` contract,** and its
+  `gives`, the list of what the code has in scope. With no answer the code runs in Mindcraft-CE's sandbox, one
+  per agent. See [docs/framework.md](docs/framework.md#slots).
 
 ### Fixed
 

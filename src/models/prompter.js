@@ -18,6 +18,7 @@ import { UsageMeter } from './usage.js';
 import { layoutPrompt, freshParts, withFresh as appendFresh } from './prompt_layout.js';
 import { fetchPerception, pushPosition, isOverworld } from '../agent/topography/service.js';
 import { selfPrompterOf } from '../agent/self_prompting/points.js';
+import { codeEnvironment } from '../agent/coder.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -292,6 +293,9 @@ export class Prompter {
                 await this.skill_libary.getRelevantSkillDocs(code_task_content, settings.relevant_docs_count)
             );
         }
+        // What the agent's generated code has, as the runner in force says (src/agent/coder.js).
+        if (prompt.includes('$CODE_ENV'))
+            prompt = prompt.replaceAll('$CODE_ENV', codeEnvironment(this.agent));
         if (prompt.includes('$EXAMPLES') && examples !== null)
             prompt = prompt.replaceAll('$EXAMPLES', await examples.createExampleMessage(messages));
         if (prompt.includes('$MAX_MEMORY_CHARS'))

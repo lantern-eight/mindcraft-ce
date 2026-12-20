@@ -138,6 +138,17 @@ if (storer) await storer(items, request);
 - **An answer lasts as long as the stretch it was given in.** Provided at setup, for the agent's life;
   provided at `scope`, until the bot changes world.
 
+**What runs the code the model writes is the slot `CODE_RUNNER`** (`src/agent/action/points.js`). `!newAction`,
+the `executeCode` tool and generated augments all get their runner from `codeRunnerFor(agent)`
+(`src/agent/coder.js`), which asks it at every use. A runner has Mindcraft-CE's contract: `compile(src)` takes a
+function expression, `(async (bot, ...inputs) => { ... })`, puts its stop checks in and returns `{ main, unwrap? }`;
+`main(...inputs)` runs the code with the bot the runner hands out and plain values; `unwrap(thrown)` gives back the
+value the code threw. Its `gives` lists what the code has in scope, a few words each, and the coding prompts name
+that list where they say `$CODE_ENV`, so they promise what the runner in force has. With no answer (or `null`)
+the code runs in Mindcraft-CE's sandbox, one per agent; an answer that throws turns code writing off, and its
+words are told to the model before any model call. Fair play answers with its own runner
+(`src/agent/fairplay/code_runner.js`).
+
 A slot belongs in the `points.js` of whoever owns the question. `src/agent/library/points.js` holds the
 ones the inherited skills ask ("is there another way to smelt?"); a module's own `points.js` holds what it
 offers the others ("how do I put things away?"). `points.js` and `index.js` are the two files of a module
@@ -299,7 +310,7 @@ THE LIFE: the bot's own moments
 | Where | What is there |
 |---|---|
 | `src/agent/turn/points.js` | Pipelines `MESSAGE`, `TURN` and `RESULT`; the slot `ASKER` |
-| `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER` |
+| `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
