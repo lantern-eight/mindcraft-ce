@@ -14,6 +14,13 @@ the Mindcraft-CE commit it is built on.
 
 ### Added
 
+- **Mindcraft-CE's skills from its integration of the original Mindcraft (#236, with its review fixes #242 and
+  #241).** The bow (archers, flyers and a duel at range), towering up out of a fight, getting away from enemies,
+  escaping lava, swimming up for air or to the shore, eating to heal, filling a box (`!fillBlocks`), breaking one
+  block (`!breakBlockAt`), reading a block's state (`!blockAt`) and a box of blocks (`!scanBlocks`), a follow for
+  a number of seconds, `!stay` that still defends itself unless told `strict`, `!attack` for several in a row,
+  and `!entities` with each entity's id and place. All of them read the world through the bot's world queries,
+  so fair play holds them to what the bot sees.
 - **A ladder up through a shut trapdoor is climbed.** The walk clicks the hatch open from the rung under it and
   climbs on through, where it used to dig the trapdoor out of its way. On a server of 1.21 or newer the bot used
   to fall back from the top rung under an open hatch, every time: the physics' rule that an open trapdoor over a
@@ -23,6 +30,13 @@ the Mindcraft-CE commit it is built on.
 
 ### Changed
 
+- **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
+  columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
+  the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
+  surface. This line's own column climb is gone. In a sealed cave under fair play, where all it knows of the rock
+  is the roof, it climbs instead of taking the roofs' level for the ground, nor the floor of a cave two high whose
+  roof it hasn't seen yet; and from the top step of its stairs, a block down in the hilltop, it steps up onto the
+  top.
 - **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
   old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
   Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
@@ -67,6 +81,24 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
+  stand from its middle, but the walk there stops up to 0.3 off it, and from there the aim ran past the bucket's
+  reach: about one fill in three by a pool failed under fair play. A place now counts by what holds from anywhere
+  the walk may stop, and after a place that gives no aim the bot plans again from what it saw on its way.
+- **A box filled by hand under fair play is filled whole.** Mindcraft-CE's `fillBlocks` set blocks down the
+  same order whichever side the bot stood on, and one placed near the bot hid the face the next behind it went
+  against: half a box was filled. Each layer now starts with the cells farthest from the bot.
+- **A walk digs where it must again.** Mindcraft-CE's walks first look for a way that breaks no blocks, and
+  keep to that once found: a bot buried in gravel climbed out on top of the rock and could not get down, and one
+  walked round a whole field of deep snow. With this line's legs, the walk plans as before, with farmland priced
+  and the good-neighbor rule keeping builds standing. The same goes for a goal far below: the legs' walk goes
+  first, and Mindcraft-CE's staircase is dug only when that walk fails.
+- **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
+  the block under its next step without turning to it, which only a bot that sees all round can do. It looks
+  down at each cell before it digs it or steps onto it now.
+- **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks would end the walk right after
+  stuck recovery's first try, before it backed out or tried another way. With stuck recovery on (it answers the
+  walk's last resorts), the count is left to it.
 - **World memory is saved when the bot's process dies of an error nothing caught.** The modules are told of
   the end as the process goes, so a save done at once, as world memory's last one is, is written.
 - An exit that a module's own end reaches again (through `cleanKill`, say) waits for the first one, whose exit

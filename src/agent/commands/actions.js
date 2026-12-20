@@ -3,6 +3,7 @@ import * as world from '../library/world.js';
 import settings from '../settings.js';
 import convoManager from '../conversation.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
+import { toolResult } from '../tool_result.js';
 
 
 function runAsAction (actionFn, resume = false, timeout = -1) {
@@ -106,13 +107,18 @@ export const actionsList = [
     },
     {
         name: '!followPlayer',
-        description: 'Endlessly follow the given player.',
+        description: 'Follow the given player, endlessly or for a number of seconds. An endless follow picks up again after something interrupts it; a timed one ends when its time is up or when it is interrupted.',
         params: {
             'player_name': {type: 'string', description: 'name of the player to follow.'},
-            'follow_dist': {type: 'float', description: 'The distance to follow from.', domain: [0, Infinity]}
+            'follow_dist': {type: 'float', description: 'The distance to follow from.', domain: [0, Infinity], optional: true, default: 4},
+            'seconds': {type: 'int', description: 'The number of seconds to follow for. -1 to follow until stopped.', domain: [-1, Number.MAX_SAFE_INTEGER], optional: true, default: -1}
         },
-        perform: runAsAction(async (agent, player_name, follow_dist) => {
-            return await skills.followPlayer(agent.bot, player_name, follow_dist);
+        perform: runAsAction(async (agent, player_name, follow_dist, seconds) => {
+            // A timed follow is not taken up again when the bot is idle, whether its time ran out or something cut
+            // in on it: resumed, it would start its full time over each time. Cancelled as it starts, while the
+            // resume is still its own, it is the model that is told when it is interrupted.
+            if (seconds !== -1) agent.actions.cancelResume();
+            return await skills.followPlayer(agent.bot, player_name, follow_dist, seconds);
         }, true)
     },
     {
@@ -260,14 +266,26 @@ export const actionsList = [
     },
     {
         name: '!collectBlocks',
-        description: 'Collect the nearest blocks of a given type.',
+        description: 'Mine and collect the nearest blocks of a given type using the best available tool.',
         params: {
-            'type': { type: 'BlockName', description: 'The block type to collect.' },
+            'type': { type: 'BlockName', description: 'The block type to mine and collect.' },
             'num': { type: 'int', description: 'The number of blocks to collect.', domain: [1, Number.MAX_SAFE_INTEGER] }
         },
         perform: runAsAction(async (agent, type, num) => {
             return await skills.collectBlockResult(agent.bot, type, num);
         }, false, 10) // 10 minute timeout
+    },
+    {
+        name: '!breakBlockAt',
+        description: 'Mine/break the single block at the exact x, y, z coordinates, equipping the best available tool. Use this for a specific block; use collectBlocks to gather blocks of a type.',
+        params: {
+            'x': { type: 'int', description: 'x coordinate of the block to break', domain: [-30000000, 30000000] },
+            'y': { type: 'int', description: 'y coordinate of the block to break', domain: [-64, 320] },
+            'z': { type: 'int', description: 'z coordinate of the block to break', domain: [-30000000, 30000000] }
+        },
+        perform: runAsAction(async (agent, x, y, z) => {
+            return await skills.breakBlockAt(agent.bot, x, y, z);
+        }, false, 10)
     },
     {
         name: '!craftRecipe',
@@ -309,11 +327,37 @@ export const actionsList = [
         })
     },
     {
+        name: '!fillBlocks',
+        description: 'Fill a box between two corners with one block type, or clear it with "air". Much faster than newAction for simple shapes like floors, walls and pillars.',
+        params: {
+            'type': { type: 'string', description: 'The block type to fill with.' },
+            'x1': { type: 'int', description: 'x coordinate of the first corner' },
+            'y1': { type: 'int', description: 'y coordinate of the first corner' },
+            'z1': { type: 'int', description: 'z coordinate of the first corner' },
+            'x2': { type: 'int', description: 'x coordinate of the opposite corner' },
+            'y2': { type: 'int', description: 'y coordinate of the opposite corner' },
+            'z2': { type: 'int', description: 'z coordinate of the opposite corner' }
+        },
+        perform: runAsAction(async (agent, type, x1, y1, z1, x2, y2, z2) => {
+            return await skills.fillBlocks(agent.bot, type, x1, y1, z1, x2, y2, z2);
+        })
+    },
+    {
         name: '!attack',
-        description: 'Attack and kill the nearest entity of a given type.',
-        params: {'type': { type: 'string', description: 'The type of entity to attack.'}},
-        perform: runAsAction(async (agent, type) => {
-            return await skills.attackNearest(agent.bot, type, true);
+        description: 'Attack and kill the nearest entity of a given type, or several one after another.',
+        params: {
+            'type': { type: 'string', description: 'The type of entity to attack.'},
+            'num': { type: 'int', description: 'How many of that type to kill, one after another.', domain: [1, Number.MAX_SAFE_INTEGER], optional: true, default: 1 }
+        },
+        perform: runAsAction(async (agent, type, num) => {
+            let killed = 0;
+            for (let i = 0; i < (num ?? 1) && !agent.bot.interrupt_code; i++) {
+                if (!await skills.attackNearest(agent.bot, type, true)) break;
+                killed++;
+            }
+            if ((num ?? 1) > 1)
+                skills.log(agent.bot, `Killed ${killed} of the ${num} ${type} asked for.`);
+            return killed > 0;
         })
     },
     {
@@ -338,10 +382,13 @@ export const actionsList = [
     },
     {
         name: '!stay',
-        description: 'Stay in the current location no matter what. Pauses all modes.',
-        params: {'type': { type: 'int', description: 'The number of seconds to stay. -1 for forever.', domain: [-1, Number.MAX_SAFE_INTEGER] }},
-        perform: runAsAction(async (agent, seconds) => {
-            return await skills.stay(agent.bot, seconds);
+        description: 'Stay in the current location. You still defend yourself, avoid danger and pick up items dropped near you, which ends the stay, unless strict is true: strict pauses all modes so nothing moves you. Only stay strictly somewhere safe.',
+        params: {
+            'type': { type: 'int', description: 'The number of seconds to stay. -1 for forever.', domain: [-1, Number.MAX_SAFE_INTEGER] },
+            'strict': { type: 'boolean', description: 'Stay no matter what: pauses all modes, so you will not defend yourself, avoid danger or pick anything up.', optional: true, default: false }
+        },
+        perform: runAsAction(async (agent, seconds, strict) => {
+            return await skills.stay(agent.bot, seconds, strict);
         })
     },
     {
@@ -415,7 +462,7 @@ export const actionsList = [
     },
     {
         name: '!digDown',
-        description: 'Digs down a specified distance. Under fair play it digs a staircase, one block forward for each block down, so the bot moves the way it faces as it digs; otherwise it digs straight down. Stops at lava, water, a big drop, or a block it cannot dig.',
+        description: 'Digs down a specified distance. Under fair play it digs a staircase, one block forward for each block down, so the bot moves the way it faces as it digs, and steps aside round water or lava it uncovers (closing lava off with a block when it has one); otherwise it digs straight down. Stops where it finds no safe way further down, or a block it cannot dig, and says why.',
         params: {'distance': { type: 'int', description: 'Distance to dig down', domain: [1, Number.MAX_SAFE_INTEGER] }},
         perform: runAsAction(async (agent, distance) => {
             return await skills.digDown(agent.bot, distance);
@@ -423,7 +470,7 @@ export const actionsList = [
     },
     {
         name: '!goToSurface',
-        description: 'Climbs to the surface: to the highest ground the bot knows of above it, looking again on the way, until it stands under open sky.',
+        description: 'Goes up to the surface: the ground level it knows of around it (in a closed cave, the roof: it climbs there and looks again), the top of water over it, or in the Nether the open ground under the roof. Climbs out of a pit or shaft it stands in.',
         params: {},
         perform: runAsAction(async (agent) => {
             return await skills.goToSurface(agent.bot);
@@ -431,13 +478,16 @@ export const actionsList = [
     },
     {
         name: '!useOn',
-        description: 'Use (right click) the given tool on the nearest target of the given type.',
+        description: 'Right-click/interact with an item on the nearest target (for example: bucket on water, hoe on dirt, seeds on farmland, shears on a sheep, flint_and_steel on a block). This does NOT break or mine blocks; use collectBlocks or breakBlockAt to mine.',
         params: {
-            'tool_name': { type: 'string', description: 'Name of the tool to use, or "hand" for no tool.' },
+            'tool_name': { type: 'string', description: 'Name of the item to right-click with, or "hand" for no item.' },
             'target': { type: 'string', description: 'The target as an entity type, block type, or "nothing" for no target.' }
         },
         perform: runAsAction(async (agent, tool_name, target) => {
-            return await skills.useToolOn(agent.bot, tool_name, target);
+            const outcome = {};
+            const ok = await skills.useToolOn(agent.bot, tool_name, target, null, outcome);
+            if (!ok) return false;
+            return outcome.progressed ? toolResult('ok', '', null, { progressed: true }) : true;
         })
     },
 ];

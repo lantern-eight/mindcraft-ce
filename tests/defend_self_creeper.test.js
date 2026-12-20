@@ -32,7 +32,7 @@ function botWith(mobs) {
 const mob = (name, x) => ({ name, type: 'hostile', position: new Vec3(x, 64, 0) });
 
 test('defendSelf leaves a creeper alone and fights the other hostiles', async () => {
-    const { bot, attacked } = botWith([mob('creeper', 1.5), mob('zombie', 3)]);
+    const { bot, attacked } = botWith([mob('creeper', 7), mob('zombie', 3)]);
     assert.equal(await skills.defendSelf(bot, 8), true);
     assert.deepEqual(attacked, ['zombie']);
 });
@@ -54,7 +54,7 @@ test('the self-defense reflex retreats from a creeper with cowardice off', async
     };
     bot.pathfinder.stop = () => {};
     const agent = {
-        bot, task: null, shut_up: true, isIdle: () => true,
+        bot, shut_up: true, isIdle: () => true,
         prompter: { getInitModes: () => null },
         actions: { currentActionLabel: '', runAction(label, action) {
             started.push(label);
@@ -70,4 +70,23 @@ test('the self-defense reflex retreats from a creeper with cowardice off', async
     assert.equal(goals.length, 1);
     assert.equal(goals[0].constructor.name, 'GoalInvert');
     assert.match(bot.modes.behavior_log, /Backing away/);
+});
+
+// A zombie that takes several hits, and a creeper that walks up once the fight has begun.
+function fightWithCreeperArriving() {
+    const zombie = mob('zombie', 3), creeper = mob('creeper', 12);
+    const { bot, attacked } = botWith([zombie, creeper]);
+    bot.pvp.attack = target => {
+        attacked.push(target.name);
+        creeper.position = new Vec3(3, 64, 1);
+        if (attacked.length >= 3) bot.interrupt_code = true;
+    };
+    return { bot, attacked };
+}
+
+test('defendSelf stops fighting when a creeper comes close mid-fight', async () => {
+    const { bot, attacked } = fightWithCreeperArriving();
+    assert.equal(await skills.defendSelf(bot, 8), false);
+    assert.deepEqual(attacked, ['zombie'], 'one round, then the creeper ends the fight');
+    assert.match(bot.output, /creeper/);
 });
