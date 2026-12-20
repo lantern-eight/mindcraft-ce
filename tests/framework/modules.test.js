@@ -140,6 +140,32 @@ test('a module that reaches the exit again from its own end waits for the same e
     assert.deepEqual(events, ['ended', ['exit', 0]]);
 });
 
+test('the modules are told why the agent exits: the shutdown message and the exit code', async t => {
+    const told = [];
+    const watcher = { name: 'watcher', setup: ctx => ctx.at('end', (life, why) => { told.push(why); }) };
+    t.mock.method(process, 'exit', () => {});
+    t.mock.method(console, 'error', () => {});
+
+    // cleanKill's message is the reason.
+    const agent = new Agent();
+    Object.assign(agent, { name: 'Andy', spawned: true, history: { add() {}, save() {} } });
+    createKernel({ agent, log: quiet }).add(watcher);
+    await agent.cleanKill('Stopped (SIGINT).', 0);
+    // An exit with no words says none.
+    const other = new Agent();
+    other.name = 'Steve';
+    createKernel({ agent: other, log: quiet }).add(watcher);
+    await other.exit(1);
+    // A process that ends any other way tells its exit code.
+    const third = new Agent();
+    third.name = 'Alex';
+    createKernel({ agent: third, log: quiet }).add(watcher);
+    const proc = new EventEmitter();
+    third.endModulesOnExit(proc);
+    proc.emit('exit', 7);
+    assert.deepEqual(told, [{ reason: 'Stopped (SIGINT).', code: 0 }, { reason: null, code: 1 }, { reason: null, code: 7 }]);
+});
+
 test('a process that goes without the agent\'s exit still tells the modules of the end, once', async t => {
     const saver = events => ({ name: 'saver', setup: ctx => ctx.at('end', () => { events.push('saved'); }) });
     // An uncaught error, or a process.exit somewhere else: nothing is waited for, and what is done at once is done.

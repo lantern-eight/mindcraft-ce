@@ -83,7 +83,7 @@ own: what it attaches through that one lasts until the lifetime comes again.
 | `firstSpawn` | The bot first stands in the world | Once |
 | `scope` | The bot is in another world or dimension than at the spawn before. Handed the scope's name | Each change |
 | `spawn` | Every spawn, a respawn after a death included | Every time |
-| `end` | Before the process exits | Once |
+| `end` | Before the process exits. Handed why: `{ reason, code }` | Once |
 
 - **At a spawn the order is** `firstSpawn` (the first time), `scope` (when it changed), then `spawn`.
 - **A respawn is not a new scope.** What is built per world or dimension (a view of the land, a memory
@@ -104,6 +104,9 @@ own: what it attaches through that one lasts until the lifetime comes again.
   for, up to 3 seconds, and the process exits after. The agent goes through it on every exit
   (`agent.exit`): a kick, a lost connection, `!restart`, a spawn that never came, and a stop asked by the
   MindServer or Ctrl-C. A module that reaches the exit again from its own end waits for the same exit.
+- **`end` is told why.** Its handler is called `fn(ctx, { reason, code })`: `reason` is the shutdown message in
+  words (a kick, a lost connection, `Stopped (SIGINT).`), and `code` the exit code. Either is `null` when it is
+  not known, as for a process that dies of an uncaught error, which has only its code.
 - **A process that goes any other way still calls `end`, and waits for nothing.** An uncaught error, or a
   `process.exit` that did not come through the agent's: the handlers are called as the process exits, and
   only what they do at once is done. So save synchronously at `end` if you can, as world memory does.

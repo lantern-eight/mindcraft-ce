@@ -127,7 +127,7 @@ export class Agent {
         const spawnTimeout = setTimeout(() => {
             const msg = `Bot has not spawned after ${spawnTimeoutDuration} seconds. Exiting.`;
             log(this.name, msg);
-            this.exit(1);
+            this.exit(1, msg);
         }, spawnTimeoutDuration * 1000);
         this.bot.once('spawn', async () => {
             try {
@@ -147,7 +147,7 @@ export class Agent {
 
             } catch (error) {
                 console.error('Error in spawn event:', error);
-                this.exit(0);
+                this.exit(0, `Error in spawn event: ${error?.message || error}`);
             }
         });
     }
@@ -729,12 +729,13 @@ export class Agent {
                 console.error(`[onDisconnect] ${this.name}: failed to save before exiting`, error?.message || error);
             }
         }
-        return this.exit(1);
+        return this.exit(1, msg);
     }
 
     // Ends the process, once the modules have done what they must first (saving their files), which is waited
-    // for up to a deadline. The first call decides the exit code; a later one waits for the same exit.
-    exit(code = 1) {
+    // for up to a deadline. The first call decides the exit code and the reason the modules are told; a later
+    // one waits for the same exit.
+    exit(code = 1, reason = null) {
         if (this._exiting) return this._exiting;
         // Held before anything is stopped or ended: a module that reaches the exit again from its own end (through
         // cleanKill, say) waits for this one, and its exit code does not get in first.
@@ -746,7 +747,7 @@ export class Agent {
             this.actions?.cancelResume?.();
             this.actions?.stop?.()?.catch?.(() => {});
         } catch (error) { console.error(`[exit] ${this.name}: could not stop the action running`, error?.message || error); }
-        begun(endModules(this)
+        begun(endModules(this, { reason, code })
             .catch(error => console.error(`[exit] ${this.name}: the modules did not end cleanly`, error?.message || error))
             .then(() => process.exit(code)));
         return this._exiting;
@@ -756,7 +757,7 @@ export class Agent {
     // The modules are still told of the end as it goes, so what they do at once is done: world memory's last
     // save is synchronous, and is written. After `exit` this does nothing, as the end comes once.
     endModulesOnExit(proc = process) {
-        proc.once('exit', () => endModulesNow(this));
+        proc.once('exit', code => endModulesNow(this, { code }));
     }
 
     // A stop asked for from outside the process (the MindServer stops an agent with SIGINT, a service manager
@@ -765,7 +766,7 @@ export class Agent {
     // crashed and started again. A bot that never spawned has no history to save, and only its modules end.
     exitOnStopSignals(proc = process) {
         for (const signal of ['SIGINT', 'SIGTERM']) {
-            proc.once(signal, () => (this.spawned ? this.cleanKill(`Stopped (${signal}).`, 0) : this.exit(0)));
+            proc.once(signal, () => (this.spawned ? this.cleanKill(`Stopped (${signal}).`, 0) : this.exit(0, `Stopped (${signal}).`)));
         }
     }
 
@@ -784,6 +785,6 @@ export class Agent {
             console.error(`[cleanKill] ${this.name}: failed to send exit message`, error?.message || error);
         }
         this.history.save();
-        return this.exit(code);
+        return this.exit(code, msg);
     }
 }
