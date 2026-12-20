@@ -24,6 +24,15 @@ export class DeepInfra {
             baseURL: url || 'https://api.deepinfra.com/v1/openai',
             apiKey: getKey('DEEPINFRA_API_KEY'),
         });
+        // DeepInfra prices each reply itself, as `usage.estimated_cost`, which follows its discounts and what was
+        // read from its prompt cache. The usage meter takes a reply's own price from `usage.cost`.
+        const completions = this.openai.chat.completions, create = completions.create.bind(completions);
+        completions.create = async (...args) => {
+            const response = await create(...args);
+            if (response?.usage && response.usage.cost == null && Number.isFinite(response.usage.estimated_cost))
+                response.usage.cost = response.usage.estimated_cost;
+            return response;
+        };
     }
 
     async sendRequest(turns, systemMessage, stop_seq = '***') {
