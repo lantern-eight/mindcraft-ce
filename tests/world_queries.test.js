@@ -84,3 +84,34 @@ test('world.js itself offers no way to answer the slot, since generated code is 
     answer(bot, WORLD_QUERIES, { entities: () => [] });
     assert.equal(Object.isFrozen(worldQueries(bot)), true, 'nor can an answer');
 });
+
+test('the bot\'s own reads take a plain cell, as the fair queries do', () => {
+    // The fight plans a sprint cell by cell with plain {x, y, z}; mineflayer's blockAt needs a Vec3, and with
+    // fair play off every such read threw, so the fight failed and started again without a swing.
+    const { bot } = rawBot();
+    const raw = worldQueries(bot);
+    assert.equal(raw.blockAt(bot, { x: 2, y: 64, z: 0 })?.name, 'oak_log');
+    assert.equal(raw.believedAt(bot, { x: 1.4, y: 63.2, z: 0.9 })?.name, 'stone');
+    assert.equal(raw.believedAt(bot, new Vec3(2, 64, 0))?.name, 'oak_log');
+});
+
+test('an answer with one of the two block readers answers the other with it', () => {
+    const { bot, calls, blocks } = rawBot();
+    const known = (_bot, pos) => (blocks[0].position.equals(pos.floored()) ? blocks[0] : null);
+    answer(bot, WORLD_QUERIES, { blockAt: known });
+    assert.equal(worldQueries(bot).believedAt(bot, new Vec3(1, 63, 0)), null, 'the stone the answer does not know');
+    answer(bot, WORLD_QUERIES, { believedAt: known });
+    assert.equal(worldQueries(bot).blockAt(bot, new Vec3(1, 63, 0)), null);
+    assert.equal(worldQueries(bot).blockAt(bot, new Vec3(2, 64, 0)).name, 'oak_log');
+    assert.deepEqual(calls, [], 'neither reader went past the answer to the bot');
+});
+
+test('the raw reads of a bot that has no such method answer nothing', () => {
+    // A bot not in the world yet, or a stand-in with only part of mineflayer's methods.
+    const raw = worldQueries({});
+    assert.deepEqual(raw.findBlocks({}, { matching: () => true }), []);
+    assert.equal(raw.blockAt({}, new Vec3(0, 0, 0)), null);
+    assert.equal(raw.believedAt({}, new Vec3(0, 0, 0)), null);
+    assert.deepEqual(raw.entities({}), []);
+    assert.equal(raw.nearestEntity({}, () => true), null);
+});

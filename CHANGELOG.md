@@ -37,6 +37,9 @@ the Mindcraft-CE commit it is built on.
 - A kernel is one agent's. A module set up on an agent whose bot already had a kernel made for another object
   (a test helper handed the bare bot) was handed that object as its agent, and read no profile; it is now
   refused, with the reason.
+- The world queries a bot reads with nothing answering for it take a plain `{x, y, z}` as well as a `Vec3`, and
+  answer nothing for a bot not in the world yet; an answer with only one of the two block readers (`blockAt`,
+  `believedAt`) answers the other with it too, so neither reads the bot past it.
 
 ## [1.4.1-bedrock.1.4.1] - 2026-12-17
 

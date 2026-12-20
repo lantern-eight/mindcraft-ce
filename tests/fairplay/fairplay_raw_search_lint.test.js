@@ -152,6 +152,19 @@ test('nothing outside the fair-play boundary searches the raw world', () => {
     assert.deepEqual(ALLOWED.filter(a => !used.has(a)).map(a => a.line), [], 'these ALLOWED entries no longer match anything; remove them');
 });
 
+test('the world queries are always asked for a bot', () => {
+    // Each bot has its own. Asked for no bot they are the raw ones, whatever fair play answers for the bot.
+    const found = [];
+    for (const file of sourceFiles(ROOT)) {
+        readFileSync(file, 'utf8').split('\n').forEach((text, index) => {
+            const line = text.trim();
+            if (line.startsWith('//') || line.startsWith('*')) return;
+            if (/\bworldQueries\(\s*\)/.test(line) && !line.startsWith('export function')) found.push(`${file}:${index + 1}: ${line}`);
+        });
+    }
+    assert.deepEqual(found, [], 'Pass the bot: worldQueries(bot)\n' + found.join('\n'));
+});
+
 test('every allowed raw read says why', () => {
     for (const entry of ALLOWED) assert.ok(entry.why.length > 20, entry.line);
 });
