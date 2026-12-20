@@ -55,6 +55,30 @@ test('a mode\'s action and a resumed one go the same way as a command\'s', async
     assert.deepEqual(seen, ['mode:torch_placing', 'action:followPlayer', 'action:followPlayer']);
 });
 
+test('a refusal answers at once while a command waits for a mode, and the options reach the band', async () => {
+    const agent = agentWithRunner();
+    const options = [];
+    attach(agent, ctx => ctx.intercept(ACTION, 'guard', (next, label, fn, opts) => {
+        options.push([label, opts?.cutIn ?? null]);
+        if (label === 'action:refused') throw new Refusal('Refused: not now.');
+        return next(label, fn, opts);
+    }));
+    // self_preservation is saving the bot: a command waits for it (action_runtime.js, _waitForModes).
+    let surfaced;
+    const mode = agent.actions.runAction('mode:self_preservation', () => new Promise(resolve => { surfaced = resolve; }), { timeout: 0 });
+    await new Promise(resolve => setImmediate(resolve));
+    const waiting = agent.actions.runAction('action:goToPlayer', async () => true, { timeout: 0 });
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(agent.actions.waitingOn, 'self_preservation', 'the command waits for the mode');
+    const refused = await agent.actions.runAction('action:refused', async () => true, { timeout: 0, cutIn: true });
+    assert.equal(refused.status, 'blocked', 'the guard answered before the wait');
+    assert.equal(agent.actions.currentActionLabel, 'mode:self_preservation', 'and nothing was cut short');
+    surfaced();
+    assert.equal((await waiting).status, 'ok');
+    await mode;
+    assert.deepEqual(options, [['mode:self_preservation', null], ['action:goToPlayer', null], ['action:refused', true]]);
+});
+
 test('a module\'s command made an action answers the result\'s words, or the whole result to a tool call', async () => {
     const agent = agentWithRunner();
     const labels = [];

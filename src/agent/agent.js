@@ -534,7 +534,8 @@ export class Agent {
     }
 
     isIdle() {
-        return !this.taskAgent?.is_running && !this.actions.executing;
+        // an action that is waiting for another to stop is about to run: the gap between the two is not idleness
+        return !this.taskAgent?.is_running && !this.actions.executing && !this.actions.waitingToStart;
     }
 
     // Ends the process when the bot is kicked, its connection ends, or it can't connect. Handled once, for

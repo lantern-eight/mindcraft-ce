@@ -66,6 +66,14 @@ the Mindcraft-CE commit it is built on.
 
 ### Changed
 
+- **A command waits for the bot to save itself, or for a fight, before it takes over** (Mindcraft-CE #236, #242).
+  Given while `self_preservation` gets the bot to air, out of lava or away, it starts when that is done (twelve
+  seconds at most); given during a fight, when the fight ends (eight seconds at most). An attack command takes a
+  fight over at once, unless the shield is up to a creeper (two and a half seconds at most then). The modes ranked above the one waited for
+  still look after the bot meanwhile and may cut in ahead of the command; the others wait with it. The bot is not
+  idle while a command waits to start, so no idle mode or resumed action slips into the gap, and the model is
+  not told its last action was interrupted when its next command is already on the way. The modes an action
+  paused come back however it ended, and a long action's output folds repeated lines before its middle is cut.
 - **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
   columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
   the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
