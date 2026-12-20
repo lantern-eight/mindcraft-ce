@@ -80,3 +80,31 @@ test('once the bot is in the world, the module\'s clock hands the self-prompter 
     t.mock.timers.tick(300);
     assert.equal(deltas.length, 2, 'taken off, its clock stops');
 });
+
+test('an error in one update is reported, and the clock goes on', t => {
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const reported = t.mock.method(console, 'error', () => {});
+    const agent = agentInWorld();
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    let calls = 0;
+    prompter.update = () => { if (++calls === 1) throw new Error('a bad tick'); };
+    t.mock.timers.tick(300);
+    t.mock.timers.tick(300);
+    assert.equal(calls, 2);
+    assert.equal(reported.mock.callCount(), 1);
+});
+
+test('at the agent\'s end the clock stops, so the loop is not started again while the modules save', async t => {
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const agent = agentInWorld();
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    let calls = 0;
+    prompter.update = () => { calls++; };
+    t.mock.timers.tick(300);
+    const ended = kernelOf(agent).end({ deadlineMs: 0 });
+    t.mock.timers.tick(900);
+    assert.equal(calls, 1);
+    await ended;
+});

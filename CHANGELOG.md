@@ -183,9 +183,18 @@ the Mindcraft-CE commit it is built on.
 - **For module authors: `CODE_RUNNER` answers a runner with Mindcraft-CE's `compile()` contract,** and its
   `gives`, the list of what the code has in scope. With no answer the code runs in Mindcraft-CE's sandbox, one
   per agent. See [docs/framework.md](docs/framework.md#slots).
+- **A goal is kept through a turn that got nowhere** (Mindcraft-CE #241). Self-prompting no longer stops after
+  three replies without a command: a reply that took no action, a turn whose tools made no progress, a turn the
+  tool loop stopped for going round in circles, and a turn that failed each tell the next prompt what went wrong
+  and wait longer before it (2, 10, 30, then 60 seconds), until a turn makes progress again. The prompt asks for
+  what the bot can use: a `!command`, a native tool and `endGoal`, or with the Brain, its supervision tools.
 
 ### Fixed
 
+- **The self-prompting module's clock survives an error, and stops at the agent's end.** One error in the
+  self-prompter's update was thrown out of the clock and reached the process as an uncaught one; it is logged
+  and the clock goes on. As the agent exits the clock stops, so the loop is not started again while the modules
+  save.
 - One error in a mode or a module's tick no longer ends the agent's update loop, and every mode with it; it is
   logged and the next round runs (Mindcraft-CE #236). A death saves the history at once, so the place of death
   is kept even if the process ends before the next save, and the reply to a conversation is saved after it is
