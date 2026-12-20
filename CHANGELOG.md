@@ -88,6 +88,13 @@ the Mindcraft-CE commit it is built on.
   pipeline `TURN`, round `answerMessage` and `runUserCommand`, where who asked is kept: an answer that waited on
   the cooldown, and a command run from the MindServer page, know whose they are. Neither wraps an agent method
   any more.
+- **The bot's memory is summarized in the background, and kept longer** (Mindcraft-CE #236, #242). The oldest
+  three quarters of the conversation are summarized once `max_messages` is reached, one summary at a time, and
+  stay in what the model reads until their summary is stored, so a failed or empty summary loses nothing. The
+  summary may be `max_memory_chars` long (4000 by default, where it was 500), and the prompt says so. Each turn
+  keeps the time it was said in the saved history, and full-history files have ISO names. Places saved with
+  `!rememberHere` are saved with the history and come back with it, and a place can't be named `__proto__` or
+  the like.
 - **A meal waits for a fight to be over** (Mindcraft-CE #236). While the bot is fighting or attacking, or a
   hostile is within six blocks, the tick reflexes hold auto-eat back unless the bot is starving (food 6 or less).
   It is a new band of `EAT`, `moment`, outside `share` and `hand`, so a module can hold meals back for reasons of

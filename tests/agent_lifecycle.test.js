@@ -201,8 +201,7 @@ test('a kick at the summary threshold saves the turns still waiting to be summar
         spawned: true,
         bot: { chat() {} },
         // The summary is still being written when the process exits.
-        prompter: { promptMemSaving: () => new Promise(() => {}) },
-        task: { taskStartTime: 1 }
+        prompter: { promptMemSaving: () => new Promise(() => {}) }
     });
     agent.history = new History(agent);
     agent.history.max_messages = 15; // the default in settings.js; the disconnect note is the 15th turn
@@ -217,7 +216,9 @@ test('a kick at the summary threshold saves the turns still waiting to be summar
     const exiting = agent.onDisconnect('Kicked', 'You logged in from another location');
 
     const saved = JSON.parse(readFileSync(agent.history.memory_fp, 'utf8'));
-    assert.deepEqual(saved.turns.slice(0, -1), before);
+    // Stored turns keep when they were added; the model-facing history carries only role and content.
+    assert.deepEqual(saved.turns.slice(0, -1).map(({time, ...turn}) => turn), before);
+    assert.ok(saved.turns.slice(0, -1).every(turn => Number.isFinite(turn.time)));
     assert.equal(saved.turns.at(-1).role, 'system');
     assert.match(saved.turns.at(-1).content, /another location/);
     await exiting;
@@ -234,24 +235,22 @@ test('clearing chat discards pending summaries without dropping newly added turn
     const history = new History({
         name: 'Andy',
         prompter: {promptMemSaving: () => (requests++ === 0 ? oldSummary.promise : newSummary.promise)},
-        task: {taskStartTime: 1},
     });
     history.max_messages = 2;
     await history.add('Player', 'old turn');
-    const old = history.add('Andy', 'old answer');
+    await history.add('Andy', 'old answer');
     history.clear();
     await history.save();
     assert.deepEqual(JSON.parse(readFileSync(history.memory_fp, 'utf8')).turns, []);
 
     await history.add('Player', 'new turn');
-    const newer = history.add('Andy', 'new answer');
+    await history.add('Andy', 'new answer');
     oldSummary.resolve('cleared material');
-    await old;
     await history.save();
     const saved = JSON.parse(readFileSync(history.memory_fp, 'utf8'));
     assert.equal(saved.memory, '');
     assert.deepEqual(saved.turns.map(turn => turn.content), ['Player: new turn', 'new answer']);
     newSummary.resolve('new material');
-    await newer;
+    await history.compacting;
     assert.equal(history.memory, 'new material');
 });
