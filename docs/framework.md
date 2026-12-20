@@ -71,6 +71,16 @@ The rules:
 **No module writes a teardown.** Everything attached through `ctx` belongs to the stretch it was attached
 in, and the kernel undoes it, newest first, when the stretch ends.
 
+**Facts, for what a module only needs to hear of.** Some parts of the agent tell what happened in them, where
+it happens, on an emitter of their own (`src/utils/facts.js`), which a module hears through `listen`: the
+agent system's `agent.agentSystem.events` (a directive started or ended, work stopped from outside the Brain, a
+Brain tool's or a Task tool's result, a goal, a model reply not used), the prompter's `agent.prompter.events`
+(a conversation reply overtaken by a newer message), the history's `agent.history.events` (the memory summary
+rewritten) and the modes' `modeSayingsOf(bot.modes)` from `src/agent/modes.js` (what a mode says). A fact
+changes nothing, and a listener that throws never reaches the code that told it. Each emitter's comment lists
+its facts. Where a module has to stand in the way of something, or keep context while it is done, it is a
+pipeline instead. The training recorder (`src/agent/training/`) hears them all.
+
 ## Lifetimes
 
 A lifetime is a moment in the agent's life a module can attach at. The handler is given a `ctx` of its
@@ -426,6 +436,8 @@ there that you would run yourself.
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
+| `src/models/points.js`, `src/models/model_call.js` | The pipelines round what the agent asks of models, and `callModel` and `askDecision`, which the prompter, the usage meter and the decision service run them with |
+| `src/utils/facts.js` | `Facts`: an emitter on which a part of the agent tells what happened in it, for modules that listen |
 | `tests/framework/` | The tests of all of the above, the guard on what is imported of a module, the list of every point kept whole, and one module of every kind of point on an agent (`a_module_of_ones_own.test.js`) |
 | `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |
 | `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/vision.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, stands in for the action runner, or gives its agent the vision module without a camera that draws |
