@@ -22,7 +22,7 @@ import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { mapSourceFor } from './memory/index.js';
 import { selfPrompterOf } from './self_prompting/points.js';
-import { offerMessage, takeTurn } from './turn/message.js';
+import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -474,8 +474,18 @@ export class Agent {
         return result;
     }
 
-    async routeResponse(to_player, message) {
-        if (this.shut_up) return;
+    /**
+     * Says an answer to whoever it is for: to another bot's conversation when one is going on, else in open chat.
+     * It goes out through REPLY (turn/points.js), which the modules stand round.
+     * @returns {Promise<'chat'|'bot'|null>} where the words went; null when the bot is to be quiet
+     */
+    routeResponse(to_player, message) {
+        this._routeReply ??= (...args) => this._routeResponse(...args);
+        return sayReply(this, this._routeReply, to_player, message);
+    }
+
+    async _routeResponse(to_player, message) {
+        if (this.shut_up) return null;
         let self_prompt = to_player === 'system' || to_player === this.name;
         if (self_prompt && this.last_sender) {
             // this is for when the agent is prompted by system while still in conversation
@@ -486,15 +496,24 @@ export class Agent {
         if (convoManager.isOtherAgent(to_player) && convoManager.inConversation(to_player)) {
             // if we're in an ongoing conversation with the other bot, send the response to it
             convoManager.sendToBot(to_player, message);
+            return 'bot';
         }
-        else {
-            // otherwise, use open chat
-            this.openChat(message);
-            // note that to_player could be another bot, but if we get here the conversation has ended
-        }
+        // otherwise, use open chat
+        // note that to_player could be another bot, but if we get here the conversation has ended
+        this._openChat(message);
+        return 'chat';
     }
 
-    async openChat(message) {
+    /**
+     * Says words in open chat, to no one in particular, through REPLY (turn/points.js).
+     * @returns {Promise<'chat'|null>}
+     */
+    openChat(message) {
+        this._openReply ??= async (_to, words) => { await this._openChat(words); return 'chat'; };
+        return sayReply(this, this._openReply, null, message);
+    }
+
+    async _openChat(message) {
         let to_translate = message;
         let remaining = '';
         let command_name = containsCommand(message);

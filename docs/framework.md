@@ -230,6 +230,11 @@ typed or ran from the MindServer page (`agent.runUserCommand`). It lasts until w
 Who is behind what the bot is doing now, a player who asked or the bot's own idea, is kept once for the agent
 in its `turn` band, for every module that asks (`askerOf`, `src/agent/turn/asker.js`).
 
+**What the bot says is the pipeline `REPLY`:** an answer routed to whoever it is for (`agent.routeResponse`), or
+words said in open chat with no one named (`agent.openChat`, a mode's or a reflex's say). It answers where the
+words went: open chat, another bot's conversation (which never reaches the game's chat, so `CHAT` does not see
+it), or nowhere, when the bot is to be quiet.
+
 **What the bot's body does is in `src/agent/body/points.js`:** its looks, digs, placing, clicks, hits,
 movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's own method, with a line on
 what each band decides. A module that wants a say in any of them stands in a band there, and no module
@@ -287,6 +292,7 @@ THE TURN: a message comes in, and the model answers it
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
     a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
   the result is read           RESULT    news > notes > hint   readByModel
+  the bot says something       REPLY     words                 agent.routeResponse, agent.openChat
   ... and the model is asked again, until it calls nothing
 
 THE TICK: what the bot does unasked
@@ -316,7 +322,7 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE`, `TURN` and `RESULT`; the slot `ASKER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE`, `TURN`, `REPLY` and `RESULT`; the slot `ASKER` |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
@@ -415,8 +421,8 @@ there that you would run yourself.
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/commands/points.js`, `src/agent/tick/points.js` | The registries: the commands the model has, and the modes |
-| `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, and a result as the model reads it |
-| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage` and `takeTurn`, which run the message's and the turn's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, what the bot says, and a result as the model reads it |
+| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage`, `takeTurn` and `sayReply`, which run the message's, the turn's and the reply's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
