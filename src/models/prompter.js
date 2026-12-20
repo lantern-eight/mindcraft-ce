@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url';
 import { selectAPI, createModel } from './_model_map.js';
 import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
 import { callModel } from './model_call.js';
+import { Facts } from '../utils/facts.js';
 import { getToolDefinitions } from '../agent/commands/tool_registry.js';
 import { responseFormatSchema } from './_response_format.js';
 import { narrationInstructions, narrationConfig } from '../agent/narration.js';
@@ -206,6 +207,9 @@ export class Prompter {
                 throw new Error('default_task_model must name an enabled roster entry');
         }
         this.task_models = new Map();
+        // What the prompter tells of its requests (src/utils/facts.js): `reply_dropped` ({ role, reason }) when a
+        // reply came back and is not used, because a newer message came in while it was written.
+        this.events = new Facts();
         this.pendingControllers = new Set();
         this.cancelEpoch = 0;
         this.roleEpochs = new Map();
@@ -606,6 +610,7 @@ export class Prompter {
 
             if (superseded()) {
                 console.warn(`${this.agent.name} received new message while generating, discarding old response.`);
+                this.events.tell('reply_dropped', { role: 'conversation', reason: 'superseded' });
                 return '';
             }
 

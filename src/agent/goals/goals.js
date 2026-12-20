@@ -3,26 +3,40 @@ import { randomUUID } from 'node:crypto';
 export class checklistItem {
     constructor(description) {this.description=description;this.completed=false;}
 }
+// Each goal added, completed or removed is told as a `goal` fact ({ op, name, target, verified, error }) to
+// `events` (src/utils/facts.js), when there is one. A completion checked against the bag says how the check went.
 export class Goals {
-    constructor() {this.goals=[];}
+    constructor({events=null}={}) {this.goals=[];this.events=events;}
     addGoal(name,goal_description='',priority=1,check_list=[],target=null) {
         const existing=this.getGoal(name);
-        if(existing&&existing.status!=='completed') return existing;
-        const goal={id:randomUUID(),name,goal_description,priority,check_list,status:'active',target};
-        this.goals.push(goal);return goal;
+        const goal=existing&&existing.status!=='completed'?existing:{id:randomUUID(),name,goal_description,priority,check_list,status:'active',target};
+        if(goal!==existing) this.goals.push(goal);
+        this.events?.tell('goal',{op:'add',name,target:goal.target??null});
+        return goal;
     }
     setPriority(name,priority) {const goal=this.getGoal(name);if(goal) goal.priority=priority;}
-    removeGoal(name) {this.goals=this.goals.filter(g=>g.name!==name&&g.id!==name);}
+    removeGoal(name) {
+        this.events?.tell('goal',{op:'remove',name});
+        this.goals=this.goals.filter(g=>g.name!==name&&g.id!==name);
+    }
     listGoals() {return this.goals;}
     getGoal(name) {return this.goals.find(g=>g.name===name||g.id===name);}
     complete(name,bot) {
         const goal=this.getGoal(name);
-        if(!goal) throw new Error(`Unknown goal: ${name}`);
-        if(goal.target) {
-            const held=bot?.inventory?.items().filter(i=>i.name===goal.target.item).reduce((n,i)=>n+i.count,0)||0;
-            if(held<goal.target.count) throw new Error(`Goal needs ${goal.target.count} ${goal.target.item}; inventory has ${held}`);
+        const target=goal?.target??null;
+        try {
+            if(!goal) throw new Error(`Unknown goal: ${name}`);
+            if(goal.target) {
+                const held=bot?.inventory?.items().filter(i=>i.name===goal.target.item).reduce((n,i)=>n+i.count,0)||0;
+                if(held<goal.target.count) throw new Error(`Goal needs ${goal.target.count} ${goal.target.item}; inventory has ${held}`);
+            }
+        } catch(error) {
+            this.events?.tell('goal',{op:'complete',name,target,verified:false,error:String(error?.message||error)});
+            throw error;
         }
-        goal.status='completed';return goal;
+        goal.status='completed';
+        this.events?.tell('goal',{op:'complete',name:goal.name,target,verified:target?true:null});
+        return goal;
     }
     active() {return this.goals.filter(g=>g.status==='active');}
     listFormattedGoal(name) {
