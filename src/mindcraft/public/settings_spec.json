@@ -145,12 +145,7 @@
     "blocked_actions": {
         "type": "array",
         "description": "List of actions that are blocked",
-        "default": [
-            "!checkBlueprint",
-            "!checkBlueprintLevel",
-            "!getBlueprint",
-            "!getBlueprintLevel"
-        ]
+        "default": []
     },
     "relevant_docs_count": {
         "type": "number",
@@ -253,11 +248,6 @@
         "type": "boolean",
         "description": "In cheat or creative mode, place only blocks the bot carries, as in survival, instead of making them out of nothing.",
         "default": false
-    },
-    "task": {
-        "type": "object",
-        "description": "The task object to give the agent on start. If null, the agent will not have a task.",
-        "default": null
     },
     "listen_cooldown": {
         "type": "number",

@@ -26,7 +26,6 @@ test('a native agent records its death without starting a new action loop', asyn
             cancelResume: () => events.push('cancel resume'),
             stop: async () => { events.push('stop'); }
         },
-        npc: { init() {} },
         memory_bank: { rememberPlace: (...args) => events.push(args) },
         history: {
             add: async (role, note) => { history.push({ role, content: note }); },
@@ -66,7 +65,6 @@ test('a legacy stop ends the command chain and suppresses an already pending tur
     Object.assign(agent, {
         name: 'Andy',
         bot: Object.assign(new EventEmitter(), {modes: {flushBehaviorLog: () => ''}}),
-        checkTaskDone: async () => {},
         actions: {
             stop: async () => { stops++; },
             cancelResume() {}

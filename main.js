@@ -12,31 +12,20 @@ function parseArguments() {
             type: 'array',
             describe: 'List of agent profile paths',
         })
-        .option('task_path', {
-            type: 'string',
-            describe: 'Path to task file to execute'
-        })
-        .option('task_id', {
-            type: 'string',
-            describe: 'Task ID to execute'
-        })
         .help()
         .alias('help', 'h')
         .parse();
 }
 const args = parseArguments();
+// MineCollab task runs were removed. Their options would otherwise be ignored: the normal profiles would start
+// and the process would never exit, leaving a script that waits for the run to end hanging.
+if (args.task_path !== undefined || args.task_id !== undefined) {
+    console.error('--task_path and --task_id are no longer supported: MineCollab tasks were removed from Mindcraft CE. '
+        + 'Start Mindcraft without them.');
+    process.exit(1);
+}
 if (args.profiles) {
     settings.profiles = args.profiles;
-}
-if (args.task_path) {
-    let tasks = JSON.parse(readFileSync(args.task_path, 'utf8'));
-    if (args.task_id) {
-        settings.task = tasks[args.task_id];
-        settings.task.task_id = args.task_id;
-    }
-    else {
-        throw new Error('task_id is required when task_path is provided');
-    }
 }
 
 // Parse the individual environment overrides with explicit types. Apply them

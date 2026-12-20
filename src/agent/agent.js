@@ -12,7 +12,6 @@ import { keepChatPiecesPlain } from '../utils/text.js';
 import { addBrowserViewer } from './vision/browser_viewer.js';
 import { serverProxy, sendOutputToServer } from './mindserver_proxy.js';
 import settings from './settings.js';
-import { Task } from './tasks/tasks.js';
 import { speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
@@ -64,19 +63,11 @@ export class Agent {
         if (this.prompter.use_tools) this.agentSystem = new AgentSystem(this);
         await this.prompter.initExamples();
 
-        // load mem first before doing task
         let save_data = null;
         if (load_mem) {
             save_data = this.history.load();
         }
-        let taskStart = null;
-        if (save_data) {
-            taskStart = save_data.taskStart;
-        } else {
-            taskStart = Date.now();
-        }
-        this.task = new Task(this, settings.task, taskStart);
-        this.blocked_actions = settings.blocked_actions.concat(this.task.blocked_actions || []);
+        this.blocked_actions = settings.blocked_actions || [];
 
         // The modules are read before the bot is made: they are set up in the same tick as it, before its plugins load.
         const modules = await listModules();
@@ -139,21 +130,6 @@ export class Agent {
               
                 this._setupEventHandlers(save_data, init_message);
                 this.startEvents();
-              
-                if (!load_mem) {
-                    if (settings.task) {
-                        this.task.initBotTask();
-                        this.task.setAgentGoal();
-                    }
-                } else {
-                    // set the goal without initializing the rest of the task
-                    if (settings.task) {
-                        this.task.setAgentGoal();
-                    }
-                }
-
-                await new Promise((resolve) => setTimeout(resolve, 10000));
-                this.checkAllPlayersPresent();
 
             } catch (error) {
                 console.error('Error in spawn event:', error);
@@ -238,18 +214,6 @@ export class Agent {
         }
     }
 
-    checkAllPlayersPresent() {
-        if (!this.task || !this.task.agent_names) {
-          return;
-        }
-
-        const missingPlayers = this.task.agent_names.filter(name => !this.bot.players[name]);
-        if (missingPlayers.length > 0) {
-            console.log(`Missing players/bots: ${missingPlayers.join(', ')}`);
-            this.cleanKill('Not all required players/bots are present in the world. Exiting.', 4);
-        }
-    }
-
     requestInterrupt() {
         this.bot.interrupt_code = true;
         for (const stop of [() => this.bot.stopDigging(), () => this.bot.collectBlock.cancelTask(),
@@ -277,7 +241,6 @@ export class Agent {
 
     async handleMessage(source, message, max_responses=null) {
         const legacyStopGeneration = this.legacyStopGeneration;
-        await this.checkTaskDone();
         if (!source || !message) {
             console.warn('Received empty message from', source);
             return false;
@@ -568,7 +531,6 @@ export class Agent {
         this.agentSystem?.tick();
         await this.bot.modes.update();
         pushPositionIfMoved(this);
-        await this.checkTaskDone();
     }
 
     isIdle() {
@@ -648,21 +610,5 @@ export class Agent {
         }
         this.history.save();
         return this.exit(code);
-    }
-    async checkTaskDone() {
-        if (this.task.data) {
-            let res = this.task.isDone();
-            if (res) {
-                await this.history.add('system', `Task ended with score : ${res.score}`);
-                await this.history.save();
-                // await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 second for save to complete
-                console.log('Task finished:', res.message);
-                this.killAll();
-            }
-        }
-    }
-
-    killAll() {
-        serverProxy.shutdown();
     }
 }

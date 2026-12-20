@@ -99,7 +99,6 @@ export class History {
                 turns: [...this.summarizing.flat(), ...this.turns],
                 self_prompting_state: selfPrompterOf(this.agent).state,
                 self_prompt: selfPrompterOf(this.agent).isStopped() ? null : selfPrompterOf(this.agent).prompt,
-                taskStart: this.agent.task.taskStartTime,
                 last_sender: this.agent.last_sender,
                 agent_system: this.agent.agentSystem?.snapshot()
             };

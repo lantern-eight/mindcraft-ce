@@ -181,6 +181,14 @@ the Mindcraft-CE commit it is built on.
   before a piglin's; it is found by name in the game data now. The good-neighbor rule that leaves the young
   alone, the idle look at a mob's eyes and the hunting mode all ask the same way.
 
+### Removed
+
+- **MineCollab tasks and NPC goals, as Mindcraft-CE removed them (#236).** `--task_path` and `--task_id` now
+  stop the start with a message, where they would have been ignored and the run never ended; a profile's `npc`
+  block is said to do nothing, once, and is passed over. The `npc_goals` module goes with them, and its slot
+  `NPC`; so do the blueprint commands, which were blocked by default, and the `EXPLORE_WAY` slot that gave the
+  NPC's item goals a way of exploring (exploring's commands are as they were).
+
 ## [1.4.1-bedrock.1.4.1] - 2026-12-17
 
 The main line's 1.52.2-bedrock.1.54.2, made again on this line: Mindcraft-CE's changes through its commit `0192aebd`,

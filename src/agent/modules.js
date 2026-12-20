@@ -9,7 +9,6 @@ import { createKernel, followBot, kernelOf, loadExtraModules } from './framework
 import { scopeOf } from './scope/scope.js';
 import selfPrompting from './self_prompting/index.js';
 import vision from './vision/index.js';
-import npcGoals from './npc/index.js';
 import tickReflexes from './tick_reflexes/index.js';
 import fairPlay from './fairplay/index.js';
 import worldMemory from './memory/index.js';
@@ -33,8 +32,6 @@ export const MODULES = Object.freeze([
     selfPrompting,
     // Mindcraft-CE's camera, with allow_vision, while fair play does not limit sight.
     vision,
-    // Mindcraft-CE's NPC goals, for a profile that has some (npc).
-    npcGoals,
     // Mindcraft-CE's reflexes on the physics tick, and its record of what the hand is busy with.
     tickReflexes,
     // First: it locks cheat mode, and makes the fair legs and corridors itself when it is on.
