@@ -336,14 +336,16 @@ const walk = [
         assert.ok(await withinTime(skills.useToolOn(bot, 'bucket', 'water'), 40000, 'useToolOn'), said());
         await waitFor(() => count('water_bucket') === 1, 3000, () => `the bot holds ${JSON.stringify(bot.inventory.items().map(item => item.name))}; ${said()}`);
     } },
-    { name: 'goToSurface: get on top of what is overhead', async run() {
-        // One block over the bot's head, and open sky over that. The surface there is the block's top, and
-        // the way up is a pillar of the bot's own blocks, which the pathfinder builds.
-        await give('dirt', 8);
+    { name: 'goToSurface: out from under what is overhead, to open sky', async run() {
+        // One block over the bot's head, and open sky all round it. Mindcraft-CE's goToSurface goes to the nearest
+        // open ground under the sky: here the ground beside, at the level around, not the top of the block.
         await setblock(0, 2, 0, 'cobblestone');
         await delay(500);
         assert.ok(await withinTime(skills.goToSurface(bot), 40000, 'goToSurface'), said());
-        assert.ok(bot.entity.position.y >= at(0, 3, 0).y - 0.1, `the bot is ${(bot.entity.position.y - G).toFixed(1)} blocks up, and the top is 3 up; ${said()}`);
+        const feet = bot.entity.position.floored();
+        const over = [1, 2, 3, 4, 5].map(up => bot.blockAt(feet.offset(0, up, 0))?.name);
+        assert.ok(over.every(name => name === 'air'), `over the bot's head: ${over}; ${said()}`);
+        assert.ok(Math.abs(bot.entity.position.y - G) < 0.5, `the bot is ${(bot.entity.position.y - G).toFixed(1)} blocks up, on the ground; ${said()}`);
     } },
     { name: 'defendSelf: fight off a zombie', async run() {
         // The test world is peaceful, so monsters are let in for this scene only. Going back to peaceful

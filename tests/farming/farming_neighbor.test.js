@@ -94,10 +94,10 @@ test('installed farming answers the good-neighbor protector of its bot, and stop
     const world = fixtureWorld({ min: [-4, -2, -4], max: [8, 4, 4] });
     const bot = stubBot(world);
     const protector = createProtector({ read: () => null });
+    const agent = withModes({ name: 'Andy', bot, handleMessage: async () => {} });
     // Good-neighbor rules, as their module sets them up: the dig guarded, and the protector answered.
-    const unguard = attach(bot, ctx => { guardBot(ctx, protector); ctx.provide(PROTECTOR, protector); return ctx.stop; });
+    const unguard = attach(agent, ctx => { guardBot(ctx, protector); ctx.provide(PROTECTOR, protector); return ctx.stop; });
     try {
-        const agent = withModes({ name: 'Andy', bot, handleMessage: async () => {} });
         const bookDir = tempDir('farming-neighbor-');
         const installed = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
         assert.ok(protector.refusal(crop(0, 0)), 'a field nobody has said anything about');

@@ -122,12 +122,13 @@ test('installed, it adds its commands, and a furnace that should be done is said
 test('installed for a bot, the jobs are kept per world and dimension, under the folder given', () => {
     const dir = tempDir('smelting-install-');
     const bot = { game: { dimension: 'overworld' }, worldIdentity: 'seed1' };
-    const way = installSmelting({ name: 'Smelter', bot }, { config: { smelting: true }, jobsDir: dir });
+    const agent = { name: 'Smelter', bot };
+    const way = installSmelting(agent, { config: { smelting: true }, jobsDir: dir });
     const book = way.jobs();
     assert.equal(book.scope, 'world:seed1/overworld');
     assert.equal(way.jobs(), book, 'the same store while the bot stays in that world');
     bot.game.dimension = 'the_nether';
     assert.notEqual(way.jobs(), book, 'the Nether has its own');
-    assert.equal(installSmelting({ name: 'Smelter', bot }, { config: { smelting: false }, jobsDir: dir }), null);
+    assert.equal(installSmelting(agent, { config: { smelting: false }, jobsDir: dir }), null);
     assert.equal(existsSync(scopeDir(dir, 'world:seed1/overworld')), false, 'nothing written until a job is');
 });

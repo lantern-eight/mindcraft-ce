@@ -11,7 +11,7 @@ import { createPerception } from '../../src/agent/perception/perception.js';
 import { sightRules } from '../../src/agent/perception/rules.js';
 import { PERCEPTION, SIGHT_RULES } from '../../src/agent/perception/points.js';
 import { kernelOf, runTogether } from '../../src/agent/framework/index.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { initModes } from '../../src/agent/modes.js';
 
 /** A bot on a stone floor, with a diamond block shut inside the stone where no player could see it. */
@@ -45,7 +45,7 @@ function setUpFair(config) {
     Object.assign(agent, { task: null, openChat: () => {} });
     agent.prompter.getInitModes = () => ({});
     initModes(agent);
-    const fair = installFairPlay(agent, { config: { host: 'localhost', port: 1, ...config }, perceptionOptions: NO_BUDGETS });
+    const fair = fairPlayAsAtStart(agent, { config: { host: 'localhost', port: 1, ...config }, perceptionOptions: NO_BUDGETS });
     return { agent, bot, fair };
 }
 

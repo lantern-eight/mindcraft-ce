@@ -1,30 +1,137 @@
 diff --git a/node_modules/mineflayer-collectblock/lib/CollectBlock.js b/node_modules/mineflayer-collectblock/lib/CollectBlock.js
+index 445df38..846d948 100644
 --- a/node_modules/mineflayer-collectblock/lib/CollectBlock.js
 +++ b/node_modules/mineflayer-collectblock/lib/CollectBlock.js
-@@ -28,7 +28,16 @@
-             switch (closest.constructor.name) {
-                 case 'Block': {
-                     const goal = new mineflayer_pathfinder_1.goals.GoalLookAtBlock(closest.position, bot.world);
--                    yield bot.pathfinder.goto(goal);
+@@ -58,6 +58,119 @@ function collectAll(bot, options) {
+         }
+     });
+ }
++// How long a dig takes is fixed when it starts: five times as long off the ground, and five times again with the
++// head under water. The path to a block often ends in the air or afloat, which turned 9 seconds of obsidian into
++// 47. So land first when there is ground within reach below, and where no landing comes, float with the head out.
++const LAND_MS = 1500;
++function isWater(b) {
++    if (!b || !b.name)
++        return false;
++    if (b.name === 'water' || b.name === 'bubble_column' || /seagrass|kelp/.test(b.name))
++        return true;
++    return !!(b._properties && (b._properties.waterlogged === true || b._properties.waterlogged === 'true'));
++}
++function hasNoAirAbove(blockAt) {
++    if (!isWater(blockAt(1.62)))
++        return false;
++    for (let up = 0; up <= 20; up++) {
++        const b = blockAt(1.62 + up);
++        if (!b || !b.name)
++            return false;
++        if (b.boundingBox === 'block')
++            return true;
++        if (!isWater(b))
++            return false;
++    }
++    return true;
++}
++function landFirst(bot, block) {
++    return __awaiter(this, void 0, void 0, function* () {
++        const wait = () => new Promise(resolve => setTimeout(resolve, 50));
++        const blockAt = (height) => bot.blockAt(bot.entity.position.offset(0, height, 0)) || {};
++        const noAirAbove = hasNoAirAbove(blockAt);
++        // Sink firmly onto solid ground in water (at any depth 0..14) when the block is reachable from the floor.
++        // Shallow water (1-2 deep) previously skipped active sinking and fell through to floating with jump=true,
++        // causing 5x afloat penalties (47s obsidian) and current-drift ghost digs.
++        if (bot.entity.isInWater && !bot.entity.onGround && !bot.interrupt_code && (bot.oxygenLevel === undefined || bot.oxygenLevel >= 6)) {
++            let depth = -1;
++            for (let down = 0; down <= 14; down++) {
++                const under = blockAt(-down - 0.1);
++                if (under.boundingBox === 'block') {
++                    depth = down;
++                    break;
++                }
++                if (under.name === 'lava')
++                    break;
++                if (under.name && !isWater(under) && under.boundingBox !== 'empty')
++                    break;
++            }
++            if (depth >= 0) {
++                const feet = Math.floor(bot.entity.position.y - depth - 0.1) + 1; // top of the solid block found
++                const ex = bot.entity.position.x;
++                const ey = feet + 1.62;
++                const ez = bot.entity.position.z;
++                let reachable = true;
++                if (block && depth > 1) {
++                    const cx = Math.max(block.position.x, Math.min(ex, block.position.x + 1));
++                    const cy = Math.max(block.position.y, Math.min(ey, block.position.y + 1));
++                    const cz = Math.max(block.position.z, Math.min(ez, block.position.z + 1));
++                    reachable = Math.hypot(ex - cx, ey - cy, ez - cz) <= 4.5;
++                }
++                if (reachable) {
++                    const sink = () => {
++                        bot.setControlState('jump', false);
++                        bot.setControlState('forward', false);
++                        bot.setControlState('back', false);
++                        bot.setControlState('left', false);
++                        bot.setControlState('right', false);
++                        if (bot.entity.isInWater && !bot.entity.onGround)
++                            bot.entity.velocity.y -= 0.04; // what holding sneak does
++                    };
++                    bot.on('physicsTick', sink);
++                    const start = Date.now();
++                    let checked = start;
++                    let height = bot.entity.position.y;
 +                    try {
-+                        yield bot.pathfinder.goto(goal);
++                        while (!bot.entity.onGround && !bot.interrupt_code &&
++                            (bot.oxygenLevel === undefined || bot.oxygenLevel >= 6) &&
++                            Date.now() - start < LAND_MS + depth * 600) {
++                            yield wait();
++                            if (Date.now() - checked >= 600) {
++                                if (bot.entity.isInWater && bot.entity.position.y > height - 0.02)
++                                    break;
++                                checked = Date.now();
++                                height = bot.entity.position.y;
++                            }
++                        }
++                        if (bot.entity.onGround)
++                            yield wait();
 +                    }
-+                    catch (err) {
-+                        if (err.name !== 'NoPath') throw err;
-+                        // A buried block has no visible face in the current world.
-+                        // Tunnel next to it first, then check reach and line of sight again.
-+                        yield bot.pathfinder.goto(new mineflayer_pathfinder_1.goals.GoalGetToBlock(closest.position.x, closest.position.y, closest.position.z));
-+                        yield bot.pathfinder.goto(goal);
++                    finally {
++                        bot.removeListener('physicsTick', sink);
 +                    }
-                     yield mineBlock(bot, closest, options);
-                     // TODO: options.ignoreNoPath
-                     break;
-@@ -190,8 +199,6 @@
-                 throw (0, Util_1.error)('UnresolvedDependency', 'The mineflayer-collectblock plugin relies on the mineflayer-tool plugin to run!');
++                }
++            }
++        }
++        if (!bot.entity.onGround && !bot.entity.isInWater && [-0.1, -1.1, -2.1].some(height => blockAt(height).boundingBox === 'block')) {
++            const sink = () => bot.setControlState('jump', false);
++            bot.on('physicsTick', sink);
++            const start = Date.now();
++            try {
++                while (!bot.entity.onGround && !bot.interrupt_code && Date.now() - start < LAND_MS) {
++                    yield wait();
++                }
++            }
++            finally {
++                bot.removeListener('physicsTick', sink);
++            }
++        }
++        if (!bot.entity.onGround && isWater(blockAt(1.62)) && !noAirAbove) {
++            bot.setControlState('jump', true);
++            for (let i = 0; i < 20 && isWater(blockAt(1.62)) && !bot.interrupt_code; i++)
++                yield wait();
++        }
++    });
++}
+ const equipToolOptions = {
+     requireHarvest: true,
+     getFromChest: true,
+@@ -218,6 +331,12 @@ class CollectBlock {
              }
-             if (this.movements != null) {
--                this.movements.dontMineUnderFallingBlock = false;
--                this.movements.dontCreateFlow = false;
-                 this.bot.pathfinder.setMovements(this.movements);
-             }
-             if (!optionsFull.append)
+         });
+     }
++    /**
++     * Gets the bot onto the ground, or afloat with its head out of the water, before a dig. See landFirst.
++     */
++    landFirst(block) {
++        return landFirst(this.bot, block);
++    }
+     /**
+      * Loads all touching blocks of the same type to the given block and returns them as an array.
+      * This effectively acts as a flood fill algorithm to retrieve blocks in the same ore vein and similar.

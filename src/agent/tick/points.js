@@ -6,7 +6,7 @@
 // list is its priority. Each agent has its own list, a copy of the stock modes; what is added here is that a
 // module's modes are its own: they go into its agent's list, leave it with the module, and never take a name
 // from another by accident.
-import { defineRegistry } from '../framework/index.js';
+import { defineRegistry, defineSlot } from '../framework/index.js';
 import { modeNamed, registerMode, unregisterMode } from '../modes.js';
 
 /**
@@ -31,3 +31,24 @@ export const MODES = defineRegistry({
         return () => unregisterMode(modes, mode);
     },
 });
+
+/**
+ * Which of Mindcraft-CE's combat answers a module gives instead: `{ defend, flee, creepers }`, each true for a part
+ * the module takes (src/agent/combat.js).
+ *
+ * CE works out once a round of the modes what to do about the enemies around the bot, and hands it to
+ * `self_defense` (the fight), `self_preservation` (getting away) or `aggression` (going further). A module whose own
+ * fight, retreat or creeper answer runs instead takes that part, and CE plans the rest. The threat reflexes answer
+ * all three: their fight is the mode named `self_defense`, and their mob and creeper reflexes get the bot away, so
+ * CE plans for `aggression` alone. With no answer CE plans every part.
+ */
+export const COMBAT_TAKEN = defineSlot({ name: 'combat_taken', about: 'Which of Mindcraft-CE\'s combat answers a module gives instead' });
+
+/**
+ * Whether a module raises the bot's shield: true when one does.
+ *
+ * Mindcraft-CE's arrow watch (the tick reflexes) raises the shield in the off hand against what is shot at the bot
+ * and turns it to it. A module with its own shield (the threat reflexes') answers, and the arrow watch stands aside,
+ * so the one shield has one owner. With no answer the arrow watch has it.
+ */
+export const SHIELD_BEARER = defineSlot({ name: 'shield_bearer', about: 'Whether a module raises the bot\'s shield, so Mindcraft-CE\'s arrow watch stands aside' });

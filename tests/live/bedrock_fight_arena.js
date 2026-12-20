@@ -73,7 +73,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { shieldTuning } = await import('../../src/agent/reflexes/shield.js');
@@ -99,7 +99,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    assert.ok(installFairPlay(agent, { memoryDir: tempDir('bedrock-arena-memory-') }), 'fair play installed');
+    assert.ok(fairPlayAsAtStart(agent, { memoryDir: tempDir('bedrock-arena-memory-') }), 'fair play installed');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('bedrock-arena-orders-') });
     assert.ok(reflexes, 'the threat reflexes installed');
     bot.on('threat_reflex', event => events.push(event));

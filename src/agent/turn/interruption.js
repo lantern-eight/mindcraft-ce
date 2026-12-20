@@ -10,6 +10,8 @@ import { selfPrompterOf } from '../self_prompting/points.js';
  * - nothing of its own was interrupted (the bot was idle);
  * - the action interrupted is one that resumes by itself (`agent.actions.resume_func`);
  * - the bot is prompting itself, and goes on by itself;
+ * - a command is waiting to take over (`agent.actions.waitingToStart`): the model has already chosen what comes
+ *   next;
  * - the interrupting action was cut short in its turn, by something that will tell of it. Its own timeout
  *   does not count: nothing else is coming, and the bot would stand still with nobody told.
  * @param {object} agent
@@ -24,7 +26,7 @@ import { selfPrompterOf } from '../self_prompting/points.js';
  */
 export function tellOfInterruption(agent, { action, by, why = '', result = null }) {
     const cutShort = Boolean(result?.interrupted) && !result.timedout;
-    if (!action || agent.actions.resume_func || selfPrompterOf(agent).isActive() || cutShort) return false;
+    if (!action || agent.actions.resume_func || selfPrompterOf(agent).isActive() || agent.actions.waitingToStart || cutShort) return false;
     const role = convoManager.inConversation() ? agent.last_sender : 'system';
     const logs = agent.bot.modes.flushBehaviorLog();
     agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${action}' was interrupted by ${by}${why ? `: ${why}` : '.'}`

@@ -78,7 +78,7 @@ setSettings({ ...rootSettings, ...settings, ...contenderSettings('ours', { fairP
 const { initBot } = await import('../../src/utils/mcdata.js');
 const { ActionManager } = await import('../../src/agent/action_manager.js');
 const { initModes } = await import('../../src/agent/modes.js');
-const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
 const { MemoryBank } = await import('../../src/agent/memory_bank.js');
 const skills = await import('../../src/agent/library/skills.js');
 
@@ -98,7 +98,7 @@ for (let tries = 0; ; tries++) {
 }
 await delay(2500);
 const agent = standInAgent(NAME, bot, { ActionManager, MemoryBank });
-const contest = await setUpContender({ contender: 'ours', agent, modules: { initModes, installFairPlay, skills }, bedrock: edition === 'bedrock' });
+const contest = await setUpContender({ contender: 'ours', agent, modules: { initModes, setUpFairPlay: fairPlayAsAtStart, skills }, bedrock: edition === 'bedrock' });
 for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, 'difficulty peaceful', 'time set noon', 'weather clear']) await cmd(line, 100);
 const spread = edition === 'bedrock' ? `spreadplayers X Z 0 1 ${NAME}` : `spreadplayers X Z 0 1 false ${NAME}`;
 await tourAndPlace({ bot, agent, name: NAME, route: { ...route, tour: flag('tour') ? route.tour : [], from: [x, y - 1, z] }, handle: contest.handle, cmd, spread });

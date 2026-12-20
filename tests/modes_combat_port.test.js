@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { Vec3 } from 'vec3';
+import minecraftData from 'minecraft-data';
+import { initModes } from '../src/agent/modes.js';
+import { TRAVEL } from '../src/agent/combat.js';
+
+function baseBot(overrides = {}) {
+    const bot = new EventEmitter();
+    Object.assign(bot, {
+        username: 'Bot', health: 20, food: 20, output: '', interrupt_code: false,
+        registry: minecraftData('1.21.6'),
+        entity: { position: new Vec3(0, 64, 0), yaw: 0, pitch: 0, onGround: true },
+        game: { dimension: 'minecraft:overworld', gameMode: 'survival' },
+        entities: {}, players: {},
+        inventory: { items: () => [], slots: {}, emptySlotCount: () => 36, findInventoryItem: () => null },
+        blockAt: position => ({ name: 'air', position, boundingBox: 'empty' }),
+        pathfinder: {
+            goal: null, setMovements() {}, stop() {}, setGoal() {},
+            getPathFromTo: function* () { yield { result: { status: 'success', path: [] } }; },
+        },
+        clearControlStates() {}, setControlState() {}, getControlState() { return false; },
+        nearestEntity() { return null; },
+        ...overrides,
+    });
+    return bot;
+}
+
+function baseAgent(bot, { runAction } = {}) {
+    const started = [];
+    const agent = {
+        name: 'Bot', bot, shut_up: true, last_sender: null,
+        prompter: { profile: {}, getInitModes: () => null },
+        self_prompter: { isActive: () => false, stopLoop() {}, handleUserPromptedCmd() {} },
+        clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
+        requestInterrupt() { bot.interrupt_code = true; },
+        isIdle: () => true,
+        handleMessage() {},
+        openChat() {},
+        actions: {
+            currentActionLabel: '', resume_func: null,
+            runAction: runAction ?? ((label, action) => {
+                started.push(label);
+                return action().then(() => ({ message: '', interrupted: false }));
+            }),
+        },
+    };
+    initModes(agent);
+    agent.bot.modes.loadJson(Object.fromEntries(Object.keys(agent.bot.modes.getJson()).map(name => [name, false])));
+    return { agent, bot, started };
+}
+
+test('TRAVEL uses CE action names', () => {
+    for (const label of ['action:goToCoordinates', 'action:goToRememberedPlace', 'action:moveAway', 'action:goToSurface'])
+        assert.ok(TRAVEL.includes(label), label);
+    assert.ok(!TRAVEL.includes('action:goTo'), 'the upstream command rename was skipped');
+});
+
+test('combat sends self_preservation to get away from a creeper when self_preservation is on', async t => {
+    t.mock.method(console, 'log', () => {});
+    const creeper = { id: 1, name: 'creeper', type: 'hostile', position: new Vec3(2, 64, 0) };
+    const bot = baseBot({
+        entities: { 1: creeper },
+        nearestEntity: match => (match(creeper) ? creeper : null),
+    });
+    const started = [];
+    const { agent } = baseAgent(bot, {
+        runAction: (label, action) => {
+            started.push(label);
+            return action().then(() => ({ message: '', interrupted: false }));
+        },
+    });
+    agent.bot.modes.setOn('self_preservation', true);
+    agent.bot.modes.setOn('self_defense', true);
+    bot.pathfinder.setGoal = () => { bot.interrupt_code = true; };
+    await bot.modes.update();
+    assert.deepEqual(started, ['mode:self_preservation']);
+    assert.match(bot.modes.behavior_log, /creeper/i);
+    await new Promise(resolve => setTimeout(resolve, 520));
+});
+
+test('self_preservation alone can retreat or flee a creeper with the other combat modes off', async t => {
+    t.mock.method(console, 'log', () => {});
+    const creeper = { id: 1, name: 'creeper', type: 'hostile', position: new Vec3(2, 64, 0) };
+    const bot = baseBot({
+        entities: { 1: creeper },
+        nearestEntity: match => (match(creeper) ? creeper : null),
+    });
+    const started = [];
+    const { agent } = baseAgent(bot, {
+        runAction: (label, action) => {
+            started.push(label);
+            return action().then(() => ({ message: '', interrupted: false }));
+        },
+    });
+    // Turn every mode off, then enable only self_preservation.
+    agent.bot.modes.loadJson(Object.fromEntries(Object.keys(agent.bot.modes.getJson()).map(name => [name, false])));
+    agent.bot.modes.setOn('self_preservation', true);
+    bot.health = 6;
+    bot.pathfinder.setGoal = () => { bot.interrupt_code = true; };
+    await bot.modes.update();
+    assert.deepEqual(started, ['mode:self_preservation']);
+    assert.match(bot.modes.behavior_log, /creeper/i);
+    await new Promise(resolve => setTimeout(resolve, 520));
+});
+
+test('a throwing mode is caught and later modes still update', async t => {
+    const error = t.mock.method(console, 'error', () => {});
+    let nearestCalls = 0;
+    const bot = baseBot({
+        blockAt: () => { throw new Error('mode boom'); },
+        nearestEntity: () => { nearestCalls++; return null; },
+    });
+    const { agent } = baseAgent(bot);
+    agent.bot.modes.setOn('self_preservation', true);
+    agent.bot.modes.setOn('self_defense', true);
+    await bot.modes.update();
+    assert.ok(nearestCalls > 0, 'self_defense still updated after self_preservation threw');
+    assert.ok(error.mock.calls.some(call => String(call.arguments[0]).includes('Error in mode self_preservation')));
+});
+
+test('modes do not start while an action is waiting to take over', async () => {
+    let nearestCalls = 0;
+    const bot = baseBot({
+        nearestEntity: () => { nearestCalls++; return null; },
+    });
+    const { agent } = baseAgent(bot);
+    agent.actions.waitingToStart = true;
+    agent.bot.modes.setOn('self_defense', true);
+    await bot.modes.update();
+    assert.equal(nearestCalls, 0);
+    agent.actions.waitingToStart = false;
+    await bot.modes.update();
+    assert.ok(nearestCalls > 0);
+});

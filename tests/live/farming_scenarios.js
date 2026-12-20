@@ -49,7 +49,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { tendField } = await import('../../src/agent/farming/tend.js');
     const { sowField } = await import('../../src/agent/farming/sow.js');
@@ -167,7 +167,7 @@ try {
     function agentIdle() { return !agent.actions?.executing; }
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('farming-memory-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('farming-memory-') });
     assert.ok(storeOf(agent), 'fair play installed, with world memory');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 5 });
 

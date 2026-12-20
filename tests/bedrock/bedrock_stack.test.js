@@ -19,12 +19,9 @@ import blockFactory from 'prismarine-block';
 import physicsModule from 'prismarine-physics';
 import pf from 'mineflayer-pathfinder';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
 const require = createRequire(import.meta.url);
-
-// The Bedrock version this branch works with. The README says the same; one of the tests holds them
-// together.
-const BEDROCK_VERSION = '1.26.60';
 
 // A registry as the bot has it once a server has said hello. On Bedrock the server sends the item list and
 // says whether block ids are hashes, and the registry isn't usable for blocks until it has been told.
@@ -59,7 +56,7 @@ test('mineflayer has both editions', { skip: needsBedrockLibraries }, () => {
     assert.ok(Array.isArray(mineflayer.bedrockTestedVersions), 'the Bedrock adapter is in this mineflayer');
     // The transport from this release on is the one current Bedrock servers speak. npm would pick an older
     // one by itself on Node 22, so package.json names it.
-    assert.equal(require('bedrock-protocol/package.json').version, '3.61.0');
+    assert.equal(require('bedrock-protocol/package.json').version, '3.62.0');
     // A current dedicated server takes a direct connection by a hand-off over HTTP, which is newer than
     // that release. Without it the bot finds no server at the address and the connection times out.
     assert.equal(typeof require('nethernet').pingHttp, 'function', 'the transport can ask a server over HTTP');

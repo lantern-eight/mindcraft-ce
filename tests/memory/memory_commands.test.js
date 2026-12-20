@@ -11,7 +11,7 @@ import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { scopeDir } from '../../src/agent/scope/files.js';
@@ -191,7 +191,7 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
     const memoryDir = tempDir('fair-memory-');
     // Seeing all around: the chest and the sand are on different sides of the bot.
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
-    const handle = installFairPlay(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
+    const handle = fairPlayAsAtStart(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.ok(storeOf(agent), 'world memory is open');
         assert.equal(storeOf(agent).scope, 'world:w1/overworld');
@@ -247,7 +247,7 @@ test('with fair play off, world_memory still records only what was in view, and 
     initModes(agent);
     const memoryDir = tempDir('plain-memory-');
     const config = { fair_play: 'off', world_memory: true, host: 'localhost', port: 1 };
-    assert.equal(installFairPlay(agent, { config, memoryDir }), null, 'fair play is off');
+    assert.equal(fairPlayAsAtStart(agent, { config, memoryDir }), null, 'fair play is off');
     const handle = installWorldMemory(agent, { config, memoryDir, perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.equal(agent.worldMemory, handle);

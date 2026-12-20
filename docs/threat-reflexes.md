@@ -67,6 +67,13 @@ switches, not to `cowardice`: stepping out of a blast or out of a skeleton's sig
 stepping out of lava. `cowardice` keeps its stock meaning and stays off by default; `self_defense` keeps its
 switch, and the actions that pause it still do.
 
+Mindcraft's own combat plans (`src/agent/combat.js`: getting away from a mob the bot can't fight, shooting
+back at archers and flyers, building up out of a pack's reach) are made for `aggression` alone while the
+reflexes are on: they answer the `COMBAT_TAKEN` slot (`src/agent/tick/points.js`), which says which of those
+answers they give instead. Getting away and defending in place are the reflexes' work
+(the fight shoots back with a bow: [The Fight](#the-fight)), and `self_preservation` keeps the rest of its own:
+the water bucket, burning, eating to heal.
+
 ## What the Creeper Reflex Does
 
 It follows how the game behaves (Java Edition): a creeper lights its fuse when its target is within 3
@@ -239,6 +246,28 @@ longer holds, and the mob reflex deals with it as with any mob (cover from an ar
 **One owner per threat.** The mob reflex and the fight share claims: the one that takes a mob keeps it for
 5 s, so they don't take turns over it, each stopping the other. A fight doesn't hold back a crowd retreat or
 an urgent move (low health, a mob aiming); a retreat does hold back the fight from the mobs it ran from.
+
+**With a bow and arrows**, the fight shoots what a sword doesn't answer, from where the bot stands: an archer
+(a skeleton, a stray or a bogged) that has come for the bot and that the fight won't rush (one up on a ledge,
+or more than its gear takes on), and a ghast, a blaze or a phantom in view within 48 blocks. It shoots only
+with a clear line to the mob, not at low health, not with a melee mob within 5 (that is a fight in reach, or
+a retreat), not with a creeper within 7 (the creeper reflex's), and not at a mob a standing order says to
+flee from or leave alone. An archer the fight shoots at is not hidden from. How it shoots is Mindcraft-CE's
+(`fightArchers` and `shootFlyers` in `skills.js`), each arrow under the good-neighbor guard on the bow (no
+player or spared mob in its path, [good-neighbor.md](good-neighbor.md)). A mob the bow can't finish is left to
+the rest of the reflexes for a while, as one the fight gives up on.
+
+Two smaller answers are Mindcraft-CE's too. **A slime or a magma cube in reach** (3.2 blocks) is swiped at where
+the bot stands, whatever it is doing, and never gone after: it hops slowly, harms only by touch, and shows the
+game no target, so the fight never takes one on. With `aggression` on, cubes are aggression's. **With phantoms
+in view and no bow**, a bot with a sword or an axe puts it in hand while idle: a phantom swoops faster than a
+weapon is taken out, and the tick reflex that hits one in reach (`src/agent/tick_reflexes/`) hits with whatever
+is held. Either swaps the item only while nothing else has the bot's hand (`src/agent/hand.js`: a meal, a drawn
+bow, a raised shield, an open window, the walk digging or building); a busy hand swipes with what it holds.
+
+Building up out of a pack's reach (`towerFight`) stays `aggression`'s. With the threat reflexes on, the fight
+takes a pack first where its gear and the standing orders say to (a bot with a sword fights zombies however
+many come), and the mob reflex backs away from the rest.
 
 ## The Shield
 
@@ -616,9 +645,8 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 | `mobs.js` | The hostile mobs around, read the fair way, with the tells the seam reads |
 | `claims.js` | One owner per threat. Pure |
 | `moves.js` | `backOffFrom`, `retreatFrom`, `hitAndStepBack` and `takeCover`, the safe first step, the line of sight over cells the bot knows, and the guard that stops a move behind the shield |
-| `shield.js` | The shield: put in the off-hand, raised and lowered, and which mob a shot is coming from |
+| `shield.js` | The shield: put in the off-hand, raised and lowered as one use of the bot's hand (`src/agent/hand.js`), which mob a shot is coming from, and the eating plugin's meals made to wait for the hand |
 | `shot_beat.js` | The beat of an archer's shots heard, for a game that shows no bow drawn: when the next is due |
-| `item_use.js` | One owner of the use-item channel the shield, eating and a bow share, and the eating plugin made to ask it |
 | `gaze.js` | The guard on every look, for endermen, and on each step of a paced turn |
 | `glance.js` | The glance: turning toward a hit, a sound or a shot from what the bot can't see, and the notes of what it looked at |
 | `danger_zones.js` | The zones: where, how wide, for how long, and what a cell costs to be in. Pure |

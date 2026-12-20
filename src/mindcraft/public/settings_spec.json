@@ -11,7 +11,7 @@
     },
     "minecraft_edition": {
         "type": "string",
-        "description": "Which Minecraft the server runs: Java Edition or Bedrock Edition. Bedrock needs the libraries the bedrock branch pins. For bedrock, minecraft_version is a Bedrock version such as 1.26.60 (or auto), and port is the Bedrock server's, 19132 unless it was changed.",
+        "description": "Which Minecraft the server runs: Java Edition or Bedrock Edition. Bedrock needs the libraries the bedrock branch pins. For bedrock, minecraft_version is a Bedrock version such as 1.26.70 (or auto), and port is the Bedrock server's, 19132 unless it was changed.",
         "default": "bedrock",
         "options": [
             "java",
@@ -238,6 +238,11 @@
         "type": "number",
         "description": "Delay in milliseconds between block placements when using native actions.",
         "default": 0
+    },
+    "restrict_to_inventory": {
+        "type": "boolean",
+        "description": "In cheat or creative mode, place only blocks the bot carries, as in survival, instead of making them out of nothing.",
+        "default": false
     },
     "task": {
         "type": "object",

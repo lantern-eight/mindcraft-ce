@@ -19,8 +19,12 @@
 //     plugin), for the rule about players and mobs (mobs.js): every swing by a skill, a reflex or generated code
 //     goes through one of the two. A player's leave to hunt is used up in the innermost band, `tally`, by a swing
 //     that goes out: one refused for reach, or not made, uses up nothing.
+//   - The bot's bow is stood in for the same rule (the `protect` band of `DEACTIVATE_ITEM`, which lets a drawn
+//     arrow go): an arrow whose flight would hit a player or a mob the rule spares, before anything else on its
+//     way, is not let go (line_of_fire.js). How long it was drawn is watched on `ACTIVATE_ITEM`.
 //   - The gate closer (gates.js) hears of every click on a block in the innermost band of `ACTIVATE_BLOCK`,
-//     `route`: a click refused for a hazard or for reach leaves the steps it planned as they were.
+//     `route`: a click refused for a hazard or for reach leaves the steps it planned as they were. What the bot
+//     opened is noted by an observer of the same pipeline, from the clicks that went out.
 //   - Placing a block, clicking one, and using the item in the hand are stood in the same way (the `protect`
 //     band of each), for the rule about lava, fire and TNT (hazards.js): each asks only when one of those is in
 //     the bot's hand, about the spot it would land.
@@ -30,11 +34,13 @@
 //     that move items in a window (a slot clicked, a transfer, a move). Opening and looking are never refused.
 import pf from 'mineflayer-pathfinder';
 import {
-    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, CLICK_WINDOW, DIG, MOVE_SLOT_ITEM, OPEN_BLOCK, PLACE_BLOCK,
-    PLACE_BLOCK_WITH_OPTIONS, PUT_AWAY, PUT_SELECTED_ITEM_RANGE, TRANSFER,
+    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, CLICK_WINDOW, DEACTIVATE_ITEM, DIG, MOVE_SLOT_ITEM, OPEN_BLOCK,
+    PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, PUT_AWAY, PUT_SELECTED_ITEM_RANGE, TRANSFER,
 } from '../body/points.js';
 import { takeTrust } from '../library/chest_rule.js';
+import { editionOf } from '../edition/index.js';
 import { hazardOf } from './hazards.js';
+import { arrowSpeed, firstHit } from './line_of_fire.js';
 
 const guarded = new WeakMap(); // bot -> protector
 let patched = false;
@@ -69,19 +75,23 @@ function adviceFor(reason, where) {
 }
 
 /**
- * Has a module's bot shut the gates and doors it opens to walk through (gates.js), for as long as the module is
- * on: each route the pathfinder is about to walk is handed to the closer, which adds the clicks that shut them,
- * and every click of the bot's on a block goes through it (the `route` band of `ACTIVATE_BLOCK`, past the bands
- * that can refuse a click), so it learns which gates the bot opened and can pass over a shutting click not needed.
- * A click refused before it reaches the closer leaves the route's planned steps as they were.
+ * Has a module's bot shut the gates, doors and trapdoors it opens (gates.js), for as long as the module is on and
+ * `shutting()` says so: each route the pathfinder is about to walk is handed to the closer, which adds the clicks
+ * that shut them, and every click of the bot's on a block goes through it (the `route` band of `ACTIVATE_BLOCK`,
+ * past the bands that can refuse a click), so it can pass over a shutting click not needed. What the bot opened is
+ * noted by watching its clicks (an observer of `ACTIVATE_BLOCK`): only one that went out counts, so a click
+ * refused before it reaches the closer, or passed over by it, opens nothing.
  * @param {object} ctx - the module's context
  * @param {object} closer - from gates.js
+ * @param {object} [options]
+ * @param {() => boolean} [options.shutting] - whether the bot shuts what it opens now (its door_closing mode)
  */
-export function guardGates(ctx, closer) {
+export function guardGates(ctx, closer, { shutting = () => true } = {}) {
     const bot = ctx.bot;
     if (typeof bot.on === 'function') {
         ctx.listen(bot, 'path_update', results => {
-            if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
+            if (!shutting()) closer.endWalk();
+            else if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
         });
         // The route being walked is done with when it is reached, stopped, reset or swapped for another goal, or
         // the bot dies on it. A route that follows is handed over by its own path_update.
@@ -89,15 +99,42 @@ export function guardGates(ctx, closer) {
             ctx.listen(bot, event, () => closer.endWalk());
         }
     }
-    // The pipeline is sync: the click's own promise is handed back, and the closer hears of it once it is made.
+    // The clicks passed over here, which the observer below is not to take for clicks made.
+    const passed = new WeakSet();
+    // The pipeline is sync: a click passed over answers as a made one does, with a promise.
     ctx.intercept(ACTIVATE_BLOCK, 'route', (next, block, ...rest) => {
-        const position = block?.position;
-        const way = position ? closer.beforeClick(position) : { click: true, opening: false };
-        if (!way.click) return Promise.resolve(undefined);
-        const result = next(block, ...rest);
-        if (position) Promise.resolve(result).then(() => closer.afterClick(position, way), () => {});
-        return result;
+        if (!block?.position || closer.beforeClick(block.position)) return next(block, ...rest);
+        passed.add(block);
+        return Promise.resolve(undefined);
     });
+    // Told as the call returns, before a band that waits (fair play's look first) has passed it on: the block is
+    // as the caller had it, from before the click, and the bot is where it clicked from. Whether the click went
+    // out is known once its promise settles.
+    ctx.observe(ACTIVATE_BLOCK, ({ outcome, args: [block], result }) => {
+        if (outcome !== 'done' || !block?.position || !bot.entity?.position) return;
+        const at = bot.entity.position.clone?.() ?? { ...bot.entity.position };
+        Promise.resolve(result).then(() => {
+            if (passed.has(block)) { passed.delete(block); return; }
+            closer.noteClick(block, at);
+        }, () => { passed.delete(block); });
+    });
+}
+
+/**
+ * Clicks shut, from where the bot stands, the gates the closer says are due (gates.js `toShut`): those it opened
+ * that no walk shuts, once it is through them. Each click goes through the bot's `activateBlock`, so the bands that
+ * guard a click (reach, hazards) see it too; one refused is tried again a little later.
+ * @param {object} bot
+ * @param {object} closer - from gates.js
+ * @param {(position: {x: number, y: number, z: number}) => object|null} blockOf - the block to click at a cell
+ */
+export function shutBehind(bot, closer, blockOf) {
+    if (!bot.entity?.position) return;
+    for (const cell of closer.toShut(bot.entity.position)) {
+        const block = blockOf(cell);
+        if (!block) continue;
+        try { bot.activateBlock(block)?.catch?.(() => {}); } catch { /* refused: tried again a little later */ }
+    }
 }
 
 /**
@@ -156,6 +193,52 @@ export function guardAttacks(ctx, rule) {
         const reason = rule.refusal(entity);
         if (reason) throw attackRefusal(reason);
         return next(entity, ...rest);
+    });
+}
+
+/**
+ * Puts a module's bot's bow under the rule for players and mobs, for as long as the module is on: a drawn arrow
+ * that would hit a player or a mob the rule spares, before anything else on its way, is not let go. The draw is put
+ * down instead, as a player puts it down, by turning to another slot of the hotbar and back, which the game takes
+ * as a stop without a shot, and the edition is told the item is no longer in use (`endItemUse`: on Bedrock the
+ * flag can only be read). The bot hears of it as a `shot_held` event with the reason, since a skill drawing in a
+ * loop has no refusal to read. Nothing is asked of a draw of anything but a bow in the main hand.
+ *
+ * The draw's start is watched on `ACTIVATE_ITEM` (a use that went out, so a draw refused is no draw), and the
+ * judgment stands in the `protect` band of `DEACTIVATE_ITEM`: a draw put down never reaches the let-go, and the
+ * hand's record, which watches the let-go, takes the bow as out of use all the same.
+ * @param {object} ctx - the module's context: the guard is on until it stops
+ * @param {{refusal: (entity: object) => object|null}} rule - from mobs.js
+ * @param {object} options
+ * @param {() => object[]} options.entitiesNear - the mobs and players the bot knows of round it
+ * @param {(x: number, y: number, z: number) => boolean} options.solidAt - whether the bot knows a cell to be solid
+ * @param {() => number} [options.now]
+ */
+export function guardShots(ctx, rule, { entitiesNear, solidAt, now = Date.now }) {
+    const { bot } = ctx;
+    let drawnAt = null;
+    const bowInHand = () => bot.heldItem?.name === 'bow';
+    ctx.observe(ACTIVATE_ITEM, ({ outcome, args }) => {
+        if (outcome === 'done' && !args[0] && bowInHand()) drawnAt = now();
+    });
+    ctx.intercept(DEACTIVATE_ITEM, 'protect', (next, ...args) => {
+        const since = drawnAt;
+        drawnAt = null;
+        if (since === null || !bowInHand() || !bot.entity) return next(...args);
+        const me = bot.entity;
+        const target = firstHit({
+            from: { x: me.position.x, y: me.position.y + (me.eyeHeight ?? 1.62) - 0.1, z: me.position.z },
+            yaw: me.yaw, pitch: me.pitch, speed: arrowSpeed(now() - since),
+            entities: entitiesNear().filter(entity => entity !== me && entity.id !== me.id), solidAt,
+        });
+        const reason = target ? rule.refusal(target) : null;
+        if (!reason) return next(...args);
+        const slot = bot.quickBarSlot;
+        bot.setQuickBarSlot((slot + 1) % 9);
+        bot.setQuickBarSlot(slot);
+        editionOf(bot.registry).endItemUse(bot);
+        bot.emit?.('shot_held', { entity: target, reason });
+        return undefined;
     });
 }
 

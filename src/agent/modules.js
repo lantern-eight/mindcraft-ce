@@ -10,6 +10,7 @@ import { scopeOf } from './scope/scope.js';
 import selfPrompting from './self_prompting/index.js';
 import vision from './vision/index.js';
 import npcGoals from './npc/index.js';
+import tickReflexes from './tick_reflexes/index.js';
 import fairPlay from './fairplay/index.js';
 import worldMemory from './memory/index.js';
 import routing from './corridor/index.js';
@@ -34,6 +35,8 @@ export const MODULES = Object.freeze([
     vision,
     // Mindcraft-CE's NPC goals, for a profile that has some (npc).
     npcGoals,
+    // Mindcraft-CE's reflexes on the physics tick, and its record of what the hand is busy with.
+    tickReflexes,
     // First: it locks cheat mode, and makes the fair legs and corridors itself when it is on.
     fairPlay,
     // Records under fair play's rules of sight when they are in force, and its own when not.
@@ -96,4 +99,15 @@ export function startModules(agent, manifests, { config = settings } = {}) {
  */
 export async function endModules(agent) {
     await kernelOf(agent)?.end({ deadlineMs: END_DEADLINE_MS });
+}
+
+/**
+ * The modules' end for a process that is going already and waits for nothing (an uncaught error, a
+ * `process.exit` that did not come through the agent's): every "end" handler is called, and what it does at once
+ * is done. World memory's last save is synchronous, so it is written. After `endModules` this does nothing: the
+ * end comes once.
+ * @param {object} agent
+ */
+export function endModulesNow(agent) {
+    kernelOf(agent)?.end({ deadlineMs: 0 });
 }

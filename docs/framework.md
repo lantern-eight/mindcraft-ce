@@ -98,9 +98,15 @@ own: what it attaches through that one lasts until the lifetime comes again.
   are set up, lifetime by lifetime in the modules' order, as a real start tells them.
 - **A handler that throws stops the agent,** like a failed setup. One the bot's events bring (a spawn, a change
   of world) stops it through its exit, so the history and the other modules' files are saved first.
+- **Modules set up together are all set up, or none is.** When one fails, the ones set up with it are taken
+  off again, and a module whose setup threw is forgotten, so the same call can be made again.
 - **`end` is waited for.** Every handler is called at once, in order; the promises they return are waited
-  for, up to 3 seconds, and the process exits after. The agent goes through it on every exit: a kick, a
-  lost connection, `!restart`, a spawn that never came, and a stop asked by the MindServer or Ctrl-C.
+  for, up to 3 seconds, and the process exits after. The agent goes through it on every exit
+  (`agent.exit`): a kick, a lost connection, `!restart`, a spawn that never came, and a stop asked by the
+  MindServer or Ctrl-C. A module that reaches the exit again from its own end waits for the same exit.
+- **A process that goes any other way still calls `end`, and waits for nothing.** An uncaught error, or a
+  `process.exit` that did not come through the agent's: the handlers are called as the process exits, and
+  only what they do at once is done. So save synchronously at `end` if you can, as world memory does.
 
 ## Slots
 
@@ -290,9 +296,9 @@ THE LIFE: the bot's own moments
 | `src/agent/npc/points.js` | The slot `NPC`: the agent's NPC goals and blueprints, which the prompt's `$BLUEPRINTS` asks for |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
-| `src/agent/tick/points.js` | The registry `MODES` |
-| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM`. Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
-| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_WAY`, `DROP_LOOK`, `SEARCH_LOOK`, `EXPLORE_WAY`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
+| `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, and `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside |
+| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM`, `DEACTIVATE_ITEM`, `CONSUME`. Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
+| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `EXPLORE_WAY`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
@@ -324,6 +330,27 @@ must not be able to reach the kernel and detach a guard.
 on, each lifetime with the modules attached at it, each slot with the module that answers it, each pipeline
 with who stands in it, and each registry with what was added to it. The same setup always gives the same text, so two
 listings can be compared line by line.
+
+## By Hand: Tests, Live Scenes, a Host of Your Own
+
+An agent started the usual way gets its modules from the list. A test or a live scene sets them up itself:
+
+| Call | What it does |
+|---|---|
+| `runAlone(manifest, agent, options)` | Sets one module up on an agent, which gets a kernel if it has none. Answers the module's handle, or null when its settings leave it off |
+| `runTogether(manifests, agent, options)` | Sets several up together, as a start does: on a bot already in the world, each is told of the world only once all are set up |
+| `installX(agent, options)` | Each module's own installer (`installFairPlay`, `installWorldMemory`, `installSmelting`, ...): that module alone, through `runAlone` |
+| `runTogether([fairPlay, worldMemory, routing], agent, options)` | Fair play as a start sets it up, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
+
+`options.config` is the settings to go by, in place of `settings.js`. `tests/helpers/slots.js` answers a slot
+for a test (`answer`, `silence`), and `tests/helpers/attach.js` sets up one piece of a module.
+
+- **A kernel is one agent's.** Hand every call the same agent object: a bot whose kernel was made for another
+  object (a helper handed the bot by itself, before the agent) refuses a module set up on the agent, since
+  that module would be handed the other object as `ctx.agent`. Set the agent's modules up first, or make the
+  agent object once and hand it to every call.
+- **A host of its own ends the kernel before its process goes** (`kernelOf(agent).end()`), which is where a
+  module makes its last save. An `Agent` does this on every way out.
 
 ## Your Own Modules
 

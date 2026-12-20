@@ -16,6 +16,7 @@
 //   5. Vines up a tree trunk.
 //   6. Back down the vines of 5, the way it came up: climbed down, not jumped, nor dug.
 //   7. A stone shaft with the bot at its bottom, blocks in its bag and no pickaxe: it builds a pillar up and out.
+//   8. A ladder up a shaft through a shut trapdoor: clicked open and climbed through, not dug.
 //
 // Each must succeed in any view and at any turn speed: slower is fine, a fall or a stall is not. Run it with
 // MC_TEST_TURN=instant (and MC_TEST_VIEW=all) to compare: tests/helpers/live_view.js reads both. Each scene is
@@ -62,7 +63,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -84,7 +85,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('turning-live-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('turning-live-') });
     assert.ok(handle, 'fair play is on');
     console.log(JSON.stringify({ view: LIVE_VIEW, turn: LIVE_TURN, turnSpeed: handle.policy?.turn_speed ?? null }));
 
@@ -366,6 +367,33 @@ try {
             for (let y = G; y < G + DEPTH; y++) if (rawName(10, y, Z) === 'dirt') pillar++;
             assert.ok(pillar >= DEPTH - 1, `it built its way up: ${pillar} dirt in the shaft`);
             return { ...trip, used: 16 - count('dirt'), pillar };
+        });
+    }
+
+    // ---- 8. Up a ladder through a shut trapdoor ----
+    {
+        const Z = 800, TOP = G + 5;
+        // A block of stone five high with a shaft one block across, a ladder up its south wall, and an oak trapdoor
+        // shut in the top over it, facing the ladder's way: open, it is climbed like the ladder.
+        await build(-4, Z - 6, 20, Z + 6, [
+            `fill 8 ${G} ${Z - 2} 12 ${TOP} ${Z + 2} stone`,
+            `fill 10 ${G} ${Z} 10 ${TOP - 1} ${Z} ${stage.block('ladder', { facing: 'north' })}`,
+            `setblock 10 ${TOP} ${Z} ${stage.block('oak_trapdoor', { facing: 'north', half: 'top' })}`,
+        ]);
+        await placeAt(10, G, Z, 0);
+        await cmd(`clear ${NAME}`);
+        await settled();
+
+        await step('8: up a ladder through a shut trapdoor: clicked open and climbed through, nothing dug', async () => {
+            const hatch = bot.blockAt(new Vec3(10, TOP, Z));
+            const trip = await walk({ x: 11, y: TOP + 1, z: Z }, { deadlineMs: 60000 });
+            assert.ok(trip.left <= 1.5, `it stopped ${trip.left} blocks short (the hatch as built: ${hatch?.name} ${JSON.stringify(hatch?.getProperties?.())}): ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            assert.equal(trip.damage, 0, `it took no fall: ${JSON.stringify(trip)}`);
+            const changed = [];
+            if (!rawName(10, TOP, Z).endsWith('trapdoor')) changed.push(`10,${TOP},${Z}:${rawName(10, TOP, Z)}`);
+            for (let y = G; y < TOP; y++) if (rawName(10, y, Z) !== 'ladder') changed.push(`10,${y},${Z}:${rawName(10, y, Z)}`);
+            assert.deepEqual(changed, [], `the hatch and the ladder are as built: ${JSON.stringify(trip)}\n  ${trip.routes.join('\n  ')}`);
+            return trip;
         });
     }
 

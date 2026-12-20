@@ -32,13 +32,15 @@ export const ATTACK_REACH = defineSlot({ name: 'attack_reach', about: 'Whether a
 export const FACE_BEFORE_HIT = defineSlot({ name: 'face_before_hit', about: 'Turns the bot to a mob before a single hit' });
 
 /**
- * Another way of digging down: `async (bot, distance) => boolean`.
+ * Whether digDown digs a staircase instead of a shaft: true when it does.
  *
  * Mindcraft's digDown digs the column under the bot's feet, and before each block reads the two below it for
- * lava, water or a drop. A player standing there can't see those: they are still inside the ground. Fair play
- * answers with a staircase, which sees each block it will stand on before stepping onto it (stairs_down.js).
+ * lava, water or a drop. A player standing there can't see those: they are still inside the ground. The staircase
+ * is Mindcraft-CE's own, the one goToPosition digs toward a goal far below (`digDownToward` in skills.js), aimed
+ * `distance` blocks down and as far ahead the way the bot faces: it sees each block before the bot stands on it.
+ * Fair play answers true, unless its rules of sight see all round. With no answer, the shaft.
  */
-export const DIG_DOWN_WAY = defineSlot({ name: 'dig_down_way', about: 'Another way of digging down than the column under the feet' });
+export const DIG_DOWN_STAIRS = defineSlot({ name: 'dig_down_stairs', about: 'Whether digDown digs a staircase instead of a shaft', fallback: false });
 
 /**
  * A way of looking for a drop that didn't come: `async (bot, cell, how) => boolean`, true when it did something

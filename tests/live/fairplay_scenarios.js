@@ -64,7 +64,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { SEARCH_HINT: MEMORY_HINT, SEARCH_HINT_NO_MEMORY } = await import('../../src/agent/fairplay/commands.js');
     const SEARCH_HINT = worldMemory ? MEMORY_HINT : SEARCH_HINT_NO_MEMORY; // the sentence an empty search gets
     const { getCommand } = await import('../../src/agent/commands/index.js');
@@ -96,7 +96,7 @@ try {
     bot.on('mining_progress', ({ message }) => agent.actions.reportProgress(message));
     initModes(agent);
     // What the bot remembers goes to a throwaway folder either way, never into this repository.
-    const handle = installFairPlay(agent, {
+    const handle = fairPlayAsAtStart(agent, {
         memoryDir: mkdtempSync(path.join(tmpdir(), 'fair-live-memory-')),
     });
     assert.ok(handle, 'fair play installed');

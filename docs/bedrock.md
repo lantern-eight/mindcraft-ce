@@ -12,7 +12,7 @@ of the box. On `main`, a bot set to Bedrock stops with a message that says to us
 
 ## Status
 
-Checked against a Bedrock Dedicated Server, versions 1.26.60 and 1.26.63, in survival and offline mode.
+Checked against a Bedrock Dedicated Server, version 1.26.71, in survival and offline mode.
 
 | | |
 |---|---|
@@ -55,7 +55,7 @@ and trading have scripts of their own (`crafting_scenarios.js`, `mining_scenario
 
    ```js
    "minecraft_edition": "bedrock",
-   "minecraft_version": "auto",   // or the server's version, such as "1.26.60"
+   "minecraft_version": "auto",   // or the server's version, such as "1.26.70"
    "host": "the server's address",
    "port": 19132,                 // the Bedrock server's game port; -1 also means 19132
    "auth": "offline",
@@ -75,11 +75,11 @@ and trading have scripts of their own (`crafting_scenarios.js`, `mining_scenario
 A Bedrock server refuses a client that speaks another protocol version, and the libraries learn a new
 version some days after it is released. What that means in practice:
 
-- **The bot speaks 1.26.60.** Releases 1.26.61 to 1.26.63 use the same protocol, and the bot joins them
-  as it joins 1.26.60: every step of the smoke test below passes on 1.26.63. With `minecraft_version` on
-  `"auto"` nothing needs setting for them.
+- **The bot speaks 1.26.70.** Release 1.26.71 uses the same protocol, and the bot joins it as it joins
+  1.26.70: every step of the smoke test below passes on 1.26.71. With `minecraft_version` on `"auto"`
+  nothing needs setting for it.
 - **A release that changes the protocol locks the bot out** until the libraries have it. Small releases
-  usually don't change it; a new second or third number (1.26.70, 1.27) usually does.
+  usually don't change it; a new second or third number (1.26.80, 1.27) usually does.
 - **Consoles can't be held back.** They update themselves, and they join only a server whose version
   matches theirs. A server that consoles play on therefore has to be kept current, and on such a server
   the bot will be shut out for a while after an update that changes the protocol. Holding the server back
@@ -144,7 +144,7 @@ they are written down so nobody looks into them again.
   `water` and `lava` with a `liquid_depth` state.
 - **The adapter's `updateSign` is ignored** unless the server opened that sign for the bot first. No skill
   writes signs.
-- **mineflayer warns that 1.26.60 to 1.26.63 are untested.** They work.
+- **mineflayer warns that 1.26.70 is untested.** It works, and so does 1.26.71.
 
 ## Testing
 

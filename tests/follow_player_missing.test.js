@@ -74,6 +74,8 @@ test('a follow begun on where the player was last seen goes after the live playe
     const bot = loneBot(['Steve']);
     bot.registry = registryFactory(GAME_VERSION);
     const goals = [];
+    const unpaused = [];
+    bot.modes.unpause = name => unpaused.push(name);
     bot.pathfinder = { setMovements() {}, setGoal: goal => goals.push(goal) };
     // Out of view: what the bot knows of Steve is a stand-in, where he was last seen.
     const lastSeen = { id: 2, type: 'player', username: 'Steve', position: new Vec3(6, 64, 0) };
@@ -87,7 +89,10 @@ test('a follow begun on where the player was last seen goes after the live playe
     t.mock.timers.tick(500);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(goals.at(-1).entity, live, 'the follow goes after the live player');
+    unpaused.length = 0;
     bot.interrupt_code = true;
     t.mock.timers.tick(500);
-    assert.equal(await following, true);
+    assert.equal(await following, false, 'an interrupted follow reports that it did not finish');
+    assert.equal(goals.at(-1), null, 'the follow goal is cleared');
+    assert.deepEqual(unpaused, [], 'an interrupted follow leaves the modes to whatever stopped it');
 });

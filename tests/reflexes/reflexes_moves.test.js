@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { firstStep, safeCell, guardStep, retreatFrom, backAwayFacing, wayOut, hitAndStepBack } from '../../src/agent/reflexes/moves.js';
 import { createShield } from '../../src/agent/reflexes/shield.js';
-import { createItemUse } from '../../src/agent/reflexes/item_use.js';
 import '../../src/agent/bedrock/edition.js';
 import { answer } from '../helpers/slots.js';
 import { KEY_WALK } from '../../src/agent/body/points.js';
@@ -94,7 +93,7 @@ function guardedBot() {
         clearControlStates: () => did.push('stand'),
         pathfinder: { setGoal: () => {}, setMovements: () => {} },
     };
-    const shield = createShield(bot, { use: createItemUse() });
+    const shield = createShield(bot);
     return { bot, did, shield };
 }
 

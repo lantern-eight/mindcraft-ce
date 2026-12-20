@@ -17,6 +17,7 @@ import minecraftData from 'minecraft-data';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { MOB_RULE } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
+import { noteAggro } from '../../src/utils/mcdata.js';
 
 const HOSTILE = new Set(['zombie', 'skeleton', 'creeper']);
 const at = (x, y, z) => ({ x, y, z });
@@ -329,6 +330,24 @@ test('installed, the bot is refused a fenced-in animal, a calf, a named mob and 
     assert.equal(bot.hits.length, 3, 'stopped, nothing is refused');
     assert.equal(sparedBy(bot, animal('cow', 3.5, 3.5)), null);
     assert.ok(getCommand('!attackPlayer', agent), 'and the command is back');
+});
+
+test('installed, a fenced-in animal the bot went for still uses up the leave: being struck makes it no enemy', async () => {
+    const bot = farmBot();
+    const agent = { bot, name: 'Bot', handleMessage: async () => false, openChat: () => {} };
+    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } } });
+    try {
+        await agent.handleMessage('Steve', '!allowHunt llama');
+        // A llama leaves a player alone until it is struck: Mindcraft-CE counts one it went for as hostile.
+        const first = animal('llama', 3.5, 3.5), second = animal('llama', 2.5, 2.5);
+        // As Mindcraft-CE's attack skills do: the mob attacked on purpose is remembered as provoked.
+        noteAggro(first, 60000);
+        bot.attack(first);
+        bot.attack(first);
+        assert.deepEqual(bot.hits, [first.id, first.id]);
+        noteAggro(second, 60000);
+        assert.throws(() => bot.attack(second), error => error.reason === 'penned', 'the leave went on the first llama');
+    } finally { on.stop(); }
 });
 
 test('installed, each half of the rule follows its own setting', () => {

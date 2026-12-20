@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
 // The shield: a carried shield goes in the off-hand, and goes up where a player would raise it.
 //
-//   createShield(bot, { use })   the bot's shield: put it in the off-hand, raise it, lower it
+//   createShield(bot)            the bot's shield: put it in the off-hand, raise it, lower it
 //   shotComing(mobs)             the mob about to loose a shot at the bot, to hold the shield up against
+//   shareEating(ctx)             the eating plugin's meals wait while the shield is up
 //
 // The moves that raise it are the fight (melee.js), the back-out of range from an archer with no cover near
 // (moves.js, for the mob reflex), and the back-off from a lit creeper the bot can't get clear of in time
@@ -25,11 +26,16 @@
 //     skeletons on either side of the bot cost it 16 damage round its shield. Then it fights on unshielded,
 //     as it did before it had one.
 //   - **Never against a witch** (wehos/mc-agent-neko): its splash potions land round a shield.
-//   - **One owner of the use-item channel** (item_use.js): the shield doesn't go up in the middle of a meal,
-//     and a meal waits for it to come down.
+//   - **One use of the hand at a time** (src/agent/hand.js, the bot's one record of its hand): the shield
+//     doesn't go up in the middle of a meal, and a meal waits for it to come down. A player can do only one of
+//     raising a shield, eating and drawing a bow at a time. Left alone, the eating plugin would take food in
+//     hand and drop the shield in the middle of a block, and the shield would cut a meal short.
+//     (asanrivas/mindcraft found the same with mineflayer-pvp and auto-eat: one owner at a time.)
 // Raising it is the edition's answer (raiseShield): using the off-hand on Java, sneaking on Bedrock.
 import { editionOf } from '../edition/index.js';
 import { withoutAction } from '../action_context.js';
+import { takeHand } from '../hand.js';
+import { EAT } from '../body/points.js';
 
 export const SHIELD = 'shield';
 export const BLOCK_WITHIN = 16;     // an archer's range: a skeleton shoots from about 15 blocks
@@ -99,12 +105,12 @@ export function shotWindow(now = Date.now) {
 /**
  * The bot's shield.
  * @param {object} bot
- * @param {object} options
- * @param {object} options.use - the use-item channel (item_use.js)
+ * @param {object} [options]
  * @param {() => number} [options.now]
  */
-export function createShield(bot, { use, now = Date.now }) {
+export function createShield(bot, { now = Date.now } = {}) {
     let up = false, raisedAt = null;
+    let release = null; // gives the hand back (hand.js), while it is up
     const edition = () => editionOf(bot.registry);
     const has = () => offHandOf(bot)?.name === 'shield';
 
@@ -128,13 +134,15 @@ export function createShield(bot, { use, now = Date.now }) {
             return has();
         },
         /**
-         * Raises it, if there is one in the off-hand and the channel is free (not in the middle of a meal).
+         * Raises it, if there is one in the off-hand and the hand is free (not in the middle of a meal).
          * The caller stands still while it is up.
          * @returns {boolean} whether it is up
          */
         raise() {
             if (up) return true;
-            if (!has() || !use.take(SHIELD)) return false;
+            if (!has()) return false;
+            release = takeHand(bot, SHIELD);
+            if (!release) return false;
             edition().raiseShield(bot, true);
             up = true;
             raisedAt = now();
@@ -147,7 +155,32 @@ export function createShield(bot, { use, now = Date.now }) {
             raisedAt = null;
             // An action that was stopped turns down its own controls (action_context.js); this one must go through.
             withoutAction(() => edition().raiseShield(bot, false));
-            use.release(SHIELD);
+            release?.();
+            release = null;
         },
     };
+}
+
+/**
+ * Makes the bot's eating plugin wait for the hand, and pass up a meal while something else has it (the shield,
+ * a drawn bow). Both editions' plugins sit at `bot.autoEat` and start every meal through its `eat` (the Java
+ * plugin's look at hunger calls `this.eat()`, Bedrock's calls `eat` on the object it handed out), so standing in
+ * that one call (the `share` band of a meal, body/points.js) covers every meal they start. A meal passed up is no
+ * error: the plugin looks at hunger again in a tick or a second, and eats once the hand is free.
+ * The model's own `!consume` command runs as an action, and every use of the shield runs inside a reflex's
+ * action too, so the two never overlap: starting one action stops the other.
+ * A bot with no eating plugin has nothing to share, and nothing happens.
+ * @param {object} ctx - the module's context
+ */
+export function shareEating(ctx) {
+    const bot = ctx.agent.bot;
+    ctx.intercept(EAT, 'share', async (next, ...args) => {
+        const release = takeHand(bot, 'eat');
+        if (!release) return false;
+        try {
+            return await next(...args);
+        } finally {
+            release();
+        }
+    });
 }

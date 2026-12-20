@@ -1,7 +1,8 @@
 // Live smoke test for perception against a real server (no model calls, free to run).
 //   node tests/live/perception_smoke.js [--port=55918] [--only=<part of a step's name>]
-// Needs a Minecraft Java server jar: set MC_TEST_SERVER_JAR, MC_TEST_VERSION when it isn't 1.21.11, and
-// MC_TEST_JAVA when Java isn't where the fixture looks for it. It runs on the stage (stage.js).
+// Needs a Minecraft Java server jar: set MC_TEST_SERVER_JAR, MC_TEST_VERSION when it isn't the one in
+// tests/helpers/game_version.js, and MC_TEST_JAVA when Java isn't where the fixture looks for it. It runs on the
+// stage (stage.js).
 //
 // The unit tests prove the geometry on hand-built worlds. This checks the parts only a real server can:
 // reading block states from the chunks a server sends, entities and sounds from real packets, and how long a

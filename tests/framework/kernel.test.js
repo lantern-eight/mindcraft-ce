@@ -63,8 +63,10 @@ test('a setup that throws stops the load, names the module, and undoes what it h
         return true;
     });
     assert.deepEqual(seen, ['first setup', 'broken undone']);
-    assert.equal(kernel.module('broken').on, false);
-    assert.equal(kernel.module('never'), null);
+    // None of the load stays: the kernel is as it was, and the same load can be tried again.
+    assert.deepEqual(kernel.modules, []);
+    kernel.load([noting('first', seen), noting('broken', seen)]);
+    assert.deepEqual(kernel.modules.map(module => [module.name, module.on]), [['first', true], ['broken', true]]);
 });
 
 test('a module taken off the agent has everything of its own undone, and can be added again', () => {
@@ -382,4 +384,35 @@ test('the end is gone through once, even when a handler reaches it again, and ta
     assert.equal(inner, outer);
     assert.deepEqual(await outer, { late: [] });
     assert.deepEqual(seen, ['a end', 'b end']);
+});
+
+test('a module whose setup threw is forgotten, and can be added again', () => {
+    const kernel = createKernel();
+    let book = false;
+    const reader = { name: 'reader', setup: ctx => { ctx.own(() => {}); if (!book) throw new Error('no book'); return 'reading'; } };
+    assert.throws(() => kernel.add(reader), /Module "reader" failed to set up: no book/);
+    assert.equal(kernel.module('reader'), null);
+    book = true;
+    assert.equal(kernel.add(reader).handle, 'reading');
+});
+
+test('modules loaded together on a bot already in the world are all set up or none is', () => {
+    const seen = [];
+    const kernel = createKernel();
+    kernel.enter('spawn');
+    const first = { name: 'first', setup: ctx => {
+        ctx.own(() => seen.push('first undone'));
+        ctx.at('spawn', () => seen.push('first told of the spawn'));
+    } };
+    const second = fails => ({ name: 'second', setup: ctx => ctx.at('spawn', () => { if (fails) throw new Error('no map'); seen.push('second told of the spawn'); }) });
+    // The first was set up and waited to be told of the spawn with the second, which failed there.
+    assert.throws(() => kernel.load([first, second(true)]), /Module "second" failed at "spawn": no map/);
+    assert.deepEqual(seen, ['first told of the spawn', 'first undone']);
+    assert.deepEqual(kernel.modules, []);
+    seen.length = 0;
+    assert.throws(() => kernel.load([first, { name: 'second', setup() { throw new Error('no map'); } }]), /Module "second" failed to set up: no map/);
+    assert.deepEqual(seen, ['first undone'], 'one never told of the spawn is not left on');
+    seen.length = 0;
+    kernel.load([first, second(false)]);
+    assert.deepEqual(seen, ['first told of the spawn', 'second told of the spawn']);
 });

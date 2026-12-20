@@ -20,13 +20,23 @@
 //   - How it fights is melee.js's: swings timed to the weapon, turning to whichever mob is in reach, stepping
 //     back between swings when crowded, a carried shield put in the off-hand and held up while an archer draws. Once started, it goes on to the next mob that has come for it (and
 //     that it would take on: joinsFight in mob_decide.js) without stopping in between, claiming each.
+//   - With a bow and arrows and no melee fight to take, it shoots (shotTargets in mob_decide.js): an archer that
+//     has come for the bot, or a ghast, a blaze or a phantom, that an arrow reaches from where the bot stands.
+//     How it shoots is Mindcraft-CE's (skills.js): the archers in sight from where it stands (`fightArchers`),
+//     or the flyers in sight (`shootFlyers`), each arrow under the good-neighbor guard on the bow.
+//   - With nothing to fight or shoot, Mindcraft-CE's small answers: a slime or a magma cube in reach is swiped
+//     at where the bot stands, whatever it is doing (cubeToSwipe), and with phantoms in view and no bow the
+//     weapon is put in hand while the bot is idle (armForPhantoms).
 import { tellOfInterruption } from '../turn/interruption.js';
 import * as world from '../library/world.js';
-import { log } from '../library/skills.js';
+import { log, fightArchers, shootFlyers } from '../library/skills.js';
 import { describeDirection } from '../perception/perception.js';
-import { chooseFight, joinsFight, fightScope, LOW_HEALTH } from './mob_decide.js';
+import { armForPhantoms, chooseFight, cubeToSwipe, joinsFight, fightScope, shotTargets, LOW_HEALTH } from './mob_decide.js';
+import { bestWeapon } from './decide.js';
+import { editionOf } from '../edition/index.js';
+import { handBusy, takeHand } from '../hand.js';
 import { fightMelee } from './melee.js';
-import { mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
+import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
 import { shotComing, shotWindow } from './shield.js';
 
@@ -37,21 +47,22 @@ const TELL_AGAIN_MS = 60000;
 // A mob the fight couldn't find a way to is passed over for this long, then asked about again. Meanwhile the
 // mob reflex deals with it (gaveUpOn): an archer on a ledge is hidden from, not stood under.
 const UNREACHABLE_MS = 5000;
+const SWIPE_MS = 600; // between swipes at a slime or a magma cube in reach
 
 /**
  * @param {object} options
  * @param {object} options.claims - shared with the mob reflex (claims.js)
  * @param {object} [options.orders] - the standing orders (orders.js); none means the bot's own judgment
  * @param {object} [options.shield] - the bot's shield (shield.js); none: the fight has no shield
- * @param {object} [options.use] - the use-item channel (item_use.js)
  * @param {() => number} [options.now]
  */
-export function createFightReflex({ claims, orders = null, shield = null, use = null, now = Date.now }) {
+export function createFightReflex({ claims, orders = null, shield = null, now = Date.now }) {
     const givenUp = new Map(); // mob id -> until when
     const told = new Map();
     const dying = new Set();
 
     const unreachable = new Map(); // mob id -> until when
+    let swipedAt = 0;
     const isGivenUp = id => (givenUp.get(id) ?? 0) > now() || (unreachable.get(id) ?? 0) > now();
 
     const mode = {
@@ -72,7 +83,12 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
         // The choice is made without the path first; only the one mob it picks is asked about.
         const orderOf = ordersFor(orders, self);
         const pick = chooseFight(mobs, self, { ownerOf, givenUp: isGivenUp, orderOf });
-        if (!pick) return;
+        if (!pick) {
+            const shots = self.shoots ? shotTargets(mobs, self, { shootable: inBowShot(bot), ownerOf, givenUp: isGivenUp, orderOf }) : [];
+            if (shots.length) shoot(agent, shots, self).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));
+            else answerSmall(agent, mobs, self, orderOf).catch(error => console.warn(`[${MODE_NAME}] ${error.stack ?? error}`));
+            return;
+        }
         const entity = mobInView(bot, pick.id);
         if (!entity) return;
         if (!(await world.isClearPath(bot, entity))) { unreachable.set(pick.id, now() + UNREACHABLE_MS); return; }
@@ -110,7 +126,7 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
                 const window = shotWindow(now);
                 const coming = () => { const id = window(shotComing(mobsAround(bot, dying), bot.entity.position)); return id === null ? null : see(id); };
                 const outcome = await fightMelee(bot, {
-                    first: pick.id, see, foes, shield, use, shotComing: coming,
+                    first: pick.id, see, foes, shield, shotComing: coming,
                     onTarget: entity => claims.claim(`id:${entity.id}`, MODE_NAME, CLAIM_MS),
                     stop: () => (bot.health ?? 20) < LOW_HEALTH || lapsed(),
                     maxMs: FIGHT_MS,
@@ -128,6 +144,68 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
         }
         bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'fight', ended, blocks, mode: MODE_NAME });
         tellModel(agent, pick, interrupted, result, line);
+    }
+
+    // The shots: an archer is shot at with the rest of the archers in sight, from where the bot stands; a ghast,
+    // a blaze or a phantom with the rest of the flyers.
+    async function shoot(agent, shots, self) {
+        const bot = agent.bot;
+        const pick = shots[0];
+        mode.active = true;
+        for (const mob of shots) claims.claim(`id:${mob.id}`, MODE_NAME, CLAIM_MS);
+        const interrupted = agent.actions.currentActionLabel;
+        const where = describeDirection(self.position, pick.position).text;
+        const line = `Shooting at the ${pick.name.replace(/_/g, ' ')} (${where}).`;
+        say(agent, line);
+        bot.emit?.('threat_reflex', { event: 'decided', at: performance.now(), stance: 'shoot', key: `id:${pick.id}`, mode: MODE_NAME });
+        let result, ended = null;
+        try {
+            result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
+                if (pick.name === 'skeleton' || pick.name === 'stray' || pick.name === 'bogged') ended = (await fightArchers(bot, true)) ? 'gone' : 'no shot';
+                else ended = await shootFlyers(bot, LOW_HEALTH);
+                // One the bow couldn't finish is left to the rest of the reflexes for a while.
+                if (ended !== 'gone' && ended !== 'done') unreachable.set(pick.id, now() + UNREACHABLE_MS);
+            }, { timeout: -1 });
+        } finally {
+            mode.active = false;
+        }
+        bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'shoot', ended, mode: MODE_NAME });
+        tellModel(agent, pick, interrupted, result, line);
+    }
+
+    // A slime or a magma cube in reach is swiped at where the bot stands, once a beat, without an action: it
+    // neither stops the bot's work nor is gone after. With phantoms about and no bow, the weapon goes in hand.
+    async function answerSmall(agent, mobs, self, orderOf) {
+        const bot = agent.bot;
+        const edition = editionOf(bot.registry);
+        // The item is swapped only while the hand is free (hand.js): not out of a meal, a draw or a raised shield,
+        // nor while a window is open or the pathfinder digs or builds with it. The swap takes the hand while it
+        // lasts, so none of those starts in the middle of it. A busy hand swings with what it holds.
+        const weaponInHand = async () => {
+            const weapon = bestWeapon(bot.inventory.items().map(item => item.name), edition.meleeOf);
+            if (!weapon || bot.heldItem?.name === weapon || handBusy(bot)) return;
+            const item = bot.inventory.items().find(i => i.name === weapon);
+            if (!item) return;
+            const release = takeHand(bot, 'swap');
+            if (!release) return;
+            try { await bot.equip(item, 'hand'); } finally { release(); }
+        };
+        const cube = cubeToSwipe(mobs, self, { orderOf, givenUp: isGivenUp, aggression: Boolean(bot.modes?.isOn?.('aggression')) });
+        if (cube) {
+            if (now() - swipedAt < SWIPE_MS) return;
+            swipedAt = now();
+            const entity = mobInView(bot, cube.id);
+            if (!entity) return;
+            try {
+                await weaponInHand();
+                await bot.lookAt(entity.position.offset(0, (entity.height ?? 0.5) * 0.6, 0), true);
+                bot.attack(entity);
+            } catch { /* refused, gone, or the hand busy: there is another beat */ }
+            return;
+        }
+        if (armForPhantoms(mobs, self) && agent.isIdle() && !/sword|_axe/.test(bot.heldItem?.name ?? '')) {
+            try { await weaponInHand(); } catch { /* next round */ }
+        }
     }
 
     // As the stock reflex did: when the fight stopped what the bot was doing, the model is told. Once per mob.

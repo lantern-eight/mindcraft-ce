@@ -296,7 +296,8 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
     const kernel = {
         /**
          * Adds one module and, when it is enabled for this agent, sets it up. A setup that throws stops here, with
-         * the module's name in the error and whatever it had attached undone.
+         * the module's name in the error, whatever it had attached undone, and the module forgotten, so it can
+         * be added again.
          * @param {import('./module.js').Manifest} manifest
          * @param {object} [options] - handed to the module as `ctx.options` (a test's folders, say). Its `config`,
          *   when it has one, is this module's settings in place of the agent's
@@ -322,6 +323,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             } catch (error) {
                 record.scope.end();
                 record.on = false;
+                records.splice(records.indexOf(record), 1);
                 throw failure(record, 'to set up', error);
             } finally { record.settingUp = false; }
             return kernel.module(record.name);
@@ -354,7 +356,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
         },
 
         /**
-         * Adds the modules in the order given, which is the order everything of theirs runs in.
+         * Adds the modules in the order given, which is the order everything of theirs runs in. All of them or
+         * none: when one fails, to set up or at a lifetime that has come already, the ones added with it are
+         * taken off again, and the failure is thrown.
          * @param {import('./module.js').Manifest[]} manifests
          * @param {object} [options]
          * @param {Object<string, object>} [options.options] - `ctx.options` for the modules named
@@ -364,8 +368,9 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             // at a real start: the handlers for what has come are called after the last setup, lifetime by
             // lifetime, in the modules' order.
             const waiting = caughtUpLater = [];
+            const added = [];
             try {
-                for (const manifest of manifests) kernel.add(manifest, options[manifest?.name]);
+                for (const manifest of manifests) added.push(kernel.add(manifest, options[manifest?.name]).name);
                 // What a handler attaches for a lifetime that has come waits its turn too: a spawn handler
                 // attached at "scope" is called with the other spawn handlers, after every scope handler.
                 const next = lifetime => inOrder(waiting.filter(due => due.lifetime === lifetime).map(due => due.handler))[0];
@@ -379,6 +384,12 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
                         }
                     }
                 }
+            } catch (error) {
+                // All of them or none: the ones set up before the failure have not been told of every lifetime
+                // that has come, and would be on with half of what they attach.
+                caughtUpLater = null;
+                for (const name of added.reverse()) kernel.remove(name);
+                throw error;
             } finally { caughtUpLater = null; }
             return kernel;
         },

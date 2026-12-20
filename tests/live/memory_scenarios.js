@@ -66,7 +66,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installWorldMemory } = await import('../../src/agent/memory/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
@@ -127,7 +127,7 @@ try {
     const memoryDir = tempDir('memory-live-');
     const MEMORY_DIR = memoryDir;
     // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
-    installFairPlay(agent, { memoryDir });
+    fairPlayAsAtStart(agent, { memoryDir });
     const handle = installWorldMemory(agent, { memoryDir });
     assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);

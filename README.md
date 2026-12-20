@@ -14,7 +14,7 @@ offer back.
 > ([docs/framework.md](docs/framework.md)). It is released on its own, with versions of its own (tags
 > `framework-vX`), beside the fork's main line on `main` and `bedrock`. The two don't merge into each other.
 
-**It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.60.** The code for
+**It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.70.** The code for
 both is on `framework`. Bedrock Edition needs work in the libraries under the bot that isn't released yet,
 so the `framework-bedrock` branch is `framework` with those libraries pinned, and set up for Bedrock out of
 the box: use `framework` for Java and `framework-bedrock` for Bedrock. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
@@ -44,7 +44,7 @@ says what works, what doesn't and how to try it.
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
 | **Minecraft** | **Java Edition 26.3**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). Older versions may work with `minecraft_version: "auto"`, untested |
-| **Bedrock Edition** | **Bedrock Edition 1.26.60** on the `bedrock` branch, and 1.26.61 to 1.26.63 work the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). The code is on `main` too, behind `minecraft_edition`; the `bedrock` branch adds the libraries it needs |
+| **Bedrock Edition** | **Bedrock Edition 1.26.70** on the `bedrock` branch, and 1.26.71 works the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). The code is on `main` too, behind `minecraft_edition`; the `bedrock` branch adds the libraries it needs |
 | **Runs on** | Node 22 |
 | **Status** | Experimental. The [changelog](CHANGELOG.md) has the current version, which has a part for each edition, and what changed |
 | **License** | Inherited code is MIT. What this fork adds is CC0 (public domain). See [ATTRIBUTION.md](ATTRIBUTION.md) |
@@ -202,7 +202,7 @@ node tests/live/fairplay_scenarios.js
 | `farming_scenarios.js` | Tending a field: only ripe crops cut, every cell replanted, nothing trampled, a field behind the bot found by looking, a stranger's field left alone; making a field by water, growing one from its edge, keeping clear of a stranger's; the harvest taken to the chests by the field that are for it; melons and pumpkins picked and their stems left; bone meal made at a composter and young wheat ripened with it; its own field tended on its own idea; a ripe crop whose dig fails cut on a later pass; sugar cane cut above its bottom block |
 | `storage_agent_scenarios.js` | The whole agent, told about chests in plain words, on either edition: "that chest is mine", "sort my chests", "keep them tidy", with the chests read back by a second player of the script's own. On recorded replies by default; `--live-model` asks a real model (`--model=`, **paid: ask first**) and reports how often each step came out right over `--runs=` conversations |
 | `smelting_scenarios.js` | Smelting: the glass test, with the furnace found again while it burns, fuel from logs made into planks, a furnace placed and picked up, a furnace in use left alone, one behind a wall not used, a remembered furnace cleared, a smelt stopped half way and gone on with, a furnace loaded and left and collected, and lava from a lava cauldron, with the empty bucket for it in the bag, in the bot's own chest, or on its shelf, sand shared between a row of three furnaces, and raw iron put in a blast furnace and raw beef in a smoker |
-| `crafting_scenarios.js` | Crafting through `craftRecipe` on a real server, on either edition, several rounds of each: planks from four logs, sticks straight after, sixteen sticks in a row, the planks' recipe chosen over bamboo when sticks are asked for twice over, and three pickaxes at a table the bot puts down |
+| `crafting_scenarios.js` | Crafting through `craftRecipe` on a real server, on either edition, several rounds of each: planks from four logs, sticks straight after, sixteen sticks in a row, the planks' recipe chosen over bamboo when sticks are asked for twice over, three pickaxes at a table the bot puts down, and a stone pickaxe and a furnace from two of the stones their recipes take |
 | `agent_scenarios.js` | The whole agent (the MindServer, an agent's own process, a real server) on recorded replies, on either edition: a crafting goal through the Brain, Task and RP roles, its logs taken from a tree the bot has to look round for; a minute idle with no model asked; and a dig cancelled part way by "stop". `--live-model` runs the crafting goal with a real model (`--model=`, **paid: ask first**) |
 | `narration_scenarios.js` | The whole agent's automatic behaviours beside the model's own work, on recorded replies, on either edition: three torches placed by the model's calls while automatic torch placing keeps out of the way, what of it reaches chat, and the automatic placing back once the agent is idle |
 
@@ -232,7 +232,7 @@ Claude and checks that the requests are read from Claude's prompt cache (see
 
 `fairplay_perception_bench.js` times fair play's perception rather than checking it, once per release. It
 makes a world of normal terrain from a fixed seed, takes each timing five times, and compares the middle
-values with the last release's, kept in `tests/live/perception_bench_results.json` under the seed and game
+values with the last release's, kept in `tests/live/perception_bench_results/` (a file for each release) under the seed and game
 version they were measured on (one seed makes different land in different game versions). It fails if a fair
 timing is more than 1.5 times its last value plus 3 ms; `--record` saves the result for the version in
 `package.json`. Its plain timings are taken seeing all around, as releases before the narrow view were; those

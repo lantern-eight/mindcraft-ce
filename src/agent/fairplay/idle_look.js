@@ -50,7 +50,7 @@ export function createIdleLook({ now = Date.now, random = Math.random, narrow = 
 
     // Where a mob's eyes are: a baby's are half as high (the edition seam knows a baby).
     function eyesOf(bot, mob) {
-        const baby = mob.type !== 'player' && editionOf(bot.registry).isBaby(mob);
+        const baby = mob.type !== 'player' && editionOf(bot.registry).isBaby(mob, bot.registry);
         return mob.position.offset(0, baby ? mob.height / 2 : mob.height, 0);
     }
     // The one looked at, or the middle of all those in view, so a look at one never turns another away.

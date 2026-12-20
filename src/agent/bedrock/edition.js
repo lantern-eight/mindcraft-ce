@@ -767,6 +767,46 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * Has a mob that leaves a player alone turned on someone? The `angry` entity flag, the one isAggressive
+     * reads too.
+     */
+    isAngered(registry, entity) {
+        return Boolean(entity?.metadata?.flags?.angry);
+    },
+
+    /** Has this sheep been shorn? One of the entity flags on Bedrock (`flags.sheared`). */
+    isShorn(registry, entity) {
+        return entity?.name === 'sheep' && Boolean(entity.metadata?.flags?.sheared);
+    },
+
+    /**
+     * A mob's health: Bedrock sends it as one of the mob's attributes, not in its metadata, and it isn't read
+     * here.
+     */
+    healthOf() {
+        return null;
+    },
+
+    /**
+     * How far a block of water or lava has run, as Java's `level`: Bedrock's `liquid_depth`, under either name
+     * a liquid has there (`water` and `flowing_water`, `lava` and `flowing_lava`).
+     */
+    liquidLevel(block) {
+        if (!['water', 'flowing_water', 'lava', 'flowing_lava'].includes(block?.name)) return null;
+        let depth;
+        try { depth = Number(block.getProperties?.()?.liquid_depth); } catch { depth = NaN; }
+        return Number.isFinite(depth) ? depth : null;
+    },
+
+    /**
+     * The bot's own air. The Bedrock adapter reads it from the bot's own entity already (its `oxygenLevel`
+     * getter), so there is nothing to put in its place.
+     */
+    airOf() {
+        return null;
+    },
+
+    /**
      * Calls `felt({ direction })` each time the bot is hurt. A Bedrock server tells the player it was hurt
      * with an entity event, and pushes it back from the hit in the same moment (`set_entity_motion`); a
      * player feels the push. The side the hit came from is the other way from the push. A hit that pushes
@@ -846,7 +886,7 @@ export const bedrockEdition = Object.freeze({
      * The light at a cell. A Bedrock server sends none: the game works it out on the player's own device,
      * from the blocks. So `sky`, the daylight, is worked out here the same way: 15 under the open sky, less
      * what each block over the cell takes of it (the game data's `filterLight`: all of it for stone, 1 for
-     * leaves and water, 3 for ice, none for glass), and from there spread sideways, up and down, a block
+     * leaves, water and ice, none for glass), and from there spread sideways, up and down, a block
      * dimmer each step (spreadOver). So it reads as Java's does: the ground under a ledge is lit, and only a
      * cell deep in a cave reads 0. No dimension but the overworld has a sky. `block`, the light of lamps, is
      * null: a caller judges it from the lamps the bot has seen, as fair legs do. Null for a cell in no
@@ -958,6 +998,17 @@ export const bedrockEdition = Object.freeze({
      */
     raiseShield(bot, up) {
         bot.setControlState('sneak', up);
+    },
+
+    /**
+     * Marks the item in use as no longer in use, once a draw was put down without a shot. The pinned library's
+     * `usingHeldItem` only reads a flag of its own, which it clears on a release or a use completed: a draw put
+     * down by turning the hotbar is neither, so the flag is cleared here.
+     *
+     * @param {object} bot
+     */
+    endItemUse(bot) {
+        bot._usingItem = false;
     },
 
     /**

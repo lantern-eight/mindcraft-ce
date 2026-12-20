@@ -40,7 +40,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { guardGaze, stares } = await import('../../src/agent/reflexes/gaze.js');
     const { attach } = await import('../helpers/attach.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
@@ -68,7 +68,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('narrow-view-memory-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('narrow-view-memory-') });
     assert.ok(handle, 'fair play installed');
     attach(bot, guardGaze);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });

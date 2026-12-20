@@ -1,5 +1,5 @@
 const settings = {
-    "minecraft_version": "auto", // "auto" for whatever the server runs, a Java version such as "26.3", or a Bedrock one such as "1.26.60"
+    "minecraft_version": "auto", // "auto" for whatever the server runs, a Java version such as "26.3", or a Bedrock one such as "1.26.70"
     // Which Minecraft the server runs: "java" or "bedrock". Bedrock Edition needs the libraries the
     // `bedrock` branch pins, and that branch defaults to it. For "bedrock", minecraft_version is a Bedrock
     // version or "auto", and port is the Bedrock server's: 19132 unless it was changed. For "java", set
@@ -240,6 +240,7 @@ const settings = {
 
     "spawn_timeout": 30, // num seconds allowed for the bot to spawn before throwing error. Increase when spawning takes a while.
     "block_place_delay": 0, // delay between placing blocks (ms) if using newAction. helps avoid bot being kicked by anti-cheat mechanisms on servers.
+    "restrict_to_inventory": false, // in cheat or creative mode, place only blocks the bot carries, as in survival. profiles can override
 
     // Optional Cartography map service (https://github.com/milkucha/cartography-service).
     // Off by default. The bot forwards chunks it loads and can read a short terrain summary into
