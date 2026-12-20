@@ -1,8 +1,10 @@
 # The Framework: How Modules Attach to an Agent
 
-Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. An agent sets its
-modules up through a **kernel**, which also tells them when the moments of the bot's life come and undoes
-what they attached. This page is the contract between the two.
+Every feature this fork adds is a **module**: a folder under `src/agent/` with a manifest. So are three of
+Mindcraft-CE's own parts, which stock code reaches only through points: its goal (`self_prompting`), its camera
+(`vision`) and its reflexes on the physics tick (`tick_reflexes`). An agent sets its modules up through a
+**kernel**, which also tells them when the moments of the bot's life come and undoes what they attached. This
+page is the contract between the two.
 
 ## At a Glance
 
@@ -221,7 +223,9 @@ reason.
 **What a module tells the model in passing goes in the result the model reads:** `RESULT` in
 `src/agent/turn/points.js`, run by `readByModel` (`src/agent/turn/result.js`) where a command's result goes
 into the conversation and where a tool's result becomes the model's message. Its bands are `news`, `notes` and
-`hint`. It is not the action pipeline, because an action's result is not always read: a mode's or a reflex's
+`hint`. A result whose words code parses again is not run through it: a building inspection's grid
+(`inspectBuilding`) is handed on as it is, and what a module has to tell waits for the next result. It is not
+the action pipeline, because an action's result is not always read: a mode's or a reflex's
 is thrown away, and a note told once would be lost with it.
 
 **Every message that comes in is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, run once
@@ -297,7 +301,7 @@ THE TURN: a message comes in, and the model answers it
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS                        the commands it is told of, and may call
     the request goes out       MODEL_CALL record               prompter.requestTools, the usage meter
-    its answer is counted      MODEL_USAGE                     the usage meter
+    its answer is counted      MODEL_USAGE count               the usage meter
   it calls a command           ACTION    guard                 agent.actions.runAction
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
     a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
@@ -332,20 +336,20 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE`, `TURN`, `REPLY` and `RESULT`; the slot `ASKER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE` (band `answer`), `TURN` (`turn`), `REPLY` (`words`) and `RESULT` (`news`, `notes`, `hint`); the slot `ASKER` |
 | `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, and `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside |
-| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM`, `DEACTIVATE_ITEM`, `CONSUME`. Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
+| `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM` (bands `protect`, `hand`), `DEACTIVATE_ITEM` (`protect`), `CONSUME` (`hand`), where `hand` is the record of what the hand is busy with (`src/agent/hand.js`). Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT` (bands `moment`, `share`, `hand`): a meal the eating plugin starts. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
 | `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, which farming asks and adds to |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
-| `src/models/points.js` | What the agent asks of models: `MODEL_CALL`, each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE`, what the usage meter counts of each answer, inside the request it belongs to; `DECISION`, each typed decision asked of the decision service |
+| `src/models/points.js` | What the agent asks of models, each a pipeline: `MODEL_CALL` (band `record`), each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE` (`count`), what the usage meter counts of each answer, inside the request it belongs to; `DECISION` (`record`), each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.
 `tests/framework/points_catalog.test.js` keeps this table whole: a point that is defined and not listed here
@@ -381,8 +385,8 @@ An agent started the usual way gets its modules from the list. A test or a live 
 |---|---|
 | `runAlone(manifest, agent, options)` | Sets one module up on an agent, which gets a kernel if it has none. Answers the module's handle, or null when its settings leave it off |
 | `runTogether(manifests, agent, options)` | Sets several up together, as a start does: on a bot already in the world, each is told of the world only once all are set up |
-| `installX(agent, options)` | Each module's own installer (`installFairPlay`, `installWorldMemory`, `installSmelting`, ...): that module alone, through `runAlone` |
-| `runTogether([fairPlay, worldMemory, routing], agent, options)` | Fair play as a start sets it up, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
+| `installX(agent, options)` | Each module's own installer (`installFairPlay`, `installWorldMemory`, `installSmelting`, ...): that module alone, through `runAlone`. `installFairPlay` is fair play alone, with no world memory and no routing |
+| `fairPlayAsAtStart(agent, options)` | Fair play as a start sets it up: `runTogether([fairPlay, worldMemory, routing], agent, options)`, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
 
 `options.config` is the settings to go by, in place of `settings.js`. `tests/helpers/slots.js` answers a slot
 for a test (`answer`, `silence`), and `tests/helpers/attach.js` sets up one piece of a module.
