@@ -149,6 +149,14 @@ class MindServerProxy {
             .map(mode => ({ name: mode.name, on: !!mode.on })));
     }
 
+    /** Tells the MindServer whether the optional browser viewer started, so the page does not load a dead iframe. */
+    reportViewerStatus(status = {}) {
+        this.socket?.emit('viewer-status', {
+            available: status.available !== false,
+            error: typeof status.error === 'string' ? status.error : null,
+        });
+    }
+
     getSocket() {
         return this.socket;
     }

@@ -201,6 +201,14 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **The camera no longer runs the bot out of memory** (Mindcraft-CE #236). The viewer starts a tween for every
+  move of every entity and frees them only when it draws, which it never did with nobody looking: a bot with
+  vision on grew by about 30 MB a minute standing in the open. On a game version the viewer has no block models
+  for, the older look commands draw with the closest set it has, the blocks still read as the server's version.
+- **A camera that cannot start no longer stops the agent,** and one taken off is freed. The older look commands'
+  camera was made without a guard, so an error in it ended the vision module's start, and with it the agent; it
+  is now kept as the reason the look commands give. When the vision module is taken off the agent, its cameras'
+  viewer workers and graphics context are freed with it.
 - **A memory summary that failed is not kept as the summary** (Mindcraft-CE #236). A provider answers a failed
   request with a reply such as "My brain disconnected, try again.", which the summary took for what to remember;
   it now counts as a failed request, and the turns stay for the next try.
