@@ -164,7 +164,8 @@ try {
         const seconds = Number(((Date.now() - started) / 1000).toFixed(1));
         assert.equal(outcome, 'arrived', `goToGoal ended with ${outcome}; it said ${JSON.stringify(said)}`);
         assert.ok(distanceTo(END) <= 2, `it stopped ${distanceTo(END).toFixed(1)} blocks from the end`);
-        assert.ok(said.includes('Found non-destructive path.'), `it found the walk: ${JSON.stringify(said)}`);
+        // A walk that digs nothing: one that places nothing either, when there is one, or one that may place.
+        assert.ok(said.some(line => /^Found (?:non-destructive path|a path that breaks no blocks)\.$/.test(line)), `it found the walk: ${JSON.stringify(said)}`);
         assert.equal(stuck.count, 0, 'the pathfinder never stood still at a corner');
         assert.deepEqual(changed(), [], 'nothing was dug or placed');
         return { seconds, said };

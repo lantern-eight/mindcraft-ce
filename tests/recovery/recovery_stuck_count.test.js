@@ -13,6 +13,8 @@ import { initBot } from '../../src/utils/mcdata.js';
 import { goToPosition } from '../../src/agent/library/skills.js';
 import { LAST_RESORTS } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
+import { walkHandlesStuck } from '../../src/agent/library/last_resort.js';
+import { installStuckRecovery } from '../../src/agent/recovery/install.js';
 
 const version = '1.21.11';
 const registry = minecraftData(version);
@@ -84,4 +86,12 @@ test('with no module\'s walk, four stuck resets in one spot end the walk', async
     const bot = stickingBot();
     assert.equal(await goToPosition(bot, 5, 64, 0, 1), false);
     assert.match(bot.output, /Got stuck at/);
+});
+
+test('the count asks each bot\'s own walk: stuck recovery on one bot leaves another bot\'s count standing', () => {
+    const recovering = { bot: stickingBot(), name: 'A' }, plain = { bot: stickingBot(), name: 'B' };
+    installStuckRecovery(recovering, { config: { stuck_recovery: true } });
+    assert.equal(walkHandlesStuck(recovering.bot), true);
+    assert.equal(walkHandlesStuck(plain.bot), false);
+    assert.equal(walkHandlesStuck(undefined), false, 'asked with no bot, nothing deals with it');
 });

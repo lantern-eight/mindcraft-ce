@@ -129,6 +129,9 @@ the Mindcraft-CE commit it is built on.
   walked round a whole field of deep snow. With this line's legs, the walk plans as before, with farmland priced
   and the good-neighbor rule keeping builds standing. The same goes for a goal far below: the legs' walk goes
   first, and Mindcraft-CE's staircase is dug only when that walk fails.
+- **A bot sunk in powder snow climbs out by digging.** A walk that may not dig planned a step up out of the
+  snow, which a body in it can't take, and stopped there with no path. The legs now plan no such step, so the
+  walk that may dig is the one taken.
 - **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
   the block under its next step without turning to it, which only a bot that sees all round can do. It looks
   down at each cell before it digs it or steps onto it now.

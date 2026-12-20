@@ -356,7 +356,8 @@ try {
             assert.ok(far <= STRETCH_FROM, `the goal, ${far} blocks off, is near enough to be one trip`);
             const trip = await walk(goal, { deadlineMs: 120000 });
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-            assert.match(trip.text, /Found non-destructive path/);
+            // A walk that digs nothing: one that places nothing either, when there is one, or one that may place.
+            assert.match(trip.text, /Found (?:non-destructive path|a path that breaks no blocks)/);
             // One search, to the goal: not a route to the edge of the loaded chunks and another from there. How
             // many ticks the search took is the machine's speed, so it is the first whole answer that counts.
             assert.ok(trip.firstWholeSteps >= far - 10, `the first search already led to the goal (${trip.firstWholeSteps} steps; ${trip.firstRoute?.length} in its first tick)`);
