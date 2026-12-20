@@ -239,6 +239,11 @@
         "description": "Delay in milliseconds between block placements when using native actions.",
         "default": 0
     },
+    "restrict_to_inventory": {
+        "type": "boolean",
+        "description": "In cheat or creative mode, place only blocks the bot carries, as in survival, instead of making them out of nothing.",
+        "default": false
+    },
     "task": {
         "type": "object",
         "description": "The task object to give the agent on start. If null, the agent will not have a task.",

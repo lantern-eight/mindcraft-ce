@@ -385,7 +385,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`,
   `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
-  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`
+  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/modes_per_agent.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,

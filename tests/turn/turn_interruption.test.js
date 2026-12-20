@@ -7,11 +7,11 @@ import { tellOfInterruption } from '../../src/agent/turn/interruption.js';
 import { SELF_PROMPTER } from '../../src/agent/self_prompting/points.js';
 import { answer } from '../helpers/slots.js';
 
-function agentWith({ log = 'Backed away.\n', resume = null, prompting = false } = {}) {
+function agentWith({ log = 'Backed away.\n', resume = null, prompting = false, waiting = false } = {}) {
     const messages = [];
     const agent = {
         name: 'Bot', last_sender: 'Steve', messages,
-        actions: { resume_func: resume },
+        actions: { resume_func: resume, waitingToStart: waiting },
         bot: { modes: { log, flushBehaviorLog() { const held = this.log; this.log = ''; return held; } } },
         handleMessage: (source, message) => { messages.push([source, message]); },
     };
@@ -40,6 +40,8 @@ test('it is not told when there is nothing for it to respond to, and the log is 
         [agentWith(), { action: null, by: 'unstuck' }, 'the bot was idle'],
         [agentWith({ resume: () => {} }), { action: 'action:followPlayer', by: 'unstuck' }, 'the action resumes by itself'],
         [agentWith({ prompting: true }), { action: 'action:collectBlocks', by: 'unstuck' }, 'the bot is prompting itself'],
+        [agentWith({ waiting: true }), { action: 'action:collectBlocks', by: 'self_preservation', result: { interrupted: false } },
+            'a command is waiting to take over: the model has chosen what comes next already'],
         [agentWith(), { action: 'action:collectBlocks', by: 'unstuck', result: { interrupted: true, timedout: false } },
             'the mode was cut short by something else, which tells of it'],
     ];

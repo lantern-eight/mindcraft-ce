@@ -28,6 +28,17 @@ the Mindcraft-CE commit it is built on.
   whose oak trapdoor is plain `trapdoor` and keeps its state as `open_bit` and `direction`. See
   [patches/README.md](patches/README.md#prismarine-physics-1111).
 
+- **Mindcraft-CE's combat decision in the modes.** What to do about the enemies around the bot is worked out once
+  a round of the modes and handed to the mode it falls to: `self_preservation` gets the bot away when it is too
+  hurt or has nothing to fight with, `self_defense` fights what has come near and shoots what is in sight, and the
+  new `aggression` mode (off unless a profile turns it on) goes out to an archer it can walk to, or builds up out
+  of a pack's reach. A busy bot hits what is in reach in passing, with its weapon only while nothing else has its
+  hand. With the threat reflexes on, their fight, mob reflex and creeper reflex keep those parts, and the plans
+  are made for `aggression` alone. Each bot keeps its own plans: bots that share a process no longer reset each
+  other's.
+- **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
+  survival; a profile can set it for one bot.
+
 ### Changed
 
 - **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
@@ -81,6 +92,8 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **A mode that throws no longer stops the modes after it** for that round, and a mode is found by its own name
+  only: a name like `constructor` is no mode, and a profile's modes can't reach past them.
 - **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
   stand from its middle, but the walk there stops up to 0.3 off it, and from there the aim ran past the bucket's
   reach: about one fill in three by a pool failed under fair play. A place now counts by what holds from anywhere

@@ -32,7 +32,7 @@
 // ignore, which all three reflexes apply. They start from the profile's `threat_rules`, and the model adds
 // to them by command (order_commands.js), kept in the bot's own folder.
 import { defineModule, runAlone } from '../framework/index.js';
-import { MODES } from '../tick/points.js';
+import { COMBAT_TAKEN, MODES } from '../tick/points.js';
 import { COMMANDS } from '../commands/points.js';
 import { createStandingOrders } from './orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js';
@@ -129,6 +129,9 @@ function setup(ctx) {
     fight = createFightReflex({ claims, orders, shield, use });
     fight.mode.on = agent.bot.modes.exists('self_defense') ? agent.bot.modes.isOn('self_defense') : true;
     ctx.register(MODES, fight.mode, { after: 'cowardice', replace: true });
+    // The fight is the mode named self_defense, and the mob and creeper reflexes get the bot away: Mindcraft-CE's
+    // combat decision leaves those to them, and plans for aggression alone.
+    ctx.provide(COMBAT_TAKEN, { defend: true, flee: true, creepers: true });
     fight.watch(agent.bot, listen);
     listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); });
     // A hit from the unseen, and the end of a back-off, reach the glance through the reflexes' own reports.

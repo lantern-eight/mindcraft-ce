@@ -6,7 +6,7 @@
 // list is its priority. Each agent has its own list, a copy of the stock modes; what is added here is that a
 // module's modes are its own: they go into its agent's list, leave it with the module, and never take a name
 // from another by accident.
-import { defineRegistry } from '../framework/index.js';
+import { defineRegistry, defineSlot } from '../framework/index.js';
 import { modeNamed, registerMode, unregisterMode } from '../modes.js';
 
 /**
@@ -31,3 +31,16 @@ export const MODES = defineRegistry({
         return () => unregisterMode(modes, mode);
     },
 });
+
+/**
+ * Which of Mindcraft-CE's combat answers a module gives instead: `{ defend, flee, creepers }`, each true for a part
+ * the module takes (src/agent/combat.js).
+ *
+ * CE works out once a round of the modes what to do about the enemies around the bot, and hands it to
+ * `self_defense` (the fight), `self_preservation` (getting away) or `aggression` (going further). A module whose own
+ * fight, retreat or creeper answer runs instead takes that part, and CE plans the rest. The threat reflexes answer
+ * all three: their fight is the mode named `self_defense`, and their mob and creeper reflexes get the bot away, so
+ * CE plans for `aggression` alone. With no answer CE plans every part.
+ */
+export const COMBAT_TAKEN = defineSlot({ name: 'combat_taken', about: 'Which of Mindcraft-CE\'s combat answers a module gives instead' });
+
