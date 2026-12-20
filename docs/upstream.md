@@ -1,25 +1,29 @@
 # Offered Upstream
 
 Fixes this fork has made to code it inherited, and offered back to the project the code came from. Each one is
-already on `main` (or, for a library, in the copy `package.json` pins), so this fork doesn't wait on them. When
-one is merged upstream, the next update brings a change this fork already has, and goes in cleanly. Each pull
+already on `framework` (or, for a library, in the copy `package.json` pins), so this fork doesn't wait on them.
+When one is merged upstream, the next update brings a change this fork already has, and goes in cleanly. Each pull
 request says why the fix is needed and how it was tested.
 
 How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code". Libraries pinned to
 unreleased work, and the release each waits for, are in
 [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch).
 
-*As of `1.52.2-bedrock.1.54.2`.* A line is removed once its fix is merged upstream and this fork is on a release
-that has it. A fix that is declined stays on `main`, and its line says so.
+*As of `1.5.0-bedrock.1.5.0`, on Mindcraft-CE's `develop` through `8aa43f5b`.* A line is removed once its fix is
+merged upstream and this line is on code that has it (a library's release, or Mindcraft-CE's `develop` merged
+in). A fix that is declined stays on `framework`, and its line says so.
 
 ## Mindcraft-CE
 
 Pull requests to [mindcraft-ce/mindcraft-ce](https://github.com/mindcraft-ce/mindcraft-ce), on `develop`, the
-branch this fork is built on. Each comes from a `fix/...` branch of this repository, cut from `develop`, so it
-holds the fix and nothing else.
+branch this fork is built on. Each fix comes from a `fix/...` branch of this repository, cut from `develop`, so
+it holds the fix and nothing else. #263 is not a fix: it offers this line's way of attaching a feature.
 
-Every fix this fork has offered Mindcraft-CE is merged into `develop`, and this fork is on a release that has
-it. None is open.
+| Pull request | Fix |
+|---|---|
+| [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open. Merged into `develop` after `8aa43f5b` |
+| [#262](https://github.com/mindcraft-ce/mindcraft-ce/pull/262) | An explosion is heard on Java 1.21.2 to 1.21.8, where the packet gives the blast's middle as `x`, `y` and `z` on the packet itself and not as a `center`: the edition seam read `center` alone, so on those versions perception never heard a blast. Made on Mindcraft-CE's code first, and merged into `develop` after `8aa43f5b`: this line, on 26.3, whose packet has a `center`, takes it with its next merge of `develop` |
+| [#263](https://github.com/mindcraft-ce/mindcraft-ce/pull/263) | This line's framework offered to Mindcraft-CE: the kernel (modules with a manifest, lifetimes, slots, pipelines, registries), with world memory and fair play moved onto it as modules and `docs/framework.md`. Open |
 
 ## Libraries
 
@@ -73,7 +77,7 @@ Bedrock Edition runs on [Pix3lPirat3/mineflayer](https://github.com/Pix3lPirat3/
 ([PrismarineJS/mineflayer#4145](https://github.com/PrismarineJS/mineflayer/issues/4145)). Each fix below is a
 pull request to that branch from its own `bedrock-fix/...` branch on
 [lantern-eight/mineflayer](https://github.com/lantern-eight/mineflayer). All of them are combined on that
-fork's `bedrock-combined` branch, which the `bedrock` branch pins.
+fork's `bedrock-combined` branch, which the `framework-bedrock` branch pins.
 
 | Pull request | Fix |
 |---|---|
@@ -108,6 +112,7 @@ fork's `bedrock-combined` branch, which the `bedrock` branch pins.
 | [#29](https://github.com/Pix3lPirat3/mineflayer/pull/29) | `dig` asked for with `'ignore'` doesn't turn to the block first, as on Java. It skipped the look only for `false`. Builds on #28 |
 | [#30](https://github.com/Pix3lPirat3/mineflayer/pull/30) | Letting go of sprint while walking on ends the sprint on the server, by letting go of forward for that one tick, as a player does. The server went on sprinting the player while forward was held, and put the walking bot forward half a block every seven ticks or so. Builds on #23 |
 | [#31](https://github.com/Pix3lPirat3/mineflayer/pull/31) | The chunks outside the area of the server's `network_chunk_publisher_update` are unloaded, so a place the bot comes back to isn't read as it was left, and a subchunk answering for a dropped column doesn't bring it back |
+| [#32](https://github.com/Pix3lPirat3/mineflayer/pull/32) | A dig counts its break a tick at a time, at the speed the bot has in each tick, as the game's client does. It took its speed from the moment it began, so a bot bobbing off the bottom of a pool just then broke a lid of ice five times slower. Builds on #29. The `framework-bedrock` branch carries it as a hunk of its mineflayer patch |
 
 ### Found, Not Offered
 
