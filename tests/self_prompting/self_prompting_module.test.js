@@ -58,6 +58,14 @@ test('!goal sets the goal through the module, and !endGoal stops it', async t =>
     assert.equal(prompter.isStopped(), true);
 });
 
+test('a Brain agent is told !goal is not used, and no goal is set', async t => {
+    const agent = agentInWorld({ prompter: { use_brain: true } });
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    assert.match(await getCommand('!goal', agent).perform(agent, 'mine obsidian'), /not used in Brain mode/);
+    assert.equal(prompter.isStopped(), true);
+});
+
 test('once the bot is in the world, the module\'s clock hands the self-prompter the time gone by', t => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
     const agent = agentInWorld();

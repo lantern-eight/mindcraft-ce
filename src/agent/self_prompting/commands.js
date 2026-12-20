@@ -11,6 +11,10 @@ export const goalCommands = [
             'selfPrompt': { type: 'string', description: 'The goal prompt.' },
         },
         perform: async function (agent, prompt) {
+            // A Brain agent works from its own goals and tasks, and nothing would read this one.
+            if (agent.prompter?.use_brain) {
+                return 'Self-prompting goals are not used in Brain mode; use Brain goals and tasks instead.';
+            }
             if (convoManager.inConversation()) {
                 selfPrompterOf(agent).setPromptPaused(prompt);
             }

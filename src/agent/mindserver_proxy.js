@@ -142,6 +142,13 @@ class MindServerProxy {
         this.socket.emit('login-agent', this.agent.name);
     }
 
+    /** Tells the MindServer how the agent's modes stand, after the agent changed one itself, so that it is kept. */
+    reportModes(modes) {
+        if (!Array.isArray(modes)) return;
+        this.socket?.emit('modes-changed', modes.filter(mode => typeof mode?.name === 'string')
+            .map(mode => ({ name: mode.name, on: !!mode.on })));
+    }
+
     getSocket() {
         return this.socket;
     }

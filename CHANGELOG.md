@@ -95,6 +95,9 @@ the Mindcraft-CE commit it is built on.
   keeps the time it was said in the saved history, and full-history files have ISO names. Places saved with
   `!rememberHere` are saved with the history and come back with it, and a place can't be named `__proto__` or
   the like.
+- **A mode the bot turns on or off itself is told to the MindServer** (`!setMode`, Mindcraft-CE #236), so the
+  page can keep it for the next start; a place saved with `!rememberHere` is written at once; and a Brain agent
+  told `!goal` is told that goals are not used in Brain mode, where nothing would have read it (#241).
 - **A meal waits for a fight to be over** (Mindcraft-CE #236). While the bot is fighting or attacking, or a
   hostile is within six blocks, the tick reflexes hold auto-eat back unless the bot is starving (food 6 or less).
   It is a new band of `EAT`, `moment`, outside `share` and `hand`, so a module can hold meals back for reasons of
