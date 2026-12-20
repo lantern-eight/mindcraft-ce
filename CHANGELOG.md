@@ -9,6 +9,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Added
+
+- **DeepInfra as a model provider.** A profile names one of its hosted open models as
+  `deepinfra/<owner>/<model>`, with `DEEPINFRA_API_KEY` in `keys.json`. It works for chat, tool calling (so Brain
+  mode), pictures and embeddings, and a training trace names its host. See [docs/models.md](docs/models.md).
+
 ## [2.2.0] - 2026-12-22
 
 Minecraft Java Edition 26.4, now what the bot plays by default. It knows what the ice caves can do to it:

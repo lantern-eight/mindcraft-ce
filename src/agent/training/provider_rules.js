@@ -41,6 +41,7 @@ const DEFAULT_ADDRESS = {
     groq: 'https://api.groq.com', cerebras: 'https://api.cerebras.ai', mistral: 'https://api.mistral.ai',
     deepseek: 'https://api.deepseek.com', xai: 'https://api.x.ai', qwen: 'https://dashscope.aliyuncs.com',
     novita: 'https://api.novita.ai', hyperbolic: 'https://api.hyperbolic.xyz', replicate: 'https://api.replicate.com',
+    deepinfra: 'https://api.deepinfra.com',
     huggingface: 'https://router.huggingface.co', mercury: 'https://api.inceptionlabs.ai',
     ollama_cloud: 'https://ollama.com', andy: 'https://andy.mindcraft-ce.com',
     ollama: 'http://127.0.0.1:11434', lmstudio: 'http://localhost:1234', vllm: 'http://0.0.0.0:8000',
