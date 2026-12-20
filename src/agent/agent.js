@@ -34,7 +34,7 @@ export class Agent {
     // Set before start(); null keeps the default, the columns the server has sent the bot.
     feedSource = null;
 
-    async start(load_mem=false, init_message=null, count_id=0) {
+    async start(load_mem=false, init_message=null, count_id=0, note=null) {
         this.last_sender = null;
         this.count_id = count_id;
         this._disconnectHandled = false;
@@ -128,7 +128,7 @@ export class Agent {
                 console.log(`${this.name} spawned.`);
                 this.clearBotLogs();
               
-                this._setupEventHandlers(save_data, init_message);
+                this._setupEventHandlers(save_data, init_message, note);
                 this.startEvents();
 
             } catch (error) {
@@ -138,7 +138,7 @@ export class Agent {
         });
     }
 
-    async _setupEventHandlers(save_data, init_message) {
+    async _setupEventHandlers(save_data, init_message, note=null) {
         this.agentSystem?.onSpawn();
         const ignore_messages = [
             "Set own game mode to",
@@ -192,24 +192,29 @@ export class Agent {
 
         if (save_data?.self_prompt) {
             if (init_message) {
-                this.history.add('system', init_message);
+                await this.history.add('system', init_message);
             }
             await selfPrompterOf(this).handleLoad(save_data.self_prompt, save_data.self_prompting_state);
         }
-        if (save_data?.last_sender) {
-            this.last_sender = save_data.last_sender;
-            if (convoManager.otherAgentInGame(this.last_sender)) {
-                const msg_package = {
-                    message: `You have restarted and this message is auto-generated. Continue the conversation with me.`,
-                    start: true
-                };
-                convoManager.receiveFromBot(this.last_sender, msg_package);
-            }
+        // A note from whoever started the agent (-q) goes into the behavior log, for the model to read with the
+        // next message, without prompting it now.
+        if (note) this.bot.modes.behavior_log += note + '\n';
+        const last_sender = save_data?.last_sender;
+        if (last_sender) this.last_sender = last_sender;
+        // A bot it was talking to that is in the game picks the conversation up. Otherwise (no last sender, or
+        // one not in the game yet, as when agents of a session start one after another) the start-up message
+        // is used.
+        if (last_sender && convoManager.otherAgentInGame(last_sender)) {
+            const msg_package = {
+                message: `You have restarted and this message is auto-generated. Continue the conversation with me.`,
+                start: true
+            };
+            convoManager.receiveFromBot(last_sender, msg_package);
         }
         else if (init_message) {
             await this.handleMessage('system', init_message, 2);
         }
-        else {
+        else if (!note) {
             this.openChat("Hello world! I am "+this.name);
         }
     }

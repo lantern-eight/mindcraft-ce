@@ -66,6 +66,13 @@ the Mindcraft-CE commit it is built on.
 
 ### Changed
 
+- **An agent's output is kept in `bots/<name>/output.log`** as well as shown in the console, with a line at each
+  start and end, and the last lines a crashing process printed come before the line that says it exited
+  (Mindcraft-CE #236, #242). A start can carry a note (`-q`) that goes into the bot's behavior log without
+  prompting it; a restart says what was set for it once, or that it was restarted. A start-up message is no
+  longer lost when the bot last talked to another bot that is not in the game yet. The program works from the
+  project's folder wherever it was started from, and an agent process that exits with a code above 1 no longer
+  ends the whole MindServer (that was the task runner's).
 - **A command waits for the bot to save itself, or for a fight, before it takes over** (Mindcraft-CE #236, #242).
   Given while `self_preservation` gets the bot to air, out of lava or away, it starts when that is done (twelve
   seconds at most); given during a fight, when the fight ends (eight seconds at most). An attack command takes a
