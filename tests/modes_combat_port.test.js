@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { initModes } from '../src/agent/modes.js';
@@ -50,6 +51,17 @@ function baseAgent(bot, { runAction } = {}) {
     agent.bot.modes.loadJson(Object.fromEntries(Object.keys(agent.bot.modes.getJson()).map(name => [name, false])));
     return { agent, bot, started };
 }
+
+// door_closing is good neighbor's mode here (neighbor/install.js); a profile's key switches it when it is there.
+test('profile defaults turn aggression off everywhere except survival, with door_closing on', () => {
+    const modesOf = name => JSON.parse(readFileSync(new URL(`../profiles/defaults/${name}.json`, import.meta.url))).modes;
+    for (const name of ['_default', 'assistant', 'creative', 'god_mode']) {
+        assert.equal(modesOf(name).aggression, false, name);
+        assert.equal(modesOf(name).door_closing, true, name);
+    }
+    assert.equal(modesOf('survival').aggression, true);
+    assert.equal(modesOf('survival').door_closing, true);
+});
 
 test('TRAVEL uses CE action names', () => {
     for (const label of ['action:goToCoordinates', 'action:goToRememberedPlace', 'action:moveAway', 'action:goToSurface'])
