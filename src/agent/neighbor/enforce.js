@@ -19,6 +19,9 @@
 //     plugin), for the rule about players and mobs (mobs.js): every swing by a skill, a reflex or generated code
 //     goes through one of the two. A player's leave to hunt is used up in the innermost band, `tally`, by a swing
 //     that goes out: one refused for reach, or not made, uses up nothing.
+//   - The bot's bow is stood in for the same rule (the `protect` band of `DEACTIVATE_ITEM`, which lets a drawn
+//     arrow go): an arrow whose flight would hit a player or a mob the rule spares, before anything else on its
+//     way, is not let go (line_of_fire.js). How long it was drawn is watched on `ACTIVATE_ITEM`.
 //   - The gate closer (gates.js) hears of every click on a block in the innermost band of `ACTIVATE_BLOCK`,
 //     `route`: a click refused for a hazard or for reach leaves the steps it planned as they were.
 //   - Placing a block, clicking one, and using the item in the hand are stood in the same way (the `protect`
@@ -30,11 +33,13 @@
 //     that move items in a window (a slot clicked, a transfer, a move). Opening and looking are never refused.
 import pf from 'mineflayer-pathfinder';
 import {
-    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, CLICK_WINDOW, DIG, MOVE_SLOT_ITEM, OPEN_BLOCK, PLACE_BLOCK,
-    PLACE_BLOCK_WITH_OPTIONS, PUT_AWAY, PUT_SELECTED_ITEM_RANGE, TRANSFER,
+    ACTIVATE_BLOCK, ACTIVATE_ITEM, ATTACK, CHASE, CLICK_WINDOW, DEACTIVATE_ITEM, DIG, MOVE_SLOT_ITEM, OPEN_BLOCK,
+    PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, PUT_AWAY, PUT_SELECTED_ITEM_RANGE, TRANSFER,
 } from '../body/points.js';
 import { takeTrust } from '../library/chest_rule.js';
+import { editionOf } from '../edition/index.js';
 import { hazardOf } from './hazards.js';
+import { arrowSpeed, firstHit } from './line_of_fire.js';
 
 const guarded = new WeakMap(); // bot -> protector
 let patched = false;
@@ -156,6 +161,52 @@ export function guardAttacks(ctx, rule) {
         const reason = rule.refusal(entity);
         if (reason) throw attackRefusal(reason);
         return next(entity, ...rest);
+    });
+}
+
+/**
+ * Puts a module's bot's bow under the rule for players and mobs, for as long as the module is on: a drawn arrow
+ * that would hit a player or a mob the rule spares, before anything else on its way, is not let go. The draw is put
+ * down instead, as a player puts it down, by turning to another slot of the hotbar and back, which the game takes
+ * as a stop without a shot, and the edition is told the item is no longer in use (`endItemUse`: on Bedrock the
+ * flag can only be read). The bot hears of it as a `shot_held` event with the reason, since a skill drawing in a
+ * loop has no refusal to read. Nothing is asked of a draw of anything but a bow in the main hand.
+ *
+ * The draw's start is watched on `ACTIVATE_ITEM` (a use that went out, so a draw refused is no draw), and the
+ * judgment stands in the `protect` band of `DEACTIVATE_ITEM`: a draw put down never reaches the let-go, and the
+ * hand's record, which watches the let-go, takes the bow as out of use all the same.
+ * @param {object} ctx - the module's context: the guard is on until it stops
+ * @param {{refusal: (entity: object) => object|null}} rule - from mobs.js
+ * @param {object} options
+ * @param {() => object[]} options.entitiesNear - the mobs and players the bot knows of round it
+ * @param {(x: number, y: number, z: number) => boolean} options.solidAt - whether the bot knows a cell to be solid
+ * @param {() => number} [options.now]
+ */
+export function guardShots(ctx, rule, { entitiesNear, solidAt, now = Date.now }) {
+    const { bot } = ctx;
+    let drawnAt = null;
+    const bowInHand = () => bot.heldItem?.name === 'bow';
+    ctx.observe(ACTIVATE_ITEM, ({ outcome, args }) => {
+        if (outcome === 'done' && !args[0] && bowInHand()) drawnAt = now();
+    });
+    ctx.intercept(DEACTIVATE_ITEM, 'protect', (next, ...args) => {
+        const since = drawnAt;
+        drawnAt = null;
+        if (since === null || !bowInHand() || !bot.entity) return next(...args);
+        const me = bot.entity;
+        const target = firstHit({
+            from: { x: me.position.x, y: me.position.y + (me.eyeHeight ?? 1.62) - 0.1, z: me.position.z },
+            yaw: me.yaw, pitch: me.pitch, speed: arrowSpeed(now() - since),
+            entities: entitiesNear().filter(entity => entity !== me && entity.id !== me.id), solidAt,
+        });
+        const reason = target ? rule.refusal(target) : null;
+        if (!reason) return next(...args);
+        const slot = bot.quickBarSlot;
+        bot.setQuickBarSlot((slot + 1) % 9);
+        bot.setQuickBarSlot(slot);
+        editionOf(bot.registry).endItemUse(bot);
+        bot.emit?.('shot_held', { entity: target, reason });
+        return undefined;
     });
 }
 

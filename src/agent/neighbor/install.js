@@ -30,7 +30,7 @@ import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
 import { installAreas } from './areas.js';
 import { scopeOf } from '../scope/scope.js';
-import { guardAttacks, guardBot, guardChests, guardGates, guardHazards } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots } from './enforce.js';
 import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
@@ -179,7 +179,12 @@ function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
     const leave = createHuntLeave();
     const rule = createMobRule({
         rules: { players: rules.protect_players === true, animals: rules.protect_animals === true },
-        isHostile: entity => mc.isHostile(entity),
+        // Hostile by what it is (a zombie), or a neutral mob showing its own anger: not an animal the bot went for.
+        // Mindcraft-CE remembers each mob the bot attacks as provoked for a while (library/mobs.js noteAggro), and
+        // its isHostile counts that, so a fenced-in cow the bot hunts on leave would pass as hostile, its hits
+        // would use none of the leave, and the leave would go on to the next cow in the pen.
+        isHostile: entity => mc.isHostile(entity) && !mc.isHarmless(entity)
+            && (!mc.isNeutral(entity) || (Boolean(bot.registry) && edition().isAngered(bot.registry, entity))),
         isBaby: entity => Boolean(bot.registry) && edition().isBaby(entity, bot.registry),
         isTamed: entity => Boolean(bot.registry) && edition().isTamed(bot.registry, entity),
         nameTagOf,
@@ -188,6 +193,12 @@ function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
         leave,
     });
     guardAttacks(ctx, rule);
+    // An arrow is a hit too, on whatever it meets first on its way: as far as the bot knows, a cell it hasn't
+    // seen is open.
+    guardShots(ctx, rule, {
+        entitiesNear: () => world.getNearbyEntities(bot, 96),
+        solidAt: (x, y, z) => blockAt(x, y, z)?.boundingBox === 'block',
+    });
     // The skills and modes that pick their own target ask it first (library/mob_rule.js).
     ctx.provide(MOB_RULE, rule);
     // With players never attacked, the command for it is only a way to be refused.

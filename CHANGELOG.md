@@ -44,6 +44,11 @@ the Mindcraft-CE commit it is built on.
   it. A meal, a drawn bow and a raised shield are one use of the hand at a time, so a meal doesn't drop the
   shield mid-block, a hit in passing doesn't swap the item out of a meal, and a bow drawn with the shield up
   lowers it first.
+- **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
+  and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies, on both
+  editions. The bow skills and Mindcraft-CE's combat decision pick only mobs the bot may attack. The guard stands
+  in the band of the let-go's pipeline, so it holds for every shot, a skill's, a mode's or model-written code's.
+  See [docs/good-neighbor.md](docs/good-neighbor.md).
 - **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
   survival; a profile can set it for one bot.
 
