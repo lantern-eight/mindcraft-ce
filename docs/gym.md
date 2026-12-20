@@ -30,6 +30,7 @@ node tests/live/gym.js --profile=my-profile.json --runs=3
 | `--edition=java\|bedrock` | The game to play on. Java when not given |
 | `--port=`, `--mind-port=` | The test server's port and the MindServer's, to run beside other test servers |
 | `--out=<file>` | Where the round is saved. Under `server_data/` when not given |
+| `--rules=<file>` | A JSON list of [training rules](training-traces.md) for this round's traces, asked before the ones in `settings.js`. Without a rule that allows a model's endpoint, its traces are marked not usable for training |
 
 **A hosted model is paid for.** A round is every scenario, `--runs` times, each a few to a few dozen requests.
 A model served on your own computer costs nothing.

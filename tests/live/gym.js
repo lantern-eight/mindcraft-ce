@@ -3,9 +3,10 @@
 // program can make, and every run leaves a training trace with its verdict beside it.
 //   node tests/live/gym.js [--edition=java|bedrock] [--scenarios=id,id] [--runs=1] [--port=55970] [--mind-port=]
 //        recorded replies, no model, free: shows each scenario can be passed, and that the gym works
-//   node tests/live/gym.js --profile=<file.json> [--label=<name>] [--runs=3] [--out=<file.json>]
+//   node tests/live/gym.js --profile=<file.json> [--label=<name>] [--runs=3] [--out=<file.json>] [--rules=<file.json>]
 //        the models the profile names, on every role it names one for. A hosted model is PAID FOR: ask before
-//        running it. A model served on your own computer costs nothing
+//        running it. A model served on your own computer costs nothing. --rules= is a list of training rules
+//        for this round's traces (docs/training-traces.md), asked before the ones in settings.js
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js). Run it from the repository's folder.
 //
@@ -33,6 +34,11 @@ import { SCENARIOS } from './gym/scenarios.js';
 
 const option = (name, fallback = null) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const profileFile = option('profile');
+// Whether a round's traces may be trained on is for whoever read the model's terms to say. A rules file says it
+// for a round without the settings every agent of this checkout runs on having to say it for all of them.
+const rulesFile = option('rules');
+const roundRules = rulesFile ? JSON.parse(readFileSync(rulesFile, 'utf8')) : [];
+if (!Array.isArray(roundRules)) throw new Error('--rules= takes a JSON file holding a list of training rules');
 const RUNS = Number(option('runs', 1));
 if (!Number.isInteger(RUNS) || RUNS < 1) throw new Error('--runs= takes a whole number of runs, 1 or more');
 const wanted = option('scenarios')?.split(',');
@@ -109,7 +115,8 @@ async function play(scenario, run) {
         agent = await startAgent({ profile: profileFor(scenario, path.join(dir, `replies-${scenario.id}.json`)), dir, settings: {
             ...stage.settings, ...fairPlaySettings(), mindserver_port: mindPort, init_message: '', load_memory: false, max_messages: 100,
             ...(profileFile ? {} : { num_examples: 0, brain_check_in_seconds: 0 }),
-            training: { ...rootSettings.training, capture: true, scenario: { id: scenario.id, playId, seed: null } },
+            training: { ...rootSettings.training, rules: [...roundRules, ...(rootSettings.training?.rules ?? [])], capture: true,
+                scenario: { id: scenario.id, playId, seed: null } },
         } });
         await stage.cmd(`clear ${NAME}`);
         // Onto the middle of the yard, facing east, where a scenario builds: a bot knows only what it has seen,
