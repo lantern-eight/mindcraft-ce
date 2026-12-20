@@ -188,6 +188,13 @@ the Mindcraft-CE commit it is built on.
   tool loop stopped for going round in circles, and a turn that failed each tell the next prompt what went wrong
   and wait longer before it (2, 10, 30, then 60 seconds), until a turn makes progress again. The prompt asks for
   what the bot can use: a `!command`, a native tool and `endGoal`, or with the Brain, its supervision tools.
+- **The native tool loop stops going round in circles** (Mindcraft-CE #241). The same call with the same result,
+  a short cycle of calls, or many calls with nothing gained (no change in the pack, no new place stood on, no
+  block broken) is warned about once, then ends the turn with a word to the player asking for a smaller step.
+  A repeat is known by the tool's own words, so a note a module added under one result does not make it look
+  new. A building inspection is handed to the model as it is, with nothing added under it: its grid is parsed
+  again at each later request, and what the modules have to tell waits for the next result. `breakBlockAt` has
+  its own words in the narration, and `useOn` with a pickaxe says to mine with `collectBlocks` or `breakBlockAt`.
 
 ### Fixed
 
