@@ -3,6 +3,7 @@ import * as world from '../library/world.js';
 import settings from '../settings.js';
 import convoManager from '../conversation.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
+import { serverProxy } from '../mindserver_proxy.js';
 import { toolResult } from '../tool_result.js';
 
 
@@ -60,6 +61,8 @@ export const actionsList = [
         name: '!stop',
         description: 'Force stop all actions and commands that are currently executing.',
         perform: async function (agent) {
+            // Chat still waiting to be answered was said before the stop.
+            agent.cancelWaitingAnswer?.();
             await agent.actions.stop();
             agent.clearBotLogs();
             agent.actions.cancelResume();
@@ -175,6 +178,8 @@ export const actionsList = [
         perform: async function (agent, name) {
             const pos = agent.bot.entity.position;
             agent.memory_bank.rememberPlace(name, pos.x, pos.y, pos.z);
+            // saved places travel in the history file: kept now, not with the next message
+            await agent.history?.save?.();
             return `Location saved as "${name}".`;
         }
     },
@@ -407,6 +412,7 @@ export const actionsList = [
             // setOn may refuse (fair play locks cheat mode); report that instead of claiming success.
             if (modes.setOn(mode_name, on) === false)
                 return `Mode ${mode_name} can't be turned ${on ? 'on' : 'off'} here.`;
+            serverProxy.reportModes(modes.getList()); // kept by the MindServer: a restart starts from it
             return `Mode ${mode_name} is now ${on ? 'on' : 'off'}.`;
         }
     },

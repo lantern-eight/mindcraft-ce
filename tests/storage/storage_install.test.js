@@ -9,6 +9,7 @@ import { installStorage } from '../../src/agent/storage/install.js';
 import { kernelOf } from '../../src/agent/framework/index.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -26,7 +27,7 @@ bot.emit = (name, ...args) => { for (const fn of [...(listeners[name] ?? [])]) f
 const agent = {
     name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
     // A message here is a piece of the test to run while that message is being handled.
-    async handleMessage(source, run) { return run(); },
+    handleMessage: turnOf((source, run) => run()),
 };
 agent.actions = new ActionManager(agent);
 const installed = installStorage(agent, {

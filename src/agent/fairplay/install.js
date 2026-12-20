@@ -211,8 +211,9 @@ function setup(ctx) {
                 .map(sound => `heard: ${sound.subject} (${sound.text})`));
         },
         /**
-         * The runner for model-written code (newAction, executeCode, augments). null when policy says
-         * "raw" (stock behavior); throws when it says "off". One runner per agent, created on first use;
+         * The fair runner for model-written code (newAction, executeCode, augments): `{ fairBot, endowments,
+         * compile, runner }`, where `runner` has CE's contract (src/agent/fairplay/code_runner.js). null when
+         * policy says "raw" (CE's sandbox runs it); throws when it says "off". One per agent, made on first use;
          * it looks perception up on each call, so it keeps working after a respawn swaps perception.
          */
         codeRunner() {
@@ -258,7 +259,7 @@ function setup(ctx) {
     // And what the bot hears, for the reflexes and for what the model is told of its surroundings.
     ctx.provide(HEARING, { onHeard: handle.onHeard, lines: handle.heardLines });
     // What the coder and the code agents run the model's code with.
-    ctx.provide(CODE_RUNNER, () => handle.codeRunner());
+    ctx.provide(CODE_RUNNER, () => handle.codeRunner()?.runner ?? null);
 
     // What the stock skills and world.js ask of fair play (library/points.js), answered once, at the first spawn.
     let answered = false;

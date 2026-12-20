@@ -2,7 +2,7 @@
 
 This page is the setup and configuration guide inherited from
 [Mindcraft-CE](https://github.com/mindcraft-ce/mindcraft-ce), with only its links adjusted. It covers
-requirements, model providers, profiles, online servers, tasks, MindServer and Docker. Everything here
+requirements, model providers, profiles, online servers, MindServer and Docker. Everything here
 applies to this fork unchanged. For what this fork adds, see the [README](../README.md) and
 [Fair Play](fair-play.md).
 
@@ -32,7 +32,7 @@ applies to this fork unchanged. For what this fork adds, see the [README](../REA
 
 6. Run `node main.js` from the installed directory
 
-If you encounter issues, check the [FAQ](FAQ.md#common-issues) or find support on [discord](https://discord.gg/mindcraft-ce). We are currently not very responsive to github issues. To run tasks please refer to [Minecollab Instructions](minecollab.md#installation)
+If you encounter issues, check the [FAQ](FAQ.md#common-issues) or find support on [discord](https://discord.gg/mindcraft-ce). We are currently not very responsive to github issues.
 
 
 # Configuration
@@ -73,6 +73,11 @@ You can configure the agent's name, model, and prompts in a profile such as `and
       <td><pre>anthropic</pre></td>
       <td><pre>ANTHROPIC_API_KEY</pre></td>
       <td><a href="https://docs.anthropic.com/claude/docs/models-overview">docs</a></td>
+    </tr>
+    <tr>
+      <td><pre>claude-code</pre></td>
+      <td>none (the signed-in <code>claude</code> CLI)</td>
+      <td><code>claude-code/sonnet</code>, <code>opus</code>, <code>haiku</code>; see <code>profiles/claude_code.json</code></td>
     </tr>
     <tr>
       <td><pre>xai</pre></td>
@@ -189,49 +194,11 @@ To connect to online servers your bot will need an official Microsoft/Minecraft 
 
 To use different accounts, Mindcraft will connect with the account that the Minecraft launcher is currently using. You can switch accounts in the launcher, then run `node main.js`, then switch to your main account after the bot has connected.
 
-## Tasks
-
-Tasks automatically start the bot with a prompt and a goal item to acquire or blueprint to construct. To run a simple task that involves collecting 4 oak_logs run 
-
-`node main.js --task_path tasks/basic/single_agent.json --task_id gather_oak_logs`
-
-Here is an example task json format: 
-
-```json
-{
-    "gather_oak_logs": {
-      "goal": "Collect at least four logs",
-      "initial_inventory": {
-        "0": {
-          "wooden_axe": 1
-        }
-      },
-      "agent_count": 1,
-      "target": "oak_log",
-      "number_of_target": 4,
-      "type": "techtree",
-      "max_depth": 1,
-      "depth": 0,
-      "timeout": 300,
-      "blocked_actions": {
-        "0": [],
-        "1": []
-      },
-      "missing_items": [],
-      "requires_ctable": false
-    }
-}
-```
-
-The `initial_inventory` is what the bot will have at the start of the episode, `target` refers to the target item and `number_of_target` refers to the number of target items the agent needs to collect to successfully complete the task. 
-
-If you want more optimization and automatic launching of the minecraft world, you will need to follow the instructions in [Minecollab Instructions](minecollab.md#installation)
-
 ## MindServer access
 
 MindServer binds to `127.0.0.1` by default. Set `MINDCRAFT_BIND_HOST` to choose another address; a non-loopback address requires `MINDCRAFT_CONTROL_TOKEN`. Keep this token private because it authorizes agent management, messaging, and shutdown.
 
-When a token is configured, open `http://localhost:8080/?token=<your-token>` once to authorize the UI. MindServer stores an HttpOnly cookie and redirects to `/`. Automatic UI startup supplies the token for you. Socket.IO control clients supply `auth: { controlToken: "<your-token>" }` when connecting; the Python client reads the token from the environment. Agent processes use separate credentials and can end a configured task run without operator access.
+When a token is configured, open `http://localhost:8080/?token=<your-token>` once to authorize the UI. MindServer stores an HttpOnly cookie and redirects to `/`. Automatic UI startup supplies the token for you. Socket.IO control clients supply `auth: { controlToken: "<your-token>" }` when connecting; the Python client reads the token from the environment. Agent processes use separate credentials.
 
 ## Docker Container
 

@@ -599,8 +599,8 @@ The chest book is saved under `bots/<name>/storage/`, one `chests.json` per worl
 opened to LAN keeps whose chests are whose from one session to the next. A world is known the same way as
 for world memory (see [world-memory.md](world-memory.md)), and a book saved by an older version is carried over.
 
-`asker.js` stands in the agent's handling of each message (the `message` pipeline,
-[framework.md](framework.md#pipelines)), and reads who a running task is for. It edits no inherited file. It
+`asker.js` stands round the agent's turn at each message and each command a player runs (the `turn`
+pipeline, [framework.md](framework.md#pipelines)), and reads who a running task is for. It edits no inherited file. It
 errs one way on purpose: a player anywhere in the picture counts as asked, and
 when nothing can be told the answer is "unknown", which is allowed.
 

@@ -307,6 +307,7 @@ direction and a rough distance), takes it as the skeleton it sees on that side, 
 just before the next shot is due until the arrow lands (`shot_beat.js`). The first arrow comes unwarned. It
 does so backing out of a skeleton's range with no cover near: in a walled pen, an unarmed bot took 4 damage
 from a skeleton with a shield, against 11 without. Measured live, the beat holds to within a tenth of a second.
+With fair play off there is no hearing, so no beat: on Bedrock the shield then never goes up against an archer.
 A back-away that runs out of time ends just after a shot lands: ended with the shield up, or just before the
 next shot, it would leave the shield down while the reflex decides again, and that arrow would get through.
 The fight doesn't keep the beat: it mostly kills a skeleton
@@ -673,6 +674,15 @@ left at once.
 `tests/live/danger_scenarios.js` checks the zones: a walk across an arena with no zone and with one where
 illagers were seen, a walk out of the middle of one, and the zones an evoker in view, a skeleton aiming and an
 explosion heard leave (see the [README](../README.md#tests)).
+`tests/live/combat_scenarios.js` checks Mindcraft's own ranged and pack fighting, and the good-neighbor rules
+on the bow: an archer on a ledge and a blaze shot down, no arrow at what is behind a wall, at a named skeleton,
+or into a player in the line of fire (one lobbed over their head is let go), the sword for phantoms, a small slime swiped at, and a zombie pack with
+aggression on (beaten on the ground by the fight; with `--stock` and fair play off, built away from). The fleet
+runs it under fair play and again with fair play off.
 `tests/live/fight_arena.js` measures how a fight goes once the bot has chosen one: rounds of zombies,
 skeletons and spiders against kits from bare hands to iron, each run several times, with wins, time, damage
-and swings per kill. It is a yardstick, run before and after a change to the fight.
+and swings per kill. It is a yardstick, run before and after a change to the fight. Two bow kits, a bow and a
+bow with a stone sword, run only when `--kit` names them, with `--orders=none`, since a bot told to fight
+rushes a skeleton with whatever it holds. Against one and two skeletons, three runs each, bare hands won none
+on either edition; the bow alone won 4 of 6 on Java and 5 of 6 on Bedrock, and the bow with a sword all 6 on
+both.

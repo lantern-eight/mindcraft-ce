@@ -204,13 +204,15 @@ export const HARVEST_TOOL = definePipeline({
 
 /**
  * `bot.autoEat.eat(...)`: a meal the eating plugin starts on its own.
+ * - `moment`: whether now is a time to eat: not in a fight, nothing hostile in reach; a starving bot eats anyway
+ *   (Mindcraft-CE's tick reflexes). A meal passed up answers `false`.
  * - `share`: whether the hands are free for it. A meal passed up answers `false`, as the plugin's own does.
  * - `hand`: the hand held for the whole meal (src/agent/hand.js), and the use let go of when it is over
  *   (Mindcraft-CE's tick reflexes). The plugin waits for the server to say the meal is eaten, which can be later
  *   than a press of the button is taken to last. It is inside `share`, so a meal passed up holds nothing.
  */
 export const EAT = definePipeline({
-    name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['share', 'hand'],
+    name: 'eat', about: 'Eats, when the eating plugin finds the bot hungry', bands: ['moment', 'share', 'hand'],
     method: { of: agent => agent.bot?.autoEat, name: 'eat', at: 'firstSpawn' },
 });
 

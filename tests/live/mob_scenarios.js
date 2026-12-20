@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
-import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, faceExactly } from '../helpers/live_view.js';
+import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -31,6 +31,18 @@ const STOCK = process.argv.includes('--stock');
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return null;
     if (STOCK && !/^(nuisance|standing by)/.test(name)) return null;
+    // A hit from something unseen needs a bot that doesn't know what is behind a wall: with fair play off it knows.
+    // And a shield raised against an archer needs a cue it is about to shoot (BY_EDITION).
+    const why = LIVE_FAIR !== 'off' ? null
+        : /by something unseen/.test(name) ? 'with fair play off nothing is unseen'
+            : /with a shield it is given/.test(name) && !BY_EDITION.shieldWithoutFairPlay ? 'no bow drawn shows and, with fair play off, no shot is heard'
+                : null;
+    if (why) {
+        const skipped = { name, status: 'skipped', why };
+        results.push(skipped);
+        console.log(JSON.stringify(skipped));
+        return skipped;
+    }
     const started = Date.now();
     let result;
     try {
@@ -51,10 +63,12 @@ const shown = value => JSON.stringify(value, (key, v) => (typeof v === 'bigint' 
 const BY_EDITION = {
     // A Java server shows when a mob has picked a target (the aggressive bit of its flags), so a zombie that
     // has none is seen to have none.
-    java: { showsTarget: true },
+    java: { showsTarget: true, shieldWithoutFairPlay: true },
     // A Bedrock server shows no mob's target: a mob that always attacks players counts as having come for
     // the bot by its kind, whether it has or not (docs/edition-seam.md, `isAggressive`).
-    bedrock: { showsTarget: false },
+    // It shows no bow drawn either: the shield keeps the beat of the shots heard instead (shot_beat.js), and
+    // with fair play off there is no hearing, so no beat and no shield against an archer.
+    bedrock: { showsTarget: false, shieldWithoutFairPlay: false },
 }[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
@@ -90,11 +104,13 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     // The bot's own look, before anything wraps it (fair play paces turns, and a paced turn's steps go
     // through the gaze guard), for the enderman scene's comparison.
     const unguardedLook = bot.look;
     const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('mob-memory-') });
-    assert.ok(fair, 'fair play installed');
+    assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('mob-orders-') });
     assert.ok(STOCK ? !reflexes : reflexes, 'threat reflexes installed, unless --stock');
@@ -405,7 +421,7 @@ try {
                 // When no cover is ever looked for: where the bot is and faces, where the skeleton is, and whether the
                 // bot sees it, beside what the reflexes did.
                 const skeletons = () => Object.values(bot.entities).filter(e => e.name === 'skeleton')
-                    .map(e => `(${e.position.x.toFixed(1)}, ${e.position.z.toFixed(1)}${fair.perception.seesEntity(e) ? ', in view' : ', not in view'})`);
+                    .map(e => `(${e.position.x.toFixed(1)}, ${e.position.z.toFixed(1)}${fair?.perception.seesEntity(e) ?? true ? ', in view' : ', not in view'})`);
                 await waitFor(() => decided('mob_safety').some(e => e.stance === 'take_cover'), 15000, () => `the bot at (${bot.entity.position.x.toFixed(1)}, ${bot.entity.position.z.toFixed(1)}) facing ${Math.round(bot.entity.yaw * 180 / Math.PI)}, skeletons at ${skeletons().join(', ') || 'none'}, damage ${damage.toFixed(1)}: ${JSON.stringify(events)}`);
                 await delay(12000);
                 // A skeleton misses often: its arrows fly past the bot into the pen's wall as well as into the
@@ -491,7 +507,7 @@ try {
         const decision = { mode: event.mode, key: event.key, health: bot.health };
         if (event.mode === 'mob_safety') Object.assign(decision, {
             yaw: Math.round(bot.entity.yaw * 180 / Math.PI), pathing: Boolean(bot.pathfinder.isMoving?.()), action: agent.actions.currentActionLabel ?? null,
-            zombies: raw('zombie').map(z => `${z.id} ${z.position.distanceTo(bot.entity.position).toFixed(1)} off${fair.perception.seesEntity(z) ? ', in view' : ''}`),
+            zombies: raw('zombie').map(z => `${z.id} ${z.position.distanceTo(bot.entity.position).toFixed(1)} off${fair?.perception.seesEntity(z) ?? true ? ', in view' : ''}`),
             glances: events.filter(e => e.event === 'glance').map(e => e.why),
         });
         healthAtDecisions.push(decision);

@@ -4,16 +4,24 @@
 import { definePipeline, defineSlot } from '../framework/index.js';
 
 /**
- * `agent.handleMessage(source, message, max_responses)`: a message the agent is handed to answer, whoever it is
- * from (origin.js): a player, another bot, the system, or the bot prompting itself. It answers with a promise.
- * - `turn`: what lasts for as long as the message is being handled (who is being answered, asker.js).
+ * A message that has come in for the agent, offered to its modules once, where it comes in: a player's chat in
+ * `agent.receiveMessage` (translated, before it goes into history or waits on the listen cooldown), and anything
+ * else in `agent.handleMessage` (the system, the bot itself, another bot). Run with `(source, message)`; it
+ * answers `true` when a module took the message, and anything else when none did (message.js, `offerMessage`).
  * - `answer`: a module that answers a message itself, in place of the model. It answers `true` without calling
- *   `next`, and the model never reads the message.
+ *   `next`, and the message never reaches history or the model.
+ *
+ * What a module only watches (every message that came in, and whether it was taken) it observes here.
  */
-export const MESSAGE = definePipeline({
-    name: 'message', about: 'A message the agent is handed to answer', bands: ['turn', 'answer'],
-    method: { of: agent => agent, name: 'handleMessage' },
-});
+export const MESSAGE = definePipeline({ name: 'message', about: 'A message that has come in for the agent, which a module may take', bands: ['answer'] });
+
+/**
+ * The agent's turn at a message: the model answering one that is in history (`agent.answerMessage`, run with
+ * `(source, message, ...)`), or a command a player typed or ran from the MindServer page being run
+ * (`agent.runUserCommand`, run with `(source, commandName, ...)`). It lasts until whatever it led to is done.
+ * - `turn`: what lasts for as long as the turn (who is being answered, asker.js).
+ */
+export const TURN = definePipeline({ name: 'turn', about: 'The agent answering a message or running a player\'s command', bands: ['turn'] });
 
 /**
  * Who is behind what the bot is doing now: `{ behind(), soleAsker() }`, each answering

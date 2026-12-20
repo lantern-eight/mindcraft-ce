@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../building_inspections.js';
 import { visionSettings } from '../vision/vision_settings.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
+import { ToolStallGuard } from './tool_stall_guard.js';
 
 const controls = [
     functionTool('taskDone','Declare the assigned objective complete, with factual evidence.',{summary:{type:'string'}},[]),
@@ -50,6 +51,8 @@ export class TaskAgent {
         if(!Number.isSafeInteger(callLimit)||callLimit<1||!Number.isSafeInteger(batchLimit)||batchLimit<1) throw new Error('Tool call limits must be positive integers');
         const wasRunning=this.is_running;
         this.is_running=true;
+        const stallGuard=new ToolStallGuard(this.agent);
+        let attemptProgressed=false;
         let narrator;
         try {
             narrator=new ToolNarrator(this.agent,this.source);
@@ -79,6 +82,7 @@ export class TaskAgent {
                 await narrator.assistant(visible,{hasCalls:calls.length>0,question:parsed?.input_from_user_needed===true});
                 let handoff=null;
                 let batchExecuted=0;
+                let loopWarning=null,stalled=false,stallKind=null;
                 for(const call of calls) {
                     if(this.cancelJob||shouldInterrupt()) break;
                     const control=!conversation&&controls.find(t=>t.function.name===call.name);
@@ -128,37 +132,55 @@ export class TaskAgent {
                         } else result = {...result, text:`${result.text}\n[Image saved; this model has no configured native vision and no vision model can describe it.]`, attachments: []};
                     }
                     if(this.cancelJob||shouldInterrupt()) break;
-                    result=readByModel(this.agent,result);
+                    const snapshot=visionSettings(this.agent.prompter.profile, settings).buildingTools && call.name === 'inspectBuilding' && result.status === 'ok' ? parseBuildingSnapshot(toolResultText(result), {summaries:true}) : null;
+                    // A building inspection is a grid that is parsed again, here and at each later request (to
+                    // shorten the older ones), so nothing is added under it: what the modules have to tell the
+                    // model waits for the next result (RESULT, src/agent/turn/points.js).
+                    // The stall guard goes by the tool's own words: a note added once would make a repeat look new.
+                    const ownContent=snapshot ? buildingSnapshotSummary(snapshot) : toolResultText(result);
+                    if(!snapshot) result=readByModel(this.agent,result);
                     const content=toolResultText(result);
-                    const snapshot=visionSettings(this.agent.prompter.profile, settings).buildingTools && call.name === 'inspectBuilding' && result.status === 'ok' ? parseBuildingSnapshot(content, {summaries:true}) : null;
-                    const recordedContent=snapshot ? buildingSnapshotSummary(snapshot) : content;
+                    const recordedContent=snapshot ? ownContent : content;
+                    if(!control) {
+                        const verdict=stallGuard.record(call,result,ownContent);
+                        if(verdict.progressed) {attemptProgressed=true;loopWarning=null;}
+                        else if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
+                        if(verdict.stalled) {stalled=true;stallKind=stallKind||verdict.stallKind;}
+                    }
                     history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
                         ...(visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length ? {attachments:result.attachments} : {})});
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);
                     if(!control) await narrator.afterTool(result,call);
-                    if(handoff) break;
+                    if(handoff||stalled) break;
                 }
+                if(loopWarning&&!stalled&&!handoff) history.push({role:'user',content:loopWarning});
                 await this.agent.history?.save();
-                if(handoff) return {...handoff,steps:step,usedTool};
-                if(executed>=callLimit) return {chat_response:"I'm having trouble finishing this. Could you give me a smaller next step?",steps:step,work_done:false,usedTool};
+                if(handoff) return {...handoff,steps:step,usedTool,progressed:attemptProgressed};
+                if(stalled) {
+                    const message=stallKind==='no_progress'
+                        ?"I'm not making progress with this approach. Could you give me a smaller next step?"
+                        :"I'm stuck repeating the same step without making progress. Could you give me a smaller next step?";
+                    return {chat_response:message,steps:step,work_done:false,blocked:true,stalled:true,stallKind:stallKind||'stalled',progressed:attemptProgressed,usedTool};
+                }
+                if(executed>=callLimit) return {chat_response:"I'm having trouble finishing this. Could you give me a smaller next step?",steps:step,work_done:false,usedTool,progressed:attemptProgressed};
                 if(!calls.length) {
-                    if(conversation) return {chat_response:visible,steps:step,work_done:true,usedTool};
-                    if(parsed?.work_done===true) return {chat_response:visible,steps:step,work_done:true,usedTool};
+                    if(conversation) return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
+                    if(parsed?.work_done===true) return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
                     noTools++;
                     if(this.agent.decisions?.enabled) {
                         const status=await this.agent.decisions.taskStatus(this.currentTaskDescription,this.lastResults);
-                        if(status==='done') return {chat_response:visible,steps:step,work_done:true,usedTool};
-                        if(status==='blocked') return {chat_response:visible||'Task blocked.',steps:step,work_done:false,blocked:true,usedTool};
+                        if(status==='done') return {chat_response:visible,steps:step,work_done:true,usedTool,progressed:attemptProgressed};
+                        if(status==='blocked') return {chat_response:visible||'Task blocked.',steps:step,work_done:false,blocked:true,usedTool,progressed:attemptProgressed};
                     }
-                    if(noTools>=3) return {chat_response:"I'm not making progress with this approach. Could you give me a smaller next step?",steps:step,work_done:false,blocked:true,usedTool};
+                    if(noTools>=3) return {chat_response:"I'm not making progress with this approach. Could you give me a smaller next step?",steps:step,work_done:false,blocked:true,usedTool,progressed:attemptProgressed};
                     history.push({role:'user',content:'Continue the next concrete step with native tools, or call taskDone/taskBlocked with evidence.'});
                 } else noTools=0;
             }
-            return {chat_response:this.cancelJob||shouldInterrupt()?'':"I'm having trouble finishing this. Could you give me a smaller next step?",steps:this.currentStep,work_done:false,usedTool};
+            return {chat_response:this.cancelJob||shouldInterrupt()?'':"I'm having trouble finishing this. Could you give me a smaller next step?",steps:this.currentStep,work_done:false,usedTool,progressed:attemptProgressed};
         } catch(error) {
-            if(this.cancelJob||shouldInterrupt()) return {chat_response:'',steps:this.currentStep,work_done:false,usedTool};
+            if(this.cancelJob||shouldInterrupt()) return {chat_response:'',steps:this.currentStep,work_done:false,usedTool,progressed:attemptProgressed};
             throw error;
         } finally {
             narrator?.close();this.narrator=null;this.requestRole=null;

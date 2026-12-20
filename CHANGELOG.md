@@ -63,9 +63,67 @@ the Mindcraft-CE commit it is built on.
   replacing `bot.activateBlock`. See [docs/good-neighbor.md](docs/good-neighbor.md#gates-and-doors).
 - **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
   survival; a profile can set it for one bot.
+- **A `claude-code` model api** (Mindcraft-CE #236): requests go through the signed-in Claude Code CLI, billed
+  to its plan instead of an API key, with the CLI's tools, settings and MCP servers off and no credentials
+  passed to it. `profiles/claude_code.json` uses it, and `settings.js` lists it.
+- **Mindcraft-CE's new MindServer page** (#236, #242). Sessions: the running agents and everything they keep on
+  disk, saved under a name (`sessions/`, ignored by git) and loaded again later, with autosave; a folder a load
+  replaces is moved aside, never deleted. A firehose of all the agents said, searchable (`firehose.html`), and
+  each bot's whole history across its runs, with the time of each turn (`history.html`). On each agent's card,
+  a form for every command the agent has, built from its own list, so a module's commands are there too, and
+  its result; its modes, switched without a word in chat; what the model is shown now, with the last system
+  prompt; and whether the browser view started, with why it didn't. Agents can be made stopped and connected
+  later. A refused action is said on the card, and the settings form checks each field's type before it sends.
 
 ### Changed
 
+- **An agent's output is kept in `bots/<name>/output.log`** as well as shown in the console, with a line at each
+  start and end, and the last lines a crashing process printed come before the line that says it exited
+  (Mindcraft-CE #236, #242). A start can carry a note (`-q`) that goes into the bot's behavior log without
+  prompting it; a restart says what was set for it once, or that it was restarted. A start-up message is no
+  longer lost when the bot last talked to another bot that is not in the game yet. The program works from the
+  project's folder wherever it was started from, and an agent process that exits with a code above 1 no longer
+  ends the whole MindServer (that was the task runner's).
+- **What players say comes in one way, in order, and chat said in a row is answered once** (Mindcraft-CE #242).
+  In-game chat, whispers and chat from the MindServer page each pass the agent's intake once, in the order they
+  were said, and go into history at once; the model answers `listen_cooldown` milliseconds (1000 by default; 0
+  answers each at once) after the first message, once, for all of them. A typed `!command` runs at once, and it
+  or a `!stop` from anywhere drops an answer still waiting, so an older message is never answered after a newer
+  stop. A command someone else runs on the bot is in the behavior log the model reads next. Another player's
+  command feedback (`[Steve: Set the time to 1000]`) is no longer taken for chat.
+- **For module authors: `MESSAGE` is offered what comes in, and the agent's turn is `TURN`.** `MESSAGE` now runs
+  once where a message comes in, as a run pipeline with the one band `answer`: in `receiveMessage` for a
+  player's chat, translated, before history and the cooldown, and in `handleMessage` for the rest. A module that
+  takes a message (good neighbor's grants and leaves to hunt, world memory's shared waypoints) keeps it out of
+  history as well as from the model, and a grant typed without its `!` is taken too. Its `turn` band is the new
+  pipeline `TURN`, round `answerMessage` and `runUserCommand`, where who asked is kept: an answer that waited on
+  the cooldown, and a command run from the MindServer page, know whose they are. Neither wraps an agent method
+  any more.
+- **The bot's memory is summarized in the background, and kept longer** (Mindcraft-CE #236, #242). The oldest
+  three quarters of the conversation are summarized once `max_messages` is reached, one summary at a time, and
+  stay in what the model reads until their summary is stored, so a failed or empty summary loses nothing. The
+  summary may be `max_memory_chars` long (4000 by default, where it was 500), and the prompt says so. Each turn
+  keeps the time it was said in the saved history, and full-history files have ISO names. Places saved with
+  `!rememberHere` are saved with the history and come back with it, and a place can't be named `__proto__` or
+  the like.
+- **A mode the bot turns on or off itself is told to the MindServer** (`!setMode`, Mindcraft-CE #236), so the
+  page can keep it for the next start; a place saved with `!rememberHere` is written at once; and a Brain agent
+  told `!goal` is told that goals are not used in Brain mode, where nothing would have read it (#241).
+- **A meal waits for a fight to be over** (Mindcraft-CE #236). While the bot is fighting or attacking, or a
+  hostile is within six blocks, the tick reflexes hold auto-eat back unless the bot is starving (food 6 or less).
+  It is a new band of `EAT`, `moment`, outside `share` and `hand`, so a module can hold meals back for reasons of
+  its own the same way.
+- **What the bot says in the game is cut at `max_ingame_chat_chars`** (1000 by default; 0 keeps it whole), and the
+  MindServer page still shows all of it, with `only_chat_with` too (Mindcraft-CE #236). `getStatus()` says whether
+  the agent is acting, thinking (waiting on the model) or working on its goal.
+- **A command waits for the bot to save itself, or for a fight, before it takes over** (Mindcraft-CE #236, #242).
+  Given while `self_preservation` gets the bot to air, out of lava or away, it starts when that is done (twelve
+  seconds at most); given during a fight, when the fight ends (eight seconds at most). An attack command takes a
+  fight over at once, unless the shield is up to a creeper (two and a half seconds at most then). The modes ranked above the one waited for
+  still look after the bot meanwhile and may cut in ahead of the command; the others wait with it. The bot is not
+  idle while a command waits to start, so no idle mode or resumed action slips into the gap, and the model is
+  not told its last action was interrupted when its next command is already on the way. The modes an action
+  paused come back however it ended, and a long action's output folds repeated lines before its middle is cut.
 - **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
   columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
   the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
@@ -123,9 +181,65 @@ the Mindcraft-CE commit it is built on.
   and the Bedrock live tests run on a 1.26.71 server.
 - Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
   the daylight the bot works out from the blocks follows the game data.
+- **Generated code runs through one runner, in Mindcraft-CE's new sandbox when fair play is off** (Mindcraft-CE
+  #236, #242). `!newAction`, the `executeCode` tool and generated augments all compile through `compile(src)`,
+  which hands back the function to run: under fair play fair play's runner, which gives the code the fair bot
+  and plain values only, and otherwise Mindcraft-CE's sandbox, where everything the code is handed goes through
+  a membrane and it may `require` a short list of packages. Augments are no longer written into `src/` as
+  modules. A code request the bot was stopped during is waited out, a code block cut off mid-answer is said to
+  be, and what the code threw reaches the model without the host calling into it. Under fair play the code
+  still stops at the next statement once its action is stopped, as in the sandbox. The coding prompts name what
+  the runner in force gives (`$CODE_ENV`): the sandbox's `mcData`, `goals` and `require` with fair play off, and
+  not under fair play, whose runner has none of them.
+- **For module authors: `CODE_RUNNER` answers a runner with Mindcraft-CE's `compile()` contract,** and its
+  `gives`, the list of what the code has in scope. With no answer the code runs in Mindcraft-CE's sandbox, one
+  per agent. See [docs/framework.md](docs/framework.md#slots).
+- **A goal is kept through a turn that got nowhere** (Mindcraft-CE #241). Self-prompting no longer stops after
+  three replies without a command: a reply that took no action, a turn whose tools made no progress, a turn the
+  tool loop stopped for going round in circles, and a turn that failed each tell the next prompt what went wrong
+  and wait longer before it (2, 10, 30, then 60 seconds), until a turn makes progress again. The prompt asks for
+  what the bot can use: a `!command`, a native tool and `endGoal`, or with the Brain, its supervision tools.
+- **The native tool loop stops going round in circles** (Mindcraft-CE #241). The same call with the same result,
+  a short cycle of calls, or many calls with nothing gained (no change in the pack, no new place stood on, no
+  block broken) is warned about once, then ends the turn with a word to the player asking for a smaller step.
+  A repeat is known by the tool's own words, so a note a module added under one result does not make it look
+  new. A building inspection is handed to the model as it is, with nothing added under it: its grid is parsed
+  again at each later request, and what the modules have to tell waits for the next result. `breakBlockAt` has
+  its own words in the narration, and `useOn` with a pickaxe says to mine with `collectBlocks` or `breakBlockAt`.
 
 ### Fixed
 
+- **What the MindServer page's user asks for is no player's.** The page sends chat and commands as `ADMIN` when
+  its user gives no name, and a module asking who is behind what the bot does took `ADMIN` for a player: a chest
+  the bot placed, or a build world memory kept, on such a request was put down as `ADMIN`'s, a player no one in the
+  game is. The page's user under that name is now no one: neither a player nor the bot's own idea, so what is
+  made for them has no owner. A player of that name in the game is still a player.
+- **Speech never hands on the MindServer's credentials or API keys** (Mindcraft-CE #236): the text-to-speech
+  and audio players are started without them.
+- **The camera no longer runs the bot out of memory** (Mindcraft-CE #236). The viewer starts a tween for every
+  move of every entity and frees them only when it draws, which it never did with nobody looking: a bot with
+  vision on grew by about 30 MB a minute standing in the open. On a game version the viewer has no block models
+  for, the older look commands draw with the closest set it has, the blocks still read as the server's version.
+- **A camera that cannot start no longer stops the agent,** and one taken off is freed. The older look commands'
+  camera was made without a guard, so an error in it ended the vision module's start, and with it the agent; it
+  is now kept as the reason the look commands give. When the vision module is taken off the agent, its cameras'
+  viewer workers and graphics context are freed with it.
+- **A memory summary that failed is not kept as the summary** (Mindcraft-CE #236). A provider answers a failed
+  request with a reply such as "My brain disconnected, try again.", which the summary took for what to remember;
+  it now counts as a failed request, and the turns stay for the next try.
+- **A picture is sent to the vision model with its prompt once**, as the system prompt, where most providers sent
+  it twice, and a vision request that calls the provider's own text request is counted once against the usage
+  limits (Mindcraft-CE #236).
+- **The code docs find the `!newAction` they are for** when its prompt has parentheses or escaped quotes, or comes
+  as a command block (Mindcraft-CE #236): the docs picked for the code request were picked for a cut-off prompt.
+- **The self-prompting module's clock survives an error, and stops at the agent's end.** One error in the
+  self-prompter's update was thrown out of the clock and reached the process as an uncaught one; it is logged
+  and the clock goes on. As the agent exits the clock stops, so the loop is not started again while the modules
+  save.
+- One error in a mode or a module's tick no longer ends the agent's update loop, and every mode with it; it is
+  logged and the next round runs (Mindcraft-CE #236). A death saves the history at once, so the place of death
+  is kept even if the process ends before the next save, and the reply to a conversation is saved after it is
+  added to the history, where it waited for the next message.
 - **A mode that throws no longer stops the modes after it** for that round, and a mode is found by its own name
   only: a name like `constructor` is no mode, and a profile's modes can't reach past them.
 - **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
@@ -180,6 +294,14 @@ the Mindcraft-CE commit it is built on.
 - **On Java, a baby piglin is known for one.** Its age was read from the entry an animal keeps it in, one
   before a piglin's; it is found by name in the game data now. The good-neighbor rule that leaves the young
   alone, the idle look at a mob's eyes and the hunting mode all ask the same way.
+
+### Removed
+
+- **MineCollab tasks and NPC goals, as Mindcraft-CE removed them (#236).** `--task_path` and `--task_id` now
+  stop the start with a message, where they would have been ignored and the run never ended; a profile's `npc`
+  block is said to do nothing, once, and is passed over. The `npc_goals` module goes with them, and its slot
+  `NPC`; so do the blueprint commands, which were blocked by default, and the `EXPLORE_WAY` slot that gave the
+  NPC's item goals a way of exploring (exploring's commands are as they were).
 
 ## [1.4.1-bedrock.1.4.1] - 2026-12-17
 

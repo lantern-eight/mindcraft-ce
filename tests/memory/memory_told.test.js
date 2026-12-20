@@ -15,6 +15,7 @@ import { checkTold, parseWhere, seenSpot } from '../../src/agent/memory/told.js'
 import { goToPlace, placesText, recallText, tellPlace, withNotes } from '../../src/agent/memory/commands.js';
 import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -220,7 +221,7 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
         prompter: { profile: {}, getInitModes: () => ({}) },
         actions: { runAction: () => Promise.resolve({ success: true, text: 'done', message: 'done' }) },
         // What the agent does with a message: here, the model turns it straight into the command.
-        handleMessage: (source, message) => { answers.push(tell(...JSON.parse(message))); },
+        handleMessage: turnOf((source, message) => { answers.push(tell(...JSON.parse(message))); }),
     };
     initModes(agent);
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };

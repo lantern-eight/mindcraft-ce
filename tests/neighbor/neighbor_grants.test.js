@@ -8,6 +8,7 @@ import { createGrants, takeGrants, parseGrant } from '../../src/agent/neighbor/g
 import { originOf } from '../../src/agent/turn/origin.js';
 import { attach } from '../helpers/attach.js';
 import { createProtector } from '../../src/agent/neighbor/protect.js';
+import { handling } from '../helpers/turn.js';
 
 test('a grant is read as a player types it: one block, or two corners of a small box', () => {
     assert.deepEqual(parseGrant('!allowBreak 10 64 -5'), { min: { x: 10, y: 64, z: -5 }, max: { x: 10, y: 64, z: -5 }, count: 1 });
@@ -114,7 +115,7 @@ test('a granted block is let through before every other rule, a protected area t
 /** An agent whose own handleMessage records what reached it. */
 function chatAgent() {
     const reached = [], said = [];
-    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: async (source, message) => { reached.push([source, message]); return false; } };
+    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { reached.push([source, message]); return false; }) };
     return { agent, reached, said };
 }
 

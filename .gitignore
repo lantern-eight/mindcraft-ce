@@ -13,17 +13,10 @@ services/viaproxy/ViaLoader/**
 services/viaproxy/saves.json
 services/viaproxy/viaproxy.yml
 tmp/
-wandb/
-experiments/
 andy_*.json
 jill_*.json
 src/models/logs/*
 server_data/*
-results/*
-tasks/construction_tasks/test_multiagent_construction_tasks.json
-tasks/construction_tasks/train_multiagent_construction_tasks.json
-tasks/construction_tasks/test/**
-tasks/construction_tasks/train/**
 server_data*
 **/.DS_Store
 src/mindcraft-py/__pycache__/
@@ -43,3 +36,7 @@ src/agent/commands/tools/augments/
 
 # The machines the fleet runner (tests/live/fleet.js) uses: names and addresses, kept out of the repository.
 /fleet.json
+
+# The MindServer's saved sessions and its firehose of every bot's messages, on this computer only.
+sessions/
+bots/firehose*.jsonl

@@ -3,14 +3,16 @@
 // tested: which scene jobs a suite makes, the order jobs go out in, whether a scene passed, and whether a
 // machine may start another run.
 import { createHash } from 'node:crypto';
-import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from '../live/live_suites.js';
+import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES, FAIR_OFF } from '../live/live_suites.js';
 
 /**
- * One scene job for each script of each suite, with each view: the whole suite, spread over the fleet.
+ * One scene job for each script of each suite, with each view: the whole suite, spread over the fleet. And one
+ * more, with fair play off, for each script of the suite named in FAIR_OFF.
  * @param {string[]} suites - 'java', 'bedrock'
  * @param {string[]} views - 'narrow', 'all'
+ * @param {string[]} [fairOff] - the scripts also run with fair play off
  */
-export function suiteJobs(suites, views) {
+export function suiteJobs(suites, views, fairOff = FAIR_OFF) {
     for (const suite of suites) if (!SUITES[suite]) throw new Error(`--suite= takes java or bedrock, not "${suite}"`);
     for (const view of views) if (!VIEWS.includes(view)) throw new Error(`--views= takes narrow or all, not "${view}"`);
     const jobs = [];
@@ -18,6 +20,8 @@ export function suiteJobs(suites, views) {
         for (const view of views) {
             for (const scene of SUITES[edition]) jobs.push({ edition, scene, args: [], label: scene, view, size: sizeOf(scene), run: 1 });
         }
+        for (const scene of fairOff.filter(name => SUITES[edition].includes(name)))
+            jobs.push({ edition, scene, args: ['--fair=off'], label: `${scene} (fair off)`, view: 'all', size: sizeOf(scene), run: 1 });
     }
     return jobs;
 }

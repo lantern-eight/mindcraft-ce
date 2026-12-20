@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Mindcraft-CE's tick reflexes as a module: what the bot does on every physics tick, whatever else moves it
 // (reflexes.js): a ghast's fireball batted back, a swooping phantom hit, the shield raised against what is shot
-// at the bot, the lava guard, the sneak held at a bridge's edge, and out of a hollow block. And the hand: what is
+// at the bot, the lava guard, the sneak held at a bridge's edge, and out of a hollow block; and no meal in a fight
+// or with a hostile in reach, unless the bot is starving. And the hand: what is
 // in use, for the hit in passing and the shield to ask before they take it (src/agent/hand.js).
 //
 // They are Mindcraft-CE's own, and on as they always were. What the module adds is where they stand: their

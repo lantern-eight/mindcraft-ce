@@ -31,8 +31,8 @@ function handBot() {
     });
     startTickPhase(bot, 'early');
     startTickPhase(bot, 'late');
-    installReflexes(bot);
-    return { bot, finish: () => finish?.(true) };
+    const agent = installReflexes(bot);
+    return { bot, agent, finish: () => finish?.(true) };
 }
 
 test('a use of the hand refused outside its band is never noted; one that goes out is', () => {
@@ -95,4 +95,32 @@ test('a meal of the eating plugin holds the hand to its end; one passed up by `s
     await meal;
     assert.equal(itemInUse(bot), null);
     assert.deepEqual(bot.sent, [['eat']]);
+});
+
+test('a meal waits for a fight, a hostile in reach and an attack to be over, but a starving bot eats', async () => {
+    const { bot, agent, finish } = handBot();
+    bot.food = 14;
+    bot.in_combat = true;
+    assert.equal(await bot.autoEat.eat(), false, 'no meal in a fight');
+    bot.in_combat = false;
+    bot.entities[1] = { id: 1, name: 'zombie', type: 'hostile', metadata: {}, position: new Vec3(1, 64, 0) };
+    assert.equal(await bot.autoEat.eat(), false, 'no meal with a hostile in reach');
+    delete bot.entities[1];
+    agent.actions = { currentActionLabel: 'action:attack' };
+    assert.equal(await bot.autoEat.eat(), false, 'no meal during an attack');
+    assert.deepEqual(bot.sent, [], 'none was started');
+    assert.equal(itemInUse(bot), null, 'and none held the hand');
+    bot.food = 5;
+    bot.in_combat = true;
+    const meal = bot.autoEat.eat();
+    assert.equal(itemInUse(bot), 'eat', 'a starving bot eats all the same');
+    finish();
+    assert.equal(await meal, true);
+    bot.in_combat = false;
+    agent.actions.currentActionLabel = '';
+    bot.food = 14;
+    const next = bot.autoEat.eat();
+    finish();
+    assert.equal(await next, true);
+    assert.deepEqual(bot.sent, [['eat'], ['eat']]);
 });

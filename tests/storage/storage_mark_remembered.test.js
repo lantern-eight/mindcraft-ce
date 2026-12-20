@@ -12,6 +12,7 @@ import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 import { answer } from '../helpers/slots.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
+import { turnOf } from '../helpers/turn.js';
 
 const thing = (x, z, name = 'chest') => ({ x, y: 40, z, name });
 // The bot at the origin. It remembers two chests at home, three out in the world (one a barrel), and a furnace.
@@ -131,7 +132,7 @@ test('installed, the command asks world memory for the chests and the place, and
     const { bot } = fakeChestBot({ chests: {} });
     bot.on = () => {};
     const askedFor = [];
-    const agent = { name: 'Keeper', bot, async handleMessage(source, run) { return run(); } };
+    const agent = { name: 'Keeper', bot, handleMessage: turnOf((source, run) => run()) };
     // World memory, as its handle answers.
     answer(agent, WORLD_MEMORY, {
         isOpen: true,

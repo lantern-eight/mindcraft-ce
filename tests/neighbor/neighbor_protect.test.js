@@ -18,6 +18,7 @@ import { withAction } from '../../src/agent/action_context.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { translateNamesWith, wasBuilt } from '../../src/agent/memory/kinds.js';
 import { attach } from '../helpers/attach.js';
+import { handling } from '../helpers/turn.js';
 
 /** A protector over a fixture world, reading every cell (as with fair play off), with memory's tags in `tags`. */
 function protectorFor(world, { tags = new Map(), owners = new Map(), session = new Map(), action = () => null, grants = new Map(), areas = [], hidden = () => false, now = () => 0 } = {}) {
@@ -394,7 +395,7 @@ test('installed, a player\'s grant in chat lets the bot break that block, once',
     const bot = walkerBot(world);
     bot.dig = async () => {};
     const said = [];
-    const agent = { bot, name: 'Bot', handleMessage: async () => false, openChat: text => said.push(text) };
+    const agent = { bot, name: 'Bot', handleMessage: handling(async () => false), openChat: text => said.push(text) };
     const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: true } } });
     try {
         await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))), /a player can let you break it by typing !allowBreak 8, 1, 0/);

@@ -90,16 +90,6 @@ export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and
 export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
 
 /**
- * A way of going to look for something that isn't near: `async (what) => unknown`, with a block's or a mob's
- * name.
- *
- * Mindcraft's item goal, when what it needs isn't in sight a second time, steps 8 blocks away in any direction
- * and tries again, so a bot that needs sand walks round where it started. Exploring answers with a way that
- * keeps a heading from one call to the next and stops when the thing is in view (src/agent/explore/).
- */
-export const EXPLORE_WAY = defineSlot({ name: 'explore_way', about: 'Goes and looks for a block or mob that is not near' });
-
-/**
  * Another way of smelting: `{ smeltItem(bot, itemName, num), clearFurnace(bot) }`.
  *
  * Mindcraft's smeltItem stands at an open furnace until it is done, can wait for ever on one that never opens,

@@ -138,6 +138,17 @@ if (storer) await storer(items, request);
 - **An answer lasts as long as the stretch it was given in.** Provided at setup, for the agent's life;
   provided at `scope`, until the bot changes world.
 
+**What runs the code the model writes is the slot `CODE_RUNNER`** (`src/agent/action/points.js`). `!newAction`,
+the `executeCode` tool and generated augments all get their runner from `codeRunnerFor(agent)`
+(`src/agent/coder.js`), which asks it at every use. A runner has Mindcraft-CE's contract: `compile(src)` takes a
+function expression, `(async (bot, ...inputs) => { ... })`, puts its stop checks in and returns `{ main, unwrap? }`;
+`main(...inputs)` runs the code with the bot the runner hands out and plain values; `unwrap(thrown)` gives back the
+value the code threw. Its `gives` lists what the code has in scope, a few words each, and the coding prompts name
+that list where they say `$CODE_ENV`, so they promise what the runner in force has. With no answer (or `null`)
+the code runs in Mindcraft-CE's sandbox, one per agent; an answer that throws turns code writing off, and its
+words are told to the model before any model call. Fair play answers with its own runner
+(`src/agent/fairplay/code_runner.js`).
+
 A slot belongs in the `points.js` of whoever owns the question. `src/agent/library/points.js` holds the
 ones the inherited skills ask ("is there another way to smelt?"); a module's own `points.js` holds what it
 offers the others ("how do I put things away?"). `points.js` and `index.js` are the two files of a module
@@ -200,13 +211,21 @@ into the conversation and where a tool's result becomes the model's message. Its
 `hint`. It is not the action pipeline, because an action's result is not always read: a mode's or a reflex's
 is thrown away, and a note told once would be lost with it.
 
-**Every message the agent is handed is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, over
-`agent.handleMessage`. A module that answers a message itself, in place of the model (a grant or a leave to hunt a player types,
-a waypoint shared from a map mod), stands in its `answer` band and answers `true` without calling `next`. Who
-the message is from is told one way for all of them, by `originOf` (`src/agent/turn/origin.js`): a player,
-another bot, the bot itself, or the system. And who is behind what the bot is doing now, a player who asked
-or the bot's own idea, is kept once for the agent in the `turn` band, for every module that asks
-(`askerOf`, `src/agent/turn/asker.js`).
+**Every message that comes in is a pipeline as well:** `MESSAGE` in `src/agent/turn/points.js`, run once
+where the message comes in: in `agent.receiveMessage` for a player's chat (translated, before it goes into
+history or waits on the listen cooldown), and in `agent.handleMessage` for the rest (the system, the bot
+itself, another bot). A module that answers a message itself, in place of the model (a grant or a leave to
+hunt a player types, a waypoint shared from a map mod), stands in its `answer` band and answers `true` without
+calling `next`: the message goes no further, into history or to the model. A module that only watches what
+comes in observes it. Who the message is from is told one way for all of them, by `originOf`
+(`src/agent/turn/origin.js`): a player, another bot, the bot itself, the system, or the MindServer page's user under
+its default name, `ADMIN`, who is not in the game and so is neither a player nor the bot (`admin`).
+
+**The agent's turn at a message is the pipeline `TURN`:** the model answering a message that is in history
+(`agent.answerMessage`, which may run a listen cooldown after the message came in), or a command a player
+typed or ran from the MindServer page (`agent.runUserCommand`). It lasts until whatever it led to is done.
+Who is behind what the bot is doing now, a player who asked or the bot's own idea, is kept once for the agent
+in its `turn` band, for every module that asks (`askerOf`, `src/agent/turn/asker.js`).
 
 **What the bot's body does is in `src/agent/body/points.js`:** its looks, digs, placing, clicks, hits,
 movement keys, walks, meals, chat and modes, each a pipeline over mineflayer's own method, with a line on
@@ -242,6 +261,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
   for the agent it was set up on, and for no other agent of the process. Read them with `getCommand(name,
   agent)` and `getCommands(agent)` (`src/agent/commands/index.js`); asked with no agent, those answer
   Mindcraft-CE's alone. A command the agent's `blocked_actions` names is left out of both, whoever added it.
+  The MindServer page's command forms are built from the agent's own list, so a module's commands are on it.
 - **So are its modes.** Each agent's mode controller (`agent.bot.modes`) starts with its own copy of
   Mindcraft-CE's modes, and a module's mode goes into the list of the agent it was set up on.
 - `defineRegistry({ name, about, put })` makes one: `put({ agent, by, kernel }, entry, options)` adds the entry
@@ -255,7 +275,8 @@ code that runs the point.
 
 ```text
 THE TURN: a message comes in, and the model answers it
-  a message is handed over     MESSAGE   turn > answer         agent.handleMessage
+  a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
+  the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS                        the commands it is told of, and may call
   it calls a command           ACTION    guard                 agent.actions.runAction
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
@@ -290,15 +311,14 @@ THE LIFE: the bot's own moments
 
 | Where | What is there |
 |---|---|
-| `src/agent/turn/points.js` | Pipelines `MESSAGE` and `RESULT`; the slot `ASKER` |
-| `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER` |
+| `src/agent/turn/points.js` | Pipelines `MESSAGE`, `TURN` and `RESULT`; the slot `ASKER` |
+| `src/agent/action/points.js` | The pipeline `ACTION`; the slot `CODE_RUNNER`: what runs the code the model writes, with Mindcraft-CE's `compile()` contract |
 | `src/agent/commands/points.js` | The registry `COMMANDS` |
-| `src/agent/npc/points.js` | The slot `NPC`: the agent's NPC goals and blueprints, which the prompt's `$BLUEPRINTS` asks for |
 | `src/agent/vision/points.js` | The slot `VISION`: the agent's camera, which native vision's tools ask for |
 | `src/agent/self_prompting/points.js` | The slot `SELF_PROMPTER`: the agent's own goal (`!goal`), asked by the turn, the conversations and the history |
 | `src/agent/tick/points.js` | The registry `MODES`; slots `COMBAT_TAKEN`, which parts of Mindcraft-CE's combat decision a module answers itself, and `SHIELD_BEARER`, whether a module raises the bot's shield, so the tick reflexes' arrow watch stands aside |
 | `src/agent/body/points.js` | Eyes: `LOOK`, `LOOK_AT`. Hands, on blocks: `DIG`, `PLACE_BLOCK`, `PLACE_BLOCK_WITH_OPTIONS`, `ACTIVATE_BLOCK`, `OPEN_CONTAINER`, `OPEN_CHEST`, `OPEN_FURNACE`, `OPEN_BLOCK`. The held item: `ACTIVATE_ITEM`, `DEACTIVATE_ITEM`, `CONSUME`. Hands, in a window: `CLICK_WINDOW`, `TRANSFER`, `MOVE_SLOT_ITEM`, `PUT_AWAY`, `PUT_SELECTED_ITEM_RANGE`. Hands, on mobs: `ATTACK`, `CHASE` (the combat plugin set on a mob), `ACTIVATE_ENTITY`, `USE_ON`. Legs: `CONTROL`, `GOTO`, `HARVEST_TOOL`, and the slots `KEY_WALK`, `WALK_GLANCE`. `EAT`. Voice: `CHAT`, `WHISPER`. Modes switched: `MODE_SWITCH`, `MODE_LOAD` |
-| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `EXPLORE_WAY`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
+| `src/agent/library/points.js` | Slots the inherited skills ask. A fight: `ATTACK_REACH`, `FACE_BEFORE_HIT`, `PATH_VERDICTS`, `MOB_RULE`. Gathering: `DIG_DOWN_STAIRS`, `DROP_LOOK`, `SEARCH_LOOK`, `ROOM_MAKER`, `SMELT_WAY`. Chests: `CHEST_RULE`. A walk: `LAST_RESORTS`, `TRAVEL_GUIDE`, `LONG_WALK`, `MAP_ROUTE` |
 | `src/agent/library/world_queries.js` | The slot `WORLD_QUERIES`: every block and entity search of `world.js` |
 | `src/agent/perception/points.js` | Slots `SIGHT_RULES`, `PERCEPTION`, `HEARING` |
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
@@ -389,11 +409,11 @@ there that you would run yourself.
 | `src/agent/action/points.js` | The pipeline every action runs through, and what each band decides; and the slot for what runs the code the model writes |
 | `src/agent/action/as_action.js` | `asAction`: makes a module's command one of the bot's actions |
 | `src/agent/commands/points.js`, `src/agent/tick/points.js` | The registries: the commands the model has, and the modes |
-| `src/agent/turn/points.js` | The pipelines of a turn: a message the agent is handed, and a result as the model reads it |
-| `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `readByModel`, which runs the result's pipeline; who a message is from; who is behind what the bot is doing |
+| `src/agent/turn/points.js` | The pipelines of a turn: a message that comes in, the agent's turn at it, and a result as the model reads it |
+| `src/agent/turn/message.js`, `src/agent/turn/result.js`, `src/agent/turn/origin.js`, `src/agent/turn/asker.js` | `offerMessage` and `takeTurn`, which run the message's and the turn's pipelines; `readByModel`, which runs the result's; who a message is from; who is behind what the bot is doing |
 | `src/agent/turn/interruption.js` | `tellOfInterruption`: whether the model is told that a mode or a reflex cut its action short, and in what words |
 | `src/agent/perception/points.js` | What the bot may know: the rules of sight in force, what it perceives and what it hears, answered by fair play (and by world memory, for what it perceives) |
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `tests/framework/` | The tests of all of the above, the guard on what is imported of a module, the list of every point kept whole, and one module of every kind of point on an agent (`a_module_of_ones_own.test.js`) |
 | `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |
-| `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, or stands in for the action runner |
+| `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/vision.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, stands in for the action runner, or gives its agent the vision module without a camera that draws |

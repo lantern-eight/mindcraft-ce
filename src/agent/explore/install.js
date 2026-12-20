@@ -5,15 +5,11 @@
 // fair play off it walks and looks the way stock Mindcraft does. With fair play on, everything it sees comes
 // through perception and every leg is planned by fair legs, because it asks world.js and the pathfinder like
 // any other skill. With world memory on as well, it heads for land the bot hasn't looked over yet, and knows
-// what the bot remembers seeing farther off. It also gives the NPC's item goals a way of exploring for what
-// they need (the EXPLORE_WAY slot, library/points.js).
+// what the bot remembers seeing farther off.
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { COMMANDS } from '../commands/points.js';
-import { EXPLORE_WAY } from '../library/points.js';
 import { createExploring } from './commands.js';
-
-const NPC_STRETCH = 64;  // blocks per call when the NPC's item goal explores for something
 
 /** Exploring, as a module of the agent (docs/framework.md). */
 export const explore = defineModule({
@@ -39,11 +35,7 @@ const openMemoryOf = agent => { const memory = ask(agent, WORLD_MEMORY); return 
  * @returns {{commands: string[]}} what was added
  */
 function setup(ctx) {
-    const { agent } = ctx;
-    const { commands, run } = createExploring({ memoryOf: openMemoryOf, ...ctx.options.deps });
+    const { commands } = createExploring({ memoryOf: openMemoryOf, ...ctx.options.deps });
     for (const command of commands) ctx.register(COMMANDS, command, { action: true });
-    // The NPC's item goals explore for what they need, a stretch at a time on a kept heading, instead of
-    // stepping a few blocks any way at all. Each call is 64 blocks: the goal checks again after each.
-    ctx.provide(EXPLORE_WAY, what => run(agent, what, 'on', NPC_STRETCH));
     return { commands: commands.map(c => c.name) };
 }

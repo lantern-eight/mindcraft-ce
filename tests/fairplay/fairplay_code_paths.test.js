@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
-// CE's three ways to run model-written code all go through the fair-play runner when fair play is on:
-// !newAction (Coder), the executeCode tool (ExecutorCodeAgent), and generated augments (CodeAgent).
+// CE's three ways to run model-written code, !newAction (Coder), the executeCode tool (ExecutorCodeAgent) and
+// generated augments (CodeAgent), all ask codeRunnerFor(agent) for the runner; under fair play it is fair play's,
+// its answer to CODE_RUNNER (src/agent/action/points.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -8,7 +9,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { setSettings } from '../../src/agent/settings.js';
 import { initModes } from '../../src/agent/modes.js';
-import { Coder } from '../../src/agent/coder.js';
+import { Coder, codeEnvironment, codeRunnerFor } from '../../src/agent/coder.js';
 import { ExecutorCodeAgent } from '../../src/agent/agents/executor.js';
 import { CodeAgent, getAugmentRegistry } from '../../src/agent/agents/code.js';
 import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
@@ -47,32 +48,32 @@ function agentWith(custom = {}, build = () => {}) {
 test('!newAction code runs with the fair facade, not the raw bot', async () => {
     const { agent, chats, done } = agentWith();
     const coder = new Coder(agent);
-    const staged = await coder._stageCode("return [typeof bot._client, typeof bot.world, typeof agent, typeof process];");
-    assert.deepEqual(await staged.func.main(agent.bot), ['undefined', 'undefined', 'undefined', 'undefined'],
-        'main() ignores the raw bot it is handed');
-    const cheat = await coder._stageCode("bot.chat('/give @s diamond 64');");
-    await assert.rejects(cheat.func.main(agent.bot), /Slash commands are off/);
+    const run = async code => coder._compileCode((await coder._stageCode(code)).src).main();
+    assert.deepEqual(await run("return [typeof bot._client, typeof bot.world, typeof agent, typeof process];"),
+        ['undefined', 'undefined', 'undefined', 'undefined']);
+    await assert.rejects(run("bot.chat('/give @s diamond 64');"), /Slash commands are off/);
     assert.deepEqual(chats, []);
     done();
 });
 
-test('executeCode runs without the agent or host globals', async () => {
+test('executeCode runs with the fair facade, without the real agent or host globals', async () => {
     const { agent, done } = agentWith();
     const result = await new ExecutorCodeAgent(agent)._executeCode(
-        'return [typeof agent, typeof process, typeof bot._client, typeof skills.collectBlock];');
-    assert.deepEqual(result, ['undefined', 'undefined', 'undefined', 'function']);
+        "return [Object.keys(agent).join('+'), agent.bot === bot, typeof process, typeof bot._client, typeof skills.collectBlock].join(' ');");
+    assert.equal(result, 'name+bot true undefined undefined function');
     done();
 });
 
-test('a generated augment runs in the runner, keeps named params and args, and writes no module', async () => {
-    const { agent, done } = agentWith();
-    const tool = new CodeAgent(agent)._registerFair(agent.fairPlay.codeRunner(), {
-        augment_name: 'doubleIt', description: 'Doubles a number.',
-        parameters: [{ name: 'n', type: 'integer', description: 'the number', required: true }],
-    }, "return (typeof agent === 'undefined' && typeof process === 'undefined') ? n * 2 + args.n * 0 : -1;");
+test('a generated augment runs in the fair runner, keeps named params and args, and writes no module', async () => {
+    const { agent, bot, done } = agentWith();
+    const codeAgent = new CodeAgent(agent);
+    const parameters = [{ name: 'n', type: 'integer', description: 'the number', required: true }];
+    const source = codeAgent._buildAugmentSource(parameters,
+        "log(bot, (typeof agent === 'undefined' && typeof process === 'undefined' && typeof bot._client === 'undefined') ? `doubled: ${n * 2 + args.n * 0}` : 'escaped');");
+    const tool = codeAgent._register('doubleIt', 'Doubles a number.', parameters, source);
     assert.equal(getAugmentRegistry(agent).get('doubleIt'), tool);
-    assert.equal(await tool.execute(agent, 21), '42');
-    assert.deepEqual(tool.parameters, [{ name: 'n', description: 'the number', type: 'integer', is_required: true }]);
+    await tool.execute(agent, 21);
+    assert.match(bot.output, /doubled: 42/);
     assert.equal(existsSync(path.resolve('src/agent/commands/tools/augments/FairCodeTest-doubleIt.js')), false);
     done();
 });
@@ -81,25 +82,26 @@ test('a custom switch means the same thing in generated code as it does for comm
     // A diamond buried in a lump of stone: hidden under strict, findable when ores_through_walls is on.
     const buried = w => { w.fill('stone', [3, 1, -1], [5, 3, 1]); w.set('diamond_ore', 4, 2, 0); };
     const search = id => `return [bot.findBlocks({ matching: ${id}, maxDistance: 16, count: 5 }).length,
-        world.getNearestBlocksWhere(bot, b => b.name === 'diamond_ore', 16, 5).length, bot.blockAt(new Vec3(4, 2, 0))?.name ?? null];`;
+        world.getNearestBlocksWhere(bot, b => b.name === 'diamond_ore', 16, 5).length, bot.blockAt(new Vec3(4, 2, 0))?.name ?? null].join(' ');`;
 
     const strict = agentWith({}, buried);
     const diamond = strict.world.registry.blocksByName.diamond_ore.id;
-    assert.deepEqual(await new ExecutorCodeAgent(strict.agent)._executeCode(search(diamond)), [0, 0, null]);
+    assert.equal(await new ExecutorCodeAgent(strict.agent)._executeCode(search(diamond)), '0 0 ');
     strict.done();
 
     const xray = agentWith({ ores_through_walls: true }, buried);
-    assert.deepEqual(await new ExecutorCodeAgent(xray.agent)._executeCode(search(diamond)), [1, 1, 'diamond_ore']);
+    assert.equal(await new ExecutorCodeAgent(xray.agent)._executeCode(search(diamond)), '1 1 diamond_ore');
     xray.done();
 });
 
 test('before the bot has spawned, generated code is told nothing rather than raw data', async () => {
     const { agent, bot, done, world } = agentWith({}, w => w.set('diamond_ore', 3, 1, 0)); // in plain view
     const diamond = world.registry.blocksByName.diamond_ore.id;
-    const runner = agent.fairPlay.codeRunner();
+    const runner = codeRunnerFor(agent);
+    assert.equal(runner, agent.fairPlay.codeRunner().runner, 'the fair runner');
     agent.fairPlay.perception = null; // as it is between startup and the first spawn
-    const result = await runner.compileBody([], `return [bot.findBlocks({ matching: ${diamond}, maxDistance: 16, count: 5 }).length,
-        bot.blockAt(new Vec3(3, 1, 0)), Object.keys(bot.entities).length];`)();
+    const result = await runner.compile(`(async bot => [bot.findBlocks({ matching: ${diamond}, maxDistance: 16, count: 5 }).length,
+        bot.blockAt(new Vec3(3, 1, 0)), Object.keys(bot.entities).length])`).main();
     assert.deepEqual(result, [0, null, 0]);
     assert.equal(bot.findBlocks({ matching: diamond, maxDistance: 16, count: 5 }).length, 1, 'the raw bot does know');
     done();
@@ -113,10 +115,38 @@ test('with generated_code "off", code writing is refused before any model call',
     done();
 });
 
-test('with generated_code "raw", CE runs code exactly as before (measuring only)', async () => {
+test('with generated_code "raw", code runs in CE\'s own sandbox instead of the fair runner (measuring only)', async () => {
     const { agent, done } = agentWith({ generated_code: 'raw' });
     assert.equal(agent.fairPlay.codeRunner(), null);
-    const staged = await new Coder(agent)._stageCode('return typeof bot._client;');
-    assert.equal(await staged.func.main(agent.bot), 'object');
+    const coder = new Coder(agent);
+    const compiled = coder._compileCode((await coder._stageCode('return [typeof bot.entity, typeof agent];')).src);
+    assert.deepEqual(await compiled.main(), ['object', 'undefined']);
+    const raw = coder._compileCode((await coder._stageCode('return typeof bot._client;')).src);
+    await assert.rejects(raw.main(), /not available in generated code/);
+    done();
+});
+
+test('the coding prompt names what the runner in force gives: no mcData, goals or require under fair play', () => {
+    const fair = agentWith();
+    const told = codeEnvironment(fair.agent);
+    assert.match(told, /`bot`.*`skills`.*`world`.*`Vec3`.*`log\(bot, message\)`/);
+    assert.doesNotMatch(told, /mcData|goals|require/);
+    fair.done();
+    const raw = agentWith({ generated_code: 'raw' });
+    assert.match(codeEnvironment(raw.agent), /`mcData`.*`goals`.*`require` for these packages and no others: minecraft-data/);
+    raw.done();
+});
+
+test('code in the fair runner stops at the next statement once the action is stopped, not only at a loop', async () => {
+    const { agent, bot, done } = agentWith();
+    const compiled = codeRunnerFor(agent).compile(`(async bot => {
+        log(bot, 'first');
+        log(bot, 'second');
+    })`);
+    bot.interrupt_code = true;
+    await compiled.main();
+    assert.match(bot.output, /first/);
+    assert.match(bot.output, /Code interrupted/);
+    assert.doesNotMatch(bot.output, /second/);
     done();
 });

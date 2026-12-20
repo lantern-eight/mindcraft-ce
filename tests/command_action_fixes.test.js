@@ -12,6 +12,8 @@ import { initBot } from '../src/utils/mcdata.js';
 import { getCommand, executeCommand, parseCommandMessage } from '../src/agent/commands/index.js';
 import { executeTool } from '../src/agent/commands/tool_registry.js';
 import { initModes } from '../src/agent/modes.js';
+import { serverProxy } from '../src/agent/mindserver_proxy.js';
+import { MemoryBank } from '../src/agent/memory_bank.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 
 async function loadGameData() {
@@ -178,6 +180,19 @@ test('!fillBlocks cheat mode verifies the whole box when the reply does not conf
     assert.match(already.message, /box was already air/);
 });
 
+test('!rememberHere persists saved places through history.save', async () => {
+    const memory = new MemoryBank();
+    let saves = 0;
+    const agent = {
+        bot: { entity: { position: new Vec3(3, 64, 4) } },
+        memory_bank: memory,
+        history: { save: async () => { saves++; } },
+    };
+    assert.match(await getCommand('!rememberHere').perform(agent, 'home'), /Location saved as "home"/);
+    assert.deepEqual(memory.recallPlace('home'), [3, 64, 4]);
+    assert.equal(saves, 1);
+});
+
 function staySetup() {
     const paused = [];
     const bot = {
@@ -207,6 +222,38 @@ test('!stay strict pauses every mode while default stay only pauses wandering mo
     await executeTool(native.agent, 'stay', { type: 0, strict: true });
     assert.ok(native.paused.includes('self_preservation'));
     assert.ok(native.paused.includes('aggression'));
+});
+
+test('!setMode reports changes to MindServer and validates names; modes reject prototype keys', async t => {
+    const agent = {
+        name: 'Bot',
+        blocked_actions: [],
+        prompter: { profile: {}, getInitModes: () => null },
+        bot: { modes: null },
+    };
+    initModes(agent);
+    const modes = agent.bot.modes;
+    assert.equal(modes.exists('constructor'), false);
+    assert.equal(modes.exists('__proto__'), false);
+    assert.throws(() => modes.setOn('__proto__', true), /Unknown mode/);
+    assert.throws(() => modes.setOn('not_a_real_mode', true), /Unknown mode/);
+    modes.loadJson(JSON.parse('{"__proto__": {"polluted": true}}'));
+    assert.equal({}.polluted, undefined);
+
+    const reported = [];
+    t.mock.method(serverProxy, 'reportModes', list => reported.push(list));
+    assert.match(await getCommand('!setMode').perform(agent, 'aggression', true), /now on/);
+    assert.equal(reported.length, 1);
+    assert.ok(reported[0].some(mode => mode.name === 'aggression' && mode.on === true));
+    assert.match(await getCommand('!setMode').perform(agent, 'aggression', true), /already on/);
+    assert.equal(reported.length, 1);
+    assert.match(await getCommand('!setMode').perform(agent, 'does_not_exist', true), /does not exist/);
+    assert.equal(reported.length, 1);
+    await executeTool(agent, 'setMode', { mode_name: 'aggression', on: false });
+    assert.equal(reported.length, 2);
+    assert.ok(reported[1].some(mode => mode.name === 'aggression' && mode.on === false));
+    // Restore the shared mode list for other tests in this file.
+    modes.setOn('aggression', false);
 });
 
 test('!attack with num loops and reports how many it killed', async () => {

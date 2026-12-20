@@ -18,6 +18,7 @@ import { GAME_VERSION } from '../helpers/game_version.js';
 import { MOB_RULE } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
 import { noteAggro } from '../../src/utils/mcdata.js';
+import { handling } from '../helpers/turn.js';
 
 const HOSTILE = new Set(['zombie', 'skeleton', 'creeper']);
 const at = (x, y, z) => ({ x, y, z });
@@ -258,7 +259,7 @@ test('a target the combat plugin is already on that turns out spared is dropped 
 /** An agent whose own handleMessage notes what reached it. */
 function chatAgent() {
     const reached = [], said = [];
-    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: async (source, message) => { reached.push([source, message]); return false; }, openChat: text => said.push(text) };
+    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { reached.push([source, message]); return false; }), openChat: text => said.push(text) };
     return { agent, reached, said };
 }
 
@@ -306,7 +307,7 @@ const animal = (name, x, z, more = {}) => ({ id: nextId++, name, type: 'animal',
 test('installed, the bot is refused a fenced-in animal, a calf, a named mob and a player, and takes a wild one', async () => {
     const bot = farmBot();
     const said = [];
-    const agent = { bot, name: 'Bot', handleMessage: async () => false, openChat: text => said.push(text) };
+    const agent = { bot, name: 'Bot', handleMessage: handling(async () => false), openChat: text => said.push(text) };
     assert.ok(getCommand('!attackPlayer', agent));
     const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } } });
     try {
@@ -334,7 +335,7 @@ test('installed, the bot is refused a fenced-in animal, a calf, a named mob and 
 
 test('installed, a fenced-in animal the bot went for still uses up the leave: being struck makes it no enemy', async () => {
     const bot = farmBot();
-    const agent = { bot, name: 'Bot', handleMessage: async () => false, openChat: () => {} };
+    const agent = { bot, name: 'Bot', handleMessage: handling(async () => false), openChat: () => {} };
     const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } } });
     try {
         await agent.handleMessage('Steve', '!allowHunt llama');
