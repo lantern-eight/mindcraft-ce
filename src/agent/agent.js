@@ -33,10 +33,13 @@ export class Agent {
     // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
     // Set before start(); null keeps the default, the columns the server has sent the bot.
     feedSource = null;
+    // How many model calls are running for this agent's conversation; getStatus says 'thinking' while any is.
+    prompting = 0;
 
     async start(load_mem=false, init_message=null, count_id=0, note=null) {
         this.last_sender = null;
         this.count_id = count_id;
+        this.prompting = 0;
         this._disconnectHandled = false;
 
         // Initialize components
@@ -311,12 +314,23 @@ export class Agent {
         if (!self_prompt && selfPrompterOf(this).isActive()) // message is from user during self-prompting
             max_responses = 1; // force only respond to this message, then let self-prompting take over
         if (this.agentSystem) {
-            return await this.agentSystem.handleMessage(source, message, checkInterrupt, max_responses);
+            this.prompting++;
+            try {
+                return await this.agentSystem.handleMessage(source, message, checkInterrupt, max_responses);
+            } finally {
+                this.prompting = Math.max(0, this.prompting - 1);
+            }
         }
         for (let i=0; i<max_responses; i++) {
             if (checkInterrupt()) break;
             let history = this.history.getHistory();
-            let res = await this.prompter.promptConvo(history, !self_prompt && !from_other_bot);
+            this.prompting++;
+            let res;
+            try {
+                res = await this.prompter.promptConvo(history, !self_prompt && !from_other_bot);
+            } finally {
+                this.prompting = Math.max(0, this.prompting - 1);
+            }
             if (checkInterrupt()) break;
 
             console.log(`${this.name} full response to ${source}: ""${res}""`);
@@ -330,10 +344,10 @@ export class Agent {
 
             if (command_name) { // contains query or command
                 res = truncCommandMessage(res); // everything after the command is ignored
-                this.history.add(this.name, res);
+                await this.history.add(this.name, res);
                 
                 if (!commandExists(command_name, this)) {
-                    this.history.add('system', `Command ${command_name} does not exist.`);
+                    await this.history.add('system', `Command ${command_name} does not exist.`);
                     console.warn('Agent hallucinated command:', command_name)
                     continue;
                 }
@@ -367,13 +381,14 @@ export class Agent {
                 used_command = true;
 
                 if (execute_res)
-                    this.history.add('system', readByModel(this, execute_res));
+                    await this.history.add('system', readByModel(this, execute_res));
                 else
                     break;
             }
             else { // conversation response
-                this.history.add(this.name, res);
+                await this.history.add(this.name, res);
                 this.routeResponse(source, res);
+                this.history.save();
                 break;
             }
             
@@ -412,23 +427,28 @@ export class Agent {
             to_translate = to_translate.substring(0, translate_up_to);
             remaining = message.substring(translate_up_to);
         }
-        message = (await handleTranslation(to_translate)).trim() + " " + remaining;
+        message = [(await handleTranslation(to_translate)).trim(), remaining].filter(part => part).join(' ');
         // newlines are interpreted as separate chats, which triggers spam filters. replace them with spaces
         message = message.replaceAll('\n', ' ');
         // a long message goes out in pieces, and a piece starting with '/' would run as a command.
         // mineflayer cuts chat every 256 characters, or 100 on versions before 1.11.
         message = keepChatPiecesPlain(message, this.bot.supportFeature?.('lessCharsInChat') ? 100 : 256);
+        // the game gets at most max_ingame_chat_chars of it; the MindServer page gets all of it
+        const limit = settings.max_ingame_chat_chars ?? 1000;
+        const inGameMessage = message.length > limit && limit > 0
+            ? message.substring(0, limit - 3) + '...' : message;
 
         if (settings.only_chat_with.length > 0) {
             for (let username of settings.only_chat_with) {
-                this.bot.whisper(username, message);
+                this.bot.whisper(username, inGameMessage);
             }
+            sendOutputToServer(this.name, message);
         }
         else {
             if (settings.speak) {
                 speak(to_translate, this.prompter.profile.speak_model);
             }
-            if (settings.chat_ingame) {this.bot.chat(message);}
+            if (settings.chat_ingame) {this.bot.chat(inGameMessage);}
             sendOutputToServer(this.name, message);
         }
     }
@@ -487,6 +507,9 @@ export class Agent {
                 console.log('Agent died: ', message);
                 let death_pos = this.bot.entity.position;
                 this.memory_bank.rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
+                // a death can end the process before the next save: keep the place now
+                try { await this.history.save(); }
+                catch (error) { console.error('Error saving history after death:', error); }
                 let death_pos_text = null;
                 if (death_pos) {
                     death_pos_text = `x: ${death_pos.x.toFixed(2)}, y: ${death_pos.y.toFixed(2)}, z: ${death_pos.z.toFixed(2)}`;
@@ -520,7 +543,12 @@ export class Agent {
             // the world while the modules save.
             while (!this._exiting) {
                 let start = Date.now();
-                await this.update(start - last);
+                // one error in a mode or a module's tick would end this loop for good, and with it every mode
+                try {
+                    await this.update(start - last);
+                } catch (err) {
+                    console.error('Error in the agent update loop:', err);
+                }
                 let remaining = INTERVAL - (Date.now() - start);
                 if (remaining > 0) {
                     await new Promise((resolve) => setTimeout(resolve, remaining));
@@ -541,6 +569,17 @@ export class Agent {
     isIdle() {
         // an action that is waiting for another to stop is about to run: the gap between the two is not idleness
         return !this.taskAgent?.is_running && !this.actions.executing && !this.actions.waitingToStart;
+    }
+
+    /**
+     * What the agent is doing now: acting on an action, waiting on the model, working on its goal, or idle.
+     * @returns {{status: string, action?: string}}
+     */
+    getStatus() {
+        if (!this.isIdle()) return { status: 'acting', action: (this.actions.currentActionLabel || 'an action').replace(/^(action|mode):/, '') };
+        if (this.prompting > 0) return { status: 'thinking' };
+        if (selfPrompterOf(this).isActive()) return { status: 'acting', action: 'its goal' };
+        return { status: 'idle' };
     }
 
     // Ends the process when the bot is kicked, its connection ends, or it can't connect. Handled once, for

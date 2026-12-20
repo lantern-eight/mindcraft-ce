@@ -15,6 +15,8 @@ import { onActionCleanup } from '../action_context.js';
 import { holdHand, itemInUse, noteItemUse, noteItemRelease } from '../hand.js';
 import { ACTIVATE_ITEM, CONSUME, DEACTIVATE_ITEM, EAT } from '../body/points.js';
 import { SHIELD_BEARER } from '../tick/points.js';
+import { getNearbyEntities } from '../library/world.js';
+import { isHostile } from '../library/mobs.js';
 
 // Every entity and local block lookup goes through the fair-play provider, like the modes and skills do.
 const knownEntities = bot => worldQueries(bot).entities(bot);
@@ -30,6 +32,7 @@ export function startReflexes(ctx, bot) {
     if (!bot.tick_handlers) throw new Error('The tick reflexes need the tick loop from initBot (startTickPhase).');
     const shield = { mine: false, offHand: false };
     keepHand(ctx, bot, shield);
+    waitWithMeals(ctx, bot);
     watchFireballs(ctx, bot);
     watchSwoopers(ctx, bot);
     watchProjectiles(ctx, bot, shield);
@@ -293,6 +296,21 @@ function keepHand(ctx, bot, shield) {
     ctx.intercept(EAT, 'hand', async (next, ...args) => {
         const release = holdHand(bot, 'eat');
         try { return await next(...args); } finally { release(); noteItemRelease(bot); }
+    });
+}
+
+// (z1) Not in a fight. A meal takes the sword out of the hand and stands the bot still for 1.6 s, and the eating
+// plugin started one at 14 food with a zombie in the bot's face. A meal waits until nothing hostile is in reach
+// and no fight is on; a bot that is starving eats all the same. The entities are read through world.js, so fair
+// play applies here too. Mindcraft-CE wrapped `bot.autoEat.eat` for this; here it stands in EAT's `moment` band.
+function waitWithMeals(ctx, bot) {
+    const attacking = () => ['action:attack', 'action:attackPlayer'].includes(ctx.agent?.actions?.currentActionLabel);
+    ctx.intercept(EAT, 'moment', (next, ...args) => {
+        if (bot.food > 6 && bot.entity) {
+            if (bot.in_combat || attacking()) return false;
+            if (getNearbyEntities(bot, 6).some(entity => entity !== bot.entity && isHostile(entity))) return false;
+        }
+        return next(...args);
     });
 }
 

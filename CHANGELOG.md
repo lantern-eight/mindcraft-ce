@@ -73,6 +73,13 @@ the Mindcraft-CE commit it is built on.
   longer lost when the bot last talked to another bot that is not in the game yet. The program works from the
   project's folder wherever it was started from, and an agent process that exits with a code above 1 no longer
   ends the whole MindServer (that was the task runner's).
+- **A meal waits for a fight to be over** (Mindcraft-CE #236). While the bot is fighting or attacking, or a
+  hostile is within six blocks, the tick reflexes hold auto-eat back unless the bot is starving (food 6 or less).
+  It is a new band of `EAT`, `moment`, outside `share` and `hand`, so a module can hold meals back for reasons of
+  its own the same way.
+- **What the bot says in the game is cut at `max_ingame_chat_chars`** (1000 by default; 0 keeps it whole), and the
+  MindServer page still shows all of it, with `only_chat_with` too (Mindcraft-CE #236). `getStatus()` says whether
+  the agent is acting, thinking (waiting on the model) or working on its goal.
 - **A command waits for the bot to save itself, or for a fight, before it takes over** (Mindcraft-CE #236, #242).
   Given while `self_preservation` gets the bot to air, out of lava or away, it starts when that is done (twelve
   seconds at most); given during a fight, when the fight ends (eight seconds at most). An attack command takes a
@@ -141,6 +148,10 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- One error in a mode or a module's tick no longer ends the agent's update loop, and every mode with it; it is
+  logged and the next round runs (Mindcraft-CE #236). A death saves the history at once, so the place of death
+  is kept even if the process ends before the next save, and the reply to a conversation is saved after it is
+  added to the history, where it waited for the next message.
 - **A mode that throws no longer stops the modes after it** for that round, and a mode is found by its own name
   only: a name like `constructor` is no mode, and a profile's modes can't reach past them.
 - **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
