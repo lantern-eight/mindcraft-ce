@@ -20,7 +20,7 @@ export const SUITES = { java: JAVA_SCRIPTS, bedrock: BEDROCK_SCRIPTS };
 // The scripts also run once with fair play off (MC_TEST_FAIR=off): what the bot does with every mob and block
 // known to it, as a server with fair play turned off runs it. A scene that reads differently there says so
 // itself (live_view.js, LIVE_FAIR). Run with the view `all`, which fair play off doesn't look through.
-export const FAIR_OFF = ['combat_scenarios'];
+export const FAIR_OFF = ['combat_scenarios', 'mob_scenarios', 'survival_scenarios'];
 
 // Fair play can see through a player's screen or all around (fov_degrees), and people run it both ways, so a
 // release runs the scenes both ways (live_view.js reads MC_TEST_VIEW).

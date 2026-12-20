@@ -217,7 +217,10 @@ takes about as long as its longest script.
 `MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer does, instead of
 at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both switches too.
 `MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the world
-memory script (`memory_scenarios.js`) then checks that memory still records only what was in view.
+memory script (`memory_scenarios.js`) then checks that memory still records only what was in view. The suite
+runs the fighting and staying-alive scripts (`combat_scenarios.js`, `mob_scenarios.js`,
+`survival_scenarios.js`) once more with fair play off, as a server with it off plays them; a scene that needs
+fair play, such as a hit from something unseen, is skipped there and says why.
 
 Every script in the suite is one set of scenes for both editions. `--edition=bedrock` (or
 `MC_TEST_EDITION=bedrock`) runs one on a throwaway Bedrock server instead, on `bedrock`'s libraries (see
