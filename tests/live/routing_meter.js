@@ -195,7 +195,7 @@ export async function setUpContender({ contender, agent, modules, client, mapUrl
     const memoryDir = tempDir('h2h-memory-');
     // With fair play off, world memory on its own, where the checkout has it, as the agent installs it.
     const memory = fair ? null : await forkModule('../../src/agent/memory/install.js');
-    const handle = fair ? modules.installFairPlay(agent, { memoryDir }) : memory?.installWorldMemory(agent, { memoryDir }) ?? null;
+    const handle = fair ? modules.setUpFairPlay(agent, { memoryDir }) : memory?.installWorldMemory(agent, { memoryDir }) ?? null;
     if (fair && !handle) throw new Error('fair play did not install');
     // This fork's bot walks with stuck recovery, as its settings have it, and with fair play off on this fork's
     // routing (corridor/install.js), as the agent installs it. A Mindcraft-CE checkout has neither.

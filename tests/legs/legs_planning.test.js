@@ -19,7 +19,7 @@ import { attach } from '../helpers/attach.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
 import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { initModes } from '../../src/agent/modes.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -1416,7 +1416,7 @@ test('installing fair play gives the bot fair legs, unless the policy says route
         const agent = { name: 'Fairy', bot, task: null, openChat: () => {}, prompter: { profile: {}, getInitModes: () => ({}) } };
         initModes(agent);
         const dir = tempDir('legs-install-');
-        const handle = installFairPlay(agent, { config: { host: 'localhost', port: 1, ...config }, memoryDir: dir, perceptionOptions: NO_BUDGETS });
+        const handle = fairPlayAsAtStart(agent, { config: { host: 'localhost', port: 1, ...config }, memoryDir: dir, perceptionOptions: NO_BUDGETS });
         return { bot, handle };
     };
     for (const world_memory of [true, false]) {

@@ -18,6 +18,11 @@ the Mindcraft-CE commit it is built on.
   already did `server_data`: a tracked file or link of that name would have git remove the traces on the next
   checkout. A test fails if anything is tracked at either path, if any tracked file is a link, or if either name
   stops being ignored (main's 1.54.1).
+- `installFairPlay`, for a test, a live scene or a host of its own, sets fair play up alone, as each module's
+  installer does; `runTogether` sets it up with world memory and routing, as a start does
+  (`tests/helpers/fair_play_at_start.js` for the tests and scenes). Fair play set up on a bot whose world memory
+  was opened before it, under no rules of sight, now says so and doesn't start, where before it ran unwired and
+  the bot's searches read the whole world.
 - Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix. The bot
   speaks 1.26.70 on the `framework-bedrock` branch, whose pins say what that takes; `minecraft-data` moves to 3.120.0
   for its game data, still with the 26.3 work and this fork's data fixes merged in. A 1.26.70 server refuses a

@@ -44,7 +44,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
@@ -72,7 +72,7 @@ try {
         };
         agent.actions = new ActionManager(agent);
         initModes(agent);
-        handle = installFairPlay(agent, { memoryDir });
+        handle = fairPlayAsAtStart(agent, { memoryDir });
         assert.ok(handle, 'fair play installed');
         neighbor = installGoodNeighbor(agent, { config, areasDir });
         assert.ok(neighbor, 'good-neighbor rules installed');

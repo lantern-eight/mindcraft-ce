@@ -68,7 +68,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installFairLegs, fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { STRETCH_FROM } = await import('../../src/agent/legs/stretches.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
@@ -94,7 +94,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('legs-live-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('legs-live-') });
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
     silence(bot, TRAVEL_GUIDE); // the legs alone: no walk here follows the trail
 

@@ -339,7 +339,8 @@ An agent started the usual way gets its modules from the list. A test or a live 
 |---|---|
 | `runAlone(manifest, agent, options)` | Sets one module up on an agent, which gets a kernel if it has none. Answers the module's handle, or null when its settings leave it off |
 | `runTogether(manifests, agent, options)` | Sets several up together, as a start does: on a bot already in the world, each is told of the world only once all are set up |
-| `installX(agent, options)` | Each module's own installer (`installSmelting`, `installToolCare`, ...): that module alone, through `runAlone`. `installFairPlay` sets world memory and routing up with it |
+| `installX(agent, options)` | Each module's own installer (`installFairPlay`, `installWorldMemory`, `installSmelting`, ...): that module alone, through `runAlone` |
+| `runTogether([fairPlay, worldMemory, routing], agent, options)` | Fair play as a start sets it up, with world memory (the two share one perception) and routing (`tests/helpers/fair_play_at_start.js`). On a bot already in the world this is the way to have both: memory opens the world the moment it is set up, under the rules of sight in force then, so memory set up before fair play is refused at fair play's spawn, with the reason |
 
 `options.config` is the settings to go by, in place of `settings.js`. `tests/helpers/slots.js` answers a slot
 for a test (`answer`, `silence`), and `tests/helpers/attach.js` sets up one piece of a module.

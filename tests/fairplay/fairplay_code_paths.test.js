@@ -11,7 +11,7 @@ import { initModes } from '../../src/agent/modes.js';
 import { Coder } from '../../src/agent/coder.js';
 import { ExecutorCodeAgent } from '../../src/agent/agents/executor.js';
 import { CodeAgent, getAugmentRegistry } from '../../src/agent/agents/code.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 
 function agentWith(custom = {}, build = () => {}) {
@@ -36,7 +36,7 @@ function agentWith(custom = {}, build = () => {}) {
         },
     };
     initModes(agent);
-    installFairPlay(agent, {
+    fairPlayAsAtStart(agent, {
         config: { fair_play: Object.keys(custom).length ? 'custom' : 'strict', fair_play_custom: custom, host: 'h', port: 1 },
         perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS },
     });

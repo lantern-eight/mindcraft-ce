@@ -27,7 +27,7 @@
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import { ask, defineModule, Refusal, runTogether } from '../framework/index.js';
+import { ask, defineModule, Refusal, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
@@ -50,12 +50,10 @@ import { MODES } from '../tick/points.js';
 import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { digStairsDown } from '../library/stairs_down.js';
 import { withSearchHint } from './commands.js';
-import worldMemory from '../memory/index.js';
 import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
-import routing from '../corridor/index.js';
 import { scopeOf } from '../scope/scope.js';
 import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
@@ -128,14 +126,14 @@ export const fairPlay = defineModule({
 });
 
 /**
- * Sets fair play up on an agent by hand: a test, a live scene, a host of its own. Set up with it, as at a
- * start: world memory, when its setting is on, since the two share one perception; and routing, which walks the
- * bot over what it has seen.
+ * Sets fair play up on an agent by hand, alone: a test, a live scene, a host of its own. With world memory too,
+ * set the two up together (`runTogether`, docs/framework.md "By Hand"), since memory opens the world under the
+ * rules of sight in force when it is set up.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export const installFairPlay = (agent, options) => runTogether([fairPlay, worldMemory, routing], agent, options)[0];
+export const installFairPlay = (agent, options) => runAlone(fairPlay, agent, options);
 
 /**
  * @param {object} ctx - the module's context, after initModes. Its options: `perceptionOptions`; `wiringWorld`,
@@ -301,7 +299,9 @@ function setup(ctx) {
     const onSpawn = life => {
         permissions.check();
         const perception = ask(bot, PERCEPTION);
-        if (!perception) return;
+        // Fair play makes one at the scope unless world memory opened the world, so none means memory did, on a
+        // bot already in the world, before these rules were in force: it would record what the bot can't see.
+        if (!perception) throw new Error('world memory opened this world before fair play\'s rules of sight were in force: set the two up together (runTogether)');
         const fresh = perception !== handle.perception;
         handle.perception = perception;
         if (fresh) handle.scope = scopeOf(bot, config);
