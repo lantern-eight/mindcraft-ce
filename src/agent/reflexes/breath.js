@@ -53,6 +53,11 @@ const BELOW = 2;
 const CHOICES = 12;         // the nearest cells with air, handed to the pathfinder to choose among
 const ROOF_MS = 5000;       // the longest dig, standing on the bottom, worth making through a roof
 const SINK_MS = 2500;       // how long to let the bot sink to the bottom before breaking the roof anyway
+// A dig's time is fixed as it starts, and off the ground it is five times as long. A bot resting on the bottom
+// can be counted on the ground a moment late (on Bedrock up to a second): a dig begun then took 19 s for a block
+// of ice, with the bot out of air. So past SINK_MS it waits up to this much more, while the dig as it would be
+// timed now is too slow.
+const LAND_MS = 1500;
 const SWIM_MS = 4000;       // the longest swim straight to air
 const STUCK_MS = 1000;      // a straight swim that has come no closer to its column in this long gives up
 const FITS = 0.15;          // off a column's middle, each way, a body 0.6 wide still rises clear of its sides
@@ -379,15 +384,24 @@ async function breakRoof(bot, blockAt, cells) {
     bot.setControlState('jump', false);
     bot.setControlState('sneak', true);
     const sinking = Date.now();
+    // Whether the roof over where the bot is now is quick to break, timed as a dig begun now would be
+    const quickNow = () => {
+        const roof = roofToBreak(blockAt, bot.entity.position, cells, { reach });
+        return Boolean(roof) && standingDigTime(bot, blockAt(roof), !bot.entity.onGround) <= ROOF_MS;
+    };
     try {
-        while (!bot.entity.onGround && Date.now() - sinking < SINK_MS && !bot.interrupt_code) await wait(50);
+        while (!bot.entity.onGround && !bot.interrupt_code) {
+            const waited = Date.now() - sinking;
+            if (waited >= SINK_MS + LAND_MS || (waited >= SINK_MS && quickNow())) break;
+            await wait(50);
+        }
     } finally {
         bot.setControlState('sneak', false);
     }
     // Where the bot stands now: the column over it, read again.
     const roof = roofToBreak(blockAt, bot.entity.position, cells, { reach });
     if (!roof || bot.interrupt_code) return false;
-    if (!(standingDigTime(bot, blockAt(roof)) <= ROOF_MS)) return false;
+    if (!(standingDigTime(bot, blockAt(roof), !bot.entity.onGround) <= ROOF_MS)) return false;
     // The dig itself works on the real block, under the pathfinder's rule for what may be broken.
     const block = bot.blockAt(new Vec3(roof.x, roof.y, roof.z));
     if (!block || !bot.pathfinder?.movements?.safeToBreak(block) || !bot.canDigBlock(block)) return false;
@@ -401,11 +415,11 @@ async function breakRoof(bot, blockAt, cells) {
     }
 }
 
-/** How long the block takes to dig under water, standing on the bottom, with the best tool the bot has. */
-function standingDigTime(bot, block) {
+/** How long the block takes to dig under water, with the best tool the bot has: standing on the bottom, or not. */
+function standingDigTime(bot, block, offGround = false) {
     if (!block?.digTime) return Infinity;
     const tool = bot.pathfinder?.bestHarvestTool?.(block) ?? null;
-    return block.digTime(tool?.type ?? null, false, true, false, [], bot.entity.effects ?? {});
+    return block.digTime(tool?.type ?? null, false, true, offGround, [], bot.entity.effects ?? {});
 }
 
 function say(agent, message) {

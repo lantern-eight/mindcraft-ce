@@ -2,8 +2,9 @@
 // shield) works on what is held, so something that wants to swap the item or press the button while the bot is
 // busy asks here first: the hit in passing (combat.js) swaps to a weapon only while the hand is free, and the
 // arrow watch (tick_reflexes/reflexes.js) raises the shield only while no other item is in use. It is the one
-// record of the hand: the threat reflexes' shield and their meals take it here too (takeHand), so a meal never
-// drops the shield mid-block and the shield never cuts a meal short.
+// record of the hand: the threat reflexes' shield, their meals and their fight's swap to a weapon take it here too
+// (takeHand), so a meal never drops the shield mid-block, the shield never cuts a meal short, and a swipe at a
+// slime never swaps the item out of a meal or a draw.
 //
 // The hand is busy:
 //   - while an item is in use: a meal, a drawn bow, a raised shield, or anything else put to use in the main hand

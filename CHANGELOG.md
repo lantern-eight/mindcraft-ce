@@ -49,6 +49,11 @@ the Mindcraft-CE commit it is built on.
   editions. The bow skills and Mindcraft-CE's combat decision pick only mobs the bot may attack. The guard stands
   in the band of the let-go's pipeline, so it holds for every shot, a skill's, a mode's or model-written code's.
   See [docs/good-neighbor.md](docs/good-neighbor.md).
+- **The fight shoots back with a bow.** With a bow and arrows, the threat reflexes' fight takes Mindcraft-CE's
+  shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
+  from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
+  a sword in hand with phantoms about and no bow, swapping only while nothing else has the bot's hand. See
+  [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
 - **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
   survival; a profile can set it for one bot.
 
@@ -127,6 +132,11 @@ the Mindcraft-CE commit it is built on.
 - **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
   the block under its next step without turning to it, which only a bot that sees all round can do. It looks
   down at each cell before it digs it or steps onto it now.
+- **A bot under a lid of ice waits to stand on the bottom before it breaks through.** The drowning reflex
+  sinks to the bottom and digs the ice over its head, and dug anyway once it had waited 2.5 s to land. A dig's
+  time is fixed as it starts, five times as long off the ground: on Bedrock, where a bot resting on the bottom
+  can be counted on the ground a second late, a dig of the ice took 19 s and the bot ran out of air. It now
+  waits a little longer when the dig would be that slow, and digs only one that is quick as it will be timed.
 - **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks would end the walk right after
   stuck recovery's first try, before it backed out or tried another way. With stuck recovery on (it answers the
   walk's last resorts), the count is left to it.
