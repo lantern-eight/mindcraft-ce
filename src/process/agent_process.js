@@ -3,12 +3,11 @@ import { createWriteStream, mkdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { logoutAgent, startAgentWatchdog } from '../mindcraft/mindserver.js';
+import { dirs } from '../mindcraft/sessions.js';
 
 const init_agent_path = fileURLToPath(new URL('./init_agent.js', import.meta.url));
 // How long a process asked to stop has to exit before it is killed. A hung one may never handle the SIGINT.
 const STOP_GRACE_MS = 5000;
-// The agents' own folders, under the project's folder (main.js makes that the working folder first).
-const BOTS_DIR = './bots';
 
 /** The argv passed to init_agent.js. An empty/null first message adds no -m (no default wording). */
 export function buildAgentArgs({ name, port, load_memory = false, init_message = null, count_id = 0, note = null }) {
@@ -91,7 +90,7 @@ export class AgentProcess {
             env: agentEnv,
         });
 
-        pipeOutput(agentProcess, path.join(BOTS_DIR, this.name, 'output.log'));
+        pipeOutput(agentProcess, path.join(dirs.bots, this.name, 'output.log'));
 
         let last_restart = Date.now();
         agentProcess.on('exit', (code, signal) => {

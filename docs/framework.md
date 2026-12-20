@@ -218,7 +218,8 @@ itself, another bot). A module that answers a message itself, in place of the mo
 hunt a player types, a waypoint shared from a map mod), stands in its `answer` band and answers `true` without
 calling `next`: the message goes no further, into history or to the model. A module that only watches what
 comes in observes it. Who the message is from is told one way for all of them, by `originOf`
-(`src/agent/turn/origin.js`): a player, another bot, the bot itself, or the system.
+(`src/agent/turn/origin.js`): a player, another bot, the bot itself, the system, or the MindServer page's user under
+its default name, `ADMIN`, who is not in the game and so is neither a player nor the bot (`admin`).
 
 **The agent's turn at a message is the pipeline `TURN`:** the model answering a message that is in history
 (`agent.answerMessage`, which may run a listen cooldown after the message came in), or a command a player
@@ -260,6 +261,7 @@ ctx.register(MODES, { name: 'tidying', description: 'Tidies when idle.', interru
   for the agent it was set up on, and for no other agent of the process. Read them with `getCommand(name,
   agent)` and `getCommands(agent)` (`src/agent/commands/index.js`); asked with no agent, those answer
   Mindcraft-CE's alone. A command the agent's `blocked_actions` names is left out of both, whoever added it.
+  The MindServer page's command forms are built from the agent's own list, so a module's commands are on it.
 - **So are its modes.** Each agent's mode controller (`agent.bot.modes`) starts with its own copy of
   Mindcraft-CE's modes, and a module's mode goes into the list of the agent it was set up on.
 - `defineRegistry({ name, about, put })` makes one: `put({ agent, by, kernel }, entry, options)` adds the entry
@@ -414,4 +416,4 @@ there that you would run yourself.
 | `src/agent/memory/points.js` | World memory's handle, for the modules that ask what the bot remembers |
 | `tests/framework/` | The tests of all of the above, the guard on what is imported of a module, the list of every point kept whole, and one module of every kind of point on an agent (`a_module_of_ones_own.test.js`) |
 | `tests/body/`, `tests/action/`, `tests/turn/` | The order of the modules' pieces in the body's pipelines, together on one bot; the action pipeline on the real runner; the turn's pipelines, and who is being answered |
-| `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, or stands in for the action runner |
+| `tests/helpers/slots.js`, `tests/helpers/attach.js`, `tests/helpers/actions.js`, `tests/helpers/vision.js` | For a test: answers a slot or leaves a module's answer out, sets one piece of a module up, stands in for the action runner, or gives its agent the vision module without a camera that draws |

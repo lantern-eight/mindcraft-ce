@@ -19,7 +19,7 @@ function chatAgent() {
     return { agent, reached };
 }
 
-test('who a message is from: a player, another bot, the bot itself, the system, or nobody that can be told', () => {
+test('who a message is from: a player, another bot, the bot itself, the system, the page, or nobody that can be told', () => {
     const agent = { name: 'Bot' };
     convoManager.updateAgents([{ name: 'Bot', in_game: true }, { name: 'OtherBot', in_game: true }]);
     try {
@@ -27,8 +27,10 @@ test('who a message is from: a player, another bot, the bot itself, the system, 
         assert.equal(originOf(agent, 'OtherBot'), 'bot');
         assert.equal(originOf(agent, 'Bot'), 'self');
         assert.equal(originOf(agent, 'system'), 'system');
+        assert.equal(originOf(agent, 'ADMIN'), 'admin', 'the MindServer page\'s default name');
+        assert.equal(originOf({ ...agent, bot: { players: { ADMIN: {} } } }, 'ADMIN'), 'player', 'unless a player of that name is in the game');
         for (const source of ['', null, undefined, 7, {}]) assert.equal(originOf(agent, source), 'unknown');
-        assert.deepEqual(['player', 'bot', 'self', 'system', 'unknown'].map(isOwnPrompting), [false, false, true, true, false]);
+        assert.deepEqual(['player', 'bot', 'self', 'system', 'admin', 'unknown'].map(isOwnPrompting), [false, false, true, true, false, false]);
     } finally { convoManager.updateAgents([]); }
 });
 

@@ -142,3 +142,18 @@ test('who plainly asked: one player, or the bot alone; anyone else in the pictur
     assert.deepEqual(watcher.soleAsker(), UNKNOWN, 'with another player chatting beside it');
     finish(); await chat;
 });
+
+test('the MindServer page\'s user under its default name, ADMIN, is no player: what they ask for is no one\'s', async () => {
+    const { agent, finish } = agentWith();
+    const watcher = askerOf(agent);
+    const page = agent.handleMessage('ADMIN', '!sortChests("ADMIN", 8)');
+    assert.deepEqual(watcher.behind(), UNKNOWN, 'not taken for a player who owns what the bot does');
+    assert.deepEqual(watcher.soleAsker(), UNKNOWN);
+    const alice = agent.handleMessage('Alice', 'and mine');
+    assert.deepEqual(watcher.behind(), { asked: true, by: 'Alice' }, 'a player with them still counts');
+    finish(); finish(); await Promise.all([page, alice]);
+    agent.bot = { players: { ADMIN: {} } };
+    const player = agent.handleMessage('ADMIN', 'hello');
+    assert.deepEqual(watcher.behind(), { asked: true, by: 'ADMIN' }, 'a player of that name in the game is a player');
+    finish(); await player;
+});

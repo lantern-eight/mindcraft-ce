@@ -36,3 +36,7 @@ src/agent/commands/tools/augments/
 
 # The machines the fleet runner (tests/live/fleet.js) uses: names and addresses, kept out of the repository.
 /fleet.json
+
+# The MindServer's saved sessions and its firehose of every bot's messages, on this computer only.
+sessions/
+bots/firehose*.jsonl

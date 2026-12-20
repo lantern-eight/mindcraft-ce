@@ -66,6 +66,14 @@ the Mindcraft-CE commit it is built on.
 - **A `claude-code` model api** (Mindcraft-CE #236): requests go through the signed-in Claude Code CLI, billed
   to its plan instead of an API key, with the CLI's tools, settings and MCP servers off and no credentials
   passed to it. `profiles/claude_code.json` uses it, and `settings.js` lists it.
+- **Mindcraft-CE's new MindServer page** (#236, #242). Sessions: the running agents and everything they keep on
+  disk, saved under a name (`sessions/`, ignored by git) and loaded again later, with autosave; a folder a load
+  replaces is moved aside, never deleted. A firehose of all the agents said, searchable (`firehose.html`), and
+  each bot's whole history across its runs, with the time of each turn (`history.html`). On each agent's card,
+  a form for every command the agent has, built from its own list, so a module's commands are there too, and
+  its result; its modes, switched without a word in chat; what the model is shown now, with the last system
+  prompt; and whether the browser view started, with why it didn't. Agents can be made stopped and connected
+  later. A refused action is said on the card, and the settings form checks each field's type before it sends.
 
 ### Changed
 
@@ -201,6 +209,13 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **What the MindServer page's user asks for is no player's.** The page sends chat and commands as `ADMIN` when
+  its user gives no name, and a module asking who is behind what the bot does took `ADMIN` for a player: a chest
+  the bot placed, or a build world memory kept, on such a request was put down as `ADMIN`'s, a player no one in the
+  game is. The page's user under that name is now no one: neither a player nor the bot's own idea, so what is
+  made for them has no owner. A player of that name in the game is still a player.
+- **Speech never hands on the MindServer's credentials or API keys** (Mindcraft-CE #236): the text-to-speech
+  and audio players are started without them.
 - **The camera no longer runs the bot out of memory** (Mindcraft-CE #236). The viewer starts a tween for every
   move of every entity and frees them only when it draws, which it never did with nobody looking: a bot with
   vision on grew by about 30 MB a minute standing in the open. On a game version the viewer has no block models

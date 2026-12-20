@@ -15,7 +15,8 @@
 //   - With native tools on, a task can outlive the message that started it. The task keeps who it is for
 //     (`agent.taskAgent.source`) for as long as it runs.
 // A message from the system or the bot's own name is the bot prompting itself (origin.js). Another bot counts
-// as a player here: what it asks for, it asked for.
+// as a player here: what it asks for, it asked for. The MindServer page's user under its default name (ADMIN) is
+// no player in the game, so no one: what they ask for is neither a player's nor the bot's own idea.
 //
 // The answer errs one way on purpose. When a player is anywhere in the picture, the request counts as asked
 // for: the bot must never refuse a player because of a guess. And when nothing can be told, the answer is
@@ -51,7 +52,7 @@ function keep(agent, kernel) {
     const answering = [];       // the messages being handled now, oldest first
     const origin = source => originOf(agent, source);
     const isSelf = source => isOwnPrompting(origin(source));
-    const isName = source => origin(source) !== 'unknown';
+    const isName = source => !['unknown', 'admin'].includes(origin(source));
 
     kernel.intercept(TURN, 'turn', (next, source, ...rest) => {
         const entry = { source };
