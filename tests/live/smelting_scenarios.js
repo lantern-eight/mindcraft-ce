@@ -25,6 +25,7 @@ import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55940);
 const NAME = 'Smelter';
@@ -72,7 +73,7 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        openChat: () => {}, handleMessage: async (source, run) => (typeof run === 'function' ? run() : undefined),
+        openChat: () => {}, handleMessage: turnOf(async (source, run) => (typeof run === 'function' ? run() : undefined)),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();

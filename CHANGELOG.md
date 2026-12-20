@@ -73,6 +73,21 @@ the Mindcraft-CE commit it is built on.
   longer lost when the bot last talked to another bot that is not in the game yet. The program works from the
   project's folder wherever it was started from, and an agent process that exits with a code above 1 no longer
   ends the whole MindServer (that was the task runner's).
+- **What players say comes in one way, in order, and chat said in a row is answered once** (Mindcraft-CE #242).
+  In-game chat, whispers and chat from the MindServer page each pass the agent's intake once, in the order they
+  were said, and go into history at once; the model answers `listen_cooldown` milliseconds (1000 by default; 0
+  answers each at once) after the first message, once, for all of them. A typed `!command` runs at once, and it
+  or a `!stop` from anywhere drops an answer still waiting, so an older message is never answered after a newer
+  stop. A command someone else runs on the bot is in the behavior log the model reads next. Another player's
+  command feedback (`[Steve: Set the time to 1000]`) is no longer taken for chat.
+- **For module authors: `MESSAGE` is offered what comes in, and the agent's turn is `TURN`.** `MESSAGE` now runs
+  once where a message comes in, as a run pipeline with the one band `answer`: in `receiveMessage` for a
+  player's chat, translated, before history and the cooldown, and in `handleMessage` for the rest. A module that
+  takes a message (good neighbor's grants and leaves to hunt, world memory's shared waypoints) keeps it out of
+  history as well as from the model, and a grant typed without its `!` is taken too. Its `turn` band is the new
+  pipeline `TURN`, round `answerMessage` and `runUserCommand`, where who asked is kept: an answer that waited on
+  the cooldown, and a command run from the MindServer page, know whose they are. Neither wraps an agent method
+  any more.
 - **A meal waits for a fight to be over** (Mindcraft-CE #236). While the bot is fighting or attacking, or a
   hostile is within six blocks, the tick reflexes hold auto-eat back unless the bot is starving (food 6 or less).
   It is a new band of `EAT`, `moment`, outside `share` and `hand`, so a module can hold meals back for reasons of

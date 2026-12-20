@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { listenToPlayers } from '../../src/agent/neighbor/player_words.js';
 import { attach } from '../helpers/attach.js';
+import { handling } from '../helpers/turn.js';
 
 function chatAgent(take) {
     const reached = [];
-    const agent = { name: 'Bot', bot: new EventEmitter(), async handleMessage(source, message) { reached.push([source, message]); return 'model'; } };
+    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { reached.push([source, message]); return 'model'; }) };
     attach(agent, ctx => listenToPlayers(ctx, { take, origin: source => (source === 'system' ? 'system' : 'player') }));
     return { agent, reached };
 }
