@@ -22,6 +22,7 @@ import farming from './farming/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
+import training from './training/index.js';
 
 /**
  * The built-in modules, in order. Mindcraft-CE's own come first, on as they always were; each of this fork's is
@@ -49,6 +50,8 @@ export const MODULES = Object.freeze([
     stuckRecovery,
     toolCare,
     trips,
+    // Last: it records what the others did.
+    training,
 ]);
 
 // How long the modules have to finish at the end. The MindServer kills a process it asked to stop after 5 s.

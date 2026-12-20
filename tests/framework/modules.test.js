@@ -20,7 +20,7 @@ const ALL_OFF = { fair_play: 'off', world_memory: false, corridors: false, chest
 
 test('the modules are listed in the order they are set up in', () => {
     assert.deepEqual(MODULES.map(module => module.name), ['self_prompting', 'vision', 'tick_reflexes', 'fair_play', 'world_memory', 'routing',
-        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips']);
+        'chest_sorting', 'threat_reflexes', 'smelting', 'good_neighbor', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'training']);
     for (const module of MODULES) assert.ok(Object.isFrozen(module) && module.about, `${module.name} is a checked manifest that says what it does`);
 });
 
@@ -35,6 +35,10 @@ test('each of the fork\'s modules is off until its setting turns it on, and Mind
     for (const key of ['world_memory', 'chest_sorting', 'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips'])
         assert.deepEqual(on({ ...ALL_OFF, [key]: true }), inOrder([...always, key]));
     assert.deepEqual(on({ ...ALL_OFF, fair_play: 'strict' }), inOrder([...always, 'fair_play']));
+    // Training traces record unless capture is turned off, as settings.js has it; with no training block, nothing.
+    assert.deepEqual(on({ ...ALL_OFF, training: { capture: true } }), inOrder([...always, 'training']));
+    assert.deepEqual(on({ ...ALL_OFF, training: {} }), inOrder([...always, 'training']));
+    assert.deepEqual(on({ ...ALL_OFF, training: { capture: false } }), always);
     for (const rule of ['protect_builds', 'protect_players', 'protect_animals', 'protect_chests', 'close_gates'])
         assert.deepEqual(on({ ...ALL_OFF, good_neighbor: { ...ALL_OFF.good_neighbor, [rule]: true } }), inOrder([...always, 'good_neighbor']));
     // A profile can turn fair play on or off for its own agent.

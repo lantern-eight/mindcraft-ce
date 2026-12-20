@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
-// What the agent system, the prompter and the history tell of their work (src/utils/facts.js), each where it
-// happens: the directive changing, work stopped from outside, a Brain tool's result, a goal, a Task tool's end, a
-// reply that came back to work stopped or replaced meanwhile, and the memory summary rewritten.
+// What the agent system, the prompter, the history and the modes tell of their work (src/utils/facts.js), each
+// where it happens: the directive changing, work stopped from outside, a Brain tool's result, a goal, a Task tool's
+// end, a reply that came back to work stopped or replaced meanwhile, the memory summary rewritten, and what a mode
+// says.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -11,6 +12,7 @@ import { Goals } from '../src/agent/goals/goals.js';
 import { History } from '../src/agent/history.js';
 import { Prompter } from '../src/models/prompter.js';
 import { setSettings } from '../src/agent/settings.js';
+import { modeSayingsOf, say } from '../src/agent/modes.js';
 
 const call = (name, args = {}) => ({ id: `${name}-call`, name, arguments: args });
 const turn = (...calls) => ['', calls];
@@ -160,4 +162,15 @@ test('the history tells the memory summary it wrote', async () => {
     history.events.on('summarized', fact => summaries.push(fact));
     assert.equal(await history.summarizeMemories([{ role: 'user', content: 'hi' }]), 'Remembers the base at 0 64 0.');
     assert.deepEqual(summaries, [{ memory: 'Remembers the base at 0 64 0.' }]);
+});
+
+test('what a mode says is told, in order, apart from the modes the model\'s code can reach', () => {
+    const agent = { bot: { modes: { behavior_log: '' } }, shut_up: true };
+    const heard = [];
+    modeSayingsOf(agent.bot.modes).on('said', ({ message }) => heard.push(message));
+    say(agent, 'Fleeing from zombie.');
+    say(agent, 'Eating bread.');
+    assert.deepEqual(heard, ['Fleeing from zombie.', 'Eating bread.']);
+    assert.equal(agent.bot.modes.behavior_log, 'Fleeing from zombie.\nEating bread.\n', 'the log is kept as before');
+    assert.deepEqual(Object.keys(agent.bot.modes), ['behavior_log'], 'nothing is added to the modes themselves');
 });
