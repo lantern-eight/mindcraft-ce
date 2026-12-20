@@ -281,6 +281,8 @@ THE TURN: a message comes in, and the model answers it
   a message comes in           MESSAGE   answer                agent.receiveMessage, agent.handleMessage
   the agent takes its turn     TURN      turn                  agent.answerMessage, agent.runUserCommand
   the model is asked           COMMANDS                        the commands it is told of, and may call
+    the request goes out       MODEL_CALL record               prompter.requestTools, the usage meter
+    its answer is counted      MODEL_USAGE                     the usage meter
   it calls a command           ACTION    guard                 agent.actions.runAction
     the bot's body moves       LOOK, DIG, GOTO, CHAT, ...      mineflayer's own methods
     a stock skill asks         SMELT_WAY, WORLD_QUERIES, ...   "is there another way to do this?"
@@ -327,6 +329,7 @@ THE LIFE: the bot's own moments
 | `src/agent/memory/points.js` | Slots: `WORLD_MEMORY`, world memory's handle, and what it asks the other modules: `WAY_PRICE`, `GIVEN_UP`, `BLOCK_OWNER`, `PLACEMENT_KIND`, `FIELD_OWNERS`, `CHEST_OWNERS` |
 | `src/agent/neighbor/points.js` | The slot `PROTECTOR`: good-neighbor rules' say over whose blocks the bot may break, which farming asks and adds to |
 | `src/agent/storage/points.js` | Slots `STORER`, `FETCHER` |
+| `src/models/points.js` | What the agent asks of models: `MODEL_CALL`, each request a model is sent (the prompter's tool requests and every plain completion), until its answer; `MODEL_USAGE`, what the usage meter counts of each answer, inside the request it belongs to; `DECISION`, each typed decision asked of the decision service |
 
 Each point's own file says what it is handed, what it answers, and what each band decides.
 `tests/framework/points_catalog.test.js` keeps this table whole: a point that is defined and not listed here

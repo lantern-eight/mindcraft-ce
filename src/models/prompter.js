@@ -10,7 +10,8 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { selectAPI, createModel } from './_model_map.js';
-import { sendToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
+import { prepareToolTurns, sendPreparedToolRequest, supportsNativeTools, compactBuildingInspections } from './_tool_request.js';
+import { callModel } from './model_call.js';
 import { getToolDefinitions } from '../agent/commands/tool_registry.js';
 import { responseFormatSchema } from './_response_format.js';
 import { narrationInstructions, narrationConfig } from '../agent/narration.js';
@@ -209,7 +210,7 @@ export class Prompter {
         this.cancelEpoch = 0;
         this.roleEpochs = new Map();
         this.usage = new UsageMeter(this.profile.usage_budget ?? settings.usage_budget,
-            {file:`./bots/${this.profile.name}/usage.json`});
+            {file:`./bots/${this.profile.name}/usage.json`, agent});
         for (const model of [this.chat_model,this.brain_model,this.task_model,this.rp_model]) {
             this.usage.instrument(model, this.profile.model_pricing ?? settings.model_pricing);
         }
@@ -418,10 +419,14 @@ export class Prompter {
     }
 
     // The messages with the fresh block of `parts` after them, filled in now. The bot's state is read only once
-    // it is in the world.
-    withFresh(messages, parts, examples = null) {
+    // it is in the world. `filled`, when given, is handed what each part read, by its placeholder.
+    withFresh(messages, parts, examples = null, filled = null) {
         const inWorld = Boolean(this.agent.bot?.entity?.position && this.agent.bot?.inventory);
-        return appendFresh(messages, parts, part => this.replaceStrings(part, messages, examples), { inWorld });
+        return appendFresh(messages, parts, async part => {
+            const text = await this.replaceStrings(part, messages, examples);
+            if (filled) filled[part] = text;
+            return text;
+        }, { inWorld });
     }
 
     async checkCooldown() {
@@ -475,7 +480,13 @@ export class Prompter {
         { fresh = [], examples = null } = {}) {
         const epoch = this.cancelEpoch, roleEpoch = this.roleEpochs.get(role) || 0;
         await this.checkCooldown();
-        const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples);
+        // What each part of the fresh block read, for whoever watches the call (MODEL_CALL).
+        const filled = {};
+        const requestMessages = await this.withFresh(messages, freshParts(fresh, TOOL_STATE), examples, filled);
+        const vision = visionSettings(this.profile, settings);
+        // The conversation as the model is given it, before it is reshaped for one provider's API.
+        const prepared = await prepareToolTurns(model, requestMessages, {nativeVision: vision.nativeVision, buildingTools: vision.buildingTools,
+            maxContextImages: vision.maxContextImages, maxContextBuildingInspections: vision.maxContextBuildingInspections});
         if (epoch !== this.cancelEpoch || roleEpoch !== (this.roleEpochs.get(role) || 0)) throw new Error('Request cancelled');
         const seconds = this.profile.request_timeout_seconds ?? settings.request_timeout_seconds ?? 120;
         if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('request_timeout_seconds must be positive');
@@ -485,21 +496,20 @@ export class Prompter {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(seconds * 1000)]);
         let abort;
         let text, calls;
-        const vision = visionSettings(this.profile, settings);
         // Kept for the MindServer page, which shows the last conversation request's prompt. Brain/Task/RP
         // requests must not overwrite it.
         if (role === 'conversation') this.last_system_prompt = prompt;
+        const request = { role, kind: 'tools', model, system: prompt, tools, responseFormat: response_format, messages,
+            sent: requestMessages, fresh: filled, prepared, image: null, signal };
         try {
-            [text, calls] = await this.usage.run(role, () => Promise.race([
-                sendToolRequest(model, requestMessages, prompt, tools, response_format, {signal, role,
-                    nativeVision: vision.nativeVision, buildingTools: vision.buildingTools, maxContextImages: vision.maxContextImages,
-                    maxContextBuildingInspections: vision.maxContextBuildingInspections}),
+            [text, calls] = await this.usage.run(role, () => callModel(this.agent, request, () => Promise.race([
+                sendPreparedToolRequest(model, prepared, prompt, tools, response_format, {signal, role, nativeVision: vision.nativeVision}),
                 new Promise((_, reject) => {
                     abort = () => reject(signal.reason);
                     signal.addEventListener('abort', abort, {once:true});
                     if (signal.aborted) abort();
                 }),
-            ]));
+            ])));
         } finally {
             signal.removeEventListener('abort', abort);
             this.pendingControllers.delete(controller);
