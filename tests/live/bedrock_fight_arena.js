@@ -102,6 +102,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     assert.ok(fairPlayAsAtStart(agent, { memoryDir: tempDir('bedrock-arena-memory-') }), 'fair play installed');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('bedrock-arena-orders-') });
     assert.ok(reflexes, 'the threat reflexes installed');

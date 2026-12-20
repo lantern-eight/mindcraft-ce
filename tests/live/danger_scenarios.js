@@ -73,6 +73,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('danger-memory-') });
     assert.ok(fair, 'fair play installed');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.

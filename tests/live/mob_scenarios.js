@@ -104,6 +104,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     // The bot's own look, before anything wraps it (fair play paces turns, and a paced turn's steps go
     // through the gaze guard), for the enderman scene's comparison.
     const unguardedLook = bot.look;

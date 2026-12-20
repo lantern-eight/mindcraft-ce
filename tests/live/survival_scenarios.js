@@ -83,6 +83,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('survival-memory-') });
     assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('survival-orders-') });
