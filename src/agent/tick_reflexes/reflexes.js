@@ -380,8 +380,8 @@ function watchProjectiles(ctx, bot, shield) {
         const lower = () => { if (shield.mine) { shield.mine = false; try { bot.deactivateItem?.(); } catch (err) { /* nothing held */ } } };
         const held = bot.inventory?.slots?.[45];
         if (!reflexOn(bot, 'self_defense') || !held || !held.name.includes('shield')) { lower(); return; }
-        // A module with a shield of its own (SHIELD_BEARER: the threat reflexes') raises and faces it, and this
-        // watch leaves it alone.
+        // Fork hook (docs/core-hooks.md, 84): a module with a shield of its own (SHIELD_BEARER: the threat
+        // reflexes') raises and faces it, and this watch leaves it alone.
         if (ctx.ask(SHIELD_BEARER)) { lower(); return; }
         // the bow duel has its own shield and its own facing, between all the archers at once: left to it
         if (bot.in_duel) { if (shield.mine) lower(); return; }

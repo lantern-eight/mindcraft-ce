@@ -4,7 +4,7 @@ import minecraftData from 'minecraft-data';
 import settings from '../../../settings.js';
 import { editionOf } from '../edition/index.js';
 
-// Fork hook (docs/core-hooks.md, 72): what a mob shows (its age, its anger, a lit fuse, its health) is asked of the
+// Fork hook (docs/core-hooks.md, 78): what a mob shows (its age, its anger, a lit fuse, its health) is asked of the
 // edition seam, which reads it where the bot's edition keeps it: on Java by the field's name in the game data
 // (src/agent/edition/java.js), on Bedrock in its own flags.
 let watched = null; // the bot watchAggro was given
