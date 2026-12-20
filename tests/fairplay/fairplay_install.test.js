@@ -11,6 +11,8 @@ import * as world from '../../src/agent/library/world.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { withinAttackReach } from '../../src/agent/library/attack_reach.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
 import { installFairPlay, lockModes, watchPermissions } from '../../src/agent/fairplay/install.js';
 import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { installWorldMemory } from '../../src/agent/memory/install.js';
@@ -376,6 +378,16 @@ test('installed, a single hit walks within a survival player\'s reach first, not
     assert.equal(withinAttackReach(bot, mob(3.4)), true, 'eye to hitbox within 3');
     assert.equal(withinAttackReach(bot, mob(4.5)), false, 'four blocks off: walk closer first');
     bot.emit('end');
+});
+
+test('installed, digDown digs a staircase, unless the rules of sight see all round', () => {
+    const { bot } = fairAgent(() => {});
+    assert.equal(ask(bot, DIG_DOWN_STAIRS), true);
+    bot.emit('end');
+    const seeing = fairAgent(() => {}, { fair_play: 'custom', fair_play_custom: { sight: 'all' }, host: 'localhost', port: 1 });
+    assert.equal(ask(seeing.bot, DIG_DOWN_STAIRS), false, 'a bot that sees all round can read what is under the floor');
+    seeing.bot.emit('end');
+    assert.equal(ask({}, DIG_DOWN_STAIRS), false, 'with no fair play, the shaft');
 });
 
 test('a new dimension gets its own perception on respawn', () => {

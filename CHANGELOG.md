@@ -66,6 +66,10 @@ the Mindcraft-CE commit it is built on.
   is the roof, it climbs instead of taking the roofs' level for the ground, nor the floor of a cave two high whose
   roof it hasn't seen yet; and from the top step of its stairs, a block down in the hilltop, it steps up onto the
   top.
+- **Under fair play, `!digDown` digs Mindcraft-CE's staircase.** It is the one `goToPosition` digs toward a goal
+  far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
+  block when it has one, where this line's own staircase stopped. This line's staircase is gone, and fair play
+  answers a yes or no slot (`DIG_DOWN_STAIRS`) where it handed over a way of digging (`DIG_DOWN_WAY`).
 - Each release's route-round and perception-bench records are a file of their own
   (`tests/live/route_results/`, `tests/live/perception_bench_results/`), where they were one file each that every
   release rewrote. This line's files are named by its tag (`framework-v1.4.1-bedrock.1.4.1.json`) and are read

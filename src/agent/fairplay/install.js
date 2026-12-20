@@ -22,7 +22,7 @@
 //   8. Its rules of sight and what the bot perceives, answered to whoever asks (perception/points.js). The
 //      routing module asks, and has the pathfinder plan its routes over what the bot has seen, not over
 //      every loaded block (corridor/install.js).
-//   9. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (stairs_down.js).
+//   9. Digging down, on each spawn: `digDown` digs Mindcraft-CE's staircase instead of a shaft (DIG_DOWN_STAIRS).
 //  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
@@ -47,8 +47,7 @@ import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perceptio
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
 import { MODES } from '../tick/points.js';
-import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
-import { digStairsDown } from '../library/stairs_down.js';
+import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { withSearchHint } from './commands.js';
 import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
@@ -280,7 +279,7 @@ function setup(ctx) {
         ctx.provide(FACE_BEFORE_HIT, entity => bot.lookAt(entity.position.offset(0, (entity.height ?? 1) * 0.6, 0), true));
         // Digging down goes as a staircase, so each block the bot stands on next is in view first. The
         // stock way reads the blocks under the floor, which only a bot that sees everything could.
-        if (policy.sight !== 'all') ctx.provide(DIG_DOWN_WAY, (b, distance) => digStairsDown(b, distance, { breakBlockAt: skills.breakBlockAt, log: skills.log }));
+        if (policy.sight !== 'all') ctx.provide(DIG_DOWN_STAIRS, true);
     };
 
     // What the bot perceives in the world it is in. With world memory on, memory opens it for each world and

@@ -14,7 +14,7 @@ import { chestRefusal } from './chest_rule.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
-import { DIG_DOWN_WAY, SMELT_WAY } from './points.js';
+import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { collectBlocks, blockTypes, timedDig } from './mining.js';
@@ -5538,9 +5538,9 @@ export async function digDown(bot, distance = 10) {
      * @example
      * await skills.digDown(bot, 10);
      **/
-    // A module's way of digging down takes over: under fair play, a staircase (the DIG_DOWN_WAY slot).
-    const way = ask(bot, DIG_DOWN_WAY);
-    if (way) return await way(bot, distance);
+    // Fork hook (docs/core-hooks.md, 21): under fair play, a staircase (the DIG_DOWN_STAIRS slot): the one
+    // goToPosition digs toward a goal far below, aimed `distance` blocks down and as far ahead the way the bot faces.
+    if (ask(bot, DIG_DOWN_STAIRS)) return await stairsDown(bot, distance);
 
     let start_block_pos = bot.blockAt(bot.entity.position).position;
     const inWater = () => [0, 1].some(dy => bot.blockAt(bot.entity.position.offset(0, dy, 0))?.name === 'water');
