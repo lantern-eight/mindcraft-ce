@@ -283,7 +283,7 @@ declined.
    release: a trip over natural land can miss. Read how many trips arrive on each route, and look into a route
    that does worse than it has been doing:
    `node tests/live/round_check.js <round> --against=release` compares it with the last release's routes, kept
-   in `tests/live/route_results.json`, and also counts the trips that stood trapped, died in a loop, dug or swam
+   in `tests/live/route_results/`, and also counts the trips that stood trapped, died in a loop, dug or swam
    more than before.
    The `fix/` branches it broke off are offered upstream, when the maintainer says so, and their lines are in
    `docs/upstream.md`.
@@ -292,10 +292,12 @@ declined.
    notes, step 3), with its compare link at the bottom of `CHANGELOG.md`; the version goes in `package.json` and in both
    places at the top of `package-lock.json`. With the version set, run `node
    tests/live/fairplay_perception_bench.js --record`: it must pass against the last release's timings, and
-   its result in `tests/live/perception_bench_results.json` goes in this commit. So does the full route round's
+   its result, a file in `tests/live/perception_bench_results/`, goes in this commit. So does the full route round's
    record, from that round on the final commit alone (never reruns or extra trips added to it): `node
-   tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results.json` under
-   the version. Only for a release, not for each commit on a working branch.
+   tests/live/round_check.js <round> --record` keeps it in `tests/live/route_results/`.
+   Each release's records are a file of their own, named after its tag on another line than the main one
+   (`framework-vX.json`, `tests/helpers/release_records.js`), so this commit adds two files. Only for a release,
+   not for each commit on a working branch.
 3. When approved, push the branch and open its pull request into `main`. Once it is merged,
    put a signed, annotated tag `vX` on the merge commit and push the tag. **Every release is a GitHub
    release, not only a tag:** pushing the tag runs `.github/workflows/release.yml`, which publishes the

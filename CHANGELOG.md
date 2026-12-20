@@ -56,6 +56,11 @@ the Mindcraft-CE commit it is built on.
   is the roof, it climbs instead of taking the roofs' level for the ground, nor the floor of a cave two high whose
   roof it hasn't seen yet; and from the top step of its stairs, a block down in the hilltop, it steps up onto the
   top.
+- Each release's route-round and perception-bench records are a file of their own
+  (`tests/live/route_results/`, `tests/live/perception_bench_results/`), where they were one file each that every
+  release rewrote. This line's files are named by its tag (`framework-v1.4.1-bedrock.1.4.1.json`) and are read
+  after the main line's records this line grew from, so a release is compared with this line's last one, and a
+  route's counts are still judged against every release before.
 - **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
   old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
   Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
