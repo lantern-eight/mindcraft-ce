@@ -63,8 +63,8 @@ export const PLACE_BLOCK_WITH_OPTIONS = ofBot('place_block_with_options', '_plac
 /**
  * `bot.activateBlock(block)`: a click on a block (a door, a lever, a bed). `protect` and `reach` as for placeBlock.
  * - `route`: the clicks a walk makes on the gates and doors it goes through (good-neighbor rules): a click that
- *   would shut one already shut is passed over, and each that goes out is noted. It is the innermost band, so only
- *   a click nothing refused is counted as made.
+ *   would shut one already shut, or one someone stands in, is passed over. It is the innermost band, so a click
+ *   refused is never weighed. Which gates the bot opened, good neighbor learns by observing this pipeline.
  */
 export const ACTIVATE_BLOCK = ofBot('activate_block', 'activateBlock', 'Uses a block', ['protect', 'reach', 'route'], { sync: true });
 /**

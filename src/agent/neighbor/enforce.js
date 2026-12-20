@@ -23,7 +23,8 @@
 //     arrow go): an arrow whose flight would hit a player or a mob the rule spares, before anything else on its
 //     way, is not let go (line_of_fire.js). How long it was drawn is watched on `ACTIVATE_ITEM`.
 //   - The gate closer (gates.js) hears of every click on a block in the innermost band of `ACTIVATE_BLOCK`,
-//     `route`: a click refused for a hazard or for reach leaves the steps it planned as they were.
+//     `route`: a click refused for a hazard or for reach leaves the steps it planned as they were. What the bot
+//     opened is noted by an observer of the same pipeline, from the clicks that went out.
 //   - Placing a block, clicking one, and using the item in the hand are stood in the same way (the `protect`
 //     band of each), for the rule about lava, fire and TNT (hazards.js): each asks only when one of those is in
 //     the bot's hand, about the spot it would land.
@@ -74,19 +75,23 @@ function adviceFor(reason, where) {
 }
 
 /**
- * Has a module's bot shut the gates and doors it opens to walk through (gates.js), for as long as the module is
- * on: each route the pathfinder is about to walk is handed to the closer, which adds the clicks that shut them,
- * and every click of the bot's on a block goes through it (the `route` band of `ACTIVATE_BLOCK`, past the bands
- * that can refuse a click), so it learns which gates the bot opened and can pass over a shutting click not needed.
- * A click refused before it reaches the closer leaves the route's planned steps as they were.
+ * Has a module's bot shut the gates, doors and trapdoors it opens (gates.js), for as long as the module is on and
+ * `shutting()` says so: each route the pathfinder is about to walk is handed to the closer, which adds the clicks
+ * that shut them, and every click of the bot's on a block goes through it (the `route` band of `ACTIVATE_BLOCK`,
+ * past the bands that can refuse a click), so it can pass over a shutting click not needed. What the bot opened is
+ * noted by watching its clicks (an observer of `ACTIVATE_BLOCK`): only one that went out counts, so a click
+ * refused before it reaches the closer, or passed over by it, opens nothing.
  * @param {object} ctx - the module's context
  * @param {object} closer - from gates.js
+ * @param {object} [options]
+ * @param {() => boolean} [options.shutting] - whether the bot shuts what it opens now (its door_closing mode)
  */
-export function guardGates(ctx, closer) {
+export function guardGates(ctx, closer, { shutting = () => true } = {}) {
     const bot = ctx.bot;
     if (typeof bot.on === 'function') {
         ctx.listen(bot, 'path_update', results => {
-            if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
+            if (!shutting()) closer.endWalk();
+            else if (bot.entity?.position) closer.addClosingSteps(results?.path, bot.entity.position);
         });
         // The route being walked is done with when it is reached, stopped, reset or swapped for another goal, or
         // the bot dies on it. A route that follows is handed over by its own path_update.
@@ -94,15 +99,42 @@ export function guardGates(ctx, closer) {
             ctx.listen(bot, event, () => closer.endWalk());
         }
     }
-    // The pipeline is sync: the click's own promise is handed back, and the closer hears of it once it is made.
+    // The clicks passed over here, which the observer below is not to take for clicks made.
+    const passed = new WeakSet();
+    // The pipeline is sync: a click passed over answers as a made one does, with a promise.
     ctx.intercept(ACTIVATE_BLOCK, 'route', (next, block, ...rest) => {
-        const position = block?.position;
-        const way = position ? closer.beforeClick(position) : { click: true, opening: false };
-        if (!way.click) return Promise.resolve(undefined);
-        const result = next(block, ...rest);
-        if (position) Promise.resolve(result).then(() => closer.afterClick(position, way), () => {});
-        return result;
+        if (!block?.position || closer.beforeClick(block.position)) return next(block, ...rest);
+        passed.add(block);
+        return Promise.resolve(undefined);
     });
+    // Told as the call returns, before a band that waits (fair play's look first) has passed it on: the block is
+    // as the caller had it, from before the click, and the bot is where it clicked from. Whether the click went
+    // out is known once its promise settles.
+    ctx.observe(ACTIVATE_BLOCK, ({ outcome, args: [block], result }) => {
+        if (outcome !== 'done' || !block?.position || !bot.entity?.position) return;
+        const at = bot.entity.position.clone?.() ?? { ...bot.entity.position };
+        Promise.resolve(result).then(() => {
+            if (passed.has(block)) { passed.delete(block); return; }
+            closer.noteClick(block, at);
+        }, () => { passed.delete(block); });
+    });
+}
+
+/**
+ * Clicks shut, from where the bot stands, the gates the closer says are due (gates.js `toShut`): those it opened
+ * that no walk shuts, once it is through them. Each click goes through the bot's `activateBlock`, so the bands that
+ * guard a click (reach, hazards) see it too; one refused is tried again a little later.
+ * @param {object} bot
+ * @param {object} closer - from gates.js
+ * @param {(position: {x: number, y: number, z: number}) => object|null} blockOf - the block to click at a cell
+ */
+export function shutBehind(bot, closer, blockOf) {
+    if (!bot.entity?.position) return;
+    for (const cell of closer.toShut(bot.entity.position)) {
+        const block = blockOf(cell);
+        if (!block) continue;
+        try { bot.activateBlock(block)?.catch?.(() => {}); } catch { /* refused: tried again a little later */ }
+    }
 }
 
 /**

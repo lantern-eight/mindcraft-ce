@@ -3,7 +3,7 @@
 A bot that shares a world with people should treat their things the way a decent player does. Three of these
 rules are built: **the bot doesn't break what other players built, nor what it built itself to stay,**
 **it doesn't attack other players, nor animals that are plainly someone's,** and **on its own idea it doesn't
-take from or fill other players' chests.** And it **shuts a gate or door it opened behind it.** They are enforced in code, under every skill, so a message in chat
+take from or fill other players' chests.** And it **shuts a gate, door or trapdoor it opened behind it.** They are enforced in code, under every skill, so a message in chat
 can't talk the model out of them.
 
 - [What Is Protected](#what-is-protected)
@@ -216,32 +216,47 @@ young ones I still leave alone.") and may then take that many. Leave is narrow, 
 
 ## Gates and Doors
 
-A bot that walks into a pen and leaves the gate open lets the animals out. So a fence gate or a wooden door
-the bot opened to get through is shut behind it, the way a player shuts a pen's gate:
+A bot that walks into a pen and leaves the gate open lets the animals out. So a fence gate, a wooden door or a
+trapdoor the bot opened is shut behind it, the way a player shuts a pen's gate:
 
 - **From a block past it.** The pathfinder opens a closed gate on a route with a click from the step before.
   With `close_gates` on, the route also gets a click on the same gate once the bot stands a block past it: it
   stops, turns, shuts the gate and walks on. A route that ends a block past the gate shuts it there.
+- **Once through it, whoever opened it.** A door or trapdoor a skill or model-written code opened (a hatch over a
+  ladder climbed up through, a door opened beside a bot standing stuck, a click in the model's code), and one a
+  walk opened with no step to shut it
+  (a route that ended in the doorway), is shut from where the bot stands once it has been through and is out of
+  the way: out of the doorway, and for a door out of its swing. One it opened and never went through is shut
+  after eight seconds. This is Mindcraft-CE's `door_closing` mode, under its name and in its place in the list:
+  at every round of the modes it shuts each with one click in passing, while the action goes on. After three
+  clicks that don't land it stops trying; a later walk near the gate may still shut it.
 - **Only what the bot opened.** A gate it found open is left open, and so is one that someone else shut or
-  opened again after it.
+  opened again after it. Mindcraft-CE's `door_closing` also went round shutting doors others had left open
+  within ten blocks; that part is left out, as a pen's gate may stand open on purpose.
 - **Not on anyone.** When a player or a mob stands in the gate (a cow that followed the bot through) the click
   is passed over; an item, an orb or an arrow lying there doesn't count. The gate stays the bot's to shut, and
   a walk from near it shuts it first once it is clear, with no stop for it before then.
 - **Not on a way back.** A route that walks back through the gate leaves it open, and so does one that ends
-  in it.
+  in it; while that walk lasts, the gate is the walk's.
 - **Only from within reach.** A gate opened earlier is shut from a later walk only when the bot's eyes are
   within the game's reach of it (4.5 blocks), below or above as well as along the ground. One out of reach
   stays the bot's to shut for two minutes, for a walk that comes back near it, and is then let go.
 - **Only the walk's own click.** Once a walk ends (reached, stopped, swapped for another, or the bot dies on
   it), its click that would have shut a gate is no longer coming: a later click on that gate, such as a skill
   asked to open it, goes out as asked.
+- **Only clicks that went out.** What the bot opened is learned by watching every click of the bot's on a block
+  (an observer of the `ACTIVATE_BLOCK` pipeline), whoever made it, from the block as it was before the click. A
+  click refused (out of reach, or for lava, fire or TNT) or passed over opens nothing. A door is two blocks: a
+  click on its upper half counts for the door. The shutting clicks go through the same pipeline, so the bands
+  that guard a click see them too.
 
-Iron doors and trapdoors are left alone: a hand doesn't open an iron door, and the pathfinder doesn't walk
-through trapdoors.
+The profile's `door_closing` mode is the switch for one bot: off, it shuts nothing, on a walk or after one, and
+`close_gates` decides whether the mode is there at all. Iron doors and iron trapdoors are left alone: a hand
+doesn't open them.
 
 On Bedrock the pathfinder opens no gates or doors at all: it goes round a closed one, or the walk fails (the
-gate is someone's, so it isn't broken either), and there is nothing for this rule to shut. It finds no way
-through an open fence gate either.
+gate is someone's, so it isn't broken either), and walks leave nothing to shut. It finds no way through an open
+fence gate either. A door or trapdoor a skill opened is shut once the bot is through, as on Java.
 
 ## Lava, Fire and TNT
 
@@ -335,7 +350,7 @@ In `settings.js`:
     "protect_chests": true,       // on its own idea, no taking from or filling others' chests (needs chest_sorting); false turns it off
     "protect_animals": true,      // no attacking mobs that are someone's, or young animals; false turns it off
     "protect_players": true,      // no attacking other players; false turns it off
-    "close_gates": true,          // shut a gate or door the bot opened behind it; false turns it off
+    "close_gates": true,          // shut a gate, door or trapdoor the bot opened behind it; false turns it off
     "protected_areas": [          // places where nothing is broken, natural or not
         // { "name": "Base", "min": { "x": 0, "y": -64, "z": 0 }, "max": { "x": 40, "y": 320, "z": 40 } },
         // { "name": "Farm", "x": 100, "z": -20, "radius": 16, "dimension": "overworld" },
@@ -413,14 +428,14 @@ The code is in `src/agent/neighbor/`:
 | `mobs.js` | The rule for players and mobs: why one may not be attacked, or nothing. It is handed everything it reads of a mob |
 | `pens.js` | Whether an animal is fenced in, over a reader of what the bot knows |
 | `hunt_leave.js` | Animals a player let the bot hunt in a pen: reading `!allowHunt` from a player's own chat message, keeping each leave for its number of animals and ten minutes |
-| `gates.js` | Gates and doors left as found: which gates the bot opened, the click that shuts each from a block past it on the route, and when that click is passed over |
+| `gates.js` | Gates, doors and trapdoors left as found: which the bot opened, the click that shuts each from a block past it on the route, when that click is passed over, and which to shut from where the bot stands once it is through |
 | `hazards.js` | The rule for lava, fire and TNT: why one may not be used at a spot, or nothing |
 | `areas.js` | Protected areas players mark in the game: reading `!protectArea`, `!unprotectArea` and `!protectedAreas` from a player's own chat message, keeping the areas per world, and pricing a step into one for every route (`src/agent/library/place_costs.js`) |
 | `player_words.js` | Hears what players type before any model does, for the words only a player can say (`!allowBreak`, `!allowHunt`, `!protectArea`) |
-| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, the bot's `placeBlock`, `activateBlock` and `activateItem`, the bot's `deactivateItem` with a bow drawn (by `line_of_fire.js`), and the bot's `openBlock` (the windows it hands back): each in a band of the body's pipeline over that method (`src/agent/body/points.js`). It also hands each route to `gates.js` before it is walked (`path_update`) |
+| `enforce.js` | Puts the rules under the pathfinder's `safeToBreak`, the bot's `dig`, the bot's and the combat plugin's `attack`, the bot's `placeBlock`, `activateBlock` and `activateItem`, the bot's `deactivateItem` with a bow drawn (by `line_of_fire.js`), and the bot's `openBlock` (the windows it hands back): each in a band of the body's pipeline over that method (`src/agent/body/points.js`). It also hands each route to `gates.js` before it is walked (`path_update`), watches the bot's clicks for the gates it opened (an observer of `ACTIVATE_BLOCK`), and clicks shut the ones due (`shutBehind`) |
 | `line_of_fire.js` | What an arrow let go now would hit first: its flight tick by tick, as the game moves it, against the mobs round the bot and the blocks it knows |
 | `rules.js` | Turns the `good_neighbor` setting into the rules: each one on unless the setting turns it off, and all off when neither it nor fair play is set. Fair play's policy reads them from here too |
-| `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting |
+| `install.js` | Takes the rules, builds the reader (fair play's view, or the raw world), and guards the bot: the rule for builds and the rule for players and mobs, each under its own setting, and the gate closer with its `door_closing` mode |
 
 It is installed by one call in `src/agent/agent.js` ([core hook](core-hooks.md) 30). The skills and modes that
 pick a target ask it through `src/agent/library/mob_rule.js` (core hook 72), through the `MOB_RULE` slot (`src/agent/library/points.js`) the module answers. The chest rule itself is chest

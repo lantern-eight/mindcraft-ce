@@ -107,8 +107,8 @@ function handsScene(build, { entities = [] } = {}) {
         takesClick: () => false,
     };
     const gateCloser = {
-        beforeClick: position => { closer.push(['before', position.x]); return { click: true, opening: false }; },
-        afterClick: position => { closer.push(['after', position.x]); },
+        beforeClick: position => { closer.push(['before', position.x]); return true; },
+        noteClick: block => { closer.push(['noted', block.position.x]); },
         addClosingSteps: () => 0, endWalk: () => {},
     };
     let deciding = true;
@@ -150,6 +150,6 @@ test('a click refused for a hazard or for reach is never told to the gate closer
     assert.deepEqual(closer, [], 'the steps the route planned are as they were');
     await bot.activateBlock(block(-2, 1, 0));
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(closer, [['before', -2], ['after', -2]]);
+    assert.deepEqual(closer, [['before', -2], ['noted', -2]]);
     assert.deepEqual(sent, [['click', 'oak_log']]);
 });

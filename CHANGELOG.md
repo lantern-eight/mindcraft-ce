@@ -54,6 +54,13 @@ the Mindcraft-CE commit it is built on.
   from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
   a sword in hand with phantoms about and no bow, swapping only while nothing else has the bot's hand. See
   [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
+- **Doors and trapdoors a skill opened are shut behind the bot too.** Good neighbor's gate closer, which shut
+  only the gates and doors a walk opened, now also shuts trapdoors, and doors a skill or model-written code
+  opened: once the bot is through and out of the doorway, from within reach and never on someone in it, or after a
+  while when it never went through. It takes Mindcraft-CE's `door_closing` mode for this, under that name, so a
+  profile's `door_closing` turns the bot's shutting on and off; CE's going round shutting what others left open
+  is left out, as a gate may stand open on purpose. What the bot opened is learned by watching its clicks, not by
+  replacing `bot.activateBlock`. See [docs/good-neighbor.md](docs/good-neighbor.md#gates-and-doors).
 - **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
   survival; a profile can set it for one bot.
 

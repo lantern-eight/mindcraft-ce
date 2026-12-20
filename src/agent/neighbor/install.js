@@ -9,7 +9,9 @@
 //   - `protect_chests`: on its own idea the bot takes from and puts into only the chests that are its to use.
 //     Whose a chest is comes from chest sorting's chest book (src/agent/storage/), so this one does nothing
 //     with chest sorting off;
-//   - `close_gates`: a gate or door the bot opens to walk through is shut behind it (gates.js).
+//   - `close_gates`: a gate, door or trapdoor the bot opens is shut behind it (gates.js), on a walk by the
+//     walk's own step, otherwise once the bot is through it, by the mode `door_closing`. That mode, Mindcraft-CE's
+//     name, is the switch a profile has for one bot.
 // With any of the first three on, lava, fire and TNT are kept away from what that rule protects (hazards.js).
 // Where each is enforced is enforce.js.
 //
@@ -30,7 +32,7 @@ import { compileArea, createProtector } from './protect.js';
 import { createGrants, takeGrants } from './grants.js';
 import { installAreas } from './areas.js';
 import { scopeOf } from '../scope/scope.js';
-import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, shutBehind } from './enforce.js';
 import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
@@ -40,6 +42,7 @@ import { chestRefusal } from '../library/chest_rule.js';
 import { MOB_RULE } from '../library/points.js';
 import { PROTECTOR } from './points.js';
 import { COMMANDS } from '../commands/points.js';
+import { MODES } from '../tick/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
 import { notePathfinderPlacing, placementKind } from './placing.js';
@@ -103,8 +106,8 @@ function setup(ctx) {
     // book) and answers the CHEST_RULE slot (library/chest_rule.js); with it off there is no rule, and nothing is
     // refused.
     if (rules.protect_chests === true) guardChests(ctx, { refusal: (block, way) => chestRefusal(bot, block, way) });
-    // Gates and doors: the ones the bot opens on a walk are shut behind it.
-    if (rules.close_gates === true) guardGates(ctx, gateCloser(bot, { blockAt, javaName, edition }));
+    // Gates, doors and trapdoors: the ones the bot opens are shut behind it.
+    if (rules.close_gates === true) setupGates(ctx, { blockAt, javaName, edition });
     if (!builds && !mobs) return { protector: null, grants: null, mobRule: null, stop: ctx.stop };
 
     // Lava, fire and TNT, kept from the blocks the build rule protects and the players and mobs the other does.
@@ -130,18 +133,41 @@ function setup(ctx) {
 // the name `open` (the edition seam's builder names).
 const OPEN = new Set([true, 'true', 1, '1']);
 
+/**
+ * Has the bot shut the gates, doors and trapdoors it opens: on a walk by the walk's own step, otherwise from
+ * where it stands once it is through, by the mode `door_closing` (Mindcraft-CE's name and place in the list,
+ * without CE's going round shutting ones others left open). The mode is the switch: off, the bot shuts nothing.
+ * A bot with no modes (a test's) has the walk's steps alone.
+ */
+function setupGates(ctx, { blockAt, javaName, edition }) {
+    const { bot, agent } = ctx;
+    const closer = gateCloser(bot, { blockAt, javaName, edition });
+    const mode = agent?.bot?.modes ? {
+        name: 'door_closing',
+        description: 'Shut the doors, gates and trapdoors you open behind you once through them.',
+        interrupts: ['all'], // it interrupts nothing: a door is shut in passing, with one click, while the action goes on
+        on: true,
+        active: false,
+        update: () => shutBehind(bot, closer, ({ x, y, z }) => bot.blockAt?.(new Vec3(x, y, z)) ?? null),
+    } : null;
+    if (mode) ctx.register(MODES, mode, { after: 'elbow_room' });
+    guardGates(ctx, closer, { shutting: () => mode?.on ?? true });
+    return closer;
+}
+
 /** The gate closer for a bot, reading gates as the bot knows them and what stands in one as it sees it. */
 export function gateCloser(bot, { blockAt, javaName, edition }) {
-    const read = ({ x, y, z }) => {
-        const block = blockAt(x, y, z);
+    const stateOf = block => {
         if (!block?.name) return null;
-        let open = null;
+        let open = null, half;
         try {
             const props = typeof block.getProperties === 'function' && bot.registry ? edition().builderProps(block) : null;
             if (props && 'open' in props) open = OPEN.has(props.open);
+            if (props?.half) half = String(props.half);
         } catch { /* a block whose state can't be read is left as unknown */ }
-        return { name: javaName(block.name), open };
+        return { name: javaName(block.name), open, half };
     };
+    const read = ({ x, y, z }) => stateOf(blockAt(x, y, z));
     // A player or a mob standing in the gate's cell, or with its feet a block under it (a door's upper half): a
     // gate isn't shut on someone walking through behind the bot. An item, an orb or an arrow lying there is no
     // one, and doesn't hold the gate open.
@@ -149,7 +175,7 @@ export function gateCloser(bot, { blockAt, javaName, edition }) {
         && entity.id !== bot.entity?.id && entity.position && isAlive(bot, entity)
         && Math.floor(entity.position.x) === x && Math.floor(entity.position.z) === z
         && entity.position.y >= y - 1 && entity.position.y < y + 2);
-    return createGateCloser({ read, occupied });
+    return createGateCloser({ read, readBlock: stateOf, occupied });
 }
 
 /**

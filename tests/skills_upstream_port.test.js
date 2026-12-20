@@ -279,9 +279,9 @@ test('moveAwayFromEntity measures from the middle of a cell and supports several
     assert.equal(goal.isEnd(new Vec3(1, 64, 7)), false, 'still within range of the second entity');
 });
 
-// ---- shelter, doors and bucket helpers ----------------------------------------------------------------
+// ---- shelter and bucket helpers ----------------------------------------------------------------
 
-test('isSheltered recognizes a closed cell and standsOpen reads the door frame', () => {
+test('isSheltered recognizes a closed cell', () => {
     const cells = new Map();
     const set = (x, y, z, name) => cells.set(`${x},${y},${z}`, block(name, new Vec3(x, y, z)));
     set(0, 63, 0, 'stone');
@@ -294,19 +294,6 @@ test('isSheltered recognizes a closed cell and standsOpen reads the door frame',
     assert.equal(skills.isSheltered(bot), true);
     cells.delete('1,64,0');
     assert.equal(skills.isSheltered(bot), false);
-
-    // A door in a frame running east-west: shut when its panel runs along z (facing north/south).
-    const frameBot = {
-        blockAt: pos => ({ name: pos.z === 0 ? 'stone' : 'air', boundingBox: pos.z === 0 ? 'block' : 'empty' }),
-    };
-    const door = open => ({ name: 'oak_door', position: new Vec3(0, 64, 0), getProperties: () => ({ facing: 'north', open }) });
-    assert.equal(skills.standsOpen(frameBot, door(false)), false);
-    assert.equal(skills.standsOpen(frameBot, door(true)), true);
-    assert.equal(skills.closable({ name: 'spruce_door' }), true);
-    assert.equal(skills.closable({ name: 'iron_door' }), false);
-    assert.equal(skills.closable({ name: 'oak_trapdoor' }), true);
-    assert.equal(skills.closable({ name: 'iron_trapdoor' }), false);
-    assert.equal(skills.isTrapdoor({ name: 'oak_trapdoor' }), true);
 });
 
 test('filling a bucket from a visible source verifies the full bucket', async () => {
