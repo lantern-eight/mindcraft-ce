@@ -9,6 +9,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Changed
+
+- **Both editions install the same libraries.** Each Minecraft library this fork changes is installed from a
+  release tag of its `lantern-eight` fork's `integration` branch (`v<version>-int.<n>`), where before `main`
+  pinned one commit for Java Edition and `bedrock` another for Bedrock, kept equal by hand. The bot plays the
+  same; `main` and `bedrock` now differ only in their defaults. Each fork's `FORK.md` lists what it carries and
+  its pull requests upstream, and [docs/library-forks.md](docs/library-forks.md) says how the forks are kept.
+- **This fork's own library fixes moved out of `patches/`** into the forks: the climbable trapdoor fix in
+  prismarine-physics. Mindcraft-CE's patches stay, made again for the new pins.
+- **Install with `SKIP_BUILD=1 npm install`** on both branches, since `main` now installs the Bedrock transport
+  too, whose native part needs CMake to build otherwise.
+
 ## [1.54.1-bedrock.1.57.1] - 2026-12-19
 
 Updating a checkout to 1.54.0 removed its `server_data` folder, to put a link tracked by mistake in its place.
