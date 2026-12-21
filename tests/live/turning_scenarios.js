@@ -2,7 +2,7 @@
 // Live checks of work that a player's turning could slow or spoil (no model calls, free to run).
 //   node tests/live/turning_scenarios.js [--edition=java|bedrock] [--port=55936] [--only=3] [--story]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // Strict fair play turns the bot's head as a player on a controller does, a half turn in a second, and sees
 // through a player's screen. Every look takes time, and what is beside or behind the bot is unknown until it

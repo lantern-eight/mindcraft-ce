@@ -40,7 +40,7 @@ test('proxy ping metadata does not override the explicit client version', { time
     await assert.rejects(getServer(host, port, 'auto'), /could not be determined/);
 
     // A backend version the client can't speak, as a proxy in front of a newer server reports it. Fork hook:
-    // a version no branch supports, since this fork's supports 26.3.
+    // a version nothing supports, since this fork supports 26.3.
     advertised = '99.1';
     assert.equal((await getServer(host, port, '1.21.11')).version, '99.1');
     await init(false, 0, false);

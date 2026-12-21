@@ -8,10 +8,10 @@ its `develop` branch. Mindcraft-CE stays the core. This fork adds its own module
 its edits to the core small, so upstream updates stay easy to merge and pieces of this work stay easy to
 offer back.
 
-**It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.70.** The code for
-both is on `main`, and so are the libraries: forks of them that carry the Java and Bedrock work not released
-yet. `main` starts a Java bot by default, and the `bedrock` branch is `main` set up for Bedrock out of the box:
-use `main` for Java and `bedrock` for Bedrock, or set `minecraft_edition` on either. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
+**It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.70.** Both
+run from the same code and the same libraries: forks of them that carry the Java and Bedrock work not released
+yet. It starts a Java bot by default; set `minecraft_edition` to `"bedrock"` in `settings.js` and it plays
+Bedrock. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
 says what works, what doesn't and how to try it.
 
 > [!CAUTION]
@@ -39,9 +39,9 @@ says what works, what doesn't and how to try it.
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
 | **Minecraft** | **Java Edition 26.3**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). Older versions may work with `minecraft_version: "auto"`, untested |
-| **Bedrock Edition** | **Bedrock Edition 1.26.70** on the `bedrock` branch, and 1.26.71 works the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). The code is on `main` too, behind `minecraft_edition`; the `bedrock` branch adds the libraries it needs |
+| **Bedrock Edition** | **Bedrock Edition 1.26.70**, with `minecraft_edition` set to `"bedrock"`, and 1.26.71 works the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). None of the Bedrock code runs for a Java bot |
 | **Runs on** | Node 22 |
-| **Status** | Experimental. The [changelog](CHANGELOG.md) has the current version, which has a part for each edition, and what changed |
+| **Status** | Experimental. The [changelog](CHANGELOG.md) has the current version and what changed |
 | **License** | Inherited code is MIT. What this fork adds is CC0 (public domain). See [ATTRIBUTION.md](ATTRIBUTION.md) |
 
 ## Why Fair Play
@@ -102,8 +102,8 @@ shapes those its own way.
 
 So instead of a copy of each feature per edition, the features ask an **edition seam**
 (`src/agent/edition/`): a short list of questions such as "what does this sign say?" or "where is the
-other half of this double chest?", answered once for each edition. Both sets of answers are on
-`main`, so the same fair play, world memory and chest sorting run on either edition, and a new feature
+other half of this double chest?", answered once for each edition. Both sets of answers are in the
+same code, so the same fair play, world memory and chest sorting run on either edition, and a new feature
 needs only the seam's answers for Bedrock to work there too. [docs/edition-seam.md](docs/edition-seam.md) lists every question with each edition's
 answer, and says when new code must go through it.
 
@@ -112,8 +112,9 @@ answer, and says when new code must go through it.
 1. Install [Node.js 22](https://nodejs.org/) (`nvm use` picks the right version) and have
    [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
    26.3.
-2. Clone this repository and run `SKIP_BUILD=1 npm install` in it (for Bedrock Edition, check out the
-   `bedrock` branch first): the variable skips a build that needs CMake and that the bot does not need. [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup. The camera
+2. Clone this repository and run `SKIP_BUILD=1 npm install` in it: the variable skips a build that needs
+   CMake and that the bot does not need. For Bedrock Edition, set `minecraft_edition` to `"bedrock"` in
+   `settings.js`; [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup. The camera
    and the browser view (`allow_vision`, `render_bot_view`) draw with packages that are an optional install:
    `npm install --omit=optional` leaves them out, about 450 MB and two native builds less, and a native build
    that fails no longer stops the install.
@@ -219,7 +220,7 @@ runs the fighting and staying-alive scripts (`combat_scenarios.js`, `mob_scenari
 fair play, such as a hit from something unseen, is skipped there and says why.
 
 Every script in the suite is one set of scenes for both editions. `--edition=bedrock` (or
-`MC_TEST_EDITION=bedrock`) runs one on a throwaway Bedrock server instead, on `bedrock`'s libraries (see
+`MC_TEST_EDITION=bedrock`) runs one on a throwaway Bedrock server instead (see
 [docs/bedrock.md](docs/bedrock.md)), and `fleet.js --suite=java,bedrock` runs them all on both.
 `tests/live/stage.js` holds what differs between the two consoles, so a scene is written once.
 

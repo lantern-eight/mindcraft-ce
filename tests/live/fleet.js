@@ -57,7 +57,7 @@
 //
 // The libraries go with the round as well. Each edition's set is its package.json, package-lock.json and
 // patches/, from --libs-java= and --libs-bedrock= (a folder, or a Git ref such as origin/main). Left out, both
-// editions take this checkout's, uncommitted changes and all: both branches pin the same libraries
+// editions take this checkout's, uncommitted changes and all: both editions run on the same libraries
 // (docs/library-forks.md), so the set a change is tried with is the one here. A set is named by its
 // contents (fleet_plan.js, libraryName) and installed on a machine (npm ci, in server_data/fleet-libs/<name>/)
 // the first time a round asks it for that set, and the round's folder links to it. So every machine runs the

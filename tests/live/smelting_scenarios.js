@@ -2,7 +2,7 @@
 // Live smelting scenarios against a real server (no model calls, free to run).
 //   node tests/live/smelting_scenarios.js [--edition=java|bedrock] [--port=55940] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests run whole smelts against a pretend furnace. These check what only a real server can: that
 // the furnace window really takes the input and the fuel (clicks on Java, item stack requests on Bedrock),

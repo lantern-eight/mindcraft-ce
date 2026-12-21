@@ -44,7 +44,7 @@ Every fork has the same branches:
   edition it matters to, and when it can go), and its releases. A change and its row come in the same merge.
 - **Offers upstream are tracked there.** A fix of this fork's to a library gets its row in that fork's
   `FORK.md`, not in this repository. [upstream.md](upstream.md) keeps the offers to Mindcraft-CE.
-- **Both editions use the same tags.** `main` and `bedrock` pin the same commits, so the Java bot also runs on
+- **Both editions use the same tags.** There is one set of pins, so the Java bot also runs on
   the libraries' Bedrock code (the adapter in mineflayer, Bedrock physics, the Bedrock registry). That code is
   behind the edition, and the live suites on both editions are what show it stays there.
 

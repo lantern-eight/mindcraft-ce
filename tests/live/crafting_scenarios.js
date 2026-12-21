@@ -2,7 +2,7 @@
 // Live checks of crafting against a real server (no model calls, free to run).
 //   node tests/live/crafting_scenarios.js [--edition=java|bedrock] [--port=55962] [--only=<part of a scene's name>] [--rounds=4]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests craft against a stand-in for mineflayer. These craft through `craftRecipe`, as the model asks
 // for it, on a real server, where every click of a craft is answered by the server and a click the client got

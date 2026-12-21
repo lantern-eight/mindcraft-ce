@@ -3,7 +3,7 @@
 // calls, free to run).
 //   node tests/live/hazard_scenarios.js [--edition=java|bedrock] [--port=55927] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // Each scene is a walk of 16 blocks across a stone arena with one hazard on the straight line between start
 // and goal, as a player meets them on a trip: sweet berry bushes in a taiga, cactus in a desert, magma on a

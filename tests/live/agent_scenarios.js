@@ -4,7 +4,7 @@
 //   node tests/live/agent_scenarios.js --live-model [--model=<name>]
 //        a real model (paid): the one --model= names, or the one in andy.json
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js). --port and --mind-port are the Java server's
+// needs Docker (stage.js). --port and --mind-port are the Java server's
 // port and the MindServer's, to run beside other test servers.
 //
 // The agent runs with its Brain, Task and RP roles, each answered from a recording, and is told what a player

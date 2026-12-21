@@ -2,7 +2,7 @@
 // Live scenarios for putting away and fetching, against a real server (no model calls, free to run).
 //   node tests/live/stow_scenarios.js [--edition=java|bedrock] [--port=55948]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // A storage room several people share: the bot's own chests, a shared one, Alice's, and one nobody has
 // said is anyone's. The bot is told whose they are with the commands a model would use, then asked to put

@@ -70,7 +70,7 @@ license. The ones this fork's additions lean on most:
 | [Mineflayer](https://github.com/PrismarineJS/mineflayer) and the PrismarineJS libraries | The bot itself, its game data and physics | MIT |
 | [minecraft-protocol](https://github.com/PrismarineJS/node-minecraft-protocol) (PrismarineJS) | Speaking the Minecraft protocol | BSD-3-Clause |
 | [mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder) | Walking | MIT |
-| [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol) (PrismarineJS) | Speaking the Bedrock Edition protocol. Installed on the `bedrock` branch, through mineflayer, from a branch that adds the HTTP hand-off of current dedicated servers | MIT |
+| [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol) (PrismarineJS) | Speaking the Bedrock Edition protocol. Installed through mineflayer, from a fork that adds the HTTP hand-off of current dedicated servers | MIT |
 | [nethernet](https://github.com/PrismarineJS/node-nethernet) (PrismarineJS) | The transport under bedrock-protocol that current Bedrock servers speak | MIT |
 | [SES](https://github.com/endojs/endo) (Hardened JavaScript) | The compartment that model-written code runs in | Apache-2.0 |
 | [espree](https://github.com/eslint/js) (ESLint) | Parsing model-written code to put a stop check in its loops (`src/agent/loop_guard.js`). Installed with ESLint, which lints that code | BSD-2-Clause |
@@ -82,11 +82,11 @@ from forks under [`lantern-eight`](https://github.com/lantern-eight), listed in
 [Dependencies Pinned to a Branch](docs/core-hooks.md#dependencies-pinned-to-a-branch). The forks keep the
 libraries' own licenses.
 
-The Bedrock Edition work is unmerged, so on the `bedrock` branch those forks also carry it: the Bedrock edition
+The Bedrock Edition work is unmerged, so those forks also carry it: the Bedrock edition
 adapter for mineflayer and the Bedrock changes to prismarine-chunk, prismarine-block, prismarine-physics and
 mineflayer-pathfinder by [Pix3lPirat3](https://github.com/Pix3lPirat3), and the Bedrock block-state support
 in prismarine-registry by [mc-zuri](https://github.com/mc-zuri). Each is offered to its library as a pull
-request or a design proposal, under that library's MIT license. The `bedrock` branch's copy of
+request or a design proposal, under that library's MIT license.
 [Dependencies Pinned to a Branch](docs/core-hooks.md#dependencies-pinned-to-a-branch) names every one.
 
 The `.patch` files in `patches/` are inherited from Mindcraft-CE. They are small changes to some of these libraries,
@@ -98,7 +98,7 @@ Two packages deep in the dependency tree are under GPL-3.0: `@nxg-org/mineflayer
 the bot eat. npm installs them; none of their code is in this repository, so its files stay MIT and CC0. A
 bundle that ships them, such as a packaged app with its `node_modules`, falls under their terms.
 
-On the `bedrock` branch, `bedrock-protocol` brings in about two hundred more packages. All are under permissive licenses except two.
+`bedrock-protocol` brings in about two hundred more packages. All are under permissive licenses except two.
 `mediabunny` is under MPL-2.0, a file-level copyleft: it comes in through `werift`, the WebRTC library the
 Bedrock transport uses. `buffers`, an old package that states no license, comes in through the build tool
 of `raknet-native`. As above, npm installs them and none of their code is in this repository.

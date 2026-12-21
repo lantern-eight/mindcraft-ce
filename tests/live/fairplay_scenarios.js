@@ -2,7 +2,7 @@
 // Live fair-play scenarios against a real server (no model calls, free to run).
 //   node tests/live/fairplay_scenarios.js [--edition=java|bedrock] [--port=55922] [--only=<part of a step's name>] [--no-world-memory]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests check each rule on hand-built worlds, and fairplay_perception_smoke.js checks sight and
 // hearing on their own. These check the whole thing put together the way a real agent runs it: fair play

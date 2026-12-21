@@ -128,7 +128,7 @@ conflict instead of passing silently.
 Libraries that `package.json` takes from GitHub instead of an npm release, because newer game versions, the
 Bedrock Edition work or fixes of this fork's own aren't released yet. Each comes from a fork under
 `lantern-eight`, pinned to a tag of its `integration` branch, and `overrides` make every package in the tree
-use the same copy. `main` and `bedrock` pin the same tags. How the forks are kept is in
+use the same copy. Both editions run on the same tags. How the forks are kept is in
 [library-forks.md](library-forks.md); what each one carries, and the state of each change offered upstream,
 is in its `FORK.md`.
 
