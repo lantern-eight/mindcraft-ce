@@ -96,3 +96,61 @@ index aba6280..76a2ed8 100644
            bot._queueBlockAction({ action: 'continue_break', position, face }, { action: 'predict_break', position, face })
            clearInterval(iv)
            resolve()
+diff --git a/node_modules/mineflayer/lib/plugins/place_block.js b/node_modules/mineflayer/lib/plugins/place_block.js
+index dc86e1e..78df030 100644
+--- a/node_modules/mineflayer/lib/plugins/place_block.js
++++ b/node_modules/mineflayer/lib/plugins/place_block.js
+@@ -8,7 +8,42 @@
+   // waiting on that destination.
+   const inFlight = new Map()
+ 
++  // On Bedrock the server takes a placement only when the held item it is sent matches its own record of that
++  // stack. Items picked up as the bot clicks (the dirt of a pillar it just dug down, say) change the server's
++  // stack before the update reaches the bot, and the click, sent with the old count, places nothing. A player
++  // clicks again. So a refusal is tried again, once the held stack has stopped changing, when it changed between
++  // the click and the answer; a refusal with the stack as it was stands.
++  const heldNow = () => {
++    const item = bot.heldItem
++    return item ? `${item.type}:${item.count}:${item.stackId ?? ''}` : 'none'
++  }
++  const STACK_STEADY_MS = 300
++  const STACK_WAIT_MS = 2000
++  const STACK_RETRIES = 2
++  async function heldSettled () {
++    let last = heldNow()
++    let steadySince = Date.now()
++    const started = Date.now()
++    while (Date.now() - steadySince < STACK_STEADY_MS && Date.now() - started < STACK_WAIT_MS) {
++      await new Promise(resolve => setTimeout(resolve, 50))
++      const now = heldNow()
++      if (now !== last) { last = now; steadySince = Date.now() }
++    }
++  }
++
+   async function placeBlockWithOptions (referenceBlock, faceVector, options) {
++    for (let tries = 0; ; tries++) {
++      const clickedWith = heldNow()
++      try {
++        return await placeOnce(referenceBlock, faceVector, options)
++      } catch (err) {
++        if (!err.refused || tries >= STACK_RETRIES || heldNow() === clickedWith || bot.heldItem === null) throw err
++        await heldSettled()
++      }
++    }
++  }
++
++  async function placeOnce (referenceBlock, faceVector, options) {
+     const dest = referenceBlock.position.plus(faceVector)
+     const oldBlock = bot.blockAt(dest)
+ 
+@@ -39,7 +74,9 @@
+ 
+     if (!newBlock) return
+     if (newBlock.type === oldBlock.type) {
+-      throw new Error(`Server refused to place ${bot.heldItem?.name ?? 'block'} at ${dest}: the block is still ${newBlock.name}`)
++      const err = new Error(`Server refused to place ${bot.heldItem?.name ?? 'block'} at ${dest}: the block is still ${newBlock.name}`)
++      err.refused = true
++      throw err
+     }
+     bot.emit('blockPlaced', oldBlock, newBlock)
+   }
