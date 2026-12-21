@@ -9,6 +9,25 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.54.2-bedrock.1.57.2] - 2026-12-21
+
+The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
+own copy of it, which carries the Java and the Bedrock work together, so `main` and `bedrock` pin the same
+libraries and differ only in their defaults. The bot plays the same: the full live round on the new libraries
+passed on both editions, with two known Bedrock misses (a pillar step, and a `highland` trip stuck in a hollow).
+
+### Changed
+
+- **Both editions install the same libraries.** Each Minecraft library this fork changes is installed from a
+  release tag of its `lantern-eight` fork's `integration` branch (`v<version>-int.<n>`), where before `main`
+  pinned one commit for Java Edition and `bedrock` another for Bedrock, kept equal by hand. The bot plays the
+  same; `main` and `bedrock` now differ only in their defaults. Each fork's `FORK.md` lists what it carries and
+  its pull requests upstream, and [docs/library-forks.md](docs/library-forks.md) says how the forks are kept.
+- **This fork's own library fixes moved out of `patches/`** into the forks: the climbable trapdoor fix in
+  prismarine-physics. Mindcraft-CE's patches stay, made again for the new pins.
+- **Install with `SKIP_BUILD=1 npm install`** on both branches, since `main` now installs the Bedrock transport
+  too, whose native part needs CMake to build otherwise.
+
 ## [1.54.1-bedrock.1.57.1] - 2026-12-19
 
 Updating a checkout to 1.54.0 removed its `server_data` folder, to put a link tracked by mistake in its place.
@@ -3655,7 +3674,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...HEAD
+[1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2
 [1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1
 [1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0
 [1.53.0-bedrock.1.56.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...v1.53.0-bedrock.1.56.0

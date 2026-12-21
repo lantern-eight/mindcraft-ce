@@ -1,8 +1,8 @@
 diff --git a/node_modules/prismarine-physics/index.js b/node_modules/prismarine-physics/index.js
-index ed97077..a37adb6 100644
+index 93485e6..7bcfc25 100644
 --- a/node_modules/prismarine-physics/index.js
 +++ b/node_modules/prismarine-physics/index.js
-@@ -37,21 +37,14 @@ function Physics (mcData, world) {
+@@ -37,6 +37,9 @@ function Physics (mcData, world) {
    const lavaIds = [blocksByName.lava.id, blocksByName.flowing_lava ? blocksByName.flowing_lava.id : -1]
    const ladderId = blocksByName.ladder.id
    const vineId = blocksByName.vine.id
@@ -11,36 +11,8 @@ index ed97077..a37adb6 100644
 +    .map(name => blocksByName[name]?.id).filter(id => id !== undefined))
    const scaffoldingId = blocksByName.scaffolding ? blocksByName.scaffolding.id : -1 // 1.14+
  
--  // NOTE: Copper trapdoors is coming in 1.21.
--  const trapdoorIds = new Set()
--  if (blocksByName.iron_trapdoor) { trapdoorIds.add(blocksByName.iron_trapdoor.id) } // 1.8+
--  if (blocksByName.acacia_trapdoor) { trapdoorIds.add(blocksByName.acacia_trapdoor.id) } // 1.13+
--  if (blocksByName.birch_trapdoor) { trapdoorIds.add(blocksByName.birch_trapdoor.id) } // 1.13+
--  if (blocksByName.jungle_trapdoor) { trapdoorIds.add(blocksByName.jungle_trapdoor.id) } // 1.13+
--  if (blocksByName.oak_trapdoor) { trapdoorIds.add(blocksByName.oak_trapdoor.id) } // 1.13+
--  if (blocksByName.dark_oak_trapdoor) { trapdoorIds.add(blocksByName.dark_oak_trapdoor.id) } // 1.13+
--  if (blocksByName.spruce_trapdoor) { trapdoorIds.add(blocksByName.spruce_trapdoor.id) } // 1.13+
--  if (blocksByName.crimson_trapdoor) { trapdoorIds.add(blocksByName.crimson_trapdoor.id) } // 1.16+
--  if (blocksByName.warped_trapdoor) { trapdoorIds.add(blocksByName.warped_trapdoor.id) } // 1.16+
--  if (blocksByName.mangrove_trapdoor) { trapdoorIds.add(blocksByName.mangrove_trapdoor.id) } // 1.19+
--  if (blocksByName.cherry_trapdoor) { trapdoorIds.add(blocksByName.cherry_trapdoor.id) } // 1.20+
-+  // Every trapdoor, by name: the list here stopped at cherry (1.20), and bamboo, pale oak and the copper ones
-+  // came after. (Before 1.13 the wooden one was plain `trapdoor`, which the list left out.)
-+  const trapdoorIds = new Set(mcData.blocksArray.filter(block => block.name === 'trapdoor' || block.name.endsWith('_trapdoor')).map(block => block.id))
- 
-   const waterLike = new Set()
-   if (blocksByName.seagrass) waterLike.add(blocksByName.seagrass.id) // 1.13+
-@@ -491,14 +484,16 @@ function Physics (mcData, world) {
-     vel.z += dir.z
-   }
- 
--  const climbableTrapdoorFeature = supportFeature('climbableTrapdoor')
-+  // The feature list names the versions from 1.9 to 1.20, but the rule is still the game's: a bot on 1.21 or newer
-+  // climbed to the top rung under an open trapdoor and fell back down, every time.
-+  const climbableTrapdoorFeature = supportFeature('climbableTrapdoor') || Boolean(mcData.isNewerOrEqualTo?.('1.21'))
-   const sprintSurvivesMinorCollision = supportFeature('sprintSurvivesMinorCollision')
-   const sneakStopsSprinting = supportFeature('sneakStopsSprinting')
-   const sneakSinksInWater = supportFeature('sneakSinksInWater')
+   // Every trapdoor, by name: wood, iron, bamboo, pale oak and the copper ones. (Before 1.13 the wooden one was
+@@ -493,7 +496,7 @@ function Physics (mcData, world) {
    function isOnLadder (world, pos) {
      const block = world.getBlock(pos)
      if (!block) { return false }
@@ -49,21 +21,3 @@ index ed97077..a37adb6 100644
      if (scaffoldingId !== -1 && block.type === scaffoldingId) { return true }
  
      // Since 1.9, when a trapdoor satisfies the following conditions, it also becomes climbable:
-@@ -508,9 +503,14 @@ function Physics (mcData, world) {
-     if (climbableTrapdoorFeature && trapdoorIds.has(block.type)) {
-       const blockBelow = world.getBlock(pos.offset(0, -1, 0))
-       if (blockBelow.type !== ladderId) { return false } // condition 1.
--      const blockProperties = block._properties
--      if (!blockProperties.open) { return false } // condition 2.
--      if (blockProperties.facing !== blockBelow.getProperties().facing) { return false } // condition 3
-+      // Java names the state `open` and `facing`; Bedrock names it `open_bit` and `direction` on the trapdoor,
-+      // `facing_direction` on the ladder
-+      const hatch = block.getProperties()
-+      const ladder = blockBelow.getProperties()
-+      if (!(hatch.open ?? Boolean(Number(hatch.open_bit)))) { return false } // condition 2.
-+      const hatchFacing = hatch.facing ?? ['east', 'west', 'south', 'north'][hatch.direction]
-+      const ladderFacing = ladder.facing ?? [null, null, 'north', 'south', 'west', 'east'][ladder.facing_direction]
-+      if (hatchFacing !== ladderFacing) { return false } // condition 3
-       return true
-     }
- 

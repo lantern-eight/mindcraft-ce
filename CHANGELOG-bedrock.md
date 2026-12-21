@@ -1,7 +1,8 @@
 # Changelog for the bedrock Branch
 
-What changed in releases of the `bedrock` branch alone: releases of its library pins, which `main` doesn't
-have. Everything else, the Bedrock Edition code included, is in [CHANGELOG.md](CHANGELOG.md), which this
+What changed in the library pins the `bedrock` branch had of its own, up to 1.54.2-bedrock.1.57.2. From that
+release on, `main` and `bedrock` pin the same libraries ([docs/library-forks.md](docs/library-forks.md)), so
+everything, the Bedrock Edition code and the pins included, is in [CHANGELOG.md](CHANGELOG.md), which this
 branch shares with `main`.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
@@ -11,6 +12,18 @@ release here moves only the Bedrock part (`1.0.0-bedrock.1.0.1`), and the next r
 Bedrock part above it.
 
 ## [Unreleased]
+
+## [1.54.2-bedrock.1.57.2] - 2026-12-21
+
+Released with `main`'s 1.54.2-bedrock.1.57.2: `bedrock`'s pins are `main`'s now, the same tags of each library
+fork's `integration` branch, which carries the Java and the Bedrock work together.
+
+### Changed
+
+- Bedrock's dig that keeps the pace of the moment (1.54.0) left `patches/mineflayer+4.39.0.patch` for the
+  mineflayer fork, where it is the change offered to the adapter as Pix3lPirat3/mineflayer#32. The climb up a
+  ladder through an open trapdoor over it left the physics patch the same way, for the prismarine-physics fork.
+  The patches left are Mindcraft-CE's, the same on both branches.
 
 ## [1.54.0-bedrock.1.57.0] - 2026-12-19
 
