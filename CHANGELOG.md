@@ -108,6 +108,8 @@ releases get stuck in too.
   seed: read on both, every route end stands at the same height, and so does the ground along every route.
   What grows and lies on it is in other places (trees, leaf litter, ore, patches of sand and gravel, a sulfur
   cave's spikes, and one village is gone), so a trip is compared with trips on the same version.
+- An ice ball in flight no longer holds up a dig or a placement in the cell it flies through: the pathfinder
+  passes it like a snowball.
 
 ### Fixed (Java Edition 26.4)
 
