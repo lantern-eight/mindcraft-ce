@@ -11,6 +11,7 @@ import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
+import { leftAloneNote } from './left_alone.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { digsStairs } from './dig_down_way.js';
@@ -2052,6 +2053,10 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null) {
             pickup: target => pickupNearbyItems(bot, target?.boundingBox !== 'empty'),
             afterBreak: () => autoLight(bot),
             liquid: block => useToolOnBlock(bot, 'bucket', block), exclude,
+            // Fork hook (docs/core-hooks.md, 78): with nothing to take, say so of a block that is there and was
+            // left alone, and why (left_alone.js).
+            whyNone: () => leftAloneNote(bot, world.getNearestBlocksWhere(bot, block => names.has(block.name), 64, 16)
+                .find(block => block.position && !movements.safeToBreak(block) && block.name !== 'obsidian'), movements),
         });
     } finally {
         reserveBlocks(bot, names, 1);

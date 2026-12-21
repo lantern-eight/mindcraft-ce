@@ -67,6 +67,11 @@ passed on both editions, with two known Bedrock misses (a pillar step, and a `hi
   mining, then craft a chest" would call `stop` first, and that cancelled the job it had just been given
   without telling the Brain: the bot stood there. `stop` from a Task at work now halts what the bot is doing
   and the job goes on. A player's stop, and the Brain's, cancel the job as before.
+- **Collecting says when the block is there and may not be broken.** `!collectBlocks` of a block the bot is not
+  to break (one it built for a player, someone's build, a chest, a block beside water) answered "No reachable
+  crafting_table found nearby", of a table it had just set down. A model told that went looking for another,
+  and one ended up setting down the chest it was asked to keep. It now names the block and the reason, in the
+  words a refused dig uses.
 
 ## [1.54.1-bedrock.1.57.1] - 2026-12-19
 
