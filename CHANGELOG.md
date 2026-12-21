@@ -35,25 +35,6 @@ become plain: one number for both editions.
   `"minecraft_edition": "bedrock"` in `settings.js`. Nothing needs installing again. Its last commit stays
   reachable under the tag `bedrock-last`.
 
-## [1.54.2-bedrock.1.57.2] - 2026-12-21
-
-The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
-own copy of it, which carries the Java and the Bedrock work together, so `main` and `bedrock` pin the same
-libraries and differ only in their defaults. The bot plays the same: the full live round on the new libraries
-passed on both editions, with two known Bedrock misses (a pillar step, and a `highland` trip stuck in a hollow).
-
-### Changed
-
-- **Both editions install the same libraries.** Each Minecraft library this fork changes is installed from a
-  release tag of its `lantern-eight` fork's `integration` branch (`v<version>-int.<n>`), where before `main`
-  pinned one commit for Java Edition and `bedrock` another for Bedrock, kept equal by hand. The bot plays the
-  same; `main` and `bedrock` now differ only in their defaults. Each fork's `FORK.md` lists what it carries and
-  its pull requests upstream, and [docs/library-forks.md](docs/library-forks.md) says how the forks are kept.
-- **This fork's own library fixes moved out of `patches/`** into the forks: the climbable trapdoor fix in
-  prismarine-physics. Mindcraft-CE's patches stay, made again for the new pins.
-- **Install with `SKIP_BUILD=1 npm install`** on both branches, since `main` now installs the Bedrock transport
-  too, whose native part needs CMake to build otherwise.
-
 ### Fixed
 
 - **Placing a block where the bot stands no longer costs it a cobblestone or a dirt.** The bot steps back from
@@ -72,6 +53,25 @@ passed on both editions, with two known Bedrock misses (a pillar step, and a `hi
   crafting_table found nearby", of a table it had just set down. A model told that went looking for another,
   and one ended up setting down the chest it was asked to keep. It now names the block and the reason, in the
   words a refused dig uses.
+
+## [1.54.2-bedrock.1.57.2] - 2026-12-21
+
+The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
+own copy of it, which carries the Java and the Bedrock work together, so `main` and `bedrock` pin the same
+libraries and differ only in their defaults. The bot plays the same: the full live round on the new libraries
+passed on both editions, with two known Bedrock misses (a pillar step, and a `highland` trip stuck in a hollow).
+
+### Changed
+
+- **Both editions install the same libraries.** Each Minecraft library this fork changes is installed from a
+  release tag of its `lantern-eight` fork's `integration` branch (`v<version>-int.<n>`), where before `main`
+  pinned one commit for Java Edition and `bedrock` another for Bedrock, kept equal by hand. The bot plays the
+  same; `main` and `bedrock` now differ only in their defaults. Each fork's `FORK.md` lists what it carries and
+  its pull requests upstream, and [docs/library-forks.md](docs/library-forks.md) says how the forks are kept.
+- **This fork's own library fixes moved out of `patches/`** into the forks: the climbable trapdoor fix in
+  prismarine-physics. Mindcraft-CE's patches stay, made again for the new pins.
+- **Install with `SKIP_BUILD=1 npm install`** on both branches, since `main` now installs the Bedrock transport
+  too, whose native part needs CMake to build otherwise.
 
 ## [1.54.1-bedrock.1.57.1] - 2026-12-19
 
