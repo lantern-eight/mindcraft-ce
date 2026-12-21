@@ -98,6 +98,15 @@ releases get stuck in too.
   has thawed. With no leather, the model is told once, before any health is lost: what is freezing it, what it
   will cost, and what stops it ([how](docs/threat-reflexes.md#freezing)). On by default with the threat
   reflexes; `!setMode("freezing_safety", false)` turns it off.
+- **The bot's torches no longer bring an ice cave's icicles down on it.** A hanging icicle breaks off once the
+  light of a torch, a lantern or lava reaches 5 in its own cell: every piece but the one against the roof, some
+  time in the next few minutes, and from five blocks up a falling one kills a player with no armor. The torch
+  mode lit every dark spot the bot stood idle in. It now places no torch whose light would reach a hanging
+  icicle the bot has seen with 5 or more: light is reckoned from where the torch would stand, one less a
+  block, round walls and not through them. Icicles one block long never fall, and don't count. A torch or
+  another light the bot is told to place is still placed, and the answer says which icicles it lit and what
+  they will do. And a bot with nothing to do that finds itself standing under a lit one says so and moves
+  three blocks off.
 
 ### Changed (Java Edition 26.4)
 
