@@ -53,6 +53,12 @@ become plain: one number for both editions.
   crafting_table found nearby", of a table it had just set down. A model told that went looking for another,
   and one ended up setting down the chest it was asked to keep. It now names the block and the reason, in the
   words a refused dig uses.
+- **The bot no longer slides down a ladder while it turns to click something.** With fair play's turning speed,
+  the walk's click on a shut trapdoor over a ladder turns the head up to the hatch first, about a second, and
+  the walk holds no key while a click waits: the bot slid two blocks down the ladder, out of the climb it had
+  planned, and now and then ended with "No path to the goal" (on Bedrock Edition, 2 runs in 26). Hanging on a
+  ladder or a vine with no key held, it now holds sneak through a turn, as a player holds on, and lets go when
+  the turn ends or it starts to climb.
 
 ## [1.54.2-bedrock.1.57.2] - 2026-12-21
 

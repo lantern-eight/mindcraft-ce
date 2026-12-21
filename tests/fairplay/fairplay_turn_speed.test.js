@@ -159,6 +159,69 @@ test('building a pillar, the bot looks down before it jumps, as a player does, a
     assert.equal(bot.controlState.jump, true, 'an ordinary jump up a step');
 });
 
+test('a turn made hanging on a ladder with no key held holds sneak through it, and lets go at its end or to climb', async () => {
+    const { bot } = turner();
+    // installTurnSpeed takes the bot's keys as they are when it is put on: put it on again over a bot that has them.
+    delete bot.lookPacer;
+    bot.look = (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; return Promise.resolve(); };
+    bot.controlState = {};
+    const timeline = [];
+    bot.setControlState = (state, on) => { bot.controlState[state] = on; timeline.push(`${state} ${on ? 'on' : 'off'}`); };
+    bot.getControlState = state => Boolean(bot.controlState[state]);
+    let feetIn = 'ladder';
+    bot.blockAt = () => ({ name: feetIn });
+    bot.entity.onGround = false;
+    const waiting = [];
+    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
+    const turnUp = async () => {
+        bot.entity.pitch = 0;
+        const turned = bot.look(bot.entity.yaw, Math.PI / 2 - 0.01);
+        await new Promise(r => setImmediate(r));
+        return { turned }; // not the promise itself, which an async function's caller would wait out
+    };
+
+    // Up to a hatch overhead, from a level look: half a second, holding on.
+    let { turned } = await turnUp();
+    assert.equal(bot.controlState.sneak, true, 'sneak held as the turn starts');
+    for (let i = 0; i < 20 && waiting.length; i++) await gameTick();
+    await turned;
+    assert.deepEqual(timeline, ['sneak on', 'sneak off'], 'and let go once it is there');
+
+    // Climbing on mid-turn: forward is asked for, and sneak let go at once.
+    timeline.length = 0;
+    ({ turned } = await turnUp());
+    await gameTick();
+    bot.setControlState('forward', true);
+    assert.equal(bot.controlState.sneak, false, 'let go to climb');
+    for (let i = 0; i < 20 && waiting.length; i++) await gameTick();
+    await turned;
+    assert.deepEqual(timeline, ['sneak on', 'sneak off', 'forward on']);
+    bot.setControlState('forward', false);
+
+    // Not on a ladder (standing, or on scaffolding, where sneaking goes down), or a key held: no sneak.
+    for (const [where, onGround, key] of [['ladder', true, null], ['scaffolding', false, null], ['ladder', false, 'forward']]) {
+        timeline.length = 0;
+        feetIn = where; bot.entity.onGround = onGround;
+        if (key) bot.setControlState(key, true);
+        ({ turned } = await turnUp());
+        for (let i = 0; i < 20 && waiting.length; i++) await gameTick();
+        await turned;
+        assert.ok(!timeline.includes('sneak on'), `${where}, ${onGround ? 'standing' : 'hanging'}${key ? `, ${key} held` : ''}: no sneak (${timeline.join(', ')})`);
+        if (key) bot.setControlState(key, false);
+    }
+
+    // Stopped mid-turn, the pacer lets go of what it held.
+    timeline.length = 0;
+    feetIn = 'ladder'; bot.entity.onGround = false;
+    ({ turned } = await turnUp());
+    assert.equal(bot.controlState.sneak, true);
+    bot.lookPacer.stop();
+    assert.equal(bot.controlState.sneak, false, 'let go when the pacer is stopped');
+    for (let i = 0; i < 20 && waiting.length; i++) await gameTick();
+    await turned;
+});
+
 test('the keys for a heading: ahead is forward, a quarter turn left is left, behind is back, between is both', () => {
     const on = keys => Object.entries(keys).filter(([, v]) => v).map(([k]) => k).sort().join('+');
     assert.equal(on(keysToward(0)), 'forward');
