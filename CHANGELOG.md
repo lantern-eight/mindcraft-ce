@@ -12,6 +12,17 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.5.0-bedrock.1.5.0] - 2026-12-21
+
+The main line's releases from 1.52.2-bedrock.1.55.0 to 1.54.1-bedrock.1.57.1, made again on this line: Bedrock
+1.26.70, training traces and the gym, and Mindcraft-CE through its commit `8aa43f5b`, which took in the original
+Mindcraft's newer skills (#236) with their review fixes (#242): the bow, the combat decision in the modes,
+reflexes on the physics tick, a new MindServer page with sessions, a firehose and each bot's history, and a code
+sandbox. Each came in as a module or through the kernel's points; nothing was kept in main's shape for its own
+sake. Also fixed while porting: a ladder up through a shut trapdoor, a long walk that went back and forth between
+its corridor and an old trail, and on Bedrock, a block placed while the bot picks up more of it. It is built on
+Mindcraft-CE's commit `8aa43f5b`.
+
 ### Added
 
 - **Mindcraft-CE's skills from its integration of the original Mindcraft (#236, with its review fixes #242 and
@@ -705,7 +716,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework
+[1.5.0-bedrock.1.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework-v1.5.0-bedrock.1.5.0
 [1.4.1-bedrock.1.4.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework-v1.4.1-bedrock.1.4.1
 [1.4.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework-v1.4.0-bedrock.1.4.0
 [1.3.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework-v1.3.1-bedrock.1.3.1
