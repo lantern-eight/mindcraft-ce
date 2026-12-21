@@ -233,6 +233,10 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **A server named in the settings or a profile is found on a busy machine.** The first ping a process makes pays
+  once for loading the protocol, 1.1 to 1.5 s on a loaded machine, and the bot gave the named server one second
+  before saying it was not there. It is given five now; the LAN scan, which pings many ports, keeps its short
+  wait.
 - **On Bedrock, a block placed while the bot picks up more of the same is placed.** The server takes a click
   only when the held item sent with it matches its own count, and the pickup reaches the server first: digging a
   dirt pillar down and building it up again, the first block came back refused (on the `framework-bedrock` branch;
