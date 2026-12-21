@@ -9,6 +9,21 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+### Fixed
+
+- **On Bedrock, a block placed right after picking one up is no longer refused.** A Bedrock server takes a
+  placement only when the stack the bot says it holds matches its own, and a click made while a pickup was
+  still adding to that stack was refused: the first block of a pillar built just after digging one down failed
+  with "Server refused to place". The click now goes again once the stack stands still. The fix is in the
+  mineflayer fork (`v4.39.0-int.2`).
+
+### Changed
+
+- **The pathfinder fork is built on PrismarineJS's `master`** (`v2.4.5-int.2`), where it was built on the
+  2.4.5 release. The bot walks the same: Mindcraft-CE's patch had already carried `master`'s changes, so the
+  patch here drops the parts `master` has. A fix cut from `master` can now be merged into the fork like in
+  every other library fork.
+
 ## [2.0.0] - 2026-12-21
 
 One branch now plays both editions. `main` plays Java Edition as before, and one setting,
