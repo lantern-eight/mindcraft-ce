@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import mc from 'minecraft-protocol';
 import { io } from 'socket.io-client';
-import { getServer } from '../src/mindcraft/mcserver.js';
+import { getServer, serverInfo } from '../src/mindcraft/mcserver.js';
 import { getIO, getServer as getMindServer } from '../src/mindcraft/mindserver.js';
 import { createAgent, destroyAgent, getAgentProcess, init } from '../src/mindcraft/mindcraft.js';
 import { AgentProcess } from '../src/process/agent_process.js';
@@ -30,6 +30,10 @@ test('proxy ping metadata does not override the explicit client version', { time
     });
     const host = '127.0.0.1';
     const port = server.socketServer.address().port;
+    // The first ping of a process pays once for loading the protocol, on both ends here: on a loaded machine that
+    // took longer than getServer's second (1.1-1.5 s with eight processes at once), and the test failed at its
+    // first lookup. One ping first, given time, so the lookups below are timed as they are in an agent's process.
+    assert.ok(await serverInfo(host, port, 10000), 'the warm-up ping is answered');
     assert.equal((await getServer(host, port, 'auto')).version, '1.21.11');
     assert.equal((await getServer(host, port, '1.21.11')).version, '1.21.11');
 
