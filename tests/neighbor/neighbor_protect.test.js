@@ -63,6 +63,10 @@ test('natural ground is free and made things are not, by name', () => {
         assert.equal(isNaturalTerrain(name), true, name);
     for (const name of ['oak_planks', 'cobblestone', 'glass', 'white_wool', 'rail', 'torch', 'stone_bricks', 'wheat', 'obsidian', 'chest'])
         assert.equal(isNaturalTerrain(name), false, name);
+    // The sulfur caves are nobody's: their rock and the spikes on it are ground like any other cave's.
+    for (const name of ['sulfur', 'potent_sulfur', 'cinnabar', 'sulfur_spike', 'pointed_dripstone', 'dripstone_block'])
+        assert.equal(isNaturalTerrain(name), true, name);
+    for (const name of ['sulfur_bricks', 'polished_cinnabar', 'chiseled_sulfur']) assert.equal(isNaturalTerrain(name), false, name);
     assert.equal(isTrunk('oak_log'), true);
     assert.equal(isTrunk('stripped_oak_log'), false, 'a stripped log is worked wood');
     assert.equal(isTrunk('oak_wood'), false, 'bark on all sides is a building block');
@@ -73,6 +77,8 @@ test('a block that turns up where the bot saw empty space was built, unless it g
     assert.equal(wasBuilt('air', 'dirt'), true, 'dirt does not grow into empty space: someone stacked it');
     assert.equal(wasBuilt('stone', 'cobblestone'), true, 'a remembered block replaced');
     assert.equal(wasBuilt(null, 'oak_planks'), false, 'never seen before proves nothing');
+    // A spike grows from a cave's roof and falls from it, the sulfur caves' as much as pointed dripstone.
+    for (const spike of ['pointed_dripstone', 'sulfur_spike']) assert.equal(wasBuilt('air', spike), false, `${spike} grew or fell there`);
     assert.equal(wasBuilt('air', 'gravel'), false, 'gravel falls');
     assert.equal(wasBuilt('air', 'oak_log'), false, 'saplings grow into trees');
     assert.equal(wasBuilt('air', 'oak_leaves'), false);

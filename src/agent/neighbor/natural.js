@@ -21,6 +21,7 @@ const NATURAL = new Set([
     'smooth_basalt', 'amethyst_block', 'budding_amethyst', 'amethyst_cluster', 'large_amethyst_bud',
     'medium_amethyst_bud', 'small_amethyst_bud', 'magma_block', 'infested_stone', 'infested_deepslate',
     'ancient_debris', 'sculk', 'sculk_vein',
+    'sulfur', 'potent_sulfur', 'cinnabar', 'sulfur_spike',
     // Soil and sand
     'dirt', 'grass_block', 'coarse_dirt', 'podzol', 'mycelium', 'rooted_dirt', 'mud', 'clay', 'moss_block',
     'pale_moss_block', 'sand', 'red_sand', 'gravel', 'suspicious_sand', 'suspicious_gravel', 'sandstone', 'red_sandstone',

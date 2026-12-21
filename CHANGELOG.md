@@ -26,6 +26,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   before a cliff, it slid off and fell 45. Where the slide would not end with floor under its whole footprint,
   it now holds sneak through the wait, which keeps a body on its block, as a player stopping at an edge does.
   On open ground the wait is as before. Both editions.
+- **Digging a staircase down no longer steps onto a sulfur spike.** `!digDown` steps into a cell only with
+  ground under it, and its list of what is no ground named pointed dripstone but not the sulfur caves' spike. A
+  spike hanging under a cave's roof hangs from the very block the step digs last, and falls when it is gone: the
+  bot dug through the roof of a sulfur cave, stepped in, and fell 39 blocks. Both editions.
+- **The sulfur caves' own blocks are natural ground.** Sulfur, potent sulfur, cinnabar and the sulfur spike were
+  missing from the list of what a world makes by itself, so under good-neighbor rules the bot would not dig
+  them without asking. World memory also takes a sulfur spike that grew or fell for what it is, as it does
+  pointed dripstone, not for something a player put there.
 
 ### Changed
 
