@@ -103,8 +103,11 @@ Also on `framework-bedrock`, a placement the server refuses while the held stack
 record of the stack. A bot that digs a pillar of dirt down and pillars up again picks the dirt up as it clicks: the
 server's stack has grown before the bot hears of it, and the click, sent with the old count, places nothing. It
 happened in 17 of 24 runs of the neighbor scene that does just that, every time with the bot's count behind the
-server's. So once the held stack has stood still for 300 ms (2 s at most), the click goes again, twice at most; a
-refusal with the stack as it was throws, as before.
+server's. So when the stack changed between the click and the answer, or changes within half a second after
+it, the click goes again, twice at most: once the stack has stood still for 300 ms, and once the bot's body is
+clear of the cell, allowing for four ticks of fall (2 s at most for each). The second condition came from the first
+try, which only waited for the stack: 5 of 24 runs still failed, four of them clicking again as the bot fell back
+into the cell it was jumping to fill. A refusal with the stack as it was throws, as before.
 
 ## Prismarine-block 1.23.0
 
