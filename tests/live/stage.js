@@ -34,7 +34,7 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `dropIn(bot, x, y, z)`;
  *   `block(name, states)`;
  *   `keepLoaded`, `letGo`, `clearEntities`, `clearEffects`, `giveEffect`, `freezeDay`, `noSpawning`, `noRandomTicks`,
- *   `summonStill`, `summonArcher`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
+ *   `summonStill`, `summonArcher`, `summonFrostbite`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
  *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says
@@ -281,6 +281,18 @@ async function javaStage(port) {
         async summonArcher(x, y, z) {
             await cmd(`summon skeleton ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1},mainhand:{id:"minecraft:bow",count:1}}}`);
         },
+        /**
+         * Summons a frostbite (Java Edition 26.4), in a leather helmet as the archer is: it burns in daylight as
+         * a zombie does. With `iceBalls` it holds a stack of them and throws; without, it fights by hand, as a
+         * plain summon does. Answers false where the game has no frostbite.
+         */
+        async summonFrostbite(x, y, z, { iceBalls = false } = {}) {
+            const hand = iceBalls ? ',mainhand:{id:"minecraft:ice_ball",count:16}' : '';
+            await cmd(`summon frostbite ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1}${hand}}}`);
+            return true;
+        },
+        /** Puts a piece of armor on a player (`slot`: head, chest, legs or feet), in place of what was there. */
+        async wear(name, slot, item) { await cmd(`item replace entity ${name} armor.${slot} with ${item}`); },
         /** Sets off a creeper's blast at a spot, a second on. It breaks no blocks. */
         async blast(x, y, z) { await cmd(`summon creeper ${x} ${y} ${z} {Fuse:1s,ignited:1b,ExplosionRadius:0b,NoAI:1b}`); },
         /**
@@ -470,6 +482,9 @@ async function bedrockStage() {
             await cmd(`setblock ${x + 1} ${y} ${z} chest`);
         },
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
+        // Bedrock has no frostbite (1.26.70).
+        async summonFrostbite() { return false; },
+        async wear(name, slot, item) { await cmd(`replaceitem entity ${name} slot.armor.${slot} 0 ${item}`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },
         async putInSlot(x, y, z, slot, item, count = 1, { damage = 0 } = {}) {
