@@ -129,6 +129,13 @@ in the next release.
   - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
     byte order on every Java version.
 
+### Fixed (Java Edition 26.4)
+
+- **A server on a patch release the bot doesn't know is refused with the reason,** where it was taken for the
+  version it follows. With `minecraft_version` on `"auto"`, a 26.4.1 server passed for 26.4, whose protocol it
+  doesn't speak, and the bot failed further on. The message now names the version and the one that works: "a
+  26.4 server works". Patch releases the game data lists (26.1.2 and the like) are joined as before.
+
 ## [1.54.2-bedrock.1.57.2] - 2026-12-21
 
 The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
