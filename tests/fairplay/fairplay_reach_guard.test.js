@@ -243,6 +243,35 @@ test('a narrow view: a block within reach behind the bot is turned to, then dug,
     assert.equal(looks.length, 3);
 });
 
+test('a narrow view: on a ladder, the turn to a hatch overhead holds on with sneak, and lets go before the click', async () => {
+    const { bot, block, sent } = narrow(w => {
+        w.fill('ladder', [0, 1, 0], [0, 3, 0]);
+        w.set('oak_trapdoor', 0, 4, 0); // over the bot's head, off a screen that faces north
+    });
+    // What happened, in order: the keys pressed and let go, the turns, and the clicks that went out.
+    const timeline = [];
+    const keys = {};
+    bot.setControlState = (key, on) => { keys[key] = on; timeline.push(`${key} ${on ? 'on' : 'off'}`); };
+    bot.getControlState = key => Boolean(keys[key]);
+    const look = bot.lookAt;
+    bot.lookAt = async point => { timeline.push('turn'); await look(point); };
+    const clicked = () => sent.filter(([name]) => name === 'activateBlock').length;
+
+    bot.moveTo(0.5, 1.5, 0.5); // hanging on the ladder, its head clear of the hatch
+    bot.entity.onGround = false;
+    await bot.activateBlock(block(0, 4, 0));
+    assert.deepEqual(timeline, ['sneak on', 'turn', 'sneak off'], 'it held on through the turn up to the hatch, and let go');
+    assert.equal(clicked(), 1, 'then clicked, not sneaking');
+
+    timeline.length = 0;
+    bot.moveTo(0.5, 1, 0.5); // standing at the foot of it
+    bot.entity.onGround = true;
+    bot.entity.yaw = 0; bot.entity.pitch = 0;
+    await bot.activateBlock(block(0, 4, 0));
+    assert.deepEqual(timeline, ['turn'], 'on the ground it turns without sneaking');
+    assert.equal(clicked(), 2);
+});
+
 test('a narrow view: a block behind a wall is still refused once faced, and one out of reach is not turned to', async () => {
     const { bot, block, sent, looks } = narrow(w => {
         w.fill('stone', [-2, 1, 2], [2, 4, 2]); // a wall to the south

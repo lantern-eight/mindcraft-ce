@@ -278,20 +278,32 @@ try {
         bot.on('threat_reflex', onDecided);
         reflexes.mob.mode.on = false; reflexes.fight.mode.on = false;
         bot.modes.setOn('idle_staring', false);
-        let spawned;
+        // When the reflexes came on (ms after the zombies were set on the bot), how far each zombie was then, and
+        // how many times the scene was set up.
+        let spawned, ready = null;
         try {
-            await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
-            spawned = performance.now();
-            // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
-            // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
-            // another behind it.
-            await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
-                () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
-            // Facing between them where they are now, not where they were summoned: a zombie wanders a little
-            // on its way in, and one 8 degrees further round is out of a player's screen.
-            const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };
-            const [a, b] = raw('zombie').map(bearing);
-            await faceExactly(bot, Math.atan2(-(a.x + b.x), -(a.z + b.z)), 0);
+            for (let setUps = 1; ; setUps++) {
+                await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
+                spawned = performance.now();
+                // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
+                // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
+                // another behind it.
+                await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
+                    () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
+                // Facing between them where they are now, not where they were summoned: a zombie wanders a little
+                // on its way in, and one 8 degrees further round is out of a player's screen.
+                const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };
+                const [a, b] = raw('zombie').map(bearing);
+                await faceExactly(bot, Math.atan2(-(a.x + b.x), -(a.z + b.z)), 0);
+                ready = { afterMs: Math.round(performance.now() - spawned), from: raw('zombie').map(z => Number(flat(bot.entity.position, z.position).toFixed(1))), setUps };
+                // Now and then the server shows the second zombie coming three seconds after the first, which
+                // meanwhile walks up to the bot with the reflexes still off: it reached the bot before they came
+                // on, and the bot took its hits however fast it decided. Once the reflexes are on, a decision
+                // takes 30 to 300 ms (40 runs, 2026-12-20). So a scene where a zombie is already within 3 blocks
+                // is not the one to measure: it is set up again, at most twice.
+                if (Math.min(...ready.from) >= 3 || setUps === 3) break;
+                await reset({ facing: 135 });
+            }
         } finally {
             reflexes.mob.mode.on = true; reflexes.fight.mode.on = true;
             bot.modes.setOn('idle_staring', true);
@@ -310,8 +322,8 @@ try {
         // within the crowd's 8 blocks. All around it sees them the whole way.
         const least = LIVE_VIEW === 'all' ? 12 : 10;
         assert.ok(nearest >= least, `ended ${nearest.toFixed(1)} from the nearest: ${JSON.stringify(events.filter(e => e.event !== 'step').map(e => ({ ...e, at: Math.round(e.at - spawned) })))}`);
-        assert.ok(damage <= 4, `${damage} damage, deciding ${Math.round(decided()[0].at - spawned)} ms after the zombies were set on the bot; as it first decided: ${JSON.stringify(atDecision)}`);
-        return { decidedAfterMs: Math.round(decided('mob_safety')[0].at - spawned), firstStepMs: first ? Math.round(first.at - decided('mob_safety')[0].at) : null,
+        assert.ok(damage <= 4, `${damage} damage, deciding ${Math.round(decided()[0].at - spawned)} ms after the zombies were set on the bot; as it first decided: ${JSON.stringify(atDecision)}; the reflexes came on: ${JSON.stringify(ready)}`);
+        return { ready, decidedAfterMs: Math.round(decided('mob_safety')[0].at - spawned), firstStepMs: first ? Math.round(first.at - decided('mob_safety')[0].at) : null,
             how: first?.how, endedFromNearest: Number(nearest.toFixed(1)), damage };
     });
 
