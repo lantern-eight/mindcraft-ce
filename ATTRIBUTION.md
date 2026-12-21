@@ -404,7 +404,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/live/route_results/` (all files), `tests/live/gym.js`, `tests/live/gym/` (all files)
 - `docs/fair-play.md`, `docs/perception.md`, `docs/route-planning.md`, `docs/world-memory.md`, `docs/chest-sorting.md`, `docs/threat-reflexes.md`, `docs/good-neighbor.md`, `docs/explore.md`, `docs/farming.md`, `docs/stuck-recovery.md`, `docs/edition-seam.md`, `docs/core-hooks.md`, `docs/bedrock.md`,
   `docs/upstream.md`, `docs/prompt-caching.md`, `docs/training-traces.md`, `docs/gym.md`
-- `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CLAUDE.md`, and this file, and on the `bedrock` branch `CHANGELOG-bedrock.md`
+- `README.md`, `CHANGELOG.md`, `CHANGELOG-bedrock.md`, `AGENTS.md`, `CLAUDE.md`, and this file
 
 Mindcraft-CE's guides in `docs/` (listed in `docs/README.md`) stay under MIT; `docs/getting-started.md`,
 `docs/configuration.md` and `docs/FAQ.md` name this fork's game versions.
