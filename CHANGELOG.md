@@ -107,6 +107,9 @@ releases get stuck in too.
   another light the bot is told to place is still placed, and the answer says which icicles it lit and what
   they will do. And a bot with nothing to do that finds itself standing under a lit one says so and moves
   three blocks off.
+- **A walk goes round the ground under a lit icicle.** A step under a hanging icicle the bot has seen, lit to 5
+  or more by a torch, a lantern or lava it has seen, costs about ten blocks of walking on top, as a step onto
+  magma does: the bot passes under one only where there is no other way.
 
 ### Changed (Java Edition 26.4)
 

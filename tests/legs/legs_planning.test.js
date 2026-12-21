@@ -2584,6 +2584,34 @@ test('no step goes across a corner between deep snow on both sides', () => {
     assert.equal(movesFrom(movements, 6, 1, 0)['7,1,1'].dig, 0, 'on top of the snow: across a corner, walked');
 });
 
+test('a walk goes round the ground under icicles a torch has lit, and under icicles that hold it walks on', () => {
+    // An ice cave: a roof seven over the floor, and a band of icicles hanging from it across the bot's way, each
+    // `length` long. A torch stands on the floor beside the band, if there is one.
+    const cave = (length, torch) => w => {
+        w.fill('packed_ice', [-2, 8, -8], [16, 8, 8]);
+        for (let x = 4; x <= 10; x++) for (let z = -2; z <= 2; z++) {
+            for (let i = 0; i < length; i++) w.set('icicle', x, 7 - i, z, { vertical_direction: 'down', thickness: i === length - 1 ? 'tip' : 'frustum' });
+        }
+        if (torch) w.set('torch', 7, 1, 4);
+    };
+    const plan = (length, torch) => {
+        const { bot, lookAround } = setup(cave(length, torch));
+        lookAround();
+        const route = planRoute(bot, new pf.Movements(bot), near(14, 1, 0, 0));
+        assert.equal(route.status, 'success');
+        return route.cells;
+    };
+    // The torch at 7,1,4 lights a tip at height 5 to 5 or more where it is nine steps off or fewer: four up, so
+    // five along the floor. Under those tips an icicle will land.
+    const underLit = cell => { const [x, y, z] = cell.split(',').map(Number); return y === 1 && x >= 4 && x <= 10 && z >= -2 && z <= 2 && Math.abs(x - 7) + Math.abs(z - 4) <= 5; };
+    assert.ok(underLit('7,1,0') && underLit('4,1,2') && !underLit('5,1,0') && !underLit('7,1,-2'), 'the lit ones are the near ones');
+
+    const lit = plan(3, true);
+    assert.ok(!lit.some(underLit), `round the ground under the lit icicles: ${lit.join(' ')}`);
+    assert.ok(plan(3, false).includes('7,1,0'), 'no light: icicles overhead are a roof like any other');
+    assert.ok(plan(1, true).includes('7,1,0'), 'icicles one block long never break off, torch or no torch');
+});
+
 test('a step that would hurt costs more: round a magma floor and a ripe berry patch, and walled in, bushes are broken', () => {
     // A patch across the way to the goal, open ground round it: magma to stand on, or ripe berry bushes to walk into.
     const patch = (kind, walled) => w => {
