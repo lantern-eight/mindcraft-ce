@@ -9,9 +9,9 @@ its edits to the core small, so upstream updates stay easy to merge and pieces o
 offer back.
 
 **It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.70.** The code for
-both is on `main`. Bedrock Edition needs work in the libraries under the bot that isn't released yet, so
-the `bedrock` branch is `main` with those libraries pinned, and set up for Bedrock out of the box: use
-`main` for Java and `bedrock` for Bedrock. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
+both is on `main`, and so are the libraries: forks of them that carry the Java and Bedrock work not released
+yet. `main` starts a Java bot by default, and the `bedrock` branch is `main` set up for Bedrock out of the box:
+use `main` for Java and `bedrock` for Bedrock, or set `minecraft_edition` on either. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
 says what works, what doesn't and how to try it.
 
 > [!CAUTION]
@@ -112,9 +112,8 @@ answer, and says when new code must go through it.
 1. Install [Node.js 22](https://nodejs.org/) (`nvm use` picks the right version) and have
    [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
    26.3.
-2. Clone this repository and run `npm install` in it. For Bedrock Edition, check out the `bedrock` branch
-   first and run `SKIP_BUILD=1 npm install`: the variable skips a build that needs CMake and that the bot
-   does not need. [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup. The camera
+2. Clone this repository and run `SKIP_BUILD=1 npm install` in it (for Bedrock Edition, check out the
+   `bedrock` branch first): the variable skips a build that needs CMake and that the bot does not need. [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup. The camera
    and the browser view (`allow_vision`, `render_bot_view`) draw with packages that are an optional install:
    `npm install --omit=optional` leaves them out, about 450 MB and two native builds less, and a native build
    that fails no longer stops the install.
@@ -271,8 +270,9 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/agent-system.md](docs/agent-system.md) | Native tools and the Brain, Task and RP agents (inherited) |
 | [docs/bedrock.md](docs/bedrock.md) | Bedrock Edition: what works, what doesn't, how to try it and how to test it |
 | [docs/core-hooks.md](docs/core-hooks.md) | Every edit this fork makes to an inherited file, and why |
+| [docs/library-forks.md](docs/library-forks.md) | The forks of the Minecraft libraries this fork runs on, and how they are kept |
 | [docs/FAQ.md](docs/FAQ.md) | Common problems (inherited) |
-| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions. On the `bedrock` branch, `CHANGELOG-bedrock.md` adds what its library pins changed |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions. On the `bedrock` branch, `CHANGELOG-bedrock.md` records the library pins that branch had of its own, up to 1.54.2 |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | Credits, and which license covers which files |
 
 ## Where It Came From

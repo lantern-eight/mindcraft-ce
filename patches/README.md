@@ -6,11 +6,9 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at `8c8f6bf`: the 2.4.5
-release with PrismarineJS master's fixes and this fork's walking fixes on top (digging out what falls back
-into a dug cell, swimming up through holes, climbing down vines, digging from a ladder, letting go of the keys
-while there is no route, waiting to land before planning again, among others; the pin's own history has each).
-Two are offered upstream as PrismarineJS/mineflayer-pathfinder#444 and #445.
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.1`:
+the 2.4.5 release with PrismarineJS master's fixes and this fork's walking fixes on top. Its `FORK.md` lists each
+fix and its pull request upstream.
 
 Mindcraft-CE patches its own copy of the pathfinder. The patch here ports its fixes onto the pin:
 
@@ -114,16 +112,11 @@ Vanilla lets a player climb cave vines, twisting vines and weeping vines as well
 ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave and nether vine block
 ids to `isOnLadder` so the bot can climb them (the pathfinder still plans climbs on ladders and vines
 only). `package.json` overrides the package with this fork's own, `lantern-eight/prismarine-physics` at
-`860b030`, and `patches/apply.js` applies the patch with the others.
+tag `v1.11.1-int.1`, and `patches/apply.js` applies the patch with the others.
 
-An open trapdoor right above a ladder that faces the same way is climbed like the ladder, in the game
-since 1.9. Prismarine-physics knew that for 1.9 to 1.20 only, and its list of trapdoors stopped at
-cherry, so a bot on a newer server climbed to the top rung under the trapdoor the pathfinder had just
-opened and fell back down, every time. The patch keeps the rule on from 1.21 and counts every trapdoor
-by name. It reads the hatch and the ladder in either edition's names: Java's `open` and `facing`, Bedrock's
-`open_bit` and `direction` on the trapdoor and `facing_direction` on the ladder. A Bedrock 1.26.70 server lets
-a player climb the open hatch too: the climb through it passed there with the rule, and stopped under the hatch
-without it.
+The climb up an open trapdoor over a ladder, on newer versions and on Bedrock, used to be patched here too. It
+is a fix to the library, so it now lives in the fork (its `FORK.md`, the two trapdoor rows), and the patch holds
+only Mindcraft-CE's vines.
 
 ## PVP 1.3.2
 
