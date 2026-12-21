@@ -98,6 +98,14 @@ the bot's speed at the moment it began: a bot at the bottom of a pool that bobbe
 the off-the-ground speed, five times slower, for the whole dig, and drowned under a lid of ice. The break now
 builds up a tick at a time at the bot's speed in that tick, as a player's client counts it.
 
+Also on `framework-bedrock`, a placement the server refuses while the held stack is changing is clicked again
+(`lib/plugins/place_block.js`). A Bedrock server takes a click only when the held item sent with it matches its own
+record of the stack. A bot that digs a pillar of dirt down and pillars up again picks the dirt up as it clicks: the
+server's stack has grown before the bot hears of it, and the click, sent with the old count, places nothing. It
+happened in 17 of 24 runs of the neighbor scene that does just that, every time with the bot's count behind the
+server's. So once the held stack has stood still for 300 ms (2 s at most), the click goes again, twice at most; a
+refusal with the stack as it was throws, as before.
+
 ## Prismarine-block 1.23.0
 
 Modern block materials can describe tool-tier restrictions such as

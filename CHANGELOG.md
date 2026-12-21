@@ -233,6 +233,11 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **On Bedrock, a block placed while the bot picks up more of the same is placed.** The server takes a click
+  only when the held item sent with it matches its own count, and the pickup reaches the server first: digging a
+  dirt pillar down and building it up again, the first block came back refused (on the `framework-bedrock` branch;
+  [patches/README.md](patches/README.md#mineflayer-4390)). The click now goes again once the held stack has
+  settled, as a player clicks again.
 - **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail
   the bot laid ends short of something the corridor goes round, the travel guide walked the bot back to that end
   between legs, as the crow flies nearer the goal, and the next leg set out round again from there: a highland trip
