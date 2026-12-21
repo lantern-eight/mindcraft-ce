@@ -17,6 +17,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The gym takes training rules for a round**, `--rules=<file.json>`, so a round played by a model whose terms
   you have read leaves traces marked usable without `settings.js` saying so for every agent. See
   [docs/gym.md](docs/gym.md).
+- **Ten more gym scenarios,** 22 in all: smelting, taking from a chest and finding a thing among two, three
+  where what the player says does not match what the bot has (one item short, no tool for the job, a thing
+  that cannot be made), two things asked at once, and two longer chains, the longest from bare hands to an iron
+  pickaxe. See [docs/gym.md](docs/gym.md).
 
 ## [2.2.0] - 2026-12-22
 

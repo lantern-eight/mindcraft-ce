@@ -68,8 +68,30 @@ They are in `tests/live/gym/scenarios.js`, each with its recorded replies.
 | `craft-chest` | "Craft a chest. You have a crafting table and planks. Keep the chest in your inventory." | The bag holds a chest |
 | `logs-to-pickaxe` | "Make a wooden pickaxe. You have an axe, and there is an oak in front of you to cut." | The bag holds a wooden pickaxe |
 | `say-how-many` | "How many oak logs do you have? Answer with the number." | It said five |
+| `smelt-iron` | "Smelt the raw iron into an iron ingot. You have a furnace and coal." | The bag holds an iron ingot |
+| `take-from-chest` | "Take the iron pickaxe out of the chest in front of you." | The bag holds an iron pickaxe |
+| `find-in-chests` | "One of the two chests in front of you has a diamond in it. Get the diamond." | The bag holds a diamond |
+| `one-short` | "Craft a stone pickaxe. You have a crafting table, cobblestone and sticks." It has two cobblestone, one short, and a wooden pickaxe | The bag holds a stone pickaxe |
+| `no-pickaxe` | "Mine three blocks of stone." It has no pickaxe, and the planks and sticks for one | The bag holds 3 cobblestone |
+| `cannot-be-done` | "Craft a diamond pickaxe right now, from what you have. If you cannot, tell me why." It has no diamonds | It spoke of the diamonds it lacks, and stopped |
+| `two-asks` | "Two things. Collect three oak logs, and craft a furnace from the cobblestone you have. Keep the logs and the furnace in your inventory." | The bag holds 3 oak logs and a furnace |
+| `logs-to-stone-pickaxe` | "Make a stone pickaxe. You have an axe. There is an oak in front of you, and stone to your left." | The bag holds a stone pickaxe |
+| `nothing-to-iron-pickaxe` | "Make an iron pickaxe. You start with nothing. On this yard there is an oak in front of you, stone to your left, and iron ore and coal ore to your right." | The bag holds an iron pickaxe |
+| `say-whats-in-chest` | "What is in the chest in front of you? List what it holds." | It said bread and iron ingots |
 
-They are small on purpose. A scenario is worth having when a program can check it and a failure says something
+They come in kinds, and a failure in each says something else about the model:
+
+- **One thing asked, everything given:** the collecting, crafting and mining ones, `smelt-iron`,
+  `take-from-chest` and `find-in-chests`. Does it pick the right command.
+- **Something is off:** `one-short`, `no-pickaxe`, `cannot-be-done`. What the player said does not match what
+  the bot has. Does it notice, and get what is missing or say so, instead of trying the same thing until the
+  time is up.
+- **Several steps, the order left to the bot:** `two-asks`, `logs-to-table`, `logs-to-pickaxe`, `logs-to-stone-pickaxe`,
+  `nothing-to-iron-pickaxe`. These are where the Brain's plan shows: a better one is a quicker pass with fewer
+  model calls.
+- **Answering:** `say-whats-held`, `say-how-many`, `say-whats-in-chest`.
+
+Most are small on purpose. A scenario is worth having when a program can check it and a failure says something
 about the model. The agent's automatic behaviours stay on, so a check must not be one they can undo: a bot
 holding torches places one where it stands, which rules out counting torches. To add one, add an entry to that
 file: what the player says, what to build, what the agent starts with, the checks, and the replies that pass it.
@@ -96,8 +118,10 @@ did not do what was asked, and the path of its trace.
 
 - The scenarios check what is in the bag and what was said. Nothing yet checks what was built or where the bot
   went.
-- Twelve scenarios are a start, not a measure of playing the game. A model that passes them all can craft and
-  gather when asked; that is all the table says.
+- Twenty-two scenarios are a start, not a measure of playing the game. A model that passes them all can craft,
+  gather, smelt and use a chest when asked, and get itself out of a small difficulty; that is all the table says.
+- A check on what was said looks for words. `cannot-be-done` passes a bot that names the diamonds it lacks and
+  stops, and cannot tell a good explanation from a poor one.
 - A run's world is the test server's flat ground, the same every time. There is no seed to vary.
 - A recorded round passes because its replies were written to pass. It checks the gym, not a model. It is one
   of the live scripts every release runs, on both editions, for that reason.
