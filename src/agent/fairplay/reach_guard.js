@@ -166,31 +166,6 @@ export function createReachGuard({ policy, getPerception, getRegistry = () => nu
 // How recently a target must have been in view for the combat plugin's own swing at it.
 const UNDECIDED_HIT_SIGHT_MS = 1000;
 
-// What a player stays put on by holding sneak: a ladder and the vines. Scaffolding is left out, as sneaking on it
-// goes down. The names are the same on both editions.
-const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_vines_plant', 'weeping_vines',
-    'weeping_vines_plant', 'cave_vines', 'cave_vines_plant']);
-
-/**
- * Turns to a point as a player would, holding on where it hangs. With no key held, a bot on a ladder or a vine
- * slides down it, and the walk lets go of every key while a click of its waits: clicking open a trapdoor over a
- * ladder, the bot turned up to the hatch (a second, at a player's speed) and slid two blocks, out of the climb
- * the walk had planned. So on a ladder or a vine, sneak is held for the turn, as a player holds on. It is let go
- * before the click itself, which sneaking would turn into a placement of what is in hand.
- */
-async function turnHoldingOn(bot, aim) {
-    const feet = bot.entity?.position && bot.blockAt?.(bot.entity.position.floored());
-    const hold = !bot.entity?.onGround && HELD_BY_SNEAKING.has(feet?.name) && typeof bot.setControlState === 'function'
-        && !bot.getControlState?.('sneak');
-    if (!hold) return void await bot.lookAt(aim);
-    bot.setControlState('sneak', true);
-    try {
-        await bot.lookAt(aim);
-    } finally {
-        bot.setControlState('sneak', false);
-    }
-}
-
 /**
  * Has the bot's own click, dig, place and hit ask the guard first: it stands in the `reach` band of each (see
  * body/points.js). A block action turns toward its block first when the guard says to (aimFor), through
@@ -210,7 +185,7 @@ export function guardReach(ctx, guard, { deciding = () => actionContext(ctx.bot)
             if (deciding()) {
                 const face = PLACING.has(action) ? rest[0] : null;
                 const aim = guard.aimFor?.(block, face);
-                if (aim && typeof bot.lookAt === 'function') await turnHoldingOn(bot, aim);
+                if (aim && typeof bot.lookAt === 'function') await bot.lookAt(aim);
                 guard.checkBlock(block, verb, face);
             }
             return await next(block, ...rest);
