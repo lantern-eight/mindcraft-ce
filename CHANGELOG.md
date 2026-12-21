@@ -9,9 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-21
+
 One branch now plays both editions. `main` plays Java Edition as before, and one setting,
 `"minecraft_edition": "bedrock"`, makes it play Bedrock Edition; the `bedrock` branch goes away. Version numbers
-become plain: one number for both editions.
+become plain: one number for both editions. Five fixes come with it, four of them to Brain mode and to placing
+and collecting, found while playing models in the gym. The full live round passed on both editions but for one
+Bedrock scene, the first block of a pillar built right after digging one down, whose fix is a library change
+in the next release.
 
 ### Changed
 
@@ -3725,7 +3730,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0
 [1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2
 [1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1
 [1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0
