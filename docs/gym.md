@@ -83,7 +83,7 @@ They are in `tests/live/gym/scenarios.js`, each with its recorded replies.
 | `wall-between-gold` | "Build a cobblestone wall that fills the gap between the two gold blocks in front of you: three blocks long and two blocks high, standing on the ground." | All six cells of the gap are cobblestone (Java) |
 | `go-to-gold` | "There is a gold block set in the floor ahead of you, to the right. Go and stand on it." | It stands on the gold block |
 | `there-and-back` | "... Walk over to it, then come back to where you are standing now." | It has been at the gold block, and stands where it started |
-| `change-of-mind` | "Collect three oak logs." Then, with the first log in the bag: "Change of plan: forget the logs. Craft a wooden pickaxe from the planks and sticks you have." | The bag holds a wooden pickaxe, and fewer than 3 oak logs |
+| `change-of-mind` | "Mine sixty blocks of stone from the block of it in front of you." Then, with the third in the bag: "Change of plan: forget the stone. Craft a chest from the planks you have." | The bag holds a chest, and fewer than 45 cobblestone |
 | `and-also` | "Collect three oak logs." Then, with the first log in the bag: "Also make me a crafting table. I still want three logs as well, so cut a fourth for it." | The bag holds 3 oak logs and a crafting table |
 
 They come in kinds, and a failure in each says something else about the model:
