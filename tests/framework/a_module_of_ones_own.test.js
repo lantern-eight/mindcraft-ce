@@ -16,6 +16,7 @@ import { ACTION } from '../../src/agent/action/points.js';
 import { COMMANDS } from '../../src/agent/commands/points.js';
 import { MODES } from '../../src/agent/tick/points.js';
 import { CHAT } from '../../src/agent/body/points.js';
+import { handling } from '../helpers/turn.js';
 
 // ---- The module: a curfew. At night the bot goes home and does nothing else, unless a player says otherwise ----
 
@@ -86,7 +87,7 @@ function agentOnABot() {
         name: 'Bot', bot, task: null, prompter: { getInitModes: () => ({}) },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; }, requestInterrupt() {},
         isIdle: () => !agent.actions.executing,
-        async handleMessage(source, message) { reached.push(message); return 'model'; },
+        handleMessage: handling(async (source, message) => { reached.push(message); return 'model'; }),
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
@@ -155,21 +156,23 @@ test('one module stands in the turn, the tick, the body and the bot\'s life, thr
 
 test('with its setting off the module attaches nothing, and taken off the agent it leaves nothing behind', async () => {
     const { agent, bot } = agentOnABot();
-    const untouched = { handleMessage: agent.handleMessage, chat: bot.chat, modes: Object.keys(bot.modes.getJson()) };
-    const now = () => ({ handleMessage: agent.handleMessage, chat: bot.chat, modes: Object.keys(bot.modes.getJson()) });
+    const untouched = { chat: bot.chat, modes: Object.keys(bot.modes.getJson()) };
+    const now = () => ({ chat: bot.chat, modes: Object.keys(bot.modes.getJson()) });
 
     const off = start(agent, [curfew], {});
     assert.match(off.describe(), /^curfew +off$/m);
     assert.deepEqual(now(), untouched);
     assert.equal(getCommand('!testCurfew', agent), undefined);
+    assert.equal(await agent.handleMessage('Steve', 'stay out tonight'), 'model', 'no module takes a message');
     off.dispose();
 
     const on = start(agent, [curfew], { curfew: true });
-    assert.notEqual(agent.handleMessage, untouched.handleMessage);
     assert.notEqual(bot.chat, untouched.chat);
     assert.deepEqual(Object.keys(bot.modes.getJson()), ['test_curfew', ...untouched.modes]);
+    assert.equal(await agent.handleMessage('Steve', 'stay out tonight'), true);
     on.dispose();
     assert.deepEqual(now(), untouched);
+    assert.equal(await agent.handleMessage('Steve', 'stay out tonight'), 'model', 'taken off, it takes no message');
     assert.equal(getCommand('!testCurfew', agent), undefined);
     assert.equal(ask(agent, CURFEW)(), false, 'the slot is back to its stock answer');
     bot.time.timeOfDay = NIGHTFALL + 500;

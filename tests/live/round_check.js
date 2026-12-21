@@ -4,14 +4,14 @@
 //   node tests/live/round_check.js <round> [--against=<round>|release] [--routes=highland,canyon] [--trips] [--record]
 // A round is a fleet round's name (server_data/fleet-rounds/<name>/<name>.json) or the path of such a file, or
 // of a routing head-to-head's --out file. --against flags the groups (edition, route, leg) where the round did
-// worse; --against=release compares with a release recorded in tests/live/route_results.json, with the same view:
+// worse; --against=release compares with a release recorded in tests/live/route_results/, with the same view:
 // the one this checkout is built on, or, on the "Release X" commit, the one before X (release_baseline.js). --trips lists every trip that stood trapped or died in a loop, with where and its log.
-// --record keeps the round in tests/live/route_results.json as this release's (the version in package.json):
+// --record keeps the round in tests/live/route_results/ as this release's (the version in package.json):
 // run on the release's full route round, for the "Release X" commit (tests/helpers/route_results.js).
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkTrip, summarize, worseThan, COUNTS, TRAPPED_S, LOOP_S } from '../helpers/round_check.js';
-import { recordOf, readResults, addResult, lastRecorded, groupsOf, RESULTS_FILE } from '../helpers/route_results.js';
+import { recordOf, readResults, addResult, lastRecorded, groupsOf, RESULTS_DIR } from '../helpers/route_results.js';
 import { isReleased, recordRefusal } from '../helpers/release_baseline.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
@@ -55,7 +55,7 @@ if (args.includes('--record')) {
     const record = recordOf(round, { release, date: new Date().toISOString().slice(0, 10),
         gameVersions: { java: GAME_VERSION, bedrock: bedrockVersion(round.trips ?? []) } });
     addResult(record);
-    console.log(`Recorded ${named[0]} for ${release} (${record.view} view) in ${RESULTS_FILE}.`);
+    console.log(`Recorded ${named[0]} for ${release} (${record.view} view) in ${RESULTS_DIR}/.`);
 }
 
 // Against another round, only the routes and legs both ran are counted, so the totals for an edition compare
@@ -68,7 +68,7 @@ if (againstName === 'release') {
     // their counts summed for each edition (the times of a group don't add up, so an edition's are left out).
     const view = trips[0]?.view ?? 'narrow';
     const last = lastRecorded(readResults(), { release, view, released });
-    if (!last) throw new Error(`no release recorded with the ${view} view in ${RESULTS_FILE}`);
+    if (!last) throw new Error(`no release recorded with the ${view} view in ${RESULTS_DIR}/`);
     againstName = `release ${last.release}`;
     // A release recorded before records said whether the reflexes were on had its trips made without them.
     const reflexes = Boolean(trips[0]?.reflexes), then = Boolean(last.reflexes);

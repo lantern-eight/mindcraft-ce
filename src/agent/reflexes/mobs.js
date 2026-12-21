@@ -20,6 +20,7 @@ import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { RETREAT_TO } from './mob_decide.js';
 import { offHandOf, shieldTuning } from './shield.js';
+import { canShoot, archersInSight, flyersInSight } from '../library/skills.js';
 
 const LOOK_WITHIN = 24;
 
@@ -128,5 +129,17 @@ export function selfOf(bot) {
         armor: armorOf(bot),
         // In the off-hand already, or carried: the fight puts a carried one there as it starts.
         shielded: offHandOf(bot)?.name === 'shield' || Boolean(bot.inventory?.items?.().some(item => item.name === 'shield')),
+        shoots: canShoot(bot), // a bow and arrows
     };
+}
+
+/**
+ * Whether an arrow from where the bot stands would reach a mob: Mindcraft-CE's own tests for its shots, an
+ * archer with a line to the bot and a flyer in the open (skills.js), each asking what the bot knows of the
+ * blocks between. Worked out once, for the mobs round the bot now.
+ * @returns {(mob: {id: number}) => boolean}
+ */
+export function inBowShot(bot) {
+    const ids = new Set([...archersInSight(bot, 40), ...flyersInSight(bot, 48)].map(entity => entity.id));
+    return mob => ids.has(mob.id);
 }

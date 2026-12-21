@@ -3,6 +3,7 @@
 
 import OpenAIApi from 'openai';
 import { strictFormat } from '../utils/text.js';
+import { BRAIN_DISCONNECTED } from './failure_replies.js';
 
 export class VLLM {
     static prefix = 'vllm';
@@ -16,7 +17,8 @@ export class VLLM {
         else
             vllm_config.baseURL = 'http://0.0.0.0:8000/v1';
 
-        vllm_config.apiKey = ""
+        // A vLLM server asks for no key, but the client will not start without one: an empty key counts as none.
+        vllm_config.apiKey = 'vllm';
 
         this.vllm = new OpenAIApi(vllm_config);
     }
@@ -52,7 +54,7 @@ export class VLLM {
                 return await this.sendRequest(turns.slice(1), systemMessage, stop_seq);
             } else {
                 console.log(err);
-                res = 'My brain disconnected, try again.';
+                res = BRAIN_DISCONNECTED;
             }
         }
         return res;

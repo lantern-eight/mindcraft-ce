@@ -220,7 +220,7 @@ test('the setting adds the field commands, and MindServer knows it with the same
     book.mark([{ x: 2, y: 0, z: 0 }], { owner: 'Alice' });
     installed.save();
     installed.stop();
-    const again = installFarming({ name: 'Andy', bot, handleMessage: async () => {} }, { config: { farming: true, world_id: 'test' }, bookDir });
+    const again = installFarming(agent, { config: { farming: true, world_id: 'test' }, bookDir });
     assert.equal(again.book().whose([{ x: 2, y: 0, z: 0 }]).owner, 'Alice');
 });
 

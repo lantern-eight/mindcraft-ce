@@ -65,8 +65,9 @@ test('tool care answers the pathfinder\'s question in its place, once the pathfi
     bot.inventory = { items: () => [silk, iron] };  // a new list each time, as mineflayer's is
     const stock = () => silk;
     // Off unless the setting is an outright true.
-    assert.equal(installToolCare({ bot }, { config: {} }), null);
-    assert.equal(installToolCare({ bot }, { config: { tool_care: true } }), true);
+    const agent = { bot };
+    assert.equal(installToolCare(agent, { config: {} }), null);
+    assert.equal(installToolCare(agent, { config: { tool_care: true } }), true);
     // The pathfinder loads after the agent starts: the choice goes in at spawn.
     bot.pathfinder = { bestHarvestTool: stock };
     assert.equal(bot.pathfinder.bestHarvestTool, stock);

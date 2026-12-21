@@ -3,11 +3,8 @@ import { listAugments } from './code.js';
 import { createLogger } from '../../utils/logger.js';
 import settings from '../settings.js';
 import { visionSettings } from '../vision/vision_settings.js';
-import * as skills from '../library/skills.js';
-import * as world from '../library/world.js';
-import { Vec3 } from 'vec3';
-import { codeRunnerFor } from '../action/points.js';
 import { guardLoops } from '../loop_guard.js';
+import { codeRunnerFor, hostError } from '../coder.js';
 
 const log = createLogger('ExecutorAgent');
 
@@ -19,7 +16,7 @@ export class ExecutorCodeAgent {
 
     async executeTask(task, context) {
         if (!settings.allow_insecure_coding) throw new Error('Code execution is disabled');
-        // Fair play may turn code writing off; say so before spending a model call.
+        // A module may turn code writing off (CODE_RUNNER); say so before spending a model call.
         try { codeRunnerFor(this.agent); } catch (error) { return error.message; }
         log.info(`Task: ${task}`);
 
@@ -107,18 +104,29 @@ export class ExecutorCodeAgent {
         // A loop that never awaits would hold the thread past every stop and time limit; each one checks for a stop.
         functionBody = guardLoops(functionBody);
         const agent = this.agent;
-        const bot = agent.bot;
 
-        // Fair play: run in a fair-play compartment, with no agent and no host globals.
-        const fairRunner = codeRunnerFor(agent);
-        const wrappedFn = fairRunner ? fairRunner.compileBody([], functionBody) : new Function(
-            'agent', 'bot', 'skills', 'world', 'Vec3', 'log',
-            `return (async () => {\n${functionBody}\n})();`
-        );
+        // It runs in the agent's code sandbox, like !newAction's code, with skills, world, Vec3 and log. Of the
+        // agent it gets its name and its bot, as `agent`; the function body is wrapped in a function of its own
+        // so its declarations can't clash with these.
+        const compiled = codeRunnerFor(agent).compile(`(async (bot, agent_name) => {
+const agent = Object.freeze({ name: agent_name, bot });
+return await (async () => {
+${functionBody}
+})();
+})`);
 
         let result;
         const actionFn = async () => {
-            result = fairRunner ? await wrappedFn() : await wrappedFn(agent, bot, skills, world, Vec3, skills.log);
+            let value;
+            try {
+                value = await compiled.main(agent.name);
+            } catch (error) {
+                throw hostError(compiled, error);
+            }
+            // The answer is text: a plain value as text. An object the code made is not read; without an answer
+            // the action's own message is used.
+            const plain = value !== undefined && value !== null && typeof value !== 'object' && typeof value !== 'function';
+            result = plain ? String(value) : undefined;
         };
 
         const code_return = await agent.actions.runAction(

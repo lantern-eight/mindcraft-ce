@@ -6,8 +6,8 @@
 //
 // Under fair play these skills look at a block before they decide anything from it (look_first.js):
 // told to break or build at a spot inside the ground, the bot goes to look, and says it can't see the
-// block instead of naming it. Placing picks a side the bot can see. digDown digs a staircase that sees
-// each block it will stand on before stepping onto it (stairs_down.js), and goToSurface climbs by what
+// block instead of naming it. Placing picks a side the bot can see. digDown digs Mindcraft-CE's staircase,
+// which sees each block it will stand on before stepping onto it (DIG_DOWN_STAIRS), and goToSurface climbs by what
 // the bot knows of the column above it. The test peeks at the real blocks to check; the bot never may.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
@@ -37,7 +37,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
@@ -58,7 +58,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('look-first-memory-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('look-first-memory-') });
     assert.ok(handle, 'fair play installed');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek; the bot may not
@@ -122,6 +122,20 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.equal(rawName(3, 70, 0), 'dirt');
         assert.doesNotMatch(result.text, /Failed to place|can't see/);
+        return { text: result.text.trim() };
+    });
+
+    // Mindcraft-CE's !fillBlocks. Fair play keeps cheat mode off, so the box is filled by hand, every block
+    // looked at and placed within reach like any other; and a cheat /fill could never leave the chat guard.
+    await step('fillBlocks under fair play: asked for cheat mode it is refused, and the box is filled by hand from the dirt held', async () => {
+        await reset();
+        assert.equal(bot.modes.setOn('cheat', true), false, 'cheat mode stays off under fair play');
+        assert.equal(bot.modes.isOn('cheat'), false);
+        const result = await act('test:fill', () => skills.fillBlocks(bot, 'dirt', 3, 70, -1, 4, 71, 0));
+        assert.equal(result.status, 'ok', `${result.text}\n${around(new Vec3(3, 70, 0))}`);
+        const cells = [[3, 70, -1], [4, 70, -1], [3, 70, 0], [4, 70, 0], [3, 71, -1], [4, 71, -1], [3, 71, 0], [4, 71, 0]];
+        assert.deepEqual(cells.filter(([x, y, z]) => rawName(x, y, z) !== 'dirt'), [], result.text);
+        assert.match(result.text, /Filled 8 of 8 blocks with dirt/);
         return { text: result.text.trim() };
     });
 
@@ -189,7 +203,7 @@ try {
         const start = feet();
         const result = await act('test:dig', () => skills.digDown(bot, 4));
         assert.equal(result.status, 'ok', result.text);
-        assert.match(result.text, /Dug down 4 blocks as a staircase heading east/);
+        assert.match(result.text, /Dug down 4 blocks/);
         assert.doesNotMatch(result.text, /lava/);
         assert.equal(start.y - feet().y, 4, `it went down ${start.y - feet().y}`);
         assert.ok(feet().x >= start.x + 3, `it went east, to x ${feet().x}`);
@@ -198,15 +212,16 @@ try {
         return { text: result.text.trim() };
     });
 
-    await step('digDown stops at lava it uncovers under the next step, before stepping onto it', async () => {
+    await step('digDown steps aside from lava it uncovers under the next step, and is never burned', async () => {
         await reset({ facing: -90 }); // east
         await cmd('setblock 3 66 0 lava'); // under the third step
         await delay(800);
         const start = feet();
         const result = await act('test:dig', () => skills.digDown(bot, 6));
-        assert.notEqual(result.status, 'ok', result.text);
-        assert.match(result.text, /stopped: there is lava under the next step, at 3, 66, 0/);
-        assert.equal(start.y - feet().y, 2, `it went down ${start.y - feet().y}`);
+        // Round the lava and on down, or stopped with the reason said: never into it.
+        if (result.status === 'ok') assert.equal(start.y - feet().y, 6, `it went down ${start.y - feet().y}`);
+        else assert.match(result.text, /Dug down \d+ blocks .*\(/);
+        assert.notEqual(rawName(feet().x, feet().y, feet().z), 'lava', 'it is not standing in the lava');
         await delay(1500);
         assert.equal(bot.health, 20, 'and it did not get burned');
         return { text: result.text.trim() };
@@ -222,7 +237,10 @@ try {
         const result = await act('test:surface', () => skills.goToSurface(bot));
         const lines = result.text.split('\n').filter(line => /Going up|surface|higher/.test(line));
         assert.equal(result.status, 'ok', result.text);
-        assert.doesNotMatch(lines[0], /y=81/, 'the first words do not give away the surface');
+        // What it said before it got there names no level it couldn't see: under the cave's roof it climbs
+        // without a word, and the only line may be its arrival.
+        const before = lines.filter(line => !/Reached the surface/.test(line));
+        assert.ok(!before.some(line => /y=81/.test(line)), `the words before it got out do not give away the surface: ${before.join(' | ')}`);
         assert.ok(feet().y >= 81, `it got to y ${feet().y}: ${result.text}\n${around(feet())}`);
         assert.match(result.text, /Reached the surface at y=8\d/);
         return { said: lines };

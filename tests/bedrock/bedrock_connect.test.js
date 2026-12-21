@@ -20,7 +20,7 @@ const spec = JSON.parse(readFileSync('src/mindcraft/public/settings_spec.json', 
 const installed = { librariesInstalled: () => true };
 
 const bedrockSettings = (over = {}) => ({
-    minecraft_edition: 'bedrock', minecraft_version: '1.26.60', host: 'example.test', port: 19132, auth: 'offline', ...over,
+    minecraft_edition: 'bedrock', minecraft_version: '1.26.70', host: 'example.test', port: 19132, auth: 'offline', ...over,
 });
 
 test('only the word "bedrock" picks Bedrock; a missing setting means Java', () => {
@@ -59,8 +59,8 @@ test('Bedrock chosen where its libraries are not installed is refused, and the m
 });
 
 test('a version is given to game data with the bedrock_ prefix and to the protocol without it', () => {
-    assert.deepEqual(bedrockVersion('1.26.60'), { number: '1.26.60', dataName: 'bedrock_1.26.60' });
-    assert.deepEqual(bedrockVersion('bedrock_1.26.60'), { number: '1.26.60', dataName: 'bedrock_1.26.60' });
+    assert.deepEqual(bedrockVersion('1.26.70'), { number: '1.26.70', dataName: 'bedrock_1.26.70' });
+    assert.deepEqual(bedrockVersion('bedrock_1.26.70'), { number: '1.26.70', dataName: 'bedrock_1.26.70' });
 });
 
 test('"auto" or no version leaves the choice to the server', () => {
@@ -79,7 +79,7 @@ test('a Java version left in the setting is refused, and the message says what t
 test('the options name the edition, the server and the bot', () => {
     const options = bedrockBotOptions(bedrockSettings({ port: 19200 }), 'andy', { compiledRakNet: true });
     assert.deepEqual(options, {
-        edition: 'bedrock', username: 'andy', host: 'example.test', port: 19200, offline: true, version: 'bedrock_1.26.60',
+        edition: 'bedrock', username: 'andy', host: 'example.test', port: 19200, offline: true, version: 'bedrock_1.26.70',
     });
 });
 
@@ -104,7 +104,7 @@ test('without the compiled RakNet backend the JavaScript one is named up front',
 
 test('the server to connect to is the settings as they stand: no lookup', () => {
     assert.deepEqual(bedrockServer(bedrockSettings({ port: 19200 }), installed),
-        { host: 'example.test', port: 19200, minecraft_version: '1.26.60' });
+        { host: 'example.test', port: 19200, minecraft_version: '1.26.70' });
     // "auto" stays "auto": it is the bot's own start-up that leaves the version to the server.
     assert.equal(bedrockServer(bedrockSettings({ minecraft_version: 'auto' }), installed).minecraft_version, 'auto');
 });
@@ -115,7 +115,7 @@ function fakeMineflayer() {
     const bot = new EventEmitter();
     bot.loadPlugin = plugin => calls.plugins.push(plugin);
     bot.acceptResourcePack = () => { calls.acceptedPack++; };
-    bot.registry = { version: { minecraftVersion: '1.26.60', type: 'bedrock' } };
+    bot.registry = { version: { minecraftVersion: '1.26.70', type: 'bedrock' } };
     const createBot = options => { calls.options = options; return bot; };
     return { bot, calls, createBot };
 }
@@ -126,13 +126,33 @@ test('the bot is created with the Bedrock options and the plugins that work ther
     assert.equal(made, bot);
     assert.equal(calls.options.edition, 'bedrock');
     assert.equal(calls.options.username, 'andy');
-    assert.equal(calls.options.version, 'bedrock_1.26.60');
+    assert.equal(calls.options.version, 'bedrock_1.26.70');
     // Walking, fighting, collecting and armor, then this fork's own plugins: the one that evens out the
     // adapter's shapes, and the one that waits for the bot to clear a cell before placing a block in it in
     // mid-jump. The fifth plugin of the Java bot, the one that eats, is not among them: it can't be loaded
     // on Bedrock, and this fork's own eater stands in its place.
     assert.equal(calls.plugins.length, 6);
     assert.ok(calls.plugins.every(plugin => typeof plugin === 'function'));
+});
+
+test('a mob the bot sees die is known to have died, as on Java: a fight counts only a kill it saw', async () => {
+    const { bot, createBot } = fakeMineflayer();
+    initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });
+    const { hasDied } = await import('../../src/agent/library/mobs.js');
+    const pig = { id: 41, type: 'mob', name: 'pig' };
+    assert.equal(hasDied(pig), false);
+    bot.emit('entityDead', pig); // the adapter's word for the death animation
+    assert.equal(hasDied(pig), true);
+});
+
+test('the bot has the tick loop the reflexes run on: the early phase at once, the late one after the plugins', async () => {
+    const { bot, createBot } = fakeMineflayer();
+    initBedrockBot('andy', bedrockSettings(), () => {}, { createBot });
+    assert.deepEqual(bot.tick_phases, { early: true, late: false });
+    bot.emit('inject_allowed');
+    assert.deepEqual(bot.tick_phases, { early: true, late: true });
+    const { installTickReflexes } = await import('../../src/agent/tick_reflexes/index.js');
+    assert.doesNotThrow(() => installTickReflexes({ bot }));
 });
 
 test('the agent sets up eating by name, as on Java, and finds the Bedrock eater there', () => {

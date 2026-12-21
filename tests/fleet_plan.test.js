@@ -8,15 +8,24 @@ import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMi
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
 
 test('a suite becomes one scene job for each script and view', () => {
-    const jobs = suiteJobs(['java'], ['narrow', 'all']);
+    const jobs = suiteJobs(['java'], ['narrow', 'all'], []);
     assert.equal(jobs.length, SUITES.java.length * 2);
     assert.deepEqual(jobs[0], { edition: 'java', scene: SUITES.java[0], args: [], label: SUITES.java[0], view: 'narrow', size: 1, run: 1 });
     assert.equal(jobs.find(job => job.scene === 'danger_scenarios').size, 'half', 'a script named in SIZES takes its size');
     assert.ok(jobs.some(job => job.scene === 'smelting_scenarios' && job.view === 'all'));
-    const both = suiteJobs(['java', 'bedrock'], VIEWS);
+    const both = suiteJobs(['java', 'bedrock'], VIEWS, []);
     assert.equal(both.length, (SUITES.java.length + SUITES.bedrock.length) * 2);
     assert.throws(() => suiteJobs(['pocket'], VIEWS), /java or bedrock/);
     assert.throws(() => suiteJobs(['java'], ['wide']), /narrow or all/);
+});
+
+test('a script named for fair play off runs once more, with it off, on each edition whose suite has it', () => {
+    const scene = SUITES.java[0];
+    const jobs = suiteJobs(['java', 'bedrock'], ['narrow'], [scene, 'no_such_scenarios']);
+    const off = jobs.filter(job => job.args.includes('--fair=off'));
+    assert.equal(off.length, [SUITES.java, SUITES.bedrock].filter(suite => suite.includes(scene)).length);
+    assert.deepEqual(off[0], { edition: 'java', scene, args: ['--fair=off'], label: `${scene} (fair off)`, view: 'all', size: 1, run: 1 });
+    assert.equal(jobs.length, SUITES.java.length + SUITES.bedrock.length + off.length);
 });
 
 test("a script only the other edition's suite runs is refused for this edition, any other is taken", () => {

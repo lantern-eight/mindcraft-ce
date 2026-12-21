@@ -12,6 +12,342 @@ the Mindcraft-CE commit it is built on.
 
 ## [Unreleased]
 
+## [1.5.0-bedrock.1.5.0] - 2026-12-21
+
+The main line's releases from 1.52.2-bedrock.1.55.0 to 1.54.1-bedrock.1.57.1, made again on this line: Bedrock
+1.26.70, training traces and the gym, and Mindcraft-CE through its commit `8aa43f5b`, which took in the original
+Mindcraft's newer skills (#236) with their review fixes (#242): the bow, the combat decision in the modes,
+reflexes on the physics tick, a new MindServer page with sessions, a firehose and each bot's history, and a code
+sandbox. Each came in as a module or through the kernel's points; nothing was kept in main's shape for its own
+sake. Also fixed while porting: a ladder up through a shut trapdoor, a long walk that went back and forth between
+its corridor and an old trail, and on Bedrock, a block placed while the bot picks up more of it. It is built on
+Mindcraft-CE's commit `8aa43f5b`.
+
+### Added
+
+- **Mindcraft-CE's skills from its integration of the original Mindcraft (#236, with its review fixes #242 and
+  #241).** The bow (archers, flyers and a duel at range), towering up out of a fight, getting away from enemies,
+  escaping lava, swimming up for air or to the shore, eating to heal, filling a box (`!fillBlocks`), breaking one
+  block (`!breakBlockAt`), reading a block's state (`!blockAt`) and a box of blocks (`!scanBlocks`), a follow for
+  a number of seconds, `!stay` that still defends itself unless told `strict`, `!attack` for several in a row,
+  and `!entities` with each entity's id and place. All of them read the world through the bot's world queries,
+  so fair play holds them to what the bot sees.
+- **A ladder up through a shut trapdoor is climbed.** The walk clicks the hatch open from the rung under it and
+  climbs on through, where it used to dig the trapdoor out of its way. On a server of 1.21 or newer the bot used
+  to fall back from the top rung under an open hatch, every time: the physics' rule that an open trapdoor over a
+  ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. It works on Bedrock too,
+  whose oak trapdoor is plain `trapdoor` and keeps its state as `open_bit` and `direction`. See
+  [patches/README.md](patches/README.md#prismarine-physics-1111).
+- **Mindcraft-CE's combat decision in the modes.** What to do about the enemies around the bot is worked out once
+  a round of the modes and handed to the mode it falls to: `self_preservation` gets the bot away when it is too
+  hurt or has nothing to fight with, `self_defense` fights what has come near and shoots what is in sight, and the
+  new `aggression` mode (off unless a profile turns it on) goes out to an archer it can walk to, or builds up out
+  of a pack's reach. A busy bot hits what is in reach in passing, with its weapon only while nothing else has its
+  hand. With the threat reflexes on, their fight, mob reflex and creeper reflex keep those parts, and the plans
+  are made for `aggression` alone. Each bot keeps its own plans: bots that share a process no longer reset each
+  other's.
+- **Mindcraft-CE's reflexes on the physics tick, on both editions.** Whatever else is moving it, the bot bats a
+  ghast's fireball back at the ghast, hits a phantom that swoops into reach, is not carried into lava, keeps the
+  sneak held at a bridge's edge until there is ground under it, and climbs out of a composter, cauldron or hopper
+  it fell into. With a shield in the off hand and the threat reflexes off, it raises the shield and turns to
+  what is shot at it; the threat reflexes' own shield has the job when they are on, and the two never fight over
+  it. A meal, a drawn bow and a raised shield are one use of the hand at a time, so a meal doesn't drop the
+  shield mid-block, a hit in passing doesn't swap the item out of a meal, and a bow drawn with the shield up
+  lowers it first.
+- **Good-neighbor rules cover the bow.** As a bow is let go, the arrow's flight is worked out from the bot's aim
+  and draw; with a player or a mob left alone first in its way, the draw is put down and no arrow flies, on both
+  editions. The bow skills and Mindcraft-CE's combat decision pick only mobs the bot may attack. The guard stands
+  in the band of the let-go's pipeline, so it holds for every shot, a skill's, a mode's or model-written code's.
+  See [docs/good-neighbor.md](docs/good-neighbor.md).
+- **The fight shoots back with a bow.** With a bow and arrows, the threat reflexes' fight takes Mindcraft-CE's
+  shots: an archer up out of reach or more than the bot's gear takes on, and a ghast, a blaze or a phantom, shot
+  from where the bot stands instead of hidden from. It also swipes at a slime or a magma cube in reach, and puts
+  a sword in hand with phantoms about and no bow, swapping only while nothing else has the bot's hand. See
+  [docs/threat-reflexes.md](docs/threat-reflexes.md#the-fight).
+- **Doors and trapdoors a skill opened are shut behind the bot too.** Good neighbor's gate closer, which shut
+  only the gates and doors a walk opened, now also shuts trapdoors, and doors a skill or model-written code
+  opened: once the bot is through and out of the doorway, from within reach and never on someone in it, or after a
+  while when it never went through. It takes Mindcraft-CE's `door_closing` mode for this, under that name, so a
+  profile's `door_closing` turns the bot's shutting on and off; CE's going round shutting what others left open
+  is left out, as a gate may stand open on purpose. What the bot opened is learned by watching its clicks, not by
+  replacing `bot.activateBlock`. See [docs/good-neighbor.md](docs/good-neighbor.md#gates-and-doors).
+- **A `restrict_to_inventory` setting.** In cheat or creative mode the bot places only blocks it carries, as in
+  survival; a profile can set it for one bot.
+- **A `claude-code` model api** (Mindcraft-CE #236): requests go through the signed-in Claude Code CLI, billed
+  to its plan instead of an API key, with the CLI's tools, settings and MCP servers off and no credentials
+  passed to it. `profiles/claude_code.json` uses it, and `settings.js` lists it.
+- **Mindcraft-CE's new MindServer page** (#236, #242). Sessions: the running agents and everything they keep on
+  disk, saved under a name (`sessions/`, ignored by git) and loaded again later, with autosave; a folder a load
+  replaces is moved aside, never deleted. A firehose of all the agents said, searchable (`firehose.html`), and
+  each bot's whole history across its runs, with the time of each turn (`history.html`). On each agent's card,
+  a form for every command the agent has, built from its own list, so a module's commands are there too, and
+  its result; its modes, switched without a word in chat; what the model is shown now, with the last system
+  prompt; and whether the browser view started, with why it didn't. Agents can be made stopped and connected
+  later. A refused action is said on the card, and the settings form checks each field's type before it sends.
+- **Training traces**, on by default (`training` in `settings.js`). Each run of a bot records every model request
+  as the model was given it, every reply as it came back, and what happened in the game around them (tool
+  results, the Brain's directives and how they ended, goals, deaths, chat) under `training/<name>/`, in files
+  made for a program to read. A run notes whether its model endpoints' replies may be used to train another
+  model, by rules you set; nothing is allowed until a rule says so. API keys are never written, nothing is sent
+  anywhere, and a recording that fails never stops the bot. The recorder is the module `training`, and a run
+  names the release line that made it (`fork.line`, trace schema 2). See
+  [docs/training-traces.md](docs/training-traces.md).
+- **The gym** (`node tests/live/gym.js`, [docs/gym.md](docs/gym.md)): a model plays a set of small scenarios as the
+  whole agent on a throwaway server, a program checks each one, and the round is a table of how many passed, how
+  long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
+  Without a profile it plays recorded replies and costs nothing.
+- **For module authors: points for what the agent asks of its models, what it says, and its hand.** A module
+  can stand round each request a model is sent (`MODEL_CALL`) and each typed decision (`DECISION`), see what the
+  usage meter counts of each answer (`MODEL_USAGE`), and see or keep back what the bot says, to whom and where it
+  went (`REPLY`). Letting go of the item in use (`DEACTIVATE_ITEM`, band `protect`) and eating the food in hand
+  (`CONSUME`) are pipelines, and the record of what the hand is busy with stands in a `hand` band of
+  `ACTIVATE_ITEM`, `CONSUME` and `EAT`. Mindcraft-CE's combat decision asks `COMBAT_TAKEN` which of its answers
+  a module gives instead, and its arrow watch asks `SHIELD_BEARER` whether a module raises the shield. A
+  module's `end` handler is told why the agent is ending (`{ reason, code }`): the words it was stopped with, or
+  the exit code. See [docs/framework.md](docs/framework.md#every-point).
+
+### Changed
+
+- **Setup and configuration are Mindcraft-CE's new guides.** `docs/setup.md`, the fork's copy of Mindcraft-CE's
+  old setup guide, is gone: [docs/README.md](docs/README.md) lists the guides that replace it (getting started,
+  models, profiles, running, configuration), with this fork's game versions and a pointer to Bedrock.
+- **An agent's output is kept in `bots/<name>/output.log`** as well as shown in the console, with a line at each
+  start and end, and the last lines a crashing process printed come before the line that says it exited
+  (Mindcraft-CE #236, #242). A start can carry a note (`-q`) that goes into the bot's behavior log without
+  prompting it; a restart says what was set for it once, or that it was restarted. A start-up message is no
+  longer lost when the bot last talked to another bot that is not in the game yet. The program works from the
+  project's folder wherever it was started from, and an agent process that exits with a code above 1 no longer
+  ends the whole MindServer (that was the task runner's).
+- **What players say comes in one way, in order, and chat said in a row is answered once** (Mindcraft-CE #242).
+  In-game chat, whispers and chat from the MindServer page each pass the agent's intake once, in the order they
+  were said, and go into history at once; the model answers `listen_cooldown` milliseconds (1000 by default; 0
+  answers each at once) after the first message, once, for all of them. A typed `!command` runs at once, and it
+  or a `!stop` from anywhere drops an answer still waiting, so an older message is never answered after a newer
+  stop. A command someone else runs on the bot is in the behavior log the model reads next. Another player's
+  command feedback (`[Steve: Set the time to 1000]`) is no longer taken for chat.
+- **For module authors: `MESSAGE` is offered what comes in, and the agent's turn is `TURN`.** `MESSAGE` now runs
+  once where a message comes in, as a run pipeline with the one band `answer`: in `receiveMessage` for a
+  player's chat, translated, before history and the cooldown, and in `handleMessage` for the rest. A module that
+  takes a message (good neighbor's grants and leaves to hunt, world memory's shared waypoints) keeps it out of
+  history as well as from the model, and a grant typed without its `!` is taken too. Its `turn` band is the new
+  pipeline `TURN`, round `answerMessage` and `runUserCommand`, where who asked is kept: an answer that waited on
+  the cooldown, and a command run from the MindServer page, know whose they are. Neither wraps an agent method
+  any more.
+- **The bot's memory is summarized in the background, and kept longer** (Mindcraft-CE #236, #242). The oldest
+  three quarters of the conversation are summarized once `max_messages` is reached, one summary at a time, and
+  stay in what the model reads until their summary is stored, so a failed or empty summary loses nothing. The
+  summary may be `max_memory_chars` long (4000 by default, where it was 500), and the prompt says so. Each turn
+  keeps the time it was said in the saved history, and full-history files have ISO names. Places saved with
+  `!rememberHere` are saved with the history and come back with it, and a place can't be named `__proto__` or
+  the like.
+- **A mode the bot turns on or off itself is told to the MindServer** (`!setMode`, Mindcraft-CE #236), so the
+  page can keep it for the next start; a place saved with `!rememberHere` is written at once; and a Brain agent
+  told `!goal` is told that goals are not used in Brain mode, where nothing would have read it (#241).
+- **A meal waits for a fight to be over** (Mindcraft-CE #236). While the bot is fighting or attacking, or a
+  hostile is within six blocks, the tick reflexes hold auto-eat back unless the bot is starving (food 6 or less).
+  It is a new band of `EAT`, `moment`, outside `share` and `hand`, so a module can hold meals back for reasons of
+  its own the same way.
+- **What the bot says in the game is cut at `max_ingame_chat_chars`** (1000 by default; 0 keeps it whole), and the
+  MindServer page still shows all of it, with `only_chat_with` too (Mindcraft-CE #236). `getStatus()` says whether
+  the agent is acting, thinking (waiting on the model) or working on its goal.
+- **A command waits for the bot to save itself, or for a fight, before it takes over** (Mindcraft-CE #236, #242).
+  Given while `self_preservation` gets the bot to air, out of lava or away, it starts when that is done (twelve
+  seconds at most); given during a fight, when the fight ends (eight seconds at most). An attack command takes a
+  fight over at once, unless the shield is up to a creeper (two and a half seconds at most then). The modes
+  ranked above the one waited for still look after the bot meanwhile and may cut in ahead of the command; the
+  others wait with it. The bot is not idle while a command waits to start, so no idle mode or resumed action
+  slips into the gap, and the model is not told its last action was interrupted when its next command is already
+  on the way. The modes an action paused come back however it ended, and a long action's output folds repeated
+  lines before its middle is cut.
+- **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
+  columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
+  the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
+  surface. This line's own column climb is gone. In a sealed cave under fair play, where all it knows of the rock
+  is the roof, it climbs instead of taking the roofs' level for the ground, nor the floor of a cave two high whose
+  roof it hasn't seen yet; and from the top step of its stairs, a block down in the hilltop, it steps up onto the
+  top.
+- **Under fair play, `!digDown` digs Mindcraft-CE's staircase.** It is the one `goToPosition` digs toward a goal
+  far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
+  block when it has one, where this line's own staircase stopped. This line's staircase is gone, and fair play
+  answers a yes or no slot (`DIG_DOWN_STAIRS`) where it handed over a way of digging (`DIG_DOWN_WAY`).
+- **Each release's route-round and perception-bench records are a file of their own**
+  (`tests/live/route_results/`, `tests/live/perception_bench_results/`), where they were one file each that every
+  release rewrote. This line's files are named by its tag (`framework-v1.4.1-bedrock.1.4.1.json`) and are read
+  after the main line's records this line grew from, so a release is compared with this line's last one, and a
+  route's counts are still judged against every release before.
+- **Doors, gates and trapdoors of every kind are opened on the way.** The pathfinder knew only the ones on an
+  old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
+  Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
+  that as `open_bit`. See [patches/README.md](patches/README.md#pathfinder-245).
+- **Mindcraft-CE's pathfinder fixes are on this fork's pathfinder too.** This fork pins a pathfinder of its own,
+  so Mindcraft-CE's fixes to its copy are ported onto it:
+  - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
+    bot pinned by a mob never stopped, and a fight that stopped the walk kept a block in hand.
+  - Only the straight step into a shut door or gate goes through it. A diagonal under a shut gate, or a step
+    down into one, walked the bot into it until it was stuck.
+  - A break exclusion's weight under 100 is a price on the dig, as the step and place weights are. The walk of
+    last resort dug blocks its tools can't harvest as cheaply as any other.
+  - Hoppers, composters and cauldrons are a floor the bot sinks into, priced so a path goes round one. They
+    were planned as empty space, so a bot crossing one dug it out of the floor.
+  - Pillars and bridges are built with dirt and cobblestone, never with blocks the bot is collecting.
+  - A landing on farmland is priced in the pathfinder itself. With this fork's legs on, the price of a landing
+    is the pathfinder's (about sixty blocks of walking, from thirty), and a jump up onto farmland, which can't
+    trample it, is no longer priced.
+  - No dig or placement starts while a dropped path's placement is still unanswered, so two requests to the
+    server don't overlap.
+  - A dig that leaves water (ice over water, a waterlogged block) is finished, not aborted after five seconds,
+    and a block on the path that is water by the time the bot gets there is passed by. The bot used to stop a
+    block short of the goal there.
+- The camera's viewer meshes the world with one worker: each keeps its own copy of the world and block data,
+  about 350 MB.
+- Git ignores `training`, where training traces are written, by name, whether it is a folder or a link, as it
+  already did `server_data`: a tracked file or link of that name would have git remove the traces on the next
+  checkout. A test fails if anything is tracked at either path, if any tracked file is a link, or if either name
+  stops being ignored.
+- `installFairPlay`, for a test, a live scene or a host of its own, sets fair play up alone, as each module's
+  installer does; `runTogether` sets it up with world memory and routing, as a start does
+  (`tests/helpers/fair_play_at_start.js` for the tests and scenes). Fair play set up on a bot whose world memory
+  was opened before it, under no rules of sight, now says so and doesn't start, where before it ran unwired and
+  the bot's searches read the whole world.
+- Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix. The bot
+  speaks 1.26.70 on the `framework-bedrock` branch, whose pins say what that takes; `minecraft-data` moves to
+  3.120.0 for its game data, still with the 26.3 work and this fork's data fixes merged in. A 1.26.70 server
+  refuses a client that speaks 1.26.60, so the bot could not join one before. The Bedrock unit tests read
+  1.26.70's data, and the Bedrock live tests run on a 1.26.71 server.
+- Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
+  the daylight the bot works out from the blocks follows the game data.
+- **Generated code runs through one runner, in Mindcraft-CE's new sandbox when fair play is off** (Mindcraft-CE
+  #236, #242). `!newAction`, the `executeCode` tool and generated augments all compile through `compile(src)`,
+  which hands back the function to run: under fair play fair play's runner, which gives the code the fair bot
+  and plain values only, and otherwise Mindcraft-CE's sandbox, where everything the code is handed goes through
+  a membrane and it may `require` a short list of packages. Augments are no longer written into `src/` as
+  modules. A code request the bot was stopped during is waited out, a code block cut off mid-answer is said to
+  be, and what the code threw reaches the model without the host calling into it. Under fair play the code
+  still stops at the next statement once its action is stopped, as in the sandbox. The coding prompts name what
+  the runner in force gives (`$CODE_ENV`): the sandbox's `mcData`, `goals` and `require` with fair play off, and
+  not under fair play, whose runner has none of them.
+- **For module authors: `CODE_RUNNER` answers a runner with Mindcraft-CE's `compile()` contract,** and its
+  `gives`, the list of what the code has in scope. With no answer the code runs in Mindcraft-CE's sandbox, one
+  per agent. See [docs/framework.md](docs/framework.md#slots).
+- **A goal is kept through a turn that got nowhere** (Mindcraft-CE #241). Self-prompting no longer stops after
+  three replies without a command: a reply that took no action, a turn whose tools made no progress, a turn the
+  tool loop stopped for going round in circles, and a turn that failed each tell the next prompt what went wrong
+  and wait longer before it (2, 10, 30, then 60 seconds), until a turn makes progress again. The prompt asks for
+  what the bot can use: a `!command`, a native tool and `endGoal`, or with the Brain, its supervision tools.
+- **The native tool loop stops going round in circles** (Mindcraft-CE #241). The same call with the same result,
+  a short cycle of calls, or many calls with nothing gained (no change in the pack, no new place stood on, no
+  block broken) is warned about once, then ends the turn with a word to the player asking for a smaller step.
+  A repeat is known by the tool's own words, so a note a module added under one result does not make it look
+  new. A building inspection is handed to the model as it is, with nothing added under it: its grid is parsed
+  again at each later request, and what the modules have to tell waits for the next result. `breakBlockAt` has
+  its own words in the narration, and `useOn` with a pickaxe says to mine with `collectBlocks` or `breakBlockAt`.
+
+### Fixed
+
+- **On Bedrock, a block placed while the bot picks up more of the same is placed.** The server takes a click
+  only when the held item sent with it matches its own count, and the pickup reaches the server first: digging a
+  dirt pillar down and building it up again, the first block came back refused (on the `framework-bedrock` branch;
+  [patches/README.md](patches/README.md#mineflayer-4390)). The click now goes again once the held stack has
+  settled, as a player clicks again.
+- **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail
+  the bot laid ends short of something the corridor goes round, the travel guide walked the bot back to that end
+  between legs, as the crow flies nearer the goal, and the next leg set out round again from there: a highland trip
+  spent six minutes so and ran out of time. Once the guide has walked the bot back to where a leg of the trip set
+  out a second time, the rest of the trip keeps to the corridor.
+- **What the MindServer page's user asks for is no player's.** The page sends chat and commands as `ADMIN` when
+  its user gives no name, and a module asking who is behind what the bot does took `ADMIN` for a player: a chest
+  the bot placed, or a build world memory kept, on such a request was put down as `ADMIN`'s, a player no one in the
+  game is. The page's user under that name is now no one: neither a player nor the bot's own idea, so what is
+  made for them has no owner. A player of that name in the game is still a player.
+- **Speech never hands on the MindServer's credentials or API keys** (Mindcraft-CE #236): the text-to-speech
+  and audio players are started without them.
+- **The camera no longer runs the bot out of memory** (Mindcraft-CE #236). The viewer starts a tween for every
+  move of every entity and frees them only when it draws, which it never did with nobody looking: a bot with
+  vision on grew by about 30 MB a minute standing in the open. On a game version the viewer has no block models
+  for, the older look commands draw with the closest set it has, the blocks still read as the server's version.
+- **A camera that cannot start no longer stops the agent,** and one taken off is freed. The older look commands'
+  camera was made without a guard, so an error in it ended the vision module's start, and with it the agent; it
+  is now kept as the reason the look commands give. When the vision module is taken off the agent, its cameras'
+  viewer workers and graphics context are freed with it.
+- **A memory summary that failed is not kept as the summary** (Mindcraft-CE #236). A provider answers a failed
+  request with a reply such as "My brain disconnected, try again.", which the summary took for what to remember;
+  it now counts as a failed request, and the turns stay for the next try.
+- **A picture is sent to the vision model with its prompt once**, as the system prompt, where most providers sent
+  it twice, and a vision request that calls the provider's own text request is counted once against the usage
+  limits (Mindcraft-CE #236).
+- **The code docs find the `!newAction` they are for** when its prompt has parentheses or escaped quotes, or comes
+  as a command block (Mindcraft-CE #236): the docs picked for the code request were picked for a cut-off prompt.
+- **The self-prompting module's clock survives an error, and stops at the agent's end.** One error in the
+  self-prompter's update was thrown out of the clock and reached the process as an uncaught one; it is logged
+  and the clock goes on. As the agent exits the clock stops, so the loop is not started again while the modules
+  save.
+- One error in a mode or a module's tick no longer ends the agent's update loop, and every mode with it; it is
+  logged and the next round runs (Mindcraft-CE #236). A death saves the history at once, so the place of death
+  is kept even if the process ends before the next save, and the reply to a conversation is saved after it is
+  added to the history, where it waited for the next message.
+- **A mode that throws no longer stops the modes after it** for that round, and a mode is found by its own name
+  only: a name like `constructor` is no mode, and a profile's modes can't reach past them.
+- **Filling a bucket picks a place it can fill from wherever it stops.** Mindcraft-CE's bucket judged a place to
+  stand from its middle, but the walk there stops up to 0.3 off it, and from there the aim ran past the bucket's
+  reach: about one fill in three by a pool failed under fair play. A place now counts by what holds from anywhere
+  the walk may stop, and after a place that gives no aim the bot plans again from what it saw on its way.
+- **A box filled by hand under fair play is filled whole.** Mindcraft-CE's `fillBlocks` set blocks down the
+  same order whichever side the bot stood on, and one placed near the bot hid the face the next behind it went
+  against: half a box was filled. Each layer now starts with the cells farthest from the bot.
+- **A walk digs where it must again.** Mindcraft-CE's walks first look for a way that breaks no blocks, and
+  keep to that once found: a bot buried in gravel climbed out on top of the rock and could not get down, and one
+  walked round a whole field of deep snow. With this line's legs, the walk plans as before, with farmland priced
+  and the good-neighbor rule keeping builds standing. The same goes for a goal far below: the legs' walk goes
+  first, and Mindcraft-CE's staircase is dug only when that walk fails.
+- **A bot sunk in powder snow climbs out by digging.** A walk that may not dig planned a step up out of the
+  snow, which a body in it can't take, and stopped there with no path. The legs now plan no such step, so the
+  walk that may dig is the one taken.
+- **Under fair play, a dig down toward a goal far below looks where it digs.** Mindcraft-CE's staircase read
+  the block under its next step without turning to it, which only a bot that sees all round can do. It looks
+  down at each cell before it digs it or steps onto it now.
+- **A bot under a lid of ice waits to stand on the bottom before it breaks through.** The drowning reflex
+  sinks to the bottom and digs the ice over its head, and dug anyway once it had waited 2.5 s to land. A dig's
+  time is fixed as it starts, five times as long off the ground: on Bedrock, where a bot resting on the bottom
+  can be counted on the ground a second late, a dig of the ice took 19 s and the bot ran out of air. It now
+  waits a little longer when the dig would be that slow, and digs only one that is quick as it will be timed.
+- **Stuck recovery gets its tries again.** Mindcraft-CE's own count of stuck walks would end the walk right after
+  stuck recovery's first try, before it backed out or tried another way. With stuck recovery on (it answers the
+  walk's last resorts), the count is left to it.
+- **World memory is saved when the bot's process dies of an error nothing caught.** The modules are told of
+  the end as the process goes, so a save done at once, as world memory's last one is, is written.
+- An exit that a module's own end reaches again (through `cleanKill`, say) waits for the first one, whose exit
+  code stands; before, the second call's code could get in first.
+- A module whose setup failed is forgotten, so it can be set up again, and modules set up together are all set
+  up or none is: before, the ones set up ahead of the failure stayed on, never told of the world.
+- A kernel is one agent's. A module set up on an agent whose bot already had a kernel made for another object
+  (a test helper handed the bare bot) was handed that object as its agent, and read no profile; it is now
+  refused, with the reason.
+- The world queries a bot reads with nothing answering for it take a plain `{x, y, z}` as well as a `Vec3`, and
+  answer nothing for a bot not in the world yet; an answer with only one of the two block readers (`blockAt`,
+  `believedAt`) answers the other with it too, so neither reads the bot past it.
+- The `vllm` provider starts again. It gave its client an empty API key, which the client takes for none and
+  refuses, so a profile naming a `vllm` model stopped the agent as it loaded.
+- On Bedrock, the bot crafts what takes any stone of a kind: stone tools, a furnace and a brewing stand, from
+  cobblestone, cobbled deepslate or blackstone. A Bedrock server writes such an ingredient as a tag, and the bot
+  took a tag's items to be those with the tag's word in their name, which fits planks and no stone. It said it
+  lacked the resources while holding them. The same held for what takes any wooden slab (a composter, a barrel,
+  a lectern), soul sand or soul soil (a soul torch, a soul campfire), either mushroom (a stew) and a metal nugget
+  (a name tag). And a bot holding leggings and no egg is no longer taken to have an egg.
+- **On Bedrock, putting away and sorting know every food.** What to keep on the bot and which chest group food
+  goes in were read from the game data's food table, which Bedrock's doesn't have, so only a short built-in
+  list counted as food there. They ask the edition seam now, as everything else that needs the table does.
+- **On Java, a baby piglin is known for one.** Its age was read from the entry an animal keeps it in, one
+  before a piglin's; it is found by name in the game data now. The good-neighbor rule that leaves the young
+  alone, the idle look at a mob's eyes and the hunting mode all ask the same way.
+
+### Removed
+
+- **MineCollab tasks and NPC goals, as Mindcraft-CE removed them (#236).** `--task_path` and `--task_id` now
+  stop the start with a message, where they would have been ignored and the run never ended; a profile's `npc`
+  block is said to do nothing, once, and is passed over. The `npc_goals` module goes with them, and its slot
+  `NPC`; so do the blueprint commands, which were blocked by default, and the `EXPLORE_WAY` slot that gave the
+  NPC's item goals a way of exploring (exploring's commands are as they were).
+
 ## [1.4.1-bedrock.1.4.1] - 2026-12-17
 
 The main line's 1.52.2-bedrock.1.54.2, made again on this line: Mindcraft-CE's changes through its commit `0192aebd`,
@@ -380,7 +716,8 @@ Mindcraft-CE's commit `4b19b552`.
   action then timed out (no way out of the lava, no air found), the model was not told its action had stopped,
   and the bot stood still. It is told now, as it already was for the stock modes.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.5.0-bedrock.1.5.0...framework
+[1.5.0-bedrock.1.5.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.1-bedrock.1.4.1...framework-v1.5.0-bedrock.1.5.0
 [1.4.1-bedrock.1.4.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.4.0-bedrock.1.4.0...framework-v1.4.1-bedrock.1.4.1
 [1.4.0-bedrock.1.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.1-bedrock.1.3.1...framework-v1.4.0-bedrock.1.4.0
 [1.3.1-bedrock.1.3.1]: https://github.com/lantern-eight/mindcraft-ce/compare/framework-v1.3.0-bedrock.1.3.0...framework-v1.3.1-bedrock.1.3.1

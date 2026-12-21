@@ -232,9 +232,11 @@ assume I can walk there, and look when I get to it."
   cliffs into leaves and overhangs, and the top of them is seldom a way on: a route went up the vines of a
   dark oak's trunk, found nothing at the top, and the bot slid back down, over and over. A player climbs a
   ladder to get somewhere, not the vines on a tree. Where vines are the only way up, a route still takes them.
-- **A step onto farmland costs more,** about three blocks of walking, and a drop or a running jump onto it
-  about thirty more: a player walks round a field, and a landing from any height tramples farmland back to
-  dirt and uproots what grows on it. Where a field is the only way, a route still crosses it on foot.
+- **A step onto farmland costs more,** about three blocks of walking, and a step or drop down onto it, or a
+  running jump that lands on it at the level it left, about sixty more (the pathfinder's own `trampleCost`):
+  a player walks round a field, and a landing from more than half a block up tramples farmland back to dirt
+  and uproots what grows on it. A jump up onto it doesn't. Where a field is the only way, a route still
+  crosses it on foot.
 - **A drop of two blocks or more costs more,** about eight blocks of walking: it is a way the bot can't
   climb back up. A one-block step down near by is taken instead, so the way back is the way it came. With
   no other way down, it drops.

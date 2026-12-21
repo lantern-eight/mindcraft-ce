@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
-import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, faceExactly } from '../helpers/live_view.js';
+import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -31,6 +31,18 @@ const STOCK = process.argv.includes('--stock');
 const step = async (name, fn) => {
     if (ONLY && !new RegExp(ONLY).test(name)) return null;
     if (STOCK && !/^(nuisance|standing by)/.test(name)) return null;
+    // A hit from something unseen needs a bot that doesn't know what is behind a wall: with fair play off it knows.
+    // And a shield raised against an archer needs a cue it is about to shoot (BY_EDITION).
+    const why = LIVE_FAIR !== 'off' ? null
+        : /by something unseen/.test(name) ? 'with fair play off nothing is unseen'
+            : /with a shield it is given/.test(name) && !BY_EDITION.shieldWithoutFairPlay ? 'no bow drawn shows and, with fair play off, no shot is heard'
+                : null;
+    if (why) {
+        const skipped = { name, status: 'skipped', why };
+        results.push(skipped);
+        console.log(JSON.stringify(skipped));
+        return skipped;
+    }
     const started = Date.now();
     let result;
     try {
@@ -51,10 +63,12 @@ const shown = value => JSON.stringify(value, (key, v) => (typeof v === 'bigint' 
 const BY_EDITION = {
     // A Java server shows when a mob has picked a target (the aggressive bit of its flags), so a zombie that
     // has none is seen to have none.
-    java: { showsTarget: true },
+    java: { showsTarget: true, shieldWithoutFairPlay: true },
     // A Bedrock server shows no mob's target: a mob that always attacks players counts as having come for
     // the bot by its kind, whether it has or not (docs/edition-seam.md, `isAggressive`).
-    bedrock: { showsTarget: false },
+    // It shows no bow drawn either: the shield keeps the beat of the shots heard instead (shot_beat.js), and
+    // with fair play off there is no hearing, so no beat and no shield against an archer.
+    bedrock: { showsTarget: false, shieldWithoutFairPlay: false },
 }[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
@@ -66,7 +80,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -90,11 +104,13 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
     // The bot's own look, before anything wraps it (fair play paces turns, and a paced turn's steps go
     // through the gaze guard), for the enderman scene's comparison.
     const unguardedLook = bot.look;
-    const fair = installFairPlay(agent, { memoryDir: tempDir('mob-memory-') });
-    assert.ok(fair, 'fair play installed');
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('mob-memory-') });
+    assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('mob-orders-') });
     assert.ok(STOCK ? !reflexes : reflexes, 'threat reflexes installed, unless --stock');
@@ -262,20 +278,32 @@ try {
         bot.on('threat_reflex', onDecided);
         reflexes.mob.mode.on = false; reflexes.fight.mode.on = false;
         bot.modes.setOn('idle_staring', false);
-        let spawned;
+        // When the reflexes came on (ms after the zombies were set on the bot), how far each zombie was then, and
+        // how many times the scene was set up.
+        let spawned, ready = null;
         try {
-            await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
-            spawned = performance.now();
-            // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
-            // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
-            // another behind it.
-            await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
-                () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
-            // Facing between them where they are now, not where they were summoned: a zombie wanders a little
-            // on its way in, and one 8 degrees further round is out of a player's screen.
-            const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };
-            const [a, b] = raw('zombie').map(bearing);
-            await faceExactly(bot, Math.atan2(-(a.x + b.x), -(a.z + b.z)), 0);
+            for (let setUps = 1; ; setUps++) {
+                await stage.summonTogether('zombie', [[-5.5, 70, -2], [-2, 70, -5.5]], NAME);
+                spawned = performance.now();
+                // And both inside the crowd's 8 blocks, with a little to spare: a hit that sets them on the bot
+                // knocks them back, and one still out past 8 as the reflexes come on is a lone zombie coming with
+                // another behind it.
+                await waitFor(() => raw('zombie').length === 2 && raw('zombie').every(z => edition.isAggressive(bot.registry, z) && flat(bot.entity.position, z.position) <= 7.5), 5000,
+                    () => JSON.stringify(raw('zombie').map(z => ({ at: z.position, aggressive: edition.isAggressive(bot.registry, z) }))));
+                // Facing between them where they are now, not where they were summoned: a zombie wanders a little
+                // on its way in, and one 8 degrees further round is out of a player's screen.
+                const bearing = z => { const dx = z.position.x - bot.entity.position.x, dz = z.position.z - bot.entity.position.z, d = Math.hypot(dx, dz); return { x: dx / d, z: dz / d }; };
+                const [a, b] = raw('zombie').map(bearing);
+                await faceExactly(bot, Math.atan2(-(a.x + b.x), -(a.z + b.z)), 0);
+                ready = { afterMs: Math.round(performance.now() - spawned), from: raw('zombie').map(z => Number(flat(bot.entity.position, z.position).toFixed(1))), setUps };
+                // Now and then the server shows the second zombie coming three seconds after the first, which
+                // meanwhile walks up to the bot with the reflexes still off: it reached the bot before they came
+                // on, and the bot took its hits however fast it decided. Once the reflexes are on, a decision
+                // takes 30 to 300 ms (40 runs, 2026-12-20). So a scene where a zombie is already within 3 blocks
+                // is not the one to measure: it is set up again, at most twice.
+                if (Math.min(...ready.from) >= 3 || setUps === 3) break;
+                await reset({ facing: 135 });
+            }
         } finally {
             reflexes.mob.mode.on = true; reflexes.fight.mode.on = true;
             bot.modes.setOn('idle_staring', true);
@@ -294,8 +322,8 @@ try {
         // within the crowd's 8 blocks. All around it sees them the whole way.
         const least = LIVE_VIEW === 'all' ? 12 : 10;
         assert.ok(nearest >= least, `ended ${nearest.toFixed(1)} from the nearest: ${JSON.stringify(events.filter(e => e.event !== 'step').map(e => ({ ...e, at: Math.round(e.at - spawned) })))}`);
-        assert.ok(damage <= 4, `${damage} damage, deciding ${Math.round(decided()[0].at - spawned)} ms after the zombies were set on the bot; as it first decided: ${JSON.stringify(atDecision)}`);
-        return { decidedAfterMs: Math.round(decided('mob_safety')[0].at - spawned), firstStepMs: first ? Math.round(first.at - decided('mob_safety')[0].at) : null,
+        assert.ok(damage <= 4, `${damage} damage, deciding ${Math.round(decided()[0].at - spawned)} ms after the zombies were set on the bot; as it first decided: ${JSON.stringify(atDecision)}; the reflexes came on: ${JSON.stringify(ready)}`);
+        return { ready, decidedAfterMs: Math.round(decided('mob_safety')[0].at - spawned), firstStepMs: first ? Math.round(first.at - decided('mob_safety')[0].at) : null,
             how: first?.how, endedFromNearest: Number(nearest.toFixed(1)), damage };
     });
 
@@ -405,7 +433,7 @@ try {
                 // When no cover is ever looked for: where the bot is and faces, where the skeleton is, and whether the
                 // bot sees it, beside what the reflexes did.
                 const skeletons = () => Object.values(bot.entities).filter(e => e.name === 'skeleton')
-                    .map(e => `(${e.position.x.toFixed(1)}, ${e.position.z.toFixed(1)}${fair.perception.seesEntity(e) ? ', in view' : ', not in view'})`);
+                    .map(e => `(${e.position.x.toFixed(1)}, ${e.position.z.toFixed(1)}${fair?.perception.seesEntity(e) ?? true ? ', in view' : ', not in view'})`);
                 await waitFor(() => decided('mob_safety').some(e => e.stance === 'take_cover'), 15000, () => `the bot at (${bot.entity.position.x.toFixed(1)}, ${bot.entity.position.z.toFixed(1)}) facing ${Math.round(bot.entity.yaw * 180 / Math.PI)}, skeletons at ${skeletons().join(', ') || 'none'}, damage ${damage.toFixed(1)}: ${JSON.stringify(events)}`);
                 await delay(12000);
                 // A skeleton misses often: its arrows fly past the bot into the pen's wall as well as into the
@@ -491,7 +519,7 @@ try {
         const decision = { mode: event.mode, key: event.key, health: bot.health };
         if (event.mode === 'mob_safety') Object.assign(decision, {
             yaw: Math.round(bot.entity.yaw * 180 / Math.PI), pathing: Boolean(bot.pathfinder.isMoving?.()), action: agent.actions.currentActionLabel ?? null,
-            zombies: raw('zombie').map(z => `${z.id} ${z.position.distanceTo(bot.entity.position).toFixed(1)} off${fair.perception.seesEntity(z) ? ', in view' : ''}`),
+            zombies: raw('zombie').map(z => `${z.id} ${z.position.distanceTo(bot.entity.position).toFixed(1)} off${fair?.perception.seesEntity(z) ?? true ? ', in view' : ''}`),
             glances: events.filter(e => e.event === 'glance').map(e => e.why),
         });
         healthAtDecisions.push(decision);

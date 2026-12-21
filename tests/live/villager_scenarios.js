@@ -95,13 +95,13 @@ try {
         return { read: asked.map(spot => villagerOf(penned(spot))) };
     });
 
-    await step('!entities names each grown villager\'s job and lists the child apart', () => {
+    await step('!entities names each grown villager\'s job and marks the child as one that cannot trade', () => {
         const text = getCommand('!entities').perform({ name: NAME, bot });
         assert.match(text, /4 villager\(s\)/);
-        assert.ok(text.includes(`(${cleric.id}:${shown(cleric)})`), `the cleric is not listed as one: ${text}`);
-        assert.ok(text.includes(`(${other.id}:${shown(other)})`), `the second villager is not listed by its job: ${text}`);
-        assert.ok(text.includes(`(${jobless.id}:Unemployed L1)`), `the villager with no job is not listed as unemployed: ${text}`);
-        assert.ok(text.includes(`Baby IDs: ${child.id} (babies cannot trade)`), `the child is not listed as one: ${text}`);
+        assert.ok(text.includes(`id ${cleric.id} (${shown(cleric)})`), `the cleric is not listed as one: ${text}`);
+        assert.ok(text.includes(`id ${other.id} (${shown(other)})`), `the second villager is not listed by its job: ${text}`);
+        assert.ok(text.includes(`id ${jobless.id} (Unemployed L1)`), `the villager with no job is not listed as unemployed: ${text}`);
+        assert.ok(text.includes(`id ${child.id} (baby, cannot trade)`), `the child is not listed as one: ${text}`);
         assert.doesNotMatch(text, /villager_v2/, 'villagers are listed as villagers, whatever the game calls them');
         return { text };
     });

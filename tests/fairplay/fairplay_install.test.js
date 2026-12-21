@@ -11,7 +11,12 @@ import * as world from '../../src/agent/library/world.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { withinAttackReach } from '../../src/agent/library/attack_reach.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
 import { installFairPlay, lockModes, watchPermissions } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
+import { installWorldMemory } from '../../src/agent/memory/install.js';
+import { tempDir } from '../helpers/temp_dir.js';
 import { fairQueries, fairPlayOf } from '../../src/agent/fairplay/fair_queries.js';
 import { kernelOf } from '../../src/agent/framework/index.js';
 import { makeChatGuard, guardChat, chatPieces, cleanChat, runsAsCommand } from '../../src/agent/fairplay/chat_guard.js';
@@ -218,6 +223,13 @@ test('becoming an operator or leaving survival is noticed, and cleared when fixe
 // Strict, but seeing all around: the scenes put things on every side of the bot.
 const ALL_AROUND = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } };
 function fairAgent(build, config = { ...ALL_AROUND, host: 'localhost', port: 1 }, prepare = () => {}) {
+    const { w, bot, agent, ran } = fairAgentParts(build, prepare);
+    const handle = fairPlayAsAtStart(agent, { config, perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS } });
+    return { agent, bot, handle, ran };
+}
+
+/** The world, bot and agent `fairAgent` sets fair play up on, with nothing set up yet. */
+function fairAgentParts(build, prepare = () => {}) {
     const w = fixtureWorld({ min: [-16, -4, -16], max: [16, 16, 16] });
     w.fill('stone', [-16, 0, -16], [16, 0, 16]);
     build(w);
@@ -239,8 +251,7 @@ function fairAgent(build, config = { ...ALL_AROUND, host: 'localhost', port: 1 }
         }),
     };
     initModes(agent);
-    const handle = installFairPlay(agent, { config, perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS } });
-    return { agent, bot, handle, ran };
+    return { w, bot, agent, ran };
 }
 
 test('installing with fair_play off changes nothing', () => {
@@ -266,6 +277,25 @@ test('installing fair play on a spawned bot makes world.js fair', () => {
     assert.notEqual(worldQueries({}).findBlocks, fairQueries.findBlocks,
         'and a bot fair play was not installed on keeps the raw ones');
     bot.emit('end');
+});
+
+test('fair play alone on a bot already in the world wires itself in, and is refused after world memory set up alone', () => {
+    const plain = { ...ALL_AROUND, host: 'localhost', port: 1 };
+    // Alone, with memory off: it makes its own perception at once, and world.js is fair.
+    const bare = fairAgentParts(() => {});
+    const handle = installFairPlay(bare.agent, { config: plain, perceptionOptions: { getStateId: bare.w.getStateId, ...NO_BUDGETS } });
+    assert.ok(handle.perception, 'its own perception');
+    assert.equal(worldQueries(bare.bot).findBlocks, fairQueries.findBlocks);
+    bare.bot.emit('end');
+
+    // World memory set up first, alone, opens the world with no rules of sight in force: it would record what the
+    // bot can't see, so fair play set up after it says so instead of running unwired.
+    const late = fairAgentParts(() => {});
+    const withMemory = { ...plain, world_memory: true };
+    assert.ok(installWorldMemory(late.agent, { config: withMemory, memoryDir: tempDir('fair-after-memory-'), perceptionOptions: NO_BUDGETS }));
+    assert.throws(() => installFairPlay(late.agent, { config: withMemory, perceptionOptions: NO_BUDGETS }),
+        /world memory opened this world before fair play's rules of sight were in force: set the two up together/);
+    late.bot.emit('end');
 });
 
 test('!entities lists what the bot heard but cannot see, without coordinates', () => {
@@ -348,6 +378,16 @@ test('installed, a single hit walks within a survival player\'s reach first, not
     assert.equal(withinAttackReach(bot, mob(3.4)), true, 'eye to hitbox within 3');
     assert.equal(withinAttackReach(bot, mob(4.5)), false, 'four blocks off: walk closer first');
     bot.emit('end');
+});
+
+test('installed, digDown digs a staircase, unless the rules of sight see all round', () => {
+    const { bot } = fairAgent(() => {});
+    assert.equal(ask(bot, DIG_DOWN_STAIRS), true);
+    bot.emit('end');
+    const seeing = fairAgent(() => {}, { fair_play: 'custom', fair_play_custom: { sight: 'all' }, host: 'localhost', port: 1 });
+    assert.equal(ask(seeing.bot, DIG_DOWN_STAIRS), false, 'a bot that sees all round can read what is under the floor');
+    seeing.bot.emit('end');
+    assert.equal(ask({}, DIG_DOWN_STAIRS), false, 'with no fair play, the shaft');
 });
 
 test('a new dimension gets its own perception on respawn', () => {

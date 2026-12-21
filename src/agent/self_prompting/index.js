@@ -25,16 +25,20 @@ function setup(ctx) {
     ctx.provide(SELF_PROMPTER, prompter);
     for (const command of goalCommands) ctx.register(COMMANDS, command, { action: true });
     // The loop is started again once the agent has been idle a while; it is counted from the bot's first spawn.
+    let clock = null;
     ctx.at('firstSpawn', life => {
         let last = Date.now();
-        const timer = life.every(TICK_MS, () => {
+        clock = life.every(TICK_MS, () => {
             const now = Date.now();
-            prompter.update(now - last);
+            // One error here must not end the clock, nor reach the process as an uncaught one.
+            try { prompter.update(now - last); } catch (error) { console.error('Error in the self-prompter\'s update:', error); }
             last = now;
         });
         // The bot's connection keeps the process alive, not this.
-        timer.unref?.();
+        clock?.unref?.();
     });
+    // Once the agent is exiting the loop is not started again: the modules are saving.
+    ctx.at('end', () => clearInterval(clock));
     // Taken off the agent, its loop stops with it.
     ctx.own(() => {
         prompter.stop(false).catch(error => console.error('Self-prompting did not stop:', error?.message || error));

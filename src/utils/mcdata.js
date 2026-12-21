@@ -11,6 +11,10 @@ import { loader as autoEat } from 'mineflayer-auto-eat';
 import plugin from 'mineflayer-armor-manager';
 import { editionOf } from '../agent/edition/index.js';
 import { placeClear } from '../agent/library/place_clear.js';
+import { startBotWatches } from './bot_watches.js';
+// Which mobs are enemies depends on what they have done to the bot, which is kept in mobs.js. The names stay here
+// for the many callers of mc.isHostile.
+export { isHuntable, isHostile, isNeutral, isHarmless, isBabyPiglin, isLitCreeper, noteAggro, hasDied } from '../agent/library/mobs.js';
 const armorManager = plugin;
 let mc_version = settings.minecraft_version;
 let mcdata = null;
@@ -58,25 +62,6 @@ function enableFabricRegistrySync(bot) {
  * @typedef {string} BlockName
 */
 
-// Woods whose trees have logs. Newer woods are listed with the version that added them; on an older
-// version their names match nothing, so the list can run ahead of the game.
-export const WOOD_TYPES = ['oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark_oak', 'mangrove', 'cherry',
-    'pale_oak', // 1.21.4+
-    'poplar'];  // 26.3+
-export const MATCHING_WOOD_BLOCKS = [
-    'log',
-    'planks',
-    'sign',
-    'boat',
-    'fence_gate',
-    'door',
-    'fence',
-    'slab',
-    'stairs',
-    'button',
-    'pressure_plate',
-    'trapdoor'
-]
 export const WOOL_COLORS = [
     'white',
     'orange',
@@ -94,7 +79,7 @@ export const WOOL_COLORS = [
     'green',
     'red',
     'black'
-]
+];
 // Doors a hand can open (iron doors need redstone). Newer ones are listed with the version that added
 // them; on an older version their names match nothing, so the list can run ahead of the game.
 export const HAND_OPENED_DOORS = [
@@ -105,8 +90,18 @@ export const HAND_OPENED_DOORS = [
     'pale_oak_door', // 1.21.4+
     'poplar_door', // 26.3+
     'wooden_door', // Bedrock Edition's name for the oak door (docs/core-hooks.md, B5)
-]
+];
 
+/**
+ * Matches the bot's movement hitbox to what a Paper server simulates. Java/Paper use single-precision
+ * floats for a player's width and height; prismarine-physics defaults are doubles, which can leave the
+ * bot a fraction wider or taller than the server's collision box.
+ */
+export function matchServerHitbox(bot) {
+    if (!bot?.physics) return;
+    bot.physics.playerHalfWidth = Math.fround(0.6) / 2;
+    bot.physics.playerHeight = Math.fround(1.8);
+}
 
 /**
  * Throttle position packets to avoid kicks on Paper/Spigot servers.
@@ -178,12 +173,19 @@ export function initBot(username) {
         auth: settings.auth,
         version: mc_version,
         checkTimeoutInterval: 60000,  // 60s keep-alive check (default 30s) — reduces disconnects on slow servers
-    }
+    };
     if (!mc_version || mc_version === "auto") {
         delete options.version;
     }
+    // how many chunks around it the bot asks the server for. The server gives the smaller of this and its own
+    // view-distance, so this is what keeps a bot's world small on a server that lets a player see far
+    // (8 for settings from before there was one, like a saved session's; 0 leaves it to mineflayer, which asks for 12)
+    const view_distance = settings.bot_view_distance ?? 8;
+    if (view_distance > 0) options.viewDistance = view_distance;
 
     const bot = createBot(options);
+    // the tick loop and the mob watches, as on Bedrock: see bot_watches.js
+    startBotWatches(bot);
     bot._client.on('login', packet => {
         const seed = packet.worldState?.hashedSeed ?? packet.hashedSeed;
         if (seed != null) bot.worldIdentity = String(seed);
@@ -221,24 +223,19 @@ export function initBot(username) {
         bot.acceptResourcePack();
     });
 
-bot.once('login', () => {
-    if (!settings.minecraft_version || settings.minecraft_version === 'auto') {
-        mc_version = bot.version;
-    } else {
-        mc_version = settings.minecraft_version;
-    }
-    mcdata = minecraftData(mc_version);
-    Item = prismarine_items(mc_version);
-});
+    bot.on('login', () => {
+        matchServerHitbox(bot);
+        if (!settings.minecraft_version || settings.minecraft_version === 'auto') {
+            mc_version = bot.version;
+        } else {
+            mc_version = settings.minecraft_version;
+        }
+        mcdata = minecraftData(mc_version);
+        Item = prismarine_items(mc_version);
+    });
+    bot.on('spawn', () => matchServerHitbox(bot));
 
     return bot;
-}
-
-export function isHuntable(mob) {
-    if (!mob || !mob.name) return false;
-    const animals = ['chicken', 'cow', 'llama', 'mooshroom', 'pig', 'rabbit', 'sheep'];
-    // Never a baby. Where the game keeps a mob's age differs by edition, so the edition seam is asked.
-    return animals.includes(mob.name.toLowerCase()) && !editionOf(mcdata).isBaby(mob);
 }
 
 /**
@@ -247,7 +244,7 @@ export function isHuntable(mob) {
  * @returns {{baby: boolean, profession: string|null, level: number|null}|null} null when not a villager
  */
 export function villagerOf(mob) {
-    return editionOf(mcdata).villagerOf(mob);
+    return editionOf(mcdata).villagerOf(mob, mcdata);
 }
 
 /**
@@ -261,24 +258,13 @@ export function javaNameOf(name) {
     return editionOf(mcdata).javaNameOf(mcdata, name);
 }
 
-// Mobs the game data types as "mob" or "hostile" that never attack a player who leaves them alone: the
-// golems, the allay, fish and tadpoles, and the neutral mobs that fight back only when provoked.
-// Fork hook (docs/core-hooks.md): also by Bedrock's name for the zombified piglin, `zombie_pigman`.
-const NOT_HOSTILE = new Set(['iron_golem', 'snow_golem', 'copper_golem', 'allay',
-    'cod', 'salmon', 'pufferfish', 'tropical_fish', 'tadpole', 'enderman', 'zombified_piglin', 'zombie_pigman']);
-
-export function isHostile(mob) {
-    if (!mob || !mob.name) return false;
-    return (mob.type === 'mob' || mob.type === 'hostile') && !NOT_HOSTILE.has(mob.name);
-}
-
 // blocks that don't work with collectBlock, need to be manually collected
 export function mustCollectManually(blockName) {
     // all crops (that aren't normal blocks), torches, buttons, levers, redstone,
     const full_names = ['wheat', 'carrots', 'potatoes', 'beetroots', 'nether_wart', 'cocoa', 'sugar_cane', 'kelp', 'short_grass', 'fern', 'tall_grass', 'bamboo',
         'poppy', 'dandelion', 'blue_orchid', 'allium', 'azure_bluet', 'oxeye_daisy', 'cornflower', 'lilac', 'wither_rose', 'lily_of_the_valley', 'wither_rose',
-        'lever', 'redstone_wire', 'lantern']
-    const partial_names = ['sapling', 'torch', 'button', 'carpet', 'pressure_plate', 'mushroom', 'tulip', 'bush', 'vines', 'fern']
+        'lever', 'redstone_wire', 'lantern'];
+    const partial_names = ['sapling', 'torch', 'button', 'carpet', 'pressure_plate', 'mushroom', 'tulip', 'bush', 'vines', 'fern'];
     return full_names.includes(blockName.toLowerCase()) || partial_names.some(partial => blockName.toLowerCase().includes(partial));
 }
 
@@ -307,6 +293,13 @@ export function actsWhenClicked(blockName) {
 const AIR_BLOCKS = new Set(['air', 'cave_air', 'void_air']);
 export function isAir(blockName) {
     return AIR_BLOCKS.has(blockName);
+}
+
+// Snow in each of its block forms: a layer, a full block, and powder snow. All of them break by hand in a moment,
+// though a layer and a block drop nothing without a shovel.
+const SNOW_BLOCKS = new Set(['snow', 'snow_block', 'powder_snow']);
+export function isSnow(blockName) {
+    return SNOW_BLOCKS.has(javaNameOf(blockName)); // Fork hook (docs/core-hooks.md, 78): the list is in Java's names
 }
 
 // The game's own names carry a `minecraft:` namespace, which models often write. The data is keyed by the
@@ -339,7 +332,7 @@ export function getItemId(itemName) {
 }
 
 export function getItemName(itemId) {
-    let item = mcdata.items[itemId]
+    let item = mcdata.items[itemId];
     if (item) {
         return item.name;
     }
@@ -355,7 +348,7 @@ export function getBlockId(blockName) {
 }
 
 export function getBlockName(blockId) {
-    let block = mcdata.blocks[blockId]
+    let block = mcdata.blocks[blockId];
     if (block) {
         return block.name;
     }
@@ -374,7 +367,7 @@ export function getAllItems(ignore) {
     if (!ignore) {
         ignore = [];
     }
-    let items = []
+    let items = [];
     for (const itemId in mcdata.items) {
         const item = mcdata.items[itemId];
         if (!ignore.includes(item.name)) {
@@ -397,7 +390,7 @@ export function getAllBlocks(ignore) {
     if (!ignore) {
         ignore = [];
     }
-    let blocks = []
+    let blocks = [];
     for (const blockId in mcdata.blocks) {
         const block = mcdata.blocks[blockId];
         if (!ignore.includes(block.name)) {
@@ -464,10 +457,10 @@ export function isSmeltable(itemName) {
 }
 
 export function getSmeltingFuel(bot) {
-    let fuel = bot.inventory.items().find(i => i.name === 'coal' || i.name === 'charcoal' || i.name === 'blaze_rod')
+    let fuel = bot.inventory.items().find(i => i.name === 'coal' || i.name === 'charcoal' || i.name === 'blaze_rod');
     if (fuel)
         return fuel;
-    fuel = bot.inventory.items().find(i => i.name.includes('log') || i.name.includes('planks'))
+    fuel = bot.inventory.items().find(i => i.name.includes('log') || i.name.includes('planks'));
     if (fuel)
         return fuel;
     return bot.inventory.items().find(i => i.name === 'coal_block' || i.name === 'lava_bucket');
@@ -479,7 +472,7 @@ export function getFuelSmeltOutput(fuelName) {
     if (fuelName === 'blaze_rod')
         return 12;
     if (fuelName.includes('log') || fuelName.includes('planks'))
-        return 1.5
+        return 1.5;
     if (fuelName === 'coal_block')
         return 80;
     if (fuelName === 'lava_bucket')
@@ -588,7 +581,7 @@ export function calculateLimitingResource(availableItems, requiredItems, discret
         }
     }
     if(discrete) num = Math.floor(num);
-    return {num, limitingResource}
+    return {num, limitingResource};
 }
 
 /**

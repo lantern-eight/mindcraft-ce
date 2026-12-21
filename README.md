@@ -14,7 +14,7 @@ offer back.
 > ([docs/framework.md](docs/framework.md)). It is released on its own, with versions of its own (tags
 > `framework-vX`), beside the fork's main line on `main` and `bedrock`. The two don't merge into each other.
 
-**It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.60.** The code for
+**It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.70.** The code for
 both is on `framework`. Bedrock Edition needs work in the libraries under the bot that isn't released yet,
 so the `framework-bedrock` branch is `framework` with those libraries pinned, and set up for Bedrock out of
 the box: use `framework` for Java and `framework-bedrock` for Bedrock. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
@@ -40,11 +40,12 @@ says what works, what doesn't and how to try it.
 | **Stuck recovery** | On by default. A walk that isn't getting anywhere tries the next thing instead of the same thing: it looks round, backs out and goes round, digs its way out through plain rock by hand when it is shut in with no pickaxe, and then says where it is stuck and what would help. `stuck_recovery: false` turns it off |
 | **Tool care** | On by default. A walk that digs its way uses a plain tool before an enchanted one, and never a tool's last few uses ([how](docs/tool-care.md)). `tool_care: false` turns it off |
 | **Trips** | On by default. `!goToXZ` goes to a place by x and z alone, and it and `!goToXYZ` say how a trip may get there: on foot only, digging, building, or any ([how](docs/trips.md)). `trips: false` leaves them out |
+| **Training traces** | On by default. Every model request and reply, and what happened in the game around them, recorded on your own disk in files a program can read, so a run of the bot can later teach or score a model ([what is written](docs/training-traces.md)). API keys are never written. `training: { capture: false }` turns it off |
 | **Corridors** | On by default, with fair play on or off. A walk to somewhere far off is planned twice, as a person crosses country: a rough map of what the bot has seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed. `corridors: false` walks it a stretch at a time toward the goal |
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
 | **Minecraft** | **Java Edition 26.3**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). Older versions may work with `minecraft_version: "auto"`, untested |
-| **Bedrock Edition** | **Bedrock Edition 1.26.60** on the `bedrock` branch, and 1.26.61 to 1.26.63 work the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). The code is on `main` too, behind `minecraft_edition`; the `bedrock` branch adds the libraries it needs |
+| **Bedrock Edition** | **Bedrock Edition 1.26.70** on the `framework-bedrock` branch, and 1.26.71 works the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). The code is on `framework` too, behind `minecraft_edition`; the `framework-bedrock` branch adds the libraries it needs |
 | **Runs on** | Node 22 |
 | **Status** | Experimental. The [changelog](CHANGELOG.md) has the current version, which has a part for each edition, and what changed |
 | **License** | Inherited code is MIT. What this fork adds is CC0 (public domain). See [ATTRIBUTION.md](ATTRIBUTION.md) |
@@ -108,7 +109,7 @@ shapes those its own way.
 So instead of a copy of each feature per edition, the features ask an **edition seam**
 (`src/agent/edition/`): a short list of questions such as "what does this sign say?" or "where is the
 other half of this double chest?", answered once for each edition. Both sets of answers are on
-`main`, so the same fair play, world memory and chest sorting run on either edition, and a new feature
+`framework`, so the same fair play, world memory and chest sorting run on either edition, and a new feature
 needs only the seam's answers for Bedrock to work there too. [docs/edition-seam.md](docs/edition-seam.md) lists every question with each edition's
 answer, and says when new code must go through it.
 
@@ -129,8 +130,9 @@ answer, and says when new code must go through it.
    match it.
 5. Run `node main.js`.
 
-Model providers, profiles, online servers, Docker and the rest are covered in
-[docs/setup.md](docs/setup.md).
+Model providers, profiles, online servers, Docker and the rest are covered in Mindcraft-CE's guides, listed in
+[docs/README.md](docs/README.md): [getting started](docs/getting-started.md), [models](docs/models.md),
+[profiles](docs/profiles.md), [running](docs/running.md) and [configuration](docs/configuration.md).
 
 ## Fair-Play Settings
 
@@ -178,16 +180,18 @@ node tests/live/fairplay_scenarios.js
 | `legs_scenarios.js` | Route planning over only what the bot has seen. |
 | `hazard_scenarios.js` | Walking past the blocks of the natural world that hurt, slow or trap a player: sweet berry bushes, cactus, magma, a lava pool, lit campfires, cobwebs with and without a way round, soul sand and ice before a pit. Each walk must arrive with no health lost and no fall |
 | `narrow_view_scenarios.js` | A player's field of view (`fov_degrees` 70): what is behind the bot unknown to perception and memory until it turns, turning to dig, open and build against a block behind it, refused behind a wall, and turning round toward an enderman without staring |
-| `look_first_scenarios.js` | Skills given a spot by its coordinates look before they decide; `digDown`'s staircase; `goToSurface` |
+| `look_first_scenarios.js` | Skills given a spot by its coordinates look before they decide; `digDown`'s staircase; `goToSurface`; `fillBlocks` under fair play (cheat mode refused, the box filled by hand) |
 | `travel_scenarios.js` | Ordinary travel and picking items up, with fair play off; stuck recovery: shut in by stone, and stuck against deep snow |
 | `explore_scenarios.js` | `!explore` and `!exploreFor`: a heading kept, a wall gone round, a lake not swum into, sand found and remembered, a lake seen earlier turned from before reaching it, a bending tunnel followed |
 | `turning_scenarios.js` | Work that turns a lot, timed at the bot's turning speed: gathering from a tree ahead, one behind and a boulder beside, a bridge one block wide, a ladder, a gap to jump, and vines up a tree trunk; a fall or a stall fails it |
 | `mining_scenarios.js` | Mining and digging through `collectBlocks`' own skill on a real server, on either edition: a trunk four logs high, a log overhead, iron ore in view and buried in stone, obsidian, a dig stopped part way and asked again, an enchanted pickaxe's speed, sugar cane cut above its bottom block, and smelting the iron |
 | `villager_scenarios.js` | Villagers, on either edition: a villager's job, level and age, as a real server sends them; `!entities` naming each job, a villager with none, and a child apart; a child not traded with; a cleric's trades shown and one made, the goods counted |
-| `skills_scenarios.js` | Mindcraft's stock skills one at a time, on either edition, with fair play off, each in a small scene of its own: `placeBlock` (also over a thin layer of snow, and not over a block of it), `breakBlockAt`, `equip` (a tool, armor), the chest skills, `discard`, `consume`, `attackNearest`, `goToPosition`, `goToNearestBlock`, `goToBed`, `useDoor` (a shut door, and one already open), `digDown` (also straight after a walk), `wait`, `stay`, `moveAway`, `activateNearestBlock`, `goToNearestEntity`, `useToolOn` (shears on a sheep, a bucket on water), `goToSurface`, `defendSelf`, eating when hungry, and, with a second bot, `goToPlayer`, `giveToPlayer` and `followPlayer` (`--only=useDoor,goToBed` runs the scenes whose names start so) |
+| `skills_scenarios.js` | Mindcraft's stock skills one at a time, on either edition, with fair play off, each in a small scene of its own: `placeBlock` (also over a thin layer of snow, and not over a block of it), `fillBlocks` (by hand, and with cheat mode one `/fill`), `breakBlockAt`, `equip` (a tool, armor), the chest skills, `discard`, `consume`, `attackNearest`, `goToPosition`, `goToNearestBlock`, `goToBed`, `useDoor` (a shut door, and one already open), `digDown` (also straight after a walk), `wait`, `stay`, `moveAway`, `activateNearestBlock`, `goToNearestEntity`, `useToolOn` (shears on a sheep, a bucket on water), `goToSurface`, `defendSelf`, eating when hungry, and, with a second bot, `goToPlayer`, `giveToPlayer` and `followPlayer` (`--only=useDoor,goToBed` runs the scenes whose names start so) |
 | `threat_scenarios.js` | The creeper reflex: a lit fuse read off a real server, how fast it steps away from a creeper seen lit or only heard, how far off it is at the blast, a following creeper finished or left behind, standing orders to fight or flee creepers, a bot cornered by a lit creeper with a shield and without, and no false alarms among other mobs or at a lightning strike (`--runs=` sets the timing runs, 5 by default) |
 | `mob_scenarios.js` | The mob reflex, the fight and the enderman gaze guard: what the edition seam reads off a real server (a mob's target and aim, a hit's side), backing away from two zombies, cover from a skeleton, a skeleton in a pen with no cover with a shield and without, hits from something unseen, running at low health, a lone zombie fought, standing orders (an armed bot fighting two zombies, backing away from a zombie when told, ignoring or fighting a skeleton when told), an enderman never stared at, how often a night full of mobs interrupts the bot, and how many path searches the reflexes ask for standing by (`--stock` runs the last two with Mindcraft's own reflexes, to compare) |
 | `danger_scenarios.js` | Danger zones: a walk across an arena going round where illagers were seen, against the same walk with no zone; a walk out of the middle of a zone; the zones an evoker in view, a skeleton aiming and an explosion heard leave |
+| `combat_scenarios.js` | Mindcraft-CE's ranged and pack fighting, under the good-neighbor rules: a skeleton on a ledge shot down with a bow, a blaze shot down, no arrow at an archer behind a wall, none that meets another player in the line of fire (a shot lobbed over their head is let go), none at a named skeleton, the sword in hand for phantoms with no bow, a zombie pack beaten on the ground by the fight (with `--stock` and fair play off, built away from), a small slime swiped at. With `--stock`, Mindcraft's own reflexes. The fleet also runs it with fair play off |
+| `survival_scenarios.js` | Getting out alive with no orders: out of a lava pool (at its edge, in its middle, two deep), up through the one hole in a stone lid or through ice before the air runs out, up from the bottom of a pond; a bucket filled from a doorway without stepping in the pool; a pickaxe that breaks part way; eating to heal when hurt and not full (Mindcraft-CE's `self_preservation`); one torch set down where the bot stands idle with none near |
 | `fight_arena.js` | How well the bot fights, measured rather than checked: rounds of zombies, skeletons and spiders against kits from bare hands to iron and shield, each run several times, recording wins, time, damage, swings, swings per kill and hits the shield stopped (`--runs`, `--only`, `--kit`, `--fair=off`, `--orders=none`, `--shield=between`, `--out`). A yardstick for changes to how the bot fights; `arena_meter.js` holds the measures it shares with its Bedrock twin, `bedrock_fight_arena.js` |
 | `routing_head_to_head.js` | Long trips over natural land, measured rather than checked, four ways: fair play off with no map (Mindcraft-CE's own travel on its checkout, this fork's routing on this one), this fork's fair play with world memory, Mindcraft-CE's cartography map with all the bot loaded, and that map fed only what world memory holds (`--contender=stock`, `ours`, `theirs` or `together`, one a run, side by side on their own `--port` and `--map-port`; `--routes`, `--runs`, `--out`; `--night` makes the trips at midnight with monsters about, and records the health they cost; `--no-reflexes` leaves out this fork's threat reflexes, which a trip otherwise has as the bot does). Dry ground, a lake, a wide bay, a mountain unseen and seen first, a second mountain held out (frozen peaks, beyond the kept land), a deep hole, a forest, a taiga, a marsh, a cave system and a climb from a deep cave to the surface: there and back, with time, distance, climb, time in water and blocks dug. Six more routes are in a second, hillier land, held out too (high ground, a lake, a bay, a mountain, a forest and a canyon): a run plays one land, so they are asked for by name. The two map contenders need a checkout of the map program (`MC_TEST_CARTOGRAPHY`, see `tests/helpers/cartography_service.js`). Each land is made once from its seed and kept (`tests/helpers/seeded_land.js`); `routing_scout.js` finds routes in it, and `cave_scout.js` the ones underground: it saves what a box of either edition's land holds, lists its cave systems, says how alike the two editions' caves are, and finds route ends both have (the editions make a seed's big caves alike, so the cave routes have the same ends on both). `--planner=stretches`, `tiles`, `heights` or `far` picks how this fork's bot makes a long walk, to compare them. `routing_meter.js` holds what it shares with its Bedrock twin, `bedrock_routing_head_to_head.js` |
 | `routing_model.js` | The head-to-head's routes with a model at the wheel: a real agent (`main.js`, MindServer and all) is put at a route's start, a player asks it to go to the end in the words Cartography for Mindcraft's results used, and back if it got there. It records each trip as the head-to-head does (arrived within 5 blocks, time, distance, deaths), what the agent said, and the tokens and cost the trip took from the agent's own usage meter. `--contender=stock`, `ours` or `theirs`, `--model=` (**a paid model: ask first**), `--routes`, `--runs`. `fleet.js --driver=model --model=` runs it over the machines, handing each run the model's key in its environment. To measure plain Mindcraft-CE, `fleet.js --code-java=<ref>` runs another Git ref's `src/`, `profiles/`, `main.js` and `settings.js` with this checkout's tests, on the libraries `--libs-java=` names; it works for the head-to-head too |
@@ -202,8 +206,9 @@ node tests/live/fairplay_scenarios.js
 | `farming_scenarios.js` | Tending a field: only ripe crops cut, every cell replanted, nothing trampled, a field behind the bot found by looking, a stranger's field left alone; making a field by water, growing one from its edge, keeping clear of a stranger's; the harvest taken to the chests by the field that are for it; melons and pumpkins picked and their stems left; bone meal made at a composter and young wheat ripened with it; its own field tended on its own idea; a ripe crop whose dig fails cut on a later pass; sugar cane cut above its bottom block |
 | `storage_agent_scenarios.js` | The whole agent, told about chests in plain words, on either edition: "that chest is mine", "sort my chests", "keep them tidy", with the chests read back by a second player of the script's own. On recorded replies by default; `--live-model` asks a real model (`--model=`, **paid: ask first**) and reports how often each step came out right over `--runs=` conversations |
 | `smelting_scenarios.js` | Smelting: the glass test, with the furnace found again while it burns, fuel from logs made into planks, a furnace placed and picked up, a furnace in use left alone, one behind a wall not used, a remembered furnace cleared, a smelt stopped half way and gone on with, a furnace loaded and left and collected, and lava from a lava cauldron, with the empty bucket for it in the bag, in the bot's own chest, or on its shelf, sand shared between a row of three furnaces, and raw iron put in a blast furnace and raw beef in a smoker |
-| `crafting_scenarios.js` | Crafting through `craftRecipe` on a real server, on either edition, several rounds of each: planks from four logs, sticks straight after, sixteen sticks in a row, the planks' recipe chosen over bamboo when sticks are asked for twice over, and three pickaxes at a table the bot puts down |
+| `crafting_scenarios.js` | Crafting through `craftRecipe` on a real server, on either edition, several rounds of each: planks from four logs, sticks straight after, sixteen sticks in a row, the planks' recipe chosen over bamboo when sticks are asked for twice over, three pickaxes at a table the bot puts down, and a stone pickaxe and a furnace from two of the stones their recipes take |
 | `agent_scenarios.js` | The whole agent (the MindServer, an agent's own process, a real server) on recorded replies, on either edition: a crafting goal through the Brain, Task and RP roles, its logs taken from a tree the bot has to look round for; a minute idle with no model asked; and a dig cancelled part way by "stop". `--live-model` runs the crafting goal with a real model (`--model=`, **paid: ask first**) |
+| `gym.js` | Not a test of the code but a measure of a model: it plays small scenarios as the whole agent (collect logs, craft a pickaxe, say what it holds), a program checks each one, and the round is a table of how many passed and what they cost. Every run is recorded as a training trace with its verdict. Without a profile it plays recorded replies, which is free and checks the gym itself; with one it asks that profile's models, which a hosted provider charges for. See [docs/gym.md](docs/gym.md) |
 | `narration_scenarios.js` | The whole agent's automatic behaviours beside the model's own work, on recorded replies, on either edition: three torches placed by the model's calls while automatic torch placing keeps out of the way, what of it reaches chat, and the automatic placing back once the agent is idle |
 
 The scripts that run fair play use strict's view, a player's screen. `MC_TEST_VIEW=all` (or `--view=all`)
@@ -216,10 +221,13 @@ takes about as long as its longest script.
 `MC_TEST_TURN=instant` (or `--turn=instant`) has the bot turn its head at once, as mineflayer does, instead of
 at strict's speed, to measure what a player's turning costs a scene; the fight arena takes both switches too.
 `MC_TEST_FAIR=off` (or `--fair=off`) runs a scene with fair play off, for what works without it: the world
-memory script (`memory_scenarios.js`) then checks that memory still records only what was in view.
+memory script (`memory_scenarios.js`) then checks that memory still records only what was in view. The suite
+runs the fighting and staying-alive scripts (`combat_scenarios.js`, `mob_scenarios.js`,
+`survival_scenarios.js`) once more with fair play off, as a server with it off plays them; a scene that needs
+fair play, such as a hit from something unseen, is skipped there and says why.
 
 Every script in the suite is one set of scenes for both editions. `--edition=bedrock` (or
-`MC_TEST_EDITION=bedrock`) runs one on a throwaway Bedrock server instead, on `bedrock`'s libraries (see
+`MC_TEST_EDITION=bedrock`) runs one on a throwaway Bedrock server instead, on `framework-bedrock`'s libraries (see
 [docs/bedrock.md](docs/bedrock.md)), and `fleet.js --suite=java,bedrock` runs them all on both.
 `tests/live/stage.js` holds what differs between the two consoles, so a scene is written once.
 
@@ -232,7 +240,7 @@ Claude and checks that the requests are read from Claude's prompt cache (see
 
 `fairplay_perception_bench.js` times fair play's perception rather than checking it, once per release. It
 makes a world of normal terrain from a fixed seed, takes each timing five times, and compares the middle
-values with the last release's, kept in `tests/live/perception_bench_results.json` under the seed and game
+values with the last release's, kept in `tests/live/perception_bench_results/` (a file for each release) under the seed and game
 version they were measured on (one seed makes different land in different game versions). It fails if a fair
 timing is more than 1.5 times its last value plus 3 ms; `--record` saves the result for the version in
 `package.json`. Its plain timings are taken seeing all around, as releases before the narrow view were; those
@@ -267,12 +275,14 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/framework.md](docs/framework.md) | How a feature attaches to an agent: modules and their manifests, the kernel, lifetimes, the order everything runs in, and modules of your own |
 | [docs/prompt-caching.md](docs/prompt-caching.md) | How a model request is laid out so its start repeats, and the cache markers Claude gets |
 | [docs/edition-seam.md](docs/edition-seam.md) | What differs between Java and Bedrock below mineflayer, the one place this fork asks about it, and how to add a question |
-| [docs/setup.md](docs/setup.md) | Setup and configuration: providers, profiles, servers, Docker (inherited from Mindcraft-CE) |
+| [docs/training-traces.md](docs/training-traces.md) | What a run of the bot records for training: every model request and reply, what happened around them, where the files go and how to turn it off |
+| [docs/gym.md](docs/gym.md) | Measuring a model as the whole agent: small scenarios a program checks, the table a round gives, and its recorded examples |
+| [docs/README.md](docs/README.md) | Mindcraft-CE's guides: getting started, models and providers, profiles, running on servers and in Docker, configuration (inherited) |
 | [docs/agent-system.md](docs/agent-system.md) | Native tools and the Brain, Task and RP agents (inherited) |
 | [docs/bedrock.md](docs/bedrock.md) | Bedrock Edition: what works, what doesn't, how to try it and how to test it |
 | [docs/core-hooks.md](docs/core-hooks.md) | Every edit this fork makes to an inherited file, and why |
 | [docs/FAQ.md](docs/FAQ.md) | Common problems (inherited) |
-| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions. On the `bedrock` branch, `CHANGELOG-bedrock.md` adds what its library pins changed |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions. On the `framework-bedrock` branch, `CHANGELOG-bedrock.md` adds what its library pins changed |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | Credits, and which license covers which files |
 
 ## Where It Came From
@@ -324,7 +334,7 @@ The merge is the easy part. What to expect, and what to do after it:
 
 | What upstream changed | What happens | What to do |
 |---|---|---|
-| `README.md` | A conflict every time, because this fork's is rewritten | Keep this one. Copy anything useful from theirs into [docs/setup.md](docs/setup.md) |
+| `README.md` | A conflict every time, because this fork's is rewritten | Keep this one. Setup and configuration live in Mindcraft-CE's guides under `docs/` ([docs/README.md](docs/README.md)), which merge as they are |
 | A file this fork hooks | Usually merges by itself. Now and then, a conflict at the hook | Fix it by hand. [docs/core-hooks.md](docs/core-hooks.md) lists every hook and why it is there |
 | New code that searches the bot directly | Merges cleanly | A lint test fails and names the line. Send the search through `world.js` |
 | A change next to one of this fork's own edits | Merges cleanly but can come out wrong: a function both sides added, now there twice, or this fork's condition left in front of their new branch so it never runs | Read `git diff HEAD` of every inherited file that merged by itself |

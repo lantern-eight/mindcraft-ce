@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Live scenarios for staying alive in lava and water (no model calls, free to run).
+// Live scenarios for staying alive: in lava and water, hurt, and in the dark (no model calls, free to run).
 //   node tests/live/survival_scenarios.js [--edition=java|bedrock] [--port=55945] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker and the `bedrock` branch's libraries (stage.js).
@@ -15,7 +15,9 @@
 //   - at the bottom of an open pond: it must come up and stay there, not wander off;
 //   - sent to fill a bucket at a pool it can only reach through a doorway: it must find the doorway, fill the
 //     bucket from there, and never set foot in the pool;
-//   - collecting iron ore with a pickaxe that breaks part way: it must stop with what it got and say why.
+//   - collecting iron ore with a pickaxe that breaks part way: it must stop with what it got and say why;
+//   - hurt and not full, with bread: it must eat until its health comes back (Mindcraft-CE's self_preservation);
+//   - idle with torches, and no torch near: it must set one down where it stands (the torch_placing mode).
 // The test peeks at raw world data to check; the bot never may.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,7 +26,7 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
-import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
+import { fairPlaySettings, faceToward, LIVE_FAIR } from '../helpers/live_view.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -59,7 +61,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const skills = await import('../../src/agent/library/skills.js');
 
@@ -83,8 +85,10 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: tempDir('survival-memory-') });
-    assert.ok(fair, 'fair play installed');
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('survival-memory-') });
+    assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('survival-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
     bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
@@ -500,6 +504,53 @@ try {
         assert.match(outcome.text, /Missing the required tool|tool/i, JSON.stringify(outcome));
         assert.ok(outcome.rawIron >= 1 && outcome.rawIron <= 2, JSON.stringify(outcome));
         assert.ok(outcome.heapGrewMb < 200, `memory ran away: ${JSON.stringify(outcome)}`);
+        return outcome;
+    });
+
+    const carried = name => bot.inventory.items().filter(item => item.name === name).reduce((n, item) => n + item.count, 0);
+
+    // ---- Eating to heal ----
+    // Mindcraft-CE's self_preservation eats at once when the bot is hurt (12 or under) and not full enough for
+    // health to come back (food under 18), with nothing hostile in reach: waiting for the hunger bar costs a
+    // fight. Hunger, given for a while, takes the bot's food down first.
+    await step('eat to heal: hurt and not full, with bread, the bot eats and its health comes back', async () => {
+        const Z = 380;
+        await build(4, Z - 6, 16, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 16 ${G - 1} ${Z + 6} stone`]);
+        await ready(10, Z);
+        await stage.giveEffect(NAME, 'hunger', 60, 100);
+        await waitFor(() => bot.food <= 15, 40000, () => `food still at ${bot.food}`);
+        await stage.clearEffects(NAME);
+        await cmd(`give ${NAME} bread 8`);
+        await waitFor(() => carried('bread') === 8, 5000, () => `${carried('bread')} bread`);
+        await stage.hurt(NAME, 10);
+        await waitFor(() => bot.health <= 12, 5000, () => `health ${bot.health}`);
+        const low = bot.health, foodBefore = bot.food;
+        await waitFor(() => bot.food >= 18, 20000, () => `food ${bot.food}, health ${bot.health}, ${carried('bread')} bread left: ${bot.modes.behavior_log.trim().split('\n').slice(-4).join(' | ')}`);
+        await waitFor(() => bot.health >= low + 2, 30000, () => `health ${bot.health} from ${low}, food ${bot.food}`);
+        const outcome = { low, foodBefore, ate: 8 - carried('bread'), health: round1(bot.health), food: bot.food };
+        await after();
+        return outcome;
+    });
+
+    // ---- A torch where it is dark ----
+    // The torch_placing mode sets one down where the bot stands when it is idle, has torches, and sees none
+    // within 6 blocks; the torch is placed by hand, within reach, like any other block.
+    await step('torches: idle with torches and none near, the bot sets one down where it stands', async () => {
+        const Z = 400;
+        await build(4, Z - 6, 16, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 16 ${G - 1} ${Z + 6} stone`]);
+        await ready(10, Z);
+        await cmd(`give ${NAME} torch 4`);
+        const torchesNear = () => {
+            let n = 0;
+            for (let x = 4; x <= 16; x++) for (let z = Z - 6; z <= Z + 6; z++) for (let y = G; y <= G + 2; y++)
+                if (/torch/.test(rawName(x, y, z) ?? '')) n++;
+            return n;
+        };
+        await waitFor(() => torchesNear() >= 1, 20000, () => `no torch set down, ${carried('torch')} held`);
+        await delay(6000);
+        const outcome = { placed: torchesNear(), held: carried('torch') };
+        await after();
+        assert.equal(outcome.placed, 1, `one torch, not one every few seconds: ${JSON.stringify(outcome)}`);
         return outcome;
     });
 

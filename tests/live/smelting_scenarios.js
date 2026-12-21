@@ -25,6 +25,7 @@ import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55940);
 const NAME = 'Smelter';
@@ -54,7 +55,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installSmelting } = await import('../../src/agent/smelting/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { installStorage } = await import('../../src/agent/storage/install.js');
@@ -72,7 +73,7 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        openChat: () => {}, handleMessage: async (source, run) => (typeof run === 'function' ? run() : undefined),
+        openChat: () => {}, handleMessage: turnOf(async (source, run) => (typeof run === 'function' ? run() : undefined)),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -81,7 +82,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('smelting-memory-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('smelting-memory-') });
     assert.ok(handle, 'fair play installed');
     const smelting = installSmelting(agent, { jobsDir: tempDir('smelting-jobs-') });
     assert.ok(smelting, 'smelting installed');

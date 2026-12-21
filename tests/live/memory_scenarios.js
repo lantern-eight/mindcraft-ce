@@ -26,6 +26,7 @@ import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55924);
 const NAME = 'Rememberer';
@@ -66,7 +67,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installWorldMemory } = await import('../../src/agent/memory/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
@@ -115,7 +116,7 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        openChat: () => {}, handleMessage: () => {},
+        openChat: () => {}, handleMessage: handling(() => {}),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -127,7 +128,7 @@ try {
     const memoryDir = tempDir('memory-live-');
     const MEMORY_DIR = memoryDir;
     // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
-    installFairPlay(agent, { memoryDir });
+    fairPlayAsAtStart(agent, { memoryDir });
     const handle = installWorldMemory(agent, { memoryDir });
     assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);

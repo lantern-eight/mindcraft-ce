@@ -13,6 +13,7 @@ import { compileArea, createProtector } from '../../src/agent/neighbor/protect.j
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { placeCostAt } from '../../src/agent/library/place_costs.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
 const freshDir = () => tempDir('neighbor-areas-');
 
@@ -112,7 +113,7 @@ function agentOn(world, { at = [0, 1, 0] } = {}) {
     bot.dig = async () => {};
     bot.game = { dimension: 'overworld' };
     const said = [];
-    return { agent: { bot, name: 'Bot', handleMessage: async () => false, openChat: text => said.push(text) }, bot, said };
+    return { agent: { bot, name: 'Bot', handleMessage: handling(async () => false), openChat: text => said.push(text) }, bot, said };
 }
 const openField = () => {
     const world = fixtureWorld({ min: [-32, -4, -32], max: [32, 16, 32] });

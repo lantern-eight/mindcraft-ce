@@ -8,19 +8,21 @@
 // for whoever asked.
 //
 // The agent never says outright who a command is for, so this pieces it together from two places:
-//   - Every message the agent handles comes in through `agent.handleMessage(source, ...)`, and a message stays
-//     "being handled" until whatever it led to is done. One interceptor of that method (the `turn` band of
-//     `MESSAGE`, points.js) keeps the list of who is being answered, for every module that asks.
+//   - Every message the agent answers, and every command a player runs on it, is the agent's turn (`TURN`,
+//     points.js): the model answering a message in history, or the command running. A turn lasts until
+//     whatever it led to is done. One interceptor in its `turn` band keeps the list of who is being answered,
+//     for every module that asks. A player's chat waiting on the listen cooldown counts once its answer starts.
 //   - With native tools on, a task can outlive the message that started it. The task keeps who it is for
 //     (`agent.taskAgent.source`) for as long as it runs.
 // A message from the system or the bot's own name is the bot prompting itself (origin.js). Another bot counts
-// as a player here: what it asks for, it asked for.
+// as a player here: what it asks for, it asked for. The MindServer page's user under its default name (ADMIN) is
+// no player in the game, so no one: what they ask for is neither a player's nor the bot's own idea.
 //
 // The answer errs one way on purpose. When a player is anywhere in the picture, the request counts as asked
 // for: the bot must never refuse a player because of a guess. And when nothing can be told, the answer is
 // "unknown", which the modules treat as allowed.
 import { kernelFor } from '../framework/index.js';
-import { ASKER, MESSAGE } from './points.js';
+import { ASKER, TURN } from './points.js';
 import { originOf, isOwnPrompting } from './origin.js';
 
 /**
@@ -50,9 +52,9 @@ function keep(agent, kernel) {
     const answering = [];       // the messages being handled now, oldest first
     const origin = source => originOf(agent, source);
     const isSelf = source => isOwnPrompting(origin(source));
-    const isName = source => origin(source) !== 'unknown';
+    const isName = source => !['unknown', 'admin'].includes(origin(source));
 
-    kernel.intercept(MESSAGE, 'turn', (next, source, ...rest) => {
+    kernel.intercept(TURN, 'turn', (next, source, ...rest) => {
         const entry = { source };
         answering.push(entry);
         const done = () => { const i = answering.indexOf(entry); if (i >= 0) answering.splice(i, 1); };

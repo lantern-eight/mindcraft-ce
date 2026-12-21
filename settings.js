@@ -1,5 +1,5 @@
 const settings = {
-    "minecraft_version": "auto", // "auto" for whatever the server runs, a Java version such as "26.3", or a Bedrock one such as "1.26.60"
+    "minecraft_version": "auto", // "auto" for whatever the server runs, a Java version such as "26.3", or a Bedrock one such as "1.26.70"
     // Which Minecraft the server runs: "java" or "bedrock". Bedrock Edition needs the libraries the
     // `bedrock` branch pins, and that branch defaults to it. For "bedrock", minecraft_version is a Bedrock
     // version or "auto", and port is the Bedrock server's: 19132 unless it was changed. For "java", set
@@ -18,6 +18,7 @@ const settings = {
         "./andy.json",
         // "./profiles/gpt.json",
         // "./profiles/claude.json",
+        // "./profiles/claude_code.json",
         // "./profiles/gemini.json",
         // "./profiles/llama.json",
         // "./profiles/qwen.json",
@@ -96,6 +97,18 @@ const settings = {
         "goal_check": true // evidence-based goal checks; used with Brain mode
     },
 
+    // Training traces: every model request and reply, and what happened in the game around them, recorded under
+    // training/<name>/ so that a run of the bot can later teach or score a model. Nothing is sent anywhere,
+    // and API keys are never written; chat and names are recorded as they were. See docs/training-traces.md.
+    "training": {
+        "capture": true, // false records nothing
+        "includeImages": true, // false leaves pictures out of the record
+        "maxRunMb": 500, // a run stops recording when its folder reaches this size
+        // Which model endpoints' replies may be used for training: { rule, provider, host, model, trainingUse }.
+        // An endpoint no rule names is unknown, and a run with one is marked not usable.
+        "rules": []
+    },
+
     // Shared usage limits across model roles and decisions. null means no limit.
     // Daily/hourly usage survives restart; session usage resets. In-flight requests can cross a cap.
     // If a configured limit cannot be measured, further requests pause rather than assuming zero usage.
@@ -136,6 +149,7 @@ const settings = {
 
     "chat_ingame": true, // bot responses are shown in minecraft chat
     "language": "en", // translate to/from this language. Supports these language names: https://cloud.google.com/translate/docs/languages
+    "max_ingame_chat_chars": 1000, // max number of characters allowed in a single in-game chat message (avoids being kicked for spam)
     "render_bot_view": false, // show bot's view in browser at localhost:3000, 3001...
 
     // Fair play: the bot may only know and do what a human survival player could.
@@ -227,19 +241,23 @@ const settings = {
     "vision_image_width": 800, // screenshot width in pixels
     "vision_image_height": 512, // screenshot height in pixels
     "vision_image_quality": 85, // JPEG quality (1-100)
-    "blocked_actions" : ["!checkBlueprint", "!checkBlueprintLevel", "!getBlueprint", "!getBlueprintLevel"] , // commands to disable and remove from docs. Ex: ["!setMode"]
+    "blocked_actions" : [], // commands to disable and remove from docs. Ex: ["!setMode"]
     "code_timeout_mins": 10, // minutes generated code is allowed to run. -1 for no timeout
     "relevant_docs_count": 5, // number of relevant code function docs to select for prompting. -1 for all
 
     "max_messages": 15, // max number of messages to keep in context
+    "max_memory_chars": 4000, // length the agent is asked to keep its memory summary under. it is cut off at 1.5 times this
     "num_examples": 2, // number of examples to give to the model
     "max_commands": -1, // max number of commands that can be used in consecutive responses. -1 for no limit
     "show_command_syntax": "full", // "full", "shortened", or "none"
     "narrate_behavior": true, // chat simple automatic actions ('Picking up item!')
     "chat_bot_messages": true, // publicly chat messages to other bots
 
+    "listen_cooldown": 1000, // ms to wait after a player's message before answering, so messages sent in a row are answered together. 0 to answer each at once
+    "bot_view_distance": 8, // chunks around a bot that it asks the server for (the server's view-distance caps it). 0 for mineflayer's default, 12
     "spawn_timeout": 30, // num seconds allowed for the bot to spawn before throwing error. Increase when spawning takes a while.
     "block_place_delay": 0, // delay between placing blocks (ms) if using newAction. helps avoid bot being kicked by anti-cheat mechanisms on servers.
+    "restrict_to_inventory": false, // in cheat or creative mode, place only blocks the bot carries, as in survival. profiles can override
 
     // Optional Cartography map service (https://github.com/milkucha/cartography-service).
     // Off by default. The bot forwards chunks it loads and can read a short terrain summary into

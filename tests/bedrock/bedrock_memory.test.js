@@ -22,8 +22,7 @@ import { openMemory } from '../../src/agent/memory/store.js';
 import { createRecorder } from '../../src/agent/memory/recorder.js';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
 import { tempDir } from '../helpers/temp_dir.js';
-
-const BEDROCK_VERSION = '1.26.60';
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
 function bedrockRegistry() {
     const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);

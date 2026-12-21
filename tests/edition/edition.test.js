@@ -590,3 +590,58 @@ test('what can be eaten is the game data\'s own food table', () => {
 test('Java smelts in all three furnace blocks: they open the same window', () => {
     assert.deepEqual(javaEdition.usableFurnaceKinds(), ['furnace', 'blast_furnace', 'smoker']);
 });
+
+test('Java reads what a mob shows by the name of its entry: shorn, angered, its health and a piglin\'s age', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const entry = (kind, name) => registry.entitiesByName[kind].metadataKeys.indexOf(name);
+    const wool = entry('sheep', 'wool');
+    assert.ok(wool > 0, 'the game data names the wool entry');
+    assert.equal(javaEdition.isShorn(registry, { name: 'sheep', metadata: { [wool]: 0x10 | 14 } }), true, 'a red sheep, shorn');
+    assert.equal(javaEdition.isShorn(registry, { name: 'sheep', metadata: { [wool]: 14 } }), false, 'a red sheep with its wool');
+    assert.equal(javaEdition.isShorn(registry, { name: 'cow', metadata: { [wool]: 0x10 } }), false, 'only a sheep is shorn');
+
+    const flags = entry('enderman', 'mob_flags'), creepy = entry('enderman', 'creepy');
+    assert.equal(javaEdition.isAngered(registry, { name: 'enderman', metadata: { [creepy]: true } }), true, 'an enderman screaming');
+    assert.equal(javaEdition.isAngered(registry, { name: 'zombified_piglin', metadata: { [entry('zombified_piglin', 'mob_flags')]: 0x04 } }), true, 'running at its target');
+    assert.equal(javaEdition.isAngered(registry, { name: 'enderman', metadata: { [flags]: 0 } }), false, 'calm');
+
+    const health = entry('cow', 'health');
+    assert.equal(javaEdition.healthOf(registry, { name: 'cow', metadata: { [health]: 7 } }), 7);
+    assert.equal(javaEdition.healthOf(registry, { name: 'cow', metadata: {} }), null, 'none sent');
+
+    // A piglin keeps its age an entry past where the animals do; by name it is found there.
+    const baby = entry('piglin', 'baby');
+    assert.notEqual(baby, 16);
+    assert.equal(javaEdition.isBaby({ name: 'piglin', metadata: { [baby]: true } }, registry), true);
+    assert.equal(javaEdition.isBaby({ name: 'piglin', metadata: { 16: true } }, registry), false, 'its entry 16 is something else');
+});
+
+test('Java reads a drowned drawing back its trident as about to loose a shot', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const hand = registry.entitiesByName.drowned.metadataKeys.indexOf('living_entity_flags');
+    assert.equal(javaEdition.isDrawing(registry, { name: 'drowned', metadata: { [hand]: 0x01 } }), true);
+    assert.equal(javaEdition.isDrawing(registry, { name: 'drowned', metadata: { [hand]: 0 } }), false);
+});
+
+test('Java tells how far water and lava have run by their level', () => {
+    const registry = registryFactory(GAME_VERSION);
+    const Block = blockFactory(registry);
+    const liquid = (name, level) => Block.fromStateId(registry.blocksByName[name].minStateId + level, 0);
+    assert.equal(javaEdition.liquidLevel(liquid('water', 0)), 0, 'a spring');
+    assert.equal(javaEdition.liquidLevel(liquid('water', 3)), 3, 'spreading');
+    assert.equal(javaEdition.liquidLevel(liquid('lava', 0)), 0);
+    assert.equal(javaEdition.liquidLevel(Block.fromStateId(registry.blocksByName.stone.minStateId, 0)), null, 'not a liquid');
+});
+
+test('Java reads the bot\'s own air from its own entity, and fills it again', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const key = registry.entitiesByName.player.metadataKeys.indexOf('air_supply');
+    const bot = { registry, entity: { metadata: { [key]: 150 } } };
+    const air = javaEdition.airOf(bot);
+    assert.equal(air.read(), 10);
+    bot.entity.metadata[key] = 0;
+    assert.equal(air.read(), 0);
+    air.refill();
+    assert.equal(air.read(), 20);
+    assert.equal(javaEdition.airOf({ registry, entity: { metadata: {} } }).read(), 20, 'nothing sent: full');
+});

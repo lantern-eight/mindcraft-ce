@@ -21,8 +21,9 @@
 // A carried shield goes in the off-hand, and the moves raise it where a player would (shield.js): when an
 // archer draws its bow, or, backing out of its range where the game shows no bow drawn (Bedrock), when the beat
 // of its shots heard says the next is due (shot_beat.js). The
-// shield, eating and the swing share the use-item channel (item_use.js), one owner at a time, so a meal
-// doesn't drop the shield mid-block and the shield doesn't cut a meal short.
+// shield, eating and the swing share the bot's one record of its hand (src/agent/hand.js), one use at a time,
+// so a meal doesn't drop the shield mid-block and the shield doesn't cut a meal short. Mindcraft-CE's arrow
+// watch stands aside for this shield (SHIELD_BEARER).
 //
 // Beside the reflexes, danger zones: the danger watch (danger_watch.js) remembers where the bot met
 // danger for a while (danger_zones.js), and every route the bot plans pays to go deeper into one
@@ -32,7 +33,7 @@
 // ignore, which all three reflexes apply. They start from the profile's `threat_rules`, and the model adds
 // to them by command (order_commands.js), kept in the bot's own folder.
 import { defineModule, runAlone } from '../framework/index.js';
-import { MODES } from '../tick/points.js';
+import { COMBAT_TAKEN, MODES, SHIELD_BEARER } from '../tick/points.js';
 import { COMMANDS } from '../commands/points.js';
 import { createStandingOrders } from './orders.js';
 import { loadSavedOrders, orderCommands, saveOrders } from './order_commands.js';
@@ -45,8 +46,7 @@ import { createFightReflex } from './fight_reflex.js';
 import { createLavaEscape } from './lava_escape.js';
 import { createBreath } from './breath.js';
 import { createClaims } from './claims.js';
-import { createItemUse, shareEating } from './item_use.js';
-import { createShield } from './shield.js';
+import { createShield, shareEating } from './shield.js';
 import { createShotBeat } from './shot_beat.js';
 import { mobsAround } from './mobs.js';
 import { guardGaze } from './gaze.js';
@@ -85,10 +85,10 @@ function setup(ctx) {
     // The reflexes ask whether they can walk to a mob every round; an answer found a moment ago is kept.
     ctx.provide(PATH_VERDICTS, createPathVerdicts());
     const orders = installOrders(ctx, ordersDir ?? `./bots/${agent.name}`);
-    // The use-item channel, shared with the eating plugin.
-    const use = createItemUse();
-    shareEating(ctx, use);
-    const shield = createShield(agent.bot, { use });
+    // One use of the hand at a time: the eating plugin's meals wait while the shield is up.
+    shareEating(ctx);
+    const shield = createShield(agent.bot);
+    ctx.provide(SHIELD_BEARER, true);
     // Lava and water first: they kill sooner than any mob, and self_preservation keeps its turn for a water
     // bucket and for what these leave to it.
     const lava = createLavaEscape();
@@ -126,9 +126,12 @@ function setup(ctx) {
     ctx.register(MODES, mob.mode, { after: creeper.mode.name });
     mob.watch(agent.bot, listen);
     // The fight keeps the stock switch's state: on unless the profile or a command said otherwise.
-    fight = createFightReflex({ claims, orders, shield, use });
+    fight = createFightReflex({ claims, orders, shield });
     fight.mode.on = agent.bot.modes.exists('self_defense') ? agent.bot.modes.isOn('self_defense') : true;
     ctx.register(MODES, fight.mode, { after: 'cowardice', replace: true });
+    // The fight is the mode named self_defense, and the mob and creeper reflexes get the bot away: Mindcraft-CE's
+    // combat decision leaves those to them, and plans for aggression alone.
+    ctx.provide(COMBAT_TAKEN, { defend: true, flee: true, creepers: true });
     fight.watch(agent.bot, listen);
     listen('respawn', () => { mob.clear(); fight.clear(); claims.clear(); beat.clear(); glance.clear(); });
     // A hit from the unseen, and the end of a back-off, reach the glance through the reflexes' own reports.
@@ -149,7 +152,7 @@ function setup(ctx) {
     watch.watch(agent, listen);
     ctx.own(() => watch.stop());
     ctx.own(addPlaceCosts(agent.bot, zones));
-    const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
+    const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
     agent.threatReflexes = handle;
     ctx.own(() => { if (agent.threatReflexes === handle) delete agent.threatReflexes; });
     return handle;

@@ -72,7 +72,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -103,7 +103,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: tempDir('threat-memory-') });
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('threat-memory-') });
     assert.ok(fair, 'fair play installed');
     // Standing orders given in a scene are kept in a folder of its own, never the bot's real one.
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('threat-orders-') });

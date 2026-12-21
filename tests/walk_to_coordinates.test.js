@@ -56,7 +56,9 @@ test('failed walking reports the actual position and surrounding blocks instead 
 });
 
 test('timeout and cancellation stop pathfinding and restore prior movement settings',async()=>{
-    const f=fixture(()=>new Promise(()=>{}));let stops=0;
+    // Walks that never end by themselves; each is ended when the test is over, so the walk's own timers stop.
+    const hung=[];
+    const f=fixture(()=>new Promise((resolve,reject)=>hung.push(reject)));let stops=0;
     f.bot.pathfinder.setGoal=()=>{stops++;};
     const timed=await executeTool(f.agent,'walkToCoordinates',{x:2,y:65,z:3,timeoutMs:1000});
     assert.equal(timed.status,'failed');assert.equal(timed.code,'timeout');
@@ -66,6 +68,7 @@ test('timeout and cancellation stop pathfinding and restore prior movement setti
     await f.agent.actions.stop();
     const cancelled=await pending;assert.equal(cancelled.status,'cancelled');
     assert.equal(stops,2);assert.equal(f.bot.pathfinder.movements,f.old);
+    for (const end of hung) end(new Error('the test is over'));
 });
 
 test('unloaded destinations, flying and false arrival cannot report success',async()=>{

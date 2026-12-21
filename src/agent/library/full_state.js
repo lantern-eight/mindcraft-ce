@@ -11,6 +11,20 @@ import convoManager from '../conversation.js';
 import { narrationConfig } from '../narration.js';
 import { selfPrompterOf } from '../self_prompting/points.js';
 
+// Every mode as data for the MindServer page, keeping the order the mode controller reports.
+export function modesList(modes) {
+    if (!modes) return [];
+    const descriptions = {};
+    if (typeof modes.getDocs === 'function') {
+        for (const line of String(modes.getDocs()).split('\n')) {
+            const match = line.match(/^- (\S+)\((?:ON|OFF)\): (.*)$/);
+            if (match) descriptions[match[1]] = match[2];
+        }
+    }
+    const json = typeof modes.getJson === 'function' ? modes.getJson() : {};
+    return Object.entries(json).map(([name, on]) => ({ name, description: descriptions[name] ?? '', on: !!on }));
+}
+
 export function getFullState(agent) {
     const bot = agent.bot;
 
@@ -44,6 +58,8 @@ export function getFullState(agent) {
 
     // A native loop stays busy between physical actions. Show thinking separately
     // so the dashboard agrees with the activity used by automatic behaviors.
+    // thinking: a request to the model is out and its answer has not come.
+    const thinking = (agent.prompting ?? 0) > 0;
     let activity;
     if (!agent.isIdle()) {
         activity = agent.actions.executing
@@ -52,6 +68,8 @@ export function getFullState(agent) {
     } else if (convoManager.inConversation()) {
         const who = convoManager.activeConversation?.name;
         activity = { current: who ? `Chatting with ${who}` : 'Chatting', kind: 'chatting' };
+    } else if (thinking) {
+        activity = { current: 'Thinking', kind: 'thinking' };
     } else if (selfPrompterOf(agent).isStopped()) {
         activity = { current: 'Stopped', kind: 'stopped' };   // self-prompter OFF: won't act on its own
     } else if (selfPrompterOf(agent).isPaused()) {
@@ -90,6 +108,7 @@ export function getFullState(agent) {
         action: {
             current: activity.current,
             kind: activity.kind,
+            thinking,
             isIdle: agent.isIdle()
         },
         surroundings: {
@@ -107,7 +126,10 @@ export function getFullState(agent) {
                 chestplate: chestplate ? chestplate.name : null,
                 leggings: leggings ? leggings.name : null,
                 boots: boots ? boots.name : null,
-                mainHand: bot.heldItem ? bot.heldItem.name : null
+                mainHand: bot.heldItem ? bot.heldItem.name : null,
+                offHand: typeof bot.getEquipmentDestSlot === 'function'
+                    ? bot.inventory.slots[bot.getEquipmentDestSlot('off-hand')]?.name ?? null
+                    : null
             }
         },
         nearby: {
@@ -116,7 +138,8 @@ export function getFullState(agent) {
             entityTypes: getNearbyEntityTypes(bot).filter(t => t !== 'player' && t !== 'item'),
         },
         modes: {
-            summary: bot.modes.getMiniDocs()
+            summary: bot.modes.getMiniDocs(),
+            list: modesList(bot.modes)
         }
     };
 

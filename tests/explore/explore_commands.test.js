@@ -8,8 +8,6 @@ import { installExplore } from '../../src/agent/explore/install.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ask } from '../../src/agent/framework/index.js';
-import { EXPLORE_WAY } from '../../src/agent/library/points.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 /** An agent whose actions run at once, and legs that walk straight and see nothing unless told. */
@@ -155,25 +153,4 @@ test('the setting turns the commands on, and leaving it out leaves them out', ()
     assert.deepEqual(installed.commands, ['!explore', '!exploreFor']);
     assert.ok(getCommand('!explore', agent));
     assert.ok(getCommand('!exploreFor', agent));
-});
-
-test('installed, it gives the NPC\'s item goals a way of exploring for what they need', async () => {
-    const { agent, pos } = setup({ sees: { name: 'sand', x: 0, y: 63, z: -60 } });
-    // The same pretend legs as the commands get: walking straight, seeing the sand once within 20 blocks.
-    const legsFor = (bot, options) => ({
-        position: () => ({ ...pos }),
-        interrupted: () => false,
-        async walk(point) { pos.x = point.x; pos.z = point.z; return 'arrived'; },
-        async lookAround() { return false; },
-        newGround: angle => (Math.abs(angle + Math.PI / 2) < 1e-6 ? 1 : 0),
-        find: () => (options.targets && Math.hypot(pos.x, pos.z + 60) < 20 ? { name: 'sand', x: 0, y: 63, z: -60 } : null),
-        recall: () => null,
-    });
-    installExplore(agent, { config: { explore: true }, deps: { legsFor } });
-    const way = ask(agent.bot, EXPLORE_WAY);
-    assert.ok(way, 'installed for the bot');
-    const result = await way('sand');
-    assert.equal(result.status, 'ok');
-    assert.match(result.text, /^Found sand/);
-    assert.ok(pos.z < -30, 'it went north, towards the newest ground');
 });

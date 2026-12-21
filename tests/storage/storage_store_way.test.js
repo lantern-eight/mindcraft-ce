@@ -10,6 +10,7 @@ import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 import { ask } from '../../src/agent/framework/index.js';
 import { STORER } from '../../src/agent/storage/points.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -24,7 +25,7 @@ const { bot, room } = fakeChestBot({
 bot.on = () => {};
 const agent = {
     name: 'Keeper', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
-    async handleMessage(source, run) { return run(); },
+    handleMessage: turnOf((source, run) => run()),
 };
 agent.actions = new ActionManager(agent);
 installStorage(agent, {

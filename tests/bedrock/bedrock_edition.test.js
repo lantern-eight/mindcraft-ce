@@ -19,8 +19,7 @@ import { scanSection } from '../../src/agent/perception/block_scan.js';
 import { createPerception, soundSubject } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-
-const BEDROCK_VERSION = '1.26.60';
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
 
 // Game data as a bot has it once the server has said hello: the server says whether state numbers are
 // hashes, and current servers say yes.
@@ -332,8 +331,8 @@ test('Bedrock daylight is worked out from the blocks over a cell, as the game do
     assert.equal(sky(5, -60, 5).sky, 15, 'glass takes none');
     assert.equal(sky(9, -51, 5).sky, 14, 'leaves take 1');
     assert.equal(sky(9, -60, 5).sky, 13, 'and each block more takes its own; the open air between takes none');
-    assert.equal(sky(13, -57, 5).sky, 12, 'ice takes 3');
-    assert.equal(sky(13, -60, 5).sky, 9, 'and water 1 a block');
+    assert.equal(sky(13, -57, 5).sky, 14, 'ice takes 1');
+    assert.equal(sky(13, -60, 5).sky, 11, 'and water 1 a block');
     assert.equal(sky(100, -60, 100), null, 'no chunk there');
 
     // The light spreads sideways, a block dimmer each step, as it does in the game: under one block, or a
@@ -472,6 +471,27 @@ test('a Bedrock creeper\'s lit fuse is its ignited flag', () => {
     assert.equal(bedrockEdition.isFusing(null, { name: 'creeper', metadata: { flags: { ignited: false } } }), false);
     assert.equal(bedrockEdition.isFusing(null, { name: 'creeper', metadata: { 16: 1 } }), false, 'Java\'s entry means nothing on Bedrock');
     assert.equal(bedrockEdition.isFusing(null, { name: 'tnt_minecart', metadata: { flags: { ignited: true } } }), false, 'only a creeper');
+});
+
+test('Bedrock reads a shorn sheep and an angered mob from the entity flags, and leaves Java\'s entries be', () => {
+    assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { flags: { sheared: true } } }), true);
+    assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { flags: { sheared: false } } }), false);
+    assert.equal(bedrockEdition.isShorn(null, { name: 'sheep', metadata: { 18: 0x10 } }), false, 'Java\'s entry means nothing on Bedrock');
+    assert.equal(bedrockEdition.isAngered(null, { name: 'wolf', metadata: { flags: { angry: true } } }), true);
+    assert.equal(bedrockEdition.isAngered(null, { name: 'enderman', metadata: { 17: true } }), false);
+    assert.equal(bedrockEdition.healthOf(null, { name: 'cow', metadata: { 9: 0 } }), null, 'health is not in the metadata on Bedrock');
+});
+
+test('Bedrock tells how far water and lava have run by their depth, under either name', () => {
+    const block = (name, depth) => ({ name, getProperties: () => ({ liquid_depth: depth }) });
+    assert.equal(bedrockEdition.liquidLevel(block('water', 0)), 0);
+    assert.equal(bedrockEdition.liquidLevel(block('flowing_water', 3)), 3);
+    assert.equal(bedrockEdition.liquidLevel(block('flowing_lava', 0)), 0);
+    assert.equal(bedrockEdition.liquidLevel({ name: 'stone', getProperties: () => ({}) }), null);
+});
+
+test('Bedrock leaves the bot\'s air to the adapter, which reads the bot\'s own', () => {
+    assert.equal(bedrockEdition.airOf({}), null);
 });
 
 test('a Bedrock villager is read from its own name and named metadata', () => {

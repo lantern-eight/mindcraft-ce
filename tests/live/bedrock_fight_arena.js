@@ -48,6 +48,9 @@ const KITS = [
     // The shield is given, not put in the off-hand: putting it there is the bot's to do. A Bedrock skeleton
     // shows no bow drawn, so the shield goes up against none of these mobs: the kit checks it changes nothing.
     { name: 'stone sword and shield', commands: [`give ${NAME} stone_sword`, `give ${NAME} shield`] },
+    // The bow kits run only when --kit names them, measured with --orders=none (fight_arena.js says why).
+    { name: 'bow', commands: [`give ${NAME} bow`, `give ${NAME} arrow 64`], named: true },
+    { name: 'bow and stone sword', commands: [`give ${NAME} bow`, `give ${NAME} arrow 64`, `give ${NAME} stone_sword`], named: true },
 ];
 // Summoned the way that gives the same mob every round: a zombie made an adult by its own event.
 const SUMMON_EVENT = { zombie: ' 0 0 minecraft:as_adult', skeleton: '', spider: '' };
@@ -73,7 +76,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { shieldTuning } = await import('../../src/agent/reflexes/shield.js');
@@ -99,7 +102,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    assert.ok(installFairPlay(agent, { memoryDir: tempDir('bedrock-arena-memory-') }), 'fair play installed');
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
+    assert.ok(fairPlayAsAtStart(agent, { memoryDir: tempDir('bedrock-arena-memory-') }), 'fair play installed');
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('bedrock-arena-orders-') });
     assert.ok(reflexes, 'the threat reflexes installed');
     bot.on('threat_reflex', event => events.push(event));
@@ -161,7 +166,7 @@ try {
 
     const raw = names => Object.values(bot.entities).filter(e => names.includes(e.name));
     for (const kit of KITS) {
-        if (KIT && !new RegExp(KIT).test(kit.name)) continue;
+        if (KIT ? !new RegExp(KIT).test(kit.name) : kit.named) continue;
         for (const scene of ROUNDS) {
             if (ONLY && !new RegExp(ONLY).test(scene.name)) continue;
             for (let run = 1; run <= RUNS; run++) {

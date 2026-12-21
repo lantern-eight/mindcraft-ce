@@ -21,6 +21,7 @@ import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55939);
 const NAME = 'Neighbor';
@@ -44,7 +45,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { placeCostAt } = await import('../../src/agent/library/place_costs.js');
@@ -63,7 +64,7 @@ try {
         agent = {
             name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
             prompter: { profile: {}, getInitModes: () => ({}) },
-            openChat: () => {}, handleMessage: () => {},
+            openChat: () => {}, handleMessage: handling(() => {}),
             clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
             requestInterrupt: () => {
                 bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -72,7 +73,7 @@ try {
         };
         agent.actions = new ActionManager(agent);
         initModes(agent);
-        handle = installFairPlay(agent, { memoryDir });
+        handle = fairPlayAsAtStart(agent, { memoryDir });
         assert.ok(handle, 'fair play installed');
         neighbor = installGoodNeighbor(agent, { config, areasDir });
         assert.ok(neighbor, 'good-neighbor rules installed');

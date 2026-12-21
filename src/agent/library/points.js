@@ -32,13 +32,15 @@ export const ATTACK_REACH = defineSlot({ name: 'attack_reach', about: 'Whether a
 export const FACE_BEFORE_HIT = defineSlot({ name: 'face_before_hit', about: 'Turns the bot to a mob before a single hit' });
 
 /**
- * Another way of digging down: `async (bot, distance) => boolean`.
+ * Whether digDown digs a staircase instead of a shaft: true when it does.
  *
  * Mindcraft's digDown digs the column under the bot's feet, and before each block reads the two below it for
- * lava, water or a drop. A player standing there can't see those: they are still inside the ground. Fair play
- * answers with a staircase, which sees each block it will stand on before stepping onto it (stairs_down.js).
+ * lava, water or a drop. A player standing there can't see those: they are still inside the ground. The staircase
+ * is Mindcraft-CE's own, the one goToPosition digs toward a goal far below (`digDownToward` in skills.js), aimed
+ * `distance` blocks down and as far ahead the way the bot faces: it sees each block before the bot stands on it.
+ * Fair play answers true, unless its rules of sight see all round. With no answer, the shaft.
  */
-export const DIG_DOWN_WAY = defineSlot({ name: 'dig_down_way', about: 'Another way of digging down than the column under the feet' });
+export const DIG_DOWN_STAIRS = defineSlot({ name: 'dig_down_stairs', about: 'Whether digDown digs a staircase instead of a shaft', fallback: false });
 
 /**
  * A way of looking for a drop that didn't come: `async (bot, cell, how) => boolean`, true when it did something
@@ -86,16 +88,6 @@ export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and
  * window to the same answer. Stock behavior uses every chest. Asked through `chestRefusal` (chest_rule.js).
  */
 export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
-
-/**
- * A way of going to look for something that isn't near: `async (what) => unknown`, with a block's or a mob's
- * name.
- *
- * Mindcraft's item goal, when what it needs isn't in sight a second time, steps 8 blocks away in any direction
- * and tries again, so a bot that needs sand walks round where it started. Exploring answers with a way that
- * keeps a heading from one call to the next and stops when the thing is in view (src/agent/explore/).
- */
-export const EXPLORE_WAY = defineSlot({ name: 'explore_way', about: 'Goes and looks for a block or mob that is not near' });
 
 /**
  * Another way of smelting: `{ smeltItem(bot, itemName, num), clearFurnace(bot) }`.

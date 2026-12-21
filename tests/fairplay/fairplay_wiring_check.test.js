@@ -12,7 +12,7 @@ import { createPerception } from '../../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { checkFairWiring } from '../../src/agent/fairplay/wiring_check.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { answer } from '../helpers/slots.js';
 import { actionsOver } from '../helpers/actions.js';
@@ -79,7 +79,7 @@ function installedOn(wiringWorld) {
     const agent = { name: 'Fairy', bot, task: null, openChat: () => {}, prompter: { profile: {}, getInitModes: () => ({}) },
         actions: actionsOver(() => agent, async label => { ran.push(label); return { success: true, message: 'done' }; }) };
     initModes(agent);
-    const handle = installFairPlay(agent, { config: { fair_play: 'strict', host: 'h', port: 1 },
+    const handle = fairPlayAsAtStart(agent, { config: { fair_play: 'strict', host: 'h', port: 1 },
         perceptionOptions: { getStateId: w.getStateId, ...NO_BUDGETS }, wiringWorld });
     return { agent, bot, handle, ran };
 }

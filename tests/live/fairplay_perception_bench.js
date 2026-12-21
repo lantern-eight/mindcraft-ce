@@ -13,16 +13,17 @@
 // always makes a world from BENCH_SEED and keeps every result under its seed and game version. A new game
 // version starts a new line of results; a new release on the same game version is compared with the last one.
 //
-// Results live in tests/live/perception_bench_results.json. Timings also depend on the computer they ran on,
+// Results live in tests/live/perception_bench_results/, a file for each release (release_records.js). Timings also depend on the computer they ran on,
 // so compare releases measured on the same one; the mineflayer searches (the raw_ timings) are measured
 // alongside as a yardstick for that. If they moved as much as the fair ones, the computer is the likely cause.
 import { once } from 'node:events';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import { baselineOf, isReleased, recordRefusal } from '../helpers/release_baseline.js';
+import { keepRecord, readRecords } from '../helpers/release_records.js';
 import { vanillaFixture, delay } from './vanilla_fixture.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -39,7 +40,7 @@ const ROUNDS = Number(process.argv.find(a => a.startsWith('--rounds='))?.split('
 // milliseconds: timings of a millisecond or two jump around by more than half from run to run on their own.
 const TOLERANCE = 1.5;
 const SLACK_MS = 3;
-const RESULTS = path.resolve('tests/live/perception_bench_results.json');
+const RESULTS = path.resolve('tests/live/perception_bench_results');
 
 const givenPort = process.argv.find(a => a.startsWith('--port='))?.split('=')[1];
 const record = process.argv.includes('--record');
@@ -174,9 +175,9 @@ console.log(JSON.stringify(result, null, 1));
 // Compare with a result recorded on the same land (same seed, same game version): the release this checkout is
 // built on, or, for the release being made, the one before it (release_baseline.js).
 let failed = false;
-const saved = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : { runs: [] };
+const runs = readRecords(RESULTS);
 if (server) {
-    const sameLand = saved.runs.filter(r => r.seed === result.seed && r.game_version === result.game_version);
+    const sameLand = runs.filter(r => r.seed === result.seed && r.game_version === result.game_version);
     const before = baselineOf(sameLand, release, { released });
     if (!before) {
         console.log(`\nNo result recorded yet for seed ${result.seed} on ${result.game_version}; nothing to compare with.`);
@@ -201,10 +202,8 @@ if (server) {
 
 if (record) {
     // One result per release on each land: running it again for the same release replaces the old one.
-    saved.runs = saved.runs.filter(r => !(r.release === result.release && r.seed === result.seed && r.game_version === result.game_version));
-    saved.runs.push(result);
-    writeFileSync(RESULTS, JSON.stringify(saved, null, 2) + '\n');
-    console.log(`\nRecorded for ${result.release} in ${path.relative(process.cwd(), RESULTS)}.`);
+    const file = keepRecord(RESULTS, result, kept => kept.seed === result.seed && kept.game_version === result.game_version);
+    console.log(`\nRecorded for ${result.release} in ${path.relative(process.cwd(), file)}.`);
 }
 if (failed) console.log(`\nA fair timing is more than ${TOLERANCE}× its last result plus ${SLACK_MS} ms.`);
 setTimeout(() => process.exit(failed ? 1 : 0), 500);

@@ -95,6 +95,8 @@ const BEDROCK_BLOCKS = {
     // An oak door is the plain wooden door there, and which half it is a bit.
     oak_door: ({ half, facing }) => `wooden_door ["minecraft:cardinal_direction"="${facing}","upper_block_bit"=${half === 'upper'}]`,
     // An oak fence gate is the plain fence gate there.
+    // An oak trapdoor is the plain wooden trapdoor there, its way a number as a stair's is, and its top half upside down.
+    oak_trapdoor: ({ facing, half = 'bottom', open = false }) => `trapdoor ["direction"=${{ east: 0, west: 1, south: 2, north: 3 }[facing]},"open_bit"=${open},"upside_down_bit"=${half === 'top'}]`,
     oak_fence_gate: ({ facing, open = false }) => `fence_gate ["minecraft:cardinal_direction"="${facing}","in_wall_bit"=false,"open_bit"=${open}]`,
     trapped_chest: ({ facing }) => `trapped_chest ["minecraft:cardinal_direction"="${facing}"]`,
     barrel: ({ facing }) => `barrel ["facing_direction"=${{ down: 0, up: 1, ...BEDROCK_FACING }[facing]}]`,
@@ -214,10 +216,13 @@ async function javaStage(port) {
         /**
          * Summons a mob that stays where it is put and shows whose it is, one mark at a time: `name` (a name
          * tag), `tamed`, `young`, or `leashedTo` (the cell of a fence it is tied to). With no mark it is a grown
-         * one like any other. Answers false when this edition's console can't make that mark.
+         * one like any other. With `wits` it still looks about and can turn on a player, as in summonStill. Answers
+         * false when this edition's console can't make that mark.
          */
-        async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo } = {}) {
-            const marks = ['NoAI:1b', 'PersistenceRequired:1b', young ? 'Age:-24000' : 'Age:0'];
+        async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo, wits = false } = {}) {
+            // With `wits`, as in summonStill: it looks about and can turn on a player, but takes no step.
+            const still = wits ? 'attributes:[{id:"minecraft:movement_speed",base:0.0}]' : 'NoAI:1b';
+            const marks = [still, 'PersistenceRequired:1b', young ? 'Age:-24000' : 'Age:0'];
             if (name) marks.push(`CustomName:"${name}"`);
             if (tamed) marks.push(JAVA_HORSE_KIN.has(kind) ? 'Tame:1b' : 'Owner:[I;1,2,3,4]');
             if (leashedTo) marks.push(`leash:[I;${leashedTo.join(',')}]`);
@@ -284,6 +289,8 @@ async function javaStage(port) {
          * baby now and then, which runs as fast as a player sprints), a creeper whose blast reaches nothing.
          */
         async summon(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {PersistenceRequired:1b${JAVA_SUMMONED[kind] ?? ''}}`); },
+        /** Summons a slime or a magma cube of the smallest size, one that stays in the world. */
+        async summonSmall(kind, x, y, z) { await cmd(`summon ${kind} ${x} ${y} ${z} {Size:0,PersistenceRequired:1b}`); },
         /**
          * Summons mobs of a kind at `spots` ([x, y, z] each) that all turn on a player in the same moment. Left
          * to themselves each picks its target on a clock of its own; a mob a player hurt turns on that player at
@@ -441,7 +448,8 @@ async function bedrockStage() {
             await cmd(`summon ${kind} ${x} ${y} ${z} 0 0 ${BEDROCK_GROWN[kind]}`);
         },
         // A Bedrock console names a mob as it summons it, and has an event for a tamed one and for a young one.
-        // It can't tie a mob to a fence. The mob is slowed until it can't take a step, as in `summonStill`.
+        // It can't tie a mob to a fence. The mob is slowed until it can't take a step, as in `summonStill`, and
+        // keeps its wits either way.
         async summonOwned(kind, x, y, z, { name, tamed = false, young = false, leashedTo } = {}) {
             if (leashedTo) return false;
             if (name) await cmd(`summon ${kind} ${name} ${x} ${y} ${z}`);
@@ -536,6 +544,10 @@ async function bedrockStage() {
         async summon(kind, x, y, z) {
             await noGriefing();
             await cmd(`summon ${kind} ${x} ${y} ${z}${BEDROCK_SUMMONED[kind] ?? ''}`);
+        },
+        // A Bedrock slime or magma cube is given its size by the event the game's own small ones spawn with.
+        async summonSmall(kind, x, y, z) {
+            await cmd(`summon ${kind} ${x} ${y} ${z} 0 0 minecraft:spawn_small`);
         },
         // A Bedrock console can't have a mob hurt by a player's hand. Mobs leave a player in creative mode
         // alone: summoned while the player is in creative, they all turn on it together once it is back in
