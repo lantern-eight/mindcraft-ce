@@ -144,6 +144,10 @@ releases get stuck in too.
   version it follows. With `minecraft_version` on `"auto"`, a 26.4.1 server passed for 26.4, whose protocol it
   doesn't speak, and the bot failed further on. The message now names the version and the one that works: "a
   26.4 server works". Patch releases the game data lists (26.1.2 and the like) are joined as before.
+- **A block asked for from just inside 4.5 blocks is placed.** `placeBlock` walked nearer only when the bot's
+  feet were more than 4.5 from the spot, while a hand reaches 4.5 from the eye to the block it clicks: from
+  about 4.3 to 4.5 off, the floor under the spot was 4.6 away and the placement was refused with "Move closer
+  first". It now walks nearer until the block to click is within reach. Both editions, any game version.
 
 ## [2.0.0] - 2026-12-21
 
