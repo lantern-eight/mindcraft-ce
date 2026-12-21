@@ -115,14 +115,14 @@ async function runRoute(route, run) {
         const { initBot } = await import('../../src/utils/mcdata.js');
         const { ActionManager } = await import('../../src/agent/action_manager.js');
         const { initModes } = await import('../../src/agent/modes.js');
-        const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+        const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
         const { MemoryBank } = await import('../../src/agent/memory_bank.js');
         const skills = await import('../../src/agent/library/skills.js');
 
         bot = await join(initBot);
         watchConnection(bot);
         const agent = standInAgent(NAME, bot, { ActionManager, MemoryBank });
-        contest = await setUpContender({ contender, agent, modules: { initModes, installFairPlay, skills }, client, mapUrl: map?.url, bedrock: true });
+        contest = await setUpContender({ contender, agent, modules: { initModes, setUpFairPlay: fairPlayAsAtStart, skills }, client, mapUrl: map?.url, bedrock: true });
 
         for (const line of [`gamemode survival ${NAME}`, `clear ${NAME}`, `effect ${NAME} clear`, 'difficulty peaceful',
             'time set noon', 'weather clear', 'gamerule dodaylightcycle false', 'gamerule doweathercycle false']) await cmd(line, 100);

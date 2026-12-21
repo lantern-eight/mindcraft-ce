@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // Answers a slot by hand, for a test that stands in for the module that would (docs/framework.md).
-import { kernelFor } from '../../src/agent/framework/index.js';
+import { kernelFor, kernelOf } from '../../src/agent/framework/index.js';
 
 const answers = new WeakMap(); // kernel -> Map(slot -> takes the answer back)
 
@@ -12,7 +12,7 @@ const answers = new WeakMap(); // kernel -> Map(slot -> takes the answer back)
  * @param {any} value
  */
 export function answer(agentOrBot, slot, value) {
-    const kernel = kernelFor(agentOrBot.bot ? agentOrBot : { bot: agentOrBot });
+    const kernel = kernelOfEither(agentOrBot);
     if (!answers.has(kernel)) answers.set(kernel, new Map());
     const given = answers.get(kernel);
     given.get(slot)?.();
@@ -28,5 +28,10 @@ export function answer(agentOrBot, slot, value) {
  * @returns {() => void} puts the module's answer back
  */
 export function silence(agentOrBot, slot) {
-    return kernelFor(agentOrBot.bot ? agentOrBot : { bot: agentOrBot }).standIn(slot, slot.fallback);
+    return kernelOfEither(agentOrBot).standIn(slot, slot.fallback);
+}
+
+// A bot by itself: the kernel of whatever agent it has, or one made for it alone.
+function kernelOfEither(agentOrBot) {
+    return agentOrBot.bot ? kernelFor(agentOrBot) : kernelOf(agentOrBot) ?? kernelFor({ bot: agentOrBot });
 }

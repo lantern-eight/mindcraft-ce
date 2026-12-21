@@ -22,12 +22,12 @@
 //   8. Its rules of sight and what the bot perceives, answered to whoever asks (perception/points.js). The
 //      routing module asks, and has the pathfinder plan its routes over what the bot has seen, not over
 //      every loaded block (corridor/install.js).
-//   9. Digging down, on each spawn: `digDown` digs a staircase instead of a shaft (stairs_down.js).
+//   9. Digging down, on each spawn: `digDown` digs Mindcraft-CE's staircase instead of a shaft (DIG_DOWN_STAIRS).
 //  10. A wiring check on each spawn: a block buried under the bot must be unknown to world.js. If it
 //      isn't, fair play is not in the way and every action is refused (wiring_check.js).
 // With `fair_play: "off"` (the default when the setting is absent) nothing is installed.
 import { cameraIsFair } from './vision_rule.js';
-import { ask, defineModule, Refusal, runTogether } from '../framework/index.js';
+import { ask, defineModule, Refusal, runAlone } from '../framework/index.js';
 import { resolvePolicy } from './policy.js';
 import { makeChatGuard, guardChat } from './chat_guard.js';
 import { createPerception } from '../perception/perception.js';
@@ -47,15 +47,12 @@ import { lookAroundCommand, lookBeforeSearching, watchLooks } from '../perceptio
 import { lookForMissingDrop } from './missing_drop.js';
 import { createIdleLook } from './idle_look.js';
 import { MODES } from '../tick/points.js';
-import { ATTACK_REACH, DIG_DOWN_WAY, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
-import { digStairsDown } from '../library/stairs_down.js';
+import { ATTACK_REACH, DIG_DOWN_STAIRS, DROP_LOOK, FACE_BEFORE_HIT, SEARCH_LOOK } from '../library/points.js';
 import { withSearchHint } from './commands.js';
-import worldMemory from '../memory/index.js';
 import { asAction } from '../action/as_action.js';
 import { WORLD_MEMORY } from '../memory/points.js';
 import { HEARING, PERCEPTION, SIGHT_RULES } from '../perception/points.js';
 import { fairLegsOf } from '../legs/fair_legs.js';
-import routing from '../corridor/index.js';
 import { scopeOf } from '../scope/scope.js';
 import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
@@ -128,14 +125,14 @@ export const fairPlay = defineModule({
 });
 
 /**
- * Sets fair play up on an agent by hand: a test, a live scene, a host of its own. Set up with it, as at a
- * start: world memory, when its setting is on, since the two share one perception; and routing, which walks the
- * bot over what it has seen.
+ * Sets fair play up on an agent by hand, alone: a test, a live scene, a host of its own. With world memory too,
+ * set the two up together (`runTogether`, docs/framework.md "By Hand"), since memory opens the world under the
+ * rules of sight in force when it is set up.
  * @param {object} agent - the CE Agent, after initModes
  * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the fair-play handle (also stored on agent.fairPlay), or null when off
  */
-export const installFairPlay = (agent, options) => runTogether([fairPlay, worldMemory, routing], agent, options)[0];
+export const installFairPlay = (agent, options) => runAlone(fairPlay, agent, options);
 
 /**
  * @param {object} ctx - the module's context, after initModes. Its options: `perceptionOptions`; `wiringWorld`,
@@ -214,8 +211,9 @@ function setup(ctx) {
                 .map(sound => `heard: ${sound.subject} (${sound.text})`));
         },
         /**
-         * The runner for model-written code (newAction, executeCode, augments). null when policy says
-         * "raw" (stock behavior); throws when it says "off". One runner per agent, created on first use;
+         * The fair runner for model-written code (newAction, executeCode, augments): `{ fairBot, endowments,
+         * compile, runner }`, where `runner` has CE's contract (src/agent/fairplay/code_runner.js). null when
+         * policy says "raw" (CE's sandbox runs it); throws when it says "off". One per agent, made on first use;
          * it looks perception up on each call, so it keeps working after a respawn swaps perception.
          */
         codeRunner() {
@@ -261,7 +259,7 @@ function setup(ctx) {
     // And what the bot hears, for the reflexes and for what the model is told of its surroundings.
     ctx.provide(HEARING, { onHeard: handle.onHeard, lines: handle.heardLines });
     // What the coder and the code agents run the model's code with.
-    ctx.provide(CODE_RUNNER, () => handle.codeRunner());
+    ctx.provide(CODE_RUNNER, () => handle.codeRunner()?.runner ?? null);
 
     // What the stock skills and world.js ask of fair play (library/points.js), answered once, at the first spawn.
     let answered = false;
@@ -282,7 +280,7 @@ function setup(ctx) {
         ctx.provide(FACE_BEFORE_HIT, entity => bot.lookAt(entity.position.offset(0, (entity.height ?? 1) * 0.6, 0), true));
         // Digging down goes as a staircase, so each block the bot stands on next is in view first. The
         // stock way reads the blocks under the floor, which only a bot that sees everything could.
-        if (policy.sight !== 'all') ctx.provide(DIG_DOWN_WAY, (b, distance) => digStairsDown(b, distance, { breakBlockAt: skills.breakBlockAt, log: skills.log }));
+        if (policy.sight !== 'all') ctx.provide(DIG_DOWN_STAIRS, true);
     };
 
     // What the bot perceives in the world it is in. With world memory on, memory opens it for each world and
@@ -301,7 +299,9 @@ function setup(ctx) {
     const onSpawn = life => {
         permissions.check();
         const perception = ask(bot, PERCEPTION);
-        if (!perception) return;
+        // Fair play makes one at the scope unless world memory opened the world, so none means memory did, on a
+        // bot already in the world, before these rules were in force: it would record what the bot can't see.
+        if (!perception) throw new Error('world memory opened this world before fair play\'s rules of sight were in force: set the two up together (runTogether)');
         const fresh = perception !== handle.perception;
         handle.perception = perception;
         if (fresh) handle.scope = scopeOf(bot, config);

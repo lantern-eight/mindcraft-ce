@@ -5,7 +5,7 @@
 // are shaped by the game itself, not by mineflayer: how the states of blocks are numbered, how a chunk
 // section lists the blocks it holds, which sounds and permissions the server sends, where the other half
 // of a double chest is kept, what a sign says, whether a mob is a baby, whether a creeper is about to blow,
-// whether a mob is aiming or has a target, which way a hit came from, what a villager's job is, how far a survival player reaches, what a melee hit does, and how a stack is moved
+// whether a mob is aiming or has a target or has been angered, whether a sheep is shorn, a mob's health, how far water has run, the bot's own air, which way a hit came from, what a villager's job is, how far a survival player reaches, what a melee hit does, and how a stack is moved
 // in an open chest.
 // Fair play, world memory, chest sorting, the threat reflexes and a few of Mindcraft's own commands ask for
 // those here instead of reaching for the shapes themselves, so code written for one game doesn't quietly

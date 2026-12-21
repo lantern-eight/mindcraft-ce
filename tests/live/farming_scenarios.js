@@ -15,6 +15,7 @@ import { openStage, delay, waitFor, GROUND_Y, EDITION } from './stage.js';
 import { LIVE_VIEW, faceExactly, fairPlaySettings } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 // What the test reads off the real blocks differently on each edition. A crop's stage is its `age` on Java
 // and its `growth` on Bedrock, where every crop counts it 0 to 7: beetroot too, which Java has ripe at 3. A
@@ -49,7 +50,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { tendField } = await import('../../src/agent/farming/tend.js');
     const { sowField } = await import('../../src/agent/farming/sow.js');
@@ -156,7 +157,7 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        openChat: () => {}, handleMessage: (source, run) => Promise.resolve(typeof run === 'function' ? run() : undefined),
+        openChat: () => {}, handleMessage: turnOf((source, run) => Promise.resolve(typeof run === 'function' ? run() : undefined)),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -167,7 +168,7 @@ try {
     function agentIdle() { return !agent.actions?.executing; }
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('farming-memory-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('farming-memory-') });
     assert.ok(storeOf(agent), 'fair play installed, with world memory');
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 5 });
 

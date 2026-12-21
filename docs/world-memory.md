@@ -429,7 +429,7 @@ Two helpers that this fork's modules share it imports as they are: who is behind
 (`src/agent/turn/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
 whoever plainly asked for the action; and how the trip in flight may go (`src/agent/library/trip_way.js`), which
 shapes a hop past a blockage on the trail. A waypoint shared in chat it takes in the `answer` band of the
-`message` pipeline (`src/agent/turn/points.js`), before the model is asked.
+`message` pipeline (`src/agent/turn/points.js`), as it comes in: it never goes into history or to the model.
 
 Code outside the folder imports only `index.js`, and `kinds.js` and
 `block_state.js`, which only know about blocks and run nothing (the module's `shares`).

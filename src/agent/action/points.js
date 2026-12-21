@@ -5,7 +5,7 @@
 // A command of the model's, a mode, a reflex and an action resumed all start through the agent's action runner
 // (src/agent/action_runtime.js), which runs this pipeline round its own work. So what stands here stands in the
 // way of all of them, and no module replaces the runner's method.
-import { ask, definePipeline, defineSlot } from '../framework/index.js';
+import { definePipeline, defineSlot } from '../framework/index.js';
 import { toolResult } from '../tool_result.js';
 
 /** The result of an action that was not started because a module refused it, in the shape the runner's own results have. */
@@ -32,13 +32,15 @@ export const ACTION = definePipeline({
 
 /**
  * What runs the code the model writes (`!newAction`, `executeCode`, augments): `() => runner | null`.
- * - A runner (src/agent/fairplay/code_runner.js) compiles the code and hands it what it may touch, in place of
- *   the bot itself.
- * - `null` leaves the code to be run the stock way.
- * - It throws, with words for the model, when code writing is turned off.
- * With no answer the code is run the stock way.
+ * - A runner has Mindcraft-CE's contract (`makeSandboxRunner`, src/agent/coder.js): `compile(src)` takes a function
+ *   expression, `(async (bot, ...inputs) => { ... })`, puts its stop checks in, and returns `{ main, unwrap? }`;
+ *   `main(...inputs)` runs it with the bot the runner hands out and plain values; `unwrap(thrown)` turns what the
+ *   code threw back into the value it threw. Its `gives` lists what the code has in scope, a few words each, for
+ *   the coding prompts (`$CODE_ENV`). Fair play's (src/agent/fairplay/code_runner.js) hands the code a facade of the
+ *   bot that knows only what the bot has seen, and no `require`.
+ * - `null` leaves the code to Mindcraft-CE's sandbox (src/agent/library/sandbox.js), one per agent.
+ * - It throws, with words for the model, when code writing is turned off. That is asked before a model call.
+ * With no answer the code runs in the sandbox. The asker is `codeRunnerFor(agent)` in src/agent/coder.js, at
+ * every use, so an answer that changes while the agent runs is followed.
  */
 export const CODE_RUNNER = defineSlot({ name: 'code_runner', about: 'What runs the code the model writes', fallback: () => null });
-
-/** The runner for an agent's model-written code, as `CODE_RUNNER` says: a runner, null, or a throw. */
-export const codeRunnerFor = agent => ask(agent, CODE_RUNNER)();

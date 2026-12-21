@@ -9,7 +9,7 @@ import { createKernel, followBot, kernelOf, loadExtraModules } from './framework
 import { scopeOf } from './scope/scope.js';
 import selfPrompting from './self_prompting/index.js';
 import vision from './vision/index.js';
-import npcGoals from './npc/index.js';
+import tickReflexes from './tick_reflexes/index.js';
 import fairPlay from './fairplay/index.js';
 import worldMemory from './memory/index.js';
 import routing from './corridor/index.js';
@@ -22,6 +22,7 @@ import farming from './farming/index.js';
 import stuckRecovery from './recovery/index.js';
 import toolCare from './toolcare/index.js';
 import trips from './trips/index.js';
+import training from './training/index.js';
 
 /**
  * The built-in modules, in order. Mindcraft-CE's own come first, on as they always were; each of this fork's is
@@ -32,8 +33,8 @@ export const MODULES = Object.freeze([
     selfPrompting,
     // Mindcraft-CE's camera, with allow_vision, while fair play does not limit sight.
     vision,
-    // Mindcraft-CE's NPC goals, for a profile that has some (npc).
-    npcGoals,
+    // Mindcraft-CE's reflexes on the physics tick, and its record of what the hand is busy with.
+    tickReflexes,
     // First: it locks cheat mode, and makes the fair legs and corridors itself when it is on.
     fairPlay,
     // Records under fair play's rules of sight when they are in force, and its own when not.
@@ -49,6 +50,8 @@ export const MODULES = Object.freeze([
     stuckRecovery,
     toolCare,
     trips,
+    // Last: it records what the others did.
+    training,
 ]);
 
 // How long the modules have to finish at the end. The MindServer kills a process it asked to stop after 5 s.
@@ -92,8 +95,23 @@ export function startModules(agent, manifests, { config = settings } = {}) {
  * What the modules must do before the process exits (save their files), waited for up to a deadline. An agent
  * that never got its modules has nothing to wait for.
  * @param {object} agent
+ * @param {object} [why] - told to every "end" handler
+ * @param {string|null} [why.reason] - why the agent is ending, in words (the shutdown message)
+ * @param {number|null} [why.code] - the exit code
  * @returns {Promise<void>}
  */
-export async function endModules(agent) {
-    await kernelOf(agent)?.end({ deadlineMs: END_DEADLINE_MS });
+export async function endModules(agent, { reason = null, code = null } = {}) {
+    await kernelOf(agent)?.end({ deadlineMs: END_DEADLINE_MS, reason, code });
+}
+
+/**
+ * The modules' end for a process that is going already and waits for nothing (an uncaught error, a
+ * `process.exit` that did not come through the agent's): every "end" handler is called, and what it does at once
+ * is done. World memory's last save is synchronous, so it is written. After `endModules` this does nothing: the
+ * end comes once.
+ * @param {object} agent
+ * @param {{reason?: string|null, code?: number|null}} [why] - as for `endModules`
+ */
+export function endModulesNow(agent, { reason = null, code = null } = {}) {
+    kernelOf(agent)?.end({ deadlineMs: 0, reason, code });
 }

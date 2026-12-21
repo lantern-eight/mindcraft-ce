@@ -30,7 +30,7 @@ export function exploreCommands(options) {
 
 /**
  * Exploring for one or more agents: the two commands, and `run(agent, what, direction, distance)`, the same
- * walk for callers that are already inside an action (the NPC's item goal). `what` is null just to explore.
+ * walk for callers that are already inside an action. `what` is null just to explore.
  * @param {object} options - as for exploreCommands
  * @returns {{commands: object[], run: (agent: object, what: string|null, direction: string, distance: number) => Promise<object>}}
  */

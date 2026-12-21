@@ -64,7 +64,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { SEARCH_HINT: MEMORY_HINT, SEARCH_HINT_NO_MEMORY } = await import('../../src/agent/fairplay/commands.js');
     const SEARCH_HINT = worldMemory ? MEMORY_HINT : SEARCH_HINT_NO_MEMORY; // the sentence an empty search gets
     const { getCommand } = await import('../../src/agent/commands/index.js');
@@ -96,7 +96,7 @@ try {
     bot.on('mining_progress', ({ message }) => agent.actions.reportProgress(message));
     initModes(agent);
     // What the bot remembers goes to a throwaway folder either way, never into this repository.
-    const handle = installFairPlay(agent, {
+    const handle = fairPlayAsAtStart(agent, {
         memoryDir: mkdtempSync(path.join(tmpdir(), 'fair-live-memory-')),
     });
     assert.ok(handle, 'fair play installed');
@@ -387,12 +387,12 @@ try {
         await set(IN_VIEW, 'diamond_ore'); // one on the lump's face, in plain view
         await faceToward(bot, new Vec3(...IN_VIEW).offset(0.5, 0.5, 0.5));
         await delay(800);
-        const runner = handle.codeRunner();
-        const found = await runner.compileBody([], `
+        const { runner } = handle.codeRunner();
+        const found = await runner.compile(`(async bot => {
             const all = bot.findBlocks({ matching: block => block.name === 'diamond_ore', maxDistance: 16, count: 10 });
             const buried = bot.blockAt(new Vec3(${BURIED[0].join(', ')}));
             return { all: all.map(p => [p.x, p.y, p.z]), buried: buried ? buried.name : null };
-        `)();
+        })`).main();
         assert.deepEqual(found.all, [IN_VIEW], JSON.stringify(found));
         assert.equal(found.buried, null);
         return found;

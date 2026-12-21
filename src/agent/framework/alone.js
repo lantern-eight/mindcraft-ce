@@ -14,9 +14,11 @@ import { followBot } from './bot_lifetimes.js';
  * @returns {object}
  */
 export function kernelFor(agent) {
-    // An agent made up round a bot for the occasion (`{ bot }`) is the agent that bot already has a kernel for.
-    const held = kernelOf(agent) ?? kernelOf(agent.bot);
+    const held = kernelOf(agent);
     if (held) return held;
+    // A kernel is one agent's: the one its modules are handed as `ctx.agent`, and whose profile they read. The
+    // kernel this bot has was made for another object, so a module set up through it would be handed that one.
+    if (kernelOf(agent.bot)) throw new Error('This bot already has a kernel, made for another agent object: set the module up on that one, or on this agent before anything is attached to its bot by itself');
     const kernel = createKernel({ agent, config: settings, profile: agent.prompter?.profile ?? {} });
     const bot = agent.bot;
     if (bot && typeof bot === 'object') {

@@ -8,7 +8,7 @@ import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { reachTo, pickTarget, shouldStepBack, openWayTo, charged, fightLetGo, withinLeash, fightMelee } from '../../src/agent/reflexes/melee.js';
 import { createShield } from '../../src/agent/reflexes/shield.js';
-import { createItemUse, EATING } from '../../src/agent/reflexes/item_use.js';
+import { takeHand, itemInUse } from '../../src/agent/hand.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
 import { MOB_RULE } from '../../src/agent/library/points.js';
 import { answer } from '../helpers/slots.js';
@@ -127,12 +127,11 @@ const skeleton = (x, drawing) => ({ id: 7, name: 'skeleton', position: new Vec3(
 
 test('the fight stands behind its shield while an archer draws, and rushes it once the arrow is loosed', async () => {
     const { bot, did, keys } = fighter();
-    const use = createItemUse();
-    const shield = createShield(bot, { use });
+    const shield = createShield(bot);
     let drawing = true, beats = 0, rushedWhileUp = false;
     const mob = () => skeleton(10.5, drawing);
     const outcome = await fightMelee(bot, {
-        first: 7, see: () => mob(), shield, use,
+        first: 7, see: () => mob(), shield,
         shotComing: () => (mob().drawing ? mob() : null),
         stop: () => {
             beats++;
@@ -146,21 +145,20 @@ test('the fight stands behind its shield while an archer draws, and rushes it on
     assert.deepEqual(did.filter(d => d.startsWith('shield')), ['shield up', 'shield down'], 'up for the draw, down after');
     assert.equal(rushedWhileUp, false, 'never moving with the shield up');
     assert.equal(keys.forward, false, 'the keys let go at the end');
-    assert.equal(use.owner(), null, 'the channel is given back');
+    assert.equal(itemInUse(bot), null, 'the hand is given back');
 });
 
 test('the fight swings with the shield down, and neither swings nor raises it in the middle of a meal', async () => {
     const { bot, did } = fighter();
-    const use = createItemUse();
-    const shield = createShield(bot, { use });
-    use.take(EATING);
+    const shield = createShield(bot);
+    const meal = takeHand(bot, 'eat');
     let beats = 0;
     const zombie = { id: 3, name: 'zombie', position: new Vec3(2.0, 64, 0.5), width: 0.6, height: 1.95 };
-    await fightMelee(bot, { first: 3, see: () => zombie, shield, use, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 4 });
+    await fightMelee(bot, { first: 3, see: () => zombie, shield, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 4 });
     assert.deepEqual(did, [], 'no swing, no shield, while eating');
-    use.release(EATING);
+    meal();
     beats = 0;
-    await fightMelee(bot, { first: 3, see: () => zombie, shield, use, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 2 });
+    await fightMelee(bot, { first: 3, see: () => zombie, shield, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 2 });
     assert.deepEqual(did, ['swing 3'], 'the zombie in reach comes first; the shield stays down to swing');
 });
 

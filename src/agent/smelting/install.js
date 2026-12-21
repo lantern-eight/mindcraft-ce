@@ -4,8 +4,8 @@
 // Smelting is its own feature behind its own setting (`smelting`). It needs nothing else from this fork:
 // with fair play off it finds furnaces the way stock Mindcraft does, and with fair play on only the ones
 // the bot has seen or remembers, because it asks world.js. It takes over Mindcraft's `smeltItem` and
-// `clearNearestFurnace` through the SMELT_WAY slot (library/points.js), so `!smeltItem`, `!clearFurnace`, model-written code
-// and the NPC's item goals all smelt this way. It adds `!loadFurnace`, `!collectFurnace` and `!furnaces`
+// `clearNearestFurnace` through the SMELT_WAY slot (library/points.js), so `!smeltItem`, `!clearFurnace` and
+// model-written code all smelt this way. It adds `!loadFurnace`, `!collectFurnace` and `!furnaces`
 // for a furnace loaded and left, and says on the next result when one should be done.
 import { ask, defineModule, runAlone } from '../framework/index.js';
 import { COMMANDS } from '../commands/points.js';

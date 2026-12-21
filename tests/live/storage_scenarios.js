@@ -25,6 +25,7 @@ import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55928);
 const NAME = 'Sorter';
@@ -50,7 +51,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installStorage } = await import('../../src/agent/storage/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
@@ -72,7 +73,7 @@ try {
         prompter: { profile: {}, getInitModes: () => ({}) },
         // A message here is a piece of the test to run while that message is being handled: that is
         // how the bot is told who is behind what it does (a player's name, or "system" for its own idea).
-        openChat: () => {}, handleMessage: async (source, run) => (typeof run === 'function' ? run() : undefined),
+        openChat: () => {}, handleMessage: handling(async (source, run) => (typeof run === 'function' ? run() : undefined)),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -81,7 +82,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('storage-live-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('storage-live-') });
     assert.ok(storeOf(agent), 'fair play and world memory are on');
     // Good-neighbor rules, as fair play turns them on for a real bot: a chest the bot places for a player is theirs.
     assert.ok(installGoodNeighbor(agent), 'good-neighbor rules installed');

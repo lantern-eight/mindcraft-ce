@@ -49,7 +49,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const { TRAVEL_GUIDE } = await import('../../src/agent/library/points.js');
@@ -75,7 +75,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('navigator-live-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('navigator-live-') });
     assert.ok(handle?.navigator, 'world memory is on, with a navigator');
     const trail = () => storeOf(agent).trail;
     // What the navigator did on each trip, for the checks below and for the record.

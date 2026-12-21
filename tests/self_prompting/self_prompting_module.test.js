@@ -58,6 +58,14 @@ test('!goal sets the goal through the module, and !endGoal stops it', async t =>
     assert.equal(prompter.isStopped(), true);
 });
 
+test('a Brain agent is told !goal is not used, and no goal is set', async t => {
+    const agent = agentInWorld({ prompter: { use_brain: true } });
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    assert.match(await getCommand('!goal', agent).perform(agent, 'mine obsidian'), /not used in Brain mode/);
+    assert.equal(prompter.isStopped(), true);
+});
+
 test('once the bot is in the world, the module\'s clock hands the self-prompter the time gone by', t => {
     t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
     const agent = agentInWorld();
@@ -71,4 +79,32 @@ test('once the bot is in the world, the module\'s clock hands the self-prompter 
     kernelOf(agent).remove('self_prompting');
     t.mock.timers.tick(300);
     assert.equal(deltas.length, 2, 'taken off, its clock stops');
+});
+
+test('an error in one update is reported, and the clock goes on', t => {
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const reported = t.mock.method(console, 'error', () => {});
+    const agent = agentInWorld();
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    let calls = 0;
+    prompter.update = () => { if (++calls === 1) throw new Error('a bad tick'); };
+    t.mock.timers.tick(300);
+    t.mock.timers.tick(300);
+    assert.equal(calls, 2);
+    assert.equal(reported.mock.callCount(), 1);
+});
+
+test('at the agent\'s end the clock stops, so the loop is not started again while the modules save', async t => {
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const agent = agentInWorld();
+    const prompter = runAlone(selfPrompting, agent);
+    t.after(() => kernelOf(agent)?.dispose());
+    let calls = 0;
+    prompter.update = () => { calls++; };
+    t.mock.timers.tick(300);
+    const ended = kernelOf(agent).end({ deadlineMs: 0 });
+    t.mock.timers.tick(900);
+    assert.equal(calls, 1);
+    await ended;
 });

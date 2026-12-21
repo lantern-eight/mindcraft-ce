@@ -1,0 +1,324 @@
+import * as skills from './library/skills.js';
+import * as world from './library/world.js';
+import * as mc from '../utils/mcdata.js';
+import { handBusy } from './hand.js';
+import { sparedBy } from './library/mob_rule.js';
+import { say, execute } from './modes.js'; // (modes.js imports this file too: neither uses the other until a mode updates)
+import { ask } from './framework/index.js';
+import { COMBAT_TAKEN } from './tick/points.js';
+
+// (z1) What to do about the enemies around the bot is one decision, and three modes act on it:
+//   self_preservation  gets the bot away: when it is too hurt to fight on, has nothing to fight with, or is shot
+//                      at by what it can not answer
+//   self_defense       fights what has come near (within 8 blocks, by a walk), hits what is in reach, shoots what is
+//                      in sight. (Its reflexes, in tick_reflexes/reflexes.js, raise the shield, bat a fireball back and hit a phantom.)
+//   aggression         goes further: to an archer in sight that there is a walk to, and fights it, or builds up out
+//                      of a pack's reach
+// It is worked out once for each round of the modes, by whichever of them asks first, and the one it falls to
+// claims it (`actOnCombat`, below). With a mode off, its part is not done: the bot with aggression off fights
+// what comes near it and goes no further, the bot with self_preservation off fights on however hurt. With
+// self_defense off, aggression does the shooting too. A fight that has paused self_defense (defendSelf, the bow
+// fights) is left alone by all three. One that has paused only aggression (attackEntity: a fight the bot was told
+// to have) keeps its defenders: what else comes at the bot is still answered, and a bot too hurt still gets away.
+//
+// What the decision keeps between rounds is each agent's own, by its mode controller: two agents in one process
+// keep their own plans, and a new controller (a respawned agent) starts from nothing.
+const states = new WeakMap(); // ModeController -> its combat state
+function stateOf(modes) {
+    let state = states.get(modes);
+    if (!state) {
+        state = {
+            cornered_until: 0,
+            strike_at: 0,
+            tower_at: 0,
+            action: '', // the action that was running at the last round, and since when
+            action_since: 0,
+            seen_at: [], // where the bot was at the last few rounds, to tell whether it is getting anywhere
+            round: -1,
+            plan: null,
+            by: null, // the mode that claimed the last plan: while it is at it, nothing new is decided
+        };
+        states.set(modes, state);
+    }
+    return state;
+}
+
+export const combat = {
+    async decide(agent) {
+        const modes = agent.bot.modes;
+        const state = stateOf(modes);
+        const round = modes.round;
+        if (state.round !== round) {
+            state.round = round;
+            state.plan = null;
+            if (!state.by?.active) state.plan = await this.work(agent);
+        }
+        return state.plan;
+    },
+
+    /**
+     * For a mode's update: what was decided, if it is this mode's to do, as {message, run}, and null if not. The
+     * mode that claims it is taken to be doing it from here on: nothing new is decided until it is done.
+     */
+    async claim(mode, agent) {
+        const plan = await this.decide(agent);
+        if (!plan || plan.owner !== mode.name) return null;
+        const state = stateOf(agent.bot.modes);
+        state.plan = null;
+        state.by = mode;
+        return {
+            message: plan.message,
+            run: async () => {
+                agent.bot.in_combat = true; // for the action manager: this is a fight, whichever mode it runs as
+                try { await plan.run(); } finally { agent.bot.in_combat = false; }
+            },
+        };
+    },
+
+    async work(agent) {
+        const modes = agent.bot.modes;
+        const paused = name => typeof modes.isPaused === 'function' ? modes.isPaused(name) : false;
+        if (paused('self_defense')) return null;
+        // Fork hook (docs/core-hooks.md, 83): a module that answers some threats itself takes those parts
+        // (COMBAT_TAKEN): the threat reflexes' fight (the mode named self_defense), mob reflex and creeper reflex
+        // leave the plans to aggression alone.
+        const taken = ask(agent, COMBAT_TAKEN) ?? {};
+        const defends = !taken.defend && modes.isOn('self_defense'), goes = modes.isOn('aggression') && !paused('aggression'), flees = !taken.flee && modes.isOn('self_preservation');
+        const state = stateOf(modes); // this agent's, between rounds
+        if (!defends && !goes && !flees) return null;
+        const shooter = defends ? 'self_defense' : 'aggression';
+        const can_attack = defends || goes;
+        const bot = agent.bot;
+        const now = Date.now();
+        state.seen_at = state.seen_at.filter(seen => now - seen.time < 1500);
+        const covered = state.seen_at.length > 0 ? state.seen_at[0].pos.distanceTo(bot.entity.position) : 0;
+        const moving = covered > 1.5;
+        state.seen_at.push({ time: now, pos: bot.entity.position.clone() });
+
+        // A creeper to get away from (skills.creeperToFlee) is got away from before anything else is weighed:
+        // whichever modes are on, and with a shield or a sword. defendSelf ends its fight for the same creeper.
+        if (!taken.creepers && skills.creeperToFlee(bot)) { // a module's creeper reflex backs off itself (COMBAT_TAKEN)
+            if (flees) return { owner: 'self_preservation', message: 'A creeper! Getting away from it.', run: async () => {
+                await skills.avoidEnemies(agent.bot, 12, 8);
+            } };
+            return { owner: defends ? 'self_defense' : 'aggression', message: 'Backing away from a creeper!', run: async () => {
+                await skills.avoidEnemies(agent.bot, 8);
+            } };
+        }
+
+        // (from m5c) an archer need not be near or have a way to the bot to hurt it. with a bow, and nothing in
+        // its face, an idle bot answers every archer that has it in sight
+        if (can_attack && agent.isIdle() && skills.canShoot(bot) && !world.getNearestEntityWhere(bot, entity => mc.isHostile(entity), 5)
+            && !world.getNearestEntityWhere(bot, entity => entity.name === 'creeper', 7)
+            && skills.archersInSight(bot, 32).some(entity => !sparedBy(bot, entity)) && !skills.walkerArrives(bot) && !skills.creeperComing(bot)) { // (y2e) not with a walker about to arrive, and a creeper on its way is shot first
+            return { owner: shooter, message: 'Archers! Shooting back.', run: async () => {
+                await skills.fightArchers(agent.bot, !goes);
+            } };
+        }
+
+        // a ghast or a blaze in sight is shot at: a sword does not reach it, and it needs no way to the bot.
+        // an idle bot answers any within range, a busy one when it is hit or the thing is near
+        // (y2e) and an idle bot with a bow does not wait for what walks at it to arrive: it shoots it on its way,
+        // a creeper first, and has the sword out when it is a few steps off
+        const flyers = can_attack && skills.canShoot(bot) ? skills.flyersInSight(bot, 48).filter(entity => !sparedBy(bot, entity)) : [];
+        const walkers = can_attack && skills.canShoot(bot) && agent.isIdle() ? skills.walkersToShoot(bot).filter(entity => !sparedBy(bot, entity)) : [];
+        if (can_attack && (walkers.length || (flyers.length && (agent.isIdle() || now - bot.lastDamageTime < 5000 || flyers[0].position.distanceTo(bot.entity.position) < 24)))
+            && !world.getNearestEntityWhere(bot, entity => mc.isHostile(entity) && !skills.isFlyer(entity), 5)
+            && !world.getNearestEntityWhere(bot, entity => entity.name === 'creeper', 7)
+            && !(agent.isIdle() && skills.canShoot(bot) && skills.walkerArrives(bot))) {
+            const idle = agent.isIdle();
+            return { owner: shooter, message: walkers.length ? `A ${walkers[0].name} coming! Shooting it on its way.` : `A ${flyers[0].name}! Shooting it down.`, run: async () => {
+                await skills.shootFlyers(agent.bot, skills.RETREAT_HEALTH, idle);
+            } };
+        }
+
+        // a pack of walkers, more than the bot should take on where it stands: three blocks up none of them
+        // reaches it, and it reaches them. A busy bot is taken off its work for this: two piglins take an
+        // unarmoured bot from full health to dead in under a second, and it used to work on until it was hit
+        if (goes && now - (state.tower_at ?? 0) > 4000 && skills.shouldTower(bot)) {
+            state.tower_at = now;
+            return { owner: 'aggression', message: 'Too many to fight down here. Building up out of reach.', run: async () => {
+                bot.towering = true; // (y2a) see self_preservation
+                let how;
+                try { how = await skills.towerFight(agent.bot); } finally { bot.towering = false; }
+                if (how === 'failed' || how === 'fell' || how === 'hurt') await skills.avoidEnemies(agent.bot, 24, 15);
+                state.tower_at = Date.now();
+            } };
+        }
+
+        // (y1a) phantoms about and no bow: the sword is the answer, in the hand before one swoops. The reflex
+        // that hits a phantom in reach hits with whatever is held
+        if (agent.isIdle() && !skills.canShoot(bot) && skills.hasMeleeWeapon(bot) && !/sword|_axe/.test(bot.heldItem?.name ?? '')
+            && world.getNearestEntityWhere(bot, entity => entity.name === 'phantom', 48)) {
+            const weapon = skills.bestWeapon(bot, false);
+            if (weapon) try { await bot.equip(weapon, 'hand'); } catch (err) { /* next time */ }
+        }
+
+        // a slime or a magma cube that is not an enemy (skills.farCube: with aggression off, one that has not hurt
+        // the bot) is swiped at in reach where the bot stands, whatever it is doing, and not gone after
+        // Fork hook (docs/core-hooks.md, 72): a mob the good-neighbor rules leave alone is no enemy here.
+        const cube = world.getNearestEntityWhere(bot, entity => (entity.name === 'slime' || entity.name === 'magma_cube') && skills.farCube(bot, entity) && !sparedBy(bot, entity), 3.2);
+        if (can_attack && cube && now - state.strike_at >= 600) {
+            state.strike_at = now;
+            await strike(bot, cube);
+        }
+
+        // a blaze shoots from far further than 16, from a platform there is no way to. An idle bot that has just
+        // been hit looks that far for what did it, and gets out of its sight (with a bow it was shot at above)
+        const near_archer = skills.archerInSight(bot, 16);
+        const far_shooter = !near_archer && agent.isIdle() && now - bot.lastDamageTime < 5000 ? skills.archerInSight(bot, 40) : null;
+        const archer_vis = near_archer ?? far_shooter;
+        // (y1a) not a ghast or a phantom in the air: with no bow there is nothing to do about it but go on, and
+        // "getting away" from a ghast that shoots 64 blocks took the bot off its bridge and back again each time
+        // what is within 8 blocks is answered, and no further: going out to an enemy that is no danger where the
+        // bot stands is a decision, and the model's. (y2e had an idle, armed bot go to what was within 24: it left
+        // a house by its open door, and dug out of a shelter, to fight what could not reach it.)
+        // a creeper further off is neither gone to nor hit in passing: a hit lights it
+        const seek = 8;
+        const enemy = world.getNearestEntityWhere(bot, entity => mc.isHostile(entity) && !sparedBy(bot, entity) && !skills.aloft(bot, entity) && !skills.farCube(bot, entity) && entity.name !== 'phantom'
+            && entity.name !== 'creeper', seek) ?? archer_vis;
+        if (!enemy) return null;
+        // (from m5c) walled in, nothing reaches the bot. without a weapon, or hurt, it does not break out to fight
+        // what stands outside (an enemy against the wall counts as a clear path, being within a block)
+        const sheltered = skills.isSheltered(bot);
+        if (sheltered && (!skills.hasMeleeWeapon(bot) || bot.health < 14)) return null;
+        // walled in, it stays in whatever its health: it comes out when it is told to do something
+        const come_out = false;
+        if (agent.actions.currentActionLabel !== state.action) {
+            state.action = agent.actions.currentActionLabel;
+            state.action_since = now;
+        }
+        const hurt = now - bot.lastDamageTime < 3000;
+        const under_fire = hurt && !!archer_vis;
+        // with no sword or axe, an archer or a creeper is not fought: the bot gets out of its sight or away
+        // a busy bot is only taken off its work for that once it is hit or the enemy is close
+        // (being cornered changes nothing here: fists do not get a bot out of that corner)
+        const outmatched = safeOutmatched(bot, enemy) &&
+            (agent.isIdle() || hurt || bot.entity.position.distanceTo(enemy.position) < 6);
+        const bow_answer = skills.canShoot(bot) && skills.archersInSight(bot, 24).some(entity => !sparedBy(bot, entity));
+        // (y2a) not to a blaze that hangs over a drop: isClearPath calls a bridge built out to it a way, and the
+        // bot left the bridge it was on to build one toward the blaze
+        // (z1) and not by a way that is no walk: down a hole, down a ladder, over a gap, round by a long tunnel. The
+        // pathfinder finds those, and a bot that took one to a pack was among them with no way back. What is at
+        // the end of such a way comes to the bot or stays where it is (world.isEasyPath)
+        let path_clear = outmatched ? true : false;
+        if (!outmatched && enemy !== far_shooter && !skills.inMidAir(bot, enemy)) {
+            try {
+                path_clear = await world.isEasyPath(bot, enemy, enemy === archer_vis ? 3 : 1); // a far shooter is not walked to. (z1) an archer is dropped down to as before: it does not come to the bot
+            } catch (err) { path_clear = false; }
+        }
+        const unreachable_archer = !outmatched && !bow_answer && !!archer_vis && enemy === archer_vis && !path_clear && (agent.isIdle() || hurt);
+        const clear = outmatched || path_clear || (bow_answer && enemy === archer_vis) || unreachable_archer || come_out;
+        // (y1a) A bot on its way somewhere goes on under fire, hitting what it passes, in two cases. At a run: it
+        // is out of an archer's range in seconds and harder to hit than one that stops in the open to fight
+        // three of them. And when there is no answer to the shooter (no bow, no way to it): "getting away"
+        // then took the bot off its bridge and back on, again and again, in the shooter's sight all the while.
+        // Not when it is badly hurt: then it gets away as before
+        // (y2a) Badly hurt it goes on all the same when there is nowhere near to get out of their sight: the way
+        // back is through the same fire, and a bot that turned round at 7 health died on it
+        // (in an archer's sight, hit in the last seconds or not: the next arrow is on its way)
+        // Going on is for a way that is a run. Where the next steps dig or build, the bot stands with its back
+        // to an archer it could walk up to: that one is fought first, as base does. Hurt as well, with nowhere
+        // to hide and no running on, the fight is all there is, as when cornered: going on, it died at the work
+        const travelling = !!archer_vis && TRAVEL.includes(agent.actions.currentActionLabel);
+        const slow_ahead = travelling && !unreachable_archer && !!bot.pathfinder.workAhead?.();
+        const exposed = travelling && bot.health < skills.RETREAT_HEALTH && skills.nowhereToHide(bot);
+        const stand = exposed && slow_ahead && !outmatched;
+        if (stand) state.cornered_until = Math.max(state.cornered_until, now + 10000);
+        const go_on = travelling && !slow_ahead && (bot.health >= skills.RETREAT_HEALTH ? under_fire && (covered > 3.5 || now - state.action_since < 2500 || unreachable_archer) // (the walk may have only just begun)
+            : exposed);
+        const retreat = flees && clear && (outmatched || (unreachable_archer && !go_on) || (bot.health < skills.RETREAT_HEALTH && now > state.cornered_until && !go_on));
+        // a bot that is busy and getting somewhere keeps going for walkers, hitting in passing;
+        // but under active arrow fire it responds immediately before dropping to critical health
+        if ((!under_fire || go_on) && !retreat && !stand && !agent.isIdle() && (go_on || moving || !hurt || now - state.action_since < 2000)) {
+            if (now - state.strike_at >= 600 && bot.entity.position.distanceTo(enemy.position) < 3.2) {
+                state.strike_at = now;
+                await strike(bot, enemy);
+            }
+            return null;
+        }
+        if (retreat) {
+            // fighting on at low health is how most deaths happen, so get away and recover instead
+            // the reason said is the one it is: a healthy bot that could not get to a blaze said it was too hurt
+            const why = outmatched ? `Nothing to fight a ${enemy.name} with, getting away!`
+                : enemy === far_shooter ? `A ${enemy.name} is shooting at me from far off, getting out of its sight!`
+                : bot.health < skills.RETREAT_HEALTH ? `Too hurt to fight, getting away from the ${enemy.name}!`
+                : `No way to get to the ${enemy.name} that is shooting at me, getting out of its sight!`;
+            return { owner: 'self_preservation', message: why, run: async () => {
+                const escaped = await skills.avoidEnemies(agent.bot, enemy === far_shooter ? 44 : 24, outmatched && agent.isIdle() ? 30 : 15);
+                // with nowhere to run, fighting is all that is left. not for a bot with nothing to fight with:
+                // it goes on keeping out of sight and out of reach
+                if (!escaped && !outmatched && !unreachable_archer) state.cornered_until = Date.now() + 30000;
+            } };
+        }
+        // The fight: the enemy chosen here first (defendSelf takes it as its target), then what else is within
+        // reach. The fight's range is `seek`, or as far as the enemy chosen when that is further (an archer within
+        // 16), and no further: one that runs off past it is let go, and looked at again here. Only by a way that is
+        // a walk (path_clear): what has no such way to it is got away from, or left. A bot with self_preservation
+        // off fights on however hurt. A fight the bot is in already with this enemy (attackEntity's, through the
+        // pvp plugin) is not taken over.
+        const cornered = Date.now() <= state.cornered_until;
+        const reach = Math.max(seek, Math.ceil(bot.entity.position.distanceTo(enemy.position)) + 1);
+        const fight = owner => ({ owner, message: `Fighting ${enemy.name}!`, run: async () => {
+            await skills.defendSelf(agent.bot, reach, cornered || !flees ? 0 : skills.RETREAT_HEALTH, enemy);
+            state.action = null; // whatever runs next is new, even the same action given again
+        } });
+        const fighting_it = !!bot.pvp?.target && bot.pvp.target.id === enemy.id;
+        if (!goes) {
+            // (z1) self_defense fights what has come near (within `seek`), and leaves what is further off to the
+            // model: going out to an enemy that is no danger where the bot stands is a decision. Whatever is in
+            // reach with no walk to it is hit from where the bot stands
+            const distance = bot.entity.position.distanceTo(enemy.position);
+            if (!defends || fighting_it) return null;
+            if (path_clear && distance <= seek) return fight('self_defense');
+            if (distance < 3.4 && now - state.strike_at >= 600) {
+                state.strike_at = now;
+                await strike(bot, enemy);
+            }
+            return null;
+        }
+        if (path_clear && !fighting_it) return fight('aggression');
+        return null;
+    },
+};
+
+/** For the update of a mode that has a part in combat: does what was decided if it is this mode's to do. True when it was. */
+export async function actOnCombat(mode, agent) {
+    const plan = await combat.claim(mode, agent);
+    if (!plan) return false;
+    if (plan.message) say(agent, plan.message);
+    execute(mode, agent, plan.run);
+    return true;
+}
+
+// (y1a) the actions that are a walk to somewhere, as CE names them
+export const TRAVEL = ['action:goToPlayer', 'action:followPlayer', 'action:goToCoordinates', 'action:searchForBlock',
+    'action:searchForEntity', 'action:moveAway', 'action:goToRememberedPlace', 'action:goToBed', 'action:digDown', 'action:goToSurface'];
+
+function safeOutmatched(bot, enemy) {
+    // A minimal test bot may not have every method skills.outmatched asks for; a real bot does.
+    try { return skills.outmatched(bot, enemy); } catch (err) { return false; }
+}
+
+/**
+ * One hit on a mob within reach, with the best weapon carried, without turning or stopping what the bot is doing.
+ * The weapon is taken in hand only while nothing else has the hand (hand.js: a meal, a drawn bow, a block about
+ * to be placed, an open window, the pathfinder at work), and what was held is put back after the hit. With the
+ * hand busy, the hit is made with whatever is held.
+ */
+async function strike(bot, entity) {
+    if (!skills.mayAttack(bot, entity)) return;
+    const held = bot.heldItem;
+    let weapon = null, swap = false;
+    try {
+        weapon = handBusy(bot) ? null : skills.bestWeapon(bot, false);
+        swap = !!weapon && held?.type !== weapon.type;
+        if (swap) await bot.equip(weapon, 'hand');
+        bot.attack(entity);
+    } catch (err) { /* the mob died or the hand was busy: there will be another chance */ }
+    // put back what was held, even after a hit that failed, unless something else has taken the hand meanwhile
+    if (swap && held && bot.heldItem?.type === weapon.type && !handBusy(bot)) {
+        const back = bot.inventory.items().find(item => item.type === held.type);
+        if (back) { try { await bot.equip(back, 'hand'); } catch (err) { /* gone, or the hand was taken */ } }
+    }
+}

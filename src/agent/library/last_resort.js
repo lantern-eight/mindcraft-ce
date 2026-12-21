@@ -33,3 +33,13 @@ export function walkWith(bot, goal, log, go) {
     const resorts = ask(bot, LAST_RESORTS);
     return resorts?.walk ? resorts.walk(bot, goal, log, go) : go();
 }
+
+/**
+ * Whether a module's way of walking deals with a walk that keeps getting stuck: it then decides when to try
+ * something else and when to give up, and goToGoal's own count of stuck resets stands aside.
+ * @param {object} bot
+ * @returns {boolean}
+ */
+export function walkHandlesStuck(bot) {
+    return Boolean(ask(bot, LAST_RESORTS)?.walk);
+}

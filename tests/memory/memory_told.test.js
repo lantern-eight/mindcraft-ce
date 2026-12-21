@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
+import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { createPlaces, loadPlaces } from '../../src/agent/memory/places.js';
 import { openMemory } from '../../src/agent/memory/store.js';
@@ -15,6 +15,7 @@ import { checkTold, parseWhere, seenSpot } from '../../src/agent/memory/told.js'
 import { goToPlace, placesText, recallText, tellPlace, withNotes } from '../../src/agent/memory/commands.js';
 import { STORE, recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const SCOPE = 'local:55916/w1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -220,11 +221,11 @@ test('installed, the commands know who told, refuse the bot\'s own idea, and a l
         prompter: { profile: {}, getInitModes: () => ({}) },
         actions: { runAction: () => Promise.resolve({ success: true, text: 'done', message: 'done' }) },
         // What the agent does with a message: here, the model turns it straight into the command.
-        handleMessage: (source, message) => { answers.push(tell(...JSON.parse(message))); },
+        handleMessage: turnOf((source, message) => { answers.push(tell(...JSON.parse(message))); }),
     };
     initModes(agent);
     const config = { fair_play: 'custom', fair_play_custom: { fov_degrees: 360 }, world_memory: true, host: 'localhost', port: 1 };
-    const handle = installFairPlay(agent, { config, memoryDir: tempDir('told-install-'), perceptionOptions: { ...NO_BUDGETS } });
+    const handle = fairPlayAsAtStart(agent, { config, memoryDir: tempDir('told-install-'), perceptionOptions: { ...NO_BUDGETS } });
     try {
         assert.ok(getCommand('!goToPlace', agent), 'the walk is registered too');
         await agent.handleMessage('system', JSON.stringify(['camp', '50 50']));

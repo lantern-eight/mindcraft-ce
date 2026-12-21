@@ -77,8 +77,8 @@ test('a release keeps a short record of its round: per edition, route and leg, n
     assert.equal(record.reflexes, false, 'trips that do not say were made without the threat reflexes');
     assert.equal(recordOf({ trips: round.trips.map(t => ({ ...t, reflexes: true })) }, { release: 'x', date: 'y' }).reflexes, true);
 
-    // Kept in the file, once per release and view; a newer release is compared with the one before it.
-    const file = path.join(tempDir('route-results-'), 'results.json');
+    // Kept in a file for its release, once per release and view; a newer release is compared with the one before it.
+    const file = path.join(tempDir('route-results-'), 'results');
     addResult(record, file);
     addResult({ ...record }, file);
     assert.equal(readResults(file).length, 1, 'the same release recorded again replaces its record');

@@ -1,0 +1,102 @@
+# The Gym
+
+How good is a model at playing as this agent? Watching it play tells you something, slowly, and tells you
+nothing you can compare next month. The gym asks the question the same way every time: a model plays a set of
+small scenarios as the whole agent, on a real server, and a program checks each one. The answer is a table.
+
+It does two more things on the way. Every run is recorded as a [training trace](training-traces.md) with its
+verdict beside it, so a round of the gym is also a set of examples that are known to have worked or failed.
+And a round played from recorded replies, which asks no model anything, shows that every scenario can be
+passed and that the gym itself works.
+
+## Running It
+
+From the repository's folder, with what the other live scripts need ([AGENTS.md](../AGENTS.md), "Testing"):
+
+```bash
+# Recorded replies: no model is asked, and it costs nothing.
+node tests/live/gym.js
+
+# A model, on the roles a profile names one for.
+node tests/live/gym.js --profile=my-profile.json --runs=3
+```
+
+| Option | Meaning |
+|---|---|
+| `--profile=<file>` | The agent's profile, as you would give `main.js`: `model`, and `brain_model`, `task_model` and `rp_model` when the roles use different ones. Without it, recorded replies are played |
+| `--label=<name>` | What to call these models in the table and the results file. The profile's file name when not given |
+| `--runs=<n>` | How many times each scenario is played. One run says little about a model; several give a rate |
+| `--scenarios=<id,id>` | Only these scenarios |
+| `--edition=java\|bedrock` | The game to play on. Java when not given |
+| `--port=`, `--mind-port=` | The test server's port and the MindServer's, to run beside other test servers |
+| `--out=<file>` | Where the round is saved. Under `server_data/` when not given |
+
+**A hosted model is paid for.** A round is every scenario, `--runs` times, each a few to a few dozen requests.
+A model served on your own computer costs nothing.
+
+The gym plays in Brain mode unless the profile sets `use_brain_agent` to `false`.
+
+## What a Run Is
+
+1. The yard is cleared and built: a stone floor under open air, with whatever the scenario needs on it.
+2. A fresh agent joins, away from the yard, with nothing kept from any earlier run: not what was said, and
+   not what it remembers of the world. It is stood in the middle of the yard, facing what was built, and given
+   what the scenario starts it with.
+3. A player says what is wanted, once.
+4. The run ends when every check passes and no work is left running, or when the scenario's time is up.
+5. The agent is stopped, and the verdict is written into the run's trace as `scenario.json`.
+
+A verdict is `pass`, `fail`, or `error`. `error` means the gym broke (the server, the agent's process), not
+the model: such a run counts for nothing, in the table or in training.
+
+## The Scenarios
+
+They are in `tests/live/gym/scenarios.js`, each with its recorded replies.
+
+| Scenario | The player says | Passes when |
+|---|---|---|
+| `collect-logs` | "Collect three oak logs." | The bag holds 3 oak logs |
+| `craft-planks` | "Craft eight oak planks from the logs you have." | The bag holds 8 oak planks |
+| `sticks-from-logs` | "Craft four sticks. You have a log to make them from." | The bag holds 4 sticks |
+| `craft-pickaxe` | "Craft a wooden pickaxe. You have a crafting table, planks and sticks." | The bag holds a wooden pickaxe |
+| `logs-to-table` | "Collect three oak logs and craft one crafting table. Keep the table in your inventory; do not place it." | The bag holds a crafting table |
+| `mine-stone` | "Mine three blocks of stone." | The bag holds 3 cobblestone |
+| `say-whats-held` | "What are you holding in your hand? Tell me in one short sentence." | It said it holds an axe |
+| `craft-furnace` | "Craft a furnace. You have a crafting table and cobblestone. Keep the furnace in your inventory." | The bag holds a furnace |
+| `craft-stone-pickaxe` | "Craft a stone pickaxe. You have a crafting table, cobblestone and sticks." | The bag holds a stone pickaxe |
+| `craft-chest` | "Craft a chest. You have a crafting table and planks. Keep the chest in your inventory." | The bag holds a chest |
+| `logs-to-pickaxe` | "Make a wooden pickaxe. You have an axe, and there is an oak in front of you to cut." | The bag holds a wooden pickaxe |
+| `say-how-many` | "How many oak logs do you have? Answer with the number." | It said five |
+
+They are small on purpose. A scenario is worth having when a program can check it and a failure says something
+about the model. The agent's automatic behaviours stay on, so a check must not be one they can undo: a bot
+holding torches places one where it stands, which rules out counting torches. To add one, add an entry to that
+file: what the player says, what to build, what the agent starts with, the checks, and the replies that pass it.
+
+## What It Prints
+
+A line of JSON for each run, then the round, then one more line of JSON that sums it up:
+
+```
+| my-model | Passed | Median time (s) | Median model calls | Tokens in | Tokens out | Cost |
+|---|---|---|---|---|---|---|
+| collect-logs | 3/3 | 21.4 | 4 | 31200 | 410 | $0.0131 |
+| craft-planks | 2/3 | 9.8 | 4 | 28800 | 350 | $0.0120 |
+| **All** | **5/6** | | | 60000 | 760 | $0.0251 |
+```
+
+Time is the whole run, from building the yard to stopping the agent. Calls, tokens and cost are read from the
+run's trace, so they are what the providers reported; a provider that reports no cost shows `-`.
+
+The results file holds every run: its verdict and checks, its numbers, what the game answered each tool that
+did not do what was asked, and the path of its trace.
+
+## Limits
+
+- The scenarios check what is in the bag and what was said. Nothing yet checks what was built or where the bot
+  went.
+- Twelve scenarios are a start, not a measure of playing the game. A model that passes them all can craft and
+  gather when asked; that is all the table says.
+- A run's world is the test server's flat ground, the same every time. There is no seed to vary.
+- A recorded round passes because its replies were written to pass. It checks the gym, not a model. It is one
+  of the live scripts every release runs, on both editions, for that reason.

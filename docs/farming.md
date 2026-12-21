@@ -277,8 +277,9 @@ Everything farming knows comes through the same senses as the rest of [fair play
   block.
 - **Light isn't checked.** Crops need light to grow; a field made in a dark cave is made, and grows slowly or
   not at all.
-- **The walk to a field from afar** uses ordinary travel, which doesn't know about trampling; the field's own
-  rules start at its edge.
+- **The walk to a field from afar** uses ordinary travel, which goes round a field and prices a landing on
+  farmland as every route does, but knows nothing of whose field it is; the field's own rules start at its
+  edge.
 - **Wheat, carrots, potatoes, beetroot, melons and pumpkins.** Sugar cane, cocoa, nether wart and sweet
   berries are not tended yet; `!collectBlocks("sugar_cane")` (`"reeds"` on Bedrock) cuts cane and leaves
   the bottom block of each plant to grow back.

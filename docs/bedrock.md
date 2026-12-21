@@ -4,15 +4,16 @@ This bot plays Minecraft Bedrock Edition too, the edition on consoles, phones an
 is **experimental**: it works, with the gaps this page lists. This page says what works, what doesn't, how
 to try it, and how to test it.
 
-The code for Bedrock is on `main`, beside Java's, behind the `minecraft_edition` setting, and none of it
-runs for a Java bot. The rest of what Bedrock needs is in the libraries under the bot, whose Bedrock work
-isn't released yet. So the `bedrock` branch is `main` with those libraries pinned, and set for Bedrock out
-of the box. On `main`, a bot set to Bedrock stops with a message that says to use that branch. On
-`bedrock`, a bot set to `"java"`, with a Java server's version and port, plays Java Edition as on `main`.
+The code for Bedrock is on `framework`, beside Java's, behind the `minecraft_edition` setting, and none of
+it runs for a Java bot. The rest of what Bedrock needs is in the libraries under the bot, whose Bedrock work
+isn't released yet. So the `framework-bedrock` branch is `framework` with those libraries pinned, and set for
+Bedrock out of the box. On `framework`, a bot set to Bedrock stops with a message that says to use that
+branch. On `framework-bedrock`, a bot set to `"java"`, with a Java server's version and port, plays Java
+Edition as on `framework`.
 
 ## Status
 
-Checked against a Bedrock Dedicated Server, versions 1.26.60 and 1.26.63, in survival and offline mode.
+Checked against a Bedrock Dedicated Server, version 1.26.71, in survival and offline mode.
 
 | | |
 |---|---|
@@ -49,13 +50,13 @@ and trading have scripts of their own (`crafting_scenarios.js`, `mining_scenario
 
 ## Trying It
 
-1. Install as the [README](../README.md#quick-start) says, on the `bedrock` branch.
+1. Install as the [README](../README.md#quick-start) says, on the `framework-bedrock` branch.
 2. `settings.js` on that branch already says `"minecraft_edition": "bedrock"`, `"minecraft_version":
    "auto"` and `"port": 19132`. Set the server:
 
    ```js
    "minecraft_edition": "bedrock",
-   "minecraft_version": "auto",   // or the server's version, such as "1.26.60"
+   "minecraft_version": "auto",   // or the server's version, such as "1.26.70"
    "host": "the server's address",
    "port": 19132,                 // the Bedrock server's game port; -1 also means 19132
    "auth": "offline",
@@ -65,7 +66,7 @@ and trading have scripts of their own (`crafting_scenarios.js`, `mining_scenario
 
 | Setting | On Bedrock |
 |---|---|
-| `minecraft_edition` | `"bedrock"`, the `bedrock` branch's default. `"java"`, `main`'s default, plays Java Edition |
+| `minecraft_edition` | `"bedrock"`, the `framework-bedrock` branch's default. `"java"`, `framework`'s default, plays Java Edition |
 | `minecraft_version` | A Bedrock version, or `"auto"` to take the server's. A Java version left here is refused when the bot starts, with a message that says what to set |
 | `port` | The Bedrock server's game port. `-1` means 19132, Bedrock's usual port. Nothing is scanned for |
 | `auth` | `"offline"` for a server in offline mode. `"microsoft"` signs in with an Xbox account; this has not been tried |
@@ -75,11 +76,11 @@ and trading have scripts of their own (`crafting_scenarios.js`, `mining_scenario
 A Bedrock server refuses a client that speaks another protocol version, and the libraries learn a new
 version some days after it is released. What that means in practice:
 
-- **The bot speaks 1.26.60.** Releases 1.26.61 to 1.26.63 use the same protocol, and the bot joins them
-  as it joins 1.26.60: every step of the smoke test below passes on 1.26.63. With `minecraft_version` on
-  `"auto"` nothing needs setting for them.
+- **The bot speaks 1.26.70.** Release 1.26.71 uses the same protocol, and the bot joins it as it joins
+  1.26.70: every step of the smoke test below passes on 1.26.71. With `minecraft_version` on `"auto"`
+  nothing needs setting for it.
 - **A release that changes the protocol locks the bot out** until the libraries have it. Small releases
-  usually don't change it; a new second or third number (1.26.70, 1.27) usually does.
+  usually don't change it; a new second or third number (1.26.80, 1.27) usually does.
 - **Consoles can't be held back.** They update themselves, and they join only a server whose version
   matches theirs. A server that consoles play on therefore has to be kept current, and on such a server
   the bot will be shut out for a while after an update that changes the protocol. Holding the server back
@@ -92,7 +93,7 @@ A Bedrock bot is started by its own module, `src/agent/bedrock/connect.js`. Inhe
 over to it in three small places, and two more hooks give skills Bedrock's names for a bed and a door
 ([Hooks for Bedrock Edition](core-hooks.md#hooks-for-bedrock-edition)).
 Under it, mineflayer's Bedrock edition adapter turns Bedrock's packets into the same `bot` the Java code
-uses. None of those libraries are released with Bedrock support yet; the `bedrock` branch pins them, and
+uses. None of those libraries are released with Bedrock support yet; the `framework-bedrock` branch pins them, and
 its copy of [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch) lists where each comes from.
 
 - **Finding the server.** The bot asks the address in three ways: the older transport, the newer one as
@@ -144,7 +145,7 @@ they are written down so nobody looks into them again.
   `water` and `lava` with a `liquid_depth` state.
 - **The adapter's `updateSign` is ignored** unless the server opened that sign for the bot first. No skill
   writes signs.
-- **mineflayer warns that 1.26.60 to 1.26.63 are untested.** They work.
+- **mineflayer warns that 1.26.70 is untested.** It works, and so does 1.26.71.
 
 ## Testing
 
@@ -395,4 +396,4 @@ tests: run the script again.
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |
-| [core-hooks.md](core-hooks.md#hooks-for-bedrock-edition) | The edits to inherited files. The `bedrock` branch's copy also lists the libraries it pins |
+| [core-hooks.md](core-hooks.md#hooks-for-bedrock-edition) | The edits to inherited files. The `framework-bedrock` branch's copy also lists the libraries it pins |

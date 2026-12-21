@@ -5,18 +5,20 @@ import assert from 'node:assert/strict';
 import { askerOf } from '../../src/agent/turn/asker.js';
 import { ASKER } from '../../src/agent/turn/points.js';
 import { answer } from '../helpers/slots.js';
+import { turnOf } from '../helpers/turn.js';
+import { kernelOf } from '../../src/agent/framework/index.js';
 
-/** An agent whose handling of a message lasts until the test lets it finish. */
+/** An agent whose turn at a message (the TURN pipeline) lasts until the test lets it finish. */
 function agentWith() {
     const open = [];
     const agent = {
         name: 'Sorter',
         handled: [],
-        async handleMessage(source, message) {
-            this.handled.push([source, message]);
+        handleMessage: turnOf(async (source, message) => {
+            agent.handled.push([source, message]);
             await new Promise(resolve => open.push(resolve));
             return `answered ${source}`;
-        },
+        }),
     };
     return { agent, finish: () => open.shift()() };
 }
@@ -90,11 +92,11 @@ test('a player typing a command while the bot is busy on its own idea is still a
 });
 
 test('a message whose handling fails is no longer being answered', async () => {
-    const agent = { name: 'Sorter', async handleMessage() { throw new Error('the model is down'); } };
+    const agent = { name: 'Sorter', handleMessage: turnOf(async () => { throw new Error('the model is down'); }) };
     const watcher = askerOf(agent);
     await assert.rejects(agent.handleMessage('Alice', 'hi'), /the model is down/);
     assert.deepEqual(watcher.behind(), UNKNOWN);
-    const thrower = { name: 'Sorter', handleMessage() { throw new Error('at once'); } };
+    const thrower = { name: 'Sorter', handleMessage: turnOf(() => { throw new Error('at once'); }) };
     const second = askerOf(thrower);
     await assert.rejects(thrower.handleMessage('Alice', 'hi'), /at once/);
     assert.deepEqual(second.behind(), UNKNOWN);
@@ -103,9 +105,8 @@ test('a message whose handling fails is no longer being answered', async () => {
 test('it is kept once for an agent, whoever asks and however often', async () => {
     const { agent, finish } = agentWith();
     const first = askerOf(agent);
-    const wrapped = agent.handleMessage;
     assert.equal(askerOf(agent), first);
-    assert.equal(agent.handleMessage, wrapped, 'and the agent\'s handling is stood in once');
+    assert.equal(kernelOf(agent).describe().match(/^turn +turn: turn$/gm)?.length, 1, 'and the turn is stood round once');
     const alice = agent.handleMessage('Alice', 'hi');
     assert.deepEqual(askerOf(agent).behind(), { asked: true, by: 'Alice' });
     finish(); await alice;
@@ -113,11 +114,10 @@ test('it is kept once for an agent, whoever asks and however often', async () =>
 });
 
 test('a test can answer in its place, when it does so before anyone asks', () => {
-    const agent = { name: 'Sorter', handleMessage: async () => true };
-    const original = agent.handleMessage;
+    const agent = { name: 'Sorter' };
     answer(agent, ASKER, { behind: () => ({ asked: true, by: 'Alex' }), soleAsker: () => UNKNOWN });
     assert.deepEqual(askerOf(agent).behind(), { asked: true, by: 'Alex' });
-    assert.equal(agent.handleMessage, original, 'nothing is kept that nobody reads');
+    assert.doesNotMatch(kernelOf(agent).describe(), /^turn +turn:/m, 'nothing is kept that nobody reads');
 });
 
 test('who plainly asked: one player, or the bot alone; anyone else in the picture too makes it unknown', async () => {
@@ -141,4 +141,19 @@ test('who plainly asked: one player, or the bot alone; anyone else in the pictur
     const chat = agent.handleMessage('Bob', 'hi');
     assert.deepEqual(watcher.soleAsker(), UNKNOWN, 'with another player chatting beside it');
     finish(); await chat;
+});
+
+test('the MindServer page\'s user under its default name, ADMIN, is no player: what they ask for is no one\'s', async () => {
+    const { agent, finish } = agentWith();
+    const watcher = askerOf(agent);
+    const page = agent.handleMessage('ADMIN', '!sortChests("ADMIN", 8)');
+    assert.deepEqual(watcher.behind(), UNKNOWN, 'not taken for a player who owns what the bot does');
+    assert.deepEqual(watcher.soleAsker(), UNKNOWN);
+    const alice = agent.handleMessage('Alice', 'and mine');
+    assert.deepEqual(watcher.behind(), { asked: true, by: 'Alice' }, 'a player with them still counts');
+    finish(); finish(); await Promise.all([page, alice]);
+    agent.bot = { players: { ADMIN: {} } };
+    const player = agent.handleMessage('ADMIN', 'hello');
+    assert.deepEqual(watcher.behind(), { asked: true, by: 'ADMIN' }, 'a player of that name in the game is a player');
+    finish(); await player;
 });

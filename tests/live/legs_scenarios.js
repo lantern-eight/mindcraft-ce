@@ -68,7 +68,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installFairLegs, fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { STRETCH_FROM } = await import('../../src/agent/legs/stretches.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
@@ -94,7 +94,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent, { memoryDir: tempDir('legs-live-') });
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('legs-live-') });
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
     silence(bot, TRAVEL_GUIDE); // the legs alone: no walk here follows the trail
 
@@ -356,7 +356,8 @@ try {
             assert.ok(far <= STRETCH_FROM, `the goal, ${far} blocks off, is near enough to be one trip`);
             const trip = await walk(goal, { deadlineMs: 120000 });
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-            assert.match(trip.text, /Found non-destructive path/);
+            // A walk that digs nothing: one that places nothing either, when there is one, or one that may place.
+            assert.match(trip.text, /Found (?:non-destructive path|a path that breaks no blocks)/);
             // One search, to the goal: not a route to the edge of the loaded chunks and another from there. How
             // many ticks the search took is the machine's speed, so it is the first whole answer that counts.
             assert.ok(trip.firstWholeSteps >= far - 10, `the first search already led to the goal (${trip.firstWholeSteps} steps; ${trip.firstRoute?.length} in its first tick)`);

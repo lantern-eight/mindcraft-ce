@@ -63,13 +63,13 @@ const ALLOWED = [
     },
     {
         file: 'src/agent/library/skills.js',
-        line: 'return known === undefined ? null : known === bot.entities[entity.id];',
-        why: 'Tells a mob attackEntity sees from a stand-in for one that just slipped out of view, both found through world.*, so a kill is claimed only for a death the bot watched. It learns nothing about where anything is.',
+        line: 'if (!bot.interrupt_code) rememberUnreached(bot, [...attempts].filter(([id, tries]) => tries >= TRIES && bot.entities[id]).map(([id]) => id));',
+        why: 'Notes which of the items the pickup had all its tries at, all found through world.*, are still lying there, so they are not tried again at once. Only "is it gone" again.',
     },
     {
         file: 'src/agent/library/skills.js',
-        line: 'if (!seen || bot.entities[entity.id]) {',
-        why: 'The same fight: whether the mob the bot was watching is gone, which is how its death shows. Only "is it gone", for a mob already found fairly.',
+        line: 'return known === undefined ? null : known === bot.entities[entity.id];',
+        why: 'Tells a mob attackEntity sees from a stand-in for one that just slipped out of view, both found through world.*, so a kill is claimed only for a death the bot watched. It learns nothing about where anything is.',
     },
     {
         file: 'src/agent/library/skills.js',
@@ -150,6 +150,19 @@ test('nothing outside the fair-play boundary searches the raw world', () => {
     }
     assert.deepEqual(found, [], 'Use world.* instead (see docs/core-hooks.md), or add the line to ALLOWED with a reason:\n' + found.join('\n'));
     assert.deepEqual(ALLOWED.filter(a => !used.has(a)).map(a => a.line), [], 'these ALLOWED entries no longer match anything; remove them');
+});
+
+test('the world queries are always asked for a bot', () => {
+    // Each bot has its own. Asked for no bot they are the raw ones, whatever fair play answers for the bot.
+    const found = [];
+    for (const file of sourceFiles(ROOT)) {
+        readFileSync(file, 'utf8').split('\n').forEach((text, index) => {
+            const line = text.trim();
+            if (line.startsWith('//') || line.startsWith('*')) return;
+            if (/\bworldQueries\(\s*\)/.test(line) && !line.startsWith('export function')) found.push(`${file}:${index + 1}: ${line}`);
+        });
+    }
+    assert.deepEqual(found, [], 'Pass the bot: worldQueries(bot)\n' + found.join('\n'));
 });
 
 test('every allowed raw read says why', () => {

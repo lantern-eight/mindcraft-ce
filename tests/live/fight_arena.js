@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // The fight arena: how well the bot fights, measured (no model calls, free to run).
-//   node tests/live/fight_arena.js [--port=55934] [--runs=3] [--only=<part of a round's name>] [--kit=<part of a kit's name>]
+//   node tests/live/fight_arena.js [--port=55934] [--runs=3] [--only=<part of a round's name>] [--kit=<part of a kit's name; the bow kits only when named>]
 //                                  [--fair=off] [--orders=none] [--shield=between] [--out=<file for the results as JSON>]
 // Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
 //
@@ -59,6 +59,10 @@ const KITS = [
     { name: 'stone sword and shield', commands: ['give @p stone_sword', 'give @p shield'] },
     { name: 'iron kit and shield', commands: ['give @p iron_sword', 'give @p shield',
         ...['head iron_helmet', 'chest iron_chestplate', 'legs iron_leggings', 'feet iron_boots'].map(part => `item replace entity @p armor.${part.replace(' ', ' with ')}`)] },
+    // The bow kits run only when --kit names them: the bow answers an archer the fight won't rush, so they are
+    // measured with --orders=none (told to fight, the bot rushes a skeleton with whatever it holds).
+    { name: 'bow', commands: ['give @p bow', 'give @p arrow 64'], named: true },
+    { name: 'bow and stone sword', commands: ['give @p bow', 'give @p arrow 64', 'give @p stone_sword'], named: true },
 ];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
@@ -71,7 +75,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { shieldTuning } = await import('../../src/agent/reflexes/shield.js');
@@ -96,7 +100,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const fair = installFairPlay(agent, { memoryDir: tempDir('arena-memory-') });
+    // CE's reflexes on the physics tick, the module a start sets up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('arena-memory-') });
     assert.ok(FAIR ? fair : !fair, `fair play ${FAIR ? 'installed' : 'off'}`);
     const reflexes = installThreatReflexes(agent, { ordersDir: tempDir('arena-orders-') });
     assert.ok(reflexes, 'threat reflexes installed');
@@ -162,7 +168,7 @@ try {
 
     const raw = names => Object.values(bot.entities).filter(e => names.includes(e.name));
     for (const kit of KITS) {
-        if (KIT && !new RegExp(KIT).test(kit.name)) continue;
+        if (KIT ? !new RegExp(KIT).test(kit.name) : kit.named) continue;
         for (const scene of ROUNDS) {
             if (ONLY && !new RegExp(ONLY).test(scene.name)) continue;
             for (let run = 1; run <= RUNS; run++) {

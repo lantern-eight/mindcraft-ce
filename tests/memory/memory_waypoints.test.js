@@ -11,6 +11,7 @@ import { dimensionOf, parseWaypoint, takeWaypoints } from '../../src/agent/memor
 import { attach } from '../helpers/attach.js';
 import { forgetPlace, tellPlace, tellWaypoint } from '../../src/agent/memory/commands.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
 const SCOPE = 'world:seed1/overworld';
 const HERE = { x: 0.5, y: 64, z: 0.5 };
@@ -84,7 +85,7 @@ test('with world memory off the message goes to the model', () => {
 
 test('only a player\'s waypoint is taken out of what the agent answers', async () => {
     const seen = [];
-    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: async (source, message) => { seen.push([source, message]); return 'model'; } };
+    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { seen.push([source, message]); return 'model'; }) };
     const told = [];
     let keep = true;
     attach(agent, ctx => takeWaypoints(ctx, (player, waypoint) => { told.push([player, waypoint.name]); return keep; }));
