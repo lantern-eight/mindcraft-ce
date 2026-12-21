@@ -83,6 +83,21 @@ releases get stuck in too.
   bot left with nothing to do on brittle ice steps off to the nearest floor that holds. Bedrock Edition
   1.26.70 has the block too, and the same rules read it there
   ([`docs/route-planning.md`](docs/route-planning.md)).
+- **The bot fights a frostbite.** One with empty hands is fought as a zombie is. One holding ice balls throws
+  them from up to 16 blocks with nothing to see before a throw: while it throws the bot counts it as an archer
+  (one beside a sword's three melee mobs, two with a shield or full iron), rushes it instead of hiding, and a
+  lone one is taken on bare-handed too, since it walks up to the bot anyway. A bot in no shape to fight takes
+  cover from it. Measured in the fight arena, which has two frostbite rounds of its own
+  ([how](docs/threat-reflexes.md#the-fight)).
+- **A shield goes up against ice balls,** which it stops whole: all the while a frostbite that throws comes
+  nearer, and down for a few seconds when one can't come, so the bot isn't left standing behind it
+  ([how](docs/threat-reflexes.md#the-shield)). Mindcraft-CE's own projectile watch, used with the threat
+  reflexes off, counts an ice ball and a frostbite too.
+- **A freezing reflex, `freezing_safety`.** Freezing in powder snow or under 26.4's Freezing effect, the bot
+  puts on a piece of leather armor it carries, which stops it, and puts back what the leather replaced once it
+  has thawed. With no leather, the model is told once, before any health is lost: what is freezing it, what it
+  will cost, and what stops it ([how](docs/threat-reflexes.md#freezing)). On by default with the threat
+  reflexes; `!setMode("freezing_safety", false)` turns it off.
 
 ### Changed (Java Edition 26.4)
 
