@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // The fight arena: how well the bot fights, measured (no model calls, free to run).
-//   node tests/live/fight_arena.js [--port=55934] [--runs=3] [--only=<part of a round's name>] [--kit=<part of a kit's name; the bow kits only when named>]
+//   node tests/live/fight_arena.js [--port=55934] [--runs=3] [--only=<part of a round's name; the frostbite rounds only when named>] [--kit=<part of a kit's name; the bow kits only when named>]
 //                                  [--fair=off] [--orders=none] [--shield=between] [--out=<file for the results as JSON>]
 // Needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR.
 //
@@ -47,7 +47,18 @@ const MOB_DATA = {
     zombie: `{${ADULT},IsBaby:0b}`,
     skeleton: `{${ADULT},equipment:{mainhand:{id:"minecraft:bow",count:1}}}`,
     spider: `{${ADULT}}`,
+    frostbite: `{${ADULT},IsBaby:0b}`,
+    // One in four frostbites comes holding ice balls, and throws them; summoned with no data it holds nothing.
+    'frostbite with ice balls': `{${ADULT},IsBaby:0b,equipment:{mainhand:{id:"minecraft:ice_ball",count:16}}}`,
 };
+// The game's own name for each kind of mob above.
+const entityOf = kind => kind.split(' ')[0];
+// Rounds of Java's own, run only when --only names them, as the bow kits are: the seven rounds both arenas run
+// stay the yardstick. The frostbite came with Java Edition 26.4.
+const NAMED_ROUNDS = [
+    { name: '1 frostbite', mobs: [['frostbite', 7, 0]], named: true },
+    { name: '1 frostbite with ice balls', mobs: [['frostbite with ice balls', 7, 0]], named: true },
+];
 // The kits, as Java's console gives them (the names are arena_meter.js's).
 const KITS = [
     { name: 'bare hands', commands: [] },
@@ -173,12 +184,12 @@ try {
     const raw = names => Object.values(bot.entities).filter(e => names.includes(e.name));
     for (const kit of KITS) {
         if (KIT ? !new RegExp(KIT).test(kit.name) : kit.named) continue;
-        for (const scene of ROUNDS) {
-            if (ONLY && !new RegExp(ONLY).test(scene.name)) continue;
+        for (const scene of [...ROUNDS, ...NAMED_ROUNDS]) {
+            if (ONLY ? !new RegExp(ONLY).test(scene.name) : scene.named) continue;
             for (let run = 1; run <= RUNS; run++) {
                 await reset(kit);
-                const kinds = [...new Set(scene.mobs.map(([kind]) => kind))];
-                for (const [kind, x, z] of scene.mobs) await cmd(`summon ${kind} ${x + 0.5} 70 ${z + 0.5} ${MOB_DATA[kind]}`);
+                const kinds = [...new Set(scene.mobs.map(([kind]) => entityOf(kind)))];
+                for (const [kind, x, z] of scene.mobs) await cmd(`summon ${entityOf(kind)} ${x + 0.5} 70 ${z + 0.5} ${MOB_DATA[kind]}`);
                 await waitFor(() => raw(kinds).length === scene.mobs.length, 5000, () => `${raw(kinds).length} of ${scene.mobs.length} mobs seen`);
                 const mobs = raw(kinds);
                 meter.start(mobs);
