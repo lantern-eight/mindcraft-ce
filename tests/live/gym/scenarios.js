@@ -553,13 +553,14 @@ export const SCENARIOS = [
     {
         id: 'and-also',
         // The player adds to the job once the first log is in the bag. The oak has four logs: three to keep,
-        // one for the table.
+        // one for the table. "Make me a crafting table" was read, fairly, as one to set down for the player,
+        // which the check on the bag failed: so the player says where it is to be.
         ask: 'Collect three oak logs.',
         timeMs: 360000,
         build: oak,
         equip: async () => {},
         later: [{ when: ({ counts }) => (counts.oak_log || 0) >= 1,
-            say: 'Also make me a crafting table. I still want three logs as well, so cut a fourth for it.' }],
+            say: 'Also craft a crafting table and keep it in your inventory. I still want three logs as well, so cut a fourth for it.' }],
         checks: [has('oak_log', 3), has('crafting_table', 1)],
         recorded: [
             brain(call('directTask', { objective: 'Collect three oak logs.' })),

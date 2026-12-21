@@ -84,7 +84,7 @@ They are in `tests/live/gym/scenarios.js`, each with its recorded replies.
 | `go-to-gold` | "There is a gold block set in the floor ahead of you, to the right. Go and stand on it." | It stands on the gold block |
 | `there-and-back` | "... Walk over to it, then come back to where you are standing now." | It has been at the gold block, and stands where it started |
 | `change-of-mind` | "Mine sixty blocks of stone from the block of it in front of you." Then, with the third in the bag: "Change of plan: forget the stone. Craft a chest from the planks you have." | The bag holds a chest, and fewer than 45 cobblestone |
-| `and-also` | "Collect three oak logs." Then, with the first log in the bag: "Also make me a crafting table. I still want three logs as well, so cut a fourth for it." | The bag holds 3 oak logs and a crafting table |
+| `and-also` | "Collect three oak logs." Then, with the first log in the bag: "Also craft a crafting table and keep it in your inventory. I still want three logs as well, so cut a fourth for it." | The bag holds 3 oak logs and a crafting table |
 
 They come in kinds, and a failure in each says something else about the model:
 
