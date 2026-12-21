@@ -781,9 +781,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 }
         return false;
     }
-    // Blocks the daylight comes through, which are no roof to the light: leaves, glass, and the clear ice a pond
-    // freezes over with. A player in a frozen pond sees the daylight through the ice.
-    const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$/;
+    // Blocks the daylight comes through, which are no roof to the light: leaves, glass, the clear ice a pond
+    // freezes over with, and the brittle ice over a crevasse's water. A player in a frozen pond sees the daylight through the ice.
+    const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$|^brittle_ice$/;
     function roofOver(x, y, z) {
         freshen(); // the roofs kept are numbered as the believed list is
         return nearestRoof(x, y + 1, z) < Infinity;
@@ -1105,13 +1105,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return typeof goalY !== 'number' || move.y >= goalY;
     }
 
-    // A spike (pointed dripstone, or a sulfur cave's sulfur spike) is never ground a step lands on. Its top is a
+    // A spike (pointed dripstone, a sulfur cave's sulfur spike, or an ice cave's icicle) is never ground a step lands on. Its top is a
     // point, not a floor. One hanging from a roof can only be stood on once the block it hangs from is dug, and
     // then it falls, with the bot on it: digging down through a cave's roof onto a spike seen from the cave
     // below, bots fell fifteen blocks, and the spike that fell with them killed them. A remembered spike comes
     // back in its default state, which says nothing of which way it pointed, so this goes by its name alone.
     // Both editions use the same names.
-    const SPIKE = /^(pointed_dripstone|sulfur_spike)$/;
+    const SPIKE = /^(pointed_dripstone|sulfur_spike|icicle)$/;
 
     // Where the fall of a step down ends up counting from. A vine slows a fall and the fall starts again below it,
     // so down a column of vines the bot knows of, it is the lowest vine over the landing; otherwise the step's

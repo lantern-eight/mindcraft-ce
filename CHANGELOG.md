@@ -120,6 +120,13 @@ in the next release.
   now means 26.4 on Java Edition, and the live tests run a 26.4 server, still on Java 25. A 26.3 server is
   still played when the settings name it: `"minecraft_version": "26.3"`, or `"auto"`. 26.4.1 is not played
   yet: it speaks another protocol than 26.4.
+- **The bot knows 26.4's new blocks, items and mobs by name.** A frostbite is one of the `zombies` in standing
+  orders, and hostile like the rest. An icicle is a spike, like pointed dripstone: never ground a step lands
+  on, nor one to dig down onto. Brittle ice lets the daylight through, as pond ice does, so a bot under it
+  doesn't take itself for underground. Icicles and brittle ice change by themselves, so a difference there is
+  no sign that someone was by; they, and ice crystals, are natural ground under the good-neighbor rules, and
+  are named when exploring comes across them. In chests, icicles, ice crystals and brittle ice sort with the
+  earth, and ice balls with what mobs drop. The sound of a thrown ice ball is not taken for a mob.
 
 ### Changed (Java Edition 26.4)
 

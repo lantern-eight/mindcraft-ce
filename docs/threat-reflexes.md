@@ -368,7 +368,7 @@ wins: a mob's own name, then its group, then `all`. The groups, with both editio
 
 | Group | Mobs |
 |---|---|
-| `zombies` | zombie, husk, drowned, zombie villager |
+| `zombies` | zombie, husk, drowned, frostbite, zombie villager |
 | `skeletons` | skeleton, stray, bogged |
 | `spiders` | spider, cave spider |
 | `creepers` | creeper |
