@@ -272,14 +272,25 @@ test('a Brain reply the agent system threw away is marked too', async t => {
 });
 
 test('work the model stops with its own tool is not laid to the player who asked for it', async t => {
+    const { agent, run } = make(t, { conversation: [{ calls: [call('c1', 'stop')] }] }, { profile: { use_brain_agent: false } });
+    await agent.handleMessage('Player', 'dig a hole');
+    const { events } = run();
+    assert.deepEqual(events.filter(e => e.type === 'interrupt').map(e => [e.by, e.what]), [['model', 'conversation']]);
+});
+
+test('a Task that calls stop while working its job has not interrupted the job', async t => {
     const { agent, system, run } = make(t, {
         brain: [{ calls: [call('b1', 'directTask', { objective: 'Dig a hole' })] }],
-        task: [{ calls: [call('t1', 'stop')] }],
+        task: [{ calls: [call('t1', 'stop')] }, { calls: [call('t2', 'taskDone', { summary: 'Dug a hole.' })] }],
     });
+    Object.assign(agent, { clearBotLogs() {} });
+    agent.actions.cancelResume = () => {};
+    agent.self_prompter.isActive = () => false;
     await agent.handleMessage('Player', 'dig a hole');
     await system.activeTask;
     const { events } = run();
-    assert.deepEqual(events.filter(e => e.type === 'interrupt').map(e => [e.by, e.what]), [['model', 'Dig a hole']]);
+    assert.deepEqual(events.filter(e => e.type === 'interrupt'), []);
+    assert.deepEqual(events.filter(e => e.type === 'directive_end').map(e => e.outcome), ['done']);
 });
 
 test('a shutdown in the middle of work records the stop before the run ends', async t => {

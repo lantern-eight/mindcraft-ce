@@ -63,6 +63,10 @@ passed on both editions, with two known Bedrock misses (a pillar step, and a `hi
 - **A bot told to drop one job for another no longer stands there after dropping it.** In Brain mode, a Brain
   that answered a change of mind by stopping the task, meaning to give the new one once the stop was
   confirmed, was never asked again, and the new job was not given. It is now asked what comes next.
+- **A Task that uses the stop command keeps its job.** In Brain mode, a Task given a job such as "cancel the
+  mining, then craft a chest" would call `stop` first, and that cancelled the job it had just been given
+  without telling the Brain: the bot stood there. `stop` from a Task at work now halts what the bot is doing
+  and the job goes on. A player's stop, and the Brain's, cancel the job as before.
 
 ## [1.54.1-bedrock.1.57.1] - 2026-12-19
 
