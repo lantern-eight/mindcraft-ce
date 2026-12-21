@@ -52,7 +52,7 @@ test('game data knows the Bedrock version, and still knows Java', () => {
 
 test('mineflayer has both editions', { skip: needsBedrockLibraries }, () => {
     const mineflayer = require('mineflayer');
-    assert.equal(mineflayer.latestSupportedVersion, '26.3', 'the Java side is still the 26.3 work');
+    assert.equal(mineflayer.latestSupportedVersion, '26.4', 'the Java side has the 26.4 work');
     assert.ok(Array.isArray(mineflayer.bedrockTestedVersions), 'the Bedrock adapter is in this mineflayer');
     // The transport from this release on is the one current Bedrock servers speak. npm would pick an older
     // one by itself on Node 22, so package.json names it.

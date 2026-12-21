@@ -108,7 +108,7 @@ Vanilla lets a player climb cave vines, twisting vines and weeping vines as well
 ordinary vines. Prismarine-physics only listed `vine`; the patch adds the cave and nether vine block
 ids to `isOnLadder` so the bot can climb them (the pathfinder still plans climbs on ladders and vines
 only). `package.json` overrides the package with this fork's own, `lantern-eight/prismarine-physics` at
-tag `v1.11.1-int.1`, and `patches/apply.js` applies the patch with the others.
+tag `v1.11.1-int.2`, and `patches/apply.js` applies the patch with the others.
 
 The climb up an open trapdoor over a ladder, on newer versions and on Bedrock, used to be patched here too. It
 is a fix to the library, so it now lives in the fork (its `FORK.md`, the two trapdoor rows), and the patch holds
@@ -129,6 +129,9 @@ Modern enchantment components contain registry IDs and levels inside an
 by Mineflayer and prismarine-block, including stored book enchantments. This
 prevents enchanted mining tools from throwing during dig-time calculation and
 allows callers to distinguish Silk Touch from Fortune.
+
+`package.json` takes the package from this fork's own, `lantern-eight/prismarine-item` at tag `v1.18.0-int.1`
+(Java 26.4's items), and `patches/apply.js` applies the patch with the others.
 
 ## Prismarine-viewer 1.33.0
 

@@ -114,6 +114,21 @@ in the next release.
   ladder or a vine with no key held, it now holds sneak through a turn, as a player holds on, and lets go when
   the turn ends or it starts to climb.
 
+### Changed (Java Edition 26.4)
+
+- **The libraries under the bot are the ones that speak Java Edition 26.4,** still from this fork's library
+  forks, pinned by tag: mineflayer, the protocol, the game data, chunks and physics move up, and
+  `prismarine-item` and `prismarine-windows` join them, since 26.4 changed how items and windows are sent
+  ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). They change a few things on 26.3 servers too:
+  - A hit knocks the bot back, as it does a player. Since Java Edition 1.21.9 the libraries read every speed
+    the server sent as next to nothing, so a bot stood where it was when hit, and saw every mob and arrow as
+    standing still.
+  - The bot moves again at once after a respawn or a teleport, where it waited a second and a half.
+  - Placing a block or using one no longer swings the arm a second time, which reset the strength of the
+    bot's next hit.
+  - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
+    byte order on every Java version.
+
 ## [1.54.2-bedrock.1.57.2] - 2026-12-21
 
 The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
