@@ -11,14 +11,16 @@ import { guardBotActions } from '../src/agent/action_context.js';
 import { ProgressTracker } from '../src/agent/progress.js';
 import { initModes } from '../src/agent/modes.js';
 import rootSettings from '../settings.js';
+import { GAME_VERSION } from './helpers/game_version.js';
 import { setSettings } from '../src/agent/settings.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 // moveAway reads block ids from mcdata.js, which loads its game data when a bot logs in. A bot pointed at
 // a closed port never connects; telling it that it logged in loads the data all the same.
+// settings.js leaves the version to the edition, so the test names Java Edition's test version.
 async function loadGameData() {
-    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, auth: 'offline' });
+    setSettings({ ...rootSettings, host: '127.0.0.1', port: 1, minecraft_version: GAME_VERSION, minecraft_edition: 'java', auth: 'offline' });
     const mc = await import('../src/utils/mcdata.js');
     const bot = mc.initBot('GameData');
     bot.on('error', () => {});

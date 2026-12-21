@@ -8,9 +8,11 @@ import { readFileSync } from 'node:fs';
 import settings from '../../settings.js';
 import agentSettings, { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
-import { createAgent } from '../../src/mindcraft/mindcraft.js';
+import { createAgent, destroyAgent } from '../../src/mindcraft/mindcraft.js';
+import { getAgentSettings } from '../../src/mindcraft/mindserver.js';
+import { GAME_VERSION } from '../helpers/game_version.js';
 import {
-    DEFAULT_BEDROCK_PORT, isBedrock, bedrockVersion, bedrockServer, bedrockBotOptions, initBedrockBot, acceptServerKey, worldIdentityOf,
+    DEFAULT_BEDROCK_PORT, EDITION_SERVER, followEdition, isBedrock, bedrockVersion, bedrockServer, bedrockBotOptions, initBedrockBot, acceptServerKey, worldIdentityOf,
     gameDataFor,
 } from '../../src/agent/bedrock/connect.js';
 
@@ -38,21 +40,49 @@ test('the edition setting is listed for MindServer, with the same default as set
     assert.equal(spec.minecraft_edition.default, settings.minecraft_edition);
 });
 
-test('the default edition comes with a version and a port for it', () => {
-    // main defaults to Java Edition, and the bedrock branch, which installs the Bedrock libraries, to
-    // Bedrock (AGENTS.md, "Two Editions, Two Branches"). Either way the rest of the defaults fit.
-    if (isBedrock(settings)) {
-        assert.equal(settings.port, DEFAULT_BEDROCK_PORT, 'a Bedrock server\'s usual port');
-        assert.equal(settings.minecraft_version, 'auto', 'whatever the server runs');
-    } else {
-        assert.equal(settings.minecraft_edition, 'java', 'Java Edition, said in so many words');
-        assert.notEqual(settings.port, DEFAULT_BEDROCK_PORT);
-    }
-    assert.equal(spec.port.default, settings.port, 'and MindServer offers the same');
+test('the edition alone switches a setup: a version and a port left to it become that edition\'s', () => {
+    // settings.js leaves both to the edition, so changing minecraft_edition there is all a switch takes.
+    assert.equal(settings.minecraft_edition, 'java', 'Java Edition, said in so many words');
+    assert.equal(settings.minecraft_version, null);
+    assert.equal(settings.port, null);
+    assert.deepEqual(followEdition({ minecraft_edition: 'java', minecraft_version: null, port: null }),
+        { minecraft_edition: 'java', minecraft_version: '26.3', port: 55916 }, 'what settings.js held for Java before');
+    assert.deepEqual(followEdition({ minecraft_edition: 'bedrock', minecraft_version: null, port: null }),
+        { minecraft_edition: 'bedrock', minecraft_version: 'auto', port: DEFAULT_BEDROCK_PORT });
+    assert.deepEqual(followEdition({ minecraft_edition: 'bedrock' }),
+        { minecraft_edition: 'bedrock', minecraft_version: 'auto', port: DEFAULT_BEDROCK_PORT }, 'a missing key is left to the edition too');
+    assert.deepEqual(followEdition({}), { minecraft_version: '26.3', port: 55916 }, 'no edition means Java');
+    // A value that is set is kept, whatever it is: "auto" and -1 keep their meaning on Java, and a port set
+    // for one edition is not swapped for the other's.
+    assert.deepEqual(followEdition({ minecraft_edition: 'java', minecraft_version: 'auto', port: -1 }),
+        { minecraft_edition: 'java', minecraft_version: 'auto', port: -1 });
+    assert.deepEqual(followEdition({ minecraft_edition: 'bedrock', minecraft_version: '1.26.70', port: 19140 }),
+        { minecraft_edition: 'bedrock', minecraft_version: '1.26.70', port: 19140 });
+    // Java's version is the one the tests play, unless a run picked another.
+    if (!process.env.MC_TEST_VERSION) assert.equal(EDITION_SERVER.java.minecraft_version, GAME_VERSION);
+    // MindServer's page and API leave the port to the edition as well: an agent made there without one
+    // gets no default from the list, so createAgent fills it in.
+    assert.equal(Object.hasOwn(spec.port, 'default'), false);
+    assert.equal(spec.minecraft_version.default, 'auto', 'which both editions take');
 });
 
-test('Bedrock chosen where its libraries are not installed is refused, and the message says where they are', () => {
-    assert.throws(() => bedrockServer(bedrockSettings(), { librariesInstalled: () => false }), /bedrock branch.*"java"/s);
+test('an agent is created with its version and port worked out from its edition', async () => {
+    // Registered stopped, so no server is asked: what the MindServer holds is what createAgent filled in.
+    const made = [];
+    for (const [edition, expected] of [['java', EDITION_SERVER.java], ['bedrock', EDITION_SERVER.bedrock]]) {
+        const name = `follows_${edition}_${process.pid}`;
+        const result = await createAgent({ profile: { name }, minecraft_edition: edition, minecraft_version: null, port: null, host: '127.0.0.1' }, { start: false });
+        assert.equal(result.success, true, result.error);
+        made.push(name);
+        const held = getAgentSettings(name);
+        assert.equal(held.minecraft_version, expected.minecraft_version);
+        assert.equal(held.port, expected.port);
+    }
+    for (const name of made) destroyAgent(name);
+});
+
+test('Bedrock chosen where its libraries are not installed is refused, and the message says how to get them', () => {
+    assert.throws(() => bedrockServer(bedrockSettings(), { librariesInstalled: () => false }), /npm install.*"java"/s);
     // A wrong version is still reported as that, whichever libraries are installed.
     assert.throws(() => bedrockServer(bedrockSettings({ minecraft_version: '26.3' }), { librariesInstalled: () => false }),
         /not a Bedrock Edition version/);
