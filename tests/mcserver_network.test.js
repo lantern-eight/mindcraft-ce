@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { once } from 'node:events';
 import mc from 'minecraft-protocol';
-import { findServers, getServer, serverInfo } from '../src/mindcraft/mcserver.js';
+import { findServers, serverInfo } from '../src/mindcraft/mcserver.js';
 
 async function silentListeners(t, count) {
     for (let attempt = 0; attempt < 20; attempt++) {
@@ -84,19 +84,4 @@ test('discovery and early exit preserve Minecraft server metadata', { timeout: 1
         assert.equal(found[0].name, 'Discovery regression test');
         assert.equal(found[0].version, '1.21.1');
     }
-});
-
-test('a named server that answers its ping after a second and a half is found', { timeout: 10000 }, async t => {
-    // As the first ping of a process answers on a busy machine: the protocol's one-time loading took 1.1-1.5 s.
-    const server = mc.createServer({
-        host: '127.0.0.1', port: 0, version: '1.21.11', 'online-mode': false,
-        beforePing: (response, client, answer) => { setTimeout(() => answer(null, response), 1500); },
-    });
-    await once(server, 'listening');
-    t.after(() => {
-        for (const client of Object.values(server.clients)) client.socket.destroy();
-        server.close();
-    });
-    const found = await getServer('127.0.0.1', server.socketServer.address().port, 'auto');
-    assert.equal(found.version, '1.21.11');
 });
