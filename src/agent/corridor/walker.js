@@ -40,7 +40,7 @@
 import pf from 'mineflayer-pathfinder';
 import { fairLegsOf } from '../legs/fair_legs.js';
 import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, backToDaylight, daylightWatch, noteEnd } from '../legs/long_walk.js';
-import { createTileMap, tileOf, neighborsOf, TILE } from './tiles.js';
+import { createTileMap, tileOf, tileKey, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';
 import { GoalRegion } from './leg_goal.js';
 import { reasonsNow, handBackWatch, handBackText } from './hand_back.js';
@@ -66,6 +66,7 @@ const FELL = 3.5;            // a drop of this many blocks in one fall is a cros
 const SAME_GOAL = 8;         // blocks: a goal this near the last walk's is the same trip
 const TRIP_KEPT_MS = 10 * 60_000; // how long a trip's corridor is kept to after its last leg
 const LEGS_KEPT = MOST_LEGS;  // the last legs kept, for a trip's record
+const GUIDE_UNDOES = 2;      // times the travel guide may walk the bot back to where a leg of the trip set out
 
 // For each bot: its tile map, the trip it is on (the goal and the corridor chosen last), the last legs
 // walked, for a trip's record, and the plan its leg is walking by.
@@ -150,7 +151,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const state = stateOf(bot), { map } = state;
     // A walk to the goal of the last one, soon after it, is the same trip going on: its corridor is kept to.
     if (!state.trip || Math.hypot(state.trip.to.x - to.x, state.trip.to.z - to.z) > SAME_GOAL || Date.now() - state.trip.at > TRIP_KEPT_MS) {
-        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null };
+        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null, setOff: new Set(), undone: 0 };
     }
     const trip = state.trip, goalTile = tileOf(to.x, to.z);
     state.last = null;
@@ -223,10 +224,21 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             }
             // The way the bot knows is looked for again between legs, not only when the walk began: a trip back
             // whose trail broke where it fell down a cliff passes near the part that leads home only later.
-            if (walked && between) {
+            // But not by a guide that keeps undoing the corridor: one whose trail ends short of something the
+            // corridor goes round walks the bot back to that end, nearer the goal as the crow flies, and the
+            // next leg sets out round again from there. A highland trip spent six minutes so, leg and guide in
+            // turn. Once the guide has walked the bot back to where a leg of the trip set out a second time, the
+            // rest of the trip is left to the corridor.
+            if (walked && between && trip.undone < GUIDE_UNDOES) {
+                const before = tileHere(bot);
                 await between();
                 state.last = null;
                 if (left() <= NEAR) { why = 'near'; break; }
+                const after = tileHere(bot);
+                if ((after.tx !== before.tx || after.tz !== before.tz) && trip.setOff.has(tileKey(after.tx, after.tz))
+                    && ++trip.undone >= GUIDE_UNDOES) {
+                    log(bot, 'The way I walked before keeps leading back here; going round instead.');
+                }
             }
             // A way is chosen as a person chooses one: having looked round. The land far off is taken in the
             // way the bot faces, so a plan made facing the goal knows the face ahead and nothing of the open
@@ -245,6 +257,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             const planning = Date.now();
             survey?.(bot, map);
             const from = tileHere(bot);
+            trip.setOff.add(tileKey(from.tx, from.tz));
             const field = planField(map, from, goalTile, { kept: trip.kept });
             const corridor = field.corridor(from, LEG + 1);
             if (corridor.length < 2) { why = 'near'; break; }
