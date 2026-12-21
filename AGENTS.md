@@ -236,8 +236,8 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
 1. On the working branch, every commit passes `npm test` and every live script passes on its tip (Java,
    and Bedrock on `bedrock`'s libraries when the change reaches Bedrock), with the narrow view and seeing
    all around: `node tests/live/fleet.js --suite=java,bedrock` runs both editions' scripts both ways, spread
-   over the machines in `fleet.json` (or the machine running it, without one), with each edition's libraries taken to
-   them (Bedrock's from `origin/bedrock`: fetch first). Fair play's view can be either, and people use both.
+   over the machines in `fleet.json` (or the machine running it, without one), with this checkout's libraries taken to
+   them for both editions. Fair play's view can be either, and people use both.
    The routes are run once in full on that tip too, on both editions: `node tests/live/fleet.js
    --routes=java,bedrock`, with its default of two trips of each route on each edition and nothing else in the
    round, so every release's record counts the same trips and compares with the last. They don't gate the
@@ -246,8 +246,8 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
    `node tests/live/round_check.js <round> --against=release` compares it with the last release's routes, kept
    in `tests/live/route_results/`, and also counts the trips that stood trapped, died in a loop, dug or swam
    more than before.
-   The `fix/` branches it broke off are offered upstream, when the maintainer says so, and their lines are in
-   `docs/upstream.md`.
+   The `fix/` branches it broke off are offered upstream, when the maintainer says so: Mindcraft-CE's with their
+   lines in `docs/upstream.md`, a library's with its row in that fork's `FORK.md`.
 2. A last commit, "Release X": the Unreleased lines move under a heading with the version and the date,
    under a short paragraph that says what the release is about (that section becomes the GitHub release's
    notes, step 3), with its compare link at the bottom of `CHANGELOG.md`; the version goes in `package.json` and in both
