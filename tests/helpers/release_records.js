@@ -9,7 +9,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** The numbers in a release's name, to order releases by: 1.52.2-bedrock.1.55.0 before 1.53.0-bedrock.1.56.0. */
+/**
+ * The numbers in a release's name, to order releases by: 1.9.0 before 1.10.0. Releases before 2.0.0 had a
+ * version in two parts, one for each edition (1.52.2-bedrock.1.55.0 before 1.53.0-bedrock.1.56.0); both forms
+ * order together, every two-part release before 2.0.0.
+ */
 function numbersOf(release) {
     return String(release).match(/\d+/g)?.map(Number) ?? [];
 }
