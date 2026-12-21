@@ -272,7 +272,7 @@ server that doesn't start is stopped at once and its folder removed, and the err
 | [docs/core-hooks.md](docs/core-hooks.md) | Every edit this fork makes to an inherited file, and why |
 | [docs/library-forks.md](docs/library-forks.md) | The forks of the Minecraft libraries this fork runs on, and how they are kept |
 | [docs/FAQ.md](docs/FAQ.md) | Common problems (inherited) |
-| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions. On the `bedrock` branch, `CHANGELOG-bedrock.md` records that branch's releases |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version, for both editions. On the `bedrock` branch, `CHANGELOG-bedrock.md` records the library pins that branch had of its own, up to 1.54.2 |
 | [ATTRIBUTION.md](ATTRIBUTION.md) | Credits, and which license covers which files |
 
 ## Where It Came From

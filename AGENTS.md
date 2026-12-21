@@ -35,8 +35,8 @@ play**: the bot may only know and do what a human survival player could.
   `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, `docs/farming.md` for
   `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, `docs/trips.md` for `src/agent/trips/`, and `docs/corridors.md` for `src/agent/corridor/`.
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
-  changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` records what its
-  library pins changed.
+  changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` is the record of the
+  library pins it had of its own, up to 1.54.2.
 - Setup and configuration are Mindcraft-CE's guides in `docs/`, indexed in `docs/README.md`, with a
   `docs/site-meta.json` entry each for CE's docs site. A page in `docs/` keeps their format: one leading `#`
   title, relative `.md` links, GitHub callouts only, no front matter. A new page about the bot gets an
@@ -135,7 +135,7 @@ These files, and only these, differ between `main` and `bedrock`. Every other fi
 | File | What `bedrock` has |
 |---|---|
 | `settings.js`, `src/mindcraft/public/settings_spec.json` | The Bedrock defaults: `minecraft_edition` `"bedrock"`, `minecraft_version` `"auto"`, `port` 19132. Only those values differ; the keys and comments are the same |
-| `CHANGELOG-bedrock.md` | Only on `bedrock`: the releases of `bedrock` |
+| `CHANGELOG-bedrock.md` | Only on `bedrock`: the record of the library pins it had of its own, up to 1.54.2 |
 
 - **Check it** with `git diff --stat origin/main origin/bedrock`. It lists these files and no others. Any
   other file in it is a change that belongs on `main`, or a merge that kept the wrong side.
@@ -226,10 +226,10 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
   Edition's `1.0.0`, and each part follows Semantic Versioning by itself. A change only a Java player would
   notice bumps the first part. One only a Bedrock player would notice (a Bedrock answer at the edition seam,
   the Bedrock module, a pin) bumps the last. A change to code both editions run bumps both.
-- **`main` and `bedrock` carry the same version,** except after a release of `bedrock`'s pins alone: that
-  bumps the Bedrock part on `bedrock`, and the next release of `main` takes a Bedrock part above it, so no
-  number is used twice. The lines for such a release go in `CHANGELOG-bedrock.md`, which only `bedrock`
-  has; every other line goes in `CHANGELOG.md`, on `main`.
+- **`main` and `bedrock` carry the same version.** Both pin the same libraries, so nothing is released on
+  `bedrock` alone, and every line goes in `CHANGELOG.md`, on `main`. Until 1.54.2 `bedrock` had pins of its
+  own, released by themselves at times with a Bedrock part above `main`'s; `CHANGELOG-bedrock.md`, only on
+  `bedrock`, is their record.
 
 **Making a release:**
 
@@ -260,12 +260,10 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
 3. When approved, push the branch and open its pull request into `main`. Once it is merged,
    put a signed, annotated tag `vX` on the merge commit and push the tag. **Every release is a GitHub
    release, not only a tag:** pushing the tag runs `.github/workflows/release.yml`, which publishes the
-   release `vX` with the version's changelog section as its notes (`.github/release_notes.js`; on `bedrock`
-   the pins' section of `CHANGELOG-bedrock.md` follows). Check it is there (`gh release view vX`). If the
+   release `vX` with the version's changelog section as its notes (`.github/release_notes.js`). Check it is there (`gh release view vX`). If the
    workflow failed, run it by hand for the tag (`gh workflow run release.yml -f tag=vX`), which also puts
-   the notes right on a release that has them wrong. A release of `bedrock`'s pins alone is tagged and
-   released the same way, on its merge commit into `bedrock`.
-4. Then bring it to `bedrock`: merge `main` into a working branch cut from `bedrock` (with any pin changes),
+   the notes right on a release that has them wrong.
+4. Then bring it to `bedrock`: merge `main` into a working branch cut from `bedrock`,
    check `git diff --stat origin/main origin/bedrock` lists only the files in "What Differs Between the
    Branches", and open its pull request into `bedrock`.
 5. After both merge: `git fetch --prune`, fast-forward the local `main` and `bedrock`, and delete the local
