@@ -162,6 +162,12 @@ export async function findServers(ip, earlyExit = false, timeout = 100, options 
     return earlyExit ? servers.slice(0, 1) : servers;
 }
 
+// How long the server a profile or settings.js names is given to answer its ping. A LAN scan pings many ports
+// and keeps its short wait; one named server is waited for longer, since the first ping a process makes pays
+// once for loading the protocol: on a busy machine that alone took 1.1 to 1.5 s, and a running server was
+// reported missing.
+export const NAMED_SERVER_PING_MS = 5000;
+
 /**
  * Gets the MC server info from the host and port.
  * @param {string} host - The host to search for.
@@ -182,7 +188,7 @@ export async function getServer(host, port, version) {
             throw new Error('No server found on LAN.');
     }
     else {
-        server = await serverInfo(host, port, 1000, true);
+        server = await serverInfo(host, port, NAMED_SERVER_PING_MS, true);
     }
 
     if (server == null)
