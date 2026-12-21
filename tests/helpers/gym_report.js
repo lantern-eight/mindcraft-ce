@@ -10,15 +10,33 @@
  * @param {object} [how]
  * @param {boolean} [how.timedOut] - the time ran out before every check passed
  * @param {Error|null} [how.error] - the harness itself broke (the server, the agent's process)
- * @returns {{verdict: 'pass'|'fail'|'error', reason: string}} `error` is the harness's fault, not the model's:
- *     such a run is left out of scores and out of training
+ * @param {string|null} [how.unanswered] - why the model's host left the run without an answer (`unansweredBy`)
+ * @returns {{verdict: 'pass'|'fail'|'error', reason: string}} `error` is the harness's fault or the host's, not
+ *     the model's: such a run is left out of scores and out of training
  */
-export function verdictOf(checks, { timedOut = false, error = null } = {}) {
+export function verdictOf(checks, { timedOut = false, error = null, unanswered = null } = {}) {
     if (error) return { verdict: 'error', reason: String(error.message || error) };
     const failed = checks.filter(check => !check.passed);
     if (!failed.length && checks.length) return { verdict: 'pass', reason: '' };
+    // A model that was never heard from has not failed the scenario. A run that passed all the same has passed.
+    if (unanswered) return { verdict: 'error', reason: unanswered };
     const names = failed.map(check => check.name).join('; ') || 'no checks';
     return { verdict: 'fail', reason: timedOut ? `out of time: ${names}` : names };
+}
+
+/**
+ * Whether a run was left without an answer by the model's host: no request was answered at all, or the last
+ * one made was not (a busy host, a request that hung). An agent whose model does not answer says so and waits
+ * to be asked again, which in a scenario nobody does, so the time runs out on a model that never played.
+ * @param {{calls: object[]}|null} trace - the run, as `readRun` gives it
+ * @returns {string|null} what to say of it, or null when the model answered
+ */
+export function unansweredBy(trace) {
+    const calls = trace?.calls || [];
+    const last = calls.at(-1);
+    if (calls.some(call => call.status === 'ok') && last.status === 'ok') return null;
+    const why = last ? `${last.status}${last.error ? `, ${String(last.error).slice(0, 120)}` : ''}` : 'no request was made';
+    return `the model's host did not answer: ${why}`;
 }
 
 const median = numbers => {

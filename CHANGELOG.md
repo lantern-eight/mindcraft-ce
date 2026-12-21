@@ -31,6 +31,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   a small wall where asked, going to a spot and coming back, a change of mind mid-task and an added request.
   The ones that ask the world about a block or a chest are played on Java only so far.
 
+### Fixed
+
+- **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
+  hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
+  the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
+
 ## [2.2.0] - 2026-12-22
 
 Minecraft Java Edition 26.4, now what the bot plays by default. It knows what the ice caves can do to it:

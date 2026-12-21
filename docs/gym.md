@@ -52,8 +52,9 @@ The gym plays in Brain mode unless the profile sets `use_brain_agent` to `false`
 5. The agent is stopped, and the verdict is written into the run's trace as `scenario.json`.
    A trace that a rule forbids training on is deleted here instead.
 
-A verdict is `pass`, `fail`, or `error`. `error` means the gym broke (the server, the agent's process), not
-the model: such a run counts for nothing, in the table or in training.
+A verdict is `pass`, `fail`, or `error`. `error` means the gym broke (the server, the agent's process), or the
+model's host left the run without an answer (it was busy, or the request hung), not that the model failed:
+such a run counts for nothing, in the table or in training.
 
 ## The Scenarios
 
