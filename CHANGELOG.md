@@ -233,6 +233,11 @@ the Mindcraft-CE commit it is built on.
 
 ### Fixed
 
+- **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail
+  the bot laid ends short of something the corridor goes round, the travel guide walked the bot back to that end
+  between legs, as the crow flies nearer the goal, and the next leg set out round again from there: a highland trip
+  spent six minutes so and ran out of time. Once the guide has walked the bot back to where a leg of the trip set
+  out a second time, the rest of the trip keeps to the corridor.
 - **What the MindServer page's user asks for is no player's.** The page sends chat and commands as `ADMIN` when
   its user gives no name, and a module asking who is behind what the bot does took `ADMIN` for a player: a chest
   the bot placed, or a build world memory kept, on such a request was put down as `ADMIN`'s, a player no one in the
