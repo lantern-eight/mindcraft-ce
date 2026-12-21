@@ -6,6 +6,7 @@ import convoManager from './conversation.js';
 import { heldFrom } from './action_hold.js'; // fork hook (docs/core-hooks.md)
 import { editionOf } from './edition/index.js'; // fork hook (docs/core-hooks.md)
 import { sparedBy } from './library/mob_rule.js'; // fork hook (docs/core-hooks.md)
+import { onBrittleIce, leaveBrittleIce } from './library/brittle_ice.js'; // fork hook (docs/core-hooks.md, 79)
 import { actOnCombat, TRAVEL } from './combat.js';
 import { worldQueries } from './library/world_queries.js';
 
@@ -197,6 +198,13 @@ const modes_list = [
             }
             else if (await actOnCombat(this, agent)) {
                 // (z1) getting away from an enemy: see combat.js
+            }
+            else if (idle && onBrittleIce(bot)) {
+                // Fork hook (docs/core-hooks.md, 79): with nothing to do, standing on brittle ice, which gives way
+                // under whoever stays on it. An action that walks over it is left to walk.
+                void execute(this, agent, async () => {
+                    await leaveBrittleIce(bot);
+                });
             }
             else if (agent.isIdle()) {
                 bot.clearControlStates(); // clear jump if not in danger or doing anything else

@@ -71,6 +71,18 @@ releases get stuck in too.
   no sign that someone was by; they, and ice crystals, are natural ground under the good-neighbor rules, and
   are named when exploring comes across them. In chests, icicles, ice crystals and brittle ice sort with the
   earth, and ice balls with what mobs drop. The sound of a thrown ice ball is not taken for a mob.
+- **Brittle ice is walked round, crossed in one go where there is no other way, and never stood on.** It is
+  the roof of an ice cave's crevasse: it cracks a stage each time a player comes to stand on a block of it,
+  a stage more for every 1.2 seconds they stay, and gives way after three, into a few blocks of air and then
+  water. The bot took it for a floor like any other. Now a step onto brittle ice it has seen costs about
+  eight blocks of walking, and as much again for each stage the ice has cracked, so a route goes round a
+  crevasse; walled in with one, the bot crosses without stopping, which costs each block a single stage. No
+  step is planned onto ice cracked through, which breaks at the touch. What the bot has not seen under
+  brittle ice it takes for water, as under a frozen lake, not for a floor. No place to stand is chosen on it:
+  not where a retreat ends, nor where a bucket is filled from, nor the foot of a staircase dug down. And a
+  bot left with nothing to do on brittle ice steps off to the nearest floor that holds. Bedrock Edition
+  1.26.70 has the block too, and the same rules read it there
+  ([`docs/route-planning.md`](docs/route-planning.md)).
 
 ### Changed (Java Edition 26.4)
 

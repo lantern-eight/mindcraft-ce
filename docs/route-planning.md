@@ -366,8 +366,9 @@ assume I can walk there, and look when I get to it."
   crosses in one go, which costs each block one stage. A step onto ice cracked through is not planned at all:
   it would break at the touch. Each block dug or set down from where the bot stands on brittle ice costs
   eight more too, since that is work done standing still. Ice the bot only remembers is priced as whole:
-  memory keeps a block's name, not its cracks. The game data for Bedrock 1.26.70 has the
-  block with the same four stages, so the rule reads it there too.
+  memory keeps a block's name, not its cracks. And a bot left with nothing to do on brittle ice steps off to
+  the nearest floor that holds (`self_preservation`, [`core-hooks.md`](core-hooks.md) hook 79). The game data
+  for Bedrock 1.26.70 has the block with the same four stages, so the rule reads it there too.
 - **Deep snow is dug off a step.** Snow lies in layers, and a body stands on top of them. The pathfinder
   takes a cell with any snow in it for level ground. A step that ends on snow the bot sees lying more than a
   step's rise above where it stands (or more than a jump's, up a block) digs the snow first, for about two

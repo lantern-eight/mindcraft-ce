@@ -34,6 +34,8 @@ test('lava straight ahead turns the step aside', () => {
     assert.ok(Math.abs(step.z) > 0.5, 'it goes aside');
     assert.equal(safeCell(world({ '2,63,0': 'lava' }), { x: 2, y: 64, z: 0 }), false, 'lava under the cell');
     assert.equal(safeCell(world({ '1,64,0': 'fire' }), { x: 1, y: 64, z: 0 }), false, 'fire in the cell');
+    // Brittle ice gives way under whoever stands on it: a retreat doesn't end on it.
+    assert.equal(safeCell(world({ '2,63,0': 'brittle_ice' }), { x: 2, y: 64, z: 0 }), false, 'brittle ice under the cell');
 });
 
 test('a drop of 2 is fine, a drop of 3 is not', () => {
