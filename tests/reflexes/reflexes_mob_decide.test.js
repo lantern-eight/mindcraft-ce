@@ -161,16 +161,16 @@ const armed = (fields = {}) => self({ armed: true, armor: 0, ...fields });
 const armored = (fields = {}) => self({ armed: true, armor: 15, ...fields }); // a full iron set
 
 test('the fight\'s scope by gear: bare hands one mob; a sword three melee mobs and an archer; a sword and full iron two archers', () => {
-    assert.deepEqual(fightScope(self()), { melee: 1, archers: 0 });
-    assert.deepEqual(fightScope(self({ armor: 20 })), { melee: 1, archers: 0 }, 'armor without a weapon widens nothing');
-    assert.deepEqual(fightScope(armed()), { melee: 3, archers: 1 });
-    assert.deepEqual(fightScope(armed({ armor: 14 })), { melee: 3, archers: 1 }, 'less than a full iron set');
-    assert.deepEqual(fightScope(armored()), { melee: 3, archers: 2 });
-    assert.deepEqual(fightScope(armed({ shielded: true })), { melee: 3, archers: 2 }, 'a sword and a shield: as a full iron set');
-    assert.deepEqual(fightScope(self({ shielded: true })), { melee: 1, archers: 0 }, 'a shield without a weapon widens nothing');
-    assert.deepEqual(fightScope(armed({ shielded: true, health: 9 })), { melee: 1, archers: 0 }, 'nor under half health');
-    assert.deepEqual(fightScope(armored({ health: 9 })), { melee: 1, archers: 0 }, 'under half health, gear doesn\'t count');
-    assert.deepEqual(fightScope(armored({ food: 6 })), { melee: 1, archers: 0 }, 'too hungry to sprint or heal');
+    assert.deepEqual(fightScope(self()), { melee: 1, archers: 0, thrower: true });
+    assert.deepEqual(fightScope(self({ armor: 20 })), { melee: 1, archers: 0, thrower: true }, 'armor without a weapon widens nothing');
+    assert.deepEqual(fightScope(armed()), { melee: 3, archers: 1, thrower: true });
+    assert.deepEqual(fightScope(armed({ armor: 14 })), { melee: 3, archers: 1, thrower: true }, 'less than a full iron set');
+    assert.deepEqual(fightScope(armored()), { melee: 3, archers: 2, thrower: true });
+    assert.deepEqual(fightScope(armed({ shielded: true })), { melee: 3, archers: 2, thrower: true }, 'a sword and a shield: as a full iron set');
+    assert.deepEqual(fightScope(self({ shielded: true })), { melee: 1, archers: 0, thrower: true }, 'a shield without a weapon widens nothing');
+    assert.deepEqual(fightScope(armed({ shielded: true, health: 9 })), { melee: 1, archers: 0, thrower: false }, 'nor under half health');
+    assert.deepEqual(fightScope(armored({ health: 9 })), { melee: 1, archers: 0, thrower: false }, 'under half health, gear doesn\'t count');
+    assert.deepEqual(fightScope(armored({ food: 6 })), { melee: 1, archers: 0, thrower: false }, 'too hungry to sprint or heal');
 });
 
 test('armed, the bot stands against up to three melee mobs on its own judgment; a fourth is a crowd', () => {
@@ -211,6 +211,52 @@ test('armed, an archer aiming is rushed instead of hidden from: one with a sword
     const mixed = [mob('zombie', 4), mob('zombie', 6), skeleton];
     assert.equal(decideMobThreat(mixed, armored()).stance, 'ignore');
     assert.equal(chooseFight(mixed, armored()), mixed[0]);
+});
+
+test('a frostbite is a zombie until it throws ice balls: then it is rushed as an archer is, alone even bare-handed, and never shot with the bow', () => {
+    // By hand (nothing held, or close enough that it has gone over to its hands): a melee mob like any zombie.
+    const byHand = mob('frostbite', 4);
+    assert.equal(isMelee(byHand), true);
+    assert.equal(isRanged(byHand), false);
+    assert.equal(decideMobThreat([byHand], self()).stance, 'ignore', 'a lone one is the fight\'s');
+    assert.equal(chooseFight([byHand], self()), byHand);
+    assert.equal(decideMobThreat([byHand, mob('zombie', 5)], self()).stance, 'retreat', 'and counts toward a crowd');
+    // Throwing (the edition seam says it is aiming): ranged.
+    const thrower = mob('frostbite', 12, { aiming: true });
+    assert.equal(isRanged(thrower), true);
+    assert.equal(isMelee(thrower), false);
+    // Alone it is the one mob a bare-handed bot takes on: it walks up to the bot as it throws.
+    assert.equal(decideMobThreat([thrower], self()).stance, 'ignore');
+    assert.equal(chooseFight([thrower], self()), thrower);
+    assert.equal(joinsFight(thrower, { scope: fightScope(self()) }), true);
+    // Not with anything else about, bare-handed: out of its line of sight, as from a skeleton.
+    const zombie = mob('zombie', 6);
+    const hide = decideMobThreat([zombie, thrower], self());
+    assert.equal(hide.stance, 'take_cover');
+    assert.equal(hide.name, 'frostbite');
+    assert.equal(chooseFight([zombie, thrower], self()), zombie, 'the zombie is still the one mob');
+    const second = mob('frostbite', 14, { aiming: true });
+    assert.equal(decideMobThreat([thrower, second], self()).stance, 'take_cover', 'nor two of them');
+    assert.equal(chooseFight([thrower, second], self()), null);
+    // A skeleton is no thrower: bare-handed it is hidden from, as before.
+    const skeleton = mob('skeleton', 10, { aiming: true });
+    assert.equal(decideMobThreat([skeleton], self()).stance, 'take_cover');
+    assert.equal(chooseFight([skeleton], self()), null);
+    // Hurt or hungry, no fight: cover.
+    assert.equal(decideMobThreat([thrower], self({ health: 9 })).stance, 'take_cover');
+    assert.equal(chooseFight([thrower], self({ health: 9 })), null);
+    assert.equal(decideMobThreat([thrower], self({ food: 6 })).stance, 'take_cover');
+    assert.equal(joinsFight(thrower, { scope: fightScope(self({ health: 9 })) }), false);
+    // With a sword it counts as an archer does: one beside up to three melee mobs, two with a shield.
+    const armed = self({ armed: true });
+    assert.equal(decideMobThreat([zombie, thrower], armed).stance, 'ignore');
+    assert.equal(chooseFight([thrower], armed), thrower);
+    assert.equal(joinsFight(thrower, { scope: fightScope(armed) }), true);
+    assert.equal(decideMobThreat([thrower, second], armed).stance, 'take_cover');
+    assert.equal(decideMobThreat([thrower, second], self({ armed: true, shielded: true })).stance, 'ignore');
+    assert.equal(decideMobThreat([thrower], self(), { gaveUp: id => id === thrower.id }).stance, 'take_cover', 'one the fight couldn\'t reach is hidden from');
+    // The bow is for the bow-carrying archers: how it is used on them goes by their names.
+    assert.deepEqual(shotTargets([thrower], self({ shoots: true })), []);
 });
 
 test('joining a fight under way follows the same scope: an archer joins only when armed', () => {
