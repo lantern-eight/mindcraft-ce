@@ -323,6 +323,20 @@ test('Java reads a ranged mob\'s aim from its metadata, found by name', () => {
     assert.equal(javaEdition.isAiming(registry, mob('blaze', [[at('blaze', 'flags'), 0x01]])), true, 'a blaze glows');
     // A zombie coming for the bot is aggressive, but has nothing to aim.
     assert.equal(javaEdition.isAiming(registry, mob('zombie', [[at('zombie', 'mob_flags'), 0x04]])), false);
+    // A frostbite (26.4) throws the ice balls it holds at a target, and fights by hand once that is close.
+    const frostbiteAngry = [[at('frostbite', 'mob_flags'), 0x04]];
+    const thrower = (entries, extra = {}) => mob('frostbite', entries, { heldItem: { name: 'ice_ball' }, position: { x: 10, y: 64, z: 0 }, ...extra });
+    const eye = x => ({ x, y: 65.62, z: 0 });
+    assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry), eye(0)), true, 'ice balls held up at a target ten blocks off');
+    assert.equal(javaEdition.isAiming(registry, thrower([]), eye(0)), false, 'holding them with no target');
+    assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry, { heldItem: null }), eye(0)), false, 'empty hands: a zombie');
+    assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry, { heldItem: null, equipment: [{ name: 'ice_ball' }] }), eye(0)), true, 'held, by its equipment');
+    assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry), eye(7.5)), false, 'within three blocks it fights by hand');
+    assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry)), true, 'asked from nowhere: it throws');
+    // It shows no draw, so it is about to throw whenever it is aiming.
+    assert.equal(javaEdition.isDrawing(registry, thrower(frostbiteAngry), eye(0)), true);
+    assert.equal(javaEdition.isDrawing(registry, thrower(frostbiteAngry), eye(7.5)), false);
+    assert.equal(javaEdition.isDrawing(registry, thrower(frostbiteAngry, { heldItem: null }), eye(0)), false);
     assert.equal(javaEdition.isAiming(registry, null), false);
 });
 
@@ -631,6 +645,22 @@ test('Java tells how far water and lava have run by their level', () => {
     assert.equal(javaEdition.liquidLevel(liquid('water', 3)), 3, 'spreading');
     assert.equal(javaEdition.liquidLevel(liquid('lava', 0)), 0);
     assert.equal(javaEdition.liquidLevel(Block.fromStateId(registry.blocksByName.stone.minStateId, 0)), null, 'not a liquid');
+});
+
+test('Java reads how frozen the bot is from its own entity: none, part way, frozen through', () => {
+    const registry = minecraftData(GAME_VERSION);
+    const key = registry.entitiesByName.player.metadataKeys.indexOf('ticks_frozen');
+    const bot = { registry, entity: { metadata: {} } };
+    const frost = javaEdition.frostOf(bot);
+    assert.equal(frost.read(), 0, 'nothing sent: not freezing');
+    bot.entity.metadata[key] = 70;
+    assert.equal(frost.read(), 0.5);
+    bot.entity.metadata[key] = 140;
+    assert.equal(frost.read(), 1);
+    bot.entity.metadata[key] = 300;
+    assert.equal(frost.read(), 1, 'never more than frozen through');
+    // Game data from before powder snow names no such entry.
+    assert.equal(javaEdition.frostOf({ registry: { entitiesByName: { player: { metadataKeys: ['shared_flags', 'air_supply'] } } }, entity: { metadata: { 7: 140 } } }).read(), 0);
 });
 
 test('Java reads the bot\'s own air from its own entity, and fills it again', () => {
