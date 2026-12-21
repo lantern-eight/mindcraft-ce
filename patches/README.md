@@ -6,11 +6,13 @@ patched package, compare its upstream source before rebasing or removing the pat
 
 ## Pathfinder 2.4.5
 
-`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.1`:
-the 2.4.5 release with PrismarineJS master's fixes and this fork's walking fixes on top. Its `FORK.md` lists each
-fix and its pull request upstream.
+`package.json` pins this fork's own pathfinder, `lantern-eight/mineflayer-pathfinder` at tag `v2.4.5-int.2`:
+PrismarineJS's `master`, which is past the 2.4.5 release and still carries its number, with this fork's walking
+fixes on top. Its `FORK.md` lists each fix and its pull request upstream.
 
-Mindcraft-CE patches its own copy of the pathfinder. The patch here ports its fixes onto the pin:
+Mindcraft-CE patches the 2.4.5 release. `master` already has some of what its patch does (a `goto` that
+rejects when there is no path, gate and door nodes kept on the floor, no slantwise step past a solid corner,
+the `isEnd` fix), so those parts are not in the patch here. The patch here ports the rest onto the pin:
 
 - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
   stop asked for while nothing is moving leaves the keys alone.
