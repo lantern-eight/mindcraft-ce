@@ -756,6 +756,11 @@ export const bedrockEdition = Object.freeze({
         return Boolean(flags.charged || flags.charge_attack);
     },
 
+    /** How near a mob that throws what it holds turns to its hands: no mob of Bedrock's does (no frostbite, 1.26.70). */
+    throwBand() {
+        return null;
+    },
+
     /**
      * Has this mob picked a target and come for it? A Bedrock server doesn't say: a zombie biting the bot
      * showed no flag and no target (1.26.63). What a Bedrock player goes by is the kind of mob: one that

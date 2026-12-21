@@ -159,12 +159,17 @@ as a zombie is. In the arena it never landed a hit in nine fights (bare hands, a
 shield; a zombie took 0 to 6 health), and the three seconds of Freezing its hit gives thaw long before the
 seven it takes to hurt, so it is not among the too strong, as a cave spider is for its poison. One holding ice
 balls throws them at its target from up to 16 blocks, one every second and a half on normal, with nothing to
-see before a throw, and goes over to its hands within about 3 blocks. A ball takes 2 or 3 health and knocks a
+see before a throw. It goes over to its hands once its target is within 3 blocks, and back to throwing once that is
+5 off. A ball takes 2 or 3 health and knocks a
 player back two blocks. While it throws it counts as an archer does: one beside up to three melee mobs with a
 sword, two with a shield or full iron. **Bare-handed, a lone one is fought too:** unlike a skeleton it walks up
 to the bot as it throws, so hiding from it only puts the fight off. By its own judgment, four runs each: fought,
 the bot won all four in 20 s for 6 to 12 damage; hidden from as a skeleton is, it died three times and ran
-once, with 24 to 35 damage. Told to fight, three runs each: a stone sword won all three for 5 to 14 damage, a
+once, with 24 to 35 damage. **The fight runs right up to it before the first swing,** and doesn't hit it at a sprint: that
+arena is walled 10 blocks out, and in the open, punched from the end of the bot's reach (a little over 3 blocks),
+the frostbite never came to blows and threw at point blank all through, which cost bare hands five fights in six.
+Run up to first, it was beaten in the open eight times in eight, for 0 to 3 damage. Told to fight, three runs each
+(before the fight ran up to it): a stone sword won all three for 5 to 14 damage, a
 stone sword and a shield all three for 0 to 6 with ten ice balls stopped. It is never shot with the bow: it
 comes to the sword by itself.
 

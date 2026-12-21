@@ -350,6 +350,9 @@ test('Java reads a ranged mob\'s aim from its metadata, found by name', () => {
     assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry), eye(7.5)), false, 'within three blocks it fights by hand');
     assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry)), true, 'asked from nowhere: it throws');
     // It shows no draw, so it is about to throw whenever it is aiming.
+    assert.deepEqual(javaEdition.throwBand(thrower(frostbiteAngry)), { within: 3, until: 5 }, 'by hand from 3 blocks until 5');
+    assert.equal(javaEdition.throwBand(thrower(frostbiteAngry, { heldItem: null })), null, 'nothing to throw');
+    assert.equal(javaEdition.throwBand(mob('skeleton', [])), null);
     assert.equal(javaEdition.isDrawing(registry, thrower(frostbiteAngry), eye(0)), true);
     assert.equal(javaEdition.isDrawing(registry, thrower(frostbiteAngry), eye(7.5)), false);
     assert.equal(javaEdition.isDrawing(registry, thrower(frostbiteAngry, { heldItem: null }), eye(0)), false);
