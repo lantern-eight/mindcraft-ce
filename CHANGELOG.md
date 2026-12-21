@@ -60,6 +60,9 @@ passed on both editions, with two known Bedrock misses (a pillar step, and a `hi
   the spot first, and the pathfinder was free to build that step with a block from the bag, set down beside the
   spot. A bot told to place its crafting table with three cobblestone in the bag was left with two about half
   the time, one short of a stone pickaxe. The step back is now on foot only.
+- **A bot told to drop one job for another no longer stands there after dropping it.** In Brain mode, a Brain
+  that answered a change of mind by stopping the task, meaning to give the new one once the stop was
+  confirmed, was never asked again, and the new job was not given. It is now asked what comes next.
 
 ## [1.54.1-bedrock.1.57.1] - 2026-12-19
 
