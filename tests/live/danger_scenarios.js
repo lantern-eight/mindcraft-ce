@@ -2,7 +2,7 @@
 // Live scenarios for danger zones (no model calls, free to run).
 //   node tests/live/danger_scenarios.js [--edition=java|bedrock] [--port=55933] [--only=<part of a scene's name>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The bot runs under strict fair play with world memory and the threat reflexes, as an agent does, with no
 // model behind it. Mobs are summoned with commands; the bot notes zones from what it sees and hears, and

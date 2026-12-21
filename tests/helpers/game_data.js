@@ -2,7 +2,7 @@
 // Loads the game data skills.js reads block and item names from (src/utils/mcdata.js), for a test that walks a
 // stand-in bot through goToGoal. mcdata.js loads its data when a bot logs in: a bot pointed at a closed port
 // never connects, and telling it that it logged in loads the data all the same. It plays Java Edition's test
-// version, whatever the branch's defaults are, so the names are Java's.
+// version, whatever settings.js says, so the names are Java's.
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { GAME_VERSION } from './game_version.js';

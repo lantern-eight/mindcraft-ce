@@ -2,7 +2,7 @@
 // process and a real server, with recorded replies (no model calls, free to run).
 //   node tests/live/narration_scenarios.js [--edition=java|bedrock] [--port=55918] [--mind-port=8083]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js). --port and --mind-port are the Java server's
+// needs Docker (stage.js). --port and --mind-port are the Java server's
 // port and the MindServer's, to run beside other test servers.
 //
 // The agent runs as it does by default, one model answering with no Brain over it, and the model's turns come

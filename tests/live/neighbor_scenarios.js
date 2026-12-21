@@ -3,7 +3,7 @@
 // animals, or bring lava, fire or TNT near either (no model calls, free to run).
 //   node tests/live/neighbor_scenarios.js [--edition=java|bedrock] [--port=55939] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The scenes put a player's build in the bot's way (a plank wall, a dirt wall it watched go up, a log cabin
 // beside a tree, planks put across a corridor it walked, walls the bot built itself, for a player or across its

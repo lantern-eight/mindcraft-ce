@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createMindServer, registerAgent, numStateListeners, getAgentSettings } from './mindserver.js';
 import { AgentProcess } from '../process/agent_process.js';
 import { getServer } from './mcserver.js';
-import { isBedrock, bedrockServer } from '../agent/bedrock/connect.js';
+import { isBedrock, bedrockServer, followEdition } from '../agent/bedrock/connect.js';
 import open from 'open';
 import { mindServerClientUrl, resolveControlToken } from './security.js';
 import { validAgentName } from './sessions.js';
@@ -117,6 +117,9 @@ export async function createAgent(settings, options = {}) {
         };
     }
     settings = JSON.parse(JSON.stringify(settings));
+    // A version and a port left to the edition become that edition's (docs/core-hooks.md, B3), before the agent
+    // is listed or its server asked for, so nothing downstream meets a setting still to be worked out.
+    followEdition(settings);
     let agent_name = settings.profile.name;
     const agentIndex = agent_count++;
     const viewer_port = 3000 + agentIndex;

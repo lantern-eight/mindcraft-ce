@@ -11,6 +11,7 @@ import { withinAttackReach, faceBeforeHit } from './attack_reach.js';
 import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
+import { leftAloneNote } from './left_alone.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { digsStairs } from './dig_down_way.js';
@@ -2052,6 +2053,10 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null) {
             pickup: target => pickupNearbyItems(bot, target?.boundingBox !== 'empty'),
             afterBreak: () => autoLight(bot),
             liquid: block => useToolOnBlock(bot, 'bucket', block), exclude,
+            // Fork hook (docs/core-hooks.md, 78): with nothing to take, say so of a block that is there and was
+            // left alone, and why (left_alone.js).
+            whyNone: () => leftAloneNote(bot, world.getNearestBlocksWhere(bot, block => names.has(block.name), 64, 16)
+                .find(block => block.position && !movements.safeToBreak(block) && block.name !== 'obsidian'), movements),
         });
     } finally {
         reserveBlocks(bot, names, 1);
@@ -2479,7 +2484,12 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         // too close
         let goal = new pf.goals.GoalNear(targetBlock.position.x, targetBlock.position.y, targetBlock.position.z, 2);
         let inverted_goal = new pf.goals.GoalInvert(goal);
-        bot.pathfinder.setMovements(new pf.Movements(bot));
+        // A step back is on foot. Left to itself the pathfinder also builds its way with the dirt and cobblestone
+        // in the bag, and a block of them set down beside the spot is one the bot was not asked to place.
+        const stepBack = new pf.Movements(bot);
+        stepBack.scafoldingBlocks = [];
+        stepBack.allow1by1towers = false;
+        bot.pathfinder.setMovements(stepBack);
         // With no way to step back, the block can't go in: say so like any other placement that can't be
         // made. A stop during the walk still stops the skill.
         try {

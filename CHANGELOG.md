@@ -9,6 +9,62 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-21
+
+One branch now plays both editions. `main` plays Java Edition as before, and one setting,
+`"minecraft_edition": "bedrock"`, makes it play Bedrock Edition; the `bedrock` branch goes away. Version numbers
+become plain: one number for both editions. Five fixes come with it, four of them to Brain mode and to placing
+and collecting, found while playing models in the gym. The full live round passed on both editions but for one
+Bedrock scene, the first block of a pillar built right after digging one down, whose fix is a library change
+in the next release.
+
+### Changed
+
+- **`minecraft_edition` alone switches a setup between editions.** `minecraft_version` and `port` in
+  `settings.js` now come as `null`, which follows the edition: `"26.3"` and port 55916 on Java Edition, as
+  before, and the server's own version (`"auto"`) and port 19132 on Bedrock Edition. A version or a port you
+  set is used as it is, so a `settings.js` from an earlier release works unchanged. MindServer follows the
+  edition too: its new-agent form leaves the port empty, where it showed 55916, and an agent made without a
+  port gets its edition's.
+- **Version numbers are plain,** one number for both editions (`2.0.0`), where a release was named with a part
+  for each (`1.54.2-bedrock.1.57.2`). Earlier releases keep their names and tags.
+- **A release's notes come from `CHANGELOG.md` alone,** with no "Bedrock library pins" section after them.
+  `CHANGELOG-bedrock.md`, the `bedrock` branch's record of those pins, is kept here as a closed record.
+- **Asking for Bedrock Edition without its libraries installed** says to run `SKIP_BUILD=1 npm install`, where
+  it said to check out the `bedrock` branch.
+
+### Removed
+
+- **The `bedrock` branch.** It was `main` with Bedrock's defaults in `settings.js`, on the same libraries since
+  1.54.2. If you were on it: switch the checkout to `main` (`git switch main`, then `git pull`) and set
+  `"minecraft_edition": "bedrock"` in `settings.js`. Nothing needs installing again. Its last commit stays
+  reachable under the tag `bedrock-last`.
+
+### Fixed
+
+- **Placing a block where the bot stands no longer costs it a cobblestone or a dirt.** The bot steps back from
+  the spot first, and the pathfinder was free to build that step with a block from the bag, set down beside the
+  spot. A bot told to place its crafting table with three cobblestone in the bag was left with two about half
+  the time, one short of a stone pickaxe. The step back is now on foot only.
+- **A bot told to drop one job for another no longer stands there after dropping it.** In Brain mode, a Brain
+  that answered a change of mind by stopping the task, meaning to give the new one once the stop was
+  confirmed, was never asked again, and the new job was not given. It is now asked what comes next.
+- **A Task that uses the stop command keeps its job.** In Brain mode, a Task given a job such as "cancel the
+  mining, then craft a chest" would call `stop` first, and that cancelled the job it had just been given
+  without telling the Brain: the bot stood there. `stop` from a Task at work now halts what the bot is doing
+  and the job goes on. A player's stop, and the Brain's, cancel the job as before.
+- **Collecting says when the block is there and may not be broken.** `!collectBlocks` of a block the bot is not
+  to break (one it built for a player, someone's build, a chest, a block beside water) answered "No reachable
+  crafting_table found nearby", of a table it had just set down. A model told that went looking for another,
+  and one ended up setting down the chest it was asked to keep. It now names the block and the reason, in the
+  words a refused dig uses.
+- **The bot no longer slides down a ladder while it turns to click something.** With fair play's turning speed,
+  the walk's click on a shut trapdoor over a ladder turns the head up to the hatch first, about a second, and
+  the walk holds no key while a click waits: the bot slid two blocks down the ladder, out of the climb it had
+  planned, and now and then ended with "No path to the goal" (on Bedrock Edition, 2 runs in 26). Hanging on a
+  ladder or a vine with no key held, it now holds sneak through a turn, as a player holds on, and lets go when
+  the turn ends or it starts to climb.
+
 ## [1.54.2-bedrock.1.57.2] - 2026-12-21
 
 The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
@@ -3674,7 +3730,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0
 [1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2
 [1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1
 [1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0

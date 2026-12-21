@@ -33,6 +33,10 @@ const HEADING_FRESH_MS = 120;
 // degrees): eight ways, as a keyboard gives, each within 22.5 degrees of the way it means to go.
 const KEY_SHARE = Math.cos(67.5 * Math.PI / 180);
 const MOVES = ['forward', 'back', 'left', 'right', 'sprint'];
+// What a player stays put on by holding sneak: a ladder and the vines. Scaffolding is left out, as sneaking on it
+// goes down. The names are the same on both editions.
+const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_vines_plant', 'weeping_vines',
+    'weeping_vines_plant', 'cave_vines', 'cave_vines_plant']);
 
 /**
  * The movement keys that carry the bot toward a heading while it faces another way, as a player walks with
@@ -80,6 +84,30 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     let stopped = false;
     let heading = null;               // where the walk is going: the newest unforced look, {yaw, at}
 
+    // A turn of more than a tick, made hanging on a ladder or a vine with no key held, holds sneak, as a player
+    // holds on: with no key held the bot slides down, and the walk lets go of every key while a click of its
+    // waits, the click's own turn included. Clicking open the trapdoor over a ladder, the bot turned up to the
+    // hatch (a second, at a player's speed) and slid two blocks, out of the climb the walk had planned. Let go
+    // when no turn is under way any more, and at once when a movement key is asked for (a player lets go to
+    // climb). A click that follows the turn is made let go, as sneaking would make it place what is in hand.
+    // The keys it presses go by `setControl`, below, so they are not taken for keys asked for.
+    let turning = 0;                  // turns under way
+    let holdingOn = false;            // sneak pressed by the pacer to hang on
+    const held = control => Boolean(bot.getControlState?.(control) ?? bot.controlState?.[control]);
+    const hangs = entity => !entity.onGround && !entity.isInWater && typeof bot.blockAt === 'function'
+        && HELD_BY_SNEAKING.has(bot.blockAt(entity.position.floored())?.name)
+        && !['forward', 'back', 'left', 'right', 'jump', 'sneak'].some(held);
+    const holdOn = entity => {
+        if (holdingOn || !setControl || !hangs(entity)) return;
+        holdingOn = true;
+        setControl.call(bot, 'sneak', true);
+    };
+    const letGo = ({ now = false } = {}) => {
+        if (!holdingOn || (turning > 0 && !now)) return;
+        holdingOn = false;
+        if (setControl) setControl.call(bot, 'sneak', Boolean(asked.sneak));
+    };
+
     async function paced(yaw, pitch, force) {
         const speed = getSpeed();
         const entity = bot.entity;
@@ -91,19 +119,26 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         pitch = bot.lookWalkingGaze?.(yaw, pitch, force) ?? pitch;
         const mine = ++turn;
         const maxStep = (speed * Math.PI / 180) * (TICK_MS / 1000);
-        for (;;) {
-            const next = stepToward(entity.yaw, entity.pitch, yaw, pitch, maxStep);
-            // Each step is sent at once: it is no bigger than a player turns in a tick.
-            await step(next.yaw, next.pitch, true);
-            if (next.there || mine !== turn || stopped) return;
-            // Where this step left the facing (a guard on the step may have moved it from the one asked for).
-            const leftYaw = entity.yaw, leftPitch = entity.pitch;
-            await wait(TICK_MS);
-            if (mine !== turn || stopped || !bot.entity) return;
-            // The facing moved between steps, and no look did it: the server set it, as a teleport does. The
-            // turn was aimed from where the bot was, and carried on from the new facing it would swing the bot
-            // back round toward the old look, away from what it was turned to face. A player's camera stops there.
-            if (entity !== bot.entity || entity.yaw !== leftYaw || entity.pitch !== leftPitch) return;
+        turning++;
+        try {
+            for (;;) {
+                const next = stepToward(entity.yaw, entity.pitch, yaw, pitch, maxStep);
+                if (!next.there) holdOn(entity);
+                // Each step is sent at once: it is no bigger than a player turns in a tick.
+                await step(next.yaw, next.pitch, true);
+                if (next.there || mine !== turn || stopped) return;
+                // Where this step left the facing (a guard on the step may have moved it from the one asked for).
+                const leftYaw = entity.yaw, leftPitch = entity.pitch;
+                await wait(TICK_MS);
+                if (mine !== turn || stopped || !bot.entity) return;
+                // The facing moved between steps, and no look did it: the server set it, as a teleport does. The
+                // turn was aimed from where the bot was, and carried on from the new facing it would swing the bot
+                // back round toward the old look, away from what it was turned to face. A player's camera stops there.
+                if (entity !== bot.entity || entity.yaw !== leftYaw || entity.pitch !== leftPitch) return;
+            }
+        } finally {
+            turning--;
+            letGo();
         }
     }
 
@@ -144,6 +179,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     if (setControl) {
         bot.setControlState = function (control, state) {
             asked[control] = state;
+            if (state && control !== 'sneak' && control !== 'sprint') letGo({ now: true });
             // While it steers, a movement key asked for between ticks (a reflex's walk sets its keys on its
             // own clock) is steered at once too, or it would hold forward and back together until the tick.
             if (steering && MOVES.includes(control)) return steer();
@@ -187,9 +223,10 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         walkToward(yaw) { heading = Number.isFinite(yaw) ? { yaw, at: Date.now(), held: true } : null; },
         /** A guard put on bot.look after this wraps each step instead of the whole turn. */
         stepThrough(wrap) { step = wrap(step); },
-        /** Every look goes straight through from now on. */
+        /** Every look goes straight through from now on, and sneak is as it was asked for. */
         stop() {
             stopped = true;
+            letGo({ now: true });
             bot.off?.('physicsTick', holdTowerJump);
             bot.off?.('physicsTick', steer);
             if (setControl) putBack();

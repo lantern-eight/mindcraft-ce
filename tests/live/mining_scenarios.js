@@ -1,7 +1,7 @@
 // Live checks of mining and digging against a real server (no model calls, free to run).
 //   node tests/live/mining_scenarios.js [--edition=java|bedrock] [--port=55918] [--only=<part of a scene's name>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The bot stands in a cleared yard with a stone floor, holding a diamond pickaxe, an iron axe and some dirt, and
 // collects blocks through `collectBlocks`' own skill, run as an action the way the agent runs one. Each scene

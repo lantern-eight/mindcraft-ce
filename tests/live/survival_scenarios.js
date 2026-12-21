@@ -2,7 +2,7 @@
 // Live scenarios for staying alive: in lava and water, hurt, and in the dark (no model calls, free to run).
 //   node tests/live/survival_scenarios.js [--edition=java|bedrock] [--port=55945] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The bot runs under strict fair play with world memory and the threat reflexes, its reflexes ticking as an
 // agent's do, and no model behind it. Each scene puts it somewhere a player can die without doing anything

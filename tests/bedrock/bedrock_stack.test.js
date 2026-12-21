@@ -5,8 +5,8 @@
 // all, do the things a Bedrock bot does first? Know the game version, turn a block id from the server into
 // a block, hold blocks in a chunk, and walk at the server's speeds.
 //
-// A pin that goes back to a release too early, or a merge from the Java branch that puts an older pin
-// back, fails here instead of in front of a server.
+// A pin that goes back to a release too early, or a merge that puts an older pin back, fails here instead
+// of in front of a server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -38,7 +38,7 @@ function bedrockRegistry({ hashed = true } = {}) {
 test('the README names the Bedrock version these checks run on', () => {
     const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
     assert.ok(readme.includes(`Bedrock Edition, currently ${BEDROCK_VERSION}`),
-        `README.md should say the branch targets Bedrock Edition ${BEDROCK_VERSION}`);
+        `README.md should say the bot targets Bedrock Edition ${BEDROCK_VERSION}`);
 });
 
 test('game data knows the Bedrock version, and still knows Java', () => {
@@ -46,7 +46,7 @@ test('game data knows the Bedrock version, and still knows Java', () => {
     assert.equal(bedrock.version.type, 'bedrock');
     assert.equal(bedrock.version.minecraftVersion, BEDROCK_VERSION);
     assert.ok(bedrock.blocksByName.stone, 'Bedrock block data is installed');
-    // The same install serves the Java bot, so the Java live scenarios run on either branch.
+    // The same install serves the Java bot, so the Java live scenarios run on it too.
     assert.equal(minecraftData('26.3').version.type, 'pc');
 });
 
