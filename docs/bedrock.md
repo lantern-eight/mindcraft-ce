@@ -6,9 +6,10 @@ to try it, and how to test it.
 
 The code for Bedrock is on `main`, beside Java's, behind the `minecraft_edition` setting, and none of it
 runs for a Java bot. The rest of what Bedrock needs is in the libraries under the bot, whose Bedrock work
-isn't released yet. So the `bedrock` branch is `main` with those libraries pinned, and set for Bedrock out
-of the box. On `main`, a bot set to Bedrock stops with a message that says to use that branch. On
-`bedrock`, a bot set to `"java"`, with a Java server's version and port, plays Java Edition as on `main`.
+isn't released yet: both branches install this fork's own forks of them ([library-forks.md](library-forks.md)).
+The `bedrock` branch is `main` set for Bedrock out of the box. On either branch, `minecraft_edition` picks the
+edition: a bot set to `"java"`, with a Java server's version and port, plays Java Edition, and one set to
+`"bedrock"` plays Bedrock.
 
 ## Status
 
@@ -49,7 +50,8 @@ and trading have scripts of their own (`crafting_scenarios.js`, `mining_scenario
 
 ## Trying It
 
-1. Install as the [README](../README.md#quick-start) says, on the `bedrock` branch.
+1. Install as the [README](../README.md#quick-start) says, on the `bedrock` branch (or on `main`, and set the
+   three settings below yourself).
 2. `settings.js` on that branch already says `"minecraft_edition": "bedrock"`, `"minecraft_version":
    "auto"` and `"port": 19132`. Set the server:
 
@@ -92,8 +94,8 @@ A Bedrock bot is started by its own module, `src/agent/bedrock/connect.js`. Inhe
 over to it in three small places, and two more hooks give skills Bedrock's names for a bed and a door
 ([Hooks for Bedrock Edition](core-hooks.md#hooks-for-bedrock-edition)).
 Under it, mineflayer's Bedrock edition adapter turns Bedrock's packets into the same `bot` the Java code
-uses. None of those libraries are released with Bedrock support yet; the `bedrock` branch pins them, and
-its copy of [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch) lists where each comes from.
+uses. None of those libraries are released with Bedrock support yet; both branches pin this fork's own forks of
+them, and [core-hooks.md](core-hooks.md#dependencies-pinned-to-a-branch) lists where each comes from.
 
 - **Finding the server.** The bot asks the address in three ways: the older transport, the newer one as
   it is announced on a local network, and the newer one over HTTP on the game port. A current dedicated
@@ -395,4 +397,4 @@ tests: run the script again.
 | `tests/live/stage.js` | What a live script written for both editions asks for instead of a console line: its server, its bot's settings, and the lines that differ between the two consoles |
 | `tests/live/bedrock_spawn_check.js` | What stands at the world spawn, and clearing it |
 | `tests/live/bedrock-server/` | A server of your own to run them against: its Docker Compose file and a console that works under emulation |
-| [core-hooks.md](core-hooks.md#hooks-for-bedrock-edition) | The edits to inherited files. The `bedrock` branch's copy also lists the libraries it pins |
+| [core-hooks.md](core-hooks.md#hooks-for-bedrock-edition) | The edits to inherited files, and the libraries pinned |

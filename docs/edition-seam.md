@@ -36,8 +36,8 @@ Bedrock would mean a second copy of each feature, or checks for the edition scat
 them, each a chance to read one game's data the other game's way. The seam keeps the difference to one
 file per edition.
 
-The seam and both sets of answers are on `main`, with the features that ask it. Bedrock's answers run only
-on the libraries the `bedrock` branch pins (see [bedrock.md](bedrock.md)).
+The seam and both sets of answers are on `main`, with the features that ask it. Bedrock's answers run on
+the library forks both branches pin (see [library-forks.md](library-forks.md)).
 
 ## How It Works
 

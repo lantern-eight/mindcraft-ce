@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc) 26.3, or Bedrock Edition 1.26.70 from the `bedrock` branch ([Bedrock Edition](bedrock.md)). Native vision screenshots need a viewer-supported 1.21.x server, up to 1.21.4.
+- [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc) 26.3, or Bedrock Edition 1.26.70, set up by the `bedrock` branch ([Bedrock Edition](bedrock.md)). Native vision screenshots need a viewer-supported 1.21.x server, up to 1.21.4.
 - [Node.js](https://nodejs.org/) 22 (v22.13 or newer).
 - A model from a [supported provider](models.md). The default profile uses the Andy API; local Ollama and LM Studio are also supported. You only need credentials when your provider requires them.
 

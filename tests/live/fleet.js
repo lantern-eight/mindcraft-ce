@@ -56,9 +56,9 @@
 // top-level folders (profiles/, bots/).
 //
 // The libraries go with the round as well. Each edition's set is its package.json, package-lock.json and
-// patches/, from --libs-java= and --libs-bedrock= (a folder, or a Git ref such as origin/bedrock). Left out,
-// the edition of this checkout's branch takes this checkout's, uncommitted changes and all, and the other
-// edition its branch's on origin (a branch cut from `bedrock` is Bedrock's; fetch first). A set is named by its
+// patches/, from --libs-java= and --libs-bedrock= (a folder, or a Git ref such as origin/main). Left out, both
+// editions take this checkout's, uncommitted changes and all: both branches pin the same libraries
+// (docs/library-forks.md), so the set a change is tried with is the one here. A set is named by its
 // contents (fleet_plan.js, libraryName) and installed on a machine (npm ci, in server_data/fleet-libs/<name>/)
 // the first time a round asks it for that set, and the round's folder links to it. So every machine runs the
 // same libraries, a pin is tried by changing the package files here, and rounds on different pins can overlap.
@@ -320,10 +320,9 @@ function readLibraries(source) {
 
 // Each edition's libraries, for the editions this round runs: where they came from, their name and pins, and a
 // folder here holding their files, to copy to the machines.
-const onBedrockBranch = spawnSync('git', ['merge-base', '--is-ancestor', 'origin/bedrock', 'HEAD']).status === 0;
 const libraries = {};
 for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
-    const source = option(`libs-${edition}`, { java: onBedrockBranch ? 'origin/main' : '.', bedrock: onBedrockBranch ? '.' : 'origin/bedrock' }[edition]);
+    const source = option(`libs-${edition}`, '.');
     const files = readLibraries(source);
     const folder = tempDir('fleet-libs-');
     for (const [file, text] of files) {

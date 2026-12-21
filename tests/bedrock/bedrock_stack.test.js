@@ -46,7 +46,7 @@ test('game data knows the Bedrock version, and still knows Java', () => {
     assert.equal(bedrock.version.type, 'bedrock');
     assert.equal(bedrock.version.minecraftVersion, BEDROCK_VERSION);
     assert.ok(bedrock.blocksByName.stone, 'Bedrock block data is installed');
-    // The same install serves the Java bot, so the Java live scenarios keep running on this branch.
+    // The same install serves the Java bot, so the Java live scenarios run on either branch.
     assert.equal(minecraftData('26.3').version.type, 'pc');
 });
 
