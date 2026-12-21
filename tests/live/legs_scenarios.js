@@ -1024,12 +1024,13 @@ try {
         /** Walks to a spot, counting the moves the bot made with brittle ice under its feet, and how low it got. */
         const walkWatchingIce = async spot => {
             let moves = 0;
-            const onMove = () => { if (onIce()) moves++; };
+            const spots = [];
+            const onMove = () => { if (onIce()) { moves++; spots.push(['x', 'y', 'z'].map(k => bot.entity.position[k].toFixed(2)).join(',')); } };
             bot.on('move', onMove);
             const trip = await walk(spot);
             bot.off('move', onMove);
             const { firstRoute, ...rest } = trip;
-            return { ...rest, movesOnIce: moves };
+            return { ...rest, movesOnIce: moves, spots };
         };
         await cmd(`clear ${NAME}`);
 
@@ -1041,10 +1042,11 @@ try {
             assert.equal(rawName(21, ICE, Z), 'brittle_ice', 'the scene is as built');
             const trip = await walkWatchingIce({ x: 40, y: G, z: Z });
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
-            assert.equal(trip.movesOnIce, 0, 'it never set foot on the ice');
+            assert.equal(trip.movesOnIce, 0, `it never set foot on the ice: ${trip.spots.join(' ')}`);
             assert.ok(trip.lowest >= G - 0.1, `it never left the level ground (lowest y ${trip.lowest})`);
             const cracked = Object.entries(cracks(20, Z - 6, 23, Z + 6)).filter(([, age]) => age !== 0);
             assert.deepEqual(cracked, [], 'the ice is as it was');
+            delete trip.spots;
             return trip;
         });
 
@@ -1068,6 +1070,7 @@ try {
             assert.ok(trip.movesOnIce > 0, 'it went over the ice');
             assert.ok(ages.every(age => typeof age === 'number' && age < 3), `no block broke or cracked through: ${JSON.stringify(ice)}`);
             assert.ok(ages.filter(age => age >= 1).length >= 4, `the blocks it crossed show it: ${JSON.stringify(ice)}`);
+            delete trip.spots;
             return { ...trip, cracked: ages.filter(age => age >= 1).length, deepest: Math.max(...ages) };
         });
 
