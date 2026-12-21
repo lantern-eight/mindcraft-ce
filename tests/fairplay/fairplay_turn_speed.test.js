@@ -364,7 +364,7 @@ function landedBot({ floor, x, speed }) {
     const { Physics, PlayerState } = require('prismarine-physics');
     const world = new World(null).sync;
     const chunk = new Chunk({ minY: -64, worldHeight: 384 });
-    for (const [bx, bz] of floor) chunk.setBlockStateId(new Vec3(bx, 69, bz), registry.blocksByName.grass_block.defaultState);
+    for (const [bx, bz, by = 69] of floor) chunk.setBlockStateId(new Vec3(bx, by, bz), registry.blocksByName.grass_block.defaultState);
     world.setColumn(0, 0, chunk);
     const events = new EventEmitter();
     const bot = {
@@ -389,11 +389,14 @@ function landedBot({ floor, x, speed }) {
     const pressed = () => Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+');
     // The walk's next move is a sprinting jump a quarter turn to the left of the way the bot faces.
     const heading = bot.entity.yaw + Math.PI / 2;
-    const walkTick = async () => {
-        void bot.look(heading, 0);
-        bot.setControlState('forward', true);
-        bot.setControlState('sprint', true);
-        bot.setControlState('jump', true);
+    // `dropped`: the pathfinder has dropped its path and asks for nothing, as while it plans another.
+    const walkTick = async ({ dropped = false } = {}) => {
+        if (!dropped) {
+            void bot.look(heading, 0);
+            bot.setControlState('forward', true);
+            bot.setControlState('sprint', true);
+            bot.setControlState('jump', true);
+        }
         events.emit('physicsTick');
         const keys = pressed();
         const state = new PlayerState(bot, { ...bot.controlState });
@@ -420,8 +423,36 @@ test('a bot that lands from a sprint on the lip of a block and waits to face its
     }
     const jumpedAt = seen.findIndex(keys => keys.includes('jump'));
     assert.ok(jumpedAt >= 5, `the jump waited for the turn: ${seen.join(', ')}`);
-    for (const keys of seen.slice(0, jumpedAt)) assert.equal(keys, 'sneak', 'through the wait it holds sneak, as a player stopping at an edge does, and no other key');
-    assert.equal(seen[jumpedAt], 'forward+jump+sprint', 'and lets go of it to jump');
+    assert.equal(seen[0], 'sneak', 'sliding, it holds sneak, as a player stopping at an edge does, and no other key');
+    for (const keys of seen.slice(0, jumpedAt)) assert.ok(keys === 'sneak' || keys === '', `no key but sneak through the wait: ${seen.join(', ')}`);
+    assert.equal(seen[jumpedAt], 'forward+jump+sprint', 'and it jumps as asked');
+});
+
+test('a bot whose walk is dropped as it lands from a sprint on the lip of a block stays on the block', async () => {
+    // Another Bedrock death at the same cliff, with no jump in it: the pathfinder dropped its path to plan
+    // another as the bot landed, 0.11 of its box on the last block and 0.13 of a block a tick of speed left.
+    // Every key was let go, and it slid off.
+    const { bot, walkTick } = landedBot({ floor: [[4, 5], [5, 5]], x: 6.19, speed: 0.13 });
+    bot.clearControlStates = () => { for (const control of Object.keys(bot.controlState)) bot.setControlState(control, false); };
+    bot.clearControlStates();
+    const seen = [];
+    for (let i = 0; i < 12; i++) {
+        seen.push(await walkTick({ dropped: true }));
+        assert.equal(bot.entity.position.y, 70, `tick ${i + 1}: still on the block (x ${bot.entity.position.x.toFixed(2)}; keys ${seen.join(', ')})`);
+    }
+    assert.equal(seen[0], 'sneak', 'sliding with no key held, it holds sneak');
+    assert.equal(seen.at(-1), '', 'and lets go once it stands');
+    // The walk taken up again: the key it presses is the only one held.
+    bot.setControlState('back', true);
+    assert.equal(await walkTick({ dropped: true }), 'back');
+});
+
+test('a slide that ends over a step down that does no harm is no edge: no sneak', async () => {
+    // The same landing with ground three blocks under the lip: a hillside, where the bot may slide down a step.
+    const { walkTick } = landedBot({ floor: [[4, 5], [5, 5], [6, 5, 66], [7, 5, 66]], x: 6.19, speed: 0.13 });
+    const seen = [];
+    for (let i = 0; i < 6; i++) seen.push(await walkTick({ dropped: true }));
+    assert.deepEqual(seen, ['', '', '', '', '', ''], 'no key held');
 });
 
 test('a jump that waits for the turn on open ground holds no key: the sneak is for an edge', async () => {

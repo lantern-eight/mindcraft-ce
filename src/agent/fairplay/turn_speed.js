@@ -15,6 +15,9 @@
 //
 // `turn_speed` (in the fair-play policy) is degrees a second, or "instant" for mineflayer's own way. The
 // module is installed either way; at "instant" it passes every look straight on.
+//
+// It also keeps the keys that keep a standing bot where it is: sneak on a ladder through a turn, and sneak at
+// an edge while the bot slides to a stop with no key held.
 
 import { Vec3 } from 'vec3';
 
@@ -39,6 +42,9 @@ const MOVES = ['forward', 'back', 'left', 'right', 'sprint'];
 // it, so the whole slide is about 2.2 times the next tick's move. Three times is past where it ends.
 const SLIDE = 3;
 const HALF_WIDTH = 0.3;
+// A fall of this many blocks does no harm.
+const SAFE_FALL = 3;
+const MOVE_KEYS = ['forward', 'back', 'left', 'right', 'jump'];
 // What a player stays put on by holding sneak: a ladder and the vines. Scaffolding is left out, as sneaking on it
 // goes down. The names are the same on both editions.
 const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_vines_plant', 'weeping_vines',
@@ -114,31 +120,38 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         if (setControl) setControl.call(bot, 'sneak', Boolean(asked.sneak) || onLip);
     };
 
-    // A jump that waits for the turn (below) leaves the bot standing with no key held, and a bot that has just
-    // landed from a sprint is not standing yet: it slides a third of a block more. Landing on the lip of a block
-    // over a cliff, it slid off the block and fell 45. A player who stops at an edge holds sneak, which keeps a
-    // body on its block. So the wait holds sneak wherever the bot's whole footprint, at the end of the slide it
-    // is in, is not over floor; on open ground, which is most jumps, no key is touched. Let go when the wait ends.
-    let onLip = false;                // sneak pressed by the pacer to stay on the block it waits on
+    // A bot whose keys are let go is not standing yet: from a sprint it slides a third of a block more. The keys
+    // are let go while a jump waits for the turn (below), and whenever the pathfinder drops its path to plan
+    // another, which it does many times a minute. Landing from a run on the last block before a cliff, with the
+    // keys let go for one or the other, bots slid off the block and fell 45. A player who stops at an edge holds
+    // sneak, which keeps a body on its block. So, sliding on the ground with no key held, the bot holds sneak
+    // wherever its whole footprint, at the end of the slide, is not over floor: a floor within a fall that does
+    // no harm counts, so a step down a hillside is not an edge. It lets go when it stands or a key is pressed.
+    // On open ground, which is most stops, no key is touched.
+    let onLip = false;                // sneak pressed by the pacer to stay on the block it slides on
     const floorUnder = (x, y, z) => {
         const below = Math.floor(y - 0.001);
         for (const cx of new Set([Math.floor(x - HALF_WIDTH), Math.floor(x + HALF_WIDTH)])) {
             for (const cz of new Set([Math.floor(z - HALF_WIDTH), Math.floor(z + HALF_WIDTH)])) {
-                if (bot.blockAt(new Vec3(cx, below, cz))?.boundingBox !== 'block') return false;
+                let floor = false;
+                for (let down = 0; down <= SAFE_FALL && !floor; down++) floor = bot.blockAt(new Vec3(cx, below - down, cz))?.boundingBox === 'block';
+                if (!floor) return false;
             }
         }
         return true;
-    };
-    const slidesOff = entity => {
-        if (typeof bot.blockAt !== 'function') return false;
-        const { x, y, z } = entity.position;
-        const vx = entity.velocity?.x || 0, vz = entity.velocity?.z || 0;
-        return !floorUnder(x + vx * SLIDE, y, z + vz * SLIDE);
     };
     const holdLip = on => {
         if (on === onLip) return;
         onLip = on;
         setControl.call(bot, 'sneak', on || holdingOn || Boolean(asked.sneak));
+    };
+    const guardEdge = () => {
+        const entity = bot.entity;
+        if (stopped || !setControl || typeof bot.blockAt !== 'function' || !entity?.onGround || entity.isInWater || MOVE_KEYS.some(held)) return holdLip(false);
+        const vx = entity.velocity?.x || 0, vz = entity.velocity?.z || 0;
+        if (vx === 0 && vz === 0) return holdLip(false);
+        const { x, y, z } = entity.position;
+        holdLip(!floorUnder(x + vx * SLIDE, y, z + vz * SLIDE));
     };
 
     async function paced(yaw, pitch, force) {
@@ -229,7 +242,6 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         // go does not take back. The bot, stopped at the lip of a block, jumped with no key held and drifted off.
         if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump) && Boolean(asked.forward));
         jumpWaits = false;
-        holdLip(false);
     };
     const steer = () => {
         if (!setControl) return;
@@ -249,9 +261,10 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
             bot.jumpQueued = false;
         } else if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump));
         jumpWaits = wait;
-        holdLip(wait && slidesOff(entity));
     };
     bot.on?.('physicsTick', steer);
+    // After the keys are steered: the keys it reads are the ones the next move is made with.
+    bot.on?.('physicsTick', guardEdge);
 
     const pacer = {
         /**
@@ -269,6 +282,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
             if (setControl) holdLip(false);
             bot.off?.('physicsTick', holdTowerJump);
             bot.off?.('physicsTick', steer);
+            bot.off?.('physicsTick', guardEdge);
             if (setControl) putBack();
         },
     };

@@ -21,11 +21,12 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   go of the keys pressed the waiting jump for an instant, and a press queues a jump. Stopped at the lip of a
   block with a little speed left, the bot jumped, kept that speed in the air, and went over a 45-block cliff. A
   waiting jump is now put back only while the walk still holds forward. Both editions.
-- **The bot no longer slides off a block while it waits to face a jump.** Waiting, it holds no key, and a bot
-  that has just landed from a sprint slides a third of a block more: landing on the lip of the last block
-  before a cliff, it slid off and fell 45. Where the slide would not end with floor under its whole footprint,
-  it now holds sneak through the wait, which keeps a body on its block, as a player stopping at an edge does.
-  On open ground the wait is as before. Both editions.
+- **The bot no longer slides off a block when its keys are let go.** A bot that has just landed from a sprint
+  slides a third of a block more with no key held, and its keys are let go while it waits to face a jump and
+  whenever the walk plans its route again. Landing on the lip of the last block before a cliff, it slid off
+  and fell 45, three times in a day's rounds. Sliding with no key held toward a fall that hurts, it now holds
+  sneak, which keeps a body on its block, as a player stopping at an edge does, and lets go once it stands or
+  a key is pressed. On open ground, and by a step down that does no harm, nothing changes. Both editions.
 - **Digging a staircase down no longer steps onto a sulfur spike.** `!digDown` steps into a cell only with
   ground under it, and its list of what is no ground named pointed dripstone but not the sulfur caves' spike. A
   spike hanging under a cave's roof hangs from the very block the step digs last, and falls when it is gone: the
