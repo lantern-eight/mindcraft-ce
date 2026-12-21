@@ -9,6 +9,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [1.54.2-bedrock.1.57.2] - 2026-12-21
+
+The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
+own copy of it, which carries the Java and the Bedrock work together, so `main` and `bedrock` pin the same
+libraries and differ only in their defaults. The bot plays the same: the full live round on the new libraries
+passed on both editions, with two known Bedrock misses (a pillar step, and a `highland` trip stuck in a hollow).
+
 ### Changed
 
 - **Both editions install the same libraries.** Each Minecraft library this fork changes is installed from a
@@ -3667,7 +3674,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...HEAD
+[1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2
 [1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1
 [1.54.0-bedrock.1.57.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.53.0-bedrock.1.56.0...v1.54.0-bedrock.1.57.0
 [1.53.0-bedrock.1.56.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.52.2-bedrock.1.55.0...v1.53.0-bedrock.1.56.0
