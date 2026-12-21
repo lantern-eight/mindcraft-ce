@@ -58,6 +58,52 @@ releases get stuck in too.
   patch here drops the parts `master` has. A fix cut from `master` can now be merged into the fork like in
   every other library fork.
 
+### Added (Java Edition 26.4)
+
+- **Minecraft Java Edition 26.4.** A `minecraft_version` left to the edition (`null`, as `settings.js` comes)
+  now means 26.4 on Java Edition, and the live tests run a 26.4 server, still on Java 25. A 26.3 server is
+  still played when the settings name it: `"minecraft_version": "26.3"`, or `"auto"`. 26.4.1 is not played
+  yet: it speaks another protocol than 26.4.
+- **The bot knows 26.4's new blocks, items and mobs by name.** A frostbite is one of the `zombies` in standing
+  orders, and hostile like the rest. An icicle is a spike, like pointed dripstone: never ground a step lands
+  on, nor one to dig down onto. Brittle ice lets the daylight through, as pond ice does, so a bot under it
+  doesn't take itself for underground. Icicles and brittle ice change by themselves, so a difference there is
+  no sign that someone was by; they, and ice crystals, are natural ground under the good-neighbor rules, and
+  are named when exploring comes across them. In chests, icicles, ice crystals and brittle ice sort with the
+  earth, and ice balls with what mobs drop. The sound of a thrown ice ball is not taken for a mob.
+
+### Changed (Java Edition 26.4)
+
+- **The libraries under the bot are the ones that speak Java Edition 26.4,** still from this fork's library
+  forks, pinned by tag: mineflayer, the protocol, the game data, chunks and physics move up, and
+  `prismarine-item` and `prismarine-windows` join them, since 26.4 changed how items and windows are sent
+  ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). They change a few things on 26.3 servers too:
+  - A hit knocks the bot back, as it does a player. Since Java Edition 1.21.9 the libraries read every speed
+    the server sent as next to nothing, so a bot stood where it was when hit, and saw every mob and arrow as
+    standing still.
+  - The bot moves again at once after a respawn or a teleport, where it waited a second and a half.
+  - Placing a block or using one no longer swings the arm a second time, which reset the strength of the
+    bot's next hit.
+  - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
+    byte order on every Java version.
+- **The live tests start the server jar of the game version they play.** `MC_TEST_SERVER_JAR` is set once on a
+  machine, so it went on naming one version's jar when the tests moved to the next, or when a run asked for
+  another with `MC_TEST_VERSION`, and the bot was turned away at login. A jar whose file name gives another
+  version now gives way to the jar for the version played, when one lies beside it under the same name
+  (`launcher-26.3.jar`, `launcher-26.4.jar`) or in the jar cache as `launcher-<version>.jar`. And a server that
+  turns out to be another version is stopped with that as the reason.
+- **The routing head-to-head walks its routes on 26.4's land as on 26.3's.** 26.4 makes the same ground from a
+  seed: read on both, every route end stands at the same height, and so does the ground along every route.
+  What grows and lies on it is in other places (trees, leaf litter, ore, patches of sand and gravel, a sulfur
+  cave's spikes, and one village is gone), so a trip is compared with trips on the same version.
+
+### Fixed (Java Edition 26.4)
+
+- **A server on a patch release the bot doesn't know is refused with the reason,** where it was taken for the
+  version it follows. With `minecraft_version` on `"auto"`, a 26.4.1 server passed for 26.4, whose protocol it
+  doesn't speak, and the bot failed further on. The message now names the version and the one that works: "a
+  26.4 server works". Patch releases the game data lists (26.1.2 and the like) are joined as before.
+
 ## [2.0.0] - 2026-12-21
 
 One branch now plays both editions. `main` plays Java Edition as before, and one setting,
@@ -113,52 +159,6 @@ in the next release.
   planned, and now and then ended with "No path to the goal" (on Bedrock Edition, 2 runs in 26). Hanging on a
   ladder or a vine with no key held, it now holds sneak through a turn, as a player holds on, and lets go when
   the turn ends or it starts to climb.
-
-### Added (Java Edition 26.4)
-
-- **Minecraft Java Edition 26.4.** A `minecraft_version` left to the edition (`null`, as `settings.js` comes)
-  now means 26.4 on Java Edition, and the live tests run a 26.4 server, still on Java 25. A 26.3 server is
-  still played when the settings name it: `"minecraft_version": "26.3"`, or `"auto"`. 26.4.1 is not played
-  yet: it speaks another protocol than 26.4.
-- **The bot knows 26.4's new blocks, items and mobs by name.** A frostbite is one of the `zombies` in standing
-  orders, and hostile like the rest. An icicle is a spike, like pointed dripstone: never ground a step lands
-  on, nor one to dig down onto. Brittle ice lets the daylight through, as pond ice does, so a bot under it
-  doesn't take itself for underground. Icicles and brittle ice change by themselves, so a difference there is
-  no sign that someone was by; they, and ice crystals, are natural ground under the good-neighbor rules, and
-  are named when exploring comes across them. In chests, icicles, ice crystals and brittle ice sort with the
-  earth, and ice balls with what mobs drop. The sound of a thrown ice ball is not taken for a mob.
-
-### Changed (Java Edition 26.4)
-
-- **The libraries under the bot are the ones that speak Java Edition 26.4,** still from this fork's library
-  forks, pinned by tag: mineflayer, the protocol, the game data, chunks and physics move up, and
-  `prismarine-item` and `prismarine-windows` join them, since 26.4 changed how items and windows are sent
-  ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). They change a few things on 26.3 servers too:
-  - A hit knocks the bot back, as it does a player. Since Java Edition 1.21.9 the libraries read every speed
-    the server sent as next to nothing, so a bot stood where it was when hit, and saw every mob and arrow as
-    standing still.
-  - The bot moves again at once after a respawn or a teleport, where it waited a second and a half.
-  - Placing a block or using one no longer swings the arm a second time, which reset the strength of the
-    bot's next hit.
-  - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
-    byte order on every Java version.
-- **The live tests start the server jar of the game version they play.** `MC_TEST_SERVER_JAR` is set once on a
-  machine, so it went on naming one version's jar when the tests moved to the next, or when a run asked for
-  another with `MC_TEST_VERSION`, and the bot was turned away at login. A jar whose file name gives another
-  version now gives way to the jar for the version played, when one lies beside it under the same name
-  (`launcher-26.3.jar`, `launcher-26.4.jar`) or in the jar cache as `launcher-<version>.jar`. And a server that
-  turns out to be another version is stopped with that as the reason.
-- **The routing head-to-head walks its routes on 26.4's land as on 26.3's.** 26.4 makes the same ground from a
-  seed: read on both, every route end stands at the same height, and so does the ground along every route.
-  What grows and lies on it is in other places (trees, leaf litter, ore, patches of sand and gravel, a sulfur
-  cave's spikes, and one village is gone), so a trip is compared with trips on the same version.
-
-### Fixed (Java Edition 26.4)
-
-- **A server on a patch release the bot doesn't know is refused with the reason,** where it was taken for the
-  version it follows. With `minecraft_version` on `"auto"`, a 26.4.1 server passed for 26.4, whose protocol it
-  doesn't speak, and the bot failed further on. The message now names the version and the one that works: "a
-  26.4 server works". Patch releases the game data lists (26.1.2 and the like) are joined as before.
 
 ## [1.54.2-bedrock.1.57.2] - 2026-12-21
 
