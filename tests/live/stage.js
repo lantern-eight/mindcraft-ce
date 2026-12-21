@@ -80,6 +80,8 @@ const BEDROCK_BLOCKS = {
     sweet_berry_bush: ({ age }) => `sweet_berry_bush ["growth"=${age}]`,
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
+    // A spike hangs or stands by a bit there, and its thickness goes by the dripstone's name.
+    icicle: ({ vertical_direction, thickness = 'tip' }) => `icicle ["hanging"=${vertical_direction === 'down'},"dripstone_thickness"="${thickness}"]`,
     farmland: ({ moisture }) => `farmland ["moisturized_amount"=${moisture}]`,
     // A crop's age is its growth there, counted 0 to 7 for every crop: beetroot's four ages are spread over it.
     wheat: ({ age }) => `wheat ["growth"=${age}]`,
