@@ -36,8 +36,8 @@ Bedrock would mean a second copy of each feature, or checks for the edition scat
 them, each a chance to read one game's data the other game's way. The seam keeps the difference to one
 file per edition.
 
-The seam and both sets of answers are on `main`, with the features that ask it. Bedrock's answers run only
-on the libraries the `bedrock` branch pins (see [bedrock.md](bedrock.md)).
+The seam and both sets of answers are on `framework`, with the features that ask it. Bedrock's answers run
+only on the libraries the `framework-bedrock` branch pins (see [bedrock.md](bedrock.md)).
 
 ## How It Works
 
@@ -141,7 +141,7 @@ If mineflayer's own calls answer it the same way on both editions, the seam isn'
 
 **How to add one:**
 
-1. **On `main`, add the question to `src/agent/edition/java.js`,** with a comment that says what it answers
+1. **On `framework`, add the question to `src/agent/edition/java.js`,** with a comment that says what it answers
    and how Java does it. Name it for the question, not for Java's way of answering it: `otherHalfOf`, not
    `pairFromChestType`. Java's own shapes move between versions too (a villager's job went from metadata
    entry 18 to 19 in 26.1), so read by a name or a shape where one exists, not by a fixed place.
@@ -157,6 +157,6 @@ If mineflayer's own calls answer it the same way on both editions, the seam isn'
    every question the edition seam asks"), because an unanswered question would stop whatever asks it on
    a Bedrock bot.
 
-A feature built for Java alone gets its Bedrock side the same way, on `main`. The seam is what keeps
+A feature built for Java alone gets its Bedrock side the same way, on `framework`. The seam is what keeps
 that small: a feature that asks its questions here works on Bedrock with only the Bedrock answers to
 write.

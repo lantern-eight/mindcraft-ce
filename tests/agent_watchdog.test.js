@@ -217,6 +217,9 @@ test('a start while a stop is under way waits for the process to end', POSIX_ONL
     mindcraft.stopAgent('hasty_agent');
     mindcraft.startAgent('hasty_agent');
     assert.equal(await exitOf(child, 2000), 'SIGKILL');
+    // The start first looks up the server, which on some machines takes until its timeout (a connection to a
+    // closed port there is dropped, not refused), so it may come after the exit.
+    for (let i = 0; runningAtStart.length === 0 && i < 120; i++) await sleep(25);
     assert.deepEqual(runningAtStart, [false]);
 });
 

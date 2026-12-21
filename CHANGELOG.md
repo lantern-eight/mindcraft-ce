@@ -27,7 +27,6 @@ the Mindcraft-CE commit it is built on.
   ladder is climbed like the ladder stopped at 1.20, and its list of trapdoors at cherry. It works on Bedrock too,
   whose oak trapdoor is plain `trapdoor` and keeps its state as `open_bit` and `direction`. See
   [patches/README.md](patches/README.md#prismarine-physics-1111).
-
 - **Mindcraft-CE's combat decision in the modes.** What to do about the enemies around the bot is worked out once
   a round of the modes and handed to the mode it falls to: `self_preservation` gets the bot away when it is too
   hurt or has nothing to fight with, `self_defense` fights what has come near and shoots what is in sight, and the
@@ -86,14 +85,21 @@ the Mindcraft-CE commit it is built on.
   whole agent on a throwaway server, a program checks each one, and the round is a table of how many passed, how
   long they took and what they cost. Each run is recorded as a training trace with its verdict beside it.
   Without a profile it plays recorded replies and costs nothing.
-- **Points for what the agent asks of its models and what it says.** A module can stand round each request a
-  model is sent (`MODEL_CALL`) and each typed decision (`DECISION`), see what the usage meter counts of each
-  answer (`MODEL_USAGE`), and see or keep back what the bot says, to whom and where it went (`REPLY`). A
+- **For module authors: points for what the agent asks of its models, what it says, and its hand.** A module
+  can stand round each request a model is sent (`MODEL_CALL`) and each typed decision (`DECISION`), see what the
+  usage meter counts of each answer (`MODEL_USAGE`), and see or keep back what the bot says, to whom and where it
+  went (`REPLY`). Letting go of the item in use (`DEACTIVATE_ITEM`, band `protect`) and eating the food in hand
+  (`CONSUME`) are pipelines, and the record of what the hand is busy with stands in a `hand` band of
+  `ACTIVATE_ITEM`, `CONSUME` and `EAT`. Mindcraft-CE's combat decision asks `COMBAT_TAKEN` which of its answers
+  a module gives instead, and its arrow watch asks `SHIELD_BEARER` whether a module raises the shield. A
   module's `end` handler is told why the agent is ending (`{ reason, code }`): the words it was stopped with, or
   the exit code. See [docs/framework.md](docs/framework.md#every-point).
 
 ### Changed
 
+- **Setup and configuration are Mindcraft-CE's new guides.** `docs/setup.md`, the fork's copy of Mindcraft-CE's
+  old setup guide, is gone: [docs/README.md](docs/README.md) lists the guides that replace it (getting started,
+  models, profiles, running, configuration), with this fork's game versions and a pointer to Bedrock.
 - **An agent's output is kept in `bots/<name>/output.log`** as well as shown in the console, with a line at each
   start and end, and the last lines a crashing process printed come before the line that says it exited
   (Mindcraft-CE #236, #242). A start can carry a note (`-q`) that goes into the bot's behavior log without
@@ -136,11 +142,12 @@ the Mindcraft-CE commit it is built on.
 - **A command waits for the bot to save itself, or for a fight, before it takes over** (Mindcraft-CE #236, #242).
   Given while `self_preservation` gets the bot to air, out of lava or away, it starts when that is done (twelve
   seconds at most); given during a fight, when the fight ends (eight seconds at most). An attack command takes a
-  fight over at once, unless the shield is up to a creeper (two and a half seconds at most then). The modes ranked above the one waited for
-  still look after the bot meanwhile and may cut in ahead of the command; the others wait with it. The bot is not
-  idle while a command waits to start, so no idle mode or resumed action slips into the gap, and the model is
-  not told its last action was interrupted when its next command is already on the way. The modes an action
-  paused come back however it ended, and a long action's output folds repeated lines before its middle is cut.
+  fight over at once, unless the shield is up to a creeper (two and a half seconds at most then). The modes
+  ranked above the one waited for still look after the bot meanwhile and may cut in ahead of the command; the
+  others wait with it. The bot is not idle while a command waits to start, so no idle mode or resumed action
+  slips into the gap, and the model is not told its last action was interrupted when its next command is already
+  on the way. The modes an action paused come back however it ended, and a long action's output folds repeated
+  lines before its middle is cut.
 - **`!goToSurface` is Mindcraft-CE's, with this fork's looking and pit check.** It finds the ground level in the
   columns around the bot, so the top of water and the Nether's floor under its roof count, and it still looks up
   the column before it judges, waits to land, and climbs out of a pit its climb dug instead of calling it the
@@ -152,7 +159,7 @@ the Mindcraft-CE commit it is built on.
   far below, aimed the way the bot faces: water or lava it uncovers it steps aside from, closing lava off with a
   block when it has one, where this line's own staircase stopped. This line's staircase is gone, and fair play
   answers a yes or no slot (`DIG_DOWN_STAIRS`) where it handed over a way of digging (`DIG_DOWN_WAY`).
-- Each release's route-round and perception-bench records are a file of their own
+- **Each release's route-round and perception-bench records are a file of their own**
   (`tests/live/route_results/`, `tests/live/perception_bench_results/`), where they were one file each that every
   release rewrote. This line's files are named by its tag (`framework-v1.4.1-bedrock.1.4.1.json`) and are read
   after the main line's records this line grew from, so a release is compared with this line's last one, and a
@@ -161,8 +168,8 @@ the Mindcraft-CE commit it is built on.
   old list, so it dug through a cherry, crimson, copper or bamboo door, gate or hatch, and every oak one on
   Bedrock, where it would have clicked it open. On Bedrock it also read an open door as shut, since Bedrock keeps
   that as `open_bit`. See [patches/README.md](patches/README.md#pathfinder-245).
-- **Mindcraft-CE's pathfinder fixes are on this fork's pathfinder too** (main's 1.54.0). This fork pins a
-  pathfinder of its own, so Mindcraft-CE's fixes to its copy are ported onto it:
+- **Mindcraft-CE's pathfinder fixes are on this fork's pathfinder too.** This fork pins a pathfinder of its own,
+  so Mindcraft-CE's fixes to its copy are ported onto it:
   - A stop that can't reach the next node is forced after a second, and ends the dig or placement under way. A
     bot pinned by a mob never stopped, and a fight that stopped the walk kept a block in hand.
   - Only the straight step into a shut door or gate goes through it. A diagonal under a shut gate, or a step
@@ -185,17 +192,17 @@ the Mindcraft-CE commit it is built on.
 - Git ignores `training`, where training traces are written, by name, whether it is a folder or a link, as it
   already did `server_data`: a tracked file or link of that name would have git remove the traces on the next
   checkout. A test fails if anything is tracked at either path, if any tracked file is a link, or if either name
-  stops being ignored (main's 1.54.1).
+  stops being ignored.
 - `installFairPlay`, for a test, a live scene or a host of its own, sets fair play up alone, as each module's
   installer does; `runTogether` sets it up with world memory and routing, as a start does
   (`tests/helpers/fair_play_at_start.js` for the tests and scenes). Fair play set up on a bot whose world memory
   was opened before it, under no rules of sight, now says so and doesn't start, where before it ran unwired and
   the bot's searches read the whole world.
 - Bedrock Edition 1.26.70, the version of Mojang's current Bedrock servers, and its 1.26.71 hotfix. The bot
-  speaks 1.26.70 on the `framework-bedrock` branch, whose pins say what that takes; `minecraft-data` moves to 3.120.0
-  for its game data, still with the 26.3 work and this fork's data fixes merged in. A 1.26.70 server refuses a
-  client that speaks 1.26.60, so the bot could not join one before. The Bedrock unit tests read 1.26.70's data,
-  and the Bedrock live tests run on a 1.26.71 server.
+  speaks 1.26.70 on the `framework-bedrock` branch, whose pins say what that takes; `minecraft-data` moves to
+  3.120.0 for its game data, still with the 26.3 work and this fork's data fixes merged in. A 1.26.70 server
+  refuses a client that speaks 1.26.60, so the bot could not join one before. The Bedrock unit tests read
+  1.26.70's data, and the Bedrock live tests run on a 1.26.71 server.
 - Under ice, Bedrock's daylight dims by 1, not 3: 1.26.70 changed how much light ice and frosted ice take, and
   the daylight the bot works out from the blocks follows the game data.
 - **Generated code runs through one runner, in Mindcraft-CE's new sandbox when fair play is off** (Mindcraft-CE

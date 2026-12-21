@@ -79,8 +79,9 @@ export const combat = {
         const modes = agent.bot.modes;
         const paused = name => typeof modes.isPaused === 'function' ? modes.isPaused(name) : false;
         if (paused('self_defense')) return null;
-        // A module that answers some threats itself takes those parts (COMBAT_TAKEN): the threat reflexes' fight
-        // (the mode named self_defense), mob reflex and creeper reflex leave the plans to aggression alone.
+        // Fork hook (docs/core-hooks.md, 83): a module that answers some threats itself takes those parts
+        // (COMBAT_TAKEN): the threat reflexes' fight (the mode named self_defense), mob reflex and creeper reflex
+        // leave the plans to aggression alone.
         const taken = ask(agent, COMBAT_TAKEN) ?? {};
         const defends = !taken.defend && modes.isOn('self_defense'), goes = modes.isOn('aggression') && !paused('aggression'), flees = !taken.flee && modes.isOn('self_preservation');
         const state = stateOf(modes); // this agent's, between rounds

@@ -2,7 +2,7 @@
 // A hurt Bedrock bot eats to heal. Mindcraft-CE's self_preservation eats at once when the bot is hurt and not
 // full (skills.shouldEatToHeal), with whatever food it carries. Bedrock's game data has no food table, so read
 // from the game data no bread was food: on a Bedrock server the bot sat at 10 health and 15 food with eight
-// loaves in its pack. The food table is asked of the edition seam (core hook 72).
+// loaves in its pack. The food table is asked of the edition seam (core hook 78).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import registryFactory from 'prismarine-registry';

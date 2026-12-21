@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // A box filled by hand goes a layer at a time from the bottom, the cells farthest from the bot first, so no block
-// set down stands between the bot and a cell still to fill (library/fill_order.js, core hook 75).
+// set down stands between the bot and a cell still to fill (library/fill_order.js, core hook 80).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fillOrder } from '../src/agent/library/fill_order.js';

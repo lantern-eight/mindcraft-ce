@@ -299,7 +299,7 @@ export function isAir(blockName) {
 // though a layer and a block drop nothing without a shovel.
 const SNOW_BLOCKS = new Set(['snow', 'snow_block', 'powder_snow']);
 export function isSnow(blockName) {
-    return SNOW_BLOCKS.has(javaNameOf(blockName)); // Fork hook (docs/core-hooks.md, main's 72): the list is in Java's names
+    return SNOW_BLOCKS.has(javaNameOf(blockName)); // Fork hook (docs/core-hooks.md, 78): the list is in Java's names
 }
 
 // The game's own names carry a `minecraft:` namespace, which models often write. The data is keyed by the

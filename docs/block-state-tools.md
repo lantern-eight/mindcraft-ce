@@ -4,7 +4,7 @@ Enable `building_tools: true` globally or in the bot profile. It defaults to
 false and works independently of `native_vision` and `allow_vision`. Native
 function calling is required.
 
-The native `inspectBlock` tool returns the name and state properties at one coordinate. `inspectBlocks` checks a specific exact `type` of construction block in a cube centered on a coordinate; `radius` is limited to 0–4. Both report unloaded areas rather than treating them as air. Do not use `inspectBlocks` for terrain observation or classification; use visual observation or terrain queries instead.
+The native `inspectBlock` tool returns the name and state properties at one coordinate. `inspectBlocks` checks a specific exact `type` of construction block in a cube centered on a coordinate; `radius` is limited to 0–4. Both report unloaded areas rather than treating them as air. Under [fair play](fair-play.md) a spot the bot hasn't seen is reported as unseen (`"seen": false`, an `unseen` count, an `unseen` palette entry), never as what the server sent. Do not use `inspectBlocks` for terrain observation or classification; use visual observation or terrain queries instead.
 
 For a building containing multiple materials, `inspectBuilding` reads an inclusive rectangular volume with up to 16 blocks per axis and 4096 cells. For example, `{"minX":-523,"minY":72,"minZ":537,"maxX":-517,"maxY":79,"maxZ":543}` inspects an entire small house. Each returned layer has a `y` and rows ordered by increasing `z`; each space-separated base-36 palette ID corresponds to a block at increasing `x`. The palette gives the block name, state properties and count; air and unloaded cells have distinct IDs. At most 128 distinct states are accepted; inspect a smaller region if the limit is exceeded.
 
@@ -15,19 +15,5 @@ For a building containing multiple materials, `inspectBuilding` reads an inclusi
 ```
 
 The bot validates the requested properties against the server's block registry and reads the result back after placement. A mismatch or unloaded chunk is a failure, not a confirmed placement. Existing matching blocks need no change. In cheat mode, valid block states use `/setblock`. In normal mode, explicit `facing` and `half` are supported for stairs; other explicit properties are reported as unsupported. Reorienting an existing stair in normal mode may require breaking and replacing it, consuming an item and requiring a suitable support block. Neighboring blocks may affect stair shape.
-
-In this fork a stair is placed as a player places one (`src/agent/library/stair_facing.js`): the game turns it
-to face the way the player looks as they click, so the bot clicks a side it can see, looking at the point it
-clicks, from where that look faces the way asked for. A stair to face north is clicked from the south of its
-spot. When the bot isn't standing where it can, it walks round first; when no side it could click would give
-that facing (a north-facing stair whose only support is the block south of it), the placement fails and says so.
-The click goes through fair play's reach and in-view check like any other placement.
-
-Under fair play (`docs/fair-play.md`), the three inspection tools read what the bot knows, as every search in
-`world.js` does: a block in view, or one it remembers, and open air it has looked through. A spot it hasn't seen
-is reported as `"seen": false` (and in `inspectBuilding`'s palette as `{"unseen": true}`, counted apart as
-`unseen` by `inspectBlocks`), never as the block the server sent. `placeBlockAt` places at a spot it hasn't seen
-as at any other, looking first, and reads the result back once it is in view. With fair play off they read the
-world as the server sent it, as above.
 
 The inspection tools' descriptions steer the model away from using them on terrain; nothing enforces it. Whether the bot inspects and repairs its work is up to the model.
