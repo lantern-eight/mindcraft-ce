@@ -12,8 +12,8 @@
 //
 // Each run is one scenario (tests/live/gym/scenarios.js) played once: the yard is cleared and built, a fresh
 // agent with no memory joins away from it, is stood in the middle of it and given what the scenario starts it
-// with, a player says what is wanted, and the run ends when every check passes with no work left running, or
-// when the time is up. The agent's own
+// with, a player says what is wanted (and, in some scenarios, something more once the work is under way), and
+// the run ends when every check passes with no work left running, or when the time is up. The agent's own
 // process records the run as a training trace (docs/training-traces.md); the gym writes the verdict into that
 // run's folder as scenario.json, so a trace says by itself whether what it holds worked. A run the gym
 // itself broke (the server, the agent's process) gets the verdict `error` and counts for nothing.
@@ -47,6 +47,12 @@ const scenarios = wanted ? wanted.map(id => {
     if (!scenario) throw new Error(`No scenario "${id}". There are: ${SCENARIOS.map(each => each.id).join(', ')}`);
     return scenario;
 }) : SCENARIOS;
+// A scenario that names its editions is played on those alone: one whose checks read the world needs a console
+// that answers (stage.js), which a Bedrock server's is not yet.
+const playable = scenarios.filter(scenario => !scenario.editions || scenario.editions.includes(EDITION));
+for (const scenario of scenarios) {
+    if (!playable.includes(scenario)) console.log(JSON.stringify({ name: scenario.id, status: 'skipped', reason: `not played on ${EDITION} yet` }));
+}
 const port = Number(option('port', 55970));
 const mindPort = Number(option('mind-port', port + 5));
 const label = option('label', profileFile ? path.basename(profileFile, '.json') : 'recorded');
@@ -83,6 +89,30 @@ function profileFor(scenario, transcript) {
 }
 
 const stage = await openStage({ port });
+
+// How long an answer about the world is good for. The checks are asked twice a second, and each question to the
+// server is a line on its console.
+const WORLD_MS = 1500;
+// The world as a check may ask about it, as the server says it is and not as the agent believes: whether a block
+// is of a kind, and what a chest holds, as item counts.
+function worldView() {
+    const asked = new Map();
+    const once = (key, ask) => {
+        const last = asked.get(key);
+        if (last && Date.now() - last.at < WORLD_MS) return last.answer;
+        const answer = ask();
+        asked.set(key, { at: Date.now(), answer });
+        return answer;
+    };
+    return {
+        blockIs: (x, y, z, name) => once(`block ${x} ${y} ${z} ${name}`, () => stage.blockIs(x, y, z, name)),
+        holds: (x, y, z) => once(`chest ${x} ${y} ${z}`, async () => {
+            const counts = {};
+            for (const stack of await stage.contents(null, x, y, z)) if (stack) counts[stack.name] = (counts[stack.name] || 0) + stack.count;
+            return counts;
+        }),
+    };
+}
 const dir = tempDir('gym-');
 const runs = [];
 let stopped = false;
@@ -130,11 +160,23 @@ async function play(scenario, run) {
         agent.tell(ASKER, scenario.ask);
         const asked = Date.now();
         let passedSince = null;
+        // What a check is given: the bag, what was said, where the agent stands, the world, and `memo`, this
+        // run's own notes, for a check of something that was true at some time (it went there).
+        const world = worldView(), memo = {};
+        // What the player says later, each once, when its time comes.
+        const later = [...(scenario.later ?? [])];
         for (;;) {
-            const counts = agent.state?.inventory?.counts ?? {};
-            checks = scenario.checks.map(check => check({ counts, heard: agent.heard }));
+            const view = { counts: agent.state?.inventory?.counts ?? {}, heard: agent.heard,
+                position: agent.state?.gameplay?.position ?? null, world, memo };
+            for (const next of [...later]) {
+                if (!next.when(view)) continue;
+                later.splice(later.indexOf(next), 1);
+                agent.tell(ASKER, next.say);
+            }
+            checks = await Promise.all(scenario.checks.map(check => check(view)));
             const working = Boolean(agent.state?.agentSystem?.directive);
-            if (checks.every(check => check.passed) && !working) {
+            // Not over while the player still has something to say.
+            if (checks.every(check => check.passed) && !working && !later.length) {
                 passedSince ??= Date.now();
                 if (Date.now() - passedSince >= SETTLE_MS) break;
             } else passedSince = null;
@@ -176,7 +218,7 @@ async function play(scenario, run) {
 }
 
 try {
-    for (const scenario of scenarios) {
+    for (const scenario of playable) {
         for (let run = 1; run <= RUNS && !stopped; run++) await play(scenario, run);
     }
 } finally {

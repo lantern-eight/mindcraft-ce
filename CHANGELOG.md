@@ -21,6 +21,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   where what the player says does not match what the bot has (one item short, no tool for the job, a thing
   that cannot be made), two things asked at once, and two longer chains, the longest from bare hands to an iron
   pickaxe. See [docs/gym.md](docs/gym.md).
+- **Gym scenarios can check the world and have the player speak twice.** A check may ask where the bot stands,
+  what a block is and what a chest holds, and a scenario may have the player say something more once the work
+  is under way. Seven scenarios use them, 29 in all: putting things in a chest, placing a block and building
+  a small wall where asked, going to a spot and coming back, a change of mind mid-task and an added request.
+  The ones that ask the world about a block or a chest are played on Java only so far.
 
 ## [2.2.0] - 2026-12-22
 
