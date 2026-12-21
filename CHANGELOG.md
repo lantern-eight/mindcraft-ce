@@ -114,6 +114,13 @@ in the next release.
   ladder or a vine with no key held, it now holds sneak through a turn, as a player holds on, and lets go when
   the turn ends or it starts to climb.
 
+### Added (Java Edition 26.4)
+
+- **Minecraft Java Edition 26.4.** A `minecraft_version` left to the edition (`null`, as `settings.js` comes)
+  now means 26.4 on Java Edition, and the live tests run a 26.4 server, still on Java 25. A 26.3 server is
+  still played when the settings name it: `"minecraft_version": "26.3"`, or `"auto"`. 26.4.1 is not played
+  yet: it speaks another protocol than 26.4.
+
 ### Changed (Java Edition 26.4)
 
 - **The libraries under the bot are the ones that speak Java Edition 26.4,** still from this fork's library

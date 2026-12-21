@@ -262,7 +262,7 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
   code inherited from Mindcraft-CE, and of the live harness, stay flat in `tests/`, where Mindcraft-CE keeps its own:
   a fix offered upstream brings its test at that path, so a later merge of it lands on the same file.
 - Live scenarios in `tests/live/` start their own throwaway server and make no model calls, so they are free
-  to run. They need Java 25 and a 26.3 server jar: set `MC_TEST_JAVA` and `MC_TEST_SERVER_JAR`.
+  to run. They need Java 25 and a 26.4 server jar: set `MC_TEST_JAVA` and `MC_TEST_SERVER_JAR`.
 - `tests/live/fairplay_perception_bench.js` times perception and is run only when making a release (see
   "Changelog and Versions"). Its results are kept per seed and game version; a new game version starts a
   new line of them, with nothing to compare against until the next release.
