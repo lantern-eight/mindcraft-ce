@@ -1386,15 +1386,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     }
 
     /**
-     * Brittle ice where a step lands, priced by how far it has cracked, and the work a step does standing on
+     * Brittle ice a step touches, priced by how far it has cracked, and the work a step does standing on
      * it (BRITTLE_PRICE). Returns false for a step onto ice cracked through, which is a fall and not a step.
+     * A slantwise step goes over the corner where its cell meets the two beside it, and a body never keeps to that
+     * line to the inch: it stands on one of the two for a tick, which cracks brittle ice there as a step onto it
+     * does. So they count as where it lands, and a crevasse is walked round with its corner left alone.
      */
     function onBrittleIce(node, move) {
-        const landing = cracks(believed(move.x, move.y - 1, move.z));
-        if (landing !== null) {
-            if (landing >= CRACKED_THROUGH) return false;
-            move.cost += BRITTLE_PRICE * (1 + landing);
-        }
+        const touched = [cracks(believed(move.x, move.y - 1, move.z))];
+        if (move.x !== node.x && move.z !== node.z)
+            touched.push(cracks(believed(move.x, node.y - 1, node.z)), cracks(believed(node.x, node.y - 1, move.z)));
+        const worst = Math.max(...touched.map(age => age ?? -1));
+        if (worst >= CRACKED_THROUGH) return false;
+        if (worst >= 0) move.cost += BRITTLE_PRICE * (1 + worst);
         const work = (move.toBreak?.length ?? 0) + (move.toPlace?.length ?? 0);
         if (work && cracks(believed(node.x, node.y - 1, node.z)) !== null) move.cost += BRITTLE_PRICE * work;
         return true;

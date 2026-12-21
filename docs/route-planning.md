@@ -364,8 +364,9 @@ assume I can walk there, and look when I get to it."
   step onto brittle ice the bot has seen costs about eight blocks of walking on top, and as much again for each
   stage it has cracked: a way round on firm ground is taken when there is one, and where there is none the bot
   crosses in one go, which costs each block one stage. A step onto ice cracked through is not planned at all:
-  it would break at the touch. Each block dug or set down from where the bot stands on brittle ice costs
-  eight more too, since that is work done standing still. Ice the bot only remembers is priced as whole:
+  it would break at the touch. A slantwise step past its corner is charged like a step onto it, as the body
+  stands on that ice for a tick and cracks it. Each block dug or set down from where the bot stands on brittle
+  ice costs eight more too, since that is work done standing still. Ice the bot only remembers is priced as whole:
   memory keeps a block's name, not its cracks. And a bot left with nothing to do on brittle ice steps off to
   the nearest floor that holds (`self_preservation`, [`core-hooks.md`](core-hooks.md) hook 79). The game data
   for Bedrock 1.26.70 has the block with the same four stages, so the rule reads it there too.

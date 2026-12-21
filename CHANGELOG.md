@@ -76,7 +76,7 @@ releases get stuck in too.
   a stage more for every 1.2 seconds they stay, and gives way after three, into a few blocks of air and then
   water. The bot took it for a floor like any other. Now a step onto brittle ice it has seen costs about
   eight blocks of walking, and as much again for each stage the ice has cracked, so a route goes round a
-  crevasse; walled in with one, the bot crosses without stopping, which costs each block a single stage. No
+  crevasse, its corners too; walled in with one, the bot crosses without stopping, which costs each block a single stage. No
   step is planned onto ice cracked through, which breaks at the touch. What the bot has not seen under
   brittle ice it takes for water, as under a frozen lake, not for a floor. No place to stand is chosen on it:
   not where a retreat ends, nor where a bucket is filled from, nor the foot of a staircase dug down. And a
@@ -86,7 +86,8 @@ releases get stuck in too.
 - **The bot fights a frostbite.** One with empty hands is fought as a zombie is. One holding ice balls throws
   them from up to 16 blocks with nothing to see before a throw: while it throws the bot counts it as an archer
   (one beside a sword's three melee mobs, two with a shield or full iron), rushes it instead of hiding, and a
-  lone one is taken on bare-handed too, since it walks up to the bot anyway. A bot in no shape to fight takes
+  lone one is taken on bare-handed too, since it walks up to the bot anyway. It runs right up to one that throws
+  before its first swing: within 3 blocks a frostbite fights by hand, and from farther off it goes on throwing. A bot in no shape to fight takes
   cover from it. Measured in the fight arena, which has two frostbite rounds of its own
   ([how](docs/threat-reflexes.md#the-fight)).
 - **A shield goes up against ice balls,** which it stops whole: all the while a frostbite that throws comes
@@ -154,6 +155,9 @@ releases get stuck in too.
   feet were more than 4.5 from the spot, while a hand reaches 4.5 from the eye to the block it clicks: from
   about 4.3 to 4.5 off, the floor under the spot was 4.6 away and the placement was refused with "Move closer
   first". It now walks nearer until the block to click is within reach. Both editions, any game version.
+- **A fight no longer ends because its mob stepped back.** The bot turned to a mob in reach and swung, and when
+  the mob had moved out of reach during the turn, the refused swing ended the whole fight. It now goes after the
+  mob. Both editions, any game version.
 
 ## [2.0.0] - 2026-12-21
 
