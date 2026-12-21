@@ -14,6 +14,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **DeepInfra as a model provider.** A profile names one of its hosted open models as
   `deepinfra/<owner>/<model>`, with `DEEPINFRA_API_KEY` in `keys.json`. It works for chat, tool calling (so Brain
   mode), pictures and embeddings, and a training trace names its host. See [docs/models.md](docs/models.md).
+- **The gym keeps no trace of a model that may never be trained on.** A run whose model a training rule
+  forbids (the built-in rules name OpenAI's, Anthropic's and Google's) leaves its numbers in the round's results
+  and its trace is deleted; a model no rule names keeps its traces as before. A run's numbers now include its
+  cached and cache-write tokens and the time nine answers in ten came within. See [docs/gym.md](docs/gym.md).
 - **The gym takes training rules for a round**, `--rules=<file.json>`, so a round played by a model whose terms
   you have read leaves traces marked usable without `settings.js` saying so for every agent. See
   [docs/gym.md](docs/gym.md).

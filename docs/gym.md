@@ -9,6 +9,10 @@ verdict beside it, so a round of the gym is also a set of examples that are know
 And a round played from recorded replies, which asks no model anything, shows that every scenario can be
 passed and that the gym itself works.
 
+A model that a [training rule](training-traces.md) says may never be trained on is measured and no more: the
+gym keeps each run's numbers and deletes its trace, since what such a model wrote is no example for another.
+A model that no rule names keeps its traces, marked not usable, in case a rule comes to allow it.
+
 ## Running It
 
 From the repository's folder, with what the other live scripts need ([AGENTS.md](../AGENTS.md), "Testing"):
@@ -46,6 +50,7 @@ The gym plays in Brain mode unless the profile sets `use_brain_agent` to `false`
 3. A player says what is wanted. In a few scenarios the player speaks again once the work is under way.
 4. The run ends when every check passes and no work is left running, or when the scenario's time is up.
 5. The agent is stopped, and the verdict is written into the run's trace as `scenario.json`.
+   A trace that a rule forbids training on is deleted here instead.
 
 A verdict is `pass`, `fail`, or `error`. `error` means the gym broke (the server, the agent's process), not
 the model: such a run counts for nothing, in the table or in training.
@@ -124,7 +129,9 @@ Time is the whole run, from building the yard to stopping the agent. Calls, toke
 run's trace, so they are what the providers reported; a provider that reports no cost shows `-`.
 
 The results file holds every run: its verdict and checks, its numbers, what the game answered each tool that
-did not do what was asked, and the path of its trace.
+did not do what was asked, and the path of its trace (or, under `traceDropped`, the rule its trace was deleted
+for). The numbers include what a price list needs when a provider reports no cost (the tokens read from a
+cache and written to one), and the time nine answers in ten came within.
 
 ## Limits
 
