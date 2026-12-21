@@ -148,6 +148,10 @@ in the next release.
   version now gives way to the jar for the version played, when one lies beside it under the same name
   (`launcher-26.3.jar`, `launcher-26.4.jar`) or in the jar cache as `launcher-<version>.jar`. And a server that
   turns out to be another version is stopped with that as the reason.
+- **The routing head-to-head walks its routes on 26.4's land as on 26.3's.** 26.4 makes the same ground from a
+  seed: read on both, every route end stands at the same height, and so does the ground along every route.
+  What grows and lies on it is in other places (trees, leaf litter, ore, patches of sand and gravel, a sulfur
+  cave's spikes, and one village is gone), so a trip is compared with trips on the same version.
 
 ### Fixed (Java Edition 26.4)
 
