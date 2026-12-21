@@ -16,6 +16,8 @@
 // `turn_speed` (in the fair-play policy) is degrees a second, or "instant" for mineflayer's own way. The
 // module is installed either way; at "instant" it passes every look straight on.
 
+import { Vec3 } from 'vec3';
+
 export const CONTROLLER_DEGREES_PER_SECOND = 180;
 const TICK_MS = 50;
 const TAU = 2 * Math.PI;
@@ -33,6 +35,10 @@ const HEADING_FRESH_MS = 120;
 // degrees): eight ways, as a keyboard gives, each within 22.5 degrees of the way it means to go.
 const KEY_SHARE = Math.cos(67.5 * Math.PI / 180);
 const MOVES = ['forward', 'back', 'left', 'right', 'sprint'];
+// A body with no key held slides on with the speed it has: each tick on the ground leaves a little over half of
+// it, so the whole slide is about 2.2 times the next tick's move. Three times is past where it ends.
+const SLIDE = 3;
+const HALF_WIDTH = 0.3;
 // What a player stays put on by holding sneak: a ladder and the vines. Scaffolding is left out, as sneaking on it
 // goes down. The names are the same on both editions.
 const HELD_BY_SNEAKING = new Set(['ladder', 'vine', 'twisting_vines', 'twisting_vines_plant', 'weeping_vines',
@@ -105,7 +111,34 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     const letGo = ({ now = false } = {}) => {
         if (!holdingOn || (turning > 0 && !now)) return;
         holdingOn = false;
-        if (setControl) setControl.call(bot, 'sneak', Boolean(asked.sneak));
+        if (setControl) setControl.call(bot, 'sneak', Boolean(asked.sneak) || onLip);
+    };
+
+    // A jump that waits for the turn (below) leaves the bot standing with no key held, and a bot that has just
+    // landed from a sprint is not standing yet: it slides a third of a block more. Landing on the lip of a block
+    // over a cliff, it slid off the block and fell 45. A player who stops at an edge holds sneak, which keeps a
+    // body on its block. So the wait holds sneak wherever the bot's whole footprint, at the end of the slide it
+    // is in, is not over floor; on open ground, which is most jumps, no key is touched. Let go when the wait ends.
+    let onLip = false;                // sneak pressed by the pacer to stay on the block it waits on
+    const floorUnder = (x, y, z) => {
+        const below = Math.floor(y - 0.001);
+        for (const cx of new Set([Math.floor(x - HALF_WIDTH), Math.floor(x + HALF_WIDTH)])) {
+            for (const cz of new Set([Math.floor(z - HALF_WIDTH), Math.floor(z + HALF_WIDTH)])) {
+                if (bot.blockAt(new Vec3(cx, below, cz))?.boundingBox !== 'block') return false;
+            }
+        }
+        return true;
+    };
+    const slidesOff = entity => {
+        if (typeof bot.blockAt !== 'function') return false;
+        const { x, y, z } = entity.position;
+        const vx = entity.velocity?.x || 0, vz = entity.velocity?.z || 0;
+        return !floorUnder(x + vx * SLIDE, y, z + vz * SLIDE);
+    };
+    const holdLip = on => {
+        if (on === onLip) return;
+        onLip = on;
+        setControl.call(bot, 'sneak', on || holdingOn || Boolean(asked.sneak));
     };
 
     async function paced(yaw, pitch, force) {
@@ -183,7 +216,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
             // While it steers, a movement key asked for between ticks (a reflex's walk sets its keys on its
             // own clock) is steered at once too, or it would hold forward and back together until the tick.
             if (steering && MOVES.includes(control)) return steer();
-            return setControl.call(this, control, state);
+            return setControl.call(this, control, state || (control === 'sneak' && onLip));
         };
     }
     const putBack = () => {
@@ -196,6 +229,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         // go does not take back. The bot, stopped at the lip of a block, jumped with no key held and drifted off.
         if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump) && Boolean(asked.forward));
         jumpWaits = false;
+        holdLip(false);
     };
     const steer = () => {
         if (!setControl) return;
@@ -215,6 +249,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
             bot.jumpQueued = false;
         } else if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump));
         jumpWaits = wait;
+        holdLip(wait && slidesOff(entity));
     };
     bot.on?.('physicsTick', steer);
 
@@ -231,6 +266,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         stop() {
             stopped = true;
             letGo({ now: true });
+            if (setControl) holdLip(false);
             bot.off?.('physicsTick', holdTowerJump);
             bot.off?.('physicsTick', steer);
             if (setControl) putBack();

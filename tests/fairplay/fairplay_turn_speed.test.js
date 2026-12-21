@@ -8,6 +8,7 @@ import { installTurnSpeed, stepToward, angleBetween, keysToward, CONTROLLER_DEGR
 import { installWalkingGaze, WALKING_PITCH } from '../../src/agent/fairplay/walking_gaze.js';
 import { guardGaze, stares } from '../../src/agent/reflexes/gaze.js';
 import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
 
 const DEG = Math.PI / 180;
 
@@ -351,6 +352,88 @@ test('a walk dropped while its jump waits for the turn leaves no jump behind', a
     for (const control of Object.keys(bot.controlState)) bot.setControlState(control, false);
     assert.equal(pressed(), '', 'every key is let go');
     assert.equal(bot.jumpQueued, false, 'and no jump is left queued');
+});
+
+// A bot in the real player physics on a world of a few blocks, walked a tick at a time the way the game does:
+// the walk (as the pathfinder) asks for its look and keys, the pacer steers them, then the physics moves the bot.
+function landedBot({ floor, x, speed }) {
+    const require = createRequire(import.meta.url);
+    const registry = require('minecraft-data')('1.21.11');
+    const Chunk = require('prismarine-chunk')(registry);
+    const World = require('prismarine-world')(registry);
+    const { Physics, PlayerState } = require('prismarine-physics');
+    const world = new World(null).sync;
+    const chunk = new Chunk({ minY: -64, worldHeight: 384 });
+    for (const [bx, bz] of floor) chunk.setBlockStateId(new Vec3(bx, 69, bz), registry.blocksByName.grass_block.defaultState);
+    world.setColumn(0, 0, chunk);
+    const events = new EventEmitter();
+    const bot = {
+        registry, version: '1.21.11', majorVersion: '1.21', supportFeature: registry.supportFeature, world,
+        game: { minY: -64, height: 384, gameMode: 'survival', dimension: 'overworld' },
+        food: 20, entities: {}, jumpTicks: 0, jumpQueued: false, fireworkRocketDuration: 0, heldItem: null,
+        inventory: { slots: new Array(46).fill(null) },
+        // Just landed, facing east (the way it came), with the speed the landing left it.
+        entity: { position: new Vec3(x, 70, 5.5), velocity: new Vec3(speed, -0.0784, 0), yaw: -Math.PI / 2, pitch: 0,
+            height: 1.8, width: 0.6, eyeHeight: 1.62, onGround: true, isInWater: false, isInLava: false, isInWeb: false,
+            isCollidedHorizontally: false, isCollidedVertically: true, elytraFlying: false, effects: {}, attributes: {} },
+        controlState: { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false },
+        blockAt: pos => world.getBlock(pos.floored()),
+        look: async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; },
+        on: events.on.bind(events), off: events.off.bind(events),
+    };
+    bot.setControlState = (control, on) => { const was = bot.controlState[control]; bot.controlState[control] = on; if (control === 'jump' && on && !was) bot.jumpQueued = true; };
+    bot.getControlState = control => bot.controlState[control];
+    const physics = Physics(registry, world);
+    const waiting = [];
+    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    const pressed = () => Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+');
+    // The walk's next move is a sprinting jump a quarter turn to the left of the way the bot faces.
+    const heading = bot.entity.yaw + Math.PI / 2;
+    const walkTick = async () => {
+        void bot.look(heading, 0);
+        bot.setControlState('forward', true);
+        bot.setControlState('sprint', true);
+        bot.setControlState('jump', true);
+        events.emit('physicsTick');
+        const keys = pressed();
+        const state = new PlayerState(bot, { ...bot.controlState });
+        if (bot.jumpQueued) state.control.jump = true;
+        bot.jumpQueued = false;
+        physics.simulatePlayer(state, world).apply(bot);
+        const next = waiting.splice(0);
+        for (const resolve of next) resolve();
+        await new Promise(r => setImmediate(r));
+        return keys;
+    };
+    return { bot, walkTick };
+}
+
+test('a bot that lands from a sprint on the lip of a block and waits to face its jump stays on the block', async () => {
+    // The landing a Bedrock bot died of: 0.12 of its box on the last block before a cliff, 0.09 of a block a
+    // tick of speed left, and a jump as its next move that it does not face yet. With every key up it slid
+    // 0.17 more, which is off the block.
+    const { bot, walkTick } = landedBot({ floor: [[4, 5], [5, 5]], x: 6.18, speed: 0.09 });
+    const seen = [];
+    for (let i = 0; i < 12 && !seen.at(-1)?.includes('jump'); i++) {
+        seen.push(await walkTick());
+        if (!seen.at(-1).includes('jump')) assert.equal(bot.entity.position.y, 70, `tick ${i + 1}: still on the block (x ${bot.entity.position.x.toFixed(2)}; keys ${seen.join(', ')})`);
+    }
+    const jumpedAt = seen.findIndex(keys => keys.includes('jump'));
+    assert.ok(jumpedAt >= 5, `the jump waited for the turn: ${seen.join(', ')}`);
+    for (const keys of seen.slice(0, jumpedAt)) assert.equal(keys, 'sneak', 'through the wait it holds sneak, as a player stopping at an edge does, and no other key');
+    assert.equal(seen[jumpedAt], 'forward+jump+sprint', 'and lets go of it to jump');
+});
+
+test('a jump that waits for the turn on open ground holds no key: the sneak is for an edge', async () => {
+    const floor = [];
+    for (let bx = 2; bx <= 9; bx++) for (let bz = 3; bz <= 8; bz++) floor.push([bx, bz]);
+    const { bot, walkTick } = landedBot({ floor, x: 6.18, speed: 0.09 });
+    const seen = [];
+    for (let i = 0; i < 12 && !seen.at(-1)?.includes('jump'); i++) seen.push(await walkTick());
+    const jumpedAt = seen.findIndex(keys => keys.includes('jump'));
+    assert.ok(jumpedAt >= 5, `the jump waited for the turn: ${seen.join(', ')}`);
+    for (const keys of seen.slice(0, jumpedAt)) assert.equal(keys, '', 'standing, no key held');
+    assert.ok(bot.entity.position.x > 6.3, `and it slid as a body does (x ${bot.entity.position.x.toFixed(2)})`);
 });
 
 test('a jump asked for with a heading held outright (a reflex backing away) is taken at once', async () => {
