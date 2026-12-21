@@ -26,7 +26,7 @@ play**: the bot may only know and do what a human survival player could.
   add a question. Read it before writing code that reads state numbers, chunk sections, packets, entity
   metadata or block entities.
 - The Bedrock Edition code lives in `src/agent/bedrock/`, behind the `minecraft_edition` setting. It runs
-  on the library forks both branches pin (see "Two Editions, Two Branches").
+  on the same library forks as the Java bot (see "Two Editions, One Branch").
 - Edits to files that came from Mindcraft-CE are small hooks, each listed in `docs/core-hooks.md`.
 - `docs/fair-play.md` explains what fair play does, its switches, its limits and the code layout. Read it
   before changing anything under `src/agent/fairplay/`. `docs/perception.md` does the same for
@@ -35,8 +35,8 @@ play**: the bot may only know and do what a human survival player could.
   `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, `docs/farming.md` for
   `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, `docs/trips.md` for `src/agent/trips/`, and `docs/corridors.md` for `src/agent/corridor/`.
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
-  changed in each version, for both editions. On `bedrock`, `CHANGELOG-bedrock.md` is the record of the
-  library pins it had of its own, up to 1.54.2.
+  changed in each version, for both editions. `CHANGELOG-bedrock.md` is a closed record from before 2.0.0,
+  when a `bedrock` branch pinned Bedrock Edition's libraries apart: nothing is added to it.
 - Setup and configuration are Mindcraft-CE's guides in `docs/`, indexed in `docs/README.md`, with a
   `docs/site-meta.json` entry each for CE's docs site. A page in `docs/` keeps their format: one leading `#`
   title, relative `.md` links, GitHub callouts only, no front matter. A new page about the bot gets an
@@ -84,66 +84,44 @@ upstream authors and fork owners is fine and needed where their licenses ask for
   code, put it in its own module and leave a small hook in the inherited file. Never rewrite the
   inherited logic where it stands: an upstream change to it would then merge cleanly and do nothing. Add
   the piece to "Replaced Pieces" in `docs/core-hooks.md`.
-- **Branches:** `main` holds all of the code, for both editions. `bedrock` is `main` plus the library pins
-  that make Bedrock Edition run, and its defaults (see "Two Editions, Two Branches").
-- **`main` and `bedrock` change only by a pull request** that says what it brings and bumps the version (see
-  "Changelog and Versions"). Nothing is committed or merged straight onto either of them.
-- **Work happens on a working branch,** named for what it adds and cut from the branch it will go into:
-  `main` for code, `bedrock` for its pins. A task stays on its branch until all of it is done and tested,
-  then goes in as one pull request.
-- **Fixes found along the way are made on the working branch,** and reach `main` or `bedrock` with its pull
+- **Branches:** `main` holds everything, for both editions: the code, the library pins, the tests and the
+  docs (see "Two Editions, One Branch").
+- **`main` changes only by a pull request** that says what it brings and bumps the version (see
+  "Changelog and Versions"). Nothing is committed or merged straight onto it.
+- **Work happens on a working branch,** named for what it adds and cut from `main`. A task stays on its
+  branch until all of it is done and tested, then goes in as one pull request.
+- **Fixes found along the way are made on the working branch,** and reach `main` with its pull
   request. A fix that could go upstream is also broken off onto a small branch of its own, to offer it
   there (see "Fixes to Inherited Code").
 - **Pull requests are merged with a merge commit,** never squashed or rebased, so each commit stays as it
   was made. With `gh`, name this repository (--repo ...), the checkout also has Mindcraft-CE as a remote, and `gh` may
   pick it.
 
-## Two Editions, Two Branches
+## Two Editions, One Branch
 
 Minecraft's two editions speak different protocols. Both run on the same libraries: this fork's own forks of
-them, which carry the unreleased Java and Bedrock work (`docs/library-forks.md`). So there is one copy of the
-code and one set of libraries, for both editions, and the two branches differ only in which edition they start.
+them, which carry the unreleased Java and Bedrock work (`docs/library-forks.md`). So there is one branch,
+with one copy of the code and one set of libraries, and a setting picks the edition.
 
 - **`main` holds all of the code and all of the libraries, for both editions:** the Java and the Bedrock
-  modules, the edition seam's answers for both, the hooks, the tests and the docs, and the library pins. It
-  starts a Java bot by default; set `minecraft_edition` to `"bedrock"` and it plays Bedrock. Each branch's
-  `README.md` says which game versions it works with. Keep that line true when a version moves.
-- **`bedrock` is `main` with Bedrock's defaults, and nothing else,** file by file under "What Differs Between
-  the Branches" below, and its own changelog of releases.
-- **Code and pins go into `main`, whichever edition they are for,** on a working branch cut from `main`. A pin
-  is a tag of a library fork (`docs/library-forks.md`). Changes reach `bedrock` when `main` is merged into it:
-  with a merge commit, into a working branch cut from `bedrock`, which goes into `bedrock` by its pull request.
-  Do that after every release of `main`.
-- **Never merge `bedrock`, or a branch cut from it, into `main`.** It would bring Bedrock's defaults.
+  modules, the edition seam's answers for both, the hooks, the tests and the docs, and the library pins.
+- **`minecraft_edition` is the one setting that picks the edition.** It is `"java"` by default; set to
+  `"bedrock"`, the bot plays Bedrock. The server's version and port follow it while `settings.js` leaves them
+  `null` (`docs/core-hooks.md`, hooks B1 and B3). `README.md` says which game versions each edition works
+  with. Keep that line true when a version moves.
+- **A feature is built for both editions where both can have it.** Its Bedrock side is answered
+  at the edition seam where it needs one, and it is tested live on Java and on Bedrock. A feature that comes
+  to Java first gets its Bedrock side in a task of its own; a question it adds to the seam
+  is answered for Bedrock at once (`docs/edition-seam.md`).
+- **Everything Bedrock stays behind the setting,** so it can't break the Java bot. The libraries' Bedrock code
+  is behind the edition too: a Java bot runs on it, and the Java live suite is what shows it stays out of the
+  way.
 - **To run long Java and Bedrock live scripts at the same time,** run the Bedrock scripts from a worktree of the
   working branch (`git worktree add --detach <a folder outside the repo> HEAD`, then `SKIP_BUILD=1 npm ci`
   there) while the Java ones run in the main checkout. They share the CPU, so compare timings only with runs
   made the same way. Remove the worktree when done (`git worktree remove`).
-- **A feature is built on `main`, for both editions where both can have it.** Its Bedrock side is answered
-  at the edition seam where it needs one, and it is tested live on Java and on Bedrock. A feature that comes
-  to Java first gets its Bedrock side in a task of its own, also on `main`; a question it adds to the seam
-  is answered for Bedrock at once (`docs/edition-seam.md`). Everything Bedrock stays behind
-  the setting, so it can't break the Java bot. The libraries' Bedrock code is behind the edition too: a Java
-  bot runs on it, and the Java live suite is what shows it stays out of the way.
-- **Keep the difference between the two branches to the defaults.**
-- Every rule in this file holds on both branches.
-
-### What Differs Between the Branches
-
-These files, and only these, differ between `main` and `bedrock`. Every other file is the same on both.
-
-| File | What `bedrock` has |
-|---|---|
-| `settings.js`, `src/mindcraft/public/settings_spec.json` | The Bedrock defaults: `minecraft_edition` `"bedrock"`, `minecraft_version` `"auto"`, `port` 19132. Only those values differ; the keys and comments are the same |
-| `CHANGELOG-bedrock.md` | Only on `bedrock`: the record of the library pins it had of its own, up to 1.54.2 |
-
-- **Check it** with `git diff --stat origin/main origin/bedrock`. It lists these files and no others. Any
-  other file in it is a change that belongs on `main`, or a merge that kept the wrong side.
-- **When `main` is merged into `bedrock`,** a conflict in any other file is settled by taking `main`'s
-  version (`git checkout origin/main -- <file>`). In these files, keep `bedrock`'s defaults and take the rest
-  from `main`.
-- **A new difference is a decision, not a side effect.** Add it to this table in the same pull request, and
-  keep it to defaults. Code only Bedrock needs still goes on `main`, behind the setting.
+- **Until 2.0.0 there was a `bedrock` branch beside `main`,** for the libraries Bedrock Edition needed and its
+  defaults. Old releases, tags and changelog entries name it; nothing is done with it now.
 
 ## Fixes to Inherited Code
 
@@ -186,7 +164,7 @@ bedrock-protocol): every one this fork can't take from an npm release comes from
 all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; read it before touching a pin.
 
 - **Pin only a tag of a fork's `integration` branch** (`v<version>-int.<n>`), with `overrides` so every
-  package in the tree uses the same copy. `main` and `bedrock` pin the same tags.
+  package in the tree uses the same copy. The one set of pins serves both editions.
 - **A fix to a library is made in its fork, never in `patches/`:** a `fix/<name>` branch from upstream's
   `master`, merged into `integration` with its row in that fork's `FORK.md`, then a new tag, then the pin moved
   here on a working branch. It is offered upstream once this fork's release has it, and its pull request goes
@@ -219,22 +197,17 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
 
 - `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Every change a person
   running the bot would notice adds a line under **Unreleased**, in the same commit or branch.
-- Versions follow [Semantic Versioning](https://semver.org/). **Every pull request into `main` or `bedrock`
-  is a release:** it moves the Unreleased lines under a new version heading with its date, and sets the
-  same version in `package.json`.
-- **A version has a part for each edition:** `1.0.0-bedrock.1.0.0` is Java Edition's `1.0.0` and Bedrock
-  Edition's `1.0.0`, and each part follows Semantic Versioning by itself. A change only a Java player would
-  notice bumps the first part. One only a Bedrock player would notice (a Bedrock answer at the edition seam,
-  the Bedrock module, a pin) bumps the last. A change to code both editions run bumps both.
-- **`main` and `bedrock` carry the same version.** Both pin the same libraries, so nothing is released on
-  `bedrock` alone, and every line goes in `CHANGELOG.md`, on `main`. Until 1.54.2 `bedrock` had pins of its
-  own, released by themselves at times with a Bedrock part above `main`'s; `CHANGELOG-bedrock.md`, only on
-  `bedrock`, is their record.
+- Versions follow [Semantic Versioning](https://semver.org/), one version for both editions. **Every pull
+  request into `main` is a release:** it moves the Unreleased lines under a new version heading with its date,
+  and sets the same version in `package.json`.
+- **Releases before 2.0.0 had a version in two parts,** one for each edition (`1.54.2-bedrock.1.57.2`), from
+  the time `bedrock` was a branch of its own. Their tags, changelog headings and record files keep those
+  names, and the tools that order releases take both forms (`tests/helpers/release_records.js`).
 
 **Making a release:**
 
 1. On the working branch, every commit passes `npm test` and every live script passes on its tip (Java,
-   and Bedrock on `bedrock`'s libraries when the change reaches Bedrock), with the narrow view and seeing
+   and Bedrock when the change reaches Bedrock), with the narrow view and seeing
    all around: `node tests/live/fleet.js --suite=java,bedrock` runs both editions' scripts both ways, spread
    over the machines in `fleet.json` (or the machine running it, without one), with this checkout's libraries taken to
    them for both editions. Fair play's view can be either, and people use both.
@@ -263,11 +236,8 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
    release `vX` with the version's changelog section as its notes (`.github/release_notes.js`). Check it is there (`gh release view vX`). If the
    workflow failed, run it by hand for the tag (`gh workflow run release.yml -f tag=vX`), which also puts
    the notes right on a release that has them wrong.
-4. Then bring it to `bedrock`: merge `main` into a working branch cut from `bedrock`,
-   check `git diff --stat origin/main origin/bedrock` lists only the files in "What Differs Between the
-   Branches", and open its pull request into `bedrock`.
-5. After both merge: `git fetch --prune`, fast-forward the local `main` and `bedrock`, and delete the local
-   working branches. The `fix/` branches were already offered, in step 1.
+4. After it merges: `git fetch --prune`, fast-forward the local `main`, and delete the local working
+   branch. The `fix/` branches were already offered, in step 1.
 
 ## Code Style
 
@@ -301,7 +271,7 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
   Bedrock one with `--edition=bedrock`. What an edition can't do goes behind a stage method, not into a second
   script. Both suites in `tests/live/live_suites.js` list the same scripts; a script for one edition alone is only
   for something the other edition doesn't have.
-- On Bedrock the live scripts run on `bedrock`'s libraries. Each starts its own throwaway Bedrock server in
+- On Bedrock each live script starts its own throwaway Bedrock server in
   Docker, as it starts a Java one from a jar, so they need Docker
   (`tests/helpers/bedrock_server.js`; `docs/bedrock.md`, "A Throwaway Server"). `BEDROCK_TEST_HOST` points them
   at a server that is already running instead (`tests/live/bedrock-server/` has one ready to start). Never
