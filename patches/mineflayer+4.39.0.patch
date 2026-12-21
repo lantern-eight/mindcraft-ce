@@ -97,53 +97,79 @@ index aba6280..76a2ed8 100644
            clearInterval(iv)
            resolve()
 diff --git a/node_modules/mineflayer/lib/plugins/place_block.js b/node_modules/mineflayer/lib/plugins/place_block.js
-index dc86e1e..78df030 100644
+index dc86e1e..c98ac8b 100644
 --- a/node_modules/mineflayer/lib/plugins/place_block.js
 +++ b/node_modules/mineflayer/lib/plugins/place_block.js
-@@ -8,7 +8,42 @@
+@@ -8,8 +8,68 @@
    // waiting on that destination.
    const inFlight = new Map()
  
 +  // On Bedrock the server takes a placement only when the held item it is sent matches its own record of that
 +  // stack. Items picked up as the bot clicks (the dirt of a pillar it just dug down, say) change the server's
 +  // stack before the update reaches the bot, and the click, sent with the old count, places nothing. A player
-+  // clicks again. So a refusal is tried again, once the held stack has stopped changing, when it changed between
-+  // the click and the answer; a refusal with the stack as it was stands.
++  // clicks again. So a refusal is tried again when the held stack changed between the click and the answer, or
++  // changes just after it: once the stack has stopped changing, and once the bot's body is clear of the cell, as
++  // the first click was (a bot jumping to place under itself may be falling back into it by then). A refusal
++  // with the stack as it was stands.
 +  const heldNow = () => {
 +    const item = bot.heldItem
 +    return item ? `${item.type}:${item.count}:${item.stackId ?? ''}` : 'none'
 +  }
-+  const STACK_STEADY_MS = 300
-+  const STACK_WAIT_MS = 2000
++  const STACK_LATE_MS = 500 // how long after a refusal a pickup may still change the stack
++  const STACK_STEADY_MS = 300 // how long the stack stands still before the click goes again
++  const STACK_WAIT_MS = 2000 // the longest wait for it, and for the body to be clear
 +  const STACK_RETRIES = 2
++  const FALL_TICKS = 4 // ticks of falling allowed for before the server takes the click
++  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
++  async function waitFor (done, ms) {
++    const started = Date.now()
++    while (!done()) {
++      if (Date.now() - started >= ms) return false
++      await sleep(50)
++    }
++    return true
++  }
 +  async function heldSettled () {
 +    let last = heldNow()
 +    let steadySince = Date.now()
-+    const started = Date.now()
-+    while (Date.now() - steadySince < STACK_STEADY_MS && Date.now() - started < STACK_WAIT_MS) {
-+      await new Promise(resolve => setTimeout(resolve, 50))
++    await waitFor(() => {
 +      const now = heldNow()
 +      if (now !== last) { last = now; steadySince = Date.now() }
-+    }
++      return Date.now() - steadySince >= STACK_STEADY_MS
++    }, STACK_WAIT_MS)
++  }
++  // Whether the bot's body is out of the cell, and stays out for the ticks the click takes to reach the server.
++  function bodyClearOf (dest) {
++    const entity = bot.entity
++    if (!entity?.position) return true
++    const { x, y, z } = entity.position
++    const half = (entity.width ?? 0.6) / 2
++    if (x + half <= dest.x || x - half >= dest.x + 1 || z + half <= dest.z || z - half >= dest.z + 1) return true
++    const falling = Math.min(entity.velocity?.y ?? 0, 0)
++    return y + falling * FALL_TICKS >= dest.y + 1 || y + (entity.height ?? 1.8) <= dest.y
 +  }
 +
    async function placeBlockWithOptions (referenceBlock, faceVector, options) {
+     const dest = referenceBlock.position.plus(faceVector)
 +    for (let tries = 0; ; tries++) {
 +      const clickedWith = heldNow()
 +      try {
 +        return await placeOnce(referenceBlock, faceVector, options)
 +      } catch (err) {
-+        if (!err.refused || tries >= STACK_RETRIES || heldNow() === clickedWith || bot.heldItem === null) throw err
++        if (!err.refused || tries >= STACK_RETRIES || bot.heldItem === null) throw err
++        if (heldNow() === clickedWith && !(await waitFor(() => heldNow() !== clickedWith, STACK_LATE_MS))) throw err
 +        await heldSettled()
++        if (!(await waitFor(() => bodyClearOf(dest), STACK_WAIT_MS))) throw err
 +      }
 +    }
 +  }
 +
 +  async function placeOnce (referenceBlock, faceVector, options) {
-     const dest = referenceBlock.position.plus(faceVector)
++    const dest = referenceBlock.position.plus(faceVector)
      const oldBlock = bot.blockAt(dest)
  
-@@ -39,7 +74,9 @@
+     await bot._genericPlace(referenceBlock, faceVector, options)
+@@ -39,7 +99,9 @@
  
      if (!newBlock) return
      if (newBlock.type === oldBlock.type) {
