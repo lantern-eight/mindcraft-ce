@@ -9,6 +9,32 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+One branch now plays both editions. `main` plays Java Edition as before, and one setting,
+`"minecraft_edition": "bedrock"`, makes it play Bedrock Edition; the `bedrock` branch goes away. Version numbers
+become plain: one number for both editions.
+
+### Changed
+
+- **`minecraft_edition` alone switches a setup between editions.** `minecraft_version` and `port` in
+  `settings.js` now come as `null`, which follows the edition: `"26.3"` and port 55916 on Java Edition, as
+  before, and the server's own version (`"auto"`) and port 19132 on Bedrock Edition. A version or a port you
+  set is used as it is, so a `settings.js` from an earlier release works unchanged. MindServer follows the
+  edition too: its new-agent form leaves the port empty, where it showed 55916, and an agent made without a
+  port gets its edition's.
+- **Version numbers are plain,** one number for both editions (`2.0.0`), where a release was named with a part
+  for each (`1.54.2-bedrock.1.57.2`). Earlier releases keep their names and tags.
+- **A release's notes come from `CHANGELOG.md` alone,** with no "Bedrock library pins" section after them.
+  `CHANGELOG-bedrock.md`, the `bedrock` branch's record of those pins, is kept here as a closed record.
+- **Asking for Bedrock Edition without its libraries installed** says to run `SKIP_BUILD=1 npm install`, where
+  it said to check out the `bedrock` branch.
+
+### Removed
+
+- **The `bedrock` branch.** It was `main` with Bedrock's defaults in `settings.js`, on the same libraries since
+  1.54.2. If you were on it: switch the checkout to `main` (`git switch main`, then `git pull`) and set
+  `"minecraft_edition": "bedrock"` in `settings.js`. Nothing needs installing again. Its last commit stays
+  reachable under the tag `bedrock-last`.
+
 ## [1.54.2-bedrock.1.57.2] - 2026-12-21
 
 The Minecraft libraries move to one set for both editions: each is installed from a release tag of this fork's
