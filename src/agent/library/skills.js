@@ -2479,7 +2479,12 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         // too close
         let goal = new pf.goals.GoalNear(targetBlock.position.x, targetBlock.position.y, targetBlock.position.z, 2);
         let inverted_goal = new pf.goals.GoalInvert(goal);
-        bot.pathfinder.setMovements(new pf.Movements(bot));
+        // A step back is on foot. Left to itself the pathfinder also builds its way with the dirt and cobblestone
+        // in the bag, and a block of them set down beside the spot is one the bot was not asked to place.
+        const stepBack = new pf.Movements(bot);
+        stepBack.scafoldingBlocks = [];
+        stepBack.allow1by1towers = false;
+        bot.pathfinder.setMovements(stepBack);
         // With no way to step back, the block can't go in: say so like any other placement that can't be
         // made. A stop during the walk still stops the skill.
         try {

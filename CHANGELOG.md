@@ -54,6 +54,13 @@ passed on both editions, with two known Bedrock misses (a pillar step, and a `hi
 - **Install with `SKIP_BUILD=1 npm install`** on both branches, since `main` now installs the Bedrock transport
   too, whose native part needs CMake to build otherwise.
 
+### Fixed
+
+- **Placing a block where the bot stands no longer costs it a cobblestone or a dirt.** The bot steps back from
+  the spot first, and the pathfinder was free to build that step with a block from the bag, set down beside the
+  spot. A bot told to place its crafting table with three cobblestone in the bag was left with two about half
+  the time, one short of a stone pickaxe. The step back is now on foot only.
+
 ## [1.54.1-bedrock.1.57.1] - 2026-12-19
 
 Updating a checkout to 1.54.0 removed its `server_data` folder, to put a link tracked by mistake in its place.
