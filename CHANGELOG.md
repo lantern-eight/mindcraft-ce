@@ -16,6 +16,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   still adding to that stack was refused: the first block of a pillar built just after digging one down failed
   with "Server refused to place". The click now goes again once the stack stands still. The fix is in the
   mineflayer fork (`v4.39.0-int.2`).
+- **The bot no longer jumps with no key held when a walk is dropped while its jump waits.** A jump on a walk
+  waits until the bot faces the way it jumps. When the pathfinder dropped its path in those few ticks, letting
+  go of the keys pressed the waiting jump for an instant, and a press queues a jump. Stopped at the lip of a
+  block with a little speed left, the bot jumped, kept that speed in the air, and went over a 45-block cliff. A
+  waiting jump is now put back only while the walk still holds forward. Both editions.
 
 ### Changed
 

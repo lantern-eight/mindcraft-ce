@@ -318,6 +318,41 @@ test('a jump the walk asks for while the facing is off its heading waits, standi
     assert.equal((await walkTick()).keys, 'left+jump', 'in water the jump key is left held');
 });
 
+test('a walk dropped while its jump waits for the turn leaves no jump behind', async () => {
+    const { bot } = turner();
+    const events = new EventEmitter();
+    bot.on = events.on.bind(events);
+    bot.off = events.off.bind(events);
+    delete bot.lookPacer;
+    bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+    // As mineflayer's keys are on both editions: pressing jump queues one, and letting go does not take it back.
+    bot.controlState = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false };
+    bot.setControlState = (state, on) => { const was = bot.controlState[state]; bot.controlState[state] = on; if (state === 'jump' && on && !was) bot.jumpQueued = true; };
+    bot.entity.onGround = true;
+    const waiting = [];
+    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    const gameTick = () => { const next = waiting.splice(0); for (const resolve of next) resolve(); return new Promise(r => setImmediate(r)); };
+    const pressed = () => Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+');
+
+    // The walk turns a quarter left and asks for a sprinting jump: on the ground, the jump waits for the turn.
+    for (let i = 0; i < 2; i++) {
+        void bot.look(Math.PI / 2, 0);
+        bot.setControlState('forward', true);
+        bot.setControlState('sprint', true);
+        bot.setControlState('jump', true);
+        events.emit('physicsTick');
+        await gameTick();
+    }
+    assert.equal(pressed(), '', 'the jump waits: no key held');
+    assert.equal(bot.jumpQueued, false);
+    // The pathfinder drops its path and lets go of every key, one at a time, as mineflayer's clearControlStates
+    // does. The jump that waited belonged to the walk: put back as the forward key goes, it was queued, and the
+    // bot, stopped at the lip of a block, jumped with no key held and drifted off it.
+    for (const control of Object.keys(bot.controlState)) bot.setControlState(control, false);
+    assert.equal(pressed(), '', 'every key is let go');
+    assert.equal(bot.jumpQueued, false, 'and no jump is left queued');
+});
+
 test('a jump asked for with a heading held outright (a reflex backing away) is taken at once', async () => {
     const { bot } = turner();
     const events = new EventEmitter();

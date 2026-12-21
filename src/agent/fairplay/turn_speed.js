@@ -190,7 +190,11 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         if (!steering) return;
         steering = false;
         for (const control of MOVES) setControl.call(bot, control, Boolean(asked[control]));
-        if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump));
+        // A jump that waited is the walk's, and is put back only while the walk still holds forward. The
+        // pathfinder dropping its path lets go of the keys one at a time, forward first: put back then, with
+        // the jump still asked for, the key was pressed for an instant, and a press queues a jump that letting
+        // go does not take back. The bot, stopped at the lip of a block, jumped with no key held and drifted off.
+        if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump) && Boolean(asked.forward));
         jumpWaits = false;
     };
     const steer = () => {
