@@ -26,7 +26,7 @@ play**: the bot may only know and do what a human survival player could.
   add a question. Read it before writing code that reads state numbers, chunk sections, packets, entity
   metadata or block entities.
 - The Bedrock Edition code lives in `src/agent/bedrock/`, behind the `minecraft_edition` setting. It runs
-  only on the libraries the `bedrock` branch pins (see "Two Editions, Two Branches").
+  on the library forks both branches pin (see "Two Editions, Two Branches").
 - Edits to files that came from Mindcraft-CE are small hooks, each listed in `docs/core-hooks.md`.
 - `docs/fair-play.md` explains what fair play does, its switches, its limits and the code layout. Read it
   before changing anything under `src/agent/fairplay/`. `docs/perception.md` does the same for
@@ -100,39 +100,32 @@ upstream authors and fork owners is fine and needed where their licenses ask for
 
 ## Two Editions, Two Branches
 
-Minecraft's two editions speak different protocols. The released libraries play Java Edition; Bedrock
-Edition needs their unreleased work, pinned to branches. So there is one copy of the code, for both
-editions, and the pins live on a branch of their own.
+Minecraft's two editions speak different protocols. Both run on the same libraries: this fork's own forks of
+them, which carry the unreleased Java and Bedrock work (`docs/library-forks.md`). So there is one copy of the
+code and one set of libraries, for both editions, and the two branches differ only in which edition they start.
 
-- **`main` holds all of the code, for both editions:** the Java and the Bedrock modules, the edition seam's
-  answers for both, the hooks, the tests and the docs. It installs the libraries Java Edition needs. A bot
-  set to Bedrock on `main` stops with a message that says to use the `bedrock` branch, and the tests that
-  need the Bedrock libraries skip themselves there. Each branch's `README.md` says which game versions it
-  works with. Keep that line true when a version moves.
-- **`bedrock` is `main` plus what makes Bedrock run, and nothing else:** its library pins and its
-  defaults, file by file under "What Differs Between the Branches" below. When the libraries release their
-  Bedrock work, the branch is no longer needed.
-- **Code goes into `main`, whichever edition it is for,** on a working branch cut from `main`. Java and
-  Bedrock changes alike reach `bedrock` when `main` is merged into it: with a merge commit, into a working
-  branch cut from `bedrock`, which goes into `bedrock` by its pull request. Do that after every release of
-  `main`.
-- **Never merge `bedrock`, or a branch cut from it, into `main`.** It would bring the pins. A change to the
-  pins alone (a newer library commit, a library fix) is made on a working branch cut from `bedrock`.
-- **To run Bedrock on a branch cut from `main`,** install `bedrock`'s libraries: `git checkout origin/bedrock
-  -- package.json package-lock.json patches`, `SKIP_BUILD=1 npm ci`, then `git checkout HEAD --
-  package.json package-lock.json patches`. `node_modules` isn't tracked, so it stays as installed while the
-  branch changes, and the Java tests pass on those libraries too.
-- **To run long Java and Bedrock live scripts at the same time,** do those three steps in a worktree of the
-  working branch instead (`git worktree add --detach <a folder outside the repo> HEAD`), and run the Bedrock
-  scripts from there while the Java ones run in the main checkout. Each has its own `node_modules`, so neither
-  run disturbs the other's libraries. They share the CPU, so compare timings only with runs made the same
-  way. Remove the worktree when done (`git worktree remove`).
+- **`main` holds all of the code and all of the libraries, for both editions:** the Java and the Bedrock
+  modules, the edition seam's answers for both, the hooks, the tests and the docs, and the library pins. It
+  starts a Java bot by default; set `minecraft_edition` to `"bedrock"` and it plays Bedrock. Each branch's
+  `README.md` says which game versions it works with. Keep that line true when a version moves.
+- **`bedrock` is `main` with Bedrock's defaults, and nothing else,** file by file under "What Differs Between
+  the Branches" below, and its own changelog of releases.
+- **Code and pins go into `main`, whichever edition they are for,** on a working branch cut from `main`. A pin
+  is a tag of a library fork (`docs/library-forks.md`). Changes reach `bedrock` when `main` is merged into it:
+  with a merge commit, into a working branch cut from `bedrock`, which goes into `bedrock` by its pull request.
+  Do that after every release of `main`.
+- **Never merge `bedrock`, or a branch cut from it, into `main`.** It would bring Bedrock's defaults.
+- **To run long Java and Bedrock live scripts at the same time,** run the Bedrock scripts from a worktree of the
+  working branch (`git worktree add --detach <a folder outside the repo> HEAD`, then `SKIP_BUILD=1 npm ci`
+  there) while the Java ones run in the main checkout. They share the CPU, so compare timings only with runs
+  made the same way. Remove the worktree when done (`git worktree remove`).
 - **A feature is built on `main`, for both editions where both can have it.** Its Bedrock side is answered
   at the edition seam where it needs one, and it is tested live on Java and on Bedrock. A feature that comes
   to Java first gets its Bedrock side in a task of its own, also on `main`; a question it adds to the seam
   is answered for Bedrock at once (`docs/edition-seam.md`). Everything Bedrock stays behind
-  the setting, so it can't break the Java bot.
-- **Keep the difference between the two branches to the pins and the defaults.**
+  the setting, so it can't break the Java bot. The libraries' Bedrock code is behind the edition too: a Java
+  bot runs on it, and the Java live suite is what shows it stays out of the way.
+- **Keep the difference between the two branches to the defaults.**
 - Every rule in this file holds on both branches.
 
 ### What Differs Between the Branches
@@ -141,19 +134,16 @@ These files, and only these, differ between `main` and `bedrock`. Every other fi
 
 | File | What `bedrock` has |
 |---|---|
-| `package.json`, `package-lock.json` | The Bedrock library pins, and `overrides` that make the whole tree use them |
-| The patches in `patches/` whose line numbers the pins move (today mineflayer-pathfinder's, prismarine-block's and prismarine-physics'), and mineflayer's, which also patches a file only the Bedrock pin has (`lib/bedrock_plugins/digging.js`) | The same changes, at the pinned branches' line numbers, and that file's fix |
 | `settings.js`, `src/mindcraft/public/settings_spec.json` | The Bedrock defaults: `minecraft_edition` `"bedrock"`, `minecraft_version` `"auto"`, `port` 19132. Only those values differ; the keys and comments are the same |
-| `docs/core-hooks.md` | The pins, under "For Bedrock Edition", and the two rows of "Housekeeping Edits" about the files above |
-| `CHANGELOG-bedrock.md` | Only on `bedrock`: the releases of its pins alone |
+| `CHANGELOG-bedrock.md` | Only on `bedrock`: the releases of `bedrock` |
 
 - **Check it** with `git diff --stat origin/main origin/bedrock`. It lists these files and no others. Any
   other file in it is a change that belongs on `main`, or a merge that kept the wrong side.
 - **When `main` is merged into `bedrock`,** a conflict in any other file is settled by taking `main`'s
-  version (`git checkout origin/main -- <file>`). In these files, keep `bedrock`'s pins and defaults and take
-  the rest from `main`.
+  version (`git checkout origin/main -- <file>`). In these files, keep `bedrock`'s defaults and take the rest
+  from `main`.
 - **A new difference is a decision, not a side effect.** Add it to this table in the same pull request, and
-  keep it to dependencies and defaults. Code only Bedrock needs still goes on `main`, behind the setting.
+  keep it to defaults. Code only Bedrock needs still goes on `main`, behind the setting.
 
 ## Fixes to Inherited Code
 
@@ -186,24 +176,28 @@ this repository is a GitHub fork of Mindcraft-CE and holds the fix branches too.
 4. When Mindcraft-CE merges it, the next merge of its code brings a change this fork already has, and goes
    in cleanly.
 
-**Every fix offered upstream, to Mindcraft-CE or a library, gets a line in `docs/upstream.md`** when it is
-offered, on the working branch the fix came from, so the line ships in that branch's pull request. Its line
-comes out once it is merged and this fork is on a release that has it; a declined one stays, marked
-declined.
+**Every fix offered to Mindcraft-CE gets a line in `docs/upstream.md`** when it is offered, on the working
+branch the fix came from, so the line ships in that branch's pull request. Its line comes out once it is
+merged and this fork is on a release that has it; a declined one stays, marked declined. A fix offered to a
+library is tracked in that library fork's `FORK.md` instead (below).
 
-**Libraries** (mineflayer, minecraft-protocol, minecraft-data, prismarine-*, the pathfinder):
+**Libraries** (mineflayer, minecraft-protocol, minecraft-data, prismarine-*, the pathfinder,
+bedrock-protocol): every one this fork can't take from an npm release comes from a fork under `lantern-eight`,
+all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; read it before touching a pin.
 
-- **When a fix or a newer game version exists upstream but isn't released,** point `package.json` at it: a
-  `github:` dependency pinned to a commit, plus `overrides` so every package in the tree uses the same
-  copy. This is how this fork gets work other people have done without patching anything itself.
-- **Point at the library's own branch** when one branch has everything. When the pieces are in several
-  places (open pull requests, or a fix of this fork's own), fork that library, combine them on a branch
-  there, and point at that. Offer this fork's own fix to the library as its own pull request, the same way
-  as above.
-- **If Mindcraft-CE pins a patch for that library,** redo the patch for the new commit, or carry it on the
-  fork branch.
-- **List every pin** under "Dependencies Pinned to a Branch" in `docs/core-hooks.md`: what, which commit,
-  why, and which release will replace it. **Go back to the npm release** as soon as one has the change.
+- **Pin only a tag of a fork's `integration` branch** (`v<version>-int.<n>`), with `overrides` so every
+  package in the tree uses the same copy. `main` and `bedrock` pin the same tags.
+- **A fix to a library is made in its fork, never in `patches/`:** a `fix/<name>` branch from upstream's
+  `master`, merged into `integration` with its row in that fork's `FORK.md`, then a new tag, then the pin moved
+  here on a working branch. It is offered upstream once this fork's release has it, and its pull request goes
+  in that row.
+- **Someone else's unreleased work** (a newer game version, a fix in an open pull request) is merged into the
+  fork's `integration` the same way, never pinned straight from their branch.
+- **If Mindcraft-CE pins a patch for that library,** the patch stays in `patches/` as Mindcraft-CE's, made
+  again for the new pin's line numbers.
+- **List every pin** under "Dependencies Pinned to a Branch" in `docs/core-hooks.md`: the fork, the tag, why
+  in a line, and which release will replace it. What each fork carries is in its `FORK.md`, not here. **Go back
+  to the npm release** as soon as one has all of it.
 
 ## Licenses and Credit
 
