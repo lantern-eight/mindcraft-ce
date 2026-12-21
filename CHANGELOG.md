@@ -137,6 +137,12 @@ releases get stuck in too.
   cave's spikes, and one village is gone), so a trip is compared with trips on the same version.
 - An ice ball in flight no longer holds up a dig or a placement in the cell it flies through: the pathfinder
   passes it like a snowball.
+- **On 26.4 a world is known by its spawn point, not its seed.** What the bot remembers is kept per world, and
+  up to 26.3 the server's hash of the seed named the world. 26.4 sends no seed. The name is now made of the
+  world's spawn point and the server's host, so a world opened to LAN still keeps its memory on a new port; a
+  world whose spawn is 0, 0, as every flat one's is, goes by its port as well. A world moved from 26.3 to 26.4
+  starts with an empty memory unless `world_id` names the old one
+  ([how](docs/world-memory.md)).
 
 ### Fixed (Java Edition 26.4)
 

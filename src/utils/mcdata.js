@@ -1,5 +1,6 @@
 import minecraftData from 'minecraft-data';
 import settings from '../agent/settings.js';
+import { nameJavaWorld } from '../agent/scope/java_world_name.js';
 import { guardBotActions } from '../agent/action_context.js';
 import { isBedrock, initBedrockBot } from '../agent/bedrock/connect.js';
 import { createBot } from 'mineflayer';
@@ -189,13 +190,7 @@ export function initBot(username) {
     watchDeaths(bot);
     // what acts before the pathfinder and the other plugins in a tick: see tick.js
     startTickPhase(bot, 'early');
-    // mineflayer and the protocol library fill Node's ten listeners an event on 26.4, so room is made for this
-    // one: an eleventh without it prints a leak warning at every start
-    bot._client.setMaxListeners(bot._client.getMaxListeners() + 1);
-    bot._client.on('login', packet => {
-        const seed = packet.worldState?.hashedSeed ?? packet.hashedSeed;
-        if (seed != null) bot.worldIdentity = String(seed);
-    });
+    nameJavaWorld(bot, settings);
 
     enableFabricRegistrySync(bot);
 

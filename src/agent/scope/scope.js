@@ -10,8 +10,9 @@ import settings from '../settings.js';
  * A world is named by the `world_id` setting, or else by its seed as the server shares it (hashed). Not by
  * the server's address: a world opened to LAN gets a new port every session, and memory keyed by the address
  * started empty each time, losing chest owners players had told the bot about, which it can't see again for
- * itself. Only when there is no seed to go by (some servers hide it by sending zero) is the address used, as
- * the one thing that tells worlds apart.
+ * itself. Java Edition 26.4 shares no seed: there the world's spawn point and the server's host name it
+ * (java_world_name.js). Only when there is nothing to go by (some servers hide the seed by sending zero) is the
+ * address used, as the one thing that tells worlds apart.
  */
 export function scopeOf(bot, config = settings) {
     const dimension = bot.game?.dimension || 'unknown';
