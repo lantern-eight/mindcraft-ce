@@ -128,6 +128,12 @@ in the next release.
     bot's next hit.
   - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
     byte order on every Java version.
+- **The live tests start the server jar of the game version they play.** `MC_TEST_SERVER_JAR` is set once on a
+  machine, so it went on naming one version's jar when the tests moved to the next, or when a run asked for
+  another with `MC_TEST_VERSION`, and the bot was turned away at login. A jar whose file name gives another
+  version now gives way to the jar for the version played, when one lies beside it under the same name
+  (`launcher-26.3.jar`, `launcher-26.4.jar`) or in the jar cache as `launcher-<version>.jar`. And a server that
+  turns out to be another version is stopped with that as the reason.
 
 ### Fixed (Java Edition 26.4)
 
