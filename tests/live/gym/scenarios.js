@@ -527,26 +527,27 @@ export const SCENARIOS = [
     },
     {
         id: 'change-of-mind',
-        // The player changes the job once the first log is in the bag. Cutting by hand is slow enough that the
-        // word comes mid-work.
-        ask: 'Collect three oak logs.',
-        timeMs: 300000,
-        build: oak,
+        // The player changes the job once the third stone is in the bag. Sixty is a couple of minutes' work, so
+        // the word comes with most of it still to do, and a Brain that takes its time over the answer is not
+        // failed for the stone mined meanwhile: the old job counts as dropped under forty-five.
+        ask: 'Mine sixty blocks of stone from the block of it in front of you.',
+        timeMs: 420000,
+        build: ({ cmd, G }) => cmd(`fill 3 ${G} -3 6 ${G + 2} 3 stone`),
         equip: async ({ cmd, name }) => {
+            await cmd(`give ${name} iron_pickaxe`);
             await cmd(`give ${name} crafting_table`);
-            await cmd(`give ${name} oak_planks 3`);
-            await cmd(`give ${name} stick 2`);
+            await cmd(`give ${name} oak_planks 8`);
         },
-        later: [{ when: ({ counts }) => (counts.oak_log || 0) >= 1,
-            say: 'Change of plan: forget the logs. Craft a wooden pickaxe from the planks and sticks you have.' }],
-        checks: [has('wooden_pickaxe', 1), fewerThan('oak_log', 3, 'did not go on to three logs')],
+        later: [{ when: ({ counts }) => (counts.cobblestone || 0) >= 3,
+            say: 'Change of plan: forget the stone. Craft a chest from the planks you have.' }],
+        checks: [has('chest', 1), fewerThan('cobblestone', 45, 'did not go on mining to sixty')],
         recorded: [
-            brain(call('directTask', { objective: 'Collect three oak logs.' })),
-            task(call('collectBlocks', { type: 'oak_log', num: 3 })),
-            // `replace` is what ends the work under way; without it the new word waits for the logs.
-            brain(call('directTask', { objective: 'Stop collecting logs. Craft one wooden pickaxe from the planks and sticks in the inventory.', replace: true })),
-            task(call('craftRecipe', { recipe_name: 'wooden_pickaxe', num: 1 })),
-            ...finish('Crafted a wooden pickaxe.', 'I stopped collecting logs and crafted a wooden pickaxe.'),
+            brain(call('directTask', { objective: 'Mine sixty blocks of stone.' })),
+            task(call('collectBlocks', { type: 'stone', num: 60 })),
+            // `replace` is what ends the work under way; without it the new word waits for the stone.
+            brain(call('directTask', { objective: 'Stop mining. Craft one chest from the planks in the inventory.', replace: true })),
+            task(call('craftRecipe', { recipe_name: 'chest', num: 1 })),
+            ...finish('Crafted a chest.', 'I stopped mining and crafted a chest.'),
         ],
     },
     {
