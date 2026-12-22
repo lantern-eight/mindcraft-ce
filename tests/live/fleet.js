@@ -5,7 +5,7 @@
 //        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--no-reflexes] [--name=round] [--code-java=ref] [--no-sync] [--any-land] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
-//        [--routes=java,bedrock] [--route-runs=2] [--risky[=bedrock]] [--risky-runs=12]
+//        [--routes=java,bedrock] [--route-runs=2] [--risky[=bedrock]] [--risky-runs=12] [--copy-land]
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
 //   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
 //
@@ -28,6 +28,9 @@
 // the round's file apart from its own (`riskyTrips`), so a route round's record counts what it always does. A
 // release runs them once: a scene of them that failed even once fails the round.
 //   node tests/live/fleet.js --risky
+//
+// Java's routes need the same kept land on every machine: a round copies it to a machine that has none, and
+// --copy-land also puts the copy most machines hold in place of one that differs.
 //
 // To run one step of a scene many times, which finds such a bug soonest, name the step to the script and repeat it:
 //   node tests/live/fleet.js --scene=bedrock:neighbor_scenarios:12:--only=pillar
@@ -119,7 +122,7 @@ import path from 'node:path';
 import { RECORD_TRIPS } from '../helpers/route_results.js';
 import { CONTENDERS, ROUTES, routeIsOn, deadlineFor, seedOf, summarize } from './routing_meter.js';
 import { VIEWS, RISKY_RUNS, OLDER_JAVA } from './live_suites.js';
-import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from '../helpers/fleet_plan.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -730,29 +733,78 @@ if (!flagged) {
 
 // Java's trips cross land each machine keeps a copy of (tests/helpers/seeded_land.js). A machine that made its
 // own can hold land that differs from the others', and its trips then cross other ground under the same route's
-// name. So the copies are compared first, by a few of their region files, and a round over differing land is not
-// begun (--any-land begins it all the same). A machine with no copy yet makes one in its first run.
+// name. So the copies are compared first, by a few of their region files, and evened out: a machine with no copy is
+// given the others', and a land nobody holds yet, as after a move to another game version, is made on one machine and
+// copied to the rest. A machine holding another copy than most is given theirs in place of its own only with
+// --copy-land, since its own may be wanted; without it a round over differing land is not begun, unless
+// --any-land begins it on the land as it is.
 const landNames = [...new Set(jobs.filter(job => job.edition === 'java' && !job.scene)
     .map(job => `seeded-land-${GAME_VERSION}-${seedOf(ROUTES.find(route => route.name === job.route))}`))];
 if (landNames.length && !flag('any-land')) {
-    const holders = new Map(slots.filter(slot => slot.edition === 'java').map(slot => [`${slot.machine.name}\n${slot.side.dir}`, slot]));
-    const prints = (await Promise.all([...holders.values()].map(async ({ machine, side }) => {
-        const { code, out } = await unlessTurnedAway(machine, () => onMachine(machine, [
-            `cd ${quote(side.dir)}/server_data 2>/dev/null || exit 0`,
-            `for land in ${landNames.map(quote).join(' ')}; do`,
+    try { await evenLand(landNames); } catch (error) { unlock({ machine: { name: 'round' }, edition: name, n: 0 }); throw error; }
+}
+
+async function evenLand(names) {
+    // One Java checkout a machine, by its name.
+    const holders = new Map(slots.filter(slot => slot.edition === 'java').map(slot => [slot.machine.name, slot]));
+    const on = async (name, lines, limitMs) => {
+        const { machine, side } = holders.get(name);
+        const { code, out } = await unlessTurnedAway(machine, () => onMachine(machine, [`cd ${quote(`${side.dir}/server_data`)} 2>/dev/null || exit 0`, ...lines].join('\n'), limitMs), { repeatable: true });
+        if (code !== 0) throw new Error(`The kept land on ${name}: ${out.trim().slice(-600) || `exit ${code ?? 'none, given up'}`}`);
+        return out;
+    };
+    const prints = (await Promise.all([...holders.keys()].map(async name => {
+        const out = await on(name, [
+            `for land in ${names.map(quote).join(' ')}; do`,
             '  regions=$(find "$land" -type d -path "*overworld/region" 2>/dev/null | head -1)',
             '  if [ -z "$regions" ]; then echo "land $land none"; continue; fi',
             '  echo "land $land $(cd "$regions" && cat r.0.0.mca r.-1.-1.mca r.0.-1.mca r.-1.0.mca 2>/dev/null | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-16)"',
             'done',
-        ].join('\n'), 120000), { repeatable: true });
-        if (code !== 0) throw new Error(`Reading the kept land on ${machine.name} failed: ${out.trim()}`);
-        return [...out.matchAll(/^land (\S+) (\S+)$/gm)].map(([, land, print]) => ({ machine: machine.name, land, print: print === 'none' ? null : print }));
+        ], 120000);
+        return [...out.matchAll(/^land (\S+) (\S+)$/gm)].map(([, land, print]) => ({ machine: name, land, print: print === 'none' ? null : print }));
     }))).flat();
     const differing = landsThatDiffer(prints);
-    if (differing.length) {
-        unlock({ machine: { name: 'round' }, edition: name, n: 0 });
+    if (differing.length && !flag('copy-land')) {
         throw new Error(differing.map(({ land, copies }) => `The kept land ${land} is not the same on every machine: ${copies.map(held => held.join(', ')).join(' hold one copy; ')} another. `
-            + `Copy server_data/${land} from one of the first to the rest, or pass --any-land to run on them as they are.`).join('\n'));
+            + 'Pass --copy-land to give every machine the copy most of them hold, or --any-land to run on them as they are.').join('\n'));
+    }
+    const here = [...holders.values()].find(({ machine }) => machine.local)?.machine.name;
+    for (const { land, from, make, missing, differing } of landPlan(prints, { here })) {
+        const to = [...missing, ...differing];
+        if (make) {
+            say(`No machine holds ${land}: making it on ${from}`);
+            const { machine, side, env } = holders.get(from);
+            const made = await onMachine(machine, [
+                `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf('java')}`)}`,
+                ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
+                ...Object.entries(env).map(([key, value]) => `export ${key}=${quote(value)}`),
+                `export MC_TEST_VERSION=${quote(GAME_VERSION)}`,
+                `node --input-type=module -e 'const { seededLand } = await import("./tests/helpers/seeded_land.js"); await seededLand({ seed: process.argv[1], report: line => console.log(JSON.stringify(line)) }); process.exit(0);' ${quote(land.split('-').at(-1))}`,
+            ].join('\n'), 60 * 60000);
+            if (made.code !== 0) throw new Error(`Making ${land} on ${from} failed: ${made.out.trim().slice(-600)}`);
+        }
+        if (!to.length) continue;
+        say(`Copying ${land} from ${from} to ${to.join(', ')}`);
+        // By way of this machine: the others needn't be able to reach each other.
+        const source = holders.get(from), local = source.machine.local ? `${source.side.dir}/server_data/${land}/` : `${tempDir('fleet-land-')}/`;
+        const move = async (machine, a, b) => {
+            const { code, out } = await unlessTurnedAway(machine, () => new Promise(resolve => {
+                const child = spawn('rsync', ['-a', ...(!machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : []), a, b]);
+                let said = '';
+                child.stderr.on('data', data => { said += data; });
+                child.on('close', code => resolve({ code, out: said }));
+            }), { repeatable: true });
+            if (code !== 0) throw new Error(`Copying ${land} to or from ${machine.name} failed: ${out.trim()}`);
+        };
+        if (!source.machine.local) await move(source.machine, `${source.machine.ssh}:${source.side.dir}/server_data/${land}/`, local);
+        await Promise.all(to.map(async name => {
+            // Beside the land first, then put in its place in one move, so a run starting meanwhile finds a whole one.
+            const { machine, side } = holders.get(name), coming = `${land}.coming`;
+            await on(name, [`rm -rf ${quote(coming)} && mkdir ${quote(coming)}`], 120000);
+            await move(machine, local, `${machine.local ? '' : `${machine.ssh}:`}${side.dir}/server_data/${coming}/`);
+            await on(name, [`rm -rf ${quote(`${land}.gone`)}`, `if [ -e ${quote(land)} ]; then mv ${quote(land)} ${quote(`${land}.gone`)}; fi`, `mv ${quote(coming)} ${quote(land)} && rm -rf ${quote(`${land}.gone`)}`], 300000);
+        }));
+        if (!source.machine.local) rmSync(local, { recursive: true, force: true });
     }
 }
 
