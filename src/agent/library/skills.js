@@ -2514,6 +2514,23 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     // From where the bot now stands another side may be the one in view.
     ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, noSupport, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
+    // Fork hook: a hand reaches from the eye to the block it clicks, and the feet's distance to the spot above
+    // doesn't promise that: from 4.3 to 4.5 off on level ground the floor under the spot is 4.6 from the eye,
+    // and the click was refused for want of a step the bot never took. So it walks nearer until it reaches.
+    const handReach = editionOf(bot.registry).survivalReach().blocks;
+    for (const range of [3, 2]) {
+        if (!buildOffBlock || withinReach(bot, buildOffBlock, handReach)) break;
+        const pos = targetBlock.position;
+        bot.pathfinder.setMovements(new pf.Movements(bot));
+        try {
+            await goToGoal(bot, new pf.goals.GoalNear(pos.x, pos.y, pos.z, range));
+        } catch (err) {
+            // No way nearer: the click goes from here, and what refuses it says why. A stop still stops the skill.
+            assertActionOwner(bot);
+            break;
+        }
+        ({ buildOffBlock, faceVec } = sideToPlaceAgainst(bot, target_dest, dirs, noSupport, actsWhenClicked, preferredDirs) ?? { buildOffBlock, faceVec });
+    }
     // A stair faces the way the bot looks as it clicks (stair_facing.js). With a facing asked for, the bot clicks
     // a side from where that look faces that way, walking round to such a spot when it isn't at one.
     const facing = item_name.endsWith('_stairs') ? desiredProperties.facing : undefined;
