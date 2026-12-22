@@ -172,6 +172,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   shield for as long as both throw nor drops it before one that comes.
 - **Armor a piece of leather took the place of goes back on even when the first try fails.** A swap back that failed
   or was cut short was forgotten, and the bot went on in leather. It is tried again until the piece is on.
+- **A bare-handed bot doesn't go for a frostbite that throws with another mob right beside the bot.** Cover and the
+  fight now agree on when one is alone.
 
 ## [2.2.0] - 2026-12-22
 

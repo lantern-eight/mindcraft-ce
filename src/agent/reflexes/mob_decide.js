@@ -280,11 +280,14 @@ export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () =
     const scope = fightScope(self);
     const there = mobs.filter(mob => mob.seenNow && stanceOf(mob) !== 'ignore');
     const melee = there.filter(mob => isMelee(mob) && mob.aggressive && mob.distance <= CROWD_WITHIN);
+    // Beside an archer, one right by the bot counts though it hasn't picked a target yet, as it does in
+    // decideMobThreat: cover and the fight must agree on whether a frostbite throwing is alone.
+    const about = there.filter(mob => isMelee(mob) && comesFor(mob)).length;
     // Archers count where the gear takes any on; where it takes none, a lone frostbite throwing still does.
     const aimed = there.filter(mob => isArcher(mob) && comesFor(mob));
-    const archers = scope.archers > 0 || (aimed.length > 0 && archersInScope(aimed, melee.length, scope)) ? aimed : [];
+    const archers = scope.archers > 0 || (aimed.length > 0 && archersInScope(aimed, about, scope)) ? aimed : [];
     if (melee.length + archers.length === 0) return null;
-    if (!archersInScope(archers, melee.length, scope)) return null;
+    if (!archersInScope(archers, about, scope)) return null;
     // Others close by that haven't picked a target yet soon will: they count too.
     if (there.filter(mob => isMelee(mob) && mob.distance <= CROWD_WITHIN).length > scope.melee) return null;
     if ([...melee, ...archers].some(mob => TOO_STRONG.has(mob.name))) return null;

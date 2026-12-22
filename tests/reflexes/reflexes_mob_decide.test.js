@@ -235,6 +235,12 @@ test('a frostbite is a zombie until it throws ice balls: then it is rushed as an
     assert.equal(hide.stance, 'take_cover');
     assert.equal(hide.name, 'frostbite');
     assert.equal(chooseFight([zombie, thrower], self()), zombie, 'the zombie is still the one mob');
+    // One right by the bot counts for both, whether or not it has picked a target yet.
+    const idle = mob('zombie', 4, { aggressive: false });
+    assert.equal(decideMobThreat([idle, thrower], self()).stance, 'take_cover');
+    assert.equal(chooseFight([idle, thrower], self()), null, 'the fight leaves it to cover');
+    assert.equal(chooseFight([mob('zombie', 7, { aggressive: false }), thrower], self()), thrower, 'one farther off with no target does not');
+    assert.equal(chooseFight([idle, thrower], self({ armed: true })), thrower, 'with a sword it is within its scope');
     const second = mob('frostbite', 14, { aiming: true });
     assert.equal(decideMobThreat([thrower, second], self()).stance, 'take_cover', 'nor two of them');
     assert.equal(chooseFight([thrower, second], self()), null);
