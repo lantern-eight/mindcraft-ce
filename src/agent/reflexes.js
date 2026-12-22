@@ -256,7 +256,7 @@ function watchSwoopers(bot) {
 // health and pushed the bot nowhere. The frostbite that throws them shows no draw, so it counts as taking aim
 // all the while it holds them at a target (the edition seam's isDrawing).
 const THROWN = new Set(['arrow', 'spectral_arrow', 'trident', 'small_fireball', 'shulker_bullet', 'wither_skull', 'llama_spit', 'ice_ball']);
-const AIMERS = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'piglin', 'drowned', 'illusioner', 'frostbite']);
+const AIMERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'piglin', 'drowned', 'illusioner', 'frostbite']);
 function watchProjectiles(bot) {
     const flying = new Map(); // entity id -> entity
     let mine = false;       // the shield is up and it was this that raised it

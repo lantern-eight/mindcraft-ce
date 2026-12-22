@@ -62,6 +62,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 
 ### Fixed
 
+- **The bot knows a parched for the archer it is.** The desert's skeleton shoots a bow, and was in none of the lists
+  that say so: the bot walked up to it bare-handed, raised no shield at its shots, and "fight skeletons" left it
+  out. It is now treated as a bogged is, which shoots at the same pace. Both editions.
 - **A model that uses the stop command goes on with what it was asked, with Brain mode off too.** Told "cancel
   the mining, then craft a chest", a bot without a Brain would call `stop` first, and that ended its own turn
   without a word: no chest, no answer, and another player's message waiting behind it was dropped as well. Its

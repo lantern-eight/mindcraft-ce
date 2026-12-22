@@ -183,6 +183,7 @@ test('a Bedrock archer shoots on a fixed beat, quicker on hard, as the game\'s o
     assert.equal(bedrockEdition.shotBeatMs('skeleton', 'easy'), 3000);
     assert.equal(bedrockEdition.shotBeatMs('skeleton', 'hard'), 2000);
     assert.equal(bedrockEdition.shotBeatMs('stray', 'normal'), 3000);
+    assert.equal(bedrockEdition.shotBeatMs('parched', 'normal'), 3500);
     assert.equal(bedrockEdition.shotBeatMs('bogged', 'normal'), 3500);
     assert.equal(bedrockEdition.shotBeatMs('bogged', 'hard'), 2500);
     assert.equal(bedrockEdition.shotBeatMs('pillager', 'normal'), null, 'a crossbow is loaded, not on a beat');

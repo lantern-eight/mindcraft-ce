@@ -31,7 +31,7 @@ import convoManager from '../conversation.js';
 import * as world from '../library/world.js';
 import { log, fightArchers, shootFlyers } from '../library/skills.js';
 import { describeDirection } from '../perception/perception.js';
-import { armForPhantoms, chooseFight, cubeToSwipe, joinsFight, fightScope, shotTargets, LOW_HEALTH } from './mob_decide.js';
+import { ARCHERS, armForPhantoms, chooseFight, cubeToSwipe, joinsFight, fightScope, shotTargets, LOW_HEALTH } from './mob_decide.js';
 import { bestWeapon } from './decide.js';
 import { editionOf } from '../edition/index.js';
 import { fightMelee } from './melee.js';
@@ -161,7 +161,7 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
         let result, ended = null;
         try {
             result = await agent.actions.runAction(`mode:${MODE_NAME}`, async () => {
-                if (pick.name === 'skeleton' || pick.name === 'stray' || pick.name === 'bogged') ended = (await fightArchers(bot, true)) ? 'gone' : 'no shot';
+                if (ARCHERS.has(pick.name)) ended = (await fightArchers(bot, true)) ? 'gone' : 'no shot';
                 else ended = await shootFlyers(bot, LOW_HEALTH);
                 // One the bow couldn't finish is left to the rest of the reflexes for a while.
                 if (ended !== 'gone' && ended !== 'done') unreachable.set(pick.id, now() + UNREACHABLE_MS);
