@@ -91,6 +91,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   again and again about an answer that never came.
 - **A bot asked to speak up again speaks to the bot it waits for.** When that one had not said anything yet, the
   words went to open chat, where no bot listens, so the wait went on and the model was asked again.
+- **Two bots whose models fail no longer tell each other so without end.** With a provider down or a quota used up,
+  each bot told the other that it was having trouble, and each such message was a request that failed again,
+  several times a second. The trouble is now said in open chat, for people to see.
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
 
