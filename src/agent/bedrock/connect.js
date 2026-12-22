@@ -39,6 +39,28 @@ export function isBedrock(settings) {
 }
 
 /**
+ * Where each edition's server is taken to be while the settings don't say: its version and its port. Java's
+ * are what this fork's sample settings always held; Bedrock's are whatever version the server runs, on its
+ * usual port.
+ */
+export const EDITION_SERVER = {
+    java: { minecraft_version: '26.3', port: 55916 },
+    bedrock: { minecraft_version: 'auto', port: DEFAULT_BEDROCK_PORT },
+};
+
+/**
+ * Fills in, in place, a `minecraft_version` and a `port` that are left to the edition (null, or missing) with
+ * that edition's from EDITION_SERVER, so that `minecraft_edition` alone switches a setup from one edition to
+ * the other. A value that is set is kept, whatever it is: on Java, "auto" and -1 mean what they always did.
+ */
+export function followEdition(settings) {
+    const server = EDITION_SERVER[isBedrock(settings) ? 'bedrock' : 'java'];
+    settings.minecraft_version ??= server.minecraft_version;
+    settings.port ??= server.port;
+    return settings;
+}
+
+/**
  * The same Bedrock version under the two names the libraries use.
  *
  * Game data files keep both editions side by side and tell them apart by a `bedrock_` prefix, while the
@@ -63,9 +85,10 @@ export function bedrockVersion(version) {
 }
 
 /**
- * Are the libraries that play Bedrock Edition installed? Only the `bedrock` branch pins them. `main`
- * installs the released libraries, which play Java Edition alone: mineflayer there has no Bedrock adapter,
- * and a Bedrock bot would fail deep inside it, with an error that says nothing of the reason.
+ * Are the libraries that play Bedrock Edition installed? package.json pins them (docs/library-forks.md), so
+ * they are missing only from an install that left them out or replaced them with the released libraries,
+ * which play Java Edition alone: mineflayer there has no Bedrock adapter, and a Bedrock bot would fail deep
+ * inside it, with an error that says nothing of the reason.
  */
 export function bedrockLibrariesInstalled() {
     try {
@@ -77,8 +100,7 @@ export function bedrockLibrariesInstalled() {
 }
 
 export const BEDROCK_LIBRARIES_MISSING = 'minecraft_edition is "bedrock", but the libraries that play Bedrock Edition ' +
-    'are not installed. They are pinned on the bedrock branch: check that branch out and run ' +
-    '`SKIP_BUILD=1 npm install`, or set minecraft_edition to "java".';
+    'are not installed. Run `SKIP_BUILD=1 npm install` to install them, or set minecraft_edition to "java".';
 
 /**
  * The three settings that say where the bot will connect, made ready for a Bedrock server.
