@@ -116,6 +116,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   of for one dropped by mistake and pressed it again, so the jump went out sneaking and fell into the gap. On
   Bedrock Edition a jump right after the stop fell short too: the server starts no sprint on the tick a player
   stops sneaking, so the bot now makes one move standing first.
+- **On Bedrock Edition a jump that waited for the bot to turn is a real one on the server too.** The bot took it a
+  moment before the walk asked for it again, with the jump key up by the time the server heard of the keys: about
+  two jumps in five on a climb out of a cave rose on the bot's side only, and were put back. The bot stood stuck at
+  the step for seconds, above all on a slow or busy machine.
 - **On a slow machine a walk no longer jumps before the bot faces the way it jumps.** The bot steers by the way its
   walk is headed, and forgot it when the pathfinder thought for more than an eighth of a second within a tick. A
   sprinting jump then went the way it still faced, past the ledge it was for.

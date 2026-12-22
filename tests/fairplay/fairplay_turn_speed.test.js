@@ -318,6 +318,44 @@ test('a jump the walk asks for while the facing is off its heading waits, standi
     assert.equal((await walkTick()).keys, 'left+jump', 'in water the jump key is left held');
 });
 
+test('a jump that waited for the turn is taken with its key down, and only when the walk asks for it again', async () => {
+    // A queued jump is taken whatever the keys are by then: the bot would be in the air, and a Bedrock server, which
+    // hears of the keys alone, would have the player standing. And the pathfinder, which plays its next steps through
+    // from the bot as it is, would plan them as if in a jump.
+    for (const asksAgain of [true, false]) {
+        const { bot } = turner();
+        const events = new EventEmitter();
+        bot.on = events.on.bind(events);
+        bot.off = events.off.bind(events);
+        delete bot.lookPacer;
+        bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+        bot.controlState = {};
+        bot.setControlState = (state, on) => { const was = bot.controlState[state]; bot.controlState[state] = on; if (state === 'jump' && on && !was) bot.jumpQueued = true; };
+        bot.jumpQueued = false;
+        bot.entity.onGround = true;
+        const waiting = [];
+        installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+        const pressed = () => Object.keys(bot.controlState).filter(key => bot.controlState[key]).join('+');
+        let steered = true;
+        for (let i = 0; i < 14 && steered; i++) {
+            // As the pathfinder walks: the look, forward, the jump let go, its next steps played through, the jump.
+            void bot.look(Math.PI / 2, 0);
+            steered = Math.abs(angleBetween(bot.entity.yaw, Math.PI / 2)) > 22.5 * DEG;
+            bot.setControlState('forward', true);
+            bot.setControlState('jump', false);
+            assert.equal(bot.jumpQueued, false, `no jump queued while the pathfinder looks ahead (tick ${i + 1})`);
+            if (steered || asksAgain) bot.setControlState('jump', true);
+            bot.setControlState('sprint', true);
+            events.emit('physicsTick');
+            if (steered) assert.equal(pressed(), '', 'the jump waits for the turn');
+            for (const resolve of waiting.splice(0)) resolve();
+            await new Promise(r => setImmediate(r));
+        }
+        assert.equal(pressed(), asksAgain ? 'forward+jump+sprint' : 'forward+sprint');
+        assert.equal(bot.jumpQueued, asksAgain, 'queued exactly when the key is down');
+    }
+});
+
 test('the walk is steered by its heading however long the tick takes: a slow machine jumps no sooner', async t => {
     const { bot } = turner();
     const events = new EventEmitter();

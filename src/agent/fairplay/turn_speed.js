@@ -171,25 +171,30 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
             holds.keyChanged(control);
         };
     }
-    const putBack = () => {
-        if (!steering) return;
-        steering = false;
-        for (const control of MOVES) setControl.call(bot, control, Boolean(asked[control]));
-        // A jump that waited is the walk's, and is put back only while the walk still holds forward: a press queues
-        // a jump that letting go does not take back, and a walk that ends lets go of its keys one at a time.
+    // `ticking`: on the game tick, when the keys asked for are all this tick's. Between ticks, as the pathfinder sets
+    // its keys one at a time, the jump asked for is still the last tick's.
+    const putBack = ({ ticking = false } = {}) => {
+        if (steering) {
+            steering = false;
+            for (const control of MOVES) setControl.call(bot, control, Boolean(asked[control]));
+        }
+        if (!ticking) return;
+        // A jump that waited is the walk's, and is put back only while the walk still asks for it and holds forward.
+        // A press queues a jump that letting go does not take back: the bot would take it, the pathfinder would plan
+        // its next step as if in it, and a Bedrock server, told of the keys alone, would leave the player standing.
         if (jumpWaits) setControl.call(bot, 'jump', Boolean(asked.jump) && Boolean(asked.forward));
         jumpWaits = false;
     };
-    const steer = () => {
+    const steer = ({ ticking = false } = {}) => {
         if (!setControl) return;
         const entity = bot.entity;
         const speed = getSpeed();
         const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || ticks - heading.tick <= HEADING_FRESH_TICKS);
-        if (stopped || speed === 'instant' || !(speed > 0) || !walking || !entity || !Number.isFinite(entity.yaw)) return putBack();
+        if (stopped || speed === 'instant' || !(speed > 0) || !walking || !entity || !Number.isFinite(entity.yaw)) return putBack({ ticking });
         const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
         const jumps = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
         const faces = keys.forward && !keys.left && !keys.right;
-        if (faces && !(jumps && holds.sneaked)) return putBack();
+        if (faces && !(jumps && holds.sneaked)) return putBack({ ticking });
         steering = true;
         for (const control of ['forward', 'back', 'left', 'right']) setControl.call(bot, control, !jumps && keys[control]);
         setControl.call(bot, 'sprint', !jumps && Boolean(asked.sprint) && keys.forward);
@@ -200,7 +205,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         } else setControl.call(bot, 'jump', Boolean(asked.jump));
         jumpWaits = jumps;
     };
-    const steerTick = () => { steer(); ticks++; };
+    const steerTick = () => { steer({ ticking: true }); ticks++; };
     bot.on?.('physicsTick', steerTick);
     // After the keys are steered: the keys it reads are the ones the next move is made with.
     const watchHolds = () => holds?.tick();
@@ -223,7 +228,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
             bot.off?.('physicsTick', holdTowerJump);
             bot.off?.('physicsTick', steerTick);
             bot.off?.('physicsTick', watchHolds);
-            if (setControl) putBack();
+            if (setControl) putBack({ ticking: true });
             holds?.stop();
         },
     };
