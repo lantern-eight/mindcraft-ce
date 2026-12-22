@@ -363,6 +363,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/read_by_model.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/read_by_model.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
 - `src/mindcraft/edition_settings.js`, `src/mindcraft/server_version.js`, `tests/edition_settings.test.js`, `tests/server_refused.test.js`, `tests/settings_defaults.test.js`
+  `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/read_by_model.js`, `src/agent/library/alive.js`, `src/agent/library/brittle_ice.js`, `src/agent/library/icicles.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`
 - `.github/release_notes.js`, `.github/workflows/release.yml`, `tests/release_notes.test.js`, `tests/tracked_paths.test.js`, `tests/gym_report.test.js`, `tests/vllm_key.test.js`
 - `patches/apply.js`
 - `tests/fairplay/*.test.js`, `tests/perception/*.test.js`, `tests/legs/*.test.js`, `tests/memory/*.test.js`, `tests/scope/*.test.js`, `tests/storage/*.test.js` (but `tests/storage/storage_keep_plan.test.js`, which is MIT), `tests/reflexes/*.test.js`, `tests/neighbor/*.test.js`, `tests/explore/*.test.js`, `tests/farming/*.test.js`, `tests/recovery/*.test.js`, `tests/toolcare/*.test.js`, `tests/trips/*.test.js`, `tests/training/*.test.js`, `tests/corridor/*.test.js`, `tests/smelting/*.test.js`, `tests/edition/edition.test.js`, `tests/edition/edition_metadata_lint.test.js`, `tests/edition/edition_food_lint.test.js`,
@@ -371,9 +372,9 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/command_register.test.js`, `tests/live_jar_cache.test.js`, `tests/live_test_worlds.test.js`, `tests/live_seeded_land_lock.test.js`, `tests/bag_room.test.js`, `tests/collect_left_alone.test.js`, `tests/goto_path_search.test.js`, `tests/clear_path_search.test.js`,
   `tests/pathfinder_diagonal_corners.test.js`, `tests/pathfinder_reserved_blocks.test.js`, `tests/pathfinder_hatch_climb.test.js`, `tests/pathfinder_reflex_hold.test.js`, `tests/game_data_shears.test.js`,
   `tests/pickup_items_from_beside.test.js`, `tests/action_error_privacy.test.js`,
-  `tests/action_error_message.test.js`, `tests/action_stop_race.test.js`, `tests/action_deadline.test.js`, `tests/loop_guard.test.js`, `tests/position_throttle.test.js`, `tests/wood_types.test.js`,
+  `tests/action_error_message.test.js`, `tests/action_stop_race.test.js`, `tests/action_deadline.test.js`, `tests/loop_guard.test.js`, `tests/position_throttle.test.js`,
   `tests/door_types.test.js`, `tests/door_walk.test.js`, `tests/door_search.test.js`, `tests/hunting_babies.test.js`, `tests/idle_staring_babies.test.js`, `tests/baby_villagers.test.js`,
-  `tests/villager_profession.test.js`, `tests/villagers_edition.test.js`, `tests/item_goal_hunt.test.js`,
+  `tests/villager_profession.test.js`, `tests/villagers_edition.test.js`,
   `tests/craft_table_placement.test.js`, `tests/craft_no_recipe.test.js`, `tests/place_block_failure.test.js`,
   `tests/place_block_cheat.test.js`, `tests/till_and_sow_cheat.test.js`, `tests/till_and_sow_survival.test.js`, `tests/collect_ripe_crops.test.js`, `tests/collect_without_collision.test.js`,
   `tests/collect_plant_base.test.js`, `tests/collect_dig_in_view.test.js`, `tests/chat_pieces.test.js`,
@@ -393,6 +394,14 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/no_ground.test.js`
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/step_repeat.test.js`, `tests/ice_watch.test.js`
+  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`,
+  `tests/agent_watchdog.test.js`, `tests/attribution.test.js`, `tests/brittle_ice.test.js`, `tests/craft_interrupt_result.test.js`,
+  `tests/craft_table_out_of_reach.test.js`, `tests/disconnection_reason.test.js`, `tests/give_to_player.test.js`, `tests/goto_position_teleport.test.js`,
+  `tests/gpt_stop_sequence.test.js`, `tests/hostile_mobs.test.js`, `tests/mode_narration.test.js`, `tests/mode_timeout_reprompt.test.js`,
+  `tests/modes_while_dead.test.js`, `tests/ollama_thinking.test.js`, `tests/pickup_unreachable_items.test.js`, `tests/place_block_reach.test.js`,
+  `tests/place_clear.test.js`, `tests/restrict_to_inventory_setting.test.js`, `tests/run_command_replies.test.js`, `tests/sessions_set_aside_kept.test.js`,
+  `tests/skill_docs_internal_helpers.test.js`, `tests/smelt_furnace_in_use.test.js`, `tests/smelt_furnace_placement.test.js`, `tests/torch_in_caves.test.js`,
+  `tests/villager_listing.test.js`, `tests/window_late_close.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
