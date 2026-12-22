@@ -120,7 +120,7 @@ test('two zombies coming: the hold goes up first, then the bot backs away from b
     installed.mob.round(agent);
     assert.ok(heldFrom(agent, 'mode:self_defense'), 'the fight is held from the start');
     assert.equal(heldFrom(agent, 'mode:creeper_safety'), null, 'the creeper reflex, before it, is not');
-    await delay(20);
+    await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
     assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety');
     await waitUntil(() => !agent.actions.executing, 9000);
     const p = bot.entity.position;
@@ -135,7 +135,7 @@ test('hits from something unseen send the bot away once: the same hits do not se
     try {
         installed.mob.hits.push({ at: Date.now(), direction: west, explained: false }, { at: Date.now(), direction: west, explained: false });
         installed.mob.round(agent);
-        await delay(20);
+        await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
         assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'it gets away from them');
         await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
         const stopped = bot.entity.position.clone();
@@ -148,7 +148,7 @@ test('hits from something unseen send the bot away once: the same hits do not se
         // Two new hits are something new to get away from.
         installed.mob.hits.push({ at: Date.now(), direction: west, explained: false }, { at: Date.now(), direction: west, explained: false });
         installed.mob.round(agent);
-        await delay(20);
+        await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
         assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'new hits send it away again');
         await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
     } finally {
@@ -174,7 +174,7 @@ test('hits from a zombie that then comes into view and is killed are its own: th
         bot.emit('entityDead', east);
         delete bot.entities[east.id];
         installed.mob.round(agent);
-        await delay(20);
+        await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
         assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'hits from the west, a zombie dead to the east');
         await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 9000);
     } finally {
@@ -240,7 +240,7 @@ test('the model is told once per threat, however often the crowd comes back', as
     await delay(10);
     const crowd = put(bot, zombie(-3.5), zombie(-4.5, 2.5));
     installed.mob.round(agent);
-    await waitUntil(() => !agent.actions.executing, 9000);
+    await waitUntil(() => messages.length > 0 && !agent.actions.executing, 9000);
     assert.equal(messages.length, 1);
     assert.match(messages[0], /interrupted by mob_safety: Two zombies are coming at me \(west, very close\); backing away from them\./);
     agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
@@ -257,7 +257,7 @@ test('a lone zombie is fought; two are not; one that has not come for the bot is
     const { agent, bot, installed } = makeAgent();
     const [one] = put(bot, zombie(-3.5));
     await installed.fight.round(agent);
-    await delay(20);
+    await waitUntil(() => agent.actions.currentActionLabel === 'mode:self_defense', 3000);
     assert.equal(agent.actions.currentActionLabel, 'mode:self_defense');
     await waitUntil(() => bot.attacking, 3000); // it closes in, then swings
     assert.equal(bot.attacking.id, one.id);
@@ -290,7 +290,7 @@ test('hurt and with a zombie coming, the bot backs away instead of fighting', as
     await installed.fight.round(agent);
     assert.equal(agent.actions.executing, false, 'no fight under half health');
     installed.mob.round(agent);
-    await delay(20);
+    await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
     assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety');
     await waitUntil(() => !agent.actions.executing, 9000);
     assert.ok(bot.entity.position.x > 10, `went east, away: ${bot.entity.position}`);
@@ -306,7 +306,7 @@ test('armed, the built-in order fights two zombies one after the other, without 
     agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
     await delay(10);
     await installed.fight.round(agent);
-    await delay(20);
+    await waitUntil(() => agent.actions.currentActionLabel === 'mode:self_defense', 3000);
     assert.equal(agent.actions.currentActionLabel, 'mode:self_defense');
     await waitUntil(() => bot.attacking, 3000);
     assert.equal(bot.attacking.id, near.id, 'the nearer one first');
@@ -327,7 +327,7 @@ test('a standing order given by command applies at the next round: flee from a l
     assert.equal(agent.actions.executing, false, 'a lone zombie is a fair fight');
     installed.orders.give('zombies', 'flee', { distance: 12 });
     installed.mob.round(agent);
-    await delay(20);
+    await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
     assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety');
     await waitUntil(() => !agent.actions.executing, 9000);
     assert.ok(bot.entity.position.x >= 8, `went east, away: ${bot.entity.position}`);
@@ -343,7 +343,7 @@ test('!stay pauses the fight, but not the mob reflex', async () => {
         agent.bot.modes.pause(name);
     put(bot, zombie(-3.5), zombie(-4.5, 2.5));
     await agent.bot.modes.update();
-    await delay(20);
+    await waitUntil(() => agent.actions.currentActionLabel === 'mode:mob_safety', 3000);
     assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'it backs away from the crowd anyway');
     await waitUntil(() => !agent.actions.executing, 9000);
     bot.stopWalking();
