@@ -193,6 +193,10 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   between legs, since it is nearer the goal as the crow flies, and the next leg set out round again from there: a
   trip over high ground spent six minutes so and ran out of time. Once the guide has walked the bot back to where a
   leg of the trip set out a second time, the rest of the trip keeps to the corridor.
+- **A bot with no pickaxe digs its way up out of a hole, not only along.** Digging rock by hand, the last resort
+  of a walk with no way out, cost a route so much a block that a step up through solid rock, which digs three,
+  came to more than the pathfinder allows a step. So a bot at the bottom of a hole in rock dug level tunnels, or
+  found no way at all. A block dug by hand now costs a route no more than 31, and three of them make a stair.
 
 ## [2.2.0] - 2026-12-22
 

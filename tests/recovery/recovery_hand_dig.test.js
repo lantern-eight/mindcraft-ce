@@ -11,9 +11,11 @@ import { setSettings } from '../../src/agent/settings.js';
 import { initBot } from '../../src/utils/mcdata.js';
 import { goToPosition } from '../../src/agent/library/skills.js';
 import { setLastResorts, wastedDigPrice, walkWith, NEVER_DUG } from '../../src/agent/library/last_resort.js';
-import { createHandDig, HAND_DIG_PRICE, PLAIN_ROCK } from '../../src/agent/recovery/hand_dig.js';
+import pf from 'mineflayer-pathfinder';
+import { createHandDig, HAND_DIG_PRICE, HAND_DIG_MOST, PLAIN_ROCK } from '../../src/agent/recovery/hand_dig.js';
 import { installStuckRecovery } from '../../src/agent/recovery/install.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { pathfinderBot } from '../helpers/pathfinder_bot.js';
 
 const version = '1.21.11';
 const registry = minecraftData(version);
@@ -101,7 +103,8 @@ test('rock is dug by hand only on the walk it was allowed for, and only plain ro
     assert.equal(handDig.price(bot, blockOf('stone')), NEVER_DUG, 'nor until the pathfinder is after that goal');
     bot.pathfinder.goal = goal;
     assert.equal(handDig.price(bot, blockOf('stone')), HAND_DIG_PRICE);
-    assert.equal(handDig.price(bot, blockOf('deepslate')), HAND_DIG_PRICE);
+    // Deepslate takes fifteen seconds a block, which alone costs more than a block dug by hand may.
+    assert.equal(handDig.price(bot, blockOf('deepslate')), HAND_DIG_MOST - (1 + 3 * 15));
     assert.equal(handDig.price(bot, blockOf('diamond_ore')), NEVER_DUG, 'ore dug by hand is wasted');
     assert.equal(handDig.price(bot, blockOf('cobblestone')), NEVER_DUG, 'cobblestone is more likely something built');
     assert.equal(handDig.price(bot, blockOf('obsidian')), NEVER_DUG);
@@ -111,6 +114,25 @@ test('rock is dug by hand only on the walk it was allowed for, and only plain ro
     bot.pathfinder.goal = goal;
     handDig.stop(bot);
     assert.equal(handDig.price(bot, blockOf('stone')), NEVER_DUG, 'and it ends when told');
+});
+
+test('a bot shut in by solid rock digs its way up by hand, a stair of whole blocks', () => {
+    // Rock on every side and overhead, to y 69: each step up digs three blocks of it.
+    for (const rock of ['stone', 'deepslate']) {
+        const bot = pathfinderBot({ blocks: (x, y, z) => (y >= 70 || (x === 0 && z === 0 && (y === 64 || y === 65)) ? 'air' : rock), position: new Vec3(0.5, 64, 0.5) });
+        const handDig = createHandDig(), goal = new pf.goals.GoalY(70);
+        // On its way to the goal already, as a walk that is planned again is.
+        const walker = { entity: bot.entity, pathfinder: { goal, bestHarvestTool: bot.pathfinder.bestHarvestTool } };
+        handDig.allowFor(walker, goal);
+        const movements = new pf.Movements(bot);
+        movements.exclusionAreasBreak.push(block => (block.canHarvest(null) ? 0 : handDig.price(walker, block)));
+        let result;
+        for ({ result } of bot.pathfinder.getPathFromTo(movements, bot.entity.position, goal, { timeout: 20000, tickTimeout: 1000 })) if (result.status !== 'partial') break;
+        bot.end();
+        assert.equal(result.status, 'success', `out through ${rock}`);
+        assert.equal(result.path.at(-1).y, 70);
+        assert.ok(result.path.some(step => step.toBreak.length === 3), 'by steps that dig three blocks');
+    }
 });
 
 test('every plain rock is a block of the game that a hand can\'t harvest', () => {
