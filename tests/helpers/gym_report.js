@@ -3,6 +3,7 @@
 // back from the run's training trace, and the table of a whole round.
 //
 // Nothing here starts a server or a model, so all of it is unit-tested.
+import { isFailureReply } from '../../src/models/failure_replies.js';
 
 /**
  * A scenario's verdict from how its run went.
@@ -24,18 +25,25 @@ export function verdictOf(checks, { timedOut = false, error = null, unanswered =
     return { verdict: 'fail', reason: timedOut ? `out of time: ${names}` : names };
 }
 
+// Whether the model answered a request. One that wrote something did, whatever became of it: a reply that was cut
+// off, or was no tool call that could be read, is recorded as an error and is the model's own. Without tool calls
+// a provider puts a line of its own in place of the reply it did not get, which is no answer.
+const answered = call => call.usage?.completionTokens > 0 || (call.status === 'ok' && !isFailureReply(call.reply?.content));
+
 /**
- * Whether a run was left without an answer by the model's host: no request was answered at all, or the last
- * one made was not (a busy host, a request that hung). An agent whose model does not answer says so and waits
- * to be asked again, which in a scenario nobody does, so the time runs out on a model that never played.
+ * Whether a run was left without an answer by the model's host: the last request that was waited for got none
+ * (a busy host, a request that hung). An agent whose model does not answer says so and waits to be asked again,
+ * which in a scenario nobody does, so the time runs out on a model that never played. A request the agent itself
+ * dropped says nothing about the host, unless no other was made.
  * @param {{calls: object[]}|null} trace - the run, as `readRun` gives it
  * @returns {string|null} what to say of it, or null when the model answered
  */
 export function unansweredBy(trace) {
     const calls = trace?.calls || [];
-    const last = calls.at(-1);
-    if (calls.some(call => call.status === 'ok') && last.status === 'ok') return null;
-    const why = last ? `${last.status}${last.error ? `, ${String(last.error).slice(0, 120)}` : ''}` : 'no request was made';
+    const last = calls.findLast(call => call.status !== 'cancelled') ?? calls.at(-1);
+    if (last && answered(last)) return null;
+    const said = last && (last.error ?? last.reply?.content);
+    const why = last ? `${last.status === 'ok' ? 'error' : last.status}${said ? `, ${String(said).slice(0, 120)}` : ''}` : 'no request was made';
     return `the model's host did not answer: ${why}`;
 }
 
