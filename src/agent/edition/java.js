@@ -869,6 +869,18 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Whether a spike (an icicle, pointed dripstone, a sulfur spike) hangs from a ceiling, point down, rather
+     * than stands on the ground. Java says it in the block's `vertical_direction`.
+     *
+     * @param {object} block - a prismarine block
+     * @returns {boolean} false for a standing spike, for any other block and for none
+     */
+    hangs(block) {
+        if (!block?.name) return false;
+        try { return block.getProperties?.()?.vertical_direction === 'down'; } catch { return false; }
+    },
+
+    /**
      * What a melee hit with an item does: its damage at full strength, and how long a swing takes to
      * recharge to full strength. On Java every swing (and every change of the item in hand) empties the
      * attack meter, which refills over 20 ticks divided by the item's attack speed; a swing before it is full

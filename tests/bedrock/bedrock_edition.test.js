@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
 import chunkFactory from 'prismarine-chunk';
+import blockFactory from 'prismarine-block';
 import { editionOf } from '../../src/agent/edition/index.js';
 import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
@@ -418,6 +419,22 @@ test('a block that hurts on Bedrock, under its own names and states: growth, mag
     assert.equal(bedrockEdition.hurtsAt(block('soul_campfire', { extinguished: 1 })), false, 'a campfire put out');
     for (const name of ['grass_block', 'cactus', 'lava', 'magma_block']) assert.equal(bedrockEdition.hurtsAt(block(name)), false, name);
     assert.equal(bedrockEdition.hurtsAt(null), null);
+});
+
+test('a spike hangs on Bedrock when its `hanging` says so, read from the game data\'s own states', () => {
+    const block = (name, props = {}) => ({ name, getProperties: () => props });
+    assert.equal(bedrockEdition.hangs(block('icicle', { hanging: 1, dripstone_thickness: 'tip', attached_bit: 0 })), true);
+    assert.equal(bedrockEdition.hangs(block('icicle', { hanging: 0, dripstone_thickness: 'tip', attached_bit: 0 })), false, 'a standing one');
+    assert.equal(bedrockEdition.hangs(block('pointed_dripstone', { hanging: true })), true);
+    assert.equal(bedrockEdition.hangs(block('stone')), false);
+    assert.equal(bedrockEdition.hangs(null), false);
+    // the game data's own blocks: each of the three spikes has a hanging and a standing state under these names
+    const registry = registryFactory('bedrock_1.26.70'), Block = blockFactory(registry);
+    for (const name of ['icicle', 'pointed_dripstone', 'sulfur_spike']) {
+        const data = registry.blocksByName[name], seen = new Set();
+        for (let state = data.minStateId; state <= data.maxStateId; state++) seen.add(bedrockEdition.hangs(Block.fromStateId(state, 0)));
+        assert.deepEqual([...seen].sort(), [false, true], name);
+    }
 });
 
 test('a melee hit on Bedrock: swords hit harder than axes, and every swing counts after the mob\'s half second', () => {

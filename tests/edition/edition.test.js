@@ -168,6 +168,22 @@ test('the operator level comes from the status a Java server sets on the bot its
     assert.equal(bot._client.listenerCount('entity_status'), 0);
 });
 
+test('a spike hangs on Java when it points down: an icicle, pointed dripstone and a sulfur spike alike', () => {
+    const registry = registryFactory(GAME_VERSION), Block = blockFactory(registry);
+    for (const name of ['icicle', 'pointed_dripstone', 'sulfur_spike']) {
+        const data = registry.blocksByName[name];
+        let hanging = 0, standing = 0;
+        for (let state = data.minStateId; state <= data.maxStateId; state++) {
+            const block = Block.fromStateId(state, 0);
+            assert.equal(javaEdition.hangs(block), block.getProperties().vertical_direction === 'down', `${name} ${state}`);
+            if (javaEdition.hangs(block)) hanging++; else standing++;
+        }
+        assert.ok(hanging > 0 && hanging === standing, `${name}: half its states hang`);
+    }
+    assert.equal(javaEdition.hangs(Block.fromStateId(registry.blocksByName.stone.defaultState, 0)), false);
+    assert.equal(javaEdition.hangs(null), false);
+});
+
 test('Java keeps a double chest\'s pairing in the state, so there is nothing more to say about the other half', () => {
     assert.equal(javaEdition.otherHalfOf({ position: { x: 0, y: 64, z: 0 }, entity: { pairx: 1 } }), null);
 });

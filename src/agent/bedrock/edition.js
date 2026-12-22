@@ -965,6 +965,15 @@ export const bedrockEdition = Object.freeze({
         return false;
     },
 
+    /** Whether a spike hangs from a ceiling (see Java's). Bedrock says it in the block's `hanging`, 1 or true. */
+    hangs(block) {
+        if (!block?.name) return false;
+        try {
+            const hanging = block.getProperties?.()?.hanging;
+            return hanging === 1 || hanging === true || hanging === 'true';
+        } catch { return false; }
+    },
+
     /**
      * What a melee hit with an item does. Bedrock has no attack meter: every swing does the item's full
      * damage however soon it follows the last. What limits a fight instead is the mob: once hurt, it can't
