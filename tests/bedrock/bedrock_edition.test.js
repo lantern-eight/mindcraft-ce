@@ -443,6 +443,10 @@ test('a spike hangs on Bedrock when its `hanging` says so, read from the game da
     assert.equal(bedrockEdition.hangs(block('pointed_dripstone', { hanging: true })), true);
     assert.equal(bedrockEdition.hangs(block('stone')), false);
     assert.equal(bedrockEdition.hangs(null), false);
+    assert.equal(bedrockEdition.holdsToRoof(block('icicle', { hanging: 1, attached_bit: 1 })), true);
+    assert.equal(bedrockEdition.holdsToRoof(block('icicle', { hanging: 1, attached_bit: 0 })), false);
+    assert.equal(bedrockEdition.holdsToRoof(block('stone')), null, 'a block that doesn\'t say');
+    assert.equal(bedrockEdition.holdsToRoof(null), null);
     // the game data's own blocks: each of the three spikes has a hanging and a standing state under these names
     const registry = registryFactory('bedrock_1.26.70'), Block = blockFactory(registry);
     for (const name of ['icicle', 'pointed_dripstone', 'sulfur_spike']) {

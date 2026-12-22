@@ -180,6 +180,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **Bedrock: a piece of armor goes on over the one worn.** The server refused it and the bot took it for done, so a
   freezing bot in iron boots never got its leather ones on, and `!equip` said it had. The inventory screen the
   bot opens to put something on or in hand is closed again after; left open, it kept the bot from eating.
+- **Bedrock: icicles are read by what holds them to the roof,** as the game reads them, not only by what hangs over a
+  piece.
 
 ## [2.2.0] - 2026-12-22
 
