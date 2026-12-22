@@ -86,6 +86,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A bot that restarts in the middle of a conversation takes part in it fully.** It answered, but did not count the
   conversation as the one it was in: its own goal stayed paused after the end, and a partner that left the game was
   waited for without end, with every other bot turned away meanwhile.
+- **A bot that restarts can take its conversation up again.** The other bot gives a partner up ten seconds after it
+  left the game, and then heard nothing it said once it was back: the restarted bot talked to no one and was asked
+  again and again about an answer that never came.
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
 
