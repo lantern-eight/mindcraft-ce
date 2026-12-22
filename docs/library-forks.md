@@ -55,9 +55,11 @@ Every fork has the same branches:
 **A fix to a library.** In a clone of the fork (outside this repository, with the original as the `upstream`
 remote):
 
-1. Branch `fix/<name>` from `upstream/master` (or `bedrock-fix/<name>` from the branch it fixes) and make the
-   fix there, with a test in the library's own style.
-2. `git merge --no-ff fix/<name>` into `integration`, adding the fix's row to `FORK.md` in that merge.
+1. Branch `fix/<name>` from `upstream/master` (or `bedrock-fix/<name>` from the branch it fixes). Write the test
+   first, in the library's own style, and see it fail; then make the fix.
+2. `git merge --no-ff fix/<name>` into `integration`, adding the fix's row to `FORK.md` in that merge. Run the
+   library's **whole** suite and its lint there, before the merge and after it (see "Testing a Fork" below). What
+   fails after must have failed before, and be named in `FORK.md`.
 3. Tag the next `v<version>-int.<n>`, add it under Releases in `FORK.md`, push the branch and the tag.
 4. Here, on a working branch: point `package.json` at the new tag, `npm install`, and test as for any change
    (unit, then the live suites on both editions).
@@ -85,6 +87,23 @@ settled once in the merge, and the old version keeps working beside it.
 **minecraft-data's data.** `node-minecraft-data` is what is installed, and it carries the data as files (npm
 installs a GitHub dependency from a tarball, which has no submodules). After a change to `minecraft-data`'s
 `integration`, its `tools/carry-data.sh` copies that data in; then tag both.
+
+## Testing a Fork
+
+Most changes to these libraries come out of work on this fork, where one scene passing shows the change does what it
+was made for. It doesn't show what else the library does still works, and other people's bots run on the fixes
+offered upstream. So a change to a library is tested as the library's own maintainers would: all of its tests, not
+the ones beside the change.
+
+- **Each library has its own suite, and they differ a lot:** thousands of tests in some, a few dozen in others, some
+  offline and some that download and start game servers. Each `FORK.md` says under "Testing" how to run its own, what
+  it takes, how many pass, and what fails before any change of ours. Update the counts when they change.
+- **Install the other forks at the versions `package.json` here pins,** as `overrides`, so a library is tested with the
+  ones it runs with.
+- **Run the tests that start real servers too** when the change could reach them: the login, the protocol, chunks,
+  movement, digging, containers. They need Java, or a Bedrock server's download, and minutes instead of seconds.
+- **Leave `CI` unset:** `bedrock-protocol` plays only some of its versions with it.
+- A library with hardly any tests for what is being changed gets them with the change.
 
 ## Patches
 

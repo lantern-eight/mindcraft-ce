@@ -165,6 +165,11 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
 
 - **Pin only a tag of a fork's `integration` branch** (`v<version>-int.<n>`), with `overrides` so every
   package in the tree uses the same copy. The one set of pins serves both editions.
+- **A change to a library runs that library's whole test suite before it is tagged or offered upstream.** The work
+  starts here, in Mindcraft, but others build on these libraries, and a scene passing here says nothing of the rest
+  of them. Write the test first and see it fail, then run all of the library's tests and its lint before and after
+  the change; the same few may fail, no new one. `docs/library-forks.md` ("Testing a Fork") says how, and each fork's
+  `FORK.md` what its own suite takes and what already fails in it.
 - **A fix to a library is made in its fork, never in `patches/`:** a `fix/<name>` branch from upstream's
   `master`, merged into `integration` with its row in that fork's `FORK.md`, then a new tag, then the pin moved
   here on a working branch. It is offered upstream once this fork's release has it, and its pull request goes
