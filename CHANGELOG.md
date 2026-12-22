@@ -25,6 +25,11 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   trapdoor or a carpet, where it walked off. On Bedrock it climbs cave vines, with glow berries or without, and the
   nether's vines. An open trapdoor over a ladder is climbed on every version that has it, 26.4's poplar one too, and
   a closed one no more on 1.9 to 1.12. The fixes are in the physics fork (`v1.11.1-int.3`).
+- **On Bedrock Edition the bot no longer stands still for seconds each time it looks for a block.** With fair play off, a
+  search for something to collect made a million blocks one by one: 7 seconds on a fast computer, 24 on a busy one, with
+  the bot frozen meanwhile and its next dig ignored by the server. It takes hundredths of a second now. Making a
+  block to read there, with fair play on or off, costs a seventh of what it did. The fixes are in the mineflayer fork (`v4.39.0-int.7`) and
+  the prismarine-block fork (`v1.23.0-int.2`).
 - **On a busy computer the bot no longer takes a mob in front of it to be out of reach.** Its search for a way there
   ended after a tenth of a second by the clock, before it had looked anywhere, so it hid from a fight it had the gear
   to win. The search now also goes by how far it has looked.
