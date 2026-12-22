@@ -391,6 +391,15 @@ assume I can walk there, and look when I get to it."
   costs the same, as a player cutting that corner is pricked by the bush or burnt by the magma under it. The edition seam says which blocks
   hurt (`hurtsAt`). Fire, lava and cobweb the pathfinder already keeps out of; cactus is solid, and no route
   walks into it.
+- **So does a step under an icicle a lamp has lit.** A hanging icicle (Java Edition 26.4's ice caves) breaks off
+  once the block light in its own cell is 5 or more, every piece but the one against the roof, at a moment of
+  its own in the next few minutes, and what it lands on is hurt by 6 for each block it fell past the first:
+  dead, from five blocks up, with no armor. So the cells under a hanging icicle the bot has seen, lit to 5 by a
+  lamp it has seen (a torch, a lantern, lava: any light of 8 or more), cost a step about ten blocks of walking
+  on top, like the others that hurt. The light is reckoned from the lamp, one less a block, round walls and not
+  through them (`src/agent/legs/icicle_falls.js`). An icicle one block long never falls, and nothing is priced
+  under it. The torch mode leaves no torch where it would light one (`world.shouldPlaceTorch`), and an idle bot
+  steps out from under one (the `self_preservation` mode).
 - **A block is placed only against something solid.** The game puts a placed block on the face clicked,
   unless the block clicked is one a placed block replaces, such as a thin layer of snow or grass: then it
   goes into that block's own cell. Nothing can be placed against air or water. The pathfinder checks

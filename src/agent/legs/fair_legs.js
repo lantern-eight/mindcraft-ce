@@ -55,6 +55,7 @@ import Vec3 from 'vec3';
 import { patchRoutePricing, placeCostAt } from '../library/place_costs.js';
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
+import { broughtDown, cellsUnder } from './icicle_falls.js';
 
 const legsOf = new WeakMap();      // bot -> its fair legs
 const VIEW = Symbol('believedView'); // on a Movements object: a copy of it that reads the believed world
@@ -110,6 +111,10 @@ const DEEP_SNOW_PRICE = 2;
 // where the walk may dig (they break at a touch), for this much on top.
 const HURT_PRICE = 10;
 const CLEAR_PRICE = 3;
+// A step under a hanging icicle that a lamp the bot has seen lights to 5 or more costs the same on top: such an
+// icicle breaks off within a few minutes and falls, and what it lands on is hurt by 6 a block it fell past the
+// first (icicle_falls.js). The moment is chance, so a walk under one is seldom hit, and a player who
+// knows goes round all the same, and passes under only where there is no other way.
 // A step beside lava the bot has seen, level with the feet or with the ground under them, costs this much on top.
 // The pathfinder keeps out of lava but walks right along its edge, and a bot is carried on: it slides on ice, it
 // is knocked aside, the walk lets go of its keys when a route is planned again. On Bedrock bots crossing the ice
@@ -1480,6 +1485,49 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return true;
     }
 
+    // The cells under hanging icicles that a lamp the bot has seen will bring down: where one lands. Worked out
+    // every two seconds at most, and from nothing at all until the bot has seen an icicle: the lamps and the
+    // icicles are both from what it saw, and the light is reckoned from each lamp (lampsNear), as isDark's is.
+    const icicleType = bot.registry.blocksByName?.icicle?.id ?? null;
+    let icicleFalls = new Set(), icicleFallsAt = -Infinity;
+    function underLitIcicles() {
+        const t = clock();
+        if (t - icicleFallsAt < 2000) return icicleFalls;
+        icicleFallsAt = t;
+        icicleFalls = new Set();
+        if (icicleType === null || !edition?.hangs) return icicleFalls;
+        let icicles = [];
+        try { icicles = getPerception()?.findBlocks({ matching: [icicleType], maxDistance: 48, count: 256 }) ?? []; } catch { /* none known */ }
+        if (!icicles.length) return icicleFalls;
+        const cells = new Map();
+        const at = (x, y, z) => {
+            const k = `${x},${y},${z}`;
+            if (!cells.has(k)) cells.set(k, getPerception()?.believedAt(x, y, z, sightRange) ?? null);
+            return cells.get(k);
+        };
+        const world = {
+            // one the bot only remembers is known by name, not which way it points: taken to hang, as nearly all do
+            hangsAt: (x, y, z) => { const block = at(x, y, z); return block?.type === icicleType && (block.rememberedAt !== undefined || edition.hangs(block)); },
+            opacityAt: (x, y, z) => { const block = at(x, y, z); return block ? bot.registry.blocks[block.type]?.filterLight ?? 0 : 0; },
+            openAt: (x, y, z) => { const block = at(x, y, z); return !block || block.boundingBox === 'empty'; },
+        };
+        for (const lamp of lampsNear()) {
+            for (const piece of broughtDown(lamp.pos, lamp.light, icicles, world)) {
+                for (const cell of cellsUnder(piece, world)) icicleFalls.add(`${cell.x},${cell.y},${cell.z}`);
+            }
+        }
+        return icicleFalls;
+    }
+
+    /**
+     * A step that puts the bot's body under a lit hanging icicle, priced like any step that would hurt.
+     */
+    function priceIcicles(node, move) {
+        const falls = underLitIcicles();
+        if (!falls.size) return;
+        if (falls.has(`${move.x},${move.y},${move.z}`) || falls.has(`${move.x},${move.y + 1},${move.z}`)) move.cost += HURT_PRICE;
+    }
+
     /**
      * Blocks the bot has seen that would hurt it on a step: in the cells its body goes through (a berry bush, a
      * wither rose), broken out of the way where the walk may dig and priced either way, and the ground it
@@ -1756,6 +1804,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
+            priceIcicles(node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (move.toPlace?.length) move.cost += PLACE_PRICE * move.toPlace.length;
             if (node.y - move.y >= 2) {

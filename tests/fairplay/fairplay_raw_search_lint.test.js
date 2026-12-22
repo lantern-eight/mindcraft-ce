@@ -117,6 +117,11 @@ const ALLOWED = [
         why: 'Asks perception for the lamps the bot knows of, to tell lit ground from dark. It is the fair search, not mineflayer\'s.',
     },
     {
+        file: 'src/agent/legs/fair_legs.js',
+        line: 'try { icicles = getPerception()?.findBlocks({ matching: [icicleType], maxDistance: 48, count: 256 }) ?? []; } catch { /* none known */ }',
+        why: 'Asks perception for the icicles the bot knows of, to price the ground under the ones a lamp has lit. It is the fair search, not mineflayer\'s.',
+    },
+    {
         file: 'src/agent/memory/recorder.js',
         line: 'for (const entity of perception.entities()) {',
         why: 'Asks perception, which gives only the animals the bot can perceive. It is the fair list, not the raw entity table.',
