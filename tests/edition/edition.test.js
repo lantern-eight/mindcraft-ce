@@ -348,6 +348,14 @@ test('Java reads a ranged mob\'s aim from its metadata, found by name', () => {
     assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry, { heldItem: null }), eye(0)), false, 'empty hands: a zombie');
     assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry, { heldItem: null, equipment: [{ name: 'ice_ball' }] }), eye(0)), true, 'held, by its equipment');
     assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry), eye(7.5)), false, 'within three blocks it fights by hand');
+    // The three blocks are the server's own, from feet to feet and in every direction.
+    const over = (x, y) => javaEdition.isAiming(registry, thrower(frostbiteAngry, { position: { x, y, z: 0 } }), eye(0));
+    assert.equal(over(2, 72), true, 'on a ledge eight blocks up and two across: it throws down');
+    assert.equal(over(2, 60), true, 'and from as far under');
+    assert.equal(over(2.5, 66), true, 'two up and two and a half across is more than three');
+    assert.equal(over(2, 66), false, 'two up and two across is less');
+    assert.equal(over(3.2, 64), true, 'on the level, from the feet and not the eye');
+    assert.equal(over(2.9, 64), false);
     assert.equal(javaEdition.isAiming(registry, thrower(frostbiteAngry)), true, 'asked from nowhere: it throws');
     // It shows no draw, so it is about to throw whenever it is aiming.
     assert.deepEqual(javaEdition.throwBand(thrower(frostbiteAngry)), { within: 3, until: 5 }, 'by hand from 3 blocks until 5');

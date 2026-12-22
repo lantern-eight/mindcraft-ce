@@ -163,6 +163,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   given up after three tries, as from any other ground.
 ### Fixed
 
+- **A frostbite throwing ice balls from a ledge is seen throwing.** How near one has to be before it fights by hand
+  was measured across the ground alone, so one overhead or below, within three blocks across, was taken for a
+  zombie about to bite: no cover and no shield. It is measured up and down as well, as the game does.
 - **Armor a piece of leather took the place of goes back on even when the first try fails.** A swap back that failed
   or was cut short was forgotten, and the bot went on in leather. It is tried again until the piece is on.
 
