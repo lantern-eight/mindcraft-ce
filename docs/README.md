@@ -24,7 +24,7 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 - [Online servers, MindServer and Docker](running.md).
 - [Andy models](andy.md): open models built for Minecraft, to run locally.
 - [The framework](framework.md): for contributors, how a module (fair play, world memory, the reflexes, the chores, one of your own) attaches to an agent.
-- [The edition seam](edition-seam.md), [training traces](training-traces.md) and [the gym](gym.md): for developers.
+- [The edition seam](edition-seam.md), [training traces](training-traces.md), [the gym](gym.md) and [how models have played in it](model-notes.md): for developers.
 
 > [!TIP]
 > Looking for AI players inside the real game client, with mods? That is [Mindcraft Unleashed](https://docs.mindcraft-ce.com/unleashed/).
