@@ -83,6 +83,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A bot turned away by one that is busy talking hears so every time.** The first time it was told "I'm talking to
   someone else, try again later"; from then on it got no answer, and its model was asked again and again about one
   that hadn't come. Turning it away also muddled whether the busy bot was itself waiting for an answer.
+- **A bot that restarts in the middle of a conversation takes part in it fully.** It answered, but did not count the
+  conversation as the one it was in: its own goal stayed paused after the end, and a partner that left the game was
+  waited for without end, with every other bot turned away meanwhile.
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
 
