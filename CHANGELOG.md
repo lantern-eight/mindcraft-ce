@@ -186,8 +186,6 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   bot opens to put something on or in hand is closed again after; left open, it kept the bot from eating.
 - **Bedrock: icicles are read by what holds them to the roof,** as the game reads them, not only by what hangs over a
   piece.
-### Fixed
-
 - **A bot that ends up down in a hollow on a long walk climbs out of it.** Down in a flooded hole twenty blocks
   deep, on the way over high ground, it walked its rounds for the rest of the trip: it tried to climb back for 30
   seconds, then set out for the goal again from the bottom, and from there took the bottom for where it began. Now
