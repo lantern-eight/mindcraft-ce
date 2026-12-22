@@ -7,6 +7,7 @@
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--routes=java,bedrock] [--route-runs=2] [--risky[=bedrock]] [--risky-runs=12] [--copy-land]
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
+//   node tests/live/fleet.js --unit[=each] [--unit-files=tests/a.test.js,tests/b.test.js] [--machines=fleet.json] [--only=pc-1]
 //   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
 //
 // --suite= runs whole suites, spread over the fleet: every script of each suite named
@@ -36,6 +37,13 @@
 //   node tests/live/fleet.js --scene=bedrock:neighbor_scenarios:12:--only=pillar
 // and with --repeat=10 after it, for a script that takes it (tests/helpers/step_repeat.js), each run makes the step
 // ten times on its one server, so that is 120 tries for the price of twelve server starts.
+//
+// --unit runs the unit tests (`npm test`) of this checkout as it is, uncommitted changes and all, on the machine that has
+// the most to give them at the moment, and exits with their code; --unit=each runs them on every machine. For a
+// checkout on a small or busy computer, where they take long and the ones that go by the clock can fail. Only some
+// test files: --unit-files=. It is a round of its own, with no scenes or routes in it. While the tests run they count
+// as half of what their machine runs at once, so other rounds leave them that room. The whole output is kept in the
+// round's folder.
 //
 // --maps draws the round's pictures when it ends (tests/live/route_map.js, which says what each is), in
 // server_data/route-maps/<name>/; with kinds after it, only those. Off by default: a round is measured the
@@ -122,7 +130,7 @@ import path from 'node:path';
 import { RECORD_TRIPS } from '../helpers/route_results.js';
 import { CONTENDERS, ROUTES, routeIsOn, deadlineFor, seedOf, summarize } from './routing_meter.js';
 import { VIEWS, RISKY_RUNS, OLDER_JAVA } from './live_suites.js';
-import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan } from '../helpers/fleet_plan.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer, landPlan, byRoom, readUnit } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -255,7 +263,11 @@ for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
 }
 // --routes=java,bedrock: every route on those editions, --route-runs= trips of each (2 if left out).
 if (option('routes', null)) jobs.push(...allRouteJobs(option('routes').split(',').filter(Boolean), ROUTES, Number(option('route-runs', RECORD_TRIPS)), routeIsOn));
-if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --routes=, --risky, --scene= or --suite=');
+// --unit, or --unit=each: the unit tests on the roomiest machine, or on every one.
+const unit = flag('unit') ? 'one' : option('unit', null);
+if (unit && !['one', 'each'].includes(unit)) throw new Error('--unit runs the unit tests on one machine, --unit=each on every one');
+if (unit && (jobs.length || flag('no-sync'))) throw new Error('--unit is a round of its own: give it no scenes or routes, nor --no-sync');
+if (!jobs.length && !unit) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --routes=, --risky, --scene=, --suite= or --unit');
 // Scenes first, then routes, the longest of each first (fleet_plan.js says why). A scene's length is the middle
 // of its runs in the rounds kept in server_data/ (its typical length before it has any, as in a new checkout); a
 // route's is its time limit, how long its runs can take.
@@ -347,7 +359,7 @@ function readLibraries(source) {
 // Each edition's libraries, for the editions this round runs: where they came from, their name and pins, and a
 // folder here holding their files, to copy to the machines.
 const libraries = {};
-for (const edition of flagged ? [] : new Set(jobs.map(job => job.edition))) {
+for (const edition of flagged ? [] : unit ? ['java'] : new Set(jobs.map(job => job.edition))) {
     const source = option(`libs-${edition}`, '.');
     const files = readLibraries(source);
     const folder = tempDir('fleet-libs-');
@@ -388,6 +400,33 @@ async function unlessTurnedAway(machine, step, { repeatable = false } = {}) {
         await new Promise(resolve => setTimeout(resolve, 1000 * tries + Math.random() * 2000));
     }
 }
+
+/**
+ * The lines that see to it that a set of libraries is installed in a checkout, and leave its folder in $L: installed by
+ * the first round to ask for them, which holds a lock while it does; a round that finds the lock waits for that
+ * install rather than starting its own.
+ */
+const installLines = LIBS => [
+    'set +e',
+    `L=${quote(LIBS)}`,
+    'for i in $(seq 1 120); do',
+    '  [ -f "$L/.installed" ] && break',
+    '  if mkdir "$L.lock" 2>/dev/null; then',
+    '    echo "installing $L"',
+    '    (cd "$L" && rm -rf node_modules && SKIP_BUILD=1 npm ci > install.log 2>&1) && touch "$L/.installed"',
+    '    rmdir "$L.lock"',
+    '    [ -f "$L/.installed" ] || { echo "npm ci failed in $L:"; tail -5 "$L/install.log"; exit 1; }',
+    '    break',
+    '  fi',
+    // A lock half an hour old was left by a round that stopped while it installed.
+    '  find server_data/fleet-libs -maxdepth 1 -name "$(basename "$L").lock" -mmin +30 -exec rmdir {} \\;',
+    '  sleep 10',
+    'done',
+    '[ -f "$L/.installed" ] || { echo "another round was still installing $L after 20 minutes"; exit 1; }',
+    'touch "$L/.used"',
+    // Sets no round has used for a day go.
+    'find server_data/fleet-libs -mindepth 2 -maxdepth 2 -name .used -mmin +1440 | while read -r used; do rm -rf "$(dirname "$used")"; done',
+];
 
 /**
  * Copies this checkout's code into a round's own folder in a machine's checkout of one edition, and the
@@ -432,8 +471,7 @@ async function sync(machine, dir, edition) {
     ]).then(results => results.find(r => r.code !== 0) ?? { code: 0, out: '' });
     if (copied.code !== 0) return copied;
     // The checkout's own settings_spec.json (it differs between the branches), and links to its other folders.
-    // Then the libraries: installed by the first round to ask for them, which holds a lock while it does; a
-    // round that finds the lock waits for that install rather than starting its own.
+    // Then the libraries.
     return unlessTurnedAway(machine, () => onMachine(machine, [
         'set -e', `cd ${quote(dir)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : []),
@@ -442,25 +480,7 @@ async function sync(machine, dir, edition) {
         `  case "$entry" in src|tests|settings.js|main.js|node_modules${from ? '|profiles' : ''}) continue ;; esac`,
         `  ln -sfn "$PWD/$entry" ${quote(`${CODE}/`)}"$entry"`,
         'done',
-        'set +e',
-        `L=${quote(LIBS)}`,
-        'for i in $(seq 1 120); do',
-        '  [ -f "$L/.installed" ] && break',
-        '  if mkdir "$L.lock" 2>/dev/null; then',
-        '    echo "installing $L"',
-        '    (cd "$L" && rm -rf node_modules && SKIP_BUILD=1 npm ci > install.log 2>&1) && touch "$L/.installed"',
-        '    rmdir "$L.lock"',
-        '    [ -f "$L/.installed" ] || { echo "npm ci failed in $L:"; tail -5 "$L/install.log"; exit 1; }',
-        '    break',
-        '  fi',
-        // A lock half an hour old was left by a round that stopped while it installed.
-        '  find server_data/fleet-libs -maxdepth 1 -name "$(basename "$L").lock" -mmin +30 -exec rmdir {} \\;',
-        '  sleep 10',
-        'done',
-        '[ -f "$L/.installed" ] || { echo "another round was still installing $L after 20 minutes"; exit 1; }',
-        'touch "$L/.used"',
-        // Sets no round has used for a day go.
-        'find server_data/fleet-libs -mindepth 2 -maxdepth 2 -name .used -mmin +1440 | while read -r used; do rm -rf "$(dirname "$used")"; done',
+        ...installLines(LIBS),
         `ln -sfn "$PWD/$L/node_modules" ${quote(`${CODE}/node_modules`)}`,
     ].join('\n')));
 }
@@ -494,6 +514,8 @@ function busyPorts(machine) {
     busyCache.set(machine.name, { at: Date.now(), ports });
     return ports;
 }
+// The slot a machine's unit tests go by, one no scene or route has.
+const UNIT_SLOT = 8460;
 const mapPort = slot => (slot.edition === 'java' ? 8260 : 8360) + slot.n;
 
 // A slot's lock on its own machine, taken by the run's script before anything else, and let go when the script
@@ -694,6 +716,72 @@ async function run(job, slot) {
     const errors = trips.filter(trip => trip.error).map(trip => trip.error.slice(0, 120));
     say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: ${[...legs, ...errors].join(', ')} (${minutes} min)`);
     return trips.map(trip => ({ ...trip, edition, run: job.run, ...marks(job), machine: machine.name, slot: n, log }));
+}
+
+/** Runs this checkout's unit tests on the roomiest machine, or on every one: true when they all passed. */
+async function runUnit() {
+    // This checkout's files as Git knows them, new ones included, and none of what it ignores (node_modules, server_data).
+    const listed = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { maxBuffer: 256 * 1024 * 1024 });
+    if (listed.status !== 0) throw new Error(`Listing this checkout's files: git says ${String(listed.stderr).trim()}`);
+    const files = [...new Set(String(listed.stdout).split('\0'))].filter(file => file && existsSync(file));
+    const list = path.join(tempDir('fleet-unit-'), 'files');
+    writeFileSync(list, files.join('\0'));
+    // How busy each machine is: its load for each core, and the share of its runs taken.
+    const asked = await Promise.all(machines.filter(machine => machine.java ?? machine.bedrock).map(async machine => {
+        const [{ code, out }, busy] = await Promise.all([
+            onMachine(machine, 'echo "cores $(nproc 2>/dev/null || sysctl -n hw.ncpu)"; echo "load $(uptime | sed "s/.*averages*: *//; s/,/ /g" | cut -d" " -f1)"', 30000), busyPorts(machine)]);
+        const number = key => Number(new RegExp(`^${key} ([\\d.]+)`, 'm').exec(out)?.[1]);
+        return { machine, name: machine.name, reached: code === 0, cores: number('cores') || 1, load: number('load') || 0,
+            capacity: capacityOf(machine), used: [...busy.values()].reduce((sum, run) => sum + run.weight, 0) };
+    }));
+    const order = byRoom(asked.filter(one => one.reached));
+    if (!order.length) throw new Error('No machine answers');
+    const chosen = unit === 'each' ? order : order.slice(0, 1);
+    const results = await Promise.all(chosen.map(({ machine }) => unitOn(machine, list)));
+    return results.every(Boolean);
+}
+
+/** This checkout's unit tests on one machine: true when they passed. */
+async function unitOn(machine, list) {
+    const dir = (machine.java ?? machine.bedrock).dir, set = libraries.java;
+    const CODE = `server_data/fleet-code/${name}/unit`, LIBS = `server_data/fleet-libs/${set.name}`;
+    const target = folder => (machine.local ? `${dir}/${folder}/` : `${machine.ssh}:${dir}/${folder}/`);
+    const need = ({ code, out }, what) => { if (code !== 0) throw new Error(`${what} ${machine.name} failed: ${out.trim().slice(-600)}`); };
+    need(await unlessTurnedAway(machine, () => onMachine(machine, ['set -e', `cd ${quote(dir)}`, `rm -rf ${quote(CODE)}`, `mkdir -p ${quote(CODE)} ${quote(LIBS)}`].join('\n')), { repeatable: true }), 'Making a folder on');
+    for (const [from, to, more] of [['./', CODE, ['--from0', `--files-from=${list}`]], [`${set.folder}/`, LIBS, []]]) {
+        need(await unlessTurnedAway(machine, () => new Promise(resolve => {
+            const child = spawn('rsync', ['-a', ...(!machine.local && machine.rsyncPath ? [`--rsync-path=${machine.rsyncPath}`] : []), ...more, from, target(to)]);
+            let out = '';
+            child.stderr.on('data', data => { out += data; });
+            child.on('close', code => resolve({ code, out }));
+        }), { repeatable: true }), 'Copying to');
+    }
+    say(`The unit tests run on ${machine.name}`);
+    const started = Date.now();
+    const tests = (option('unit-files', '') || '').split(',').filter(Boolean);
+    // The tests run under a shell that names a slot and a weight, as a scene's run does, so that other rounds count
+    // them. The folder is a repository of its own, so that a test that asks Git isn't told of the checkout round it.
+    const { code, out } = await onMachine(machine, [
+        `cd ${quote(dir)}`, `trap 'rm -rf "$PWD"/${quote(CODE)}' EXIT`,
+        ...(machine.path ? [`export PATH=${quote(machine.path)}:$HOME/mindcraft-tests/bin:$PATH`] : []),
+        ...installLines(LIBS),
+        `ln -sfn "$PWD/$L/node_modules" ${quote(`${CODE}/node_modules`)}`,
+        `bash -c 'cd "$1" && shift 3 && git init -q . && node tests/run.js "$@" < /dev/null; exit $?' unit ${quote(CODE)} --fleet-slot=${UNIT_SLOT} --fleet-weight=${weightOf('half', capacityOf(machine))} ${tests.map(quote).join(' ')}`,
+        'code=$?', 'echo "unit exit $code"', 'exit $code',
+    ].join('\n'), 40 * 60000);
+    const folder = path.join(ROUNDS, name);
+    mkdirSync(folder, { recursive: true });
+    const log = path.join(folder, `unit-${machine.name}.log`);
+    writeFileSync(log, out);
+    const { passed, counts, failed } = readUnit(code, out);
+    say(`${machine.name}: the unit tests ${passed ? 'passed' : 'FAILED'} (${counts || `exit ${code ?? 'none, given up'}`}; ${((Date.now() - started) / 60000).toFixed(1)} min; log ${log})`);
+    for (const test of failed) console.log(`    ${test}`);
+    return passed;
+}
+
+if (unit) {
+    const passed = await runUnit().finally(() => rmSync(libraries.java.folder, { recursive: true, force: true }));
+    process.exit(passed ? 0 : 1);
 }
 
 if (flag('dry-run')) {
