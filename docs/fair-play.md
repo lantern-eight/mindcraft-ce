@@ -60,8 +60,11 @@ Details that matter:
   walks the way it means to go on the keys (a step back, aside, a diagonal), as a player does, rather than
   the way it faces; and it looks down before it jumps to build a pillar under itself. A jump on a walk waits,
   the bot standing, until it faces the way it jumps: a sprinting jump throws a player the way they face,
-  whatever keys they hold. Hanging on a ladder or a vine with no key held, it holds sneak through a turn, as
-  a player holds on, so it doesn't slide down while its head comes round to a trapdoor it is about to click.
+  whatever keys they hold. Hanging on a ladder or a vine with no key held, it holds sneak through a turn, as a
+  player holds on, so it doesn't slide down while its head comes round to a trapdoor it is about to click.
+  And sliding to a stop with no key held (waiting for that jump, or while the walk plans its route again),
+  it holds sneak where the slide would take it off its block over a fall that hurts, as a player stopping at
+  an edge does, and lets go once it stands.
   A turn ends where the
   server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to. To
   dig a block it turns only as far as the nearest part of the block it can see, a little in from the edge,

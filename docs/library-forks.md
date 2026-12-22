@@ -70,11 +70,11 @@ newer head is wanted, merge it again.
 released comes out of `FORK.md` at the next tag; when every row is gone, the pin goes back to the npm release
 and the fork's job is done.
 
-**A fork built on a release, not on `master`** (today the pathfinder, on 2.4.5, because Mindcraft-CE's
-patch is made for that release): merging a `fix/` branch or upstream's `master` would bring all of `master`
-with it. There, a fix or a pull request goes in on a branch cut from `integration` (`git cherry-pick -x` of
-its commits), merged from that branch, and the base moves only to a newer release tag. The fork's `FORK.md`
-says when this applies.
+**A change that must not bring the rest of its branch with it** (a fix cut from a `master` that is ahead of
+what `integration` has taken, or a release of one fix alone while other work on `integration` waits): put it on
+a branch cut from the commit it is to sit on (`take/<name>`, from `integration` or from the last tag), by
+`git cherry-pick -x` or by merging the fix branch there, tag that if it is the release, and merge the branch
+into `integration`. Every fork is built on upstream's `master`, so this is the exception.
 
 **A new game version.** Versions are data folders and feature flags inside one codebase, not branches: the
 pull requests for the new version are merged into `integration` like any other, the overlap with what is there

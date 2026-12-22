@@ -9,6 +9,55 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
+Falls, mostly on Bedrock Edition. Sneaking at an edge now holds the bot there, a landing on the lip of a cliff
+no longer slides off it, a jump nobody asked for is gone, and digging down no longer steps through a sulfur
+cave's roof. A block placed right after a pickup goes in. And the pathfinder comes from its upstream's `master`,
+which changes no walk. In the full live round every scene passed on both editions and nobody died; two trips of
+142 ran out of time, one climbing out of a cave on Bedrock and one in a flooded pit on Java, both spots older
+releases get stuck in too.
+
+### Fixed
+
+- **On Bedrock, a block placed right after picking one up is no longer refused.** A Bedrock server takes a
+  placement only when the stack the bot says it holds matches its own, and a click made while a pickup was
+  still adding to that stack was refused: the first block of a pillar built just after digging one down failed
+  with "Server refused to place". The click now goes again once the stack stands still. The fix is in the
+  mineflayer fork (since its `v4.39.0-int.2`).
+- **On Bedrock, sneaking holds the bot at an edge.** A Bedrock server gives a player's position from the feet
+  up to 1.62, sneaking or not, and the bot read it by its eyes, which are lower while it sneaks. So each time
+  the server put the bot's position right, about every 16 ticks of sneaking, the bot rose a third of a block
+  into the air, where sneaking holds nobody, and drifted over the edge: walked against an edge 51 times, it
+  fell 51 times, and now none. Reaching out over a drop to place a block is the usual case. The fix is in the
+  mineflayer fork (`v4.39.0-int.4`).
+- **The bot no longer jumps with no key held when a walk is dropped while its jump waits.** A jump on a walk
+  waits until the bot faces the way it jumps. When the pathfinder dropped its path in those few ticks, letting
+  go of the keys pressed the waiting jump for an instant, and a press queues a jump. Stopped at the lip of a
+  block with a little speed left, the bot jumped, kept that speed in the air, and went over a 45-block cliff. A
+  waiting jump is now put back only while the walk still holds forward. Both editions.
+- **The bot no longer slides off a block when its keys are let go.** A bot that has just landed from a sprint
+  slides a third of a block more with no key held, and its keys are let go while it waits to face a jump and
+  whenever the walk plans its route again. Landing on the lip of the last block before a cliff, it slid off
+  and fell 45, three times in a day's rounds. Sliding with no key held toward a fall that hurts, it now holds
+  sneak, which keeps a body on its block, as a player stopping at an edge does, and lets go once it stands or
+  a key is pressed. On open ground, and by a step down that does no harm, nothing changes. Both editions.
+- **Digging a staircase down no longer steps onto a sulfur spike.** `!digDown` steps into a cell only with
+  ground under it, and its list of what is no ground named pointed dripstone but not the sulfur caves' spike. A
+  spike hanging under a cave's roof hangs from the very block the step digs last, and falls when it is gone: the
+  bot dug through the roof of a sulfur cave, stepped in, and fell 39 blocks. Both editions.
+- **The sulfur caves' own blocks are natural ground.** Sulfur, potent sulfur, cinnabar and the sulfur spike were
+  missing from the list of what a world makes by itself, so under good-neighbor rules the bot would not dig
+  them without asking. World memory also takes a sulfur spike that grew or fell for what it is, as it does
+  pointed dripstone, not for something a player put there.
+
+### Changed
+
+- **The pathfinder fork is built on PrismarineJS's `master`** (`v2.4.5-int.2`), where it was built on the
+  2.4.5 release. The bot walks the same: Mindcraft-CE's patch had already carried `master`'s changes, so the
+  patch here drops the parts `master` has. A fix cut from `master` can now be merged into the fork like in
+  every other library fork.
+
 ## [2.0.0] - 2026-12-21
 
 One branch now plays both editions. `main` plays Java Edition as before, and one setting,
@@ -3730,7 +3779,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0
 [1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2
 [1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1

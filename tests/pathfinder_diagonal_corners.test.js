@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// The pathfinder patch backports PrismarineJS/mineflayer-pathfinder#393: a slantwise step is planned only
+// The pinned pathfinder has PrismarineJS/mineflayer-pathfinder#393: a slantwise step is planned only
 // when the cells on both sides of it are open, and never as a jump up onto a raised block. Without it the
 // pathfinder plans a step past a solid corner whenever one side is open; its walker can't take that step
 // (the bot is too wide to cut the corner), so it stands still, says "stuck", and plans the same step again.

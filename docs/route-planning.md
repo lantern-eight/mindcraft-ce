@@ -71,7 +71,9 @@ assume I can walk there, and look when I get to it."
   when it falls, with the bot on it. Digging down through a cave's roof onto a spike it had seen from the cave
   below, a bot fell fifteen blocks and the spike killed it. A remembered spike doesn't say which way it pointed,
   so the rule goes by name. The look at a step just dug holds to the same: a spike the dig uncovered under the
-  step hangs from the block that was dug, so the route is planned again before the bot steps in.
+  step hangs from the block that was dug, so the route is planned again before the bot steps in. A staircase
+  dug down by `!digDown` holds to it too, for both spikes: it steps into a cell only with ground under it, and
+  a spike is not that ground.
 - **And it looks where it puts its feet.** Open ground is trusted only while it is still a few steps ahead:
   a step within three blocks of the bot must land on ground it has seen. Through a player's screen the
   ground beside and behind the bot is out of view, and a route that turned that way had the bot walk off
