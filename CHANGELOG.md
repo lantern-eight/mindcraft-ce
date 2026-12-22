@@ -117,6 +117,9 @@ the Mindcraft-CE commit it is built on.
   world whose spawn is 0, 0, as every flat one's is, goes by its port as well. A world moved from 26.3 to 26.4
   starts with an empty memory unless `world_id` names the old one
   ([how](docs/world-memory.md)).
+- **A start no longer prints a leak warning for the bot's own modules.** Node warns at the eleventh listener of an
+  event, and the bot's physics tick has more than that, every one of them taken off again by the kernel. Those no
+  longer count toward it, so a warning that does come means something.
 
 ### Removed
 

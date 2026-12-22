@@ -68,7 +68,7 @@ The rules:
 | `register(registry, entry, options)` | Adds a command or a mode: see "Registries" |
 | `own(disposable)` | Has the kernel undo something of the module's own: a function, or an object with `dispose`, `stop` or `close` |
 | `every(ms, fn)`, `after(ms, fn)` | A repeating timer and a single one, cleared by the kernel |
-| `listen(emitter, event, fn)` | A listener on the bot or any emitter, removed by the kernel |
+| `listen(emitter, event, fn)` | A listener on the bot or any emitter, removed by the kernel. The emitter's limit is raised by what the kernel holds, so Node's warning of a leak counts only the listeners nobody takes off |
 
 **No module writes a teardown.** Everything attached through `ctx` belongs to the stretch it was attached
 in, and the kernel undoes it, newest first, when the stretch ends.

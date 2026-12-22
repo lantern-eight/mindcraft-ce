@@ -5,6 +5,7 @@
 // the agent's life come (its lifetimes), undoes what they attached when the stretch it was attached for ends, and
 // lists all of it. It knows nothing about Minecraft: when a lifetime comes is told to it from outside
 // (bot_lifetimes.js for a bot).
+import { listenOn } from './listeners.js';
 import { createScope } from './scope.js';
 import { defineModule } from './module.js';
 import { createChain } from './pipeline.js';
@@ -247,8 +248,7 @@ export function createKernel({ agent = null, config = {}, profile = {}, onFailur
             },
             /** Listens to `event` on an emitter (the bot, say) until this stretch ends. */
             listen(emitter, event, fn) {
-                emitter.on(event, fn);
-                scope.own(() => emitter.removeListener(event, fn));
+                scope.own(listenOn(emitter, event, fn));
             },
             /**
              * Answers a slot for the agent, until this stretch ends. One module at most answers a slot: a second
