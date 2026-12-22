@@ -39,6 +39,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
   Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
   nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.
+- **The answer to a finished job is no longer lost.** In Brain mode, a Brain that wrote its answer beside a `wait`,
+  where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
+  nothing. It is now told once that its words were not sent.
 
 ## [2.2.0] - 2026-12-22
 

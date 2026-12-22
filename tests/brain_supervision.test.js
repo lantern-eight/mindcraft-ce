@@ -153,6 +153,14 @@ test('a Brain that says what it will do and then only waits is told nothing is u
     assert.deepEqual(started,['Find the gold block']);assert.equal(counts().brainCalls,2);assert.deepEqual(said,[]);
     assert.ok(system.brain.message_history.some(m=>m.role==='tool'&&/nothing will wake you/.test(m.content)));
 });
+test('an answer written beside a wait once the job is done is asked for again, and reaches the player',async t=>{
+    const {system,said,counts}=setup(t,[turn(call('directTask',{objective:'Look in the chest'})),['It holds four bread.',[call('wait')]],turn(call('say',{message:'It holds four bread.'}))],
+        [turn(call('taskDone',{summary:'Four bread'}))]);
+    system.onSpawn();
+    await system.handleMessage('Player','What is in the chest?');await system.activeTask;
+    clearTimeout(system.wakeTimer);system.wakeTimer=null;await system.flushWake();
+    assert.deepEqual(said,[['Player','It holds four bread.']]);assert.equal(counts().brainCalls,3);
+});
 test('a Brain that waits again, or waits while a task is running, is left to wait',async t=>{
     const idle=setup(t,[['Nothing to do.',[call('wait')]],['Still nothing.',[call('wait')]]]);
     await idle.system.handleMessage('Player','Thanks!');assert.equal(idle.counts().brainCalls,2);
