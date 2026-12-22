@@ -86,6 +86,11 @@ test('a release keeps a short record of its round: per edition, route and leg, n
     addResult({ ...record, release: '1.1.0-bedrock.1.1.0' }, file);
     assert.equal(lastRecorded(readResults(file), { release: '1.1.0-bedrock.1.1.0', view: 'narrow' }).release, '1.0.0-bedrock.1.0.0');
     assert.equal(lastRecorded(readResults(file), { release: '1.0.0-bedrock.1.0.0', view: 'all' }), null);
+    // A plain version, as releases are named from 2.0.0, follows the two-part ones before it.
+    addResult({ ...record, release: '2.0.0' }, file);
+    assert.deepEqual(readResults(file).filter(r => r.view === 'narrow').map(r => r.release), ['1.0.0-bedrock.1.0.0', '1.1.0-bedrock.1.1.0', '2.0.0']);
+    assert.equal(lastRecorded(readResults(file), { release: '2.0.0', view: 'narrow' }).release, '1.1.0-bedrock.1.1.0');
+    assert.equal(lastRecorded(readResults(file), { release: '2.1.0', view: 'narrow' }).release, '2.0.0');
 
     // Its groups compare with a round's as summarize gives them.
     const recorded = groupsOf(record);

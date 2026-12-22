@@ -21,6 +21,13 @@ test('a working branch on a release compares with that release; the release bein
     assert.equal(baselineOf([], '1.0.0', { released: false }), null);
 });
 
+test('the first plain version is compared with the last two-part one', () => {
+    const mixed = [{ release: '1.54.0-bedrock.1.57.0' }, { release: '1.54.2-bedrock.1.57.2' }];
+    assert.equal(baselineOf(mixed, '2.0.0', { released: false }).release, '1.54.2-bedrock.1.57.2', 'making 2.0.0');
+    assert.equal(baselineOf([...mixed, { release: '2.0.0' }], '2.0.0', { released: true }).release, '2.0.0', 'built on 2.0.0');
+    assert.equal(baselineOf([...mixed, { release: '2.0.0' }], '2.1.0', { released: false }).release, '2.0.0', 'making 2.1.0');
+});
+
 test('route records are picked the same way, within the round\'s view', () => {
     const releases = [{ release: '1.0.0', view: 'narrow' }, { release: '1.1.0', view: 'narrow' }, { release: '1.1.0', view: 'all' }];
     assert.equal(lastRecorded(releases, { release: '1.1.0', view: 'narrow', released: true }), releases[1]);

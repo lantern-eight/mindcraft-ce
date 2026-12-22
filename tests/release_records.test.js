@@ -18,6 +18,25 @@ test('releases are ordered by their numbers, not their names: 1.9 before 1.10', 
         ['1.9.0-bedrock.1.10.0', '1.9.0-bedrock.1.10.1', '1.10.0-bedrock.1.11.0', '1.52.2-bedrock.1.54.2', '1.52.2-bedrock.1.55.0']);
 });
 
+test('plain versions follow the two-part versions that came before 2.0.0', () => {
+    const names = ['2.10.0', '2.0.0', '1.54.2-bedrock.1.57.2', '2.9.1', '1.9.0-bedrock.1.10.0', '2.0.1', '1.54.0-bedrock.1.57.0'];
+    assert.deepEqual([...names].sort(compareReleases),
+        ['1.9.0-bedrock.1.10.0', '1.54.0-bedrock.1.57.0', '1.54.2-bedrock.1.57.2', '2.0.0', '2.0.1', '2.9.1', '2.10.0']);
+    // The records the repository keeps: whichever is newest of them, 2.0.0 or later comes after it.
+    for (const kind of ['route_results', 'perception_bench_results']) {
+        const kept = readdirSync(path.join('tests', 'live', kind)).map(name => name.replace(/\.json$/, ''));
+        const twoPart = kept.filter(name => name.includes('-bedrock.'));
+        assert.ok(twoPart.length > 0, `${kind} keeps the records of the releases before 2.0.0`);
+        for (const name of twoPart) assert.ok(compareReleases(name, '2.0.0') < 0, `${name} is before 2.0.0`);
+    }
+});
+
+test('a folder with both forms reads back in release order', () => {
+    const dir = tempDir('release-records-');
+    for (const release of ['2.0.0', '1.54.2-bedrock.1.57.2', '2.1.0', '1.54.0-bedrock.1.57.0']) keepRecord(dir, { release }, () => false);
+    assert.deepEqual(readRecords(dir).map(r => r.release), ['1.54.0-bedrock.1.57.0', '1.54.2-bedrock.1.57.2', '2.0.0', '2.1.0']);
+});
+
 test('each release is a file named after it, read back oldest first', () => {
     const dir = path.join(tempDir('release-records-'), 'records');
     assert.deepEqual(readRecords(dir, MAIN), [], 'no folder yet: nothing recorded');
