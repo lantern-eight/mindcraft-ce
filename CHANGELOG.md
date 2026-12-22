@@ -33,6 +33,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot no longer misses what a server sends in the moment it connects.** Its plugins were set up a millisecond or
   more after the connection began, and a packet read before that, the login among them, was lost. The fix is u9g's, in
   the mineflayer fork (`v4.39.0-int.8`).
+- **The bot finishes off what it was sent to kill.** Asked for a cow it had its back to, it could fight its memory of
+  where the cow stood, swinging at the spot while the cow was a few blocks off. And a bot that had come up to a mob it
+  followed could stand up to four blocks from it, out of reach, when the mob was knocked back a little and stayed
+  there. Either way it went on until its time was up. The second fix is in the pathfinder fork (`v2.4.5-int.4`).
 - **On a busy computer the bot no longer takes a mob in front of it to be out of reach.** Its search for a way there
   ended after a tenth of a second by the clock, before it had looked anywhere, so it hid from a fight it had the gear
   to win. The search now also goes by how far it has looked.
