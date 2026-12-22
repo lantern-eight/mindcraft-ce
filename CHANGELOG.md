@@ -59,8 +59,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A model that uses the stop command goes on with what it was asked, with Brain mode off too.** Told "cancel
   the mining, then craft a chest", a bot without a Brain would call `stop` first, and that ended its own turn
   without a word: no chest, no answer, and another player's message waiting behind it was dropped as well. Its
-  `stop` now halts what the bot is doing and the turn goes on, as a Task's has since 2.0.0. A player's stop, and
-  one from the MindServer page, end everything as before.
+  `stop` now halts what the bot is doing and the turn goes on, as a Task's has since 2.0.0. A model on text
+  commands that writes `!stop` goes on in the same way. A player's stop, and one from the MindServer page, end
+  everything as before.
 - **A message sent just before a model stops the bot is answered.** A player's "make it a barrel instead" within a
   second (`listen_cooldown`) of the bot's model calling `stop`, or writing `!stop`, was thrown away, and the bot
   crafted the chest. Only a player's own stop, or the MindServer page's, drops an answer that is still waiting.
