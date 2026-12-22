@@ -11,6 +11,8 @@
 //     just before `self_preservation`: climbing straight out of lava, and swimming for air before it runs out,
 //     where self_preservation's own steps (a walk the pathfinder can't plan out of lava, a jump under a roof)
 //     leave the bot where it is;
+//   - the freezing reflex, `freezing_safety` (frost.js), with them: a carried piece of leather armor goes on when
+//     the bot starts to freeze, and the model is told when there is none;
 //   - the creeper reflex, `creeper_safety` (creeper_reflex.js), right after `self_preservation`;
 //   - the mob reflex, `mob_safety` (mob_reflex.js), right after it: low health, mobs aiming, crowds, hits
 //     from something unseen;
@@ -45,6 +47,7 @@ import { createMobReflex } from './mob_reflex.js';
 import { createFightReflex } from './fight_reflex.js';
 import { createLavaEscape } from './lava_escape.js';
 import { createBreath } from './breath.js';
+import { createFrost } from './frost.js';
 import { createClaims } from './claims.js';
 import { createShield, shareEating } from './shield.js';
 import { createShotBeat } from './shot_beat.js';
@@ -58,7 +61,7 @@ import { addPlaceCosts } from '../library/place_costs.js';
 /** Threat reflexes, as a module of the agent (docs/framework.md). */
 export const threatReflexes = defineModule({
     name: 'threat_reflexes',
-    about: 'Reflexes for what kills fast: creepers, lava, drowning, and the shield',
+    about: 'Reflexes for what kills fast: creepers, lava, drowning and freezing, and the shield',
     enabled: config => config.threat_reflexes === true,
     setup,
 });
@@ -74,7 +77,7 @@ export const installThreatReflexes = (agent, options) => runAlone(threatReflexes
 /**
  * @param {object} ctx - the module's context, once the agent's modes are set up. Its options: `ordersDir`, the
  *   folder the standing orders set by command are kept in
- * @returns {{lava: object, breath: object, creeper: object, mob: object, fight: object, zones: object, orders: object}} what was
+ * @returns {{lava: object, breath: object, frost: object, creeper: object, mob: object, fight: object, zones: object, orders: object}} what was
  *     set up
  */
 function setup(ctx) {
@@ -95,6 +98,9 @@ function setup(ctx) {
     ctx.register(MODES, lava.mode, { before: 'self_preservation' });
     const breath = createBreath();
     ctx.register(MODES, breath.mode, { before: 'self_preservation' });
+    const frost = createFrost();
+    ctx.register(MODES, frost.mode, { before: 'self_preservation' });
+    listen('respawn', () => frost.clear());
     const creeper = createCreeperReflex({ orders, shield });
     ctx.register(MODES, creeper.mode, { after: 'self_preservation' });
     // A new life, or a new world, starts with nothing known about creepers.
@@ -152,7 +158,7 @@ function setup(ctx) {
     watch.watch(agent, listen);
     ctx.own(() => watch.stop());
     ctx.own(addPlaceCosts(agent.bot, zones));
-    const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
+    const handle = { lava, breath, frost, creeper, mob, fight, claims, zones, watch, orders, shield, beat, glance };
     agent.threatReflexes = handle;
     ctx.own(() => { if (agent.threatReflexes === handle) delete agent.threatReflexes; });
     return handle;
