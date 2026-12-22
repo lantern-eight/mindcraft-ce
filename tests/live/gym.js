@@ -96,7 +96,7 @@ const stage = await openStage({ port });
 // server is a line on its console.
 const WORLD_MS = 1500;
 // The world as a check may ask about it, as the server says it is and not as the agent believes: whether a block
-// is of a kind, and what a chest holds, as item counts.
+// is of a kind, and what a chest holds, as item counts. A chest that is no longer there holds nothing.
 function worldView() {
     const asked = new Map();
     const once = (key, ask) => {
@@ -110,7 +110,8 @@ function worldView() {
         blockIs: (x, y, z, name) => once(`block ${x} ${y} ${z} ${name}`, () => stage.blockIs(x, y, z, name)),
         holds: (x, y, z) => once(`chest ${x} ${y} ${z}`, async () => {
             const counts = {};
-            for (const stack of await stage.contents(null, x, y, z)) if (stack) counts[stack.name] = (counts[stack.name] || 0) + stack.count;
+            const held = await stage.contents(null, x, y, z).catch(caught => { if (caught.code === 'NO_CONTAINER') return []; throw caught; });
+            for (const stack of held) if (stack) counts[stack.name] = (counts[stack.name] || 0) + stack.count;
             return counts;
         }),
     };
