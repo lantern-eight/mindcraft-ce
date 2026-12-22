@@ -18,6 +18,12 @@ holds the fix and nothing else.
 | Pull request | Fix |
 |---|---|
 | [#264](https://github.com/mindcraft-ce/mindcraft-ce/pull/264) | The pathfinder patch opens every door, trapdoor and fence gate a hand opens, found by name, not only those in the pathfinder's `interactable.json`, which leaves out the newer woods and copper: a bot dug through a cherry or bamboo door instead of clicking it open |
+| [#282](https://github.com/mindcraft-ce/mindcraft-ce/pull/282) | The watchdog, settings and pickup tests wait for what they check: some failed every time on a machine that drops a connection to a closed port, and one now and then on a busy one |
+| [#283](https://github.com/mindcraft-ce/mindcraft-ce/pull/283) | The end of a conversation between bots reaches the other bot, however each calls its tools, and asks no model: a forgotten bot went on asking its model for an answer. Also a third bot turned away each time, a conversation taken up after a restart, and a failed request said to people and not to the other bot |
+| [#284](https://github.com/mindcraft-ce/mindcraft-ce/pull/284) | A model's stop halts the bot and doesn't drop what a player asked for, a stopped follow doesn't start again, and a Brain is given everything said in a row |
+| [#285](https://github.com/mindcraft-ce/mindcraft-ce/pull/285) | A model on text commands goes on with its answer after its own `!stop`; answers begun earlier still end |
+| [#286](https://github.com/mindcraft-ce/mindcraft-ce/pull/286) | `placeBlock` steps back from the spot on foot, without digging or building, and a skill that walks with limits of its own puts the pathfinder's movements back |
+| [#287](https://github.com/mindcraft-ce/mindcraft-ce/pull/287) | Collecting water fills a bucket at a pond, where every source has more water beside it |
 
 ## Libraries
 
