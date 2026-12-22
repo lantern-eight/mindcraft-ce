@@ -83,8 +83,10 @@ const BEDROCK_BLOCKS = {
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
     // A spike hangs or stands by a bit there, and its thickness goes by the dripstone's name.
-    ...Object.fromEntries(['pointed_dripstone', 'sulfur_spike', 'icicle'].map(name => [name,
+    ...Object.fromEntries(['pointed_dripstone', 'sulfur_spike'].map(name => [name,
         ({ vertical_direction, thickness = 'tip' }) => `${name} ["hanging"=${vertical_direction === 'down'},"dripstone_thickness"="${thickness}"]`])),
+    // Which piece holds to the roof is a bit too, which only a piece placed by hand gets by itself.
+    icicle: ({ vertical_direction, thickness = 'tip', attached = false }) => `icicle ["hanging"=${vertical_direction === 'down'},"dripstone_thickness"="${thickness}","attached_bit"=${attached}]`,
     // An ice crystal grows out from the face it is on.
     ice_crystal: ({ facing }) => `ice_crystal ["minecraft:block_face"="${facing}"]`,
     farmland: ({ moisture }) => `farmland ["moisturized_amount"=${moisture}]`,
@@ -297,11 +299,12 @@ async function javaStage(port) {
         /**
          * Summons a frostbite (Java Edition 26.4), in a leather helmet as the archer is: it burns in daylight as
          * a zombie does. With `iceBalls` it holds a stack of them and throws; without, it fights by hand, as a
-         * plain summon does. Answers false where the game has no frostbite.
+         * plain summon does. With `still` it can't take a step, and does all else: one with a target walks off a
+         * ledge to get to it. Answers false where the game has no frostbite.
          */
-        async summonFrostbite(x, y, z, { iceBalls = false } = {}) {
+        async summonFrostbite(x, y, z, { iceBalls = false, still = false } = {}) {
             const hand = iceBalls ? ',mainhand:{id:"minecraft:ice_ball",count:16}' : '';
-            await cmd(`summon frostbite ${x} ${y} ${z} {PersistenceRequired:1b,equipment:{head:{id:"minecraft:leather_helmet",count:1}${hand}}}`);
+            await cmd(`summon frostbite ${x} ${y} ${z} {PersistenceRequired:1b,${still ? 'attributes:[{id:"minecraft:movement_speed",base:0}],' : ''}equipment:{head:{id:"minecraft:leather_helmet",count:1}${hand}}}`);
             return true;
         },
         /** Puts a piece of armor on a player (`slot`: head, chest, legs or feet), in place of what was there. */
@@ -495,8 +498,13 @@ async function bedrockStage() {
             await cmd(`setblock ${x + 1} ${y} ${z} chest`);
         },
         async giveEffect(name, effect, seconds, level = 0) { await cmd(`effect ${name} ${effect} ${seconds} ${level} true`); },
-        // Bedrock has no frostbite (1.26.70).
-        async summonFrostbite() { return false; },
+        // Bedrock's event for a frostbite that throws gives it its ice balls. It burns by day, as a skeleton does.
+        async summonFrostbite(x, y, z, { iceBalls = false, still = false } = {}) {
+            await cmd(`summon frostbite ${x} ${y} ${z} 0 0 minecraft:${iceBalls ? 'as_ranged_adult' : 'as_adult'}`);
+            await cmd('effect @e[type=frostbite] fire_resistance 30000 0 true');
+            if (still) await cmd('effect @e[type=frostbite] slowness 30000 255 true');
+            return true;
+        },
         async wear(name, slot, item) { await cmd(`replaceitem entity ${name} slot.armor.${slot} 0 ${item}`); },
         // A tool's data value is how worn it is.
         async giveWorn(name, item, damage) { await cmd(`give ${name} ${item} 1 ${damage}`); },

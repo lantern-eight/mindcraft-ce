@@ -571,7 +571,7 @@ try {
     // says what its light does; set down under that icicle with nothing to do, the bot moves out from under it.
     await step('torches: none where its light would bring an icicle down, one where the icicles hold, a torch it is told to place comes with a warning, and it steps out from under the lit icicle', async () => {
         const Z = 420;
-        const hang = (x, z) => [`setblock ${x} ${G + 4} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'frustum' })}`,
+        const hang = (x, z) => [`setblock ${x} ${G + 4} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'frustum', attached: true })}`,
             `setblock ${x} ${G + 3} ${z} ${stage.block('icicle', { vertical_direction: 'down', thickness: 'tip' })}`];
         await build(4, Z - 6, 20, Z + 6, [`fill 4 ${G - 1} ${Z - 6} 20 ${G - 1} ${Z + 6} stone`, `fill 4 ${G + 5} ${Z - 6} 20 ${G + 5} ${Z + 6} packed_ice`, ...hang(15, Z)]);
         await ready(10, Z);

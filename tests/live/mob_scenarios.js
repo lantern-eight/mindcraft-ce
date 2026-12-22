@@ -64,12 +64,13 @@ const shown = value => JSON.stringify(value, (key, v) => (typeof v === 'bigint' 
 const BY_EDITION = {
     // A Java server shows when a mob has picked a target (the aggressive bit of its flags), so a zombie that
     // has none is seen to have none.
-    java: { showsTarget: true, shieldWithoutFairPlay: true },
+    java: { showsTarget: true, shieldWithoutFairPlay: true, throwsFromOverhead: true },
     // A Bedrock server shows no mob's target: a mob that always attacks players counts as having come for
     // the bot by its kind, whether it has or not (docs/edition-seam.md, `isAggressive`).
     // It shows no bow drawn either: the shield keeps the beat of the shots heard instead (shot_beat.js), and
     // with fair play off there is no hearing, so no beat and no shield against an archer.
-    bedrock: { showsTarget: false, shieldWithoutFairPlay: false },
+    // And its frostbite never throws at a target less than three blocks off across the floor, however high it stands.
+    bedrock: { showsTarget: false, shieldWithoutFairPlay: false, throwsFromOverhead: false },
 }[EDITION];
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
@@ -500,10 +501,11 @@ try {
         return { damage, fights: decided('self_defense').length, backedAway: decided('mob_safety').length };
     });
 
-    // ---- The frostbite and the Freezing effect (Java Edition 26.4) ----
+    // ---- The frostbite and the Freezing effect ----
 
-    // A game without them (Java before 26.4, Bedrock) has nothing to summon and no effect to give: these scenes
-    // are skipped there, and the rules they watch can't fire (they go by the mob's name and the effect's).
+    // Java Edition has them from 26.4 on, Bedrock from 1.26.70. An older game has nothing to summon and no effect to
+    // give: these scenes are skipped there, and the rules they watch can't fire (they go by the mob's name and the
+    // effect's).
     const noFrostbite = bot.registry.entitiesByName.frostbite ? null : 'this game has no frostbite';
     const noFreezing = bot.registry.effectsByName.Freezing ? null : 'this game has no Freezing effect';
     const frostNow = () => edition.frostOf(bot)?.read() ?? 0;
@@ -589,6 +591,119 @@ try {
         return { damage, lowestHealth, fights: decided('self_defense').length, stances: decided('mob_safety').map(e => e.stance) };
     }, { skip: noFrostbite });
 
+    // A pillar one block wide, six high and less than three blocks from the bot across the floor: the frostbite on it
+    // can't take a step, or it would walk off the edge to the bot, and throws from where it stands. Across the floor it is within the three blocks at which one
+    // fights by hand; from feet to feet it is more than six off, and that is what the game goes by.
+    const onPillar = async (x, y) => {
+        await cmd(`fill ${x} 70 0 ${x} ${y - 1} 0 stone`);
+        await stage.summonFrostbite(x + 0.5, y, 0.5, { iceBalls: true, still: true });
+        await waitFor(() => raw('frostbite').length === 1, 5000);
+        const thrower = raw('frostbite')[0];
+        await bot.lookAt(thrower.position.offset(0, 1.6, 0), true);
+        return thrower;
+    };
+    const noThrowDown = noFrostbite ?? (BY_EDITION.throwsFromOverhead ? null : 'a frostbite of this edition throws nothing down at a target right under it');
+    await step('seam: a frostbite throwing ice balls from a pillar nearly over the bot is seen aiming', () => watching(async () => {
+        // A block at its back: an ice ball knocks the bot two blocks away, which would put it out from under.
+        await reset({ x: 0.3 });
+        await cmd('fill -1 70 -1 -1 72 1 stone');
+        await stage.giveEffect(NAME, 'resistance', 30, 4);
+        let balls = 0, aimed = 0, looks = 0, farthest = 0;
+        const onBall = entity => { if (entity.name === 'ice_ball') balls++; };
+        bot.on('entitySpawn', onBall);
+        const thrower = await onPillar(2, 76);
+        const across = () => Math.hypot(thrower.position.x - bot.entity.position.x, thrower.position.z - bot.entity.position.z);
+        const sampler = setInterval(() => {
+            if (!edition.isAggressive(bot.registry, thrower)) return;
+            looks++;
+            farthest = Math.max(farthest, across());
+            if (edition.isAiming(bot.registry, thrower, bot.entity.position.offset(0, 1.62, 0))) aimed++;
+        }, 50);
+        try {
+            await waitFor(() => balls >= 3, 15000, () => `${balls} ice balls thrown; ${shown(thrower.metadata)}`);
+        } finally {
+            clearInterval(sampler);
+            bot.off('entitySpawn', onBall);
+        }
+        assert.ok(thrower.position.y >= 75.9, `it is still up there (y ${thrower.position.y})`);
+        assert.ok(looks > 0 && aimed === looks, `aiming all the while it had its target: ${aimed} of ${looks} looks, ${farthest.toFixed(1)} across at most`);
+        assert.ok(farthest < 3, `the bot was under it all the while: ${farthest.toFixed(1)} across`);
+        return { balls, aimed, looks, farthest: Number(farthest.toFixed(1)) };
+    }), { skip: noThrowDown });
+
+    await step('a frostbite throwing ice balls down from a pillar nearly over the bot, a wall near by: the bot takes cover from it', async () => {
+        await reset({ x: 0.7 });
+        await cmd('fill -5 70 -3 -5 75 3 stone');
+        await lookAbout();
+        const thrower = await onPillar(3, 76);
+        await waitFor(() => decided('mob_safety').some(e => e.reason === 'aiming'), 30000,
+            () => `never taken for a thrower: ${JSON.stringify(events.slice(-8))}`);
+        await waitFor(() => !agent.actions.executing && events.some(e => e.event === 'done'), 20000, () => JSON.stringify(events.slice(-8)));
+        const hurt = damage, seen = bot.world.raycast(thrower.position.offset(0, 1.74, 0),
+            bot.entity.position.offset(0, 1.62, 0).minus(thrower.position.offset(0, 1.74, 0)).normalize(), 40);
+        const far = thrower.position.distanceTo(bot.entity.position);
+        assert.ok(far > 16 || (seen && seen.position.distanceTo(thrower.position) < far - 1), `out of its sight or its range (${far.toFixed(1)} off)`);
+        assert.ok(lowestHealth >= 6, `lowest health ${lowestHealth}`);
+        return { damage: hurt, stances: [...new Set(decided('mob_safety').map(e => `${e.stance}: ${e.reason}`))], fights: decided('self_defense').length, far: Number(far.toFixed(1)) };
+    }, { skip: noThrowDown });
+
+    await step('two frostbites throwing ice balls, the bot with a stone sword and a shield: it blocks some, and kills both', async () => {
+        await reset({ facing: 90 });
+        await cmd(`give ${NAME} stone_sword`);
+        await cmd(`give ${NAME} shield`);
+        await delay(1000);
+        const blocksBefore = blocked;
+        await stage.summonFrostbite(-11.5, 70, -2.5, { iceBalls: true });
+        await stage.summonFrostbite(-11.5, 70, 3.5, { iceBalls: true });
+        await waitFor(() => raw('frostbite').length === 2, 5000);
+        const started = Date.now();
+        await waitFor(() => raw('frostbite').length === 0, 70000, () => `${raw('frostbite').length} left, health ${bot.health}, ${damage} lost: ${JSON.stringify(events.filter(e => e.event === 'decided' || e.event === 'done').slice(-8))}`);
+        assert.ok(decided('self_defense').length >= 1, JSON.stringify(events));
+        assert.ok(blocked > blocksBefore, `no ice ball blocked: ${JSON.stringify(events.filter(e => e.event === 'done'))}`);
+        assert.ok(lowestHealth > 0, `lowest health ${lowestHealth}`);
+        return { seconds: Math.round((Date.now() - started) / 1000), damage, lowestHealth, blocked: blocked - blocksBefore,
+            fights: decided('self_defense').length, stances: decided('mob_safety').map(e => `${e.stance}: ${e.reason}`) };
+    }, { skip: noFrostbite });
+
+    // Powder snow freezes on both editions. A drift two deep, as a player falls into: sunk to its floor the bot is
+    // in it over its head.
+    await step('sunk in powder snow with iron boots on and leather boots in the bag: the leather goes on and it thaws, a walk gets it out, and the iron ones go back', async () => {
+        await reset();
+        await waitFor(() => frostNow() === 0, 8000, () => `frost ${frostNow()}`);
+        await stage.wear(NAME, 'feet', 'iron_boots');
+        await cmd(`give ${NAME} leather_boots`);
+        await delay(500);
+        const feet = () => bot.inventory.slots[bot.getEquipmentDestSlot('feet')]?.name ?? null;
+        assert.equal(feet(), 'iron_boots');
+        await cmd(`fill 5 70 -1 7 71 1 ${stage.block('powder_snow')}`);
+        await lookAbout();
+        let coldest = 0;
+        const sampler = setInterval(() => { coldest = Math.max(coldest, frostNow()); }, 50);
+        try {
+            await cmd(`tp ${NAME} 6.5 70 0.5 -90 0`);
+            const started = Date.now();
+            await waitFor(() => feet() === 'leather_boots', 8000, () => `wearing ${feet()}, frost ${frostNow()}, at ${bot.entity.position}: ${JSON.stringify(events)}`);
+            const wornAfterMs = Date.now() - started;
+            await waitFor(() => events.some(e => e.event === 'done' && e.stance === 'wear' && e.item === 'leather_boots' && e.worn), 2000, () => `not the reflex's doing: ${JSON.stringify(events)}`);
+            await waitFor(() => frostNow() === 0, 5000, () => `frost ${frostNow()}`);
+            // Still in the snow, the leather on: no frost comes back.
+            await delay(3000);
+            assert.equal(bot.blockAt(bot.entity.position)?.name, 'powder_snow', `it is still in the snow (${bot.entity.position})`);
+            assert.equal(frostNow(), 0, 'no frost with leather on');
+            assert.equal(feet(), 'leather_boots');
+            const walk = await act('test:walkOut', () => skills.goToPosition(bot, 14.5, 70, 0.5, 1));
+            const off = Math.hypot(bot.entity.position.x - 14.5, bot.entity.position.z - 0.5);
+            assert.ok(off <= 2, `it walked out: ${off.toFixed(1)} short, ${walk?.message}`);
+            await waitFor(() => feet() === 'iron_boots', 15000, () => `wearing ${feet()}: ${JSON.stringify(events)}`);
+            assert.ok(bot.inventory.items().some(item => item.name === 'leather_boots'), 'the leather boots are back in the bag');
+            assert.ok(coldest < 0.5, `it never froze far: ${coldest}`);
+            assert.equal(damage, 0, 'and lost no health');
+            return { wornAfterMs, coldest: Number(coldest.toFixed(2)) };
+        } finally {
+            clearInterval(sampler);
+        }
+    });
+
     await step('the Freezing effect and nothing about, no leather: the bot runs from nothing, and the model is told once what it is and what stops it', async () => {
         await reset();
         bot.modes.flushBehaviorLog();
@@ -600,7 +715,7 @@ try {
         assert.equal(told.length, 1, JSON.stringify(events));
         assert.match(log, /I am freezing \(the Freezing effect\).*leather armor stops it/s);
         // A freeze's damage is no hit: nothing is felt from any side, and nothing is backed away from.
-        assert.equal(events.filter(e => e.event === 'felt').length, 0, JSON.stringify(events));
+        assert.equal(events.filter(e => e.event === 'felt' && e.direction).length, 0, JSON.stringify(events));
         assert.equal(decided().length, 0, JSON.stringify(decided()));
         assert.equal(messages.length, 0, 'nothing the bot was doing was interrupted');
         return { damage, toldAtFrost: Number(told[0].frost.toFixed(2)) };
