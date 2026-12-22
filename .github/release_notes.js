@@ -1,22 +1,18 @@
 // SPDX-License-Identifier: CC0-1.0
 // The notes of a GitHub release: the version's own section of the changelog, as it was written for the release.
-//   node .github/release_notes.js v1.47.0-bedrock.1.49.0 [folder]
-//   node .github/release_notes.js framework-v1.0.0-bedrock.1.0.0 [folder]   (a line of its own: tests/helpers/release_line.js)
-// Prints the notes, or fails when no changelog has the version, so that a release is never published empty. The
-// changelogs are read from the folder given (the release workflow puts the tagged commit's there), or from here.
+//   node .github/release_notes.js v2.0.0 [folder]
+//   node .github/release_notes.js framework-v2.0.0 [folder]   (a line of its own: tests/helpers/release_line.js)
+// Prints the notes, or fails when the changelog doesn't have the version, so that a release is never published
+// empty. CHANGELOG.md is read from the folder given (the release workflow puts the tagged commit's there), or
+// from here.
 //
-// A version's lines are in CHANGELOG.md, and on the `bedrock` branch also in CHANGELOG-bedrock.md: the library
-// pins released with it, or a release of the pins alone. Each file the tagged commit has is read, and the
-// sections found go in that order, each line of text put back on one line. The notes end with the version's
-// compare link from CHANGELOG.md.
+// Each line of text in the section is put back on one line, and the notes end with the version's compare link.
+// A release before 2.0.0 is named with a part for each edition (v1.47.0-bedrock.1.49.0) and found the same way.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const FILES = [
-    { file: 'CHANGELOG.md', heading: null },
-    { file: 'CHANGELOG-bedrock.md', heading: 'Bedrock library pins' },
-];
+const CHANGELOG = 'CHANGELOG.md';
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -69,24 +65,17 @@ export function unwrap(text) {
 }
 
 /**
- * The release notes for a tag, from the changelogs given.
+ * The release notes for a tag, from the changelog.
  * @param {string} tag - the line's prefix (`v` on the main line) and the version
- * @param {{text: string, heading: string|null}[]} changelogs - each file's text, and the heading its section goes under
- * @returns {string|null} null when no changelog has the version
+ * @param {string} text - the changelog
+ * @returns {string|null} null when the changelog doesn't have the version
  */
-export function releaseNotes(tag, changelogs) {
+export function releaseNotes(tag, text) {
     const version = versionOf(tag);
-    const parts = [];
-    let link = null;
-    for (const { text, heading } of changelogs) {
-        const section = sectionOf(text, version);
-        link ??= compareLinkOf(text, version);
-        if (section === null) continue;
-        parts.push(heading ? `## ${heading}\n\n${unwrap(section)}` : unwrap(section));
-    }
-    if (!parts.length) return null;
-    if (link) parts.push(`**Full changelog:** ${link}`);
-    return parts.join('\n\n') + '\n';
+    const section = sectionOf(text, version);
+    if (section === null) return null;
+    const link = compareLinkOf(text, version);
+    return [unwrap(section), ...(link ? [`**Full changelog:** ${link}`] : [])].join('\n\n') + '\n';
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -95,10 +84,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         console.error('usage: node .github/release_notes.js <tag> [folder]');
         process.exit(2);
     }
-    const folder = process.argv[3] ?? '.';
-    const changelogs = FILES.filter(({ file }) => existsSync(path.join(folder, file)))
-        .map(({ file, heading }) => ({ text: readFileSync(path.join(folder, file), 'utf8'), heading }));
-    const notes = releaseNotes(tag, changelogs);
+    const file = path.join(process.argv[3] ?? '.', CHANGELOG);
+    const notes = existsSync(file) ? releaseNotes(tag, readFileSync(file, 'utf8')) : null;
     if (!notes) {
         console.error(`No changelog section for ${tag}: add one under "## [${versionOf(tag)}]" before releasing.`);
         process.exit(1);
