@@ -15,6 +15,7 @@
 //   6. A pickaxe with Efficiency V digs at its own speed.
 //   7. Sugar cane: a stalk is cut above its bottom block, and a lone bottom block is left.
 //   8. Smelting the iron: the ingots are in the bag without the bot starting again.
+//   9. Water: a bucket filled at a pond, where every source has more water beside it.
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
@@ -204,6 +205,17 @@ try {
         assert.equal(result.status, 'ok', result.text);
         assert.equal(count('iron_ingot') - before, 2, 'two ingots came out');
         assert.ok(connected, 'the bot is still connected');
+    });
+
+    await scenario('9: a bucket filled at a pond', async () => {
+        await home();
+        await cmd(`fill 5 ${G - 1} -1 7 ${G - 1} 1 water`); // in the floor, so it stays where it is put
+        await cmd(`give ${NAME} bucket`);
+        await delay(700);
+        const result = await mine('water', 1);
+        assert.equal(result.status, 'ok', result.text);
+        assert.equal(count('water_bucket'), 1, result.text);
+        await cmd(`fill 5 ${G - 1} -1 7 ${G - 1} 1 stone`);
     });
 } catch (error) {
     failed = true;

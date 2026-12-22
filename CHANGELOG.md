@@ -132,6 +132,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **Stepping back from the spot a block goes in breaks nothing.** Told to put a chest where it stood in a small
   shelter, the bot could dig its way through a wall to make room. The step back is on foot only, and where there is
   no room to go two blocks off the bot steps just beside the spot. With no way to do even that, it says so.
+- **Collecting water or lava fills a bucket at a pond.** Collecting passes over a block with water beside it, and
+  took the water of a pond for one too, so it found nothing to take. Now it goes to the source with its bucket, or
+  says that it needs one.
 
 ## [2.2.0] - 2026-12-22
 
