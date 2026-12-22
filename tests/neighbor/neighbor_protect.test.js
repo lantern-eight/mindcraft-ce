@@ -13,6 +13,7 @@ import { planRoute, walkerBot } from '../helpers/walker_bot.js';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { guardBot, protectorOf } from '../../src/agent/neighbor/enforce.js';
 import { isNaturalTerrain, isTrunk } from '../../src/agent/neighbor/natural.js';
+import { leftAloneNote } from '../../src/agent/library/left_alone.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { withAction } from '../../src/agent/action_context.js';
 import { javaEdition } from '../../src/agent/edition/java.js';
@@ -357,6 +358,9 @@ test('the install reads the settings, and judges what the bot placed this sessio
         });
         await assert.rejects(bot.dig(bot.blockAt(new Vec3(8, 1, 0))),
             /refused: I built it to keep\. Leave what you built standing: a player can let you break it by typing !allowBreak 8, 1, 0/);
+        // Collecting, which passes over the block, says it in the same words (library/left_alone.js).
+        assert.match(leftAloneNote(bot, bot.blockAt(new Vec3(8, 1, 0))),
+            /^The oak_planks found may not be broken\. Breaking oak_planks at 8, 1, 0 refused: I built it to keep\./);
     } finally { on.stop(); }
 });
 

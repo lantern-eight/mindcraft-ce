@@ -50,6 +50,10 @@ model-written code tries to dig one, the bot is refused with a message that says
 > Breaking oak_log at 4, 65, 9 refused: I built it for Steve. It is Steve's: leave it standing, or ask them
 > (they can let you break it by typing !allowBreak 4, 65, 9), or go another way.
 
+`!collectBlocks` passes protected blocks over and takes the ones it may. When every one it knows of is
+protected, it says the same of the nearest, in place of "none found": a model told there is no crafting table,
+of the one it set down a moment ago, goes looking for one.
+
 ## Letting the Bot Break a Block
 
 A player lets the bot break protected blocks by typing it in chat:
