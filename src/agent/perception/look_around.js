@@ -105,8 +105,19 @@ export async function lookAround(bot, { freshMs = FRESH_MS, since = -Infinity, h
     return looks;
 }
 
-/** Looks up all round, as a player down in a hole looks for a way out of it: at the walls, and where they end. */
-export const lookUpAround = bot => lookAround(bot, { since: Date.now(), pitch: UP_PITCH });
+/**
+ * Looks all round and then up all round, as a player down in a hole looks for a way out of it: at the floor and what
+ * leads off it, and at the walls and where they end. Does nothing seeing all around.
+ */
+export async function lookUpAround(bot, { holdMs = HOLD_MS } = {}) {
+    if (!looksOf(bot)?.getScreen()) return 0;
+    const level = await lookAround(bot, { since: Date.now(), holdMs });
+    if (bot.interrupt_code) return level;
+    // The way it faces counts as looked at whatever the pitch, so the look up begins there.
+    await bot.look(bot.entity.yaw, UP_PITCH);
+    await new Promise(resolve => setTimeout(resolve, holdMs));
+    return level + 1 + await lookAround(bot, { since: Date.now(), pitch: UP_PITCH, holdMs });
+}
 
 // A find this close needs no look round first: nothing unseen can be nearer than the cells about the feet.
 const NEAR_ENOUGH = 3;
