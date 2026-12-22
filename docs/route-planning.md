@@ -430,5 +430,5 @@ plan from. They import nothing from fair play.
 
 Tests are `tests/legs/*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a
-trench not seen from the start, water, ice, a pond dug into from underneath, a long trip, and the bend of a
-corridor never looked round.
+trench not seen from the start, water, ice, a pond dug into from underneath, a long trip, the bend of a
+corridor never looked round, and a crevasse under brittle ice.

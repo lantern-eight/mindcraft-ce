@@ -32,6 +32,8 @@
 //      builds a little higher, never on up into the sky.
 //  13. A staircase the bot climbed, up to just under a frozen pond, and then the pond let down it. From the ice
 //      the bot gets back down to where it started, its own way under water and shut at the top.
+//  15. A crevasse roofed with brittle ice, which cracks under whoever stands on it and then gives way. The bot
+//      walks round it; walled in with it, it crosses in one go; and left standing on it, it steps off.
 //
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
@@ -75,6 +77,7 @@ try {
     const { TRAVEL_GUIDE } = await import('../../src/agent/library/points.js');
     const { silence } = await import('../helpers/slots.js');
     const skills = await import('../../src/agent/library/skills.js');
+    const { onBrittleIce } = await import('../../src/agent/library/brittle_ice.js');
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
@@ -988,6 +991,107 @@ try {
             assert.ok(breaches <= 3, `it dug into the pond's bed ${breaches} times`);
             const { story, ...rest } = last;
             return { ...rest, walks: walks.length, seconds: Math.round((Date.now() - started) / 1000), lowestAir, breaches };
+        });
+    }
+
+    // ---- 15. Brittle ice ----
+    // Brittle ice cracks a stage each time a player comes to stand on a block of it and a stage more for every
+    // 1.2 seconds they stay, and gives way after three: it is the roof of an ice cave's crevasse, level with the
+    // floor, with air under it and then water. The flat world's ground is three blocks deep, so these crevasses
+    // are two: the ice in the grass's place, a block of air, and water on the bedrock. A game version without
+    // the block (Java before 26.4) has nothing to show here.
+    if (bot.registry.blocksByName.brittle_ice) {
+        const Z = 1900, ICE = G - 1;
+        const crevasse = (x0, z0, x1, z1) => [
+            `fill ${x0} ${G - 3} ${z0} ${x1} ${G - 3} ${z1} water`,
+            `fill ${x0} ${G - 2} ${z0} ${x1} ${G - 2} ${z1} air`,
+            `fill ${x0} ${ICE} ${z0} ${x1} ${ICE} ${z1} brittle_ice`,
+        ];
+        /** How far each block of the ice in a box has cracked, by cell: 0 to 3, or the name of what is there now. */
+        const cracks = (x0, z0, x1, z1) => {
+            const cells = {};
+            for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+                const block = bot.blockAt(new Vec3(x, ICE, z));
+                cells[`${x},${z}`] = block?.name === 'brittle_ice' ? Number(block.getProperties().age) : block?.name;
+            }
+            return cells;
+        };
+        const onIce = () => onBrittleIce(bot);
+        /** Walks to a spot, counting the moves the bot made with brittle ice under its feet, and how low it got. */
+        const walkWatchingIce = async spot => {
+            let moves = 0;
+            const onMove = () => { if (onIce()) moves++; };
+            bot.on('move', onMove);
+            const trip = await walk(spot);
+            bot.off('move', onMove);
+            const { firstRoute, ...rest } = trip;
+            return { ...rest, movesOnIce: moves };
+        };
+        await cmd(`clear ${NAME}`);
+
+        await build(-6, Z - 16, 50, Z + 16, crevasse(20, Z - 6, 23, Z + 6));
+        await step('15: a crevasse under brittle ice across the way is walked round, and not one block of it cracks', async () => {
+            await placeAt(0, Z);
+            await settled();
+            await sent(-6, Z - 16, 50, Z + 16);
+            assert.equal(rawName(21, ICE, Z), 'brittle_ice', 'the scene is as built');
+            const trip = await walkWatchingIce({ x: 40, y: G, z: Z });
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.equal(trip.movesOnIce, 0, 'it never set foot on the ice');
+            assert.ok(trip.lowest >= G - 0.1, `it never left the level ground (lowest y ${trip.lowest})`);
+            const cracked = Object.entries(cracks(20, Z - 6, 23, Z + 6)).filter(([, age]) => age !== 0);
+            assert.deepEqual(cracked, [], 'the ice is as it was');
+            return trip;
+        });
+
+        // A room walled all round, four blocks high, with the crevasse from wall to wall across it: the ice is
+        // the only way to the far end for a bot with empty hands.
+        const R = Z + 40;
+        await build(6, R - 8, 38, R + 8, [
+            `fill 11 ${G} ${R - 2} 33 ${G + 3} ${R + 2} stone`,
+            `fill 12 ${G} ${R - 1} 32 ${G + 3} ${R + 1} air`,
+            ...crevasse(20, R - 1, 23, R + 1),
+        ]);
+        await step('15b: with no other way, it crosses the ice in one go: the ice cracks a stage and holds', async () => {
+            await placeAt(13, R);
+            await settled();
+            assert.equal(rawName(21, ICE, R), 'brittle_ice', 'the scene is as built');
+            const trip = await walkWatchingIce({ x: 31, y: G, z: R });
+            const ice = cracks(20, R - 1, 23, R + 1);
+            const ages = Object.values(ice);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}; the ice: ${JSON.stringify(ice)}`);
+            assert.ok(trip.lowest >= G - 0.1, `it did not fall through (lowest y ${trip.lowest}); the ice: ${JSON.stringify(ice)}`);
+            assert.ok(trip.movesOnIce > 0, 'it went over the ice');
+            assert.ok(ages.every(age => typeof age === 'number' && age < 3), `no block broke or cracked through: ${JSON.stringify(ice)}`);
+            assert.ok(ages.filter(age => age >= 1).length >= 4, `the blocks it crossed show it: ${JSON.stringify(ice)}`);
+            return { ...trip, cracked: ages.filter(age => age >= 1).length, deepest: Math.max(...ages) };
+        });
+
+        // A sheet of it five blocks square with firm ground all round, and the bot sent to its middle. Arrived, it
+        // has nothing to do, and the ice it stands on cracks: self-preservation walks it off.
+        const S = Z + 80;
+        await build(6, S - 10, 34, S + 10, crevasse(18, S - 2, 22, S + 2));
+        await step('15c: left standing on brittle ice with nothing to do, it steps off before the ice gives way', async () => {
+            await placeAt(10, S);
+            await settled();
+            assert.equal(rawName(20, ICE, S), 'brittle_ice', 'the scene is as built');
+            const trip = await walkWatchingIce({ x: 20, y: G, z: S });
+            assert.ok(onIce(), `it stands on the ice (${trip.text})`);
+            let lowest = Infinity;
+            const onMove = () => { lowest = Math.min(lowest, bot.entity.position.y); };
+            bot.on('move', onMove);
+            const started = Date.now();
+            // The agent's loop runs the modes a few times a second; here the scene does.
+            while (Date.now() - started < 8000 && (onIce() || agent.actions.executing)) {
+                await bot.modes.update();
+                await delay(150);
+            }
+            bot.off('move', onMove);
+            const ice = cracks(18, S - 2, 22, S + 2);
+            assert.ok(!onIce(), `it is off the ice (at ${bot.entity.position.floored()}); the ice: ${JSON.stringify(ice)}`);
+            assert.ok(lowest === Infinity || lowest >= G - 0.1, `it did not fall through (lowest y ${lowest}); the ice: ${JSON.stringify(ice)}`);
+            assert.ok(Object.values(ice).every(age => typeof age === 'number'), `no block of the ice broke: ${JSON.stringify(ice)}`);
+            return { seconds: Number(((Date.now() - started) / 1000).toFixed(1)), at: `${bot.entity.position.floored()}`, deepest: Math.max(...Object.values(ice)) };
         });
     }
 
