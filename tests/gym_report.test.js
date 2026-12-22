@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BRAIN_DISCONNECTED } from '../src/models/failure_replies.js';
-import { verdictOf, unansweredBy, summarizeTrace, ruledOut, scoreRound, roundTable } from './helpers/gym_report.js';
+import { verdictOf, unansweredBy, summarizeTrace, ruledOut, withoutWords, scoreRound, roundTable } from './helpers/gym_report.js';
 
 test('a run passes only when every check passed, and a broken harness is neither a pass nor a fail', () => {
     const yes = { name: 'has 3 oak_log', passed: true }, no = { name: 'said so', passed: false };
@@ -87,6 +87,14 @@ test('a run is ruled out of training by a rule that forbids it, not by a model n
     assert.deepEqual(ruledOut({ endpoints: [endpoint('allowed', 'open-weights')] }), []);
     assert.deepEqual(ruledOut({ endpoints: [] }), []);
     assert.deepEqual(ruledOut(null), [], 'a run that wrote no manifest is kept for whoever looks into why');
+});
+
+test('a run can be kept as numbers alone, with nothing the model wrote', () => {
+    const summary = { calls: 3, failedTools: 1, toolTroubles: ['newAction (failed): its code'] };
+    const kept = withoutWords([{ name: 'said it has five', passed: false, detail: 'I have six | Hello' }], summary);
+    assert.deepEqual(kept, { checks: [{ name: 'said it has five', passed: false }], summary: { calls: 3, failedTools: 1, toolTroubles: [] } });
+    assert.equal(summary.toolTroubles.length, 1, 'the summary given is left as it was');
+    assert.equal(withoutWords([], null).summary, null);
 });
 
 test('a round scores each scenario over the runs that count', () => {
