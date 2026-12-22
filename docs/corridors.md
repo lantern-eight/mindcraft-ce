@@ -313,7 +313,7 @@ of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed bac
 - `tests/corridor/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
 - `tests/perception/perception_skyline.test.js`: what is in view from far off.
 - Live: `tests/live/pit_scenarios.js` puts the bot at the bottom of a real flooded hollow, and it has to be out in the
-  time a player with bare hands would need, and stay out.
+  time a player with bare hands would need, and stay out for a minute.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
   `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a
