@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for the mob reflex (`mob_safety`), the fight (`self_defense`) and the enderman gaze guard
 // (no model calls, free to run).
-//   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--stock]
+//   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--stock] [--story]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -28,6 +28,8 @@ const results = [];
 const ONLY = arg('only');
 // --stock: no threat reflexes, Mindcraft's own; only the night and standing-by scenes run, to compare.
 const STOCK = process.argv.includes('--stock');
+// --story: what happened, moment by moment, is told of a scene that passes too.
+const STORY = process.argv.includes('--story');
 // Every scene runs, and the failures are listed at the end: each one is its own question.
 // `skip`, for a scene of its own reason not to run (a mob this game doesn't have): why, or nothing.
 const step = async (name, fn, { skip = null } = {}) => {
@@ -56,6 +58,7 @@ const step = async (name, fn, { skip = null } = {}) => {
     }
     results.push(result);
     console.log(JSON.stringify(result));
+    if (STORY && result.status === 'passed') console.log(trace.text());
     return result;
 };
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -555,19 +558,30 @@ try {
         await delay(1500);
         await lookAbout();
         const blocksBefore = blocked, damageBefore = damage;
-        let balls = 0;
+        // Many of its throws miss, and against one that comes no nearer the shield is down for a few seconds in every
+        // eight or so (shield.js): how many are stopped in a given time is luck. That none gets past the shield
+        // while it is up is not. It blocks from a quarter of a second after it is raised.
+        let balls = 0, through = 0, before = bot.health;
+        const onHealth = () => {
+            const { shield } = reflexes;
+            if (bot.health < before && shield.up && Date.now() - shield.raisedAt > 500) through++;
+            before = bot.health;
+        };
+        bot.on('health', onHealth);
         const onBall = entity => { if (entity.name === 'ice_ball') balls++; };
         bot.on('entitySpawn', onBall);
         try {
             await stage.summonFrostbite(6.5, 70, 0.5, { iceBalls: true });
             await waitFor(() => events.some(e => e.event === 'shield'), 15000, () => `no shield raised: ${JSON.stringify(events.slice(-8))}`);
-            await waitFor(() => blocked - blocksBefore >= 3, 20000).catch(() => {});
+            await waitFor(() => blocked - blocksBefore >= 3, 60000).catch(() => {});
         } finally {
             bot.off('entitySpawn', onBall);
+            bot.off('health', onHealth);
         }
         const raised = events.filter(e => e.event === 'shield').length;
         assert.ok(raised > 0 && blocked - blocksBefore >= 3, `the shield went up (${raised}) and stopped ice balls (${blocked - blocksBefore} of ${balls} thrown); `
             + `damage ${(damage - damageBefore).toFixed(1)}; ${JSON.stringify(decided())}`);
+        assert.equal(through, 0, `${through} got past the shield while it was up`);
         return { damage: Number((damage - damageBefore).toFixed(1)), raised, blocked: blocked - blocksBefore, balls,
             stances: [...new Set(decided('mob_safety').map(e => e.stance))] };
     }, { skip: noFrostbite });
