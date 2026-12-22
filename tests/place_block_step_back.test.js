@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // A bot standing where it is asked to put a block steps back from the spot first. When it finds no way to
 // step back, placeBlock says so and places nothing, like any other placement that can't be made. A stop
-// that comes during the step back still stops the skill.
+// that comes during the step back still stops the skill. The step back is on foot: the pathfinder is not
+// left to build its way with blocks from the bag.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
@@ -11,7 +12,7 @@ import { withAction } from '../src/agent/action_context.js';
 
 // A bot standing in the cell it is to put cobblestone in, on stone, whose walks end with `walkError`.
 function botOnTheSpot(dest, walkError) {
-    const placed = [];
+    const placed = [], walkedBy = [];
     const bot = {
         output: '', modes: { isOn: () => false }, game: { gameMode: 'survival' },
         registry: registryFactory('1.21.4'), version: '1.21.4',
@@ -19,10 +20,10 @@ function botOnTheSpot(dest, walkError) {
         blockAt: position => ({ name: position.equals(dest) || position.y > dest.y ? 'air' : 'stone', position }),
         inventory: { findInventoryItem: () => ({ name: 'cobblestone', type: 1 }) },
         equip: () => Promise.resolve(), lookAt: () => Promise.resolve(),
-        pathfinder: { setMovements() {}, goto: () => Promise.reject(walkError()) },
+        pathfinder: { setMovements(movements) { walkedBy.push(movements); }, goto: () => Promise.reject(walkError()) },
         placeBlock: async block => { placed.push(block.name); },
     };
-    return { bot, placed };
+    return { bot, placed, walkedBy };
 }
 
 const noPath = () => Object.assign(new Error('No path to the goal!'), { name: 'NoPath' });
@@ -46,4 +47,14 @@ test('a stop during the step back still stops placeBlock', async () => {
     owner.bot = bot;
     await assert.rejects(withAction(owner, () => placeBlock(bot, 'cobblestone', dest.x, dest.y, dest.z)), /cancelled/i);
     assert.deepEqual(placed, []);
+});
+
+test('the step back places no block from the bag', async () => {
+    const dest = new Vec3(1, 64, 2);
+    const { bot, walkedBy } = botOnTheSpot(dest, noPath);
+    await placeBlock(bot, 'cobblestone', dest.x, dest.y, dest.z);
+    // What the pathfinder may build a way with, when left to itself: dirt and cobblestone.
+    assert.equal(walkedBy.length, 1);
+    assert.deepEqual(walkedBy[0].scafoldingBlocks, []);
+    assert.equal(walkedBy[0].allow1by1towers, false);
 });
