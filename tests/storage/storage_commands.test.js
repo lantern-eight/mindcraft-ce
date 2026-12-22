@@ -5,7 +5,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import settings from '../../settings.js';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand, getCommands, isAction, parseCommandMessage } from '../../src/agent/commands/index.js';
 import { createChestBook, loadChestBook } from '../../src/agent/storage/chest_book.js';
@@ -534,11 +533,10 @@ test('what was said about a chest is forgotten once the bot sees the chest is go
     assert.equal(book.ownerOf(found('0,64,0')), 'Alice');
 });
 
-test('chest sorting is listed in MindServer\'s settings with the same default, or an agent made there would lose it', () => {
+test('chest sorting is listed in MindServer\'s settings, on by default, or an agent made there would lose it', () => {
     const spec = JSON.parse(readFileSync('src/mindcraft/public/settings_spec.json', 'utf8'));
     assert.ok(spec.chest_sorting, 'chest_sorting is missing from settings_spec.json');
-    assert.equal(spec.chest_sorting.default, settings.chest_sorting);
-    assert.equal(settings.chest_sorting, true);
+    assert.equal(spec.chest_sorting.default, true);
 });
 
 test('the setting turns the chest commands on, and what the bot is told about chests is kept between runs', async () => {

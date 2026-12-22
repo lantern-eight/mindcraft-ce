@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: CC0-1.0
+// What settings.js ships with is what an agent made through the MindServer gets by default, for the settings that
+// decide how the bot plays. settings.js is also where people set up their own bot, so this is checked only while
+// the file is as it was committed.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import settings from '../settings.js';
+
+const spec = JSON.parse(readFileSync(new URL('../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
+// 1 means it differs. Without Git, or a commit to compare with, it is taken for the shipped one.
+const changed = spawnSync('git', ['diff', '--quiet', 'HEAD', '--', 'settings.js'], { cwd: new URL('..', import.meta.url), stdio: 'ignore' }).status === 1;
+
+const SAME = [
+    'minecraft_edition', 'fair_play', 'fair_play_custom', 'good_neighbor', 'world_memory', 'chest_sorting', 'store_and_fetch',
+    'threat_reflexes', 'smelting', 'explore', 'farming', 'stuck_recovery', 'tool_care', 'trips', 'corridors', 'corridors_custom',
+    'prompt_caching', 'training', 'andy_data_sharing', 'restrict_to_inventory', 'allow_insecure_coding',
+];
+
+test('settings.js ships with the defaults the MindServer gives', { skip: changed && 'settings.js here is set up for a bot of its own' }, () => {
+    for (const key of SAME) {
+        assert.ok(spec[key], `${key} is missing from settings_spec.json`);
+        assert.deepEqual(settings[key], spec[key].default, `${key} has another default in settings.js`);
+    }
+    // left to the edition, which minecraft_edition then switches alone
+    assert.equal(settings.minecraft_version, null);
+    assert.equal(settings.port, null);
+});

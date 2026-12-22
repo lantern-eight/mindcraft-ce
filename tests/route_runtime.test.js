@@ -70,7 +70,7 @@ function setup(t, script = []) {
     bot.on('action_start', ({ action }) => labels.push(action));
     const agent = {
         name: 'Bot', bot, shut_up: true, blocked_actions: [],
-        prompter: { profile: { cartography_enabled: true }, getInitModes: () => null },
+        prompter: { profile: { cartography_enabled: true, topography_routing: true }, getInitModes: () => null },
         self_prompter: { isActive: () => false, stopLoop() {}, handleUserPromptedCmd() {} },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; stopLeg?.(); },

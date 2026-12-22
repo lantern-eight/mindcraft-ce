@@ -102,11 +102,9 @@ test('on the bot\'s own idea it does not take from a player\'s chest', async () 
 });
 
 test('the setting is on by default, listed for MindServer, and off leaves the commands out', async () => {
-    const { default: settings } = await import('../../settings.js');
     const { readFileSync } = await import('node:fs');
     const spec = JSON.parse(readFileSync(new URL('../../src/mindcraft/public/settings_spec.json', import.meta.url), 'utf8'));
-    assert.equal(settings.store_and_fetch, true);
-    assert.equal(spec.store_and_fetch?.default, settings.store_and_fetch);
+    assert.equal(spec.store_and_fetch?.default, true);
     const other = { name: 'Other', bot: fakeChestBot().bot };
     other.bot.on = () => {};
     const off = installStorage(other, { config: { chest_sorting: true, store_and_fetch: false, host: 'h', port: 1, world_id: 'w2' },
