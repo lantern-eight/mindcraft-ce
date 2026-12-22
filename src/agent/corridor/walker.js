@@ -20,29 +20,30 @@
 //     a way that is clearly better, not at every tile that comes into view.
 //
 // A leg that goes down into a hollow beside its way and stops getting on there is stopped sooner than any
-// other, and the bot climbs back to where the leg began, by the way it came down. A hollow is ground well under
-// both where the leg began and the ground the map holds for the tile the leg is steered at. The spots it went through
-// down there are places its routes go round for a while (fair legs' `shun`), so the next leg keeps to the high
-// ground. Down there every wall hides ground the bot has not seen, which a route takes for a way up, and the
-// bot walks to one after another; the way it came down is the one way out it knows. That goes for a hollow
-// whose floor is under the ground too: the open ground on the way down to it is the hollow's own side, not a
-// way out.
+// other, and the bot climbs out: back to where the leg began, or up to any open ground about as high (out_goal.js).
+// A hollow is ground well under both where the leg began and the ground the map holds for the tile the leg is
+// steered at. Down there every wall hides ground the bot has not seen, which a route takes for a way up, and the
+// bot walks to one after another. So nothing else is tried until it is out: the trip keeps the hollow in mind, no
+// leg sets out from the bottom, and the climb goes on for as long as it gets higher or digs. The spots the bot went
+// through down there are places its routes go round for a while once it is out (fair legs' `shun`), so the next leg
+// keeps to the high ground. That goes for a hollow whose floor is under the ground too: the open ground on the way
+// down to it is the hollow's own side, not a way out.
 //
 // The walk ends, and the walk to the goal itself is planned as before, when the goal is near, when a goal
 // lies deep in the ground (a player heads for the way in they know), when the bot is underground with no way
-// back to the daylight, or when leg after leg fails. A bot that finds itself underground on the way goes
+// back to the daylight nor up to it, or when leg after leg fails. A bot that finds itself underground on the way goes
 // back out and round, as on any long walk (legs/long_walk.js). And it stops, handing the trip back to
 // whoever sent the bot with the reason, when something changes on the way that a player would stop and think
 // about: hurt, hungry, night, a way much longer than it looked, someone near (hand_back.js).
 //
 // It runs from travel_guide.js in place of stretches when it is installed (install.js), so it needs no hook
 // of its own in skills.js. A leg is itself a goToGoal: a mark on the bot stops it from starting another.
-import pf from 'mineflayer-pathfinder';
 import { fairLegsOf } from '../legs/fair_legs.js';
-import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, backToDaylight, daylightWatch, noteEnd } from '../legs/long_walk.js';
+import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, lastOpen, backToDaylight, daylightWatch, noteEnd } from '../legs/long_walk.js';
 import { createTileMap, tileOf, tileKey, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';
 import { GoalRegion } from './leg_goal.js';
+import { GoalOut } from './out_goal.js';
 import { reasonsNow, handBackWatch, handBackText } from './hand_back.js';
 
 export const FROM = 96;      // a goal farther than this is walked to along a corridor
@@ -57,11 +58,14 @@ const GOT_ON = 2;            // blocks nearer its aim, or higher than it had bee
 const LEG_STILL_MS = 40_000; // a leg that hasn't got on in this long is stopped
 const LEG_MOST_MS = 120_000; // and no leg goes on longer than this
 const LEG_HOLLOW_MS = 15_000; // a leg down in a hollow that hasn't got on in this long is stopped
-const BACK_MOST_MS = 30_000; // how long the climb back out of a hollow may take
+const BACK_MOST_MS = 30_000; // how long the climb out of a hollow may go on without getting higher or digging a block
+const OUT_MOST_MS = 300_000; // and how long it may take in all
+const OUT_TRIES = 3;         // climbs out of one hollow before the walk goes on from the bottom of it
 const GLANCE_MS = 1000;      // how often the bot takes in the land far off as it walks
 const HOLLOW = 5;            // blocks under where a leg began at which the bot is down in a hollow
+const HOLLOW_ACROSS = 48;    // blocks from where the bot came down that a hollow is taken to reach
 const LOW_APART = 8;         // blocks between the spots of a hollow that are kept, and from where the leg began
-const LOW_MOST = 12;         // how many of them are kept
+const LOW_MOST = 16;         // how many of them are kept
 const FELL = 3.5;            // a drop of this many blocks in one fall is a crossing one way only
 const SAME_GOAL = 8;         // blocks: a goal this near the last walk's is the same trip
 const TRIP_KEPT_MS = 10 * 60_000; // how long a trip's corridor is kept to after its last leg
@@ -109,6 +113,11 @@ function noteStep(bot, state) {
     state.last = { tile, y: position.y };
 }
 
+/** Adds where the bot is, well under the rim of a hollow, to the spots it went through down there. */
+function keepLow(low, here, rim) {
+    if (rim.y - here.y >= HOLLOW && low.length < LOW_MOST && [rim, ...low].every(spot => spot.distanceTo(here) >= LOW_APART)) low.push(here.clone());
+}
+
 /**
  * Walks a bot with fair legs toward a far goal along a corridor, a leg at a time, and returns when the goal is
  * near enough to plan to, or the corridor has stopped getting it nearer. Does nothing for a bot without fair
@@ -151,13 +160,13 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const state = stateOf(bot), { map } = state;
     // A walk to the goal of the last one, soon after it, is the same trip going on: its corridor is kept to.
     if (!state.trip || Math.hypot(state.trip.to.x - to.x, state.trip.to.z - to.z) > SAME_GOAL || Date.now() - state.trip.at > TRIP_KEPT_MS) {
-        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null, setOff: new Set(), undone: 0 };
+        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null, setOff: new Set(), undone: 0, hollow: null, outOf: [], notOut: [] };
     }
     const trip = state.trip, goalTile = tileOf(to.x, to.z);
     state.last = null;
     state.handBack = null;
 
-    let walked = 0, fails = 0, why = null, legOn = null, glanced = 0, look = true, inHollow = false, backUntil = 0;
+    let walked = 0, fails = 0, why = null, legOn = null, glanced = 0, look = true, inHollow = false, climb = null;
     // The bot is looked at as it goes: its crossings from tile to tile are noted, the land it sees far off is
     // taken in, a spot in the open joins its trail, a leg that has run underground too long is stopped when
     // there is a spot to go back to, and so is one that has stopped getting on or gone on too long, and a
@@ -166,12 +175,17 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
         watchMs, underMs,
         also: () => {
             noteStep(bot, state);
-            if (backUntil && Date.now() >= backUntil) {
-                backUntil = 0;
+            const now = Date.now(), here = bot.entity.position;
+            // A climb out of a hollow gets on while it goes higher than it has been, or digs its way (dugOn).
+            if (climb && here.y >= climb.highest + 1) Object.assign(climb, { highest: here.y, until: now + backMs });
+            if (climb && now >= Math.min(climb.until, climb.end)) {
+                climb = null;
                 bot.pathfinder?.setGoal(null);
             }
+            // Where the climb takes the bot down there is the hollow as well: a way it walked to a wall and no further
+            // is no way to come back by.
+            if (climb && trip.hollow) keepLow(trip.hollow.low, here, trip.hollow.rim);
             if (!legOn) return;
-            const now = Date.now(), here = bot.entity.position;
             if (glance && now - glanced >= GLANCE_MS) { glanced = now; glance(bot, map); legOn.goal.fresh(); }
             // A leg is getting on while the bot keeps coming nearer its aim than it has been, or keeps
             // climbing higher than it has been: one going back and forth at the foot of a face, or down
@@ -182,7 +196,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             const down = legOn.start.y - here.y >= HOLLOW && legOn.aimGround !== null && legOn.aimGround - here.y >= HOLLOW;
             if (!down) legOn.downSince = null;
             else legOn.downSince ??= now;
-            if (down && legOn.low.length < LOW_MOST && [legOn.start, ...legOn.low].every(spot => spot.distanceTo(here) >= LOW_APART)) legOn.low.push(here.clone());
+            if (down) keepLow(legOn.low, here, legOn.start);
             const near = legOn.goal.across({ x: Math.floor(here.x), z: Math.floor(here.z) });
             if (near <= legOn.nearest - GOT_ON || here.y >= legOn.highest + GOT_ON) {
                 legOn.nearest = Math.min(legOn.nearest, near);
@@ -198,12 +212,66 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             }
         },
     });
+    const dugOn = () => { if (climb) climb.until = Date.now() + backMs; };
+    // The hollow the bot is down in, for as long as it is well under where it came down from. It is the trip's, not
+    // the leg's: a leg that sets out from the bottom would take the bottom for where it began, and the bot would
+    // walk its rounds down there.
+    const downIn = () => {
+        if (trip.hollow && trip.hollow.rim.y - bot.entity.position.y < HOLLOW) trip.hollow = null;
+        return trip.hollow;
+    };
+    const wentDown = (rim, low = []) => {
+        if (trip.notOut.some(spot => spot.distanceTo(rim) <= LOW_APART)) return;
+        trip.hollow ??= { rim: rim.clone(), low: [], tries: 0 };
+        trip.hollow.low.push(...low);
+    };
+    /**
+     * Climbs out of the hollow the bot is down in, back to where it came down from or up to other open ground as
+     * high. The spots it went through down there are shunned once it is out, so the climb itself pays nothing for
+     * them. Not when it isn't out: those spots are the way it came down, and may be the one way up it knows.
+     */
+    const climbOut = async hollow => {
+        look = true;
+        log(bot, 'This way leads down into a hollow with no way on. Going back up to find another.');
+        const now = Date.now();
+        climb = { highest: bot.entity.position.y, until: now + backMs, end: now + OUT_MOST_MS };
+        bot.on?.('diggingCompleted', dugOn);
+        // The climb is the walk's own way out of being stuck, and the bot has stood at the bottom a while by then:
+        // the unstuck reflex, which steps a bot off after 20 s still, would stop it.
+        const release = holdStuck?.(bot) ?? (() => {});
+        try {
+            await walk(bot, new GoalOut(hollow.rim, HOLLOW - 1, (x, y, z) => legs.roofOver(x, y, z)));
+        } catch (error) {
+            if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
+            // A climb that fell short is judged by where it left the bot.
+        } finally {
+            release();
+            climb = null;
+            bot.off?.('diggingCompleted', dugOn);
+            if (!downIn()) {
+                for (const spot of hollow.low) legs.shun?.(spot.x, spot.y, spot.z);
+                trip.outOf.push(hollow.rim);
+            }
+        }
+        noteEnd(bot, downIn() ? 'stillDown' : 'climbedBack', left(), walked);
+        if (downIn() && ++hollow.tries >= OUT_TRIES) {
+            trip.notOut.push(hollow.rim);
+            trip.hollow = null;
+        }
+        state.last = null;
+    };
     setOnLongWalk(bot, true);
     try {
         while (walked < MOST_LEGS && left() > NEAR && fails < MOST_FAILS) {
             if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw new Error('Travel interrupted'); }
             watch.look();
+            if (downIn()) {
+                await climbOut(trip.hollow);
+                continue;
+            }
             if (legs.underground?.()) {
+                // Where the bot last stood in the open: taken before the walk back, which shortens that trail.
+                const mouth = lastOpen(bot);
                 let back = null;
                 try {
                     back = await backToDaylight(bot, legs, walk, log);
@@ -216,7 +284,13 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                     const turned = tileOf(back.turned.x, back.turned.z);
                     for (const tile of neighborsOf(turned.tx, turned.tz)) map.mark(tile, turned, 'underground');
                 }
-                if (!back?.out) { why = 'underground'; break; }
+                if (!back?.out) {
+                    // No way back out on foot, or none left to try: up and out, when the daylight is well above.
+                    if (mouth) wentDown(mouth, [bot.entity.position.clone()]);
+                    if (downIn()) continue;
+                    why = 'underground';
+                    break;
+                }
                 noteEnd(bot, 'wentBack', left(), walked);
                 watch.inTheOpen();
                 state.last = null;
@@ -284,17 +358,23 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
 
             const began = Date.now(), start = bot.entity.position.clone(), planMs = began - planning;
             walked++;
-            const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed }));
+            // Where the map can only guess at a tile's ground, a leg may end at any height: the guess may be wrong. Not
+            // beside a hollow the bot has climbed out of. There the low ground is known for what it is, and a leg that
+            // could end on it would lead straight back down.
+            const byHollow = tile => trip.outOf.some(rim => Math.hypot((tile.tx + 0.5) * TILE - rim.x, (tile.tz + 0.5) * TILE - rim.z) <= HOLLOW_ACROSS);
+            const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed: guessed || byHollow(tile) }));
             const low = [];
             const leg = legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, start, low,
                 aimGround: map.groundOf(aim.tx, aim.tz, { guessed: true }), downSince: null };
             inHollow = false;
+            let noWayOn = false;    // the leg ended by itself, with no way on that it could find or walk
             watch.walking(true);
             try {
                 await walk(bot, region);
             } catch (error) {
                 if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
                 // A leg that couldn't be walked all the way is judged, as any, by where it left the bot.
+                noWayOn = legOn === leg;
             } finally {
                 legOn = null;
                 watch.walking(false);
@@ -303,21 +383,26 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
 
             const here = bot.entity.position;
             const at = tileHere(bot), ok = region.isEnd({ x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) });
-            // A leg stopped under the ground down in a hollow (the daylight watch stops one there sooner than the
-            // hollow rule) is one stopped in a hollow: the open ground on its way down was the hollow's own side,
-            // and gone back out along that the bot is still in it. It climbs back to where the leg began.
-            inHollow ||= !ok && leg.downSince !== null && Boolean(legs.underground?.());
+            // A leg that ends well under both where it began and the ground it was steered at is down in a hollow
+            // when it found no way on from there, and when it was stopped under the ground (the daylight watch stops
+            // one there sooner than the hollow rule): the open ground on its way down was the hollow's own side, and
+            // gone back out along that the bot is still in it.
+            inHollow ||= !ok && leg.downSince !== null && (noWayOn || Boolean(legs.underground?.()));
             let failed = null;
             // One stopped underground is no sign that the corridor is wrong: the bot goes back and round. One
             // stopped in a hollow is: the way led down into it.
             if (!ok && (inHollow || !(legs.underground?.() && wayBack(bot, Date.now())))) {
                 const gained = field.toGo(from) - field.toGo(at);
-                if (gained < GAINED) {
+                if (gained < GAINED || inHollow) {
                     failed = bot.entity.position.distanceTo(start) < MOVED ? 'noWay' : 'stalled';
                     // Every way on from here that the plan would take is marked: the leg was free to end in
                     // any tile nearer the goal, and reached none of them. So the next plan leaves this tile
                     // another way, and doesn't send the bot at the same ground by the tile beside it.
-                    for (const tile of neighborsOf(at.tx, at.tz)) if (field.toGo(tile) < field.toGo(at)) map.mark(at, tile, failed);
+                    // Out of a hollow the bot sets out again from where it went down, so the ways on from there that
+                    // led into it are marked too.
+                    for (const set of inHollow && !same(from, at) ? [at, from] : [at]) {
+                        for (const tile of neighborsOf(set.tx, set.tz)) if (field.toGo(tile) < field.toGo(set)) map.mark(set, tile, failed);
+                    }
                 }
             }
             fails = failed ? fails + 1 : ok ? 0 : fails;
@@ -325,30 +410,11 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             state.legs.push({ at: began, from: [from.tx, from.tz], aim: [aim.tx, aim.tz], end: [at.tx, at.tz], ok, why: failed,
                 ms: Date.now() - began, planMs, toGo: Math.round(field.toGo(at)) });
             if (state.legs.length > LEGS_KEPT) state.legs.shift();
-            // A leg stopped down in a hollow is walked back: the bot climbs out the way it knows, to where the leg
-            // began, and looks round before the next plan. The spots it went through down there are shunned
-            // once it is out, so the climb itself pays nothing for them. Not when it isn't out: those spots are
-            // the way it came down, and the one way up it knows. Shunned with the bot still at the bottom (its
-            // climb stopped by something else), its routes dug through rock instead of going back up them.
-            if (inHollow && !ok && low.length) {
-                look = true;
-                log(bot, 'This way leads down into a hollow with no way on. Going back up to find another.');
-                backUntil = Date.now() + backMs;
-                // The climb is the walk's own way out of being stuck, and the bot has stood at the bottom a
-                // while by then: the unstuck reflex, which steps a bot off after 20 s still, stopped it.
-                const release = holdStuck?.(bot) ?? (() => {});
-                try {
-                    await walk(bot, new pf.goals.GoalNear(Math.floor(start.x), Math.floor(start.y), Math.floor(start.z), 2));
-                } catch (error) {
-                    if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
-                    // A climb back that fell short is judged by where it left the bot.
-                } finally {
-                    release();
-                    backUntil = 0;
-                    if (start.y - bot.entity.position.y < HOLLOW) for (const spot of low) legs.shun?.(spot.x, spot.y, spot.z);
-                }
-                noteEnd(bot, 'climbedBack', left(), walked);
-                state.last = null;
+            // A leg stopped down in a hollow is walked back: the bot climbs out before anything else, and looks
+            // round before the next plan.
+            if (inHollow && !ok) {
+                wentDown(start, low.length ? low : [bot.entity.position.clone()]);
+                if (downIn()) await climbOut(trip.hollow);
             }
         }
         why ??= left() <= NEAR ? 'near' : fails >= MOST_FAILS ? 'stale' : 'most';

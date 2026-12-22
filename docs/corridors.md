@@ -175,23 +175,37 @@ A leg is stopped when it has stopped getting on: for 40 seconds the bot has come
 steered at and has climbed no higher, as when it paces the foot of a face. No leg goes on for more than 2
 minutes.
 
-**Down in a hollow** it is stopped sooner. A hollow is ground 5 blocks or more under both where the leg began
+### Down in a Hollow
+
+A leg down in a hollow is stopped sooner. A hollow is ground 5 blocks or more under both where the leg began
 and the ground the map holds for the tile the leg is steered at; low ground the way leads down to, a valley
 floor, is none. A bot that has been down in one for 15 seconds, and has not got on for as long, has gone down
-into a hollow beside its way. Down there every wall hides ground it has not
-seen, which a route takes for a way up, so it would walk to one after another. Instead it climbs back to where
-the leg began, by the way it came down, which is the one way out it knows, and looks round. The spots it went
-through down there are places its routes go round for three minutes, so the next leg keeps to the high ground.
-The climb back is given 30 seconds; a bot that can't get back up goes on from where it is, and shuns none
-of the spots, which are the one way up it knows. While it climbs, the unstuck reflex stands aside, as it does
-for the stuck ladder's rungs: the bot has stood at the bottom a while by then, and the reflex took it for stuck
-and stopped the climb. A leg going
-downhill on its way comes nearer its aim with every step, and is left alone.
+into a hollow beside its way. So has one whose leg ends there with no way on, or running underground: a hollow's
+floor can be under the ground, under an overhang or in a cave mouth. A leg going downhill on its way comes
+nearer its aim with every step, and is left alone.
 
-A hollow's floor can be under the ground, under an overhang or in a cave mouth. A leg stopped there for running
-underground is one stopped in a hollow too, and climbs back to where it began, as above; the leg counts as
-failed. Going back out to the daylight along the trail, as from any other way underground, the bot stopped on
-the open ground of the hollow's own side, still in the hollow, and every leg after began down there.
+Down there every wall hides ground it has not seen, which a route takes for a way up, so it would walk to one
+after another. Instead it climbs out, before anything else:
+
+- **To where it came down from, or to any open ground about as high.** A bot that slid down a face, or was carried
+  over a ledge by water, often can't get back up there. A player looks for any place where the open ground can be
+  reached again, on the far side as well.
+- **By every way a player has.** A climb out swims up a waterfall, which no other walk does: the water that pours
+  into a hole is often the way out of it for a player with empty hands. With no way out on foot or by water, it
+  builds or digs, rock by hand if there is no pickaxe ([stuck-recovery.md](stuck-recovery.md)), steered up and not
+  toward the goal.
+- **For as long as it gets on:** higher than it has been, or another block dug, every 30 seconds, for five minutes
+  at most. The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has
+  stood at the bottom a while by then, and the reflex would take it for stuck.
+- **Until it is out.** The hollow is the trip's to remember, not the leg's. No leg sets out from the bottom: one
+  that did would take the bottom for where it began, and the bot would walk its rounds down there. Only after
+  three climbs that fell short does the walk go on from where the bot is.
+
+Once it is out, the spots it went through down there are places its routes go round for three minutes, and the
+ways on that led into the hollow count as failed, so the next leg keeps to the high ground. Nor does a leg end on
+low ground within 48 blocks of where the bot went down: where the map can only guess at a tile's ground, a leg may
+elsewhere end at any height, since the guess may be wrong, and there that led straight back down. Not before: they are
+the way it came down, and may be the one way up it knows.
 
 The next plan goes round the mark where another way is cheaper, and comes back to it where none is. Six failed
 legs in a row end the corridor, and the walk is planned to the goal itself, as a walk with no corridor is.
@@ -269,6 +283,7 @@ out by walking.
 | `src/agent/corridor/tiles.js` | The tile map: surveys, walked and failed crossings, and what a crossing costs. Never touches the game |
 | `src/agent/corridor/field.js` | The plan: the cost to the goal from every tile round the trip, and the corridor down it |
 | `src/agent/corridor/leg_goal.js` | The pathfinder goal of a leg: a region of tiles |
+| `src/agent/corridor/out_goal.js` | The pathfinder goal of a climb out of a hollow: up, to where the bot came down from or any open ground about as high |
 | `src/agent/corridor/walker.js` | The walk: plan, leg, judge, mark, plan again |
 | `src/agent/corridor/survey.js` | Reads the ground round the bot from world memory into the map |
 | `src/agent/perception/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
@@ -289,12 +304,14 @@ of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed bac
   way the corridor goes.
 - `tests/corridor/corridor_walker.test.js`: the walk over a drawn land: a wall gone round, a pocket left, the way back
   kept to, a drop not climbed, a cave mouth turned from, a hole not taken for arriving or steered into, a
-  look round before the first plan and after a failed leg, a trip handed back once when the bot is hurt.
+  hollow climbed out of before anything else, a look round before the first plan and after a failed leg, a trip handed back once when the bot is hurt.
 - `tests/corridor/corridor_hand_back.test.js`: the reasons to hand a trip back, and that only a change counts, once.
 - `tests/corridor/corridor_map_route.test.js`: when the map route goes, when the corridor walk takes over from it, and
   what it hands back. `tests/route_runtime.test.js` runs `!goToCoordinates` through it on the action runtime.
 - `tests/corridor/corridor_survey.test.js`: the survey from world memory, and the ways someone laid.
 - `tests/perception/perception_skyline.test.js`: what is in view from far off.
+- Live: `tests/live/pit_scenarios.js` puts the bot at the bottom of a real flooded hollow, and it has to be out in the
+  time a player with bare hands would need, and stay out.
 - Live: the routing head-to-head takes `--planner=stretches`, `tiles`, `heights` or `far`, and
   `tests/live/fleet.js` passes it on, so two rounds compare two planners on the same routes.
   `tests/live/round_check.js` puts two rounds side by side by more than arrivals and times: the spells a
