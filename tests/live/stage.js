@@ -263,10 +263,13 @@ async function javaStage(port) {
          * `{ name, count, key }` or null for each of its slots. Two stacks with one `key` are the same thing; a
          * worn tool has another than a new one. A Java console reads any block the server has loaded and tells
          * no number of slots, so `slots` says how many the block has; each half of a double chest is a block
-         * of its own.
+         * of its own. Throws with the code NO_CONTAINER when the block there holds nothing by its kind, or the
+         * server has not loaded it.
          */
         async contents(bot, x, y, z, { slots = 27 } = {}) {
-            const [, items] = await ask(`data get block ${x} ${y} ${z} Items`, /has the following block data: (.*)/);
+            const [answer, items] = await ask(`data get block ${x} ${y} ${z} Items`,
+                /has the following block data: (.*)|is not a block entity|Found no elements matching|is not loaded/);
+            if (items === undefined) throw Object.assign(new Error(`no container at ${x}, ${y}, ${z}: the server says "${answer}"`), { code: 'NO_CONTAINER' });
             const held = new Array(slots).fill(null);
             for (const entry of printedItems(items)) {
                 const name = entry.match(/id: "minecraft:([a-z0-9_]+)"/)[1];
