@@ -2855,6 +2855,16 @@ test('brittle ice costs more the further it has cracked, and ice cracked through
     const round = planRoute(open.bot, new pf.Movements(open.bot), near(14, 1, 0, 0));
     assert.equal(round.status, 'success');
     assert.ok(!round.cells.some(onIce), `round the crevasse: ${round.cells.join(' ')}`);
+    // Nor over its corner: a slantwise step past one stands on the ice for a tick, and cracks it.
+    const slant = round.cells.map(cell => cell.split(',').map(Number)).filter(([x, , z], i, cells) => {
+        if (!i || cells[i - 1][0] === x || cells[i - 1][2] === z) return false;
+        return onIce(`${x},1,${cells[i - 1][2]}`) || onIce(`${cells[i - 1][0]},1,${z}`);
+    });
+    assert.deepEqual(slant, [], `no corner of the ice is cut: ${round.cells.join(' ')}`);
+    const corner = setup(crevasse(false), { position: [3.5, 1, -2.5] });
+    corner.lookAround();
+    const byCorner = movesFrom(new pf.Movements(corner.bot), 3, 1, -2);
+    assert.equal(byCorner['4,1,-3'].cost, byCorner['2,1,-3'].cost + 8, 'a step across the corner costs what one onto the ice does');
 
     // Walled in, the ice is the only way: it is crossed, each step at a price, and nothing is dug or set down.
     const onto = age => {
