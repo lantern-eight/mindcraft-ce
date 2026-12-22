@@ -68,6 +68,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   "Stopped." and followed on the next time it had been idle, after picking up an item for one; a bot working on
   a `!goal` went back to it seconds later. A plain stop now ends both, and a follow the Brain stops or replaces
   is not taken up again either. `!stop` leaves a `!goal` on, as it says when it does.
+- **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
+  took the task finished before that one for the latest, and gave the note to it as new work.
 
 ## [2.2.0] - 2026-12-22
 
