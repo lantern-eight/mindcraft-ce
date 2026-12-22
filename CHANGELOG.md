@@ -89,6 +89,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A bot that restarts can take its conversation up again.** The other bot gives a partner up ten seconds after it
   left the game, and then heard nothing it said once it was back: the restarted bot talked to no one and was asked
   again and again about an answer that never came.
+- **A bot asked to speak up again speaks to the bot it waits for.** When that one had not said anything yet, the
+  words went to open chat, where no bot listens, so the wait went on and the model was asked again.
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
 
