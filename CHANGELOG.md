@@ -36,6 +36,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
   hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
   the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
+- **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
+  Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
+  nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.
 
 ## [2.2.0] - 2026-12-22
 

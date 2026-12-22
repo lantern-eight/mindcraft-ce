@@ -146,6 +146,21 @@ test('a Brain that stops the task and answers the player in one reply is not ask
     await system.handleMessage('Player','That is enough stone, thanks.');
     assert.equal(system.currentDirective,null);assert.equal(counts().brainCalls,1);assert.deepEqual(said.map(s=>s[1]),['Stopped mining.']);
 });
+test('a Brain that says what it will do and then only waits is told nothing is under way, once',async t=>{
+    const {system,said,counts}=setup(t,[["I'll look around for it.",[call('wait')]],turn(call('directTask',{objective:'Find the gold block'}))]);
+    const started=[];system.task.performTask=objective=>{started.push(objective);return new Promise(()=>{});};
+    await system.handleMessage('Player','Go and stand on the gold block.');
+    assert.deepEqual(started,['Find the gold block']);assert.equal(counts().brainCalls,2);assert.deepEqual(said,[]);
+    assert.ok(system.brain.message_history.some(m=>m.role==='tool'&&/nothing will wake you/.test(m.content)));
+});
+test('a Brain that waits again, or waits while a task is running, is left to wait',async t=>{
+    const idle=setup(t,[['Nothing to do.',[call('wait')]],['Still nothing.',[call('wait')]]]);
+    await idle.system.handleMessage('Player','Thanks!');assert.equal(idle.counts().brainCalls,2);
+    const busy=setup(t,[['The task goes on.',[call('wait')]]]);
+    busy.system.task.performTask=()=>new Promise(()=>{});
+    await busy.system.startDirective({objective:'Mine sixty stone'},'Player');
+    await busy.system.handleMessage('Player','Looking good!');assert.equal(busy.counts().brainCalls,1);
+});
 test('a Task that calls stop while working its job goes on with the job',async t=>{
     const {system,agent,counts}=setup(t,[turn(call('directTask',{objective:'Cancel the mining. Craft a chest.'}))],
         [turn(call('stop')),turn(call('taskDone',{summary:'Crafted a chest'}))]);
