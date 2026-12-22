@@ -66,6 +66,7 @@ const OUT_TRIES = 3;         // climbs out of one hollow before the walk goes on
 const GLANCE_MS = 1000;      // how often the bot takes in the land far off as it walks
 const HOLLOW = 5;            // blocks under where a leg began at which the bot is down in a hollow
 const HOLLOW_ACROSS = 48;    // blocks from where the bot came down that a hollow is taken to reach
+const WALKED_OUT = 80;       // and this far off across, the bot is no longer in it, however low it stands
 const LOW_APART = 8;         // blocks between the spots of a hollow that are kept, and from where the leg began
 const LOW_MOST = 16;         // how many of them are kept
 const FELL = 3.5;            // a drop of this many blocks in one fall is a crossing one way only
@@ -221,9 +222,10 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const dugOn = () => { if (climb) climb.until = Date.now() + backMs; };
     // The hollow the bot is down in, for as long as it is well under where it came down from. It is the trip's, not
     // the leg's: a leg that sets out from the bottom would take the bottom for where it began, and the bot would
-    // walk its rounds down there.
+    // walk its rounds down there. Low ground farther off than a hollow reaches is another place: the bot walked out.
     const downIn = () => {
-        if (trip.hollow && trip.hollow.rim.y - bot.entity.position.y < HOLLOW) trip.hollow = null;
+        const { rim } = trip.hollow ?? {}, here = bot.entity.position;
+        if (rim && (rim.y - here.y < HOLLOW || Math.hypot(rim.x - here.x, rim.z - here.z) > WALKED_OUT)) trip.hollow = null;
         return trip.hollow;
     };
     const wentDown = (rim, low = []) => {

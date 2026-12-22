@@ -168,7 +168,7 @@ const VINE_CLIMB_PRICE = 6;
 // Each block swum up a waterfall costs this much on top, on the walks that may do it (upFalls): it is slow, and
 // a swimmer who loses the stream falls.
 const FALLS_CLIMB_PRICE = 5;
-// The tallest waterfall a route swims up, in blocks: a fall from the top of it is one the bot lives through.
+// The tallest waterfall a route swims up, in blocks: a fall from the top of it is one an unhurt bot lives through.
 const FALLS_MOST = 16;
 // Farmland is a field someone sowed. A player walks round a field rather than across it, and never jumps or
 // drops onto one. So a step onto farmland costs FIELD_PRICE on top; one that lands on it, down a drop or at the
