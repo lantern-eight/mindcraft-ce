@@ -118,9 +118,10 @@ export class AgentSystem {
         if(interrupted()||!decision) return false;
         if(decision.operations) {
             let errorText='',terminal=false;
-            // A Brain that writes what it is about to do ("I'll look around first") and then only waits has started
-            // nothing, its words went to nobody, and no event will come. It is told so, once.
-            const idleWait=steps===0&&source!=='system'&&!message.startsWith('[Supervision event]')&&!this.currentDirective&&
+            // What a Brain writes beside a wait goes to nobody. With no job under way that loses the answer to a
+            // finished job, or leaves one it only said it would start ("I'll look around first"), and no event will
+            // come. It is told so, once.
+            const idleWait=steps===0&&source!=='system'&&!this.currentDirective&&
                 Boolean(decision.text?.trim())&&!decision.operations.some(call=>['directTask','injectNote','say'].includes(call.name));
             for(const call of decision.operations) {
                 if(interrupted()) {this.toolResult(call,'Cancelled before execution.');continue;}
