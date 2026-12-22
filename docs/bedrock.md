@@ -143,8 +143,9 @@ they are written down so nobody looks into them again.
   opening a trapdoor from 7 and a hit from 6 (it doesn't check attack range unless told to). Set to enforce
   it with no tolerance, it refuses hits past 3. Fair play holds the bot to 5 blocks for blocks and 3 for
   hits by itself, on either edition.
-- **Spreading water and lava aren't named `flowing_water` and `flowing_lava`** as on Java. They read as
-  `water` and `lava` with a `liquid_depth` state.
+- **Running water and lava are named `water` and `lava`,** with how far they have run in the `liquid_depth` state. The
+  game data also has `flowing_water` and `flowing_lava`, but the server sends neither: not for a stream or a lava
+  flow in a natural world, nor for one that is just spreading (1.26.71).
 - **The adapter's `updateSign` is ignored** unless the server opened that sign for the bot first. No skill
   writes signs.
 - **The names of an entity's extended flags are one off.** The installed data lists the first of them,

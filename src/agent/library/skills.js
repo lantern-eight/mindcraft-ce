@@ -5622,7 +5622,7 @@ export async function digDown(bot, distance = 10) {
         }
 
         // Check for lava, water
-        // By their Java names (edition seam): Bedrock's spreading lava is "flowing_lava".
+        // By their Java names (edition seam), whichever of its two names for a liquid the game gives.
         const targetName = mc.javaNameOf(targetBlock.name), belowName = mc.javaNameOf(belowBlock.name);
         if (targetName === 'lava' || targetName === 'water' ||
             belowName === 'lava' || belowName === 'water') {
