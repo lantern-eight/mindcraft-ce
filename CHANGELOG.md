@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
+Falls, mostly on Bedrock Edition. Sneaking at an edge now holds the bot there, a landing on the lip of a cliff
+no longer slides off it, a jump nobody asked for is gone, and digging down no longer steps through a sulfur
+cave's roof. A block placed right after a pickup goes in. And the pathfinder comes from its upstream's `master`,
+which changes no walk. In the full live round every scene passed on both editions and nobody died; two trips of
+142 ran out of time, one climbing out of a cave on Bedrock and one in a flooded pit on Java, both spots older
+releases get stuck in too.
+
 ### Fixed
 
 - **On Bedrock, a block placed right after picking one up is no longer refused.** A Bedrock server takes a
@@ -3770,7 +3779,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0
 [1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2
 [1.54.1-bedrock.1.57.1]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.0-bedrock.1.57.0...v1.54.1-bedrock.1.57.1

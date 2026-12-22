@@ -6,7 +6,7 @@ fork already has, and goes in cleanly. Each pull request says why the fix is nee
 
 How a fix is made and offered is in [AGENTS.md](../AGENTS.md), "Fixes to Inherited Code".
 
-*As of `2.0.0`.* A line is removed once its fix is merged upstream and this fork is on a release
+*As of `2.1.0`.* A line is removed once its fix is merged upstream and this fork is on a release
 that has it. A fix that is declined stays on `main`, and its line says so.
 
 ## Mindcraft-CE
