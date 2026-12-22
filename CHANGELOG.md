@@ -73,6 +73,13 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   (`listen_cooldown`), which are answered together, a Brain was given only the last: "craft a chest", "and put it by
   the well" was answered as if only the well had been mentioned. A plain "stop" followed by the next request was
   lost in the same way. It now acts at once, without waiting out that second.
+- **A bot that ends a conversation with another bot tells it so.** With native tools, the default,
+  `endConversation` closed the conversation on the bot's own side only. The other one waited for an answer, and was
+  told after 30 seconds, then 60, 120 and so on, that none had come: a model call each time, for as long as
+  it ran. The same happened with text commands when `show_command_syntax` was `"shortened"` or `"none"`, and
+  after `!stfu`. Now the other bot is told in every case, and takes the end at once, busy or not. It finds it in
+  its history and answers nothing: until now a goodbye was a model call of its own
+  ([how](docs/agent-system.md#bots-talking-to-each-other)).
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
 

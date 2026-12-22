@@ -376,6 +376,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/place_block_cheat.test.js`, `tests/till_and_sow_cheat.test.js`, `tests/till_and_sow_survival.test.js`, `tests/collect_ripe_crops.test.js`, `tests/collect_without_collision.test.js`,
   `tests/collect_plant_base.test.js`, `tests/collect_dig_in_view.test.js`, `tests/chat_pieces.test.js`,
   `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`, `tests/deepinfra_provider.test.js`,
+  `tests/inventory_counts_armor.test.js`, `tests/novita_retry.test.js`, `tests/conversation_between_bots.test.js`, `tests/helpers/talking_agents.js`,
   `tests/create_agent_failure.test.js`, `tests/attack_input.test.js`,
   `tests/attack_lost_sight.test.js`, `tests/attack_player_name.test.js`, `tests/attack_reach.test.js`, `tests/bedrock/*.test.js`,
   `tests/defend_self_creeper.test.js`, `tests/avoid_enemies_creeper.test.js`, `tests/avoid_enemies_self_preservation.test.js`,
