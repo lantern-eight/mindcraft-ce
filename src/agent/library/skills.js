@@ -12,6 +12,8 @@ import { lookBeforeSearch } from './search_look.js';
 import { sparedBy } from './mob_rule.js';
 import { chestRefusal } from './chest_rule.js';
 import { leftAloneNote } from './left_alone.js';
+// Fork hook: what a light set down in an ice cave does to the icicles over it (see the module).
+import { litIciclesNote } from './icicles.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
 import { ask } from '../framework/index.js';
@@ -2377,7 +2379,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             if (useDelay) { await new Promise(resolve => setTimeout(resolve, blockPlaceDelay)); }
             bot.chat('/setblock ' + Math.floor(x) + ' ' + Math.floor(y) + ' ' + Math.floor(z-1) + ' ' + blockType + '[part=head]');
         }
-        log(bot, `Used /setblock to place ${blockType} at ${target_dest}.`);
+        log(bot, `Used /setblock to place ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
         return true;
     }
 
@@ -2538,7 +2540,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     try {
         if (item_name.includes('bucket')) {
             if (!await useToolOnBlock(bot, item_name, buildOffBlock)) return false;
-            log(bot, `Placed ${blockType} at ${target_dest}.`);
+            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, item_name, target_dest)}`);
             return true;
         }
         else {
@@ -2570,14 +2572,15 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             } finally {
                 if (sneak) bot.setControlState('sneak', false);
             }
-            log(bot, `Placed ${blockType} at ${target_dest}.`);
+            // Fork hook: a light among icicles brings them down; the one who asked is told (hook 88).
+            log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
             await new Promise(resolve => setTimeout(resolve, 200));
             return true;
         }
     } catch (err) {
         assertActionOwner(bot);
         if (desiredMatches(knownBlockAt(bot, target_dest))) {
-            log(bot, `Confirmed ${blockType} at ${target_dest} after placement feedback: ${err.message}.`);
+            log(bot, `Confirmed ${blockType} at ${target_dest} after placement feedback: ${err.message}.${litIciclesNote(bot, blockType, target_dest)}`);
             return true;
         }
         // a refusal can mean the item in hand is not really there, so check with the server before the next try
