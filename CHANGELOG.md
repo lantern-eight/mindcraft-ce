@@ -161,8 +161,6 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   slab, it planned a running jump over a gap to higher ground, worked out that it would fall short, waited, and
   planned the same jump again. Such a jump is not planned any more, and any step it can't make from a low block is
   given up after three tries, as from any other ground.
-### Fixed
-
 - **A frostbite throwing ice balls from a ledge is seen throwing.** How near one has to be before it fights by hand
   was measured across the ground alone, so one overhead or below, within three blocks across, was taken for a
   zombie about to bite: no cover and no shield. It is measured up and down as well, as the game does.
