@@ -17,6 +17,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ### Fixed
 
+- **Sneaking and climbing are as in the game in more places.** A sneaking bot is held at an edge over an open
+  trapdoor or a carpet, where it walked off. On Bedrock it climbs cave vines, with glow berries or without, and the
+  nether's vines. An open trapdoor over a ladder is climbed on every version that has it, 26.4's poplar one too, and
+  a closed one no more on 1.9 to 1.12. The fixes are in the physics fork (`v1.11.1-int.3`).
 - **The bot knows a parched for the archer it is.** The desert's skeleton shoots a bow, and was in none of the lists
   that say so: the bot walked up to it bare-handed, raised no shield at its shots, and "fight skeletons" left it
   out. It is now treated as a bogged is, which shoots at the same pace. Both editions.
