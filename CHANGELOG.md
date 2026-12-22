@@ -129,6 +129,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   in, following someone, taking cover, swimming to air, any walk along a way that breaks nothing) left those limits
   on the pathfinder, and what walked next was held to them: after setting a block down where it stood, a bot sent
   for logs could no longer build up to them. The movements are now put back as they were, also after a stop.
+- **Stepping back from the spot a block goes in breaks nothing.** Told to put a chest where it stood in a small
+  shelter, the bot could dig its way through a wall to make room. The step back is on foot only, and where there is
+  no room to go two blocks off the bot steps just beside the spot. With no way to do even that, it says so.
 
 ## [2.2.0] - 2026-12-22
 
