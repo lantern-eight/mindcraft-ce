@@ -2,7 +2,7 @@
 // Training traces: which endpoints' replies may be used to train a model, and how an address is labelled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hostOf, labelAddress, trainingUseOf } from '../../src/agent/training/index.js';
+import { hostOf, labelAddress, ruleProblem, trainingUseOf } from '../../src/agent/training/index.js';
 
 const model = (prefix, fields = {}) => Object.assign(new (class { static prefix = prefix; })(), fields);
 
@@ -77,4 +77,14 @@ test('the user\'s rules are asked first, and every field a rule gives must match
     // A rule that names nothing, or gives no real answer, is passed over.
     assert.equal(trainingUseOf({ provider: 'vllm', model: 'm', host: 'local' }, rules).trainingUse, 'unknown');
     assert.equal(trainingUseOf({ provider: 'vllm', model: 'm', host: 'local' }, 'not a list').trainingUse, 'unknown');
+});
+
+test('a rule that can\'t be used says what is wrong with it', () => {
+    assert.equal(ruleProblem({ rule: 'mine', model: 'open-*', trainingUse: 'allowed' }), null);
+    assert.equal(ruleProblem({ host: 'local', trainingUse: 'not_allowed' }), null, 'a rule needs no name');
+    assert.match(ruleProblem({ model: 'open-*', trainingUse: 'allow' }), /trainingUse is "allow"/);
+    assert.match(ruleProblem({ model: 'open-*' }), /trainingUse is undefined/);
+    assert.match(ruleProblem({ rule: 'mine', trainingUse: 'allowed' }), /names no provider, host or model/);
+    assert.match(ruleProblem({ provider: 7, model: 'open-*', trainingUse: 'allowed' }), /provider is not text/);
+    for (const none of [null, 'allowed', []]) assert.match(ruleProblem(none), /not an object/);
 });

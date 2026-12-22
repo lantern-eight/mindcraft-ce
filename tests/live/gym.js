@@ -30,7 +30,7 @@ import { fairPlaySettings } from '../helpers/live_view.js';
 import { startAgent } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
 import { verdictOf, unansweredBy, summarizeTrace, ruledOut, roundTable } from '../helpers/gym_report.js';
-import { listRuns, readRun, writeScenario } from '../../src/agent/training/index.js';
+import { listRuns, readRun, ruleProblem, writeScenario } from '../../src/agent/training/index.js';
 import rootSettings from '../../settings.js';
 import { SCENARIOS } from './gym/scenarios.js';
 
@@ -41,6 +41,11 @@ const profileFile = option('profile');
 const rulesFile = option('rules');
 const roundRules = rulesFile ? JSON.parse(readFileSync(rulesFile, 'utf8')) : [];
 if (!Array.isArray(roundRules)) throw new Error('--rules= takes a JSON file holding a list of training rules');
+// A rule that can't be used would be passed over, and a round's traces marked, or deleted, by another one.
+for (const [index, rule] of roundRules.entries()) {
+    const problem = ruleProblem(rule);
+    if (problem) throw new Error(`Rule ${index + 1} of ${rulesFile} can't be used: ${problem}. It is ${JSON.stringify(rule)}`);
+}
 const RUNS = Number(option('runs', 1));
 if (!Number.isInteger(RUNS) || RUNS < 1) throw new Error('--runs= takes a whole number of runs, 1 or more');
 const wanted = option('scenarios')?.split(',');
