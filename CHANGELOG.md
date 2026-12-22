@@ -148,6 +148,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   of the code that lets go by itself ([`docs/fair-play.md`](docs/fair-play.md)).
 - **A bot hanging on a ladder holds on through a whole turn,** even when its walk is dropped in the middle of it,
   and on Bedrock Edition's cave vines with berries too.
+- **A chest clicked, or built against, right after a stop at an edge does what was asked.** The bot was still holding
+  sneak there: with a block in hand the click placed the block instead of opening the chest, or the other way round.
 - **After a stop at an edge the next jump goes its whole way.** A second guard took the sneak the bot had just let go
   of for one dropped by mistake and pressed it again, so the jump went out sneaking and fell into the gap. On
   Bedrock Edition a jump right after the stop fell short too: the server starts no sprint on the tick a player

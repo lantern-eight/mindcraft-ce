@@ -67,7 +67,8 @@ Details that matter:
   a player stopping at an edge does, and lets go once it stands or a key is pressed. What hurts is a fall of more
   than three blocks, lava, fire or powder snow at any depth, and a solid block that is no ground: magma, a cactus,
   a campfire, a spike, brittle ice (`src/agent/library/no_ground.js`, the list the staircase of `!digDown` goes by
-  too). A step down a hillside is no edge. On Bedrock Edition, where
+  too). A step down a hillside is no edge. A click on a chest or a door waits for the slide to end, as sneaking
+  would place what is in hand instead, and a block placed meanwhile is placed sneaking. On Bedrock Edition, where
   the server moves the player, the slide goes on when the bot sets its own speed to nothing, and so does the hold.
   A turn ends where the
   server sets its facing, as a teleport does, rather than swinging it back toward what it was turning to. To

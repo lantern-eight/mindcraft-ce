@@ -17,6 +17,7 @@ import { Vec3 } from 'vec3';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from '../library/no_ground.js';
 
+const TICK_MS = 50;
 export const MOVE_KEYS = ['forward', 'back', 'left', 'right', 'jump'];
 
 // What a player stays put on by holding sneak: a ladder and the vines, by Java's names. Scaffolding is left out, as
@@ -35,18 +36,22 @@ const HALF_WIDTH = 0.3;
 const SAFE_FALL = 3;
 // What a body falls into, and is hurt by, with nothing solid to stop it first. By Java's names.
 const FALLS_INTO = new Set(['lava', 'fire', 'soul_fire', 'powder_snow', 'sweet_berry_bush', 'wither_rose']);
+// How long a click waits for a slide to end. On ordinary ground a slide is over in eight ticks, on ice in about forty.
+const WAIT_TICKS = 60;
 
 /**
  * @param {object} bot
  * @param {object} options
  * @param {(down: boolean) => void} options.press - sets the sneak key itself, whatever wraps it
  * @param {() => boolean} options.asked - whether anything else has sneak held
+ * @param {(ms: number) => Promise<void>} options.wait - waits a game tick
  */
-export function createHolds(bot, { press, asked }) {
+export function createHolds(bot, { press, asked, wait }) {
     let turns = 0;            // turns of the head under way
     let onLadder = false;     // held to hang on through a turn
     let atEdge = false;       // held to stay on the block the bot slides on
     let sneaked = false;      // and whether it was, for the last move made
+    let placing = false;      // a placement is under way: the edge's hold lasts until its click is out
     let stopped = false;
     let slide = { x: 0, z: 0 }; // the speed the bot is sliding with, a tick
 
@@ -103,10 +108,33 @@ export function createHolds(bot, { press, asked }) {
         if (stopped || !entity || typeof bot.blockAt !== 'function') return holdEdge(false);
         readSlide(entity);
         if (!entity.onGround || entity.isInWater || MOVE_KEYS.some(held)) return holdEdge(false);
-        if (Math.hypot(slide.x, slide.z) < STANDING) return holdEdge(false);
+        if (Math.hypot(slide.x, slide.z) < STANDING) return holdEdge(placing && atEdge);
         const { x, y, z } = entity.position;
-        holdEdge(!footingAt(x + slide.x * SLIDE, y, z + slide.z * SLIDE));
+        holdEdge((placing && atEdge) || !footingAt(x + slide.x * SLIDE, y, z + slide.z * SLIDE));
     };
+
+    // ---- Clicks ----
+
+    // Sneaking changes what a click does: with something in hand it places that against a chest, a door or a table
+    // instead of using it. So a click that uses a block or a mob waits for the slide to end and the key to be up, and
+    // a placement begun at an edge keeps the key down until it is out, as a caller that finds the bot sneaking
+    // presses no sneak of its own.
+    const undo = [];
+    const wrap = (name, around) => {
+        const original = bot[name];
+        if (typeof original !== 'function') return;
+        const wrapped = bot[name] = function (...args) { return around(() => original.apply(this, args)); };
+        undo.push(() => { if (bot[name] === wrapped) bot[name] = original; });
+    };
+    const standing = async () => {
+        for (let ticks = 0; ticks < WAIT_TICKS && atEdge && !asked() && !stopped; ticks++) await wait(TICK_MS);
+    };
+    for (const name of ['activateBlock', 'activateEntity', 'activateEntityAt', 'useOn'])
+        wrap(name, async click => { await standing(); return click(); });
+    for (const name of ['placeBlock', '_placeBlockWithOptions'])
+        wrap(name, async place => { placing = true; try { return await place(); } finally { placing = false; } });
+    // The part of a placement that ends with its click sent: what is left of it only waits for the server's word.
+    wrap('_genericPlace', async click => { try { return await click(); } finally { placing = false; } });
 
     return {
         /** A look is under way that takes more than this tick. */
@@ -133,6 +161,7 @@ export function createHolds(bot, { press, asked }) {
             stopped = true;
             holdLadder(false);
             holdEdge(false);
+            for (const restore of undo) restore();
         },
     };
 }

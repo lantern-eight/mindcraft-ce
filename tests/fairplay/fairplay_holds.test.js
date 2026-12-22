@@ -3,6 +3,7 @@
 // stop, and on a ladder through a turn. In the real player physics, as the numbers of a slide decide it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Vec3 } from 'vec3';
 import registryFactory from 'prismarine-registry';
 import { landedBot } from '../helpers/landed_bot.js';
 import { BEDROCK_VERSION } from '../helpers/game_version.js';
@@ -175,6 +176,51 @@ test('a bot whose speed is set to nothing goes on being held where the server mo
         for (let i = 0; i < 12; i++) tick();
         assert.equal(pressed(), '', `${edition}: let go when the slide is over`);
     }
+});
+
+// A bot with the clicks of one: each records the keys held as it goes out.
+function clicker() {
+    const clicks = [];
+    const click = name => async () => { clicks.push(`${name}: ${made.pressed()}`); };
+    const methods = { activateBlock: click('use'), _genericPlace: click('place') };
+    methods.placeBlock = async () => { await methods.waitsFirst; await made.bot._genericPlace(); };
+    const made = landedBot({ floor: LIP, ...LANDED, methods });
+    return { ...made, clicks, methods };
+}
+
+test('a click that uses a block waits for the slide to end, and goes out with no sneak held', async () => {
+    const { bot, walkTick, clicks } = clicker();
+    bot.setControlState('forward', true);
+    bot.clearControlStates();
+    let used = false;
+    const using = bot.activateBlock({ position: new Vec3(4, 70, 5) }).then(() => { used = true; });
+    let ticks = 0;
+    for (; ticks < 20 && !used; ticks++) { await walkTick({ dropped: true }); stays(bot, `tick ${ticks + 1}`); }
+    await using;
+    assert.deepEqual(clicks, ['use: ']);
+    assert.ok(ticks <= 10, `within the slide's few ticks (${ticks})`);
+    // Standing, or sneaking because someone asked for it, there is nothing to wait for.
+    await bot.activateBlock({ position: new Vec3(4, 70, 5) });
+    bot.setControlState('sneak', true);
+    await bot.activateBlock({ position: new Vec3(4, 70, 5) });
+    assert.deepEqual(clicks, ['use: ', 'use: ', 'use: sneak']);
+});
+
+test('a placement begun while the edge is held goes out sneaking, however long it takes to be sent', async () => {
+    // `placeBlock` reads the bot's sneak, finds it held and presses none of its own for a chest it builds against.
+    const { bot, walkTick, clicks, methods } = clicker();
+    let look;
+    methods.waitsFirst = new Promise(resolve => { look = resolve; });
+    bot.setControlState('forward', true);
+    bot.clearControlStates();
+    assert.equal(bot.getControlState('sneak'), true);
+    const placing = bot.placeBlock();
+    for (let i = 0; i < 12; i++) await walkTick({ dropped: true });
+    look();
+    await placing;
+    assert.deepEqual(clicks, ['place: sneak']);
+    await walkTick({ dropped: true });
+    assert.equal(bot.getControlState('sneak'), false, 'and let go after it');
 });
 
 // A bot hanging on what its feet are in, with a turn up to a hatch overhead under way.

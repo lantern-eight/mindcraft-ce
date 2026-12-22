@@ -156,7 +156,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     let jumpWaits = false;
     // The sneak that keeps a standing bot on a ladder or at an edge. It presses the key itself, not by the wrapper
     // here, so that it is not taken for one asked for.
-    const holds = setControl ? createHolds(bot, { press: down => setControl.call(bot, 'sneak', down), asked: () => Boolean(asked.sneak) }) : null;
+    const holds = setControl ? createHolds(bot, { press: down => setControl.call(bot, 'sneak', down), asked: () => Boolean(asked.sneak), wait }) : null;
     if (setControl) {
         bot.setControlState = function (control, state) {
             asked[control] = state;
