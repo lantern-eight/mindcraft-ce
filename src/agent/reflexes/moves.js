@@ -30,7 +30,8 @@ import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { sparedBy } from '../library/mob_rule.js';
 
-const HAZARD = /lava|fire|magma|cactus|campfire|sweet_berry|powder_snow|wither_rose/; // flowing_lava too
+// Brittle ice is here as a floor: it gives way under whoever stands on it, and a retreat ends standing.
+const HAZARD = /lava|fire|magma|cactus|campfire|sweet_berry|powder_snow|wither_rose|brittle_ice/; // flowing_lava too
 const MAX_DROP = 2;
 const TURNS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]; // straight away first, then aside
 const STEP_MS = 50;
