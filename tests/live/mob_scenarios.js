@@ -616,6 +616,9 @@ try {
 
     await step('the Freezing effect with iron boots on and leather boots in the bag: the leather goes on and the frost stops; thawed, the iron ones go back', async () => {
         await reset();
+        // The scene before leaves the bot frozen through, which takes three and a half seconds to thaw: with frost
+        // still on it, it puts the leather on as soon as it has it, before this scene's freeze begins.
+        await waitFor(() => frostNow() === 0, 8000, () => `frost ${frostNow()}`);
         await stage.wear(NAME, 'feet', 'iron_boots');
         await cmd(`give ${NAME} leather_boots`);
         await delay(500);

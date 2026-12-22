@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
-import { fairPlaySettings, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly } from '../helpers/live_view.js';
+import { fairPlaySettings, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly, faceToward } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -273,6 +273,9 @@ try {
         await stage.summonStill('phantom', 14.5, 76, 0.5);
         await waitFor(() => raw('phantom').length === 1, 5000);
         await stage.giveEffect('@e[type=phantom]', 'fire_resistance', 600, 0);
+        // An idle bot looks about, and may have turned from the phantom before it came: through a player's screen
+        // it had it in view for under a second, or not at all. The scene is about what it does on seeing one.
+        await faceToward(bot, raw('phantom')[0].position);
         await waitFor(() => held() === 'iron_sword', 10000, () => `holding ${held()}`);
         return {};
     });
