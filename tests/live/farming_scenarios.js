@@ -437,7 +437,7 @@ try {
     await step('a piece of cane that fell in the water beside it is fetched out of the water', async () => {
         // A cut cane often drops into the water it grows by, sinks to the bottom and floats up from there over some
         // seconds. The console drops one low in the strip, at its far end, where the bank's other corner is nearest.
-        await reset({ x: -1.5, z: 4 });
+        await reset({ x: -1.5, z: 4, facing: 90 });
         await cmd(`fill -4 ${Y} 1 -4 ${Y} 5 water`);
         await cmd(`setblock -3 ${Y + 1} 1 ${CANE}`);
         await cmd(`setblock -3 ${Y + 1} 4 ${CANE}`);
@@ -446,6 +446,10 @@ try {
         await cmd(`loot spawn -3.5 ${Y + 0.1} 5.9 mine -3 ${Y + 1} 1`);
         await waitFor(() => items().length > 0, 5000, () => 'no cane was dropped');
         const lay = items()[0], from = `${lay.position.x.toFixed(1)},${lay.position.y.toFixed(1)},${lay.position.z.toFixed(1)}`;
+        // The bot looks at it, as it does at the cane it has just cut: through a player's screen it knows only of what it
+        // has seen, and the water at its feet is below the screen of one looking straight ahead.
+        await bot.lookAt(lay.position, true);
+        await delay(500);
         await act('test:pickup', () => skills.pickupNearbyItems(bot));
         const now = items().map(e => `${e.position.x.toFixed(1)},${e.position.y.toFixed(1)},${e.position.z.toFixed(1)}`);
         assert.equal(have('sugar_cane') - before, 1, `the cane that lay at ${from} reached the bag; still lying: ${now.join('; ') || 'nothing'}; the bot at ${bot.entity.position}: ${bot.output}`);
