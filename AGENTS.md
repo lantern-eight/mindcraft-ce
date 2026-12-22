@@ -210,15 +210,25 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
    and Bedrock when the change reaches Bedrock), with the narrow view and seeing
    all around: `node tests/live/fleet.js --suite=java,bedrock` runs both editions' scripts both ways, spread
    over the machines in `fleet.json` (or the machine running it, without one), with this checkout's libraries taken to
-   them for both editions. Fair play's view can be either, and people use both.
+   them for both editions. Fair play's view can be either, and people use both. Java's suite also plays a few
+   scripts on the game version before the current one, which people may still name (`OLDER_JAVA` in
+   `tests/live/live_suites.js`; the table shows them apart): what fails there is fixed too, or `README.md` stops
+   saying that version is played.
+   The scripts and routes that have hidden a bug that comes and goes are run twelve times each: `node
+   tests/live/fleet.js --risky`, alone or with the suites. A scene of them that fails once in twelve is a bug to
+   find before the release, and each death and long fall on their routes is looked into. They are listed in
+   `RISKY`, beside the suites, with why each is there: add the script or the route when a release's rounds miss
+   such a bug, and take one out when it has long been clean. To find such a bug, repeat its one step
+   (`--scene=bedrock:<script>:12:--only=<step> --repeat=10`).
    The routes are run once in full on that tip too, on both editions: `node tests/live/fleet.js
    --routes=java,bedrock`, with its default of two trips of each route on each edition and nothing else in the
-   round, so every release's record counts the same trips and compares with the last. They don't gate the
+   round, so every release's record counts the same trips and compares with the last (the trips `--risky` makes are
+   kept apart from them, in any round). They don't gate the
    release: a trip over natural land can miss. Read how many trips arrive on each route, and look into a route
    that does worse than it has been doing:
    `node tests/live/round_check.js <round> --against=release` compares it with the last release's routes, kept
    in `tests/live/route_results/`, and also counts the trips that stood trapped, died in a loop, dug or swam
-   more than before.
+   more than before. A route that release didn't have is shown by itself, in no total.
    The `fix/` branches it broke off are offered upstream, when the maintainer says so: Mindcraft-CE's with their
    lines in `docs/upstream.md`, a library's with its row in that fork's `FORK.md`.
 2. A last commit, "Release X": the Unreleased lines move under a heading with the version and the date,

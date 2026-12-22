@@ -17,6 +17,10 @@ import { summarize } from './round_check.js';
 
 export const RESULTS_DIR = 'tests/live/route_results';
 
+// How many trips of each route a release's record counts: the same for every release, so that one compares with
+// the next.
+export const RECORD_TRIPS = 2;
+
 // What a group keeps, in this order: the trips and arrivals, the times of those that arrived, and the counts.
 const KEPT = ['trips', 'arrived', 'secondsMid', 'secondsSlowest', 'deaths', 'loopedDeaths', 'trapped', 'trappedSeconds',
     'dug', 'placeTries', 'waterSeconds', 'failedLegs', 'stuckResets'];
@@ -58,6 +62,23 @@ export function recordOf(round, { release, date, gameVersions = {} }) {
         machines: new Set(trips.map(trip => trip.machine).filter(Boolean)).size,
         editions,
     };
+}
+
+/**
+ * Why a round can't be a release's record, or null when it can: a record counts RECORD_TRIPS trips of every route
+ * the round has, no more of one than of another. A trip that gave no result is counted, as the miss it is.
+ * @param {object} round - a fleet round's file, as read
+ * @returns {string|null}
+ */
+export function unevenRound(round) {
+    const runs = new Map();
+    for (const trip of round.trips ?? []) {
+        const key = `${trip.edition} ${trip.route}`;
+        runs.set(key, (runs.get(key) ?? new Set()).add(trip.run));
+    }
+    const off = [...runs].filter(([, made]) => made.size !== RECORD_TRIPS).map(([key, made]) => `${key} ${made.size}`);
+    if (!runs.size) return 'the round made no route trips';
+    return off.length ? `a release's record counts ${RECORD_TRIPS} trips of each route, and this round made another number of ${off.join(', ')}: record a round of --routes= alone` : null;
 }
 
 /** The recorded releases, oldest first. */

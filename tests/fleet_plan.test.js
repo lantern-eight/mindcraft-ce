@@ -4,8 +4,9 @@
 // many runs a machine takes at once. All plain data; nothing is run or reached over the network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from './helpers/fleet_plan.js';
-import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES } from './live/live_suites.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from './helpers/fleet_plan.js';
+import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES, RISKY, RISKY_RUNS, OLDER_JAVA } from './live/live_suites.js';
+import { ROUTES, routeIsOn, routesFor } from './live/routing_meter.js';
 
 test('a suite becomes one scene job for each script and view', () => {
     const jobs = suiteJobs(['java'], ['narrow', 'all'], []);
@@ -231,4 +232,67 @@ test('a kept land held in two versions is named, with who holds which; one copy 
         print('a', 'land-2', 'z'), print('b', 'land-2', 'z'),
     ]), [{ land: 'land-1', copies: [['b', 'c'], ['a']] }], 'the version most machines hold comes first');
     assert.deepEqual(landsThatDiffer([]), []);
+});
+
+test('a route runs only where the land has its place: an edition, and a game version of Java', () => {
+    const cave = { name: 'cave', notOn: ['26.3'] }, bedrockOnly = { name: 'b', editions: ['bedrock'] };
+    assert.equal(routeIsOn(cave, 'java', '26.4'), true);
+    assert.equal(routeIsOn(cave, 'java', '26.3'), false);
+    assert.equal(routeIsOn(cave, 'bedrock', '26.3'), true, "the version is Java's, and Bedrock's land is its own");
+    assert.equal(routeIsOn(bedrockOnly, 'java', '26.4'), false);
+    assert.deepEqual(allRouteJobs(['java', 'bedrock'], [cave], 1, (route, edition) => routeIsOn(route, edition, '26.3')), [{ edition: 'bedrock', route: 'cave', run: 1 }]);
+    assert.ok(routesFor(['ice-cave'], 'bedrock').length, 'an ice cave is on both editions');
+});
+
+test('the risky scripts and routes run many times each, marked apart from a round of every route', () => {
+    const risky = [{ edition: 'bedrock', scene: 'danger_scenarios', why: 'x' }, { edition: 'java', route: 'lake', why: 'y' }];
+    const jobs = riskyJobs(['java', 'bedrock'], { risky, runs: 3 });
+    assert.equal(jobs.length, 6);
+    assert.deepEqual(jobs[0], { edition: 'bedrock', scene: 'danger_scenarios', args: [], label: 'danger_scenarios', view: 'narrow', size: 'half', run: 1, risky: true });
+    assert.deepEqual(jobs.at(-1), { edition: 'java', route: 'lake', run: 3, risky: true });
+    assert.deepEqual(riskyJobs(['java'], { risky, runs: 1 }), [{ edition: 'java', route: 'lake', run: 1, risky: true }], 'only the editions asked for');
+    assert.throws(() => riskyJobs(['pocket']), /java or bedrock/);
+    assert.throws(() => riskyJobs(['java'], { runs: 0 }), /whole number/);
+    assert.equal(riskyJobs(['java', 'bedrock']).length, RISKY.length * RISKY_RUNS);
+});
+
+test('every risky one is a script of its edition\'s suite or a route that edition has, and says why it is there', () => {
+    for (const { edition, scene, route, why } of RISKY) {
+        assert.ok(why?.length > 10, `${scene ?? route} says why`);
+        if (scene) assert.ok(SUITES[edition].includes(scene), `${edition} ${scene}`);
+        else assert.ok(ROUTES.some(r => r.name === route && r.editions?.includes(edition) !== false), `${edition} ${route}`);
+    }
+});
+
+test('a round of the risky ones is told as so many of all the runs, with each step that failed', () => {
+    const scene = (run, extra = {}) => ({ kind: 'scene', edition: 'bedrock', label: 'neighbor_scenarios', view: 'narrow', run, passed: true, steps: [], log: `log-${run}`, ...extra });
+    const trip = (run, leg, extra = {}) => ({ edition: 'bedrock', route: 'highland', leg, run, arrived: true, deaths: 0, falls: [], log: `trip-${run}`, ...extra });
+    const failed = { passed: false, steps: [{ name: 'a pillar', status: 'failed' }], why: 'a pillar: no dirt' };
+    const lines = riskyLines([
+        scene(1), scene(2, failed), scene(3, failed), scene(4, { passed: false, why: 'the server ended' }),
+        trip(1, 'there'), trip(1, 'back', { falls: [{}] }), trip(2, 'there', { arrived: false, deaths: 1 }), trip(3, undefined, { arrived: undefined, error: 'no result', falls: undefined }),
+    ]).join('\n');
+    assert.match(lines, /bedrock neighbor_scenarios \(narrow\): passed 1 of 4/);
+    assert.match(lines, /failed 2 of 4: a pillar\n {4}log-2\n {4}log-3/);
+    assert.match(lines, /failed 1 of 4: the server ended/);
+    assert.match(lines, /bedrock highland: arrived there 1 of 3, back 1 of 1; deaths 1, long falls 1/, 'a run with no result is a run that did not arrive');
+    assert.match(lines, /run 1 back: long falls 1\n {4}trip-1/);
+    assert.match(lines, /run 2 there: died/);
+    assert.deepEqual(riskyLines([]), []);
+});
+
+test('the check of the Java version before is scripts of the suite, played once on that version', () => {
+    const jobs = olderJavaJobs();
+    assert.equal(jobs.length, OLDER_JAVA.scenes.length);
+    assert.ok(jobs.every(job => job.edition === 'java' && job.version === OLDER_JAVA.version && SUITES.java.includes(job.scene)));
+    assert.equal(jobs[0].label, `${jobs[0].scene} (${OLDER_JAVA.version})`, 'told apart from the same script on the current version');
+    assert.equal(expectedMinutes(jobs[0], new Map()), TYPICAL_MINUTES[jobs[0].scene]);
+});
+
+test('a step made many times in each run is summed over the runs; the ice of a group of trips over the trips', () => {
+    const run = (made, passed) => ({ steps: [{ name: 'a pillar', status: passed === made ? 'passed' : 'failed', tries: { made, passed } }, { name: 'other', status: 'passed' }] });
+    assert.deepEqual(triesLines([run(10, 10), run(10, 7)]), ['passed 17 of 20 tries: a pillar']);
+    assert.deepEqual(triesLines([{ steps: [] }]), []);
+    assert.equal(iceText([{ ice: { cracked: 2, broke: 1, icicles: 0 } }, {}, { ice: { cracked: 1, broke: 0, icicles: 3 } }]), '  ice cracked 3, gave way 1, icicles down 3');
+    assert.equal(iceText([{ ice: { cracked: 0, broke: 0, icicles: 0 } }, {}]), '', 'nothing said of a route without ice');
 });

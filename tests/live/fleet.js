@@ -5,12 +5,15 @@
 //        [--kit=dirt] [--view=all] [--planner=tiles] [--night] [--no-reflexes] [--name=round] [--code-java=ref] [--no-sync] [--any-land] [--only=pc-1,pc-2] [--dry-run]
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
-//        [--routes=java,bedrock] [--route-runs=2]
+//        [--routes=java,bedrock] [--route-runs=2] [--risky[=bedrock]] [--risky-runs=12]
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
 //   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
 //
 // --suite= runs whole suites, spread over the fleet: every script of each suite named
 // (tests/live/live_suites.js) is a scene job of its own, once with each view in --views= (both if left out).
+// Java's also plays a few scripts once on the game version before the current one (OLDER_JAVA there), which the
+// table shows apart. MC_TEST_VERSION in fleet.js's own environment picks the Java version of everything else in
+// a round.
 // The round exits 1 if any scene failed. A release runs both suites both ways:
 //   node tests/live/fleet.js --suite=java,bedrock
 //
@@ -18,6 +21,18 @@
 // if left out). The routes are a yardstick, not a check: a trip over natural land can miss, the table says
 // how many arrived, and a miss doesn't change how the round exits. A release runs them all once, to read:
 //   node tests/live/fleet.js --routes=java,bedrock
+//
+// --risky runs the scripts and routes a bug that comes and goes shows itself in (live_suites.js, RISKY, which says
+// why each is there), --risky-runs= times each (12 if left out), on every edition or the ones it names. Alone or
+// beside a suite or the routes: what they came to is told at the end as so many of 12, and their trips are kept in
+// the round's file apart from its own (`riskyTrips`), so a route round's record counts what it always does. A
+// release runs them once: a scene of them that failed even once fails the round.
+//   node tests/live/fleet.js --risky
+//
+// To run one step of a scene many times, which finds such a bug soonest, name the step to the script and repeat it:
+//   node tests/live/fleet.js --scene=bedrock:neighbor_scenarios:12:--only=pillar
+// and with --repeat=10 after it, for a script that takes it (tests/helpers/step_repeat.js), each run makes the step
+// ten times on its one server, so that is 120 tries for the price of twelve server starts.
 //
 // --maps draws the round's pictures when it ends (tests/live/route_map.js, which says what each is), in
 // server_data/route-maps/<name>/; with kinds after it, only those. Off by default: a round is measured the
@@ -101,9 +116,10 @@ import os, { tmpdir } from 'node:os';
 import { tempDir } from '../helpers/temp_dir.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import path from 'node:path';
-import { CONTENDERS, ROUTES, deadlineFor, seedOf, summarize } from './routing_meter.js';
-import { VIEWS } from './live_suites.js';
-import { suiteJobs, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from '../helpers/fleet_plan.js';
+import { RECORD_TRIPS } from '../helpers/route_results.js';
+import { CONTENDERS, ROUTES, routeIsOn, deadlineFor, seedOf, summarize } from './routing_meter.js';
+import { VIEWS, RISKY_RUNS, OLDER_JAVA } from './live_suites.js';
+import { suiteJobs, olderJavaJobs, riskyJobs, riskyLines, triesLines, iceText, sceneFor, sceneModel, allRouteJobs, sceneHistory, expectedMinutes, orderJobs, readScene, chooseJob, weightOf, sizeOf, libraryName, pinsOf, landsThatDiffer } from '../helpers/fleet_plan.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flag = name => process.argv.includes(`--${name}`);
@@ -198,7 +214,7 @@ if (flag('prune')) {
 // --table=a.json,b.json only prints the table for rounds already run (server_data/fleet-rounds/<name>/<name>.json,
 // or server_data/<name>.json for rounds from before), together, to read old rounds by the measures added since.
 if (option('table', null)) {
-    printTable(option('table').split(',').flatMap(file => { const round = JSON.parse(readFileSync(file, 'utf8')); return [...round.trips ?? [], ...round.sceneRuns ?? []]; }));
+    printTable(option('table').split(',').flatMap(file => { const round = JSON.parse(readFileSync(file, 'utf8')); return [...round.trips ?? [], ...round.riskyTrips ?? [], ...round.sceneRuns ?? []]; }));
     if (mapKinds !== null) drawMaps(option('table').split(','));
     process.exit(0);
 }
@@ -218,18 +234,25 @@ for (const spec of process.argv.filter(a => a.startsWith('--scene=')).map(a => a
 // --suite=java,bedrock: every script of those suites, once with each of --views= (both if left out).
 if (option('suite', null)) {
     const views = option('views', VIEWS.join(',')).split(',').filter(Boolean);
-    jobs.push(...suiteJobs(option('suite').split(',').filter(Boolean), views));
+    const suites = option('suite').split(',').filter(Boolean);
+    jobs.push(...suiteJobs(suites, views));
+    // And Java's short check of the game version before (live_suites.js, OLDER_JAVA), in a round of the current one.
+    if (suites.includes('java') && GAME_VERSION !== OLDER_JAVA.version) jobs.push(...olderJavaJobs());
+}
+// --risky, or --risky=bedrock: the ones a bug that comes and goes shows itself in, many times each.
+if (flag('risky') || option('risky', null)) {
+    jobs.push(...riskyJobs((option('risky', null) ?? Object.keys(SCRIPTS).join(',')).split(',').filter(Boolean), { view: sceneView, runs: Number(option('risky-runs', RISKY_RUNS)) }));
 }
 for (const spec of (option('jobs', '') || '').split(',').filter(Boolean)) {
     const [edition, route, runs = '1'] = spec.split(':');
     if (!SCRIPTS[edition]) throw new Error(`${spec}: the edition is java or bedrock`);
     if (!ROUTES.some(r => r.name === route)) throw new Error(`${spec}: no route ${route} (${ROUTES.map(r => r.name).join(', ')})`);
-    if (ROUTES.find(r => r.name === route).editions?.includes(edition) === false) throw new Error(`${spec}: the route ${route} is only for ${ROUTES.find(r => r.name === route).editions.join(', ')}`);
+    if (!routeIsOn(ROUTES.find(r => r.name === route), edition)) throw new Error(`${spec}: the route ${route} is not in the land of ${edition}${edition === 'java' ? ` ${GAME_VERSION}` : ''}`);
     for (let run = 1; run <= Number(runs); run++) jobs.push({ edition, route, run });
 }
 // --routes=java,bedrock: every route on those editions, --route-runs= trips of each (2 if left out).
-if (option('routes', null)) jobs.push(...allRouteJobs(option('routes').split(',').filter(Boolean), ROUTES, Number(option('route-runs', 2))));
-if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --routes=, --scene= or --suite=');
+if (option('routes', null)) jobs.push(...allRouteJobs(option('routes').split(',').filter(Boolean), ROUTES, Number(option('route-runs', RECORD_TRIPS)), routeIsOn));
+if (!jobs.length) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --routes=, --risky, --scene= or --suite=');
 // Scenes first, then routes, the longest of each first (fleet_plan.js says why). A scene's length is the middle
 // of its runs in the rounds kept in server_data/ (its typical length before it has any, as in a new checkout); a
 // route's is its time limit, how long its runs can take.
@@ -553,6 +576,16 @@ function takeLog(out, tag) {
     } catch { return null; }
 }
 
+/** What a job's results carry of it: that it was one of the risky ones, and a game version of its own. */
+const marks = job => ({ ...(job.risky ? { risky: true } : {}), ...(job.version ? { version: job.version } : {}) });
+
+/**
+ * The line that has a Java run play a game version: its job's own, or the round's (MC_TEST_VERSION, as this script
+ * was started with it). A machine keeps a jar for each version it tests, and the version picks between them
+ * (tests/helpers/server_jar_cache.js). A Bedrock server is one version, set in tests/helpers/bedrock_server.js.
+ */
+const gameVersion = job => (job.edition === 'java' ? [`export MC_TEST_VERSION=${quote(job.version ?? GAME_VERSION)}`] : []);
+
 /** One scene job in one slot: the script whole, then its JSON lines and its log fetched. */
 async function runScene(job, slot) {
     const { machine, edition, n, side } = slot;
@@ -573,6 +606,7 @@ async function runScene(job, slot) {
         `export MC_TEST_VIEW=${quote(job.view)}`,
         // The edition, for a script that runs on either (tests/live/stage.js).
         `export MC_TEST_EDITION=${quote(edition)}`,
+        ...gameVersion(job),
         ...(key ? [`export ${key.key}=${quote(key.value)}`] : []),
         'mkdir -p server_data/fleet-logs',
         // A Bedrock slot's server is put back to its fresh world and started, as before each route: between
@@ -605,7 +639,7 @@ async function runScene(job, slot) {
     const { passed, summary, steps, why } = readScene(code, lines, tail);
     const log = takeLog(out, tag) ?? `left on ${machine.name}: server_data/fleet-logs/${tag}.log`;
     say(`${machine.name}/${edition}${n} ${job.label} (${job.view}) run ${job.run}: ${passed ? 'passed' : `FAILED ${why.slice(0, 300)}`} (${minutes} min; log ${log})`);
-    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, size: job.size, weight: job.weight, run: job.run, machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log }];
+    return [{ kind: 'scene', edition, scene: job.scene, label: job.label, view: job.view, size: job.size, weight: job.weight, run: job.run, ...marks(job), machine: machine.name, slot: n, passed, why, minutes: Number(minutes), summary, steps, log }];
 }
 
 /** One run in one slot: the script, there and back, then its JSON fetched. */
@@ -624,6 +658,7 @@ async function run(job, slot) {
         `cd ${quote(flagged ? side.dir : `${side.dir}/${codeOf(edition)}`)}`,
         ...(machine.path ? [`export PATH=${quote(machine.path)}:$PATH`] : []),
         ...Object.entries(slot.env).map(([key, value]) => `export ${key}=${quote(value)}`),
+        ...gameVersion(job),
         ...(modelKey && edition === 'java' ? [`export ${modelKey.key}=${quote(modelKey.value)}`] : []),
         'mkdir -p server_data/fleet-logs',
         `node ${SCRIPTS[edition]} ${args.map(quote).join(' ')} > server_data/fleet-logs/${tag}.log 2>&1`,
@@ -650,12 +685,12 @@ async function run(job, slot) {
             return null;
         }
         say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: no result (exit ${code ?? 'none, given up'}, ${minutes} min); log ${log}`);
-        return [{ contender, edition, route: job.route, run: job.run, machine: machine.name, slot: n, error: `no result, exit ${code ?? 'given up'}`, log }];
+        return [{ contender, edition, route: job.route, run: job.run, ...marks(job), machine: machine.name, slot: n, error: `no result, exit ${code ?? 'given up'}`, log }];
     }
     const legs = trips.filter(trip => trip.leg).map(trip => `${trip.leg} ${trip.arrived ? 'arrived' : `missed by ${trip.left}`}`);
     const errors = trips.filter(trip => trip.error).map(trip => trip.error.slice(0, 120));
     say(`${machine.name}/${edition}${n} ${job.route} run ${job.run}: ${[...legs, ...errors].join(', ')} (${minutes} min)`);
-    return trips.map(trip => ({ ...trip, edition, run: job.run, machine: machine.name, slot: n, log }));
+    return trips.map(trip => ({ ...trip, edition, run: job.run, ...marks(job), machine: machine.name, slot: n, log }));
 }
 
 if (flag('dry-run')) {
@@ -733,11 +768,12 @@ const results = [];
 const lastStart = new Map();
 const queue = [...ordered];
 const save = () => writeFileSync(out, JSON.stringify({
-    name, contender, ...(driver === 'model' ? { driver, model: option('model', null) } : {}), jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', 2)) } : {}),
+    name, contender, ...(driver === 'model' ? { driver, model: option('model', null) } : {}), jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', RECORD_TRIPS)) } : {}),
     libraries: Object.fromEntries(Object.entries(libraries).map(([edition, set]) => [edition, { name: set.name, source: set.source, pins: set.pins }])),
     ...(Object.keys(codeSources).length ? { code: Object.fromEntries(Object.entries(codeSources).map(([edition, { ref }]) => [edition, ref])) } : {}),
     scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
-    trips: results.filter(trip => trip.kind !== 'scene'), sceneRuns: results.filter(trip => trip.kind === 'scene'),
+    // The risky trips by themselves: what reads a round's trips counts the same number of every route.
+    trips: results.filter(trip => trip.kind !== 'scene' && !trip.risky), riskyTrips: results.filter(trip => trip.kind !== 'scene' && trip.risky), sceneRuns: results.filter(trip => trip.kind === 'scene'),
 }, null, 1));
 say(`${jobs.length} runs over ${slots.length} slots; results in ${out}`);
 
@@ -813,18 +849,29 @@ if (mapKinds !== null && results.some(trip => trip.kind !== 'scene')) drawMaps([
 process.exit(queue.length || results.some(trip => trip.kind === 'scene' && !trip.passed) ? 1 : 0);
 
 // The table: each edition's routes, there and back, then what went wrong.
-function printTable(results) {
+function printTable(all) {
+    // The risky ones are told apart, at the end: twelve runs of one scene say something else than one of each.
+    const results = all.filter(r => !r.risky), risky = riskyLines(all.filter(r => r.risky));
     for (const edition of Object.keys(SCRIPTS)) {
         const scenes = results.filter(r => r.kind === 'scene' && r.edition === edition);
         if (scenes.length) {
             console.log(`\n${edition} scenes: ${scenes.filter(r => r.passed).length} of ${scenes.length} runs passed`);
             const key = r => `${r.label}\n${r.view ?? 'narrow'}`;
-            for (const group of Map.groupBy(scenes, key).values()) {
+            // A few scripts on another game version come last, under a line of their own.
+            const groups = [...Map.groupBy(scenes, key).values()].sort((a, b) => Boolean(a[0].version) - Boolean(b[0].version));
+            let version = null;
+            for (const group of groups) {
+                if (group[0].version && group[0].version !== version) {
+                    version = group[0].version;
+                    const those = scenes.filter(r => r.version === version);
+                    console.log(`\n${edition} ${version}: ${those.filter(r => r.passed).length} of ${those.length} runs passed`);
+                }
                 const minutes = group.map(r => r.minutes).sort((a, b) => a - b)[Math.floor(group.length / 2)];
                 console.log(`  ${group[0].label.padEnd(40)} ${(group[0].view ?? 'narrow').padEnd(6)} passed ${group.filter(r => r.passed).length}/${group.length}  ${String(minutes).padStart(5)} min`);
                 const failures = {};
                 for (const r of group) for (const step of r.steps.filter(s => s.status === 'failed')) failures[step.name] = (failures[step.name] ?? 0) + 1;
                 for (const [step, count] of Object.entries(failures)) console.log(`    failed ${count}x: ${step}`);
+                for (const line of triesLines(group)) console.log(`    ${line}`);
                 // A run that failed with no step failing (it stopped, or ended without a result): its reason.
                 for (const r of group.filter(r => !r.passed && !r.steps.some(s => s.status === 'failed'))) console.log(`    failed on ${r.machine}: ${String(r.why ?? '').slice(0, 160)}`);
             }
@@ -838,9 +885,10 @@ function printTable(results) {
             const deaths = group.reduce((sum, trip) => sum + (trip.deaths ?? 0), 0);
             const falls = group.reduce((sum, trip) => sum + (trip.falls?.length ?? 0), 0);
             const secs = value => String(value ?? '-').padStart(4);
-            console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${secs(row.seconds)} s  all ${secs(row.allSeconds)} s  slowest tenth ${secs(row.slowSeconds)} s  walked ${secs(row.walked)}  deaths ${deaths}  long falls ${falls}`);
+            console.log(`  ${key.padEnd(20)} arrived ${row.arrived.padEnd(6)} median ${secs(row.seconds)} s  all ${secs(row.allSeconds)} s  slowest tenth ${secs(row.slowSeconds)} s  walked ${secs(row.walked)}  deaths ${deaths}  long falls ${falls}${iceText(group)}`);
         }
         const failed = trips.filter(trip => trip.error);
         if (failed.length) console.log(`  runs with no trip: ${failed.map(trip => `${trip.route} ${trip.run} on ${trip.machine} (${trip.error.slice(0, 60)})`).join('; ')}`);
     }
+    if (risky.length) console.log(`\nRisky, many times each:\n${risky.map(line => `  ${line}`).join('\n')}`);
 }
