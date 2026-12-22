@@ -98,6 +98,11 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   was doing (getting unstuck, a fight, a creeper, lava), the word to its model was lost, and the bot stood there.
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
+- **A Java server on a version the bot can't speak is refused with the reason, however the version was chosen.** A
+  26.4.1 server was refused only with `minecraft_version` on `"auto"`. With the version left to the edition, or
+  set to `"26.4"`, it was taken for a proxy, and the bot went on to a server that turned it away. The agent is
+  now not made or started for it, and the MindServer page says why: in the new-agent form, or on the agent's card
+  when Connect is pressed. A proxy or plugin that translates for the bot's version is joined as before.
 
 ## [2.2.0] - 2026-12-22
 

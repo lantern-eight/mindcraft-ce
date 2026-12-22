@@ -64,7 +64,8 @@ export async function init(host_public=false, port=8080, auto_open_ui=true) {
  * server answers (port -1 searches the LAN), and the version as the server reports it when it is 'auto'. Done
  * before every start that isn't a restart of a running agent, so the agent's process reads them resolved. If the
  * server can't be reached, the settings are left as they were asked for ('auto', -1), so the next start looks
- * again; the agent tries to connect anyway, and works out an 'auto' version itself when it does.
+ * again; the agent tries to connect anyway, and works out an 'auto' version itself when it does. A server that
+ * answered and would only turn the bot away (server_version.js) throws instead, so that nothing is started for it.
  */
 async function resolveServer(settings) {
     // Bedrock Edition (docs/core-hooks.md, B3): the lookup below asks the server what it is in Java's protocol,
@@ -76,6 +77,7 @@ async function resolveServer(settings) {
     try {
         server = await getServer(settings.host, settings.port, requested_version);
     } catch (error) {
+        if (error.refused) throw error;
         console.warn(`Could not reach the Minecraft server at ${settings.host}:${settings.port}: ${error.message}`);
         console.warn(`The agent ${settings.profile?.name ?? ''} will try to connect anyway; its next start will look for the server again.`);
         return;
@@ -175,24 +177,27 @@ export function setRestartMessage(agentName, message) {
 /**
  * Starts an agent's process, or restarts it if it is running, once its server is resolved (resolveServer) in the
  * settings the MindServer holds for it: one created stopped, maybe with port -1, connects like one created
- * started. A stop or a destroy while the server is being asked cancels the start. Never rejects.
+ * started. A stop or a destroy while the server is being asked cancels the start. Never rejects: a start that
+ * could not be made is answered with {success: false, error}.
  */
 export async function startAgent(agentName) {
     const agentProcess = getAgentProcess(agentName);
     if (!agentProcess) {
         console.error(`Cannot start agent ${agentName}; not found`);
-        return;
+        return { success: false, error: `Agent '${agentName}' not found.` };
     }
     const ticket = {};
     agentProcess.pending_start = ticket;
     try {
         const settings = getAgentSettings(agentName);
         if (settings) await resolveServer(settings);
-        if (agentProcess.pending_start !== ticket || getAgentProcess(agentName) !== agentProcess) return;
+        if (agentProcess.pending_start !== ticket || getAgentProcess(agentName) !== agentProcess) return { success: true };
         agentProcess.pending_start = null;
         agentProcess.forceRestart();
+        return { success: true };
     } catch (error) {
         console.error(`Could not start agent ${agentName}:`, error);
+        return { success: false, error: error.message };
     }
 }
 

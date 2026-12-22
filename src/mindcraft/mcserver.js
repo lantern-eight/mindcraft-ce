@@ -1,7 +1,7 @@
 import net from 'net';
 import { resolveSrv } from 'dns/promises';
 import mc from 'minecraft-protocol';
-import minecraftData from 'minecraft-data';
+import { isSupported, pingVersion, refuseUnspeakable } from './server_version.js';
 
 /**
  * Pings a Minecraft server and returns its advertised metadata.
@@ -9,9 +9,10 @@ import minecraftData from 'minecraft-data';
  * @param {number} port - The port to check.
  * @param {number} timeout - The connection timeout in ms.
  * @param {boolean} verbose - Whether to print output on connection errors.
+ * @param {string} version - The client version to ask as. The newest one when not given.
  * @returns {Promise<Object|null>}
  */
-export function serverInfo(ip, port, timeout = 1000, verbose = false) {
+export function serverInfo(ip, port, timeout = 1000, verbose = false, version = undefined) {
     return new Promise((resolve) => {
         let settled = false;
         let pingClient;
@@ -51,6 +52,7 @@ export function serverInfo(ip, port, timeout = 1000, verbose = false) {
         mc.ping({
             host: ip,
             port,
+            version,
             closeTimeout: timeout,
             noPongTimeout: timeout,
             connect,
@@ -79,7 +81,8 @@ export function serverInfo(ip, port, timeout = 1000, verbose = false) {
                 port,
                 name,
                 ping: response?.latency,
-                version: numericVersion
+                version: numericVersion,
+                protocol: response?.version?.protocol
             });
         });
     });
@@ -168,9 +171,10 @@ export async function findServers(ip, earlyExit = false, timeout = 100, options 
  * @param {string} host - The host to search for.
  * @param {number} port - The port to search for.
  * @param {string} version - The version to search for.
+ * @param {number} timeout - How long the server at a given port has to answer, in ms.
  * @returns {Promise<Object>} - A Promise that resolves to the server info object.
  */
-export async function getServer(host, port, version) {
+export async function getServer(host, port, version, timeout = 1000) {
     let server = null;
 
     if (port == -1) {
@@ -183,7 +187,7 @@ export async function getServer(host, port, version) {
             throw new Error('No server found on LAN.');
     }
     else {
-        server = await serverInfo(host, port, 1000, true);
+        server = await serverInfo(host, port, timeout, true, pingVersion(version));
     }
 
     if (server == null)
@@ -196,18 +200,10 @@ export async function getServer(host, port, version) {
         throw new Error(`MC server was found ${serverString}, but its Minecraft version could not be determined.`);
     }
 
-    // A patch release counts as supported only when the game data knows it. One it doesn't know may speak a
-    // protocol of its own: 26.4.1 does, and a 26.4 client can't join a 26.4.1 server.
-    const known = value => minecraftData.versionsByMinecraftVersion.pc[value] !== undefined;
-    const isSupported = value => typeof value === 'string' &&
-        mc.supportedVersions.some(v => value === v || (value.startsWith(v + '.') && known(value)));
+    refuseUnspeakable(server, version, serverString);
 
-    if (!isSupported(serverVersion)) {
-        const near = typeof serverVersion === 'string' && mc.supportedVersions.find(v => serverVersion.startsWith(v + '.'));
-        if (near)
-            throw new Error(`MC server was found ${serverString}, but version ${serverVersion} is unsupported: it is a patch release of ${near} that this client does not know, and a patch release can change the protocol. A ${near} server works.`);
+    if (!isSupported(serverVersion))
         throw new Error(`MC server was found ${serverString}, but version is unsupported. Supported versions are: ${mc.supportedVersions.join(', ')}.`);
-    }
     else if (version !== 'auto' && server.version !== version) {
         if (isSupported(server.version)) {
             throw new Error(`MC server was found ${serverString}, but version is incorrect. Expected ${version}, but found ${server.version}. Check the server version in settings.js.`);

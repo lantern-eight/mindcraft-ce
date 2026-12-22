@@ -1070,7 +1070,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
             callback?.({ success: true });
         });
 
-        socket.on('start-agent', (agentName, callback) => {
+        // answered once the agent's server has been asked, so that a server it can't speak to is told with the reason
+        socket.on('start-agent', async (agentName, callback) => {
             if (!requireControl(callback)) return;
             if (rejectIfBusy(callback)) return;
             if (rejectIfAgentBusy(agentName, callback)) return;
@@ -1080,8 +1081,8 @@ export function createMindServer(host_public = false, port = 8080, options = {})
                 return;
             }
             agent.stopped = false;
-            agent_control.startAgent(agentName);
-            callback?.({ success: true });
+            const started = await agent_control.startAgent(agentName);
+            callback?.(started?.success === false ? started : { success: true });
         });
 
         socket.on('destroy-agent', async (agentName, callback) => {
