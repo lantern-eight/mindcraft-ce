@@ -16,6 +16,7 @@ import { once } from 'node:events';
 import Vec3 from 'vec3';
 import { delay, waitFor } from './vanilla_fixture.js';
 import { watchCommands } from '../helpers/command_watch.js';
+import { consoleQuestions } from '../helpers/console_questions.js';
 
 export { delay, waitFor };
 
@@ -154,6 +155,7 @@ async function javaStage(port) {
     const { GAME_VERSION } = await import('../helpers/game_version.js');
     const server = await vanillaFixture(port);
     const cmd = server.command;
+    const ask = consoleQuestions({ log: () => server.log, send: cmd, waitFor });
     const commands = new Map(); // each bot that joined: the commands it has sent (command_watch.js)
     const chats = new Map(); // and the chat lines it has sent
     return {
@@ -264,12 +266,9 @@ async function javaStage(port) {
          * of its own.
          */
         async contents(bot, x, y, z, { slots = 27 } = {}) {
-            const mark = server.log.length;
-            await cmd(`data get block ${x} ${y} ${z} Items`);
-            const answer = /has the following block data: (.*)/;
-            await waitFor(() => answer.test(server.log.slice(mark)), 5000, () => `no answer about the block at ${x}, ${y}, ${z}: ${server.log.slice(mark)}`);
+            const [, items] = await ask(`data get block ${x} ${y} ${z} Items`, /has the following block data: (.*)/);
             const held = new Array(slots).fill(null);
-            for (const entry of printedItems(server.log.slice(mark).match(answer)[1])) {
+            for (const entry of printedItems(items)) {
                 const name = entry.match(/id: "minecraft:([a-z0-9_]+)"/)[1];
                 const extra = printedComponents(entry);
                 held[Number(entry.match(/Slot: (\d+)b/)[1])] = { name, count: Number(entry.match(/count: (\d+)/)?.[1] ?? 1), key: extra ? `${name}#${extra}` : name };
@@ -278,11 +277,8 @@ async function javaStage(port) {
         },
         /** Whether the block in a cell is of a kind, as the server says. A cell the server has not loaded is not. */
         async blockIs(x, y, z, name) {
-            const mark = server.log.length;
-            await cmd(`execute if block ${x} ${y} ${z} ${name}`);
-            const answer = /Test (passed|failed)|is not loaded/;
-            await waitFor(() => answer.test(server.log.slice(mark)), 5000, () => `no answer about the block at ${x}, ${y}, ${z}: ${server.log.slice(mark)}`);
-            return server.log.slice(mark).match(answer)[1] === 'passed';
+            const [, result] = await ask(`execute if block ${x} ${y} ${z} ${name}`, /Test (passed|failed)|is not loaded/);
+            return result === 'passed';
         },
         /** Stands a sign in a cell, facing south, with one line written on its front. */
         async writeSign(bot, x, y, z, text) {
