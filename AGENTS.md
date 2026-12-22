@@ -63,7 +63,12 @@ Everything committed here is public. None of it may contain:
 - API keys, tokens, passwords, or the contents of `keys.json` / `.env`
 - anything else about who runs this project or how their machines are set up
 
-That covers code, comments, docs, test fixtures, commit messages, branch names and committed logs. Credit to
+That covers code, comments, docs, test fixtures, commit messages, branch names and committed logs. It covers
+everything written on GitHub just as much, here and in other people's repositories: pull requests, issues, comments,
+reviews and release notes. An edit there keeps the old text in its history for anyone to open, so read it through
+before posting. When a result depends on the computer, say what matters to the reader ("a slow computer", "a CPU core
+shared with two busy programs", "Linux without a compiler"), never which computer it was, how many there are, or
+what is in them. Credit to
 upstream authors and fork owners is fine and needed where their licenses ask for it.
 
 ## Git
