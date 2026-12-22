@@ -318,6 +318,30 @@ test('a jump the walk asks for while the facing is off its heading waits, standi
     assert.equal((await walkTick()).keys, 'left+jump', 'in water the jump key is left held');
 });
 
+test('the walk is steered by its heading however long the tick takes: a slow machine jumps no sooner', async t => {
+    const { bot } = turner();
+    const events = new EventEmitter();
+    bot.on = events.on.bind(events);
+    bot.off = events.off.bind(events);
+    delete bot.lookPacer;
+    bot.look = async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+    bot.controlState = {};
+    bot.setControlState = (state, on) => { bot.controlState[state] = on; };
+    bot.entity.onGround = true;
+    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(() => {}) });
+    let now = 1e6;
+    t.mock.method(Date, 'now', () => now);
+    void bot.look(Math.PI / 2, 0); // a quarter round from the facing
+    // The pathfinder plays its next steps through before it asks for the keys, half a second of it here.
+    now += 500;
+    for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+    events.emit('physicsTick');
+    assert.deepEqual(Object.keys(bot.controlState).filter(key => bot.controlState[key]), [], 'the jump waits for the turn');
+    // Looks that have stopped coming are no heading: the walk has let go, and the keys are the caller's own.
+    for (let i = 0; i < 4; i++) events.emit('physicsTick');
+    assert.equal(bot.controlState.forward, true);
+});
+
 test('a walk dropped while its jump waits for the turn leaves no jump behind', async () => {
     const { bot } = turner();
     const events = new EventEmitter();

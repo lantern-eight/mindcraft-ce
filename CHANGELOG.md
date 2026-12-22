@@ -154,6 +154,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   of for one dropped by mistake and pressed it again, so the jump went out sneaking and fell into the gap. On
   Bedrock Edition a jump right after the stop fell short too: the server starts no sprint on the tick a player
   stops sneaking, so the bot now makes one move standing first.
+- **On a slow machine a walk no longer jumps before the bot faces the way it jumps.** The bot steers by the way its
+  walk is headed, and forgot it when the pathfinder thought for more than an eighth of a second within a tick. A
+  sprinting jump then went the way it still faced, past the ledge it was for.
 - **On Bedrock a magma block is no longer taken for ground.** A staircase dug down stepped onto one in a cave, a
   bot climbing out of lava could make for one, and a bucket could be filled from a stand on one: Mindcraft-CE's
   lists of what is no ground name it as Java does, and Bedrock calls it something else. The skills now ask one

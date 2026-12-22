@@ -32,8 +32,10 @@ const THERE = 0.002;
 // jumps once looking down. This far down the block below is on screen, and the last bit of the turn, as the
 // place looks at the very face, is a tick or two.
 const TOWER_PITCH = -65 * Math.PI / 180;
-// The walk's heading counts as current for this long after its last look: the pathfinder looks every tick.
-const HEADING_FRESH_MS = 120;
+// The walk's heading counts as current for this many game ticks after its last look: the pathfinder looks every tick.
+// Ticks, not time: between its look and the steering of its keys the pathfinder plays its next steps through, which
+// on a slow machine takes longer than ticks do.
+const HEADING_FRESH_TICKS = 2;
 // The movement keys a player holds for a heading this far round from the facing (cos and sin of 67.5
 // degrees): eight ways, as a keyboard gives, each within 22.5 degrees of the way it means to go.
 const KEY_SHARE = Math.cos(67.5 * Math.PI / 180);
@@ -84,13 +86,14 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     let step = bot.look;              // one step of a turn: the look as it was before this, guards and all
     let turn = 0;                     // the number of the newest turn; an older one stops when it sees a newer
     let stopped = false;
-    let heading = null;               // where the walk is going: the newest unforced look, {yaw, at}
+    let heading = null;               // where the walk is going: the newest unforced look, {yaw, tick}
+    let ticks = 0;                    // game ticks steered
 
     async function paced(yaw, pitch, force) {
         const speed = getSpeed();
         const entity = bot.entity;
         // The pathfinder alone looks unforced, every tick it walks, along the way it is going.
-        if (!force) heading = { yaw, at: Date.now() };
+        if (!force) heading = { yaw, tick: ticks };
         if (stopped || speed === 'instant' || !(speed > 0) || !entity || !Number.isFinite(entity.yaw)) return step(yaw, pitch, force);
         // The steps are sent forced, so the walking gaze (walking_gaze.js), which tilts only the pathfinder's
         // unforced level look, is asked here for the pitch the turn is really headed for.
@@ -181,7 +184,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         if (!setControl) return;
         const entity = bot.entity;
         const speed = getSpeed();
-        const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || Date.now() - heading.at <= HEADING_FRESH_MS);
+        const walking = asked.forward && !asked.back && !asked.left && !asked.right && heading && (heading.held || ticks - heading.tick <= HEADING_FRESH_TICKS);
         if (stopped || speed === 'instant' || !(speed > 0) || !walking || !entity || !Number.isFinite(entity.yaw)) return putBack();
         const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
         const jumps = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
@@ -197,7 +200,8 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         } else setControl.call(bot, 'jump', Boolean(asked.jump));
         jumpWaits = jumps;
     };
-    bot.on?.('physicsTick', steer);
+    const steerTick = () => { steer(); ticks++; };
+    bot.on?.('physicsTick', steerTick);
     // After the keys are steered: the keys it reads are the ones the next move is made with.
     const watchHolds = () => holds?.tick();
     bot.on?.('physicsTick', watchHolds);
@@ -208,7 +212,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
          * for a move that walks without the pathfinder, as a reflex backing away while it turns to run does.
          * Held until called with null, or until the pathfinder walks somewhere and looks its own way.
          */
-        walkToward(yaw) { heading = Number.isFinite(yaw) ? { yaw, at: Date.now(), held: true } : null; },
+        walkToward(yaw) { heading = Number.isFinite(yaw) ? { yaw, tick: ticks, held: true } : null; },
         /** A guard put on bot.look after this wraps each step instead of the whole turn. */
         stepThrough(wrap) { step = wrap(step); },
         /** Whether sneak at an edge is held here (holds.js), so nothing else has to. */
@@ -217,7 +221,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         stop() {
             stopped = true;
             bot.off?.('physicsTick', holdTowerJump);
-            bot.off?.('physicsTick', steer);
+            bot.off?.('physicsTick', steerTick);
             bot.off?.('physicsTick', watchHolds);
             if (setControl) putBack();
             holds?.stop();
