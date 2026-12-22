@@ -20,7 +20,6 @@ import { guardBotActions } from '../action_context.js';
 import { javaShapes, keepOpensHeard, recipesLikeGameData } from './java_shapes.js';
 import { bedrockEater } from './eating.js';
 import { itemTagsFor } from './item_tags.js';
-import { fillMissingData } from './missing_data.js';
 import { placeClearWith } from '../library/place_clear.js';
 import './edition.js'; // fair play, world memory and chest sorting read Bedrock's game data through it
 import { bedrockNamesFor } from './names.js';
@@ -298,7 +297,6 @@ export function initBedrockBot(username, settings, useGameData, { createBot = cr
     bot.once('login', () => {
         // What each tag in a recipe means, where the adapter's crafting looks for it (item_tags.js).
         bot.registry.itemTags = itemTagsFor(bot.registry);
-        fillMissingData(bot.registry); // the mobs and the effect its game data doesn't list yet (missing_data.js)
         useGameData(gameDataFor(bot.registry, bot));
         // World memory decides what a block is from Java's names; this bot's are Bedrock's (names.js).
         translateNamesWith(bedrockNamesFor(bot.registry.version?.minecraftVersion));

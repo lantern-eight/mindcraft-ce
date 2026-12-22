@@ -138,8 +138,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bare-handed bot doesn't go for a frostbite that throws with another mob right beside the bot.** Cover and the
   fight now agree on when one is alone.
 - **Bedrock: frostbites, bogged, breezes, creakings, parched and wardens are seen as the hostile mobs they are.** The
-  installed game data doesn't list them, so to the bot they were things of no kind and no size: no reflex backed
-  away from one, and no fight took one on. Freezing is known by name there too.
+  installed game data didn't list them, so to the bot they were things of no kind and no size: no reflex backed
+  away from one, and no fight took one on. It has every mob of its version now, the frog, the allay, the camel and the
+  rest since 1.19 among them, and the effects by Bedrock's own numbers, Freezing too.
 - **Bedrock: a piece of armor goes on over the one worn.** The server refused it and the bot took it for done, so a
   freezing bot in iron boots never got its leather ones on, and `!equip` said it had. The inventory screen the
   bot opens to put something on or in hand is closed again after; left open, it kept the bot from eating.
