@@ -274,6 +274,28 @@ test('a zombie the bot can\'t walk to is not fought', async () => {
     bot.stopWalking();
 });
 
+test('an archer the bot can\'t walk to, with the gear to take it on: once the bot has backed out of its aim, the fight may have it again', async () => {
+    const { agent, bot, installed } = makeAgent();
+    bot.pathfinder.answer = 'noPath';
+    bot.inventory.items = () => [{ name: 'stone_sword' }, { name: 'shield' }];
+    const [skeleton] = put(bot, { ...zombie(-9.5), name: 'skeleton' });
+    const owner = () => installed.claims.ownerOf(`id:${skeleton.id}`);
+    try {
+        installed.mob.round(agent);
+        assert.equal(agent.actions.executing, false, 'left to the fight, whose gear takes it on');
+        await installed.fight.round(agent);
+        assert.equal(agent.actions.executing, false, 'no way to it: no fight');
+        installed.mob.round(agent);
+        await delay(20);
+        assert.equal(agent.actions.currentActionLabel, 'mode:mob_safety', 'then the bot gets out of its aim');
+        assert.equal(owner(), 'mob_safety', 'and nothing else takes it meanwhile');
+        await waitUntil(() => !agent.actions.executing && !installed.mob.mode.active, 12000);
+        assert.equal(owner(), null, 'nobody has it after: with it still held, both reflexes would leave it to the other');
+    } finally {
+        bot.stopWalking();
+    }
+});
+
 test('hurt and with a zombie coming, the bot backs away instead of fighting', async () => {
     const { agent, bot, installed } = makeAgent();
     bot.health = 8;

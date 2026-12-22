@@ -21,6 +21,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   trapdoor or a carpet, where it walked off. On Bedrock it climbs cave vines, with glow berries or without, and the
   nether's vines. An open trapdoor over a ladder is climbed on every version that has it, 26.4's poplar one too, and
   a closed one no more on 1.9 to 1.12. The fixes are in the physics fork (`v1.11.1-int.3`).
+- **A bot shot at by an archer it can't get to no longer stands there for five seconds with its shield down.** With
+  gear good enough to take the archer on, it backed out of its aim behind the shield, and then left the archer to the
+  fight, while the fight left it to the reflex that had just had it. Now the fight looks at once whether there is a
+  way to it, and if there is none the shield goes back up.
 - **The bot knows a parched for the archer it is.** The desert's skeleton shoots a bow, and was in none of the lists
   that say so: the bot walked up to it bare-handed, raised no shield at its shots, and "fight skeletons" left it
   out. It is now treated as a bogged is, which shoots at the same pace. Both editions.
