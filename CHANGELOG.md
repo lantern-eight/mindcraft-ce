@@ -36,6 +36,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
   hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
   the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
+- **Traces of gpt-oss and Gemma are no longer marked as OpenAI's and Google's closed models are.** Played on
+  someone else's host, as `openai/gpt-oss…` or `google/gemma…`, they are `unknown` until a training rule of yours
+  names them, like any open-weight model. See [docs/training-traces.md](docs/training-traces.md).
 - **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
   Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
   nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.

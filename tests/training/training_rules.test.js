@@ -52,6 +52,16 @@ test('the built-in rules name the providers whose terms restrict training on the
     assert.equal(trainingUseOf({ provider: 'openai', model: 'open-model', host: 'local' }).trainingUse, 'unknown');
 });
 
+test('the built-in rules leave the makers\' open-weight models unknown, on whoever\'s host', () => {
+    const use = (provider, model, host) => trainingUseOf({ provider, model, host }).trainingUse;
+    for (const model of ['openai/gpt-oss-120b', 'openai/gpt-oss-20b-Turbo', 'google/gemma-4-31B-it', 'google/medgemma-27b-it'])
+        assert.equal(use('deepinfra', model, 'api.deepinfra.com'), 'unknown', model);
+    for (const model of ['openai/gpt-x', 'google/gemini-x', 'anthropic/claude-x'])
+        assert.equal(use('deepinfra', model, 'api.deepinfra.com'), 'not_allowed', model);
+    // Google's own API has its terms whichever model it serves.
+    assert.equal(use('google', 'gemma-4-31b-it', 'generativelanguage.googleapis.com'), 'not_allowed');
+});
+
 test('the user\'s rules are asked first, and every field a rule gives must match', () => {
     const rules = [
         { rule: 'my-local-models', provider: 'ollama', host: 'local', model: 'open-*', trainingUse: 'allowed' },
