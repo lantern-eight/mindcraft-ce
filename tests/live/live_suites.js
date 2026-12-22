@@ -33,7 +33,7 @@ export const VIEWS = ['narrow', 'all'];
 // its own times (kept in the round's file) take the place of these. Only an order, never a time limit.
 export const TYPICAL_MINUTES = {
     smoke_scenarios: 0.6, fairplay_perception_smoke: 0.5, fairplay_scenarios: 1.4, narrow_view_scenarios: 1.2, look_first_scenarios: 2,
-    memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 11, hazard_scenarios: 2, travel_scenarios: 1,
+    memory_scenarios: 2.4, navigator_scenarios: 3.2, legs_scenarios: 11, hazard_scenarios: 2, travel_scenarios: 5,
     explore_scenarios: 4, turning_scenarios: 1.8, edge_scenarios: 4, mining_scenarios: 1.8, neighbor_scenarios: 3.5, storage_scenarios: 2.8,
     stow_scenarios: 2.4, storage_agent_scenarios: 0.8, smelting_scenarios: 14, farming_scenarios: 10, danger_scenarios: 1.5,
     mob_scenarios: 6.3, threat_scenarios: 6, combat_scenarios: 4.5, survival_scenarios: 5, villager_scenarios: 0.4, skills_scenarios: 5, agent_scenarios: 1.9,
@@ -65,13 +65,13 @@ export const RISKY = [
 ];
 
 // The game version before the current one is still played when a person names it, so --suite=java also plays a few
-// scripts on it, once, with the narrow view: about five minutes of one slot over the layers a game version
-// changes. Joining, seeing and placing; walking and digging out; mining; a fight; and chests, through the whole
-// agent. The current version's suites are where the rules themselves are checked.
+// scripts on it, once, with the narrow view: about six minutes of one slot over the layers a game version
+// changes. Joining, seeing and placing; walking, round corners and over ledges; mining; a fight; and chests, through
+// the whole agent. The current version's suites are where the rules themselves are checked.
 export const OLDER_JAVA = {
     version: '26.3',
     scenes: [
-        { scene: 'smoke_scenarios' }, { scene: 'travel_scenarios' }, { scene: 'mining_scenarios' },
+        { scene: 'smoke_scenarios' }, { scene: 'turning_scenarios' }, { scene: 'mining_scenarios' },
         { scene: 'combat_scenarios', args: ['--only=on.a.ledge|small.slime'] }, { scene: 'storage_agent_scenarios' },
     ],
 };

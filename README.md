@@ -221,7 +221,7 @@ runs the fighting and staying-alive scripts (`combat_scenarios.js`, `mob_scenari
 `survival_scenarios.js`) once more with fair play off, as a server with it off plays them; a scene that needs
 fair play, such as a hit from something unseen, is skipped there and says why.
 `MC_TEST_VERSION=26.3` plays a script, or a fleet round's Java runs, on Java 26.3, with that version's server jar
-beside the other. The Java suite plays five of its scripts on 26.3 as well, about five minutes for one machine.
+beside the other. The Java suite plays five of its scripts on 26.3 as well, about six minutes for one machine.
 `--repeat=10` with `--only=` makes one step of a script ten times on its one server, for a failure that comes and
 goes (`legs_scenarios.js`, `neighbor_scenarios.js` and `turning_scenarios.js` take it).
 
