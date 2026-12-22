@@ -37,7 +37,8 @@ if (!['java', 'bedrock'].includes(EDITION)) throw new Error(`--edition= takes ja
  *   `summonStill`, `summonArcher`, `summonFrostbite`, `wear`, `giveWorn`, `blast`, `dropDiamond`, `growOak`, `fillsFit`, `sentNoCommand`, `said`, `stop`,
  *   `summonVillager`, `summonGrown`, `summonOwned`, `door`, `bed`, `sign`, `doubleChest`, `summon`, `summonTogether`, `litCreeper`,
  *   `hitBy`, `hurt`, `healing`, `onBlast`, `onShieldBlock`;
- *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says
+ *   `putInSlot`, `contents` and `writeSign`, for what a container holds and what a sign says;
+ *   `blockIs`, whether a block is of a kind as the server says (Java only so far)
  */
 /** The height a player's feet are at on the flat world's grass, on either edition. */
 export const GROUND_Y = -60;
@@ -275,6 +276,14 @@ async function javaStage(port) {
             }
             return held;
         },
+        /** Whether the block in a cell is of a kind, as the server says. A cell the server has not loaded is not. */
+        async blockIs(x, y, z, name) {
+            const mark = server.log.length;
+            await cmd(`execute if block ${x} ${y} ${z} ${name}`);
+            const answer = /Test (passed|failed)|is not loaded/;
+            await waitFor(() => answer.test(server.log.slice(mark)), 5000, () => `no answer about the block at ${x}, ${y}, ${z}: ${server.log.slice(mark)}`);
+            return server.log.slice(mark).match(answer)[1] === 'passed';
+        },
         /** Stands a sign in a cell, facing south, with one line written on its front. */
         async writeSign(bot, x, y, z, text) {
             await cmd(`setblock ${x} ${y} ${z} oak_sign[rotation=0]{front_text:{messages:["${text}","","",""]}}`);
@@ -492,6 +501,9 @@ async function bedrockStage() {
         async putInSlot(x, y, z, slot, item, count = 1, { damage = 0 } = {}) {
             await cmd(`replaceitem block ${x} ${y} ${z} slot.container ${slot} ${item} ${count} ${damage}`, 150);
         },
+        // A Bedrock console takes a line and gives nothing back, so there is no asking it what a block is: a
+        // scene that needs to know has a bot of its own look.
+        async blockIs() { throw new Error('stage.js cannot ask a Bedrock console what a block is yet'); },
         // A Bedrock console can't read a container. It is opened by hand instead, with the hands the bot joined
         // with: what a container shows as it opens is what the server says is in it. The opening goes round
         // whatever a script has wrapped the bot's own with, so the bot learns nothing from it. A double chest

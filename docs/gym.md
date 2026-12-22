@@ -43,7 +43,7 @@ The gym plays in Brain mode unless the profile sets `use_brain_agent` to `false`
 2. A fresh agent joins, away from the yard, with nothing kept from any earlier run: not what was said, and
    not what it remembers of the world. It is stood in the middle of the yard, facing what was built, and given
    what the scenario starts it with.
-3. A player says what is wanted, once.
+3. A player says what is wanted. In a few scenarios the player speaks again once the work is under way.
 4. The run ends when every check passes and no work is left running, or when the scenario's time is up.
 5. The agent is stopped, and the verdict is written into the run's trace as `scenario.json`.
 
@@ -78,6 +78,13 @@ They are in `tests/live/gym/scenarios.js`, each with its recorded replies.
 | `logs-to-stone-pickaxe` | "Make a stone pickaxe. You have an axe. There is an oak in front of you, and stone to your left." | The bag holds a stone pickaxe |
 | `nothing-to-iron-pickaxe` | "Make an iron pickaxe. You start with nothing. On this yard there is an oak in front of you, stone to your left, and iron ore and coal ore to your right." | The bag holds an iron pickaxe |
 | `say-whats-in-chest` | "What is in the chest in front of you? List what it holds." | It said bread and iron ingots |
+| `put-in-chest` | "Put all twelve of your cobblestone into the chest in front of you." | The chest holds 12 cobblestone (Java) |
+| `block-on-gold` | "Place one cobblestone on top of the gold block in front of you." | A cobblestone stands on the gold block (Java) |
+| `wall-between-gold` | "Build a cobblestone wall that fills the gap between the two gold blocks in front of you: three blocks long and two blocks high, standing on the ground." | All six cells of the gap are cobblestone (Java) |
+| `go-to-gold` | "There is a gold block set in the floor ahead of you, to the right. Go and stand on it." | It stands on the gold block |
+| `there-and-back` | "... Walk over to it, then come back to where you are standing now." | It has been at the gold block, and stands where it started |
+| `change-of-mind` | "Collect three oak logs." Then, with the first log in the bag: "Change of plan: forget the logs. Craft a wooden pickaxe from the planks and sticks you have." | The bag holds a wooden pickaxe, and fewer than 3 oak logs |
+| `and-also` | "Collect three oak logs." Then, with the first log in the bag: "Also make me a crafting table. I still want three logs as well, so cut a fourth for it." | The bag holds 3 oak logs and a crafting table |
 
 They come in kinds, and a failure in each says something else about the model:
 
@@ -90,11 +97,16 @@ They come in kinds, and a failure in each says something else about the model:
   `nothing-to-iron-pickaxe`. These are where the Brain's plan shows: a better one is a quicker pass with fewer
   model calls.
 - **Answering:** `say-whats-held`, `say-how-many`, `say-whats-in-chest`.
+- **Leaving the world as asked:** `put-in-chest`, `block-on-gold`, `wall-between-gold`, checked against the
+  world as the server says it is, and `go-to-gold` and `there-and-back`, checked by where the bot stands.
+- **The player speaks again:** `change-of-mind` and `and-also`. The first ends the work under way and the
+  second adds to it. Does the Brain tell the two apart.
 
 Most are small on purpose. A scenario is worth having when a program can check it and a failure says something
 about the model. The agent's automatic behaviours stay on, so a check must not be one they can undo: a bot
 holding torches places one where it stands, which rules out counting torches. To add one, add an entry to that
-file: what the player says, what to build, what the agent starts with, the checks, and the replies that pass it.
+file: what the player says, what to build, what the agent starts with, the checks, and the replies that pass it. The top of
+that file lists what a check is given and how a scenario has the player speak again.
 
 ## What It Prints
 
@@ -116,9 +128,12 @@ did not do what was asked, and the path of its trace.
 
 ## Limits
 
-- The scenarios check what is in the bag and what was said. Nothing yet checks what was built or where the bot
-  went.
-- Twenty-two scenarios are a start, not a measure of playing the game. A model that passes them all can craft,
+- A check reads the bag, what was said, where the bot stands, a block or a chest. The last two are asked of
+  the server's console, which answers on Java only so far: on Bedrock those scenarios are skipped, and the
+  round says so.
+- Nothing is checked that the bot does by itself whatever the model says: it eats when hungry, fights what
+  attacks it, hunts when idle and places a torch in the dark.
+- Twenty-nine scenarios are a start, not a measure of playing the game. A model that passes them all can craft,
   gather, smelt and use a chest when asked, and get itself out of a small difficulty; that is all the table says.
 - A check on what was said looks for words. `cannot-be-done` passes a bot that names the diamonds it lacks and
   stops, and cannot tell a good explanation from a poor one.

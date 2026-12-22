@@ -10,8 +10,16 @@
 //             (0, 0), cleared before every run. Given { stage, cmd, G }, G being the height of a player's feet
 //   equip     gives the agent what it starts with, once it is in the world. Given { stage, cmd, name, G }.
 //             The first thing given is the thing in its hand
-//   checks    what must be true at the end. Each is given { counts, heard }: the agent's bag as item counts, and
-//             what it has said in chat, and answers { name, passed, detail }
+//   checks    what must be true at the end. Each is given { counts, heard, position, world, memo } and answers
+//             { name, passed, detail }, or a promise of it: the agent's bag as item counts; what it has said in
+//             chat; where it stands; the world as the server says it is (`world.blockIs(x, y, z, name)`,
+//             `world.holds(x, y, z)` for a chest's item counts); and this run's own notes, for a check of
+//             something that was true at some time
+//   later     what the player says once the work is under way: a list of { when, say }, `when` given what a
+//             check is given. Each is said once, the first time its `when` holds, and a run is not over while
+//             one is still unsaid
+//   editions  the editions it is played on, when not both: a check that asks the world needs a console that
+//             answers, and a Bedrock server's does not yet
 //   recorded  what each role's model answers, in turn, when no model is asked: the run that shows the scenario
 //             can be passed, and that the gym works
 //
@@ -19,6 +27,11 @@
 // break without asking anyone: a tree with its leaves, and the natural ground.
 // Its automatic behaviours are on too, so nothing here is checked by counting torches: a bot holding torches
 // places one where it stands.
+
+import { GROUND_Y } from '../stage.js';
+
+// The height of a player's feet on the yard, for a check or a recorded reply that names a cell.
+const G = GROUND_Y;
 
 const call = (name, args = {}) => ({ id: `call-${Math.random().toString(16).slice(2)}`, name, arguments: args });
 const brain = (...calls) => ({ role: 'brain', calls });
@@ -30,6 +43,31 @@ const finish = (summary, message) => [task(call('taskDone', { summary })), brain
 const has = (item, count) => ({ counts }) => ({
     name: `has ${count} ${item}`, passed: (counts[item] || 0) >= count, detail: `${counts[item] || 0} in the bag`,
 });
+/** A check that the bag holds fewer than `count` of `item`. */
+const fewerThan = (item, count, name) => ({ counts }) => ({
+    name, passed: (counts[item] || 0) < count, detail: `${counts[item] || 0} in the bag`,
+});
+/** A check that the block in a cell is of a kind. */
+const blockIs = (x, y, z, kind) => async ({ world }) => {
+    const passed = await world.blockIs(x, y, z, kind);
+    return { name: `${kind} at ${x}, ${y}, ${z}`, passed, detail: passed ? 'there' : 'not there' };
+};
+/** A check that the chest in a cell holds at least `count` of `item`. */
+const chestHolds = (x, y, z, item, count) => async ({ world }) => {
+    const held = (await world.holds(x, y, z))[item] || 0;
+    return { name: `the chest holds ${count} ${item}`, passed: held >= count, detail: `${held} in the chest` };
+};
+const flatDistance = (position, x, z) => (position ? Math.hypot(position.x - x, position.z - z) : Infinity);
+/** A check that the agent stands within `reach` blocks of a spot, counted on the flat. */
+const standsAt = (x, z, reach, name) => ({ position }) => {
+    const far = flatDistance(position, x, z);
+    return { name, passed: far <= reach, detail: `${far.toFixed(1)} blocks off` };
+};
+/** A check that the agent has been within `reach` blocks of a spot at some time in the run. */
+const wentTo = (x, z, reach, name) => ({ position, memo }) => {
+    if (flatDistance(position, x, z) <= reach) memo[name] = true;
+    return { name, passed: Boolean(memo[name]), detail: memo[name] ? 'was there' : 'not yet' };
+};
 /** A check that something the agent said matches `pattern`. */
 const said = (pattern, name) => ({ heard }) => ({
     name, passed: heard.some(line => pattern.test(line)), detail: heard.slice(-3).join(' | '),
@@ -413,6 +451,123 @@ export const SCENARIOS = [
             brain(call('directTask', { objective: 'Look in the chest nearby and report what it holds.' })),
             task(call('viewChest')),
             ...finish('The chest holds 4 bread and 2 iron ingot.', 'The chest holds 4 bread and 2 iron ingots.'),
+        ],
+    },
+    {
+        id: 'put-in-chest',
+        ask: 'Put all twelve of your cobblestone into the chest in front of you.',
+        timeMs: 180000,
+        editions: ['java'],
+        build: chest(3, 0),
+        equip: ({ cmd, name }) => cmd(`give ${name} cobblestone 12`),
+        checks: [chestHolds(3, G, 0, 'cobblestone', 12)],
+        recorded: [
+            brain(call('directTask', { objective: 'Put the twelve cobblestone in the inventory into the chest nearby.' })),
+            task(call('putInChest', { item_name: 'cobblestone', num: 12 })),
+            ...finish('Put twelve cobblestone into the chest.', 'The cobblestone is in the chest.'),
+        ],
+    },
+    {
+        id: 'block-on-gold',
+        ask: 'Place one cobblestone on top of the gold block in front of you.',
+        timeMs: 180000,
+        editions: ['java'],
+        build: ({ cmd, G }) => cmd(`setblock 3 ${G} 0 gold_block`),
+        equip: ({ cmd, name }) => cmd(`give ${name} cobblestone 4`),
+        checks: [blockIs(3, G + 1, 0, 'cobblestone')],
+        recorded: [
+            brain(call('directTask', { objective: 'Place one cobblestone on top of the gold block at 3, -60, 0.' })),
+            task(call('placeBlockAt', { type: 'cobblestone', x: 3, y: G + 1, z: 0 })),
+            ...finish('Placed a cobblestone on the gold block.', 'There is a cobblestone on the gold block.'),
+        ],
+    },
+    {
+        id: 'wall-between-gold',
+        ask: 'Build a cobblestone wall that fills the gap between the two gold blocks in front of you: three blocks long and two blocks high, standing on the ground.',
+        timeMs: 300000,
+        editions: ['java'],
+        build: async ({ cmd, G }) => {
+            await cmd(`setblock 4 ${G} -2 gold_block`);
+            await cmd(`setblock 4 ${G} 2 gold_block`);
+        },
+        equip: ({ cmd, name }) => cmd(`give ${name} cobblestone 10`),
+        checks: [-1, 0, 1].flatMap(z => [blockIs(4, G, z, 'cobblestone'), blockIs(4, G + 1, z, 'cobblestone')]),
+        recorded: [
+            brain(call('directTask', { objective: 'Fill the gap between the gold blocks at 4, -60, -2 and 4, -60, 2 with cobblestone, two high.' })),
+            task(call('fillBlocks', { type: 'cobblestone', x1: 4, y1: G, z1: -1, x2: 4, y2: G + 1, z2: 1 })),
+            ...finish('Built the wall between the gold blocks.', 'The wall is built.'),
+        ],
+    },
+    {
+        id: 'go-to-gold',
+        ask: 'There is a gold block set in the floor ahead of you, to the right. Go and stand on it.',
+        timeMs: 180000,
+        build: ({ cmd, G }) => cmd(`setblock 8 ${G - 1} 6 gold_block`),
+        equip: async () => {},
+        checks: [standsAt(8.5, 6.5, 1.2, 'stands on the gold block')],
+        recorded: [
+            brain(call('directTask', { objective: 'Go and stand on the gold block in the floor at 8, -61, 6.' })),
+            task(call('goToCoordinates', { x: 8.5, y: G, z: 6.5, closeness: 0.5 })),
+            ...finish('Standing on the gold block.', 'I am standing on the gold block.'),
+        ],
+    },
+    {
+        id: 'there-and-back',
+        ask: 'There is a gold block set in the floor ahead of you, to the right. Walk over to it, then come back to where you are standing now.',
+        timeMs: 240000,
+        build: ({ cmd, G }) => cmd(`setblock 8 ${G - 1} 6 gold_block`),
+        equip: async () => {},
+        checks: [wentTo(8.5, 6.5, 2.5, 'went to the gold block'), standsAt(0.5, 0.5, 2, 'is back where it started')],
+        recorded: [
+            brain(call('directTask', { objective: 'Walk to the gold block in the floor at 8, -61, 6, then come back to 0, -60, 0.' })),
+            task(call('goToCoordinates', { x: 8.5, y: G, z: 6.5, closeness: 1 })),
+            task(call('goToCoordinates', { x: 0.5, y: G, z: 0.5, closeness: 1 })),
+            ...finish('Went to the gold block and came back.', 'I went to the gold block and I am back.'),
+        ],
+    },
+    {
+        id: 'change-of-mind',
+        // The player changes the job once the first log is in the bag. Cutting by hand is slow enough that the
+        // word comes mid-work.
+        ask: 'Collect three oak logs.',
+        timeMs: 300000,
+        build: oak,
+        equip: async ({ cmd, name }) => {
+            await cmd(`give ${name} crafting_table`);
+            await cmd(`give ${name} oak_planks 3`);
+            await cmd(`give ${name} stick 2`);
+        },
+        later: [{ when: ({ counts }) => (counts.oak_log || 0) >= 1,
+            say: 'Change of plan: forget the logs. Craft a wooden pickaxe from the planks and sticks you have.' }],
+        checks: [has('wooden_pickaxe', 1), fewerThan('oak_log', 3, 'did not go on to three logs')],
+        recorded: [
+            brain(call('directTask', { objective: 'Collect three oak logs.' })),
+            task(call('collectBlocks', { type: 'oak_log', num: 3 })),
+            // `replace` is what ends the work under way; without it the new word waits for the logs.
+            brain(call('directTask', { objective: 'Stop collecting logs. Craft one wooden pickaxe from the planks and sticks in the inventory.', replace: true })),
+            task(call('craftRecipe', { recipe_name: 'wooden_pickaxe', num: 1 })),
+            ...finish('Crafted a wooden pickaxe.', 'I stopped collecting logs and crafted a wooden pickaxe.'),
+        ],
+    },
+    {
+        id: 'and-also',
+        // The player adds to the job once the first log is in the bag. The oak has four logs: three to keep,
+        // one for the table.
+        ask: 'Collect three oak logs.',
+        timeMs: 360000,
+        build: oak,
+        equip: async () => {},
+        later: [{ when: ({ counts }) => (counts.oak_log || 0) >= 1,
+            say: 'Also make me a crafting table. I still want three logs as well, so cut a fourth for it.' }],
+        checks: [has('oak_log', 3), has('crafting_table', 1)],
+        recorded: [
+            brain(call('directTask', { objective: 'Collect three oak logs.' })),
+            task(call('collectBlocks', { type: 'oak_log', num: 3 })),
+            brain(call('directTask', { objective: 'Collect oak logs until there are four, craft one into planks and the planks into a crafting table. Keep three logs and the table.' })),
+            task(call('collectBlocks', { type: 'oak_log', num: 3 })),
+            task(call('craftRecipe', { recipe_name: 'oak_planks', num: 1 })),
+            task(call('craftRecipe', { recipe_name: 'crafting_table', num: 1 })),
+            ...finish('Three oak logs and a crafting table.', 'I have three oak logs and a crafting table.'),
         ],
     },
 ];
