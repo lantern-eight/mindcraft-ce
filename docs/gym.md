@@ -54,7 +54,8 @@ The gym plays in Brain mode unless the profile sets `use_brain_agent` to `false`
 
 A verdict is `pass`, `fail`, or `error`. `error` means the gym broke (the server, the agent's process), or the
 model's host left the run without an answer (it was busy, or the request hung), not that the model failed:
-such a run counts for nothing, in the table or in training.
+such a run counts for nothing, in the table or in training. An answer that was cut off or could not be read is
+the model's own, and so is a run it loses that way.
 
 ## The Scenarios
 

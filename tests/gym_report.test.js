@@ -2,6 +2,7 @@
 // The gym's verdicts, the numbers it reads from a run's trace, and its table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { BRAIN_DISCONNECTED } from '../src/models/failure_replies.js';
 import { verdictOf, unansweredBy, summarizeTrace, ruledOut, scoreRound, roundTable } from './helpers/gym_report.js';
 
 test('a run passes only when every check passed, and a broken harness is neither a pass nor a fail', () => {
@@ -26,6 +27,21 @@ test('a run the model\'s host left unanswered is an error, unless it passed all 
     assert.deepEqual(verdictOf([no], { timedOut: true, unanswered }), { verdict: 'error', reason: unanswered });
     assert.deepEqual(verdictOf([yes], { unanswered }), { verdict: 'pass', reason: '' });
     assert.deepEqual(verdictOf([no], { timedOut: true, unanswered: null }), { verdict: 'fail', reason: 'out of time: said so' });
+});
+
+test('a request the agent dropped, or an answer that was no use, is not the host\'s silence', () => {
+    const ok = { status: 'ok' }, busy = { status: 'error', error: '429 Model busy, retry later' };
+    const dropped = { status: 'cancelled', error: 'Request cancelled' };
+    const cutOff = { status: 'error', error: 'Tool response was truncated; increase the output token limit', usage: { completionTokens: 4096 } };
+    assert.equal(unansweredBy({ calls: [ok, dropped] }), null);
+    assert.equal(unansweredBy({ calls: [ok, busy, dropped] }), "the model's host did not answer: error, 429 Model busy, retry later");
+    assert.equal(unansweredBy({ calls: [dropped] }), "the model's host did not answer: cancelled, Request cancelled");
+    assert.equal(unansweredBy({ calls: [ok, cutOff] }), null);
+    assert.equal(unansweredBy({ calls: [cutOff] }), null, 'the model was heard from');
+    assert.match(unansweredBy({ calls: [{ status: 'error', error: 'Provider returned an empty completion', usage: { promptTokens: 900, completionTokens: 0 } }] }),
+        /did not answer: error, Provider returned an empty completion/, 'nothing written is nothing answered');
+    // What a provider answers in chat when its request failed, which the trace holds as the reply.
+    assert.equal(unansweredBy({ calls: [ok, { status: 'ok', reply: { content: BRAIN_DISCONNECTED } }] }), `the model's host did not answer: error, ${BRAIN_DISCONNECTED}`);
 });
 
 test('a run\'s numbers come from its trace', () => {
