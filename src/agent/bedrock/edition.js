@@ -437,6 +437,16 @@ const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 
     'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker', 'frostbite']);
 const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'pillager', 'blaze', 'ghast']);
 const AIM_DEGREES = 20;
+// The entity flag a mob has while it holds a weapon up at a target it attacks from afar: number 88 of them, bit 24
+// of the second 64. Read by its place: the installed data's names for the second 64 are each one bit too low
+// (`laying_down`, their first, is listed at the end of the first 64).
+const HELD_UP_AT_TARGET = 24n;
+function heldUpAtTarget(entity) {
+    const bits = entity?.metadata?.flags_extended?._value;
+    if (typeof bits !== 'bigint' && !Number.isInteger(bits)) return false;
+    return ((BigInt(bits) >> HELD_UP_AT_TARGET) & 1n) === 1n;
+}
+const FROST_TICKS = 140;    // how long a freeze takes to cover the screen: the steps the frost comes in
 const PUSH_WITHIN_MS = 100;
 // Whether a mob's head faces a point, within `degrees`: the way it looks, as mineflayer turns its yaw (0
 // faces north, -z), against the way to the point.
@@ -734,13 +744,13 @@ export const bedrockEdition = Object.freeze({
      * and a blaze or ghast winding up (`charge_attack`), read here in case a server sends them. What a player
      * does see is the archer turning to face it: a shooter that always attacks players, within 20 degrees of
      * facing `at` (the eye of whoever asks), is taken to be aiming at it. A frostbite is the exception: one that
-     * throws its ice balls holds them up at its target all the while (`facing_target_to_range_attack`), and lowers
+     * throws its ice balls holds them up at its target all the while (heldUpAtTarget), and lowers
      * them once it goes over to its hands (watched on 1.26.71).
      * @param {{x:number, y:number, z:number}} [at]
      */
     isAiming(registry, entity, at) {
-        const flags = entity?.metadata?.flags ?? {}, more = entity?.metadata?.flags_extended ?? {};
-        if (flags.charged || flags.charge_attack || more.facing_target_to_range_attack) return true;
+        const flags = entity?.metadata?.flags ?? {};
+        if (flags.charged || flags.charge_attack || heldUpAtTarget(entity)) return true;
         if (!SHOOTERS.has(entity?.name) || !at || !entity.position) return false;
         return faces(entity, at, AIM_DEGREES);
     },
@@ -757,7 +767,7 @@ export const bedrockEdition = Object.freeze({
      */
     isDrawing(registry, entity, at) {
         const flags = entity?.metadata?.flags ?? {};
-        if (entity?.name === 'frostbite') return Boolean(entity.metadata?.flags_extended?.facing_target_to_range_attack);
+        if (entity?.name === 'frostbite') return heldUpAtTarget(entity);
         return Boolean(flags.charged || flags.charge_attack);
     },
 
@@ -824,7 +834,7 @@ export const bedrockEdition = Object.freeze({
      * How frozen the bot is, 0 to 1. A Bedrock server sends it every tick it changes, among the bot's own metadata
      * (`freezing_effect_strength`), in powder snow and under the Freezing effect alike. It climbs and thaws at
      * Java's pace: seven seconds to 1, half that back to 0, and none of it with a piece of leather on (watched on
-     * 1.26.71).
+     * 1.26.71). It comes in steps of a tick; what is left under half a step after a thaw is rounding, and no frost.
      *
      * @param {object} bot - the mineflayer bot
      * @returns {{read: () => number}}
@@ -833,7 +843,7 @@ export const bedrockEdition = Object.freeze({
         return {
             read() {
                 const strength = Number(bot.entity?.metadata?.freezing_effect_strength);
-                return Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0;
+                return Number.isFinite(strength) && strength > 0.5 / FROST_TICKS ? Math.min(1, strength) : 0;
             },
         };
     },
