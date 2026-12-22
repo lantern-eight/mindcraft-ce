@@ -807,6 +807,23 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * How frozen the bot is, 0 to 1. Bedrock's protocol has an entry for it among an entity's metadata
+     * (`freezing_effect_strength`, 0 to 1), read here if a server sends it for the bot's own player. Not
+     * watched on a live server: where none is sent, the bot is never known to be freezing.
+     *
+     * @param {object} bot - the mineflayer bot
+     * @returns {{read: () => number}}
+     */
+    frostOf(bot) {
+        return {
+            read() {
+                const strength = Number(bot.entity?.metadata?.freezing_effect_strength);
+                return Number.isFinite(strength) ? Math.max(0, Math.min(1, strength)) : 0;
+            },
+        };
+    },
+
+    /**
      * Calls `felt({ direction })` each time the bot is hurt. A Bedrock server tells the player it was hurt
      * with an entity event, and pushes it back from the hit in the same moment (`set_entity_motion`); a
      * player feels the push. The side the hit came from is the other way from the push. A hit that pushes

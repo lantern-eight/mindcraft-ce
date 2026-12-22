@@ -201,6 +201,15 @@ const SHORN = 0x10;          // a sheep's `wool` entry: its colour in the low bi
 const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'illusioner']);
 const CROSSBOW_SHOOTERS = new Set(['pillager', 'piglin']);
 const holds = (entity, item) => [entity?.heldItem, entity?.equipment?.[0]].some(held => held?.name === item);
+// A frostbite (Java Edition 26.4) throws the ice balls it holds at a target up to 16 blocks off, and fights by
+// hand once the target is within 2. The bot takes it for a hand-fighter a block sooner, so it is ready for one.
+const THROWS_BEYOND = 3;
+const FROZEN_TICKS = 140;   // `ticks_frozen` when a player is frozen through: the frost covers the screen
+function throwsIceBalls(registry, entity, at) {
+    if (!holds(entity, 'ice_ball') || !flagOf(registry, entity, 'mob_flags', AGGRESSIVE)) return false;
+    if (!at || !entity.position) return true;
+    return Math.hypot(entity.position.x - at.x, entity.position.z - at.z) > THROWS_BEYOND;
+}
 
 
 /** Is this block a shelf? Every wood's shelf is named `<wood>_shelf`; a `shelf_mushroom` grows on trees. */
@@ -577,14 +586,17 @@ export const javaEdition = Object.freeze({
      * `mob_flags` (the game shows it as the bow or crossbow held up), the hand-active bit of
      * `living_entity_flags` (the bow being drawn), `is_charging_crossbow`, the ghast's `is_charging`, and
      * the first bit of a blaze's `flags`. A mob that only shoots up close (a witch's potions) isn't counted.
+     * A frostbite counts while it holds ice balls with its arms up at a target (the aggressive bit) more than
+     * three blocks from `at`: nearer than that it fights by hand, as any zombie does.
      *
      * @param {object} registry - the bot's game data
      * @param {object} entity - a mob the bot can see
-     * @param {{x:number, y:number, z:number}} [at] - the eye of whoever asks; Java's answer doesn't need it
+     * @param {{x:number, y:number, z:number}} [at] - the eye of whoever asks; only the frostbite's answer needs it
      * @returns {boolean}
      */
     isAiming(registry, entity, at) {
         const kind = entity?.name;
+        if (kind === 'frostbite') return throwsIceBalls(registry, entity, at);
         if (BOW_SHOOTERS.has(kind))
             return flagOf(registry, entity, 'mob_flags', AGGRESSIVE) || flagOf(registry, entity, 'living_entity_flags', HAND_ACTIVE);
         if (CROSSBOW_SHOOTERS.has(kind)) {
@@ -602,11 +614,13 @@ export const javaEdition = Object.freeze({
      * the string pulled back, and a drowned draws back its trident before it throws. Java keeps both as the
      * hand-active bit of `living_entity_flags`. A crossbow
      * shows nothing between loaded and loosed, so one loading or held up loaded counts; a ghast or a blaze
-     * winding up is its own tell (as isAiming reads them).
+     * winding up is its own tell (as isAiming reads them). A frostbite shows nothing before a throw either (no
+     * arm drawn back, no sound: watched packet by packet on 26.4) and throws every second or two, so one
+     * holding ice balls at a target is about to throw all the while (as isAiming reads it).
      *
      * @param {object} registry - the bot's game data
      * @param {object} entity - a mob the bot can see
-     * @param {{x:number, y:number, z:number}} [at] - the eye of whoever asks; Java's answer doesn't need it
+     * @param {{x:number, y:number, z:number}} [at] - the eye of whoever asks; only the frostbite's answer needs it
      * @returns {boolean}
      */
     isDrawing(registry, entity, at) {
@@ -699,6 +713,25 @@ export const javaEdition = Object.freeze({
                 return typeof ticks === 'number' ? Math.round(ticks / 15) : 20;
             },
             refill() { if (bot.entity?.metadata) bot.entity.metadata[key] = 300; },
+        };
+    },
+
+    /**
+     * How frozen the bot is, as a player sees it: frost creeps in from the edges of the screen while they
+     * stand in powder snow or have the Freezing effect, and covers it when they are frozen through, which is
+     * when it starts to cost health. Java keeps it as the player's own `ticks_frozen`, found by name: it climbs
+     * one a tick to 140 and thaws two a tick. Game data from before powder snow has no such entry: never frozen.
+     *
+     * @param {object} bot - the mineflayer bot
+     * @returns {{read: () => number}} `read`: 0 (not freezing) to 1 (frozen through)
+     */
+    frostOf(bot) {
+        const at = entryOf(bot.registry, 'player', 'ticks_frozen');
+        return {
+            read() {
+                const ticks = at >= 0 ? bot.entity?.metadata?.[at] : 0;
+                return typeof ticks === 'number' ? Math.max(0, Math.min(1, ticks / FROZEN_TICKS)) : 0;
+            },
         };
     },
 

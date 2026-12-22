@@ -509,6 +509,10 @@ test('Bedrock tells how far water and lava have run by their depth, under either
 
 test('Bedrock leaves the bot\'s air to the adapter, which reads the bot\'s own', () => {
     assert.equal(bedrockEdition.airOf({}), null);
+    // How frozen it is: Bedrock's own entry for it, where a server sends one for the bot.
+    assert.equal(bedrockEdition.frostOf({ entity: { metadata: {} } }).read(), 0, 'nothing sent: not freezing');
+    assert.equal(bedrockEdition.frostOf({ entity: { metadata: { freezing_effect_strength: 0.5 } } }).read(), 0.5);
+    assert.equal(bedrockEdition.frostOf({}).read(), 0);
 });
 
 test('a Bedrock villager is read from its own name and named metadata', () => {
