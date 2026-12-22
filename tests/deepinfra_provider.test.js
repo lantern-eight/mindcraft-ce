@@ -8,6 +8,7 @@ import { selectAPI, createModel } from '../src/models/_model_map.js';
 import { sendToolRequest, supportsNativeTools } from '../src/models/_tool_request.js';
 import { hostOf, trainingUseOf } from '../src/agent/training/index.js';
 import { normalizeUsage } from '../src/models/usage.js';
+import { THOUGHT_TOO_HARD } from '../src/models/failure_replies.js';
 
 process.env.DEEPINFRA_API_KEY ??= 'test-key-not-used';
 
@@ -49,10 +50,21 @@ test('a text request keeps the system prompt a system message, and the answer is
     assert.equal(sent[0].reasoning_effort, 'low', "the profile's params go with the request");
 });
 
+test('an answer cut off at the output limit is the reply as far as it goes, and is not paid for again', async () => {
+    const model = new DeepInfra('some-owner/Some-Model-1B', null, { max_tokens: 5 });
+    const turns = [{ role: 'user', content: 'one' }, { role: 'assistant', content: 'two' }, { role: 'user', content: 'three' }];
+    let sent = answering(model, () => ({ choices: [{ finish_reason: 'length', message: { content: 'As far as' } }] }));
+    assert.equal(await model.sendRequest(turns, 'system'), 'As far as');
+    assert.equal(sent.length, 1);
+    sent = answering(model, () => ({ choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'still thinking' } }] }));
+    assert.equal(await model.sendRequest(turns, 'system'), THOUGHT_TOO_HARD);
+    assert.equal(sent.length, 1);
+});
+
 test('a request that is too long is tried again without its oldest turn', async () => {
     const model = new DeepInfra('some-owner/Some-Model-1B');
     const sent = answering(model, pack => {
-        if (pack.messages.some(m => m.content === 'one')) throw Object.assign(new Error('too long'), { code: 'context_length_exceeded' });
+        if (pack.messages.some(m => m.content === 'one')) throw Object.assign(new Error("400 This model's maximum context length is 40 tokens."), { status: 400, code: null });
         return { choices: [{ finish_reason: 'stop', message: { content: 'shorter worked' } }] };
     });
     const turns = [{ role: 'user', content: 'one' }, { role: 'assistant', content: 'two' }, { role: 'user', content: 'three' }];

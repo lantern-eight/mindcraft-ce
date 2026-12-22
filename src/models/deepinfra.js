@@ -6,7 +6,10 @@
 import OpenAIApi from 'openai';
 import { getKey } from '../utils/keys.js';
 import { strictFormat } from '../utils/text.js';
-import { BRAIN_DISCONNECTED } from './failure_replies.js';
+import { BRAIN_DISCONNECTED, THOUGHT_TOO_HARD } from './failure_replies.js';
+
+// A request longer than the model takes is refused with no code, only words.
+const isTooLong = err => err.code === 'context_length_exceeded' || (err.status === 400 && /maximum context length/i.test(err.message));
 
 const NO_MODEL = 'DeepInfra needs a model name, written as its catalog has it: deepinfra/<owner>/<model>';
 
@@ -44,13 +47,20 @@ export class DeepInfra {
         try {
             console.log('Awaiting DeepInfra api response...');
             const completion = await this.openai.chat.completions.create(pack);
-            if (completion.choices[0].finish_reason === 'length') throw new Error('Context length exceeded');
             console.log('Received.');
+            const [{ finish_reason, message }] = completion.choices;
             // A reasoning model's thinking comes apart from its answer, in `reasoning_content`. Only the answer
             // is the reply.
-            return completion.choices[0].message.content ?? '';
+            const answer = message.content ?? '';
+            // Cut off at the output limit. A shorter conversation would not lengthen the answer, so what there is
+            // of it is the reply. A model that used it all up on thinking has none.
+            if (finish_reason === 'length') {
+                console.warn('The answer was cut off at the output token limit.');
+                return answer.trim() ? answer : THOUGHT_TOO_HARD;
+            }
+            return answer;
         } catch (err) {
-            if ((err.message === 'Context length exceeded' || err.code === 'context_length_exceeded') && turns.length > 1) {
+            if (isTooLong(err) && turns.length > 1) {
                 console.log('Context length exceeded, trying again with shorter context.');
                 return await this.sendRequest(turns.slice(1), systemMessage, stop_seq);
             }
