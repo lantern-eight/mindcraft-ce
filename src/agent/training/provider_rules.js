@@ -113,6 +113,24 @@ function matches(pattern, text) {
     return new RegExp(`^${expression}$`, 'i').test(text);
 }
 
+const PATTERNS = ['provider', 'host', 'model', 'except'];
+
+/**
+ * What is wrong with a rule, or null when it can be used. A rule that can't be is passed over by trainingUseOf,
+ * so whoever takes rules from a person should say so instead of leaving them to find out from the traces.
+ * @param {unknown} rule
+ * @returns {string|null}
+ */
+export function ruleProblem(rule) {
+    if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return 'it is not an object';
+    if (!['allowed', 'not_allowed'].includes(rule.trainingUse))
+        return `trainingUse is ${JSON.stringify(rule.trainingUse)}, and must be "allowed" or "not_allowed"`;
+    const wrong = PATTERNS.find(field => rule[field] !== undefined && typeof rule[field] !== 'string');
+    if (wrong) return `${wrong} is not text`;
+    if (!['provider', 'host', 'model'].some(field => rule[field])) return 'it names no provider, host or model';
+    return null;
+}
+
 /**
  * The rule that decides an endpoint's training use: the first that matches, the user's rules before the
  * built-in ones.
@@ -121,12 +139,10 @@ function matches(pattern, text) {
  * @returns {{trainingUse: 'allowed'|'not_allowed'|'unknown', rule: string|null}}
  */
 export function trainingUseOf(endpoint, userRules = []) {
-    const valid = rule => rule && typeof rule === 'object' && ['allowed', 'not_allowed'].includes(rule.trainingUse) &&
-        ['provider', 'host', 'model'].some(field => typeof rule[field] === 'string');
     for (const rule of [...(Array.isArray(userRules) ? userRules : []), ...BUILT_IN_RULES]) {
-        if (!valid(rule)) continue;
+        if (ruleProblem(rule)) continue;
         if (matches(rule.provider, endpoint.provider) && matches(rule.host, endpoint.host) && matches(rule.model, endpoint.model) &&
-            !(typeof rule.except === 'string' && matches(rule.except, endpoint.model)))
+            !(rule.except && matches(rule.except, endpoint.model)))
             return { trainingUse: rule.trainingUse, rule: typeof rule.rule === 'string' ? rule.rule : 'unnamed' };
     }
     return { trainingUse: 'unknown', rule: null };
