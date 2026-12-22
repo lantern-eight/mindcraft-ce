@@ -148,6 +148,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   of the code that lets go by itself ([`docs/fair-play.md`](docs/fair-play.md)).
 - **A bot hanging on a ladder holds on through a whole turn,** even when its walk is dropped in the middle of it,
   and on Bedrock Edition's cave vines with berries too.
+- **After a stop at an edge the next jump goes its whole way.** A second guard took the sneak the bot had just let go
+  of for one dropped by mistake and pressed it again, so the jump went out sneaking and fell into the gap.
 - **On Bedrock a magma block is no longer taken for ground.** A staircase dug down stepped onto one in a cave, a
   bot climbing out of lava could make for one, and a bucket could be filled from a stand on one: Mindcraft-CE's
   lists of what is no ground name it as Java does, and Bedrock calls it something else. The skills now ask one

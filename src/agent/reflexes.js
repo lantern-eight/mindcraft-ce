@@ -515,7 +515,9 @@ function watchHazards(bot) {
     let wasSneaking = false;
     const edgeSneakGuard = () => {
         const entity = bot.entity;
-        if (!entity || bot.game?.gameMode === 'creative') { wasSneaking = false; return; }
+        // Fork hook (docs/core-hooks.md, 82): a bot whose head is paced holds sneak at an edge itself
+        // (fairplay/holds.js), and lets go again. That one alone, or each would take the other's sneak for one asked for.
+        if (!entity || bot.game?.gameMode === 'creative' || bot.lookPacer?.holdsEdge) { wasSneaking = false; return; }
         const sneakingNow = bot.getControlState?.('sneak');
         if (wasSneaking && !sneakingNow && entity.onGround && !entity.isInWater && !entity.isInLava && !bot.getControlState?.('jump')) {
             const pos = entity.position;

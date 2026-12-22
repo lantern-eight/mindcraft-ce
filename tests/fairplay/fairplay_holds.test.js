@@ -117,6 +117,29 @@ for (const [what, blocks] of [
     });
 }
 
+test('with the reflexes running too, a sneak let go at the edge stays let go: the next jump goes its whole way', async () => {
+    // Both watched for a bot at an edge: the reflex took the sneak let go here for one somebody dropped by mistake,
+    // and pressed it again as if a walk had asked for it, which no walk ever lets go of.
+    const { bot, walkTick } = landedBot({ floor: LIP, ...LANDED, reflexes: true });
+    for (let i = 0; i < 12; i++) await walkTick({ dropped: true });
+    stays(bot, 'after the slide');
+    const seen = [];
+    for (let i = 0; i < 14 && !seen.at(-1)?.includes('jump'); i++) seen.push(await walkTick());
+    assert.equal(seen.at(-1), 'forward+jump+sprint', seen.join(', '));
+});
+
+test('with the reflexes running, a bridging sneak dropped with the bot over the edge is held here, and let go of again', async () => {
+    // The pathfinder backs out over the edge sneaking, and a placement that fails lets go of every key.
+    const { bot, walkTick } = landedBot({ floor: LIP, x: 6.2, speed: 0.06, reflexes: true });
+    bot.setControlState('sneak', true);
+    bot.setControlState('back', true);
+    bot.entity.yaw = Math.PI / 2; // facing back over the block
+    await walkTick({ dropped: true });
+    bot.clearControlStates();
+    for (let i = 0; i < 12; i++) { await walkTick({ dropped: true }); stays(bot, `tick ${i + 1}`); }
+    assert.equal(bot.controlState.sneak, false, 'no sneak left held for the walk after it');
+});
+
 test('a bot whose speed is set to nothing goes on being held where the server moves the player itself', async () => {
     // The pathfinder's stop. A Bedrock server has the player sliding on all the same.
     for (const [edition, expected] of [['bedrock', 'sneak'], ['java', '']]) {

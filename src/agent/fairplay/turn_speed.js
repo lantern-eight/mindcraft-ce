@@ -210,6 +210,8 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         walkToward(yaw) { heading = Number.isFinite(yaw) ? { yaw, at: Date.now(), held: true } : null; },
         /** A guard put on bot.look after this wraps each step instead of the whole turn. */
         stepThrough(wrap) { step = wrap(step); },
+        /** Whether sneak at an edge is held here (holds.js), so nothing else has to. */
+        get holdsEdge() { return Boolean(holds) && !stopped; },
         /** Every look goes straight through from now on, and sneak is as it was asked for. */
         stop() {
             stopped = true;
