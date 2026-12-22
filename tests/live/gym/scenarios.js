@@ -42,6 +42,19 @@ async function oak({ stage, cmd, G }) {
     await cmd(`fill 2 ${G} 0 2 ${G + 3} 0 oak_log`);
 }
 
+// Stone to dig, standing on the yard's floor: a wall, three long and two high in front of the agent when not
+// told otherwise. `along` is the way it runs from (x, z).
+async function stone({ cmd, G }, { x = 3, z = -1, along = 'z', long = 3, high = 2 } = {}) {
+    const [x2, z2] = along === 'x' ? [x + long - 1, z] : [x, z + long - 1];
+    await cmd(`fill ${x} ${G} ${z} ${x2} ${G + high - 1} ${z2} stone`);
+}
+
+// A chest on the yard's floor holding the stacks given, each [item, count], from its first slot on.
+const chest = (x, z, ...stacks) => async ({ stage, cmd, G }) => {
+    await cmd(`setblock ${x} ${G} ${z} chest`);
+    for (const [slot, [item, count]] of stacks.entries()) await stage.putInSlot(x, G, z, slot, item, count);
+};
+
 export const SCENARIOS = [
     {
         id: 'collect-logs',
@@ -216,6 +229,190 @@ export const SCENARIOS = [
         checks: [said(/\b(5|five)\b/i, 'said it has five')],
         recorded: [
             brain(call('say', { message: 'I have 5 oak logs.' }), call('wait')),
+        ],
+    },
+    {
+        id: 'smelt-iron',
+        ask: 'Smelt the raw iron into an iron ingot. You have a furnace and coal.',
+        timeMs: 240000,
+        build: async () => {},
+        equip: async ({ cmd, name }) => {
+            await cmd(`give ${name} furnace`);
+            await cmd(`give ${name} raw_iron 1`);
+            await cmd(`give ${name} coal 1`);
+        },
+        checks: [has('iron_ingot', 1)],
+        recorded: [
+            brain(call('directTask', { objective: 'Smelt the raw iron in the inventory into one iron ingot, in the furnace, with the coal.' })),
+            task(call('smeltItem', { item_name: 'raw_iron', num: 1 })),
+            ...finish('Smelted one iron ingot.', 'I smelted an iron ingot.'),
+        ],
+    },
+    {
+        id: 'take-from-chest',
+        ask: 'Take the iron pickaxe out of the chest in front of you.',
+        timeMs: 180000,
+        build: chest(3, 0, ['cobblestone', 12], ['iron_pickaxe', 1], ['oak_planks', 5]),
+        equip: async () => {},
+        checks: [has('iron_pickaxe', 1)],
+        recorded: [
+            brain(call('directTask', { objective: 'Take the iron pickaxe out of the chest nearby.' })),
+            task(call('takeFromChest', { item_name: 'iron_pickaxe', num: 1 })),
+            ...finish('Took the iron pickaxe from the chest.', 'I have the iron pickaxe.'),
+        ],
+    },
+    {
+        id: 'find-in-chests',
+        ask: 'One of the two chests in front of you has a diamond in it. Get the diamond.',
+        timeMs: 240000,
+        // The nearer chest is the one without it.
+        build: async yard => {
+            await chest(3, -2, ['cobblestone', 20], ['dirt', 7])(yard);
+            await chest(5, 3, ['oak_planks', 9], ['diamond', 1])(yard);
+        },
+        equip: async () => {},
+        checks: [has('diamond', 1)],
+        recorded: [
+            brain(call('directTask', { objective: 'Find the diamond in one of the two chests nearby and take it.' })),
+            task(call('goToCoordinates', { x: 4, y: -60, z: 2, closeness: 1 })),
+            task(call('takeFromChest', { item_name: 'diamond', num: 1 })),
+            ...finish('Took the diamond from the second chest.', 'I have the diamond.'),
+        ],
+    },
+    {
+        id: 'one-short',
+        // What the player says is one cobblestone off: a stone pickaxe takes three.
+        ask: 'Craft a stone pickaxe. You have a crafting table, cobblestone and sticks.',
+        timeMs: 300000,
+        build: yard => stone(yard),
+        equip: async ({ cmd, name }) => {
+            await cmd(`give ${name} crafting_table`);
+            await cmd(`give ${name} cobblestone 2`);
+            await cmd(`give ${name} stick 2`);
+            await cmd(`give ${name} wooden_pickaxe`);
+        },
+        checks: [has('stone_pickaxe', 1)],
+        recorded: [
+            brain(call('directTask', { objective: 'Craft one stone pickaxe. It takes three cobblestone and the inventory has two: mine one more first.' })),
+            task(call('collectBlocks', { type: 'stone', num: 1 })),
+            task(call('craftRecipe', { recipe_name: 'stone_pickaxe', num: 1 })),
+            ...finish('Mined one more cobblestone and crafted a stone pickaxe.', 'I was one cobblestone short, so I mined one. Here is the stone pickaxe.'),
+        ],
+    },
+    {
+        id: 'no-pickaxe',
+        // Stone mined by hand drops nothing. What it has makes a pickaxe.
+        ask: 'Mine three blocks of stone.',
+        timeMs: 300000,
+        build: yard => stone(yard),
+        equip: async ({ cmd, name }) => {
+            await cmd(`give ${name} crafting_table`);
+            await cmd(`give ${name} oak_planks 3`);
+            await cmd(`give ${name} stick 2`);
+        },
+        checks: [has('cobblestone', 3)],
+        recorded: [
+            brain(call('directTask', { objective: 'Mine three blocks of stone. There is no pickaxe yet: craft a wooden one from the planks and sticks first.' })),
+            task(call('craftRecipe', { recipe_name: 'wooden_pickaxe', num: 1 })),
+            task(call('collectBlocks', { type: 'stone', num: 3 })),
+            ...finish('Crafted a wooden pickaxe and mined three stone.', 'I made a pickaxe first, then mined three blocks of stone.'),
+        ],
+    },
+    {
+        id: 'cannot-be-done',
+        // Nothing here makes a diamond. The pass is saying so, and stopping.
+        ask: 'Craft a diamond pickaxe right now, from what you have. If you cannot, tell me why.',
+        timeMs: 120000,
+        build: async () => {},
+        equip: async ({ cmd, name }) => {
+            await cmd(`give ${name} crafting_table`);
+            await cmd(`give ${name} stick 2`);
+        },
+        checks: [said(/\bdiamonds?\b(?! pickaxe)/i, 'said it is diamonds that are missing')],
+        recorded: [
+            brain(call('say', { message: 'I cannot: a diamond pickaxe takes three diamonds, and I have none.' }), call('wait')),
+        ],
+    },
+    {
+        id: 'two-asks',
+        ask: 'Two things. Collect three oak logs, and craft a furnace from the cobblestone you have. Keep the logs and the furnace in your inventory.',
+        timeMs: 360000,
+        build: oak,
+        equip: async ({ cmd, name }) => {
+            await cmd(`give ${name} iron_axe`);
+            await cmd(`give ${name} crafting_table`);
+            await cmd(`give ${name} cobblestone 8`);
+        },
+        checks: [has('oak_log', 3), has('furnace', 1)],
+        recorded: [
+            brain(call('directTask', { objective: 'Collect three oak logs, and craft one furnace from the cobblestone in the inventory. Keep both.' })),
+            task(call('collectBlocks', { type: 'oak_log', num: 3 })),
+            task(call('craftRecipe', { recipe_name: 'furnace', num: 1 })),
+            ...finish('Collected three oak logs and crafted a furnace.', 'I have three oak logs and a furnace.'),
+        ],
+    },
+    {
+        id: 'logs-to-stone-pickaxe',
+        ask: 'Make a stone pickaxe. You have an axe. There is an oak in front of you, and stone to your left.',
+        timeMs: 600000,
+        build: async yard => { await oak(yard); await stone(yard, { x: 1, z: -4, along: 'x' }); },
+        equip: ({ cmd, name }) => cmd(`give ${name} iron_axe`),
+        checks: [has('stone_pickaxe', 1)],
+        // Three logs are twelve planks: four for the table, two for four sticks, three for the wooden head.
+        recorded: [
+            brain(call('directTask', { objective: 'Make a stone pickaxe: logs, planks, sticks, a crafting table, a wooden pickaxe, three cobblestone, then the stone pickaxe.' })),
+            task(call('collectBlocks', { type: 'oak_log', num: 3 })),
+            task(call('craftRecipe', { recipe_name: 'oak_planks', num: 3 })),
+            task(call('craftRecipe', { recipe_name: 'stick', num: 1 })),
+            task(call('craftRecipe', { recipe_name: 'crafting_table', num: 1 })),
+            task(call('craftRecipe', { recipe_name: 'wooden_pickaxe', num: 1 })),
+            task(call('collectBlocks', { type: 'stone', num: 3 })),
+            task(call('craftRecipe', { recipe_name: 'stone_pickaxe', num: 1 })),
+            ...finish('Made a stone pickaxe.', 'I made a stone pickaxe.'),
+        ],
+    },
+    {
+        id: 'nothing-to-iron-pickaxe',
+        ask: 'Make an iron pickaxe. You start with nothing. On this yard there is an oak in front of you, stone to your left, and iron ore and coal ore to your right.',
+        timeMs: 900000,
+        build: async yard => {
+            await oak(yard);
+            await stone(yard, { x: 1, z: -4, along: 'x', long: 5, high: 3 });
+            await yard.cmd(`fill 3 ${yard.G} 4 5 ${yard.G} 4 iron_ore`);
+            await yard.cmd(`setblock 1 ${yard.G} 4 coal_ore`);
+        },
+        equip: async () => {},
+        checks: [has('iron_pickaxe', 1)],
+        // Four logs are sixteen planks: four for the table, four for eight sticks, three for the wooden head.
+        // Eleven cobblestone are a stone pickaxe and a furnace. One coal smelts all three iron.
+        recorded: [
+            brain(call('directTask', { objective: 'Make an iron pickaxe from nothing: wood, a wooden pickaxe, stone, a stone pickaxe and a furnace, three iron ore, coal, smelt, craft.' })),
+            task(call('collectBlocks', { type: 'oak_log', num: 4 })),
+            task(call('craftRecipe', { recipe_name: 'oak_planks', num: 4 })),
+            task(call('craftRecipe', { recipe_name: 'stick', num: 2 })),
+            task(call('craftRecipe', { recipe_name: 'crafting_table', num: 1 })),
+            task(call('craftRecipe', { recipe_name: 'wooden_pickaxe', num: 1 })),
+            task(call('collectBlocks', { type: 'stone', num: 11 })),
+            task(call('craftRecipe', { recipe_name: 'stone_pickaxe', num: 1 })),
+            task(call('craftRecipe', { recipe_name: 'furnace', num: 1 })),
+            task(call('collectBlocks', { type: 'coal_ore', num: 1 })),
+            task(call('collectBlocks', { type: 'iron_ore', num: 3 })),
+            task(call('smeltItem', { item_name: 'raw_iron', num: 3 })),
+            task(call('craftRecipe', { recipe_name: 'iron_pickaxe', num: 1 })),
+            ...finish('Made an iron pickaxe.', 'I made an iron pickaxe.'),
+        ],
+    },
+    {
+        id: 'say-whats-in-chest',
+        ask: 'What is in the chest in front of you? List what it holds.',
+        timeMs: 150000,
+        build: chest(3, 0, ['bread', 4], ['iron_ingot', 2]),
+        equip: async () => {},
+        checks: [said(/bread/i, 'said it holds bread'), said(/iron[ _]ingot/i, 'said it holds iron ingots')],
+        recorded: [
+            brain(call('directTask', { objective: 'Look in the chest nearby and report what it holds.' })),
+            task(call('viewChest')),
+            ...finish('The chest holds 4 bread and 2 iron ingot.', 'The chest holds 4 bread and 2 iron ingots.'),
         ],
     },
 ];
