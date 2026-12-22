@@ -65,6 +65,25 @@ the Mindcraft-CE commit it is built on.
 - **A walk goes round the ground under a lit icicle.** A step under a hanging icicle the bot has seen, lit to 5
   or more by a torch, a lantern or lava it has seen, costs about ten blocks of walking on top, as a step onto
   magma does: the bot passes under one only where there is no other way.
+- **DeepInfra as a model provider.** A profile names one of its hosted open models as
+  `deepinfra/<owner>/<model>`, with `DEEPINFRA_API_KEY` in `keys.json`. It works for chat, tool calling (so Brain
+  mode), pictures and embeddings, and a training trace names its host. See [docs/models.md](docs/models.md).
+- **The gym keeps no trace of a model that may never be trained on.** A run whose model a training rule
+  forbids (the built-in rules name OpenAI's, Anthropic's and Google's) leaves its numbers in the round's results
+  and its trace is deleted; a model no rule names keeps its traces as before. A run's numbers now include its
+  cached and cache-write tokens and the time nine answers in ten came within. See [docs/gym.md](docs/gym.md).
+- **The gym takes training rules for a round**, `--rules=<file.json>`, so a round played by a model whose terms
+  you have read leaves traces marked usable without `settings.js` saying so for every agent. See
+  [docs/gym.md](docs/gym.md).
+- **Ten more gym scenarios,** 22 in all: smelting, taking from a chest and finding a thing among two, three
+  where what the player says does not match what the bot has (one item short, no tool for the job, a thing
+  that cannot be made), two things asked at once, and two longer chains, the longest from bare hands to an iron
+  pickaxe. See [docs/gym.md](docs/gym.md).
+- **Gym scenarios can check the world and have the player speak twice.** A check may ask where the bot stands,
+  what a block is and what a chest holds, and a scenario may have the player say something more once the work
+  is under way. Seven scenarios use them, 29 in all: putting things in a chest, placing a block and building
+  a small wall where asked, going to a spot and coming back, a change of mind mid-task and an added request.
+  The ones that ask the world about a block or a chest are played on Java only so far.
 
 ### Changed
 
@@ -182,6 +201,19 @@ the Mindcraft-CE commit it is built on.
   crafting_table found nearby", of a table it had just set down. A model told that went looking for another,
   and one ended up setting down the chest it was asked to keep. It now names the block and the reason, in the
   words a refused dig uses.
+- **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
+  hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
+  the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
+- **Traces of gpt-oss and Gemma are no longer marked as OpenAI's and Google's closed models are.** Played on
+  someone else's host, as `openai/gpt-oss…` or `google/gemma…`, they are `unknown` until a training rule of yours
+  names them, like any open-weight model. See [docs/training-traces.md](docs/training-traces.md).
+- **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
+  Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
+  nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.
+- **The answer to a finished job is no longer lost.** In Brain mode, a Brain that wrote its answer beside a `wait`,
+  where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
+  nothing. It is now told once that its words were not sent, also when the same reply stops the job or an
+  earlier step of the turn did something else.
 
 ## [1.5.0-bedrock.1.5.0] - 2026-12-21
 
