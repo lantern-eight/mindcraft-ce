@@ -9,6 +9,14 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-22
+
+Hosted open models through DeepInfra, a gym that tells models apart, and answers that no longer get lost. A profile
+can name any open-weight chat model DeepInfra serves. The gym has 29 scenarios where it had 12, and scores a run by
+what the model did and not by what its host or the gym got wrong; a page of notes says how each model has played.
+In Brain mode, what the bot had to say at the end of a job reaches the player. This release had no full live round:
+nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
+
 ### Added
 
 - **DeepInfra as a model provider.** A profile names one of its hosted open models as
@@ -3927,7 +3935,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0
