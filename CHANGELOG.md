@@ -25,6 +25,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   trapdoor or a carpet, where it walked off. On Bedrock it climbs cave vines, with glow berries or without, and the
   nether's vines. An open trapdoor over a ladder is climbed on every version that has it, 26.4's poplar one too, and
   a closed one no more on 1.9 to 1.12. The fixes are in the physics fork (`v1.11.1-int.3`).
+- **On a busy computer the bot no longer takes a mob in front of it to be out of reach.** Its search for a way there
+  ended after a tenth of a second by the clock, before it had looked anywhere, so it hid from a fight it had the gear
+  to win. The search now also goes by how far it has looked.
 - **A bot shot at by an archer it can't get to no longer stands there for five seconds with its shield down.** With
   gear good enough to take the archer on, it backed out of its aim behind the shield, and then left the archer to the
   fight, while the fight left it to the reflex that had just had it. Now the fight looks at once whether there is a
