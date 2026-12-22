@@ -9,6 +9,52 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-22
+
+Hosted open models through DeepInfra, a gym that tells models apart, and answers that no longer get lost. A profile
+can name any open-weight chat model DeepInfra serves. The gym has 29 scenarios where it had 12, and scores a run by
+what the model did and not by what its host or the gym got wrong; a page of notes says how each model has played.
+In Brain mode, what the bot had to say at the end of a job reaches the player. This release had no full live round:
+nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
+
+### Added
+
+- **DeepInfra as a model provider.** A profile names one of its hosted open models as
+  `deepinfra/<owner>/<model>`, with `DEEPINFRA_API_KEY` in `keys.json`. It works for chat, tool calling (so Brain
+  mode), pictures and embeddings, and a training trace names its host. See [docs/models.md](docs/models.md).
+- **The gym keeps no trace of a model that may never be trained on.** A run whose model a training rule
+  forbids (the built-in rules name OpenAI's, Anthropic's and Google's) leaves its numbers in the round's results
+  and its trace is deleted; a model no rule names keeps its traces as before. A run's numbers now include its
+  cached and cache-write tokens and the time nine answers in ten came within. See [docs/gym.md](docs/gym.md).
+- **The gym takes training rules for a round**, `--rules=<file.json>`, so a round played by a model whose terms
+  you have read leaves traces marked usable without `settings.js` saying so for every agent. See
+  [docs/gym.md](docs/gym.md).
+- **Ten more gym scenarios,** 22 in all: smelting, taking from a chest and finding a thing among two, three
+  where what the player says does not match what the bot has (one item short, no tool for the job, a thing
+  that cannot be made), two things asked at once, and two longer chains, the longest from bare hands to an iron
+  pickaxe. See [docs/gym.md](docs/gym.md).
+- **Gym scenarios can check the world and have the player speak twice.** A check may ask where the bot stands,
+  what a block is and what a chest holds, and a scenario may have the player say something more once the work
+  is under way. Seven scenarios use them, 29 in all: putting things in a chest, placing a block and building
+  a small wall where asked, going to a spot and coming back, a change of mind mid-task and an added request.
+  The ones that ask the world about a block or a chest are played on Java only so far.
+
+### Fixed
+
+- **A gym run the model's host never answered is no longer a failed run.** When the host was busy or the request
+  hung, the agent said so and waited to be asked again, the scenario's time ran out, and the run was scored as
+  the model's failure. It is now an `error`, which counts for nothing. See [docs/gym.md](docs/gym.md).
+- **Traces of gpt-oss and Gemma are no longer marked as OpenAI's and Google's closed models are.** Played on
+  someone else's host, as `openai/gpt-oss…` or `google/gemma…`, they are `unknown` until a training rule of yours
+  names them, like any open-weight model. See [docs/training-traces.md](docs/training-traces.md).
+- **A bot that says it will do something and then only waits no longer stands there for good.** In Brain mode, a
+  Brain that answered a request with "I'll look around first" and a `wait` had started nothing, its words reached
+  nobody, and nothing would wake it until the player spoke again. It is now told so once, and gives the job.
+- **The answer to a finished job is no longer lost.** In Brain mode, a Brain that wrote its answer beside a `wait`,
+  where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
+  nothing. It is now told once that its words were not sent, also when the same reply stops the job or an
+  earlier step of the turn did something else.
+
 ## [2.2.0] - 2026-12-22
 
 Minecraft Java Edition 26.4, now what the bot plays by default. It knows what the ice caves can do to it:
@@ -3889,7 +3935,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0

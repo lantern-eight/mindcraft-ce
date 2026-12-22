@@ -49,10 +49,12 @@ of the model that answered both allow it. A trace cannot know that, so it record
   is not `allowed` is marked `not_allowed` as a whole.
 - **A few rules are built in,** for providers whose terms are widely known to restrict it: OpenAI's, Anthropic's
   and Google's own APIs, and their models reached through a router (`openai/…`, `anthropic/…`, `google/…`).
-  They say `not_allowed`. Terms change; read them yourself.
+  They say `not_allowed`. The models OpenAI and Google publish the weights of (gpt-oss, Gemma) are not among them
+  when someone else serves them: like any open model they are `unknown` until a rule of yours names them. Terms
+  change; read them yourself.
 - **Your own rules go in `training.rules`** and are asked first. Each names endpoints by any of `provider` (the
   api name a profile uses), `host` and `model` (`*` stands for any run of characters), and every field given
-  must match:
+  must match. `except` leaves out models that `model` would take in:
 
 ```javascript
 "rules": [

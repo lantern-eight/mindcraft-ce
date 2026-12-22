@@ -94,11 +94,16 @@ export class AgentSystem {
         this.pending=operation.catch(()=>{});
         return operation;
     }
-    async assess(source,message,interrupted=()=>false,attempt=0,steps=0) {
+    async assess(source,message,interrupted=()=>false,attempt=0,steps=0,told=false) {
         const decision=await this.brain.processRequest(source,message);
         if(interrupted()||!decision) return false;
         if(decision.operations) {
             let errorText='',terminal=false;
+            // What a Brain writes beside a wait goes to nobody. With no job under way that loses the answer to a
+            // finished job, or leaves one it only said it would start ("I'll look around first"), and no event will
+            // come. It is told so, once a turn. A job this same reply stops is no longer under way.
+            const named=name=>decision.operations.some(call=>call.name===name);
+            const unheard=!told&&source!=='system'&&Boolean(decision.text?.trim())&&!['directTask','injectNote','say'].some(named);
             for(const call of decision.operations) {
                 if(interrupted()) {this.brain.recordToolResult(call,'Cancelled before execution.');continue;}
                 if(errorText) {this.brain.recordToolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
@@ -107,19 +112,22 @@ export class AgentSystem {
                     result=await this.apply(call,source,interrupted);
                     // stopTask alone does not end the turn: a Brain that stops the work and then waits to be told it
                     // stopped has not yet given the job that takes its place.
-                    if(['directTask','injectNote','say','wait'].includes(call.name)) terminal=true;
+                    if(call.name==='wait'&&unheard&&(!this.currentDirective||named('stopTask'))) {
+                        told=true;result='No job is under way, so nothing will wake you, and what you wrote was not sent to the player.';
+                    }
+                    else if(['directTask','injectNote','say','wait'].includes(call.name)) terminal=true;
                 } catch(error) {result=`Error: ${error.message}`;errorText=result;}
                 this.brain.recordToolResult(call,result);
             }
             await this.agent.history?.save();
             if(errorText&&!this.currentDirective&&!interrupted()) {
-                if(attempt<2) return await this.assess(source,`Correct the reported supervision-tool errors or explain the blocker: ${errorText}`,interrupted,attempt+1,steps+1);
+                if(attempt<2) return await this.assess(source,`Correct the reported supervision-tool errors or explain the blocker: ${errorText}`,interrupted,attempt+1,steps+1,told);
                 console.warn('Brain could not proceed:',errorText);
                 await this.say(source,"I couldn't work out how to do that. Could you give me a smaller next step?");
             }
             if(!errorText&&!terminal&&!interrupted()) {
                 if(steps+1<(settings.agent_max_steps??50))
-                    return await this.assess(source,'Continue from these supervision-tool results. Assign concrete work, answer the player, or wait if no work remains.',interrupted,attempt,steps+1);
+                    return await this.assess(source,'Continue from these supervision-tool results. Assign concrete work, answer the player, or wait if no work remains.',interrupted,attempt,steps+1,told);
                 await this.say(source,"I'm having trouble finishing this. Could you give me a smaller next step?");
             }
             return Boolean(this.currentDirective);
