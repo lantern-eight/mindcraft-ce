@@ -25,7 +25,7 @@ import { GAME_VERSION } from '../helpers/game_version.js';
 import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { seededLand, serverOnLand } from '../helpers/seeded_land.js';
 import { startCartography } from '../helpers/cartography_service.js';
-import { CONTENDERS, ARRIVED, seedFor, routesFor, deadlineFor, contenderSettings, summarize } from './routing_meter.js';
+import { CONTENDERS, ARRIVED, seedFor, routesFor, deadlineFor, contenderSettings, summarize, JAVA_LAND } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const contender = option('contender', null);
@@ -36,7 +36,7 @@ const port = Number(option('port', 55960));
 const mindPort = Number(option('mind-port', port + 5));
 const mapPort = Number(option('map-port', 8260));
 const RUNS = Number(option('runs', 2));
-if (GAME_VERSION !== '26.3') throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
+if (!JAVA_LAND.includes(GAME_VERSION)) throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
 const routes = routesFor(option('routes', null)?.split(','), 'java');
 const out = path.resolve(option('out', `server_data/routing-model-${contender}-${Date.now()}.json`));
 const fair = contender === 'ours';

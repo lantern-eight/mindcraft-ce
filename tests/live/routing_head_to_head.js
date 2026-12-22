@@ -33,7 +33,7 @@ import { fairPlaySettings, LIVE_VIEW } from '../helpers/live_view.js';
 import { seededLand, serverOnLand } from '../helpers/seeded_land.js';
 import { startCartography } from '../helpers/cartography_service.js';
 import { cartographyClient } from '../helpers/cartography_client.js';
-import { CONTENDERS, BOT_NAMES, seedFor, routesFor, deadlineFor, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk, summarize } from './routing_meter.js';
+import { CONTENDERS, BOT_NAMES, seedFor, routesFor, deadlineFor, contenderSettings, standInAgent, setUpContender, tourAndPlace, walk, summarize, JAVA_LAND } from './routing_meter.js';
 
 const option = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const contender = option('contender', null);
@@ -48,7 +48,7 @@ const KITS = { none: [], dirt: [['dirt', 32]] };
 if (!KITS[KIT]) throw new Error(`--kit= one of ${Object.keys(KITS).join(', ')}`);
 const NIGHT = process.argv.includes('--night');
 // The routes are in the land of one game version; another version makes other land.
-if (GAME_VERSION !== '26.3') throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
+if (!JAVA_LAND.includes(GAME_VERSION)) throw new Error(`No routes for game version ${GAME_VERSION}: find some with tests/live/routing_scout.js`);
 const wanted = option('routes', null)?.split(',');
 const routes = routesFor(wanted, 'java');
 const out = path.resolve(option('out', `server_data/routing-h2h-${contender}-${Date.now()}.json`));
