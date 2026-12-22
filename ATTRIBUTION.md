@@ -392,6 +392,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
   `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/no_ground.test.js`
+  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/step_repeat.test.js`, `tests/ice_watch.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,
@@ -401,6 +402,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/helpers/viewer_packages.js`
   `tests/helpers/round_check.js`, `tests/helpers/route_results.js`, `tests/helpers/release_baseline.js`, `tests/helpers/release_records.js`, `tests/release_records.test.js`, `tests/helpers/command_watch.js`, `tests/helpers/whole_agent.js`, `tests/helpers/gym_report.js`,
   `tests/helpers/viewer_packages.js`, `tests/helpers/landed_bot.js`
+  `tests/helpers/viewer_packages.js`, `tests/helpers/step_repeat.js`, `tests/helpers/ice_watch.js`
 - `tests/run.js`
 - `tests/live/fairplay_*.js`, `tests/live/prompt_cache_check.js`, `tests/live/memory_scenarios.js`, `tests/live/navigator_scenarios.js`,
   `tests/live/storage_scenarios.js`, `tests/live/stow_scenarios.js`, `tests/live/storage_agent_scenarios.js`, `tests/live/farming_scenarios.js`, `tests/live/travel_scenarios.js`, `tests/live/turning_scenarios.js`,
