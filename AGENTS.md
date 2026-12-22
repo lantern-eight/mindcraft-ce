@@ -219,7 +219,8 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
    find before the release, and each death and long fall on their routes is looked into. They are listed in
    `RISKY`, beside the suites, with why each is there: add the script or the route when a release's rounds miss
    such a bug, and take one out when it has long been clean. To find such a bug, repeat its one step
-   (`--scene=bedrock:<script>:12:--only=<step> --repeat=10`).
+   (`--scene=bedrock:<script>:12:--only=<step> --repeat=10`), and with `--slow` when it shows only on a busy
+   machine: that is a way to find it, not a round a release has to pass.
    The routes are run once in full on that tip too, on both editions: `node tests/live/fleet.js
    --routes=java,bedrock`, with its default of two trips of each route on each edition and nothing else in the
    round, so every release's record counts the same trips and compares with the last (the trips `--risky` makes are

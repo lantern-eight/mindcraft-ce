@@ -56,6 +56,7 @@ if (args.includes('--record')) {
     const refused = recordRefusal(release, { released });
     if (refused) throw new Error(refused);
     const round = readRound(named[0]);
+    if (round.slow) throw new Error('Not recorded: its runs were slowed on purpose (--slow)');
     const uneven = unevenRound(round);
     if (uneven) throw new Error(`Not recorded: ${uneven}`);
     const record = recordOf(round, { release, date: new Date().toISOString().slice(0, 10),

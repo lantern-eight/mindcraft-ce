@@ -3,6 +3,7 @@
 // tested: which scene jobs a suite makes, the order jobs go out in, whether a scene passed, and whether a
 // machine may start another run.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { SUITES, VIEWS, TYPICAL_MINUTES, SIZES, FAIR_OFF, RISKY, RISKY_RUNS, OLDER_JAVA } from '../live/live_suites.js';
 
 /**
@@ -177,6 +178,7 @@ export function weightOf(size, capacity) {
 export function sceneHistory(rounds) {
     const history = new Map();
     for (const round of rounds) {
+        if (round.slow) continue; // slowed on purpose (fleet.js, --slow): no measure of how long a scene takes
         for (const run of round.sceneRuns ?? []) {
             if (!Number.isFinite(run.minutes)) continue;
             const key = `${run.edition}:${run.label}:${run.view ?? 'narrow'}`;
@@ -236,6 +238,13 @@ export function readScene(code, lines, tail = []) {
     return { passed, summary, steps, why };
 }
 
+/** Whether a live script starts the whole bot (tests/helpers/whole_agent.js), by what it imports. */
+export function startsWholeBot(script) {
+    if (!wholeBot.has(script)) wholeBot.set(script, /whole_agent\.js/.test(readFileSync(new URL(`../live/${script}.js`, import.meta.url), 'utf8')));
+    return wholeBot.get(script);
+}
+const wholeBot = new Map();
+
 /**
  * Which job of the queue a free slot of this edition takes. A machine runs at most `capacity` runs' worth at
  * once (its maxRuns), of either edition and any round, a job that needs half or all of it counting as that
@@ -246,9 +255,10 @@ export function readScene(code, lines, tail = []) {
  * else until that job fits there, while the other machines go on. A machine holds for one job at a time, and a
  * job is held for by one machine.
  *
- * A script never runs twice at once on one machine (its other view, say): the scripts that start the whole bot
- * keep it in a folder named for the bot, the same for every run, and one run clearing it away at its end broke
- * the other. Routes are one script run many times side by side, each in its own world, and are not held back.
+ * A script that starts the whole bot (startsWholeBot) never runs twice at once on one machine, its other view, say:
+ * it keeps the bot in a folder named for it, the same for every run, and one run clearing it away at its end broke
+ * the other. The other scripts keep nothing the next run of them uses, so one asked for many times runs side by
+ * side, as routes do, each in its own world.
  * @param {object[]} queue - jobs with `id`, `edition`, `size` and, for a scene, `scene`
  * @param {object} state
  * @param {string} state.edition - the slot's
@@ -266,7 +276,7 @@ export function chooseJob(queue, { edition, machine, capacity, inUse, sceneCap =
     const used = runs.reduce((sum, run) => sum + run.weight, 0);
     const scenes = runs.filter(run => run.kind === 'scene').length;
     const running = new Set(runs.map(run => run.script).filter(Boolean));
-    const clash = job => Boolean(job.scene) && running.has(job.scene);
+    const clash = job => Boolean(job.scene) && running.has(job.scene) && startsWholeBot(job.scene);
     const fits = job => used + weightOf(job.size, capacity) <= capacity && (!job.scene || scenes < sceneCap);
     const held = [...reservations].find(([, name]) => name === machine)?.[0];
     if (held !== undefined) {

@@ -14,6 +14,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **The MindServer page shows a version or port nobody set as empty,** with what the edition gives it in grey, and
   keeps it so. Each was filled in when the agent was made and then looked like a choice of yours. An agent's
   `"auto"` version and its port of `-1` stay as set too, so each start looks for the server afresh.
+- **`fleet.js --slow` finds the bugs that show only on a busy computer.** It holds each run, bot and server, to one core
+  with busy programs beside it. A bug that came up once in a full round, and never in twelve tries, comes up every time.
+  It is a tool for finding them, not a part of a release. Many runs of one scene also go side by side on a machine now,
+  where they waited for each other.
 
 ### Fixed
 

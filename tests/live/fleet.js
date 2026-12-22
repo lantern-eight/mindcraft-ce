@@ -6,6 +6,7 @@
 //        [--scene=java:legs_scenarios:3:--only=8 --scene=bedrock:legs_scenarios:2 ...] [--scene-minutes=40]
 //        [--suite=java,bedrock] [--views=narrow,all] [--scene-cap=4]
 //        [--routes=java,bedrock] [--route-runs=2] [--risky[=bedrock]] [--risky-runs=12] [--copy-land]
+//        [--slow[=2]]
 //        [--maps[=map,profile,heat,timeline,closeups,html]] [--machine-names] [--keep]
 //   node tests/live/fleet.js --unit[=each] [--unit-files=tests/a.test.js,tests/b.test.js] [--machines=fleet.json] [--only=pc-1]
 //   node tests/live/fleet.js --prune       (only clears away rounds past their 30 days, as every round does)
@@ -37,6 +38,15 @@
 //   node tests/live/fleet.js --scene=bedrock:neighbor_scenarios:12:--only=pillar
 // and with --repeat=10 after it, for a script that takes it (tests/helpers/step_repeat.js), each run makes the step
 // ten times on its one server, so that is 120 tries for the price of twelve server starts.
+//
+// --slow holds each run to one core of its machine, bot and server both, with two busy programs on that core beside
+// it (--slow=4 for four; tests/helpers/slow_core.js): a home computer that is full of other things. It is for finding a
+// bug that shows only when things run slowly, and is no part of a release: every run takes longer, and a timed scene
+// can fail by it with nothing wrong. Give it the scene or the route the bug was seen in:
+//   node tests/live/fleet.js --scene=bedrock:mining_scenarios:12:--only=cane --slow
+// The rest of the machine stays free, so a machine takes a slow run for each of its cores but one. It needs Linux
+// (or WSL): the machines that have no way to hold a program to a core sit the round out. How long scenes take is not
+// learned from a slow round, and round_check.js records none for a release.
 //
 // --unit runs the unit tests (`npm test`) of this checkout as it is, uncommitted changes and all, on the machine that has
 // the most to give them at the moment, and exits with their code; --unit=each runs them on every machine. For a
@@ -127,6 +137,7 @@ import os, { tmpdir } from 'node:os';
 import { tempDir } from '../helpers/temp_dir.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 import path from 'node:path';
+import { slowAsked, takeCore, countCores, LET_GO } from '../helpers/slow_core.js';
 import { RECORD_TRIPS } from '../helpers/route_results.js';
 import { CONTENDERS, ROUTES, routeIsOn, deadlineFor, seedOf, summarize } from './routing_meter.js';
 import { VIEWS, RISKY_RUNS, OLDER_JAVA } from './live_suites.js';
@@ -267,6 +278,8 @@ if (option('routes', null)) jobs.push(...allRouteJobs(option('routes').split(','
 const unit = flag('unit') ? 'one' : option('unit', null);
 if (unit && !['one', 'each'].includes(unit)) throw new Error('--unit runs the unit tests on one machine, --unit=each on every one');
 if (unit && (jobs.length || flag('no-sync'))) throw new Error('--unit is a round of its own: give it no scenes or routes, nor --no-sync');
+const slow = slowAsked();
+if (slow && unit) throw new Error('--slow holds scenes and routes to a core, not --unit');
 if (!jobs.length && !unit) throw new Error('--jobs= edition:route:runs, comma separated (java:lake:4,bedrock:mountain:2), --routes=, --risky, --scene=, --suite= or --unit');
 // Scenes first, then routes, the longest of each first (fleet_plan.js says why). A scene's length is the middle
 // of its runs in the rounds kept in server_data/ (its typical length before it has any, as in a new checkout); a
@@ -286,6 +299,20 @@ const jobName = job => (job.scene ? `${job.label} (${[job.view, ...(job.size ===
 // fires within so long), and a machine busy with other runs can make them fail when nothing is wrong.
 const sceneCap = option('scene-cap', null) === null ? Infinity : Number(option('scene-cap'));
 if (!(sceneCap > 0)) throw new Error('--scene-cap= takes a number of scenes, 1 or more');
+
+const say = line => console.log(`[${new Date().toTimeString().slice(0, 8)}] ${line}`);
+
+// --slow: only the machines that can hold a run to a core, each taking as many runs as it has cores to give. A run
+// has its core to itself (and the busy programs), whatever share of a machine its script needs otherwise.
+if (slow) {
+    for (const job of jobs) job.size = 1;
+    const cores = await Promise.all(machines.map(async machine => Number(/^cores (\d+)$/m.exec((await onMachine(machine, countCores, 60000)).out)?.[1] ?? 0)));
+    const left = machines.filter((machine, i) => cores[i] === 0);
+    if (left.length) say(`--slow: ${left.map(machine => machine.name).join(', ')} can't hold a run to a core, and sit${left.length === 1 ? 's' : ''} this round out`);
+    const able = machines.map((machine, i) => ({ ...machine, maxRuns: Math.min(machine.maxRuns ?? Infinity, cores[i]) })).filter(machine => machine.maxRuns > 0);
+    if (!able.length) throw new Error('--slow: no machine here can hold a run to a core (it takes Linux, or WSL)');
+    machines.splice(0, machines.length, ...able);
+}
 
 // The slots: each machine's runs for each edition, and what each needs set.
 const slots = [];
@@ -307,7 +334,6 @@ for (const edition of new Set(jobs.map(job => job.edition))) {
 // all of a machine (live_suites.js, SIZES) counts as that share of this.
 const capacityOf = machine => machine.maxRuns ?? slots.filter(slot => slot.machine === machine).length;
 
-const say = line => console.log(`[${new Date().toTimeString().slice(0, 8)}] ${line}`);
 const quote = value => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
 /**
@@ -536,8 +562,9 @@ const holdSlot = slot => {
         'fi',
         'echo $$ > "$lock/pid"',
         'tmp=$(mktemp -d /tmp/mindcraft-fleet-tmp-XXXXXX)',
-        `trap 'rm -rf "$lock" "$tmp"' EXIT`,
+        `trap 'rm -rf "$lock" "$tmp"; ${LET_GO}' EXIT`,
         'export TMPDIR="$tmp"',
+        ...(slow ? takeCore(slow, { busy: `echo "slot busy"; exit ${SLOT_BUSY}` }) : []),
     ];
 };
 // A machine whose Docker doesn't answer can't start a Bedrock server: every Bedrock run there would fail at once
@@ -647,7 +674,7 @@ async function runScene(job, slot) {
         'exit $code',
     ].join('\n');
     const started = Date.now();
-    const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', 40)) * 60000);
+    const { code, out } = await onMachine(machine, script, Number(option('scene-minutes', slow ? 120 : 40)) * 60000);
     if (foundBusy(code, out)) return 'busy';
     if (edition === 'bedrock' && code !== 0 && Date.now() - started < 2 * 60000 && DOCKER_DOWN.test(out)) {
         if (!dockerDown.has(machine.name)) say(`${machine.name}'s Docker isn't answering; no more Bedrock runs go there this round, and ${job.label} goes back in the queue`);
@@ -695,7 +722,7 @@ async function run(job, slot) {
     ].join('\n');
     const started = Date.now();
     // Both legs at their time limits, and the server's start and the tear-down besides.
-    const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + 10 * 60000;
+    const limitMs = 2 * deadlineFor(ROUTES.find(r => r.name === job.route)) + (slow ? 30 : 10) * 60000;
     const { code, out } = await onMachine(machine, script, limitMs);
     if (foundBusy(code, out)) return 'busy';
     let trips = [];
@@ -908,14 +935,14 @@ const results = [];
 const lastStart = new Map();
 const queue = [...ordered];
 const save = () => writeFileSync(out, JSON.stringify({
-    name, contender, ...(driver === 'model' ? { driver, model: option('model', null) } : {}), jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', RECORD_TRIPS)) } : {}),
+    name, contender, ...(slow ? { slow } : {}), ...(driver === 'model' ? { driver, model: option('model', null) } : {}), jobs: routeJobs, ...(option('routes', null) ? { routes: option('routes'), routeRuns: Number(option('route-runs', RECORD_TRIPS)) } : {}),
     libraries: Object.fromEntries(Object.entries(libraries).map(([edition, set]) => [edition, { name: set.name, source: set.source, pins: set.pins }])),
     ...(Object.keys(codeSources).length ? { code: Object.fromEntries(Object.entries(codeSources).map(([edition, { ref }]) => [edition, ref])) } : {}),
     scenes: [...new Set(jobs.filter(job => job.scene).map(job => `${job.edition}:${job.label}:${job.view}`))],
     // The risky trips by themselves: what reads a round's trips counts the same number of every route.
     trips: results.filter(trip => trip.kind !== 'scene' && !trip.risky), riskyTrips: results.filter(trip => trip.kind !== 'scene' && trip.risky), sceneRuns: results.filter(trip => trip.kind === 'scene'),
 }, null, 1));
-say(`${jobs.length} runs over ${slots.length} slots; results in ${out}`);
+say(`${jobs.length} runs over ${slots.length} slots${slow ? `, each on one core with ${slow} busy program${slow === 1 ? '' : 's'}` : ''}; results in ${out}`);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const waiting = new Set();
