@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION, GROUND_Y } from './stage.js';
+import { traceOf } from './trace.js';
 import { fairPlaySettings, faceToward, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -46,11 +47,12 @@ const step = async (name, fn, { skip = null } = {}) => {
     }
     const started = Date.now();
     let result;
+    trace.start();
     try {
         const details = await fn();
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message + trace.text() };
     }
     results.push(result);
     console.log(JSON.stringify(result));
@@ -75,7 +77,7 @@ const BY_EDITION = {
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
 const stage = await openStage({ port });
-let bot, running = true;
+let bot, trace, running = true;
 try {
     setSettings({ ...rootSettings, ...stage.settings,
         ...fairPlaySettings(), world_memory: true, threat_reflexes: !STOCK, narrate_behavior: false });
@@ -95,6 +97,7 @@ try {
     (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
+    trace = traceOf(bot);
     const cmd = stage.cmd;
 
     const messages = [];
@@ -137,7 +140,12 @@ try {
     })().catch(error => console.error('the update loop stopped:', error));
 
     const events = [];
-    bot.on('threat_reflex', event => events.push(event));
+    bot.on('threat_reflex', event => {
+        events.push(event);
+        // A failure's account leaves out each step of a move, and where the mobs were.
+        if (event.event !== 'step') trace.note(shown({ ...event, at: undefined, from: undefined }));
+    });
+    bot.on('entitySpawn', entity => { if (entity.name === 'ice_ball' || entity.name === 'arrow') trace.note(`${entity.name} loosed`); });
     let lowestHealth = 20, damage = 0, lastHealth = 20;
     bot.on('health', () => {
         if (bot.health < lastHealth) damage += lastHealth - bot.health;
@@ -149,7 +157,7 @@ try {
     // Hits the bot's shield stopped, counted once each.
     let blocked = 0, lastBlock = 0;
     const blocks = []; // when each was heard (performance.now), for a scene's account of its arrows
-    await stage.onShieldBlock(bot, () => { if (Date.now() - lastBlock > 100) { lastBlock = Date.now(); blocked++; blocks.push(performance.now()); } });
+    await stage.onShieldBlock(bot, () => { if (Date.now() - lastBlock > 100) { lastBlock = Date.now(); blocked++; blocks.push(performance.now()); trace.note('blocked'); } });
 
     await cmd('difficulty normal');
     await stage.noSpawning();

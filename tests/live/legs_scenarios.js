@@ -46,6 +46,7 @@ import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
+import { traceOf } from './trace.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -61,14 +62,18 @@ const STORY = process.argv.includes('--story');
 const step = async (name, fn) => {
     if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || name.startsWith(`${n}b:`))) return;
     const started = Date.now();
-    const details = await repeated(fn).catch(error => failedStep(name, error));
+    trace?.start();
+    const details = await repeated(fn).catch(error => {
+        if (trace && error instanceof Error) error.message += trace.text();
+        return failedStep(name, error);
+    });
     const result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     results.push(result);
     console.log(JSON.stringify(result));
 };
 
 const stage = await openStage({ port });
-let bot;
+let bot, trace;
 try {
     setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true });
     const { initBot } = await import('../../src/utils/mcdata.js');
@@ -107,6 +112,7 @@ try {
     const handle = installFairPlay(agent);
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
     setTravelGuide(null); // the legs alone: no walk here follows the trail
+    trace = traceOf(bot);
 
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth
