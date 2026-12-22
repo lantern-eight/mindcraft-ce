@@ -58,6 +58,25 @@ test('an arrow out of sight for a tick is still blocked once it is seen', t => {
     assert.deepEqual(bot.uses, ['shield'], 'the shield goes up for it once it is seen');
 });
 
+test('an ice ball thrown at the bot raises the shield, as an arrow does', () => {
+    const bot = reflexBot({ name: 'shield' });
+    sightProvider(bot, new Set());
+    // As a frostbite throws one on Java Edition 26.4: about a block and a half a tick, from ten blocks off.
+    const ball = { id: 31, name: 'ice_ball', position: new Vec3(10, 65.4, 0), velocity: new Vec3(-1.6, 0.1, 0) };
+    bot.entities[31] = ball;
+    bot.emit('entitySpawn', ball);
+    ticks(bot, 2);
+    assert.deepEqual(bot.uses, ['shield']);
+    // A snowball is nothing to raise a shield for.
+    const other = reflexBot({ name: 'shield' });
+    sightProvider(other, new Set());
+    const snowball = { id: 32, name: 'snowball', position: new Vec3(10, 65.4, 0), velocity: new Vec3(-1.6, 0.1, 0) };
+    other.entities[32] = snowball;
+    other.emit('entitySpawn', snowball);
+    ticks(other, 2);
+    assert.deepEqual(other.uses, []);
+});
+
 test('a fireball out of sight for a tick is still batted back once it is seen', t => {
     const hidden = new Set();
     const bot = reflexBot();
