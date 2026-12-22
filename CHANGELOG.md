@@ -116,6 +116,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   of for one dropped by mistake and pressed it again, so the jump went out sneaking and fell into the gap. On
   Bedrock Edition a jump right after the stop fell short too: the server starts no sprint on the tick a player
   stops sneaking, so the bot now makes one move standing first.
+- **The bot no longer digs its own plug out of a hole that lets water in.** Digging out of a cave under a lake, it shut
+  the hole, and where its own tunnel or a frozen pond's surface was over the block, it dug the block out again, up to
+  two hundred times on one trip.
 - **The bot no longer gets stuck in snowy woods, in the snow under low branches.** On three layers of snow or more
   its head needs a third free block, and the route asked for two: it walked up to the leaves and pushed against them,
   for minutes on some trips. It now clears the snow where there is too little room over it, as a player does.

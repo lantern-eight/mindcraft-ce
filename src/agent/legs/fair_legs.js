@@ -1644,6 +1644,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // block with a falling block over it costs more to dig instead (FALLING_PRICE, in priceSteps): a route goes
     // round where it can. The library's other half of that rule stays: a block with a mob standing on it.
     function safeToBreak(movements, library, block) {
+        if (isPlug(block.position)) return false;
         if (nearBreach(block.position) && !LAKE_ICE.test(javaName(block)) && !underOpenGround(movements, block)) return false;
         if (movements.getNumEntitiesAt(block.position, 0, 1, 0) > 0) return false;
         const lifted = ['dontCreateFlow', 'dontMineUnderFallingBlock'].filter(rule => movements[rule]);
@@ -1659,11 +1660,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // Is a block under a place the bot knows to be open: in the few blocks straight over it, air it has seen, with
     // no water between? Then no lake lies on it, whatever water came in near by, and digging it leads down, away
     // from that water. In the ground kept round a hole this is the bot's way under: down by steps along the floor
-    // of its own tunnel (ducksUnderBreach), as deep as that ground goes.
+    // of its own tunnel (ducksUnderBreach), as deep as that ground goes. A lake's ice between is the lake's lid,
+    // not ground: the air over it is over the water. A bot that dug up into the edge of a frozen pond plugged the
+    // hole, then dug its plug out again for the air over the ice, and the pond ran in, 136 times in one trip.
     function underOpenGround(movements, block) {
         for (let up = 1; up <= BREACH_BELOW + 2; up++) {
             const over = movements.getBlock(block.position, 0, up, 0);
-            if (over.liquid) return false;
+            if (over.liquid || LAKE_ICE.test(javaName(over))) return false;
             if (!over.physical) return !over.unseen && !over.inferred;
         }
         return false;
@@ -2502,6 +2505,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             if (!(at.y <= hole.openTo) && inBreachGround(hole, at, 0, reachOf(hole))) return true;
         }
         return false;
+    }
+    // Is a cell a hole the bot has shut, with its plug in it? That one block stays, whatever is open round it: the
+    // ground over it may be the bot's own tunnel (underOpenGround), and the ground round it open again to a bot shut
+    // in (openTo), and the water is right behind the plug all the same.
+    function isPlug(at) {
+        const hole = breaches.size ? breaches.get(cellKey(at)) : null;
+        return hole?.shut === true && clock() - hole.at < BREACH_HOLD_MS;
     }
     // Is a step down still on its way under the ground kept round a hole: within the hole's reach, with its head
     // not yet clear of that ground?
