@@ -198,8 +198,6 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A part of a long walk that was stopped stays stopped.** Stopped while the bot swam, because it had stopped
   getting on or had run underground, the walk went for the shore and then set out for the same spot again, with
   nothing left to stop it: up to two minutes of a trip down in a cave.
-- **Over falling water is water.** A cell the bot has not seen right over a waterfall it has was taken for open
-  ground, or for rock under the ground.
 - **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail
   the bot laid ends short of something the corridor goes round, the travel guide walked the bot back to that end
   between legs, since it is nearer the goal as the crow flies, and the next leg set out round again from there: a
