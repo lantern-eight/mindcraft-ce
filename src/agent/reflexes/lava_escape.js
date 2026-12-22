@@ -230,7 +230,7 @@ export function createLavaEscape({ now = Date.now, climb = climbOutOfLava } = {}
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
+        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
         const logs = agent.bot.modes.flushBehaviorLog();
         agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: `
             + `${got ? 'I fell in lava and climbed out.' : 'I fell in lava and could not climb out.'}\nYour behavior log: ${logs}\nRespond accordingly.`);

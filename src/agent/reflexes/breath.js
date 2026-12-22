@@ -228,7 +228,7 @@ export function createBreath({ now = Date.now, walk = goToGoal, swim = swimTo } 
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
+        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
         const logs = agent.bot.modes.flushBehaviorLog();
         agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: `
             + `${got ? 'I was running out of air under water and swam up for it.' : 'I am running out of air under water and found no way up.'}`

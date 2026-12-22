@@ -4,6 +4,7 @@
 // model once per creeper.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import convoManager from '../../src/agent/conversation.js';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { ActionManager } from '../../src/agent/action_manager.js';
@@ -59,7 +60,7 @@ function makeBot() {
 
 function makeAgent(profileModes = null) {
     const bot = makeBot();
-    const messages = [];
+    const messages = [], roles = [];
     const hearing = new Set();
     const agent = {
         // Fair play's hearing, as its handle offers it: a listener told of each sound as it arrives.
@@ -68,7 +69,7 @@ function makeAgent(profileModes = null) {
         name: 'Bot', bot, task: null, shut_up: true, last_sender: null,
         prompter: { getInitModes: () => profileModes },
         self_prompter: { isActive: () => false, stopLoop() {} },
-        openChat() {}, handleMessage: (role, text) => messages.push(text),
+        openChat() {}, handleMessage: (role, text) => { messages.push(text); roles.push(role); },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; bot.clearControlStates(); },
         isIdle: () => !agent.actions.executing,
@@ -77,7 +78,7 @@ function makeAgent(profileModes = null) {
     initModes(agent);
     const ordersDir = tempDir('threat-rules-');
     const installed = installThreatReflexes(agent, { config: { threat_reflexes: true }, ordersDir });
-    return { agent, bot, messages, installed };
+    return { agent, bot, messages, roles, installed };
 }
 const creeper = (x, lit, extra = {}) => ({ id: 7, name: 'creeper', type: 'hostile', height: 1.7, position: new Vec3(x, 64, 0.5), metadata: { [SWELL]: lit ? 1 : -1 }, ...extra });
 
@@ -123,6 +124,19 @@ test('told to flee creepers, the bot leaves one it sees at 6 blocks before it li
     await waitUntil(() => !agent.actions.executing, 12000);
     assert.ok(bot.entity.position.x + 5.5 >= 20, `ended ${bot.entity.position.x + 5.5} blocks away`);
     assert.match(messages[0], /A creeper is near \(west, close\); leaving it behind, as I was told to\./);
+    bot.stopWalking();
+});
+
+test('in a conversation where the other bot has yet to speak, the model is told by the system', async t => {
+    t.mock.method(convoManager, 'inConversation', () => true);
+    const { agent, bot, installed, messages, roles } = makeAgent();
+    agent.actions.runAction('action:collectBlocks', () => new Promise(() => {}));
+    await delay(10);
+    bot.entities[7] = creeper(-1.5, true);
+    installed.creeper.round(agent);
+    await waitUntil(() => !agent.actions.executing, 4000);
+    assert.equal(messages.length, 1);
+    assert.deepEqual(roles, ['system']);
     bot.stopWalking();
 });
 

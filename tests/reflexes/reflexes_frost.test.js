@@ -3,6 +3,7 @@
 // the mode's round on a stand-in bot (the piece put on as an action, and what it replaced put back).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import convoManager from '../../src/agent/conversation.js';
 import minecraftData from 'minecraft-data';
 import { leatherToWear, freezeWarning, createFrost, TELL_AT, MODE_NAME } from '../../src/agent/reflexes/frost.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
@@ -51,16 +52,29 @@ function frozenBot({ carried = [], worn = {} } = {}) {
         },
         freeze(ticks, effect = true) { this.entity.metadata[frozenKey] = ticks; if (effect) this.entity.effects[freezing] = { id: freezing }; else delete this.entity.effects[freezing]; },
     };
-    const told = [], ran = [];
+    const told = [], toldBy = [], ran = [];
     let idle = true;
     const agent = {
         bot, shut_up: true, isIdle: () => idle, self_prompter: { isActive: () => false }, last_sender: null,
-        handleMessage: (_role, text) => told.push(text),
+        handleMessage: (role, text) => { told.push(text); toldBy.push(role); },
         actions: { currentActionLabel: '', async runAction(label, fn) { ran.push(label); await fn(); return {}; } },
     };
-    return { bot, agent, told, ran, slots, bag, busy: label => { idle = !label; agent.actions.currentActionLabel = label ?? ''; } };
+    return { bot, agent, told, toldBy, ran, slots, bag, busy: label => { idle = !label; agent.actions.currentActionLabel = label ?? ''; } };
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+
+test('in a conversation where the other bot has yet to speak, the model is told by the system', async t => {
+    t.mock.method(convoManager, 'inConversation', () => true);
+    const frost = createFrost({ now: () => 0 });
+    const { bot, agent, told, toldBy, busy } = frozenBot({ carried: ['leather_boots'], worn: { feet: 'iron_boots' } });
+    frost.round(agent);
+    busy('action:collectBlocks');
+    bot.freeze(3);
+    frost.round(agent);
+    await settle();
+    assert.equal(told.length, 1);
+    assert.deepEqual(toldBy, ['system']);
+});
 
 test('the mode puts a carried leather piece on as the freeze starts, tells the model why, and puts back what it replaced once thawed', async () => {
     let t = 0;

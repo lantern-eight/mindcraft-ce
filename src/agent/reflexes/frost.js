@@ -172,7 +172,7 @@ export function createFrost({ now = Date.now } = {}) {
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
+        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
         const logs = agent.bot.modes.flushBehaviorLog();
         agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${text}`
             + `\nYour behavior log: ${logs}\nRespond accordingly.`);

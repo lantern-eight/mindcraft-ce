@@ -210,7 +210,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             return;
         }
         told.set(decision.key, now());
-        const role = convoManager.inConversation() ? agent.last_sender : 'system';
+        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
         const logs = agent.bot.modes.flushBehaviorLog();
         agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
             + `\nYour behavior log: ${logs}\nRespond accordingly.`);
