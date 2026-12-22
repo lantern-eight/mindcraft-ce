@@ -122,17 +122,23 @@ test('a swap back that fails or is cut short is tried again, until what the leat
     assert.equal(slots[8].name, 'leather_boots');
     t += 1000; frost.round(agent); await settle();
     assert.equal(ran.length, 2, 'not again at once');
+    // The call comes back, and the piece is not on.
+    bot.equip = async () => {};
+    t += 3000; frost.round(agent); await settle();
+    assert.equal(ran.length, 3);
+    t += 1000; frost.round(agent); await settle();
+    assert.equal(ran.length, 3, 'not taken for on, and not again at once');
     // The action is stopped before it gets to it.
     bot.equip = equip;
     agent.actions.runAction = async label => { ran.push(label); return { interrupted: true }; };
     t += 3000; frost.round(agent); await settle();
-    assert.equal(ran.length, 3);
+    assert.equal(ran.length, 4);
     assert.equal(slots[8].name, 'leather_boots');
     agent.actions.runAction = runAction;
     t += 3000; frost.round(agent); await settle();
     assert.equal(slots[8].name, 'iron_boots');
     for (let i = 0; i < 5; i++) { t += 4000; frost.round(agent); await settle(); }
-    assert.equal(ran.length, 4, 'once it is on, that is all');
+    assert.equal(ran.length, 5, 'once it is on, that is all');
 });
 
 test('what the leather replaced is forgotten once the leather is off, or the piece is gone from the bag', async () => {

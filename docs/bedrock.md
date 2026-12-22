@@ -146,6 +146,10 @@ they are written down so nobody looks into them again.
   `water` and `lava` with a `liquid_depth` state.
 - **The adapter's `updateSign` is ignored** unless the server opened that sign for the bot first. No skill
   writes signs.
+- **The adapter's `equip` can't put armor on over armor.** It asks the server to put the piece down on a slot
+  that is taken; the server refuses (status 50) and the call says nothing of it. `java_shapes.js` asks for a swap
+  instead, and closes the inventory screen the adapter opens for the move and leaves open: while it is open the
+  bot can't take food in hand.
 - **mineflayer warns that 1.26.70 is untested.** It works, and so does 1.26.71.
 
 ## Testing

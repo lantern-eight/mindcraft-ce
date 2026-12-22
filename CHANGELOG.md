@@ -177,6 +177,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **Bedrock: frostbites, bogged, breezes, creakings, parched and wardens are seen as the hostile mobs they are.** The
   installed game data doesn't list them, so to the bot they were things of no kind and no size: no reflex backed
   away from one, and no fight took one on. Freezing is known by name there too.
+- **Bedrock: a piece of armor goes on over the one worn.** The server refused it and the bot took it for done, so a
+  freezing bot in iron boots never got its leather ones on, and `!equip` said it had. The inventory screen the
+  bot opens to put something on or in hand is closed again after; left open, it kept the bot from eating.
 
 ## [2.2.0] - 2026-12-22
 
