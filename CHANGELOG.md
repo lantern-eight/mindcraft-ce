@@ -195,6 +195,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   swims up a waterfall that pours in (which no other walk does), looks up for a way from several spots, and only with
   none digs a stair, for as long as it gets higher or digs. Once out, it keeps clear of the places it went through down there. From the
   bottom of that hole, with empty hands, it is out in about a minute; before, it was still there after seven.
+- **A part of a long walk that was stopped stays stopped.** Stopped while the bot swam, because it had stopped
+  getting on or had run underground, the walk went for the shore and then set out for the same spot again, with
+  nothing left to stop it: up to two minutes of a trip down in a cave.
 - **Over falling water is water.** A cell the bot has not seen right over a waterfall it has was taken for open
   ground, or for rock under the ground.
 - **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail

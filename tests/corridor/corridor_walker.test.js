@@ -269,6 +269,31 @@ test('a leg that stands still too long is stopped and counts as a failure', asyn
     assert.ok(leftOf(bot, 808, 8) <= NEAR);
 });
 
+test('a leg that sets out for the same goal again after it was stopped is stopped again', async () => {
+    // A walk stopped while the bot swims goes for the shore, and then for its goal again.
+    const bot = stoodBot(), { walk } = land();
+    let goalNow = null, release = null, first = true, rounds = 0;
+    bot.pathfinder = Object.create(bot.pathfinder, {
+        goal: { get: () => goalNow },
+        setGoal: { value: goal => { goalNow = goal; if (goal === null) release?.(); } },
+    });
+    const swimsOn = async (b, goal) => {
+        if (!first) return walk(b, goal);
+        first = false;
+        for (rounds = 1; rounds <= 2; rounds++) {
+            const ended = new Promise(resolve => { release = resolve; });
+            b.pathfinder.setGoal(goal);
+            const stopped = await Promise.race([ended.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 3000))]);
+            assert.ok(stopped, `stopped, time ${rounds}`);
+            await pause();
+        }
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    await walkCorridor(bot, goalAt(808, 8), () => {}, { walk: swimsOn, watchMs: 1, stillMs: 40 });
+    assert.equal(rounds, 3, 'both times');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
 test('a leg that goes back and forth and gets no nearer is stopped, though the bot keeps moving', async () => {
     const bot = stoodBot();
     let stopped = 0, release = null;
