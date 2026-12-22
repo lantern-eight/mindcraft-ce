@@ -32,7 +32,7 @@ const LOOK_DEPTH = 16;         // how far down open air is known over ground the
 
 // The kinds of ground worth naming when a walk comes across them: what a player exploring would mention.
 // Not every block: stone and grass are everywhere, and a list of them says nothing.
-const NOTABLE = /^(water|lava|sand|red_sand|gravel|clay|snow_block|powder_snow|ice|packed_ice|blue_ice|mycelium|podzol|mud|moss_block|obsidian|magma_block|amethyst_block|dripstone_block|sculk|pumpkin|melon|sugar_cane|bamboo|cactus|[a-z_]*_log|[a-z_]*_ore|[a-z_]*terracotta|[a-z_]*_mushroom_block)$/;
+const NOTABLE = /^(water|lava|sand|red_sand|gravel|clay|snow_block|powder_snow|ice|packed_ice|blue_ice|brittle_ice|icicle|ice_crystal|mycelium|podzol|mud|moss_block|obsidian|magma_block|amethyst_block|dripstone_block|sculk|pumpkin|melon|sugar_cane|bamboo|cactus|[a-z_]*_log|[a-z_]*_ore|[a-z_]*terracotta|[a-z_]*_mushroom_block)$/;
 const WET = /^(water|bubble_column|kelp|kelp_plant|seagrass|tall_seagrass)$/;
 
 /**

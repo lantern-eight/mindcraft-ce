@@ -4182,7 +4182,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
     const isLiquid = (block) => !!block && (block.name === 'lava' || isWaterBlock(block));
     const isEmpty = (block) => block && block.boundingBox !== 'block' && !isLiquid(block);
     // a spike is no ground: one hanging from a cave's roof hangs from the very cell a step digs last, and drops with it
-    const isGround = (block) => block && block.boundingBox === 'block' && !['magma_block', 'cactus', 'campfire', 'soul_campfire', 'pointed_dripstone', 'sulfur_spike'].includes(block.name);
+    const isGround = (block) => block && block.boundingBox === 'block' && !['magma_block', 'cactus', 'campfire', 'soul_campfire', 'pointed_dripstone', 'sulfur_spike', 'icicle'].includes(block.name);
     const isGravity = (block) => !!block && /sand$|gravel|concrete_powder/.test(block.name);
     const sides = [new Vec3(0, 1, 0), new Vec3(0, -1, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];
     const horizSides = [new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1)];

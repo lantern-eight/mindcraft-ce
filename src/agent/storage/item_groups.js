@@ -22,7 +22,7 @@ const COMBAT = set('bow crossbow trident mace shield elytra totem_of_undying fir
 const MOB_DROPS = set(`bone string rotten_flesh gunpowder spider_eye fermented_spider_eye ender_pearl ender_eye leather
     rabbit_hide rabbit_foot feather slime_ball magma_cream blaze_rod blaze_powder breeze_rod ghast_tear
     phantom_membrane ink_sac glow_ink_sac egg nether_star prismarine_shard prismarine_crystals shulker_shell
-    turtle_scute armadillo_scute nautilus_shell honeycomb dragon_breath experience_bottle`);
+    turtle_scute armadillo_scute nautilus_shell honeycomb dragon_breath experience_bottle ice_ball`);
 const FOOD = set(`apple bread cookie cake pumpkin_pie melon_slice sweet_berries glow_berries carrot potato baked_potato
     poisonous_potato beetroot beetroot_soup mushroom_stew rabbit_stew suspicious_stew beef porkchop chicken mutton
     rabbit cod salmon tropical_fish pufferfish dried_kelp golden_apple enchanted_golden_apple golden_carrot
@@ -41,7 +41,8 @@ const BUILDING = set(`glass bricks ladder torch soul_torch lantern soul_lantern 
     brewing_stand cauldron lodestone jukebox beacon campfire soul_campfire bell flower_pot item_frame painting
     armor_stand end_rod`);
 const EARTH = set(`dirt coarse_dirt rooted_dirt grass_block podzol mycelium mud sand red_sand gravel clay clay_ball
-    flint snow snow_block snowball ice packed_ice blue_ice soul_sand soul_soil moss_block`);
+    flint snow snow_block snowball ice packed_ice blue_ice brittle_ice icicle ice_crystal soul_sand soul_soil
+    moss_block`);
 const PLANTS = set(`wheat sugar_cane bamboo cactus kelp vine lily_pad pumpkin carved_pumpkin melon bone_meal dandelion
     golden_dandelion poppy blue_orchid allium azure_bluet oxeye_daisy cornflower lily_of_the_valley sunflower lilac peony fern
     short_grass tall_grass seagrass nether_wart cocoa_beans hay_block torchflower pitcher_plant pitcher_pod azalea

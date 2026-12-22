@@ -679,6 +679,15 @@ test('a bot in a frozen pond is not underground: the daylight comes through the 
     assert.equal(pond.legs.believed(0, 6, 0).name, 'ice', 'it sees the ice over its head');
     assert.equal(pond.legs.underground(), null, 'not underground');
     assert.notEqual(pond.legs.believed(9, 8, 0).name, 'stone', 'what it has not seen past the pond is not taken for rock');
+    // The brittle ice over a crevasse's water is as clear.
+    const crevasse = setup(w => {
+        w.fill('stone', [-4, 1, -4], [4, 6, 4]);
+        w.fill('water', [-3, 2, -3], [3, 5, 3]);
+        w.fill('brittle_ice', [-3, 6, -3], [3, 6, 3]);
+    }, { position: [0.5, 2, 0.5] });
+    crevasse.lookAround();
+    assert.equal(crevasse.legs.believed(0, 6, 0).name, 'brittle_ice');
+    assert.equal(crevasse.legs.underground(), null, 'not underground under brittle ice');
 
     // Under a stone roof over the same water, it is.
     const cave = setup(w => {
@@ -1553,7 +1562,7 @@ test('a spike is never ground a step lands on: digging out what one hangs from d
         return movesFrom(new pf.Movements(scene.bot), 0, 7, 0);
     };
     assert.ok(under('dirt')['0,6,0']?.dig > 0, 'over a block of dirt it has seen, it digs down');
-    for (const spike of ['pointed_dripstone', 'sulfur_spike']) {
+    for (const spike of ['pointed_dripstone', 'sulfur_spike', 'icicle']) {
         const moves = under(spike, { vertical_direction: 'down', thickness: 'tip' });
         assert.ok(!moves['0,6,0'], `${spike}: no dig down onto the spike: ${Object.keys(moves)}`);
     }
@@ -1702,7 +1711,7 @@ test('a dug step that uncovered a spike under it has the route planned again: th
         if (floor !== 'dirt') w.set(floor, 1, 9, 0, { vertical_direction: 'down', thickness: 'tip' });
     };
     const tick = () => new Promise(resolve => setImmediate(resolve));
-    for (const floor of ['dirt', 'pointed_dripstone', 'sulfur_spike']) {
+    for (const floor of ['dirt', 'pointed_dripstone', 'sulfur_spike', 'icicle']) {
         const { world, bot, legs, lookAround } = setup(build(floor), { position: [0.5, 11, 0.5] });
         lookAround();
         let replans = 0;
