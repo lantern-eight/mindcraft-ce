@@ -1492,6 +1492,42 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return true;
     }
 
+    /**
+     * Snow under a low ceiling. A body on three layers of snow or more stands a quarter of a block up, with its head
+     * in the third block over the ground, and the pathfinder asks for two free: a walk went in under the branches
+     * of a snowy wood with two blocks of room, pushed against the leaves and stood there. So where the snow a step
+     * leaves or lands on leaves too little room under what hangs over it, that snow is dug, as a player would.
+     * Returns false for a step whose snow may not be dug.
+     */
+    const BODY = 1.8;
+    function digSnowUnderCeiling(movements, node, move) {
+        if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1 || (move.x === node.x && move.z === node.z)) return true;
+        const digs = (list, x, y, z) => list?.some(b => b.x === x && b.y === y && b.z === z) ?? false;
+        /** How far over the floor of a cell what hangs over a body there begins; no end to it where nothing is known to. */
+        const room = (x, y, z) => {
+            if (digs(move.toBreak, x, y + 2, z)) return Infinity;
+            const over = believed(x, y + 2, z);
+            if (!lookedAt(over) || over.boundingBox !== 'block' || !over.shapes?.length) return Infinity;
+            return 2 + Math.min(...over.shapes.map(shape => shape[1]));
+        };
+        const dig = (x, y, z) => {
+            if (!movements.canDig || believed(x, y, z).diggable === false) return false;
+            move.toBreak.push(new Vec3(x, y, z));
+            move.cost += DEEP_SNOW_PRICE;
+            return true;
+        };
+        const fits = (height, ceiling) => height + BODY <= ceiling + 0.001;
+        const up = move.y - node.y;
+        // The snow the bot steps onto: under what hangs over it, and, as the body is over both cells on its way
+        // up, over the cell it comes from.
+        const top = digs(move.toBreak, move.x, move.y, move.z) ? 0 : lowTop(believed(move.x, move.y, move.z));
+        if (top && !(fits(top, room(move.x, move.y, move.z)) && fits(top + up, room(node.x, node.y, node.z))) && !dig(move.x, move.y, move.z)) return false;
+        // The snow it steps off: its body goes in over the next cell at that height.
+        const from = digs(node.toBreak, node.x, node.y, node.z) || digs(move.toBreak, node.x, node.y, node.z) ? 0 : lowTop(believed(node.x, node.y, node.z));
+        if (from && up <= 0 && !fits(from, room(move.x, node.y, move.z)) && !dig(node.x, node.y, node.z)) return false;
+        return true;
+    }
+
     // The cells under hanging icicles that a lamp the bot has seen will bring down: where one lands. Worked out
     // every two seconds at most, and from nothing at all until the bot has seen an icicle: the lamps and the
     // icicles are both from what it saw, and the light is reckoned from each lamp (lampsNear), as isDark's is.
@@ -1804,7 +1840,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
-        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move) && onBrittleIce(node, move));
+        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && digSnowUnderCeiling(movements, node, move) && !climbsOutOfPowder(movements, node, move) && onBrittleIce(node, move));
         const flood = floodAt(movements, node);
         for (const move of neighbors) {
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
@@ -2897,15 +2933,15 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return replan(clock(), 'unlookedStep');
     }
 
-    // The step under way, when it ends on snow the bot now sees lying too deep to step onto and the route doesn't
-    // dig it (digDeepSnow): snow on a step above the bot's eye shows how deep it lies only from close by.
+    // The step under way, when it ends on snow the bot now sees lying too deep to step onto, or too deep for the
+    // room over it, and the route doesn't dig it (digDeepSnow, digSnowUnderCeiling): snow on a step above the bot's eye shows how deep it lies only from close by.
     function snowedUnder(movements, step, here) {
         if (!step) return false;
         const cell = cellOf(step), from = { x: Math.floor(here.x), y: Math.floor(here.y), z: Math.floor(here.z) };
         if (cell.x === from.x && cell.y === from.y && cell.z === from.z) return false;
         const planned = step.toBreak?.length ?? 0;
         const move = { x: cell.x, y: cell.y, z: cell.z, cost: 0, toBreak: [...(step.toBreak ?? [])] };
-        return !digDeepSnow(movements, from, move) || move.toBreak.length > planned;
+        return !digDeepSnow(movements, from, move) || !digSnowUnderCeiling(movements, from, move) || move.toBreak.length > planned;
     }
 
     // The pathfinder gives a search 5 seconds, then ends the walk ("Took to long to decide path"), though the bot

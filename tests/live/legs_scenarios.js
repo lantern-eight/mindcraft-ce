@@ -25,6 +25,7 @@
 //   8. A frozen pond, with the bot in the water under the ice. It breaks through the ice and climbs out.
 //   9. Deep snow across the way and on the steps of a hill. The bot digs the snow it can't step up onto.
 //   9b. A wall of snow blocks across a corridor, with empty hands. The bot digs through it.
+//   9c. Snow three layers deep in under low leaves. The bot clears the snow it has no room to stand on.
 //  10. A stone pit with the bot at its bottom and nothing in its hands. It digs its way out by hand.
 //  11. A corridor a block wide that bends, the bot short of the bend, never having looked round it. It walks
 //      up to the bend and on round it.
@@ -60,7 +61,7 @@ const only = process.argv.find(a => a.startsWith('--only='))?.split('=')[1].spli
 // --story prints the story of scenes 7 and 8 (what happened, second by second) even when they pass.
 const STORY = process.argv.includes('--story');
 const step = async (name, fn) => {
-    if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || name.startsWith(`${n}b:`))) return;
+    if (only && !/^after all/.test(name) && !only.some(n => name.startsWith(`${n}:`) || new RegExp(`^${n}[b-z]:`).test(name))) return;
     const started = Date.now();
     trace?.start();
     const details = await repeated(fn).catch(error => {
@@ -726,6 +727,33 @@ try {
             assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
             assert.ok(!trip.resets.stuck, `it never stuck against the snow: ${JSON.stringify(trip.resets)} ${stuckAt.join('; ')}`);
             assert.ok(trip.seconds < 40, `it took ${trip.seconds} s`);
+            const { story, ...rest } = trip;
+            return rest;
+        });
+    }
+
+    // ---- 9c. Snow under low branches ----
+    {
+        // A walled strip across flat ground, snow three layers deep all along it, and leaves over the middle of it with
+        // two blocks of room under them. On that snow a body stands a quarter of a block up and has no room there:
+        // a player clears the snow and walks through. Snowy woods are full of such spots.
+        const Z = 975;
+        const snow = stage.block('snow', { layers: 3 });
+        await build(4, Z - 6, 30, Z + 6, [
+            `fill 8 ${G} ${Z - 5} 20 ${G + 4} ${Z + 5} stone`,
+            `fill 8 ${G} ${Z - 1} 20 ${G + 4} ${Z + 1} air`,
+            `fill 8 ${G} ${Z - 1} 20 ${G} ${Z + 1} ${snow}`,
+            `fill 12 ${G + 2} ${Z - 1} 16 ${G + 2} ${Z + 1} ${stage.block('oak_leaves', { persistent: true })}`,
+        ]);
+
+        await step('9c: over snow three layers deep and in under leaves two blocks up, the bot clears the snow and never sticks', async () => {
+            await cmd(`clear ${NAME}`);
+            await placeAt(0, Z);
+            await settled();
+            const trip = await walkAlive({ x: 24, y: G, z: Z }, { deadlineMs: 60000 });
+            if (STORY || trip.resets.stuck || trip.left > 2) console.log(`scene 9c story (G ${G}):\n  ${trip.story.join('\n  ')}`);
+            assert.ok(trip.left <= 2, `it stopped ${trip.left} blocks short: ${trip.text}`);
+            assert.ok(!trip.resets.stuck, `it never stuck under the leaves: ${JSON.stringify(trip.resets)}`);
             const { story, ...rest } = trip;
             return rest;
         });

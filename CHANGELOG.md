@@ -116,6 +116,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   of for one dropped by mistake and pressed it again, so the jump went out sneaking and fell into the gap. On
   Bedrock Edition a jump right after the stop fell short too: the server starts no sprint on the tick a player
   stops sneaking, so the bot now makes one move standing first.
+- **The bot no longer gets stuck in snowy woods, in the snow under low branches.** On three layers of snow or more
+  its head needs a third free block, and the route asked for two: it walked up to the leaves and pushed against them,
+  for minutes on some trips. It now clears the snow where there is too little room over it, as a player does.
 - **On Bedrock Edition a jump that waited for the bot to turn is a real one on the server too.** The bot took it a
   moment before the walk asked for it again, with the jump key up by the time the server heard of the keys: about
   two jumps in five on a climb out of a cave rose on the bot's side only, and were put back. The bot stood stuck at
