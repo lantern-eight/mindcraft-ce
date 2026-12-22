@@ -148,10 +148,6 @@ they are written down so nobody looks into them again.
   flow in a natural world, nor for one that is just spreading (1.26.71).
 - **The adapter's `updateSign` is ignored** unless the server opened that sign for the bot first. No skill
   writes signs.
-- **The adapter's `equip` can't put armor on over armor.** It asks the server to put the piece down on a slot
-  that is taken; the server refuses (status 50) and the call says nothing of it. `java_shapes.js` asks for a swap
-  instead, and closes the inventory screen the adapter opens for the move and leaves open: while it is open the
-  bot can't take food in hand.
 - **The game data calls three calm mobs hostile.** The kind of a Bedrock mob comes from its behavior files, where the
   sulfur cube, the camel husk and the zombie horse count among the monsters a world may spawn. None of them
   attacks, and `src/agent/library/mobs.js` keeps the bot from taking them for enemies.

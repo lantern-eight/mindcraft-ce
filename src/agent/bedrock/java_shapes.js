@@ -220,58 +220,6 @@ function recipesLikeJava(bot) {
     };
 }
 
-// ---- What the bot wears and holds -------------------------------------------------------------------
-
-const ARMOR_SLOT = { head: 5, torso: 6, legs: 7, feet: 8 }; // the bot's own armor slots, numbered as on Java
-const ARMOR_PLACE = { head: 0, torso: 1, legs: 2, feet: 3 }; // the same in Bedrock's armor container
-const FIRST_HOTBAR = 36;
-const SCREEN_MS = 450; // how long the inventory screen gets to open
-
-/**
- * Putting something on, in hand or away.
- *
- * On Java `bot.equip` puts a piece of armor on over the one worn, and what was worn goes to the bag. The adapter
- * asks the server to put it down on the slot, which the server refuses while the slot is taken, and the call ends
- * as if it had worked. So a piece that goes on over another is asked for as a swap here, and a swap that is refused
- * is an error, as on Java.
- *
- * The adapter opens the inventory screen for a move the server only takes with it open, and leaves it open. Java
- * leaves none. With a screen open the server refuses other changes of what the bot holds, a meal's among them, so
- * a screen opened for the move is closed after it, as crafting's is.
- */
-function equipsLikeJava(bot) {
-    if (typeof bot.equip !== 'function') return;
-    const closing = call => async (...args) => {
-        const before = bot.currentWindow;
-        try {
-            return await call(...args);
-        } finally {
-            if (!before && bot.currentWindow && typeof bot.closeWindow === 'function') bot.closeWindow(bot.currentWindow);
-        }
-    };
-    const equip = bot.equip.bind(bot);
-    const swapOn = async (item, worn, destination) => {
-        if (!bot.currentWindow && typeof bot.openInventory === 'function') { bot.openInventory(); await delay(SCREEN_MS); }
-        const inHotbar = item.slot >= FIRST_HOTBAR;
-        const { status } = await bot._stack.stackReq([{
-            type_id: 'swap', legacy_type_id: 2,
-            source: { slot_type: { container_id: inHotbar ? 'hotbar' : 'inventory' }, slot: inHotbar ? item.slot - FIRST_HOTBAR : item.slot, stack_id: item.stackId ?? 0 },
-            destination: { slot_type: { container_id: 'armor' }, slot: ARMOR_PLACE[destination], stack_id: worn.stackId ?? 0 },
-        }]);
-        if (status !== 'ok') throw new Error(`the server refused to put the ${item.name} on over the ${worn.name}`);
-        const from = item.slot;
-        bot.inventory.updateSlot(ARMOR_SLOT[destination], item);
-        bot.inventory.updateSlot(from, worn);
-    };
-    bot.equip = closing(async (item, destination = 'hand') => {
-        const worn = bot.inventory?.slots?.[ARMOR_SLOT[destination]];
-        const carried = worn && (item?.slot != null ? item : (bot.inventory.items?.() ?? []).find(one => one.type === item || one.name === item));
-        if (!carried || typeof bot._stack?.stackReq !== 'function') return await equip(item, destination);
-        await swapOn(carried, worn, destination);
-    });
-    if (typeof bot.unequip === 'function') bot.unequip = closing(bot.unequip.bind(bot));
-}
-
 // ---- Clicks -----------------------------------------------------------------------------------------
 
 // How long a click waits for the world to show what it did. On a local network the answer is back within
@@ -530,7 +478,6 @@ export function javaShapes(bot) {
     biomesLikeJava(bot);
     chestsLikeJava(bot);
     recipesLikeJava(bot);
-    equipsLikeJava(bot);
     clicksThatSettle(bot);
     tradesLikeJava(bot);
     digsUnderItselfFromTheMiddle(bot);
