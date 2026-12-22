@@ -69,6 +69,10 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   "Stopped." and followed on the next time it had been idle, after picking up an item for one; a bot working on
   a `!goal` went back to it seconds later. A plain stop now ends both, and a follow the Brain stops or replaces
   is not taken up again either. `!stop` leaves a `!goal` on, as it says when it does.
+- **A Brain hears everything a player says in a row.** Of the messages sent within a second of each other
+  (`listen_cooldown`), which are answered together, a Brain was given only the last: "craft a chest", "and put it by
+  the well" was answered as if only the well had been mentioned. A plain "stop" followed by the next request was
+  lost in the same way. It now acts at once, without waiting out that second.
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
 
