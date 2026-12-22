@@ -63,3 +63,30 @@ test('proxy ping metadata does not override the explicit client version', { time
     const result = await client.timeout(3000).emitWithAck('get-settings', name);
     assert.equal(result.settings.minecraft_version, '1.21.11');
 });
+
+test('a patch release the game data does not know is not taken for the version it follows', { timeout: 10000 }, async t => {
+    const latest = mc.supportedVersions.at(-1);
+    let advertised = latest;
+    const server = mc.createServer({
+        host: '127.0.0.1',
+        port: 0,
+        version: '1.21.11',
+        'online-mode': false,
+        beforePing: response => {
+            response.version.name = advertised;
+            return response;
+        },
+    });
+    await once(server, 'listening');
+    t.after(() => server.close());
+    const host = '127.0.0.1';
+    const port = server.socketServer.address().port;
+    assert.equal((await getServer(host, port, 'auto')).version, latest);
+    // A patch release the data has speaks a protocol the client knows.
+    advertised = '26.1.2';
+    assert.equal((await getServer(host, port, 'auto')).version, '26.1.2');
+    // One it has not may speak its own, as 26.4.1 does: the bot would only be turned away at login.
+    advertised = `${latest}.9`;
+    await assert.rejects(getServer(host, port, 'auto'), error =>
+        error.message.includes(`version ${latest}.9 is unsupported`) && error.message.includes(`A ${latest} server works`));
+});
