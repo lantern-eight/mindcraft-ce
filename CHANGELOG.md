@@ -15,7 +15,13 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   placement only when the stack the bot says it holds matches its own, and a click made while a pickup was
   still adding to that stack was refused: the first block of a pillar built just after digging one down failed
   with "Server refused to place". The click now goes again once the stack stands still. The fix is in the
-  mineflayer fork (`v4.39.0-int.2`).
+  mineflayer fork (since its `v4.39.0-int.2`).
+- **On Bedrock, sneaking holds the bot at an edge.** A Bedrock server gives a player's position from the feet
+  up to 1.62, sneaking or not, and the bot read it by its eyes, which are lower while it sneaks. So each time
+  the server put the bot's position right, about every 16 ticks of sneaking, the bot rose a third of a block
+  into the air, where sneaking holds nobody, and drifted over the edge: walked against an edge 51 times, it
+  fell 51 times, and now none. Reaching out over a drop to place a block is the usual case. The fix is in the
+  mineflayer fork (`v4.39.0-int.4`).
 - **The bot no longer jumps with no key held when a walk is dropped while its jump waits.** A jump on a walk
   waits until the bot faces the way it jumps. When the pathfinder dropped its path in those few ticks, letting
   go of the keys pressed the waiting jump for an instant, and a press queues a jump. Stopped at the lip of a
