@@ -83,7 +83,8 @@ const BEDROCK_BLOCKS = {
     campfire: ({ lit }) => `campfire ["extinguished"=${!lit}]`,
     snow: ({ layers }) => `snow_layer ["height"=${layers - 1}]`,
     // A spike hangs or stands by a bit there, and its thickness goes by the dripstone's name.
-    icicle: ({ vertical_direction, thickness = 'tip' }) => `icicle ["hanging"=${vertical_direction === 'down'},"dripstone_thickness"="${thickness}"]`,
+    ...Object.fromEntries(['pointed_dripstone', 'sulfur_spike', 'icicle'].map(name => [name,
+        ({ vertical_direction, thickness = 'tip' }) => `${name} ["hanging"=${vertical_direction === 'down'},"dripstone_thickness"="${thickness}"]`])),
     farmland: ({ moisture }) => `farmland ["moisturized_amount"=${moisture}]`,
     // A crop's age is its growth there, counted 0 to 7 for every crop: beetroot's four ages are spread over it.
     wheat: ({ age }) => `wheat ["growth"=${age}]`,
