@@ -4,8 +4,7 @@
 // console. A script written on it is one set of scenes, run on Java Edition or on Bedrock Edition:
 //   node tests/live/<script>.js [--edition=java|bedrock]
 // MC_TEST_EDITION names the edition when the flag is left out (tests/live/fleet.js sets it), Java if neither
-// does. On Bedrock a script runs on the `bedrock` branch's libraries, and tests/live/bedrock_fixture.js says how
-// its server is found.
+// does. tests/live/bedrock_fixture.js says how a Bedrock script's server is found.
 //
 // Both editions make the same flat world: grass on two blocks of dirt on bedrock, the grass's top at one height
 // everywhere. A scene is written in the world's own coordinates on that ground, and built with console lines

@@ -7,7 +7,7 @@
 //        the models the profile names, on every role it names one for. A hosted model is PAID FOR: ask before
 //        running it. A model served on your own computer costs nothing
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js). Run it from the repository's folder.
+// needs Docker (stage.js). Run it from the repository's folder.
 //
 // Each run is one scenario (tests/live/gym/scenarios.js) played once: the yard is cleared and built, a fresh
 // agent with no memory joins away from it, is stood in the middle of it and given what the scenario starts it

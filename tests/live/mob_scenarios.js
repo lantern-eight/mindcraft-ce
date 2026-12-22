@@ -3,7 +3,7 @@
 // (no model calls, free to run).
 //   node tests/live/mob_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=<part of a scene's name>] [--stock]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The bot runs under strict fair play with world memory, its reflexes ticking as an agent's do, and no
 // model behind it. Each scene summons mobs with commands and checks what the bot does and what it costs:

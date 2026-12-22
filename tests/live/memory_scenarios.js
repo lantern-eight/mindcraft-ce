@@ -2,7 +2,7 @@
 // Live world-memory scenarios against a real server (no model calls, free to run).
 //   node tests/live/memory_scenarios.js [--edition=java|bedrock] [--port=55924]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests check each layer on hand-built worlds with a stand-in bot. These check what only a real
 // server can: real chunk data, a door and a bed with both their halves, a real double chest, a sign a

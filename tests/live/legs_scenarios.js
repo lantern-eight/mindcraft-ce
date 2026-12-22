@@ -2,7 +2,7 @@
 // Live checks of fair legs against a real server, on either edition (no model calls, free to run).
 //   node tests/live/legs_scenarios.js [--edition=java|bedrock] [--port=55932] [--only=7,8] [--story]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests run the pathfinder's search on hand-built worlds. These run the whole thing: real chunk
 // data, the real recorder filling world memory on its own timer, the real travel skill a command would

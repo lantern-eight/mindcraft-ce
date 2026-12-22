@@ -2,7 +2,7 @@
 // Live travel scenarios against a real server (no model calls, free to run).
 //   node tests/live/navigator_scenarios.js [--edition=java|bedrock] [--port=55926]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests check the navigator's choices with pretend legs. These check it with the real
 // pathfinder, the real recorder laying the trail, and the real travel skill a command would call.

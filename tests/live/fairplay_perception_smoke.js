@@ -2,7 +2,7 @@
 // Live smoke test for fair-play perception against a real server (no model calls, free to run).
 //   node tests/live/fairplay_perception_smoke.js [--edition=java|bedrock] [--port=55918] [--only=<part of a step's name>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests prove the geometry on hand-built worlds. This checks the parts only a real server can:
 // reading block states from the chunks a server sends (a Bedrock one leaves out every section that is all

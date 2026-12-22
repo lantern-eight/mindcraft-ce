@@ -2,7 +2,7 @@
 // Live checks of exploring against a real server (no model calls, free to run).
 //   node tests/live/explore_scenarios.js [--edition=java|bedrock] [--port=55940] [--only=<part of a scene's name>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests run the exploring loop on a pretend world. These run !explore and !exploreFor as the model
 // calls them, under strict fair play with world memory, on the flat ground of a fresh world: real legs, the

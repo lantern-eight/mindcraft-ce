@@ -2,7 +2,7 @@
 // Live scenarios for skills that are given a block by its coordinates (no model calls, free to run).
 //   node tests/live/look_first_scenarios.js [--edition=java|bedrock] [--port=55923] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // Under fair play these skills look at a block before they decide anything from it (look_first.js):
 // told to break or build at a spot inside the ground, the bot goes to look, and says it can't see the

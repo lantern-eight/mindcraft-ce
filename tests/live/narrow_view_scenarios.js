@@ -2,7 +2,7 @@
 // Live scenarios for a narrowed field of view (no model calls, free to run).
 //   node tests/live/narrow_view_scenarios.js [--edition=java|bedrock] [--port=55924] [--only=<regex>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The bot sees through a player's screen: `fov_degrees` 70, the game's own default, about 102 degrees
 // across. What is behind it is unknown, to perception and to world memory alike, until it turns. Asked to

@@ -2,7 +2,7 @@
 // Live villager scenarios against a real server, on either edition (no model calls, free to run).
 //   node tests/live/villager_scenarios.js [--edition=java|bedrock] [--port=55931] [--only=<part of a step's name>]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
-// needs Docker and the `bedrock` branch's libraries (stage.js).
+// needs Docker (stage.js).
 //
 // The unit tests check how a villager's job, level and age are read from metadata shaped by hand. These
 // check that the shapes are the ones a real server sends (each edition keeps them in its own place, and
