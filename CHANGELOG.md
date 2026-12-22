@@ -174,6 +174,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   or was cut short was forgotten, and the bot went on in leather. It is tried again until the piece is on.
 - **A bare-handed bot doesn't go for a frostbite that throws with another mob right beside the bot.** Cover and the
   fight now agree on when one is alone.
+- **Bedrock: frostbites, bogged, breezes, creakings, parched and wardens are seen as the hostile mobs they are.** The
+  installed game data doesn't list them, so to the bot they were things of no kind and no size: no reflex backed
+  away from one, and no fight took one on. Freezing is known by name there too.
 
 ## [2.2.0] - 2026-12-22
 

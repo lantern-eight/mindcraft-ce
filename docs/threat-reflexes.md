@@ -154,7 +154,7 @@ blocks, as much as its gear takes on, with the bot at half health or more and fe
 | A sword or an axe, and a shield | Up to three melee mobs and two skeletons | In the arenas, by its own judgment, a stone sword and a shield beat two skeletons every time, with 8 damage on Java and 5 to 8 on Bedrock. Backing away from them instead, as it did before, lost two rounds of three on Java (13 damage) and every round on Bedrock |
 | A sword or an axe, and 15 armor points or more (a full iron set) | Up to three melee mobs and two skeletons | In the arenas an iron sword in iron armor won every round on both editions, two skeletons with 4 damage taken at most. Two skeletons are still backed away from with a sword alone, as a cautious player would; in the walled pen that cost 10 to 25 damage, but the pen is the worst place to back away in |
 
-**A frostbite** (Java Edition 26.4) is a zombie of the cold that may hold ice balls. With empty hands it is fought
+**A frostbite** (Java Edition 26.4, Bedrock 1.26.70) is a zombie of the cold that may hold ice balls. With empty hands it is fought
 as a zombie is. In the arena it never landed a hit in nine fights (bare hands, a stone sword, a sword and
 shield; a zombie took 0 to 6 health), and the three seconds of Freezing its hit gives thaw long before the
 seven it takes to hurt, so it is not among the too strong, as a cave spider is for its poison. One holding ice
@@ -382,7 +382,7 @@ death in the deep pool on Java, and drowned under both lids on both editions.
 
 ## Freezing
 
-A player freezes in powder snow, and from Java Edition 26.4 under the Freezing effect too: a frostbite's hand
+A player freezes in powder snow, and from Java Edition 26.4 and Bedrock 1.26.70 under the Freezing effect too: a frostbite's hand
 gives it for three seconds a hit, a potion or an arrow for longer. Measured on a 26.4 server: frost creeps over
 the screen for seven seconds, and once it covers it the player loses health every two seconds (1 in powder
 snow, 1.5 under the effect) until they thaw, which takes three and a half seconds more. One piece of leather
@@ -401,9 +401,9 @@ never counts it (seen live: nine losses, none felt as a hit, nothing backed away
 Not handled: the slower walk. The server slows a freezing player down to half speed, and mineflayer's physics
 never applies it, so a frozen bot walks at a thawed player's speed.
 
-On Bedrock there is no frostbite, no ice ball and no Freezing effect (1.26.70), so only powder snow can set
-this off there, through the frost a Bedrock server tells the player of; that reading has not been watched on
-a live Bedrock server.
+On Bedrock it is the same: the frost climbs and thaws at the same pace, in powder snow and under the effect, and a
+piece of leather stops it (watched on a 1.26.71 server). A frozen player loses 1 every two
+seconds in powder snow there, as on Java, and 2 under the effect.
 
 ## Standing Orders
 

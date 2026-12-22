@@ -165,6 +165,17 @@ test('a Bedrock shooter shows no bow drawn, only a crossbow charged or a blaze o
     assert.equal(bedrockEdition.isDrawing(null, shooter('pillager', { charged: true }), at), true, 'a crossbow charged');
     assert.equal(bedrockEdition.isDrawing(null, shooter('blaze', { charge_attack: true }), at), true);
     assert.equal(bedrockEdition.isDrawing(null, null, at), false);
+    // A frostbite throwing holds its ice balls up at its target all the while, and turns to its hands close by.
+    const frostbite = (throwing, held = 'ice_ball') => ({ name: 'frostbite', position: { x: 0, y: 64, z: 0 }, yaw: 0, headYaw: 0,
+        heldItem: held && { name: held }, metadata: { flags: {}, flags_extended: { facing_target_to_range_attack: throwing } } });
+    assert.equal(bedrockEdition.isAiming(null, frostbite(true), at), true);
+    assert.equal(bedrockEdition.isDrawing(null, frostbite(true), at), true);
+    assert.equal(bedrockEdition.isAiming(null, frostbite(false), at), false, 'fighting by hand, facing the bot');
+    assert.equal(bedrockEdition.isDrawing(null, frostbite(false), at), false);
+    assert.equal(bedrockEdition.isAggressive(null, frostbite(false)), true, 'it attacks any player it sees');
+    assert.deepEqual(bedrockEdition.throwBand(frostbite(true)), { within: 3, until: 5 });
+    assert.equal(bedrockEdition.throwBand(frostbite(false, null)), null, 'nothing to throw');
+    assert.equal(bedrockEdition.throwBand(shooter('skeleton')), null);
 });
 
 test('a Bedrock archer shoots on a fixed beat, quicker on hard, as the game\'s own behavior files give it', () => {
