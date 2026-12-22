@@ -148,9 +148,6 @@ they are written down so nobody looks into them again.
   flow in a natural world, nor for one that is just spreading (1.26.71).
 - **The adapter's `updateSign` is ignored** unless the server opened that sign for the bot first. No skill
   writes signs.
-- **The names of an entity's extended flags are one off.** The installed data lists the first of them,
-  `laying_down`, at the end of the flags before, so each of the rest is read a bit too low. What is needed of them
-  is read by its bit (`heldUpAtTarget` in `src/agent/bedrock/edition.js`).
 - **The adapter's `equip` can't put armor on over armor.** It asks the server to put the piece down on a slot
   that is taken; the server refuses (status 50) and the call says nothing of it. `java_shapes.js` asks for a swap
   instead, and closes the inventory screen the adapter opens for the move and leaves open: while it is open the

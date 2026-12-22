@@ -437,15 +437,8 @@ const ALWAYS_HOSTILE = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 
     'endermite', 'blaze', 'ghast', 'phantom', 'guardian', 'elder_guardian', 'hoglin', 'piglin_brute', 'vex', 'zoglin', 'breeze', 'shulker', 'frostbite']);
 const SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'parched', 'pillager', 'blaze', 'ghast']);
 const AIM_DEGREES = 20;
-// The entity flag a mob has while it holds a weapon up at a target it attacks from afar: number 88 of them, bit 24
-// of the second 64. Read by its place: the installed data's names for the second 64 are each one bit too low
-// (`laying_down`, their first, is listed at the end of the first 64).
-const HELD_UP_AT_TARGET = 24n;
-function heldUpAtTarget(entity) {
-    const bits = entity?.metadata?.flags_extended?._value;
-    if (typeof bits !== 'bigint' && !Number.isInteger(bits)) return false;
-    return ((BigInt(bits) >> HELD_UP_AT_TARGET) & 1n) === 1n;
-}
+// Whether a mob holds a weapon up at a target it attacks from afar, which it does all the while it may shoot or throw.
+const heldUpAtTarget = entity => Boolean(entity?.metadata?.flags_extended?.facing_target_to_range_attack);
 const FROST_TICKS = 140;    // how long a freeze takes to cover the screen: the steps the frost comes in
 const PUSH_WITHIN_MS = 100;
 // Whether a mob's head faces a point, within `degrees`: the way it looks, as mineflayer turns its yaw (0
