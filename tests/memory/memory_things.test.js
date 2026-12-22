@@ -283,6 +283,8 @@ test('kinds go by name pattern, so a block from a newer game version needs no ch
     assert.equal(changesByItself('oak_leaves'), true);
     assert.equal(changesByItself('wheat'), true);
     assert.equal(changesByItself('water'), true);
+    assert.equal(changesByItself('pointed_dripstone'), true);
+    assert.equal(changesByItself('sulfur_spike'), true, 'a sulfur spike grows and falls as pointed dripstone does');
     assert.equal(changesByItself('oak_planks'), false);
     assert.equal(changesByItself('chest'), false);
     assert.equal(isHerdAnimal('cow'), true);
