@@ -196,7 +196,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A bot with no pickaxe digs its way up out of a hole, not only along.** Digging rock by hand, the last resort
   of a walk with no way out, cost a route so much a block that a step up through solid rock, which digs three,
   came to more than the pathfinder allows a step. So a bot at the bottom of a hole in rock dug level tunnels, or
-  found no way at all. A block dug by hand now costs a route no more than 31, and three of them make a stair.
+  found no way at all. A block dug by hand now costs a route no more than 31, and three of them make a stair. That
+  holds as well for a walk that puts ten times the price on digging, as one does that saw a way round when it set
+  out: such a walk could dig no rock by hand at all.
 
 ## [2.2.0] - 2026-12-22
 
