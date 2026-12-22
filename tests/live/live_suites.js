@@ -61,6 +61,7 @@ export const RISKY = [
     { edition: 'bedrock', scene: 'neighbor_scenarios', why: 'the first block of a pillar set down right after digging one out under the bot' },
     { edition: 'bedrock', scene: 'legs_scenarios', why: 'jumps, drops and water at the edge of what a step allows, where a tick decides' },
     { edition: 'bedrock', scene: 'turning_scenarios', why: 'sharp turns at a run beside drops, and each turn takes its own line' },
+    { edition: 'bedrock', scene: 'edge_scenarios', why: 'a landing on a lip slides a little farther on some ticks than on others, and a few of those go over' },
     { edition: 'bedrock', route: 'highland', why: 'a thousand blocks up and down high ground: a fall shows in one trip of several' },
 ];
 
