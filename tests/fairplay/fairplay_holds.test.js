@@ -94,6 +94,27 @@ test('a key pressed between ticks lets the edge go at once: a jump off it is a w
     assert.equal(pressed(), 'jump+sprint');
 });
 
+test('a jump from the edge comes after a move without the sneak: a Bedrock server starts no sprint on the tick it ends', async () => {
+    // The turn is done before the slide is, and a new walk asks for a jump straight ahead: neither jumps sneaking.
+    for (const dropped of [false, true]) {
+        const { bot, walkTick, tick, pressed, move } = landedBot({ floor: LIP, ...LANDED });
+        const seen = [];
+        if (dropped) for (let i = 0; i < 3; i++) seen.push(await walkTick({ dropped: true }));
+        else bot.entity.yaw = -40 * Math.PI / 180;
+        for (let i = 0; i < 16 && !seen.at(-1)?.includes('jump'); i++) {
+            if (!dropped) { seen.push(await walkTick()); continue; }
+            void bot.look(bot.entity.yaw, 0);
+            for (const key of ['forward', 'sprint', 'jump']) bot.setControlState(key, true);
+            tick();
+            seen.push(pressed());
+            await move();
+        }
+        assert.equal(seen.at(-1), 'forward+jump+sprint', seen.join(', '));
+        assert.equal(seen.at(-2), '', `a move with no key held before it: ${seen.join(', ')}`);
+        assert.equal(seen[0], 'sneak');
+    }
+});
+
 for (const [what, blocks] of [
     ['a pool of lava one block deep', [[6, 5, 69, 'lava'], [6, 5, 68], [7, 5, 69, 'lava'], [7, 5, 68]]],
     ['a pool of lava three blocks deep', [[6, 5, 69, 'lava'], [6, 5, 68, 'lava'], [6, 5, 67, 'lava'], [6, 5, 66]]],

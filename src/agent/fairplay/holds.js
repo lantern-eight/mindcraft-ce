@@ -46,6 +46,7 @@ export function createHolds(bot, { press, asked }) {
     let turns = 0;            // turns of the head under way
     let onLadder = false;     // held to hang on through a turn
     let atEdge = false;       // held to stay on the block the bot slides on
+    let sneaked = false;      // and whether it was, for the last move made
     let stopped = false;
     let slide = { x: 0, z: 0 }; // the speed the bot is sliding with, a tick
 
@@ -120,9 +121,12 @@ export function createHolds(bot, { press, asked }) {
         /** Once a game tick, after the keys for the next move are set. */
         tick() {
             watchEdge();
+            sneaked = atEdge;
             const keeps = bot.entity?.onGround ? GROUND_KEEPS : AIR_KEEPS;
             slide = { x: slide.x * keeps, z: slide.z * keeps };
         },
+        /** Whether the bot made its last move with the edge's hold on. Read before `tick`. */
+        get sneaked() { return sneaked; },
         /** Whether sneak is held here, whoever asks for it to be let go. */
         get on() { return onLadder || atEdge; },
         stop() {

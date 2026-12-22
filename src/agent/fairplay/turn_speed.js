@@ -148,7 +148,8 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
     // A jump is the one move the keys can't steer: a sprinting jump throws the bot the way it faces, and the
     // pathfinder asks for one only where a jump made facing its heading lands. So a jump the pathfinder asks
     // for from the ground while the facing is still off its heading waits, the bot standing, for the few ticks
-    // the turn takes: a player stops, turns and jumps.
+    // the turn takes: a player stops, turns and jumps. And it waits for a move made without the sneak held at an
+    // edge: a Bedrock server starts no sprint on the tick a player stops sneaking, and the jump would fall short.
     const asked = {};
     const setControl = typeof bot.setControlState === 'function' ? bot.setControlState : null;
     let steering = false;
@@ -185,7 +186,7 @@ export function installTurnSpeed(bot, { getSpeed, wait = ms => new Promise(resol
         const keys = keysToward(angleBetween(entity.yaw, heading.yaw));
         const jumps = Boolean(asked.jump) && !heading.held && entity.onGround && !entity.isInWater;
         const faces = keys.forward && !keys.left && !keys.right;
-        if (faces) return putBack();
+        if (faces && !(jumps && holds.sneaked)) return putBack();
         steering = true;
         for (const control of ['forward', 'back', 'left', 'right']) setControl.call(bot, control, !jumps && keys[control]);
         setControl.call(bot, 'sprint', !jumps && Boolean(asked.sprint) && keys.forward);
