@@ -121,6 +121,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   first agent's, only on the agents of its edition.
 - **An agent that is connected takes a port of `-1` or a version of `"auto"` set on the page.** It restarted before the
   server was looked for.
+- **The notes of an old release can be made again when it was one of Bedrock Edition's library pins alone**
+  (`v1.9.0-bedrock.1.10.2`). They are in `CHANGELOG-bedrock.md`, which is read again for a version in two parts.
 
 ## [2.2.0] - 2026-12-22
 

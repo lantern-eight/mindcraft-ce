@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: CC0-1.0
 // The notes of a GitHub release: the version's own section of the changelog, as it was written for the release.
 //   node .github/release_notes.js v2.0.0 [folder]
-// Prints the notes, or fails when the changelog doesn't have the version, so that a release is never published
-// empty. CHANGELOG.md is read from the folder given (the release workflow puts the tagged commit's there), or
-// from here.
+// Prints the notes, or fails when no changelog has the version, so that a release is never published empty. The
+// changelogs are read from the folder given (the release workflow puts the tagged commit's there), or from here.
 //
 // Each line of text in the section is put back on one line, and the notes end with the version's compare link.
-// A release before 2.0.0 is named with a part for each edition (v1.47.0-bedrock.1.49.0) and found the same way.
+// A release before 2.0.0 is named with a part for each edition (v1.47.0-bedrock.1.49.0). Its library pins for
+// Bedrock Edition were listed in CHANGELOG-bedrock.md, so that file's section follows under a heading of its
+// own, and is all the notes for a release of those pins alone. A plain version is looked for in CHANGELOG.md only.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const CHANGELOG = 'CHANGELOG.md';
+const BEDROCK_CHANGELOG = 'CHANGELOG-bedrock.md';
+const inTwoParts = version => version.includes('-bedrock.');
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -61,17 +64,23 @@ export function unwrap(text) {
 }
 
 /**
- * The release notes for a tag, from the changelog.
+ * The release notes for a tag, from the changelogs.
  * @param {string} tag - `v` and the version
  * @param {string} text - the changelog
- * @returns {string|null} null when the changelog doesn't have the version
+ * @param {string} bedrock_text - the changelog of the Bedrock pins, for a version in two parts
+ * @returns {string|null} null when no changelog has the version
  */
-export function releaseNotes(tag, text) {
+export function releaseNotes(tag, text, bedrock_text = '') {
     const version = tag.replace(/^v/, '');
+    const parts = [];
     const section = sectionOf(text, version);
-    if (section === null) return null;
-    const link = compareLinkOf(text, version);
-    return [unwrap(section), ...(link ? [`**Full changelog:** ${link}`] : [])].join('\n\n') + '\n';
+    if (section !== null) parts.push(unwrap(section));
+    const pins = inTwoParts(version) ? sectionOf(bedrock_text, version) : null;
+    if (pins !== null) parts.push(`## Bedrock library pins\n\n${unwrap(pins)}`);
+    if (!parts.length) return null;
+    const link = compareLinkOf(text, version) ?? (inTwoParts(version) ? compareLinkOf(bedrock_text, version) : null);
+    if (link) parts.push(`**Full changelog:** ${link}`);
+    return parts.join('\n\n') + '\n';
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -80,8 +89,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         console.error('usage: node .github/release_notes.js <tag> [folder]');
         process.exit(2);
     }
-    const file = path.join(process.argv[3] ?? '.', CHANGELOG);
-    const notes = existsSync(file) ? releaseNotes(tag, readFileSync(file, 'utf8')) : null;
+    const read = (name) => {
+        const file = path.join(process.argv[3] ?? '.', name);
+        return existsSync(file) ? readFileSync(file, 'utf8') : '';
+    };
+    const notes = releaseNotes(tag, read(CHANGELOG), read(BEDROCK_CHANGELOG));
     if (!notes) {
         console.error(`No changelog section for ${tag}: add one under "## [${tag.replace(/^v/, '')}]" before releasing.`);
         process.exit(1);
