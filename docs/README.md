@@ -9,7 +9,7 @@ These docs are published at [docs.mindcraft-ce.com/mindcraft-ce/](https://docs.m
 1. [Getting started](getting-started.md): Node.js, a Minecraft world and five commands.
 2. [Models and providers](models.md): the default profile uses the free [Andy API](https://docs.mindcraft-ce.com/andy/); local Ollama and LM Studio work without any key.
 3. [Bot profiles](profiles.md): profiles set the bot's name, models, prompts and examples.
-4. [Bedrock Edition](bedrock.md): the `framework-bedrock` branch plays Bedrock Edition; what works and what doesn't yet.
+4. [Bedrock Edition](bedrock.md): playing Bedrock Edition, by one setting; what works and what doesn't yet.
 
 ## Going further
 
