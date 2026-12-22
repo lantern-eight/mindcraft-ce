@@ -357,7 +357,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
 - `src/agent/farming/` (all files but `visit_order.js`, which is MIT: see "Code Ported From Other Forks")
 - `src/agent/library/world_queries.js`, `src/agent/library/travel_guide.js`, `src/agent/library/attack_reach.js`,
   `src/agent/library/look_first.js`, `src/agent/library/dig_down_way.js`, `src/agent/library/smelt_way.js`,
-  `src/agent/library/path_verdicts.js`, `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`,
+  `src/agent/library/path_verdicts.js`, `src/agent/library/place_costs.js`, `src/agent/library/search_look.js`, `src/agent/library/bag_room.js`, `src/agent/library/left_alone.js`, `src/agent/library/no_ground.js`,
   `src/agent/library/fetch_way.js`, `src/agent/library/mob_rule.js`, `src/agent/library/chest_rule.js`, `src/agent/library/chest_owners.js`, `src/agent/library/drop_look.js`, `src/agent/library/explore_way.js`, `src/agent/library/field_owners.js`, `src/agent/library/memory_links.js`, `src/agent/library/store_way.js`,
   `src/agent/library/place_clear.js`, `src/agent/library/place_in_hand.js`, `src/agent/library/last_resort.js`, `src/agent/library/trip_way.js`, `src/agent/library/use_on_spot.js`, `src/agent/library/fill_order.js`,
   `src/agent/library/stair_facing.js`, `src/agent/action_hold.js`, `src/agent/read_by_model.js`, `src/agent/library/alive.js`, `src/agent/loop_guard.js`, `src/agent/vision/viewer_packages.js`, `src/models/prompt_cache.js`, `src/models/prompt_layout.js`, `src/models/deepinfra.js`
@@ -391,7 +391,7 @@ These files are this fork's own work, under CC0 1.0. Source files among them say
   `tests/world_free_space_body.test.js`, `tests/place_block_step_back.test.js`, `tests/keep_movements.test.js`, `tests/collect_liquid.test.js`, `tests/walk_limits_lint.test.js`,
   `tests/bed_occupied.test.js`, `tests/goto_walk_result.test.js`,
   `tests/follow_player_missing.test.js`, `tests/player_name_case.test.js`,
-  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`
+  `tests/place_block_clickable.test.js`, `tests/use_on_spot.test.js`, `tests/patch_apply.test.js`, `tests/model_map.test.js`, `tests/viewer_packages.test.js`, `tests/read_by_model.test.js`, `tests/alive.test.js`, `tests/fill_order.test.js`, `tests/no_ground.test.js`
 - `tests/helpers/fixture_world.js`, `tests/helpers/temp_dir.js`, `tests/helpers/first_texts.js`, `tests/helpers/fake_chest_bot.js`, `tests/helpers/local_imports.js`, `tests/helpers/server_jar_cache.js`,
   `tests/helpers/walker_bot.js`, `tests/helpers/game_version.js`, `tests/helpers/game_data.js`, `tests/helpers/bedrock_libraries.js`,
   `tests/helpers/named_cells.js`, `tests/helpers/test_worlds.js`, `tests/helpers/live_view.js`, `tests/helpers/fake_furnace.js`,

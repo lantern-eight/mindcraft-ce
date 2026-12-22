@@ -139,6 +139,12 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **Collecting that leaves a protected log or stone alone still says to look further.** With only the logs of
   someone's cabin in view, the bot was told whose word it needed and no longer that there may be trees out of view.
   Of a kind found in the wild both are said now. Of a crafting table or a chest it is still only the reason.
+### Fixed
+
+- **On Bedrock a magma block is no longer taken for ground.** A staircase dug down stepped onto one in a cave, a
+  bot climbing out of lava could make for one, and a bucket could be filled from a stand on one: Mindcraft-CE's
+  lists of what is no ground name it as Java does, and Bedrock calls it something else. The skills now ask one
+  shared list, which holds on both editions, and a spike or brittle ice counts wherever magma does.
 
 ## [2.2.0] - 2026-12-22
 
