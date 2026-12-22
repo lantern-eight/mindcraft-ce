@@ -66,7 +66,7 @@ test('proxy ping metadata does not override the explicit client version', { time
     assert.equal(result.settings.minecraft_version, '1.21.11');
 });
 
-test('a server on a patch release the client does not know is refused, whichever way the version was chosen', { timeout: WAIT }, async t => {
+test('a server on a patch release the client cannot play is refused, whichever way the version was chosen', { timeout: WAIT }, async t => {
     const latest = mc.supportedVersions.at(-1);
     let advertised = latest;
     let protocol = null; // the server's own, unless a test says another
@@ -103,6 +103,12 @@ test('a server on a patch release the client does not know is refused, whichever
     assert.equal((await ask(host, port, latest)).version, `${latest}.9`);
     // "auto" can't take the version from that name, but nothing says the bot would be turned away.
     await assert.rejects(ask(host, port, 'auto'), error => /is unsupported/.test(error.message) && error.refused === false);
+    // 26.4.1 is in the game data, by name and protocol alone: knowing of a version is not speaking it.
+    advertised = '26.4.1';
+    protocol = minecraftData.versionsByMinecraftVersion.pc['26.4.1'].version;
+    assert.ok(!mc.supportedVersions.some(v => minecraftData.versionsByMinecraftVersion.pc[v]?.version === protocol), 'a protocol of its own');
+    for (const version of ['auto', '26.4', '26.4.1'])
+        await assert.rejects(ask(host, port, version), error => /version 26\.4\.1 is unsupported/.test(error.message) && error.refused === true, version);
     // A version nobody knows, with a protocol nobody knows: "auto" has nothing to go by.
     advertised = '99.1';
     protocol = 99999;
