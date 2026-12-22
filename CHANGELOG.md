@@ -186,6 +186,13 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   bot opens to put something on or in hand is closed again after; left open, it kept the bot from eating.
 - **Bedrock: icicles are read by what holds them to the roof,** as the game reads them, not only by what hangs over a
   piece.
+### Fixed
+
+- **A long walk no longer goes back and forth between its corridor and a trail it walked before.** Where a trail
+  the bot laid ends short of something the corridor goes round, the travel guide walked the bot back to that end
+  between legs, since it is nearer the goal as the crow flies, and the next leg set out round again from there: a
+  trip over high ground spent six minutes so and ran out of time. Once the guide has walked the bot back to where a
+  leg of the trip set out a second time, the rest of the trip keeps to the corridor.
 
 ## [2.2.0] - 2026-12-22
 

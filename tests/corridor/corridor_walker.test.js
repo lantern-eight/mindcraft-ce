@@ -214,6 +214,24 @@ test('between legs the travel guide is asked again, and a way it follows to near
     assert.equal(longWalkEndsOf(bot).at(-1).why, 'near');
 });
 
+test('a travel guide that keeps walking the bot back to where a leg set out is asked no more on that trip', async () => {
+    // A wall across the way, gone round by its south end; a trail that ends just short of the wall. Near that
+    // end, the guide walks the bot back to it, nearer the goal as the crow flies than the way round: a leg round,
+    // the guide back, the same leg again.
+    const bot = stoodBot(), { walk } = land({ shut: (tx, tz) => tx === 20 && tz >= -12 && tz <= 6, reach: 4 });
+    const end = { x: 19 * TILE + 8, z: 8 };
+    let pulled = 0;
+    const between = async () => {
+        const here = tileOf(bot.entity.position.x, bot.entity.position.z);
+        if (Math.max(Math.abs(here.tx - 19), Math.abs(here.tz)) > 3 || (here.tx === 19 && here.tz === 0)) return;
+        pulled++;
+        bot.entity.position = bot.entity.position.offset(end.x - bot.entity.position.x, 0, end.z - bot.entity.position.z);
+    };
+    const legs = await walkCorridor(bot, goalAt(808, 8), () => {}, { walk, between, ...FAST });
+    assert.ok(leftOf(bot, 808, 8) <= NEAR, `arrived, ${leftOf(bot, 808, 8)} left after ${legs} legs, pulled back ${pulled} times`);
+    assert.ok(pulled <= 3, `pulled back ${pulled} times`);
+});
+
 test('a walk that leads underground goes back out, marks the way in, and goes round', async () => {
     const bot = stoodBot(), fair = fairLegsOf(bot), { walk } = land();
     // A cave on the line: within tiles x 6 and 7, z 0, the bot is underground.
