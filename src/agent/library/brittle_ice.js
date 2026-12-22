@@ -16,12 +16,12 @@
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import { worldQueries } from './world_queries.js';
+import { isNoGround } from './no_ground.js';
 import { goToGoal } from './skills.js';
 
 const REACH = 6;   // how far off a floor that holds is looked for
 const TRIES = 3;   // how many of the nearest are walked to before the ice is left to give way
 const HARMS = /lava|water|fire|cactus|berry|wither_rose|powder_snow|cobweb/;
-const BAD_FLOOR = /magma|campfire|cactus|brittle_ice/;
 
 const blockAt = (bot, position) => {
     const queries = worldQueries();
@@ -39,7 +39,7 @@ export function onBrittleIce(bot) {
 function holds(bot, cell) {
     const below = blockAt(bot, cell.offset(0, -1, 0)), feet = blockAt(bot, cell), head = blockAt(bot, cell.offset(0, 1, 0));
     if (!below || !feet || !head) return false;
-    if (below.boundingBox !== 'block' || BAD_FLOOR.test(below.name)) return false;
+    if (below.boundingBox !== 'block' || isNoGround(bot, below)) return false;
     return [feet, head].every(block => block.boundingBox !== 'block' && !HARMS.test(block.name));
 }
 
