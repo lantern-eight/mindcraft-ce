@@ -46,12 +46,12 @@ test('the edition alone switches a setup: a version and a port left to it become
     assert.equal(settings.minecraft_version, null);
     assert.equal(settings.port, null);
     assert.deepEqual(followEdition({ minecraft_edition: 'java', minecraft_version: null, port: null }),
-        { minecraft_edition: 'java', minecraft_version: '26.3', port: 55916 }, 'what settings.js held for Java before');
+        { minecraft_edition: 'java', minecraft_version: '26.4', port: 55916 }, 'what settings.js held for Java before');
     assert.deepEqual(followEdition({ minecraft_edition: 'bedrock', minecraft_version: null, port: null }),
         { minecraft_edition: 'bedrock', minecraft_version: 'auto', port: DEFAULT_BEDROCK_PORT });
     assert.deepEqual(followEdition({ minecraft_edition: 'bedrock' }),
         { minecraft_edition: 'bedrock', minecraft_version: 'auto', port: DEFAULT_BEDROCK_PORT }, 'a missing key is left to the edition too');
-    assert.deepEqual(followEdition({}), { minecraft_version: '26.3', port: 55916 }, 'no edition means Java');
+    assert.deepEqual(followEdition({}), { minecraft_version: '26.4', port: 55916 }, 'no edition means Java');
     // A value that is set is kept, whatever it is: "auto" and -1 keep their meaning on Java, and a port set
     // for one edition is not swapped for the other's.
     assert.deepEqual(followEdition({ minecraft_edition: 'java', minecraft_version: 'auto', port: -1 }),

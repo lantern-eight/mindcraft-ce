@@ -17,8 +17,14 @@ test('mobs that attack on sight are hostile', () => {
     }
 });
 
+test('the frostbite of Java Edition 26.4 is hostile, and the ice ball it throws is no mob', () => {
+    const data = minecraftData('26.4');
+    assert.equal(isHostile(entity(data, 'frostbite')), true);
+    assert.equal(isHostile(entity(data, 'ice_ball')), false);
+});
+
 test('neutral mobs, golems, the allay and fish are not hostile', () => {
-    for (const version of ['1.21.6', '1.21.11', '26.3']) {
+    for (const version of ['1.21.6', '1.21.11', '26.3', '26.4']) {
         const data = minecraftData(version);
         if (!data) continue;  // a version the installed game data doesn't know yet
         for (const name of ['enderman', 'zombified_piglin', 'iron_golem', 'snow_golem', 'allay',

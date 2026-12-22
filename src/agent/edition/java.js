@@ -556,7 +556,7 @@ export const javaEdition = Object.freeze({
      * two entries of the creeper's metadata: `swell_dir`, 1 while the fuse burns and -1 while it runs back
      * down, and `is_ignited`, set when a player lights it with flint and steel. Both are found by name in the
      * game data, not by a fixed place, because the place moves when the game adds an entry before them (16
-     * and 18 from 1.21 to 26.3).
+     * and 18 from 1.21 to 26.4).
      *
      * @param {object} registry - the bot's game data
      * @param {object} entity - a mob the bot can see

@@ -2,8 +2,8 @@ const settings = {
     // Which Minecraft the server runs: "java" or "bedrock". This one setting switches editions: the server's
     // version and port below follow it while they are null.
     "minecraft_edition": "java",
-    // null follows the edition: "26.3" on Java, "auto" on Bedrock. Or set it: "auto" for whatever the server
-    // runs, a Java version such as "26.3", or a Bedrock one such as "1.26.70".
+    // null follows the edition: "26.4" on Java, "auto" on Bedrock. Or set it: "auto" for whatever the server
+    // runs, a Java version such as "26.4", or a Bedrock one such as "1.26.70".
     "minecraft_version": null,
     "host": "localhost", // or "localhost", "your.ip.address.here"
     // null follows the edition: 55916 on Java, 19132 on Bedrock (its port unless it was changed). Or set it:
