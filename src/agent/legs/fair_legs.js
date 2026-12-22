@@ -87,6 +87,19 @@ const WAY_KEPT = 0.75;
 // out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
 // holds, or on bare ground, up to a few times as long is taken instead.
 const POWDER_PRICE = 3;
+// Brittle ice cracks under whoever comes to stand on it, and then gives way: the roof over an ice cave's crevasse,
+// and what water turns to beside blue ice. Each time a player or a mob steps onto a block of it, it cracks a
+// stage further, and a stage more for every 1.2 seconds they stay; three stages show, and ice cracked through
+// breaks at the next touch, cracking the ice beside it a stage as it goes. Sneaking makes no difference, and
+// the cracks never mend. Under a crevasse's ice are a few blocks of air and then water, between walls with no
+// way up. Neither the pathfinder nor the bot's physics knows any of this, and both take it for a floor. A player
+// goes round brittle ice, crosses fresh ice without stopping where there is no other way, keeps off ice that
+// has cracked, and never sets foot on ice cracked through. So a step onto brittle ice the bot has seen costs
+// this much on top, and as much again for each stage it has cracked; a step onto ice cracked through is no step
+// (onBrittleIce). A block dug or set down from where the bot stands on brittle ice costs this much on top
+// too: the work is done standing still.
+const BRITTLE_PRICE = 8;
+const CRACKED_THROUGH = 3;
 // Snow lying too deep to step up onto is dug off the step (digDeepSnow), and costs this much on top: about the
 // time the dig takes by hand, so a way beside it on snow the bot can walk onto is taken when there is one.
 const DEEP_SNOW_PRICE = 2;
@@ -547,15 +560,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         cell.inferred = true;
         return cell;
     };
+    // Ice that lies over water: the ice a pond or lake freezes over with, and brittle ice, which roofs the water
+    // of an ice cave's crevasse and is what water turns to beside blue ice.
+    const OVER_WATER_ICE = /^(ice|brittle_ice)$/;
     // The ice of a frozen pond or lake is a sheet: a cell never seen, level with ice the bot sees beside it and
     // with water under it (seen, or not seen either), is taken for more of that ice. A swimmer under the ice
-    // sees the sheet round them and not the piece right over their head. The ice seen beside it, or null.
+    // sees the sheet round them and not the piece right over their head. Brittle ice lies in a sheet the same
+    // way. The ice seen beside it, or null.
     const LEVEL_SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
     function iceSheet(x, y, z) {
         let like = null;
         for (const [dx, , dz] of LEVEL_SIDES) {
             const beside = seen(x + dx, y, z + dz);
-            if (beside && javaName(beside) === 'ice') { like = beside; break; }
+            if (beside && OVER_WATER_ICE.test(javaName(beside))) { like = beside; break; }
         }
         if (!like || wasOpen(x, y - 1, z)) return null;
         const under = seen(x, y - 1, z);
@@ -900,8 +917,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             let walls;
             // Under lake ice is water, as under water: a person knows a frozen lake goes on under its ice. Taken
             // for open ground there (or, beside the bank, for the bank's rock behind its face), the cells under
-            // the ice were a floor to walk on, and bots walked in under the ice and drowned.
-            block = cover && water && (isWater(cover) || javaName(cover) === 'ice') ? waterCell(x, y, z)
+            // the ice were a floor to walk on, and bots walked in under the ice and drowned. Under brittle ice
+            // it is the same: the water it froze out of, or a crevasse, which is a few blocks of air and then
+            // water, and no floor either way.
+            block = cover && water && (isWater(cover) || OVER_WATER_ICE.test(javaName(cover))) ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
                 : (walls = iceSheet(x, y, z)) ? earthCell(x, y, z, walls)
                 : openBeyond(x, y, z)
@@ -922,7 +941,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (seen(x, y, z)) return 'seen';
         if (wasOpen(x, y, z)) return 'wasOpen';
         const cover = coverOver(x, y, z);
-        if (cover && water && (isWater(cover) || javaName(cover) === 'ice')) return 'underWater';
+        if (cover && water && (isWater(cover) || OVER_WATER_ICE.test(javaName(cover)))) return 'underWater';
         if (cover && isEarth(cover)) return 'cover';
         if (iceSheet(x, y, z)) return 'iceSheet';
         if (openBeyond(x, y, z)) return 'beyond';
@@ -1386,6 +1405,35 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return [0, 1, 2].some(dy => isPowder(believed(node.x, node.y + dy, node.z)));
     }
 
+    /**
+     * How far brittle ice the bot has seen has cracked: 0 for whole ice to 3 for ice cracked through, and null
+     * for any other block. The cracks show on the ice, so a block in view tells its own. Ice the bot only
+     * remembers, or takes for more of a sheet it sees, is taken for whole: memory keeps a block's name, not
+     * its cracks. Brittle ice has the same name and the same `age` on both editions.
+     */
+    function cracks(block) {
+        if (!block || block.unseen || javaName(block) !== 'brittle_ice') return null;
+        if (block.inferred || block.rememberedAt !== undefined) return 0;
+        let age = 0;
+        try { age = Number(block.getProperties?.().age ?? 0); } catch { /* a block without states: whole, for all the bot can tell */ }
+        return Number.isFinite(age) ? age : 0;
+    }
+
+    /**
+     * Brittle ice where a step lands, priced by how far it has cracked, and the work a step does standing on
+     * it (BRITTLE_PRICE). Returns false for a step onto ice cracked through, which is a fall and not a step.
+     */
+    function onBrittleIce(node, move) {
+        const landing = cracks(believed(move.x, move.y - 1, move.z));
+        if (landing !== null) {
+            if (landing >= CRACKED_THROUGH) return false;
+            move.cost += BRITTLE_PRICE * (1 + landing);
+        }
+        const work = (move.toBreak?.length ?? 0) + (move.toPlace?.length ?? 0);
+        if (work && cracks(believed(node.x, node.y - 1, node.z)) !== null) move.cost += BRITTLE_PRICE * work;
+        return true;
+    }
+
     // How high a body stands above the floor of a cell it walks into: the top of a low block lying in it, such
     // as layers of snow or a carpet. The pathfinder takes such a cell for empty. Only what lies on the floor
     // across the middle of the cell is stood on: a ladder's plate, which Bedrock's data gives as a shape in a
@@ -1469,8 +1517,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     /**
      * Adds the prices to the steps from a cell: a drop of two blocks or more (straight down is digging, and
-     * left alone), a step onto dark ground, a step through powder snow or into something that hurts, a step
-     * beside lava, and a running jump across a gap.
+     * left alone), a step onto dark ground, a step through powder snow, onto brittle ice or into something that
+     * hurts, a step beside lava, and a running jump across a gap.
      */
     // Is a cell under water and under a roof: water at the feet and the head, and over the head water that ends,
     // within a breath's swim, in something solid? A bot that swam in under the ice of a frozen lake rose against
@@ -1702,7 +1750,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
-        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move));
+        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move) && onBrittleIce(node, move));
         const flood = floodAt(movements, node);
         for (const move of neighbors) {
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;

@@ -2812,6 +2812,98 @@ test('a plug under a frozen pond is not dug again for the air over the ice', () 
     legs.stop();
 });
 
+test('brittle ice costs more the further it has cracked, and ice cracked through is no step: a way round on firm ground is taken', () => {
+    // A crevasse across the way to the goal, as an ice cave has them: brittle ice level with the floor, three
+    // blocks of air under it and then water. Open ground round both ends of it, or walls.
+    const crevasse = (walled, age = 0) => w => {
+        w.fill('water', [4, -6, -2], [10, -4, 2]);
+        w.fill('air', [4, -3, -2], [10, -1, 2]);
+        for (let x = 4; x <= 10; x++) for (let z = -2; z <= 2; z++) w.set('brittle_ice', x, 0, z, { age });
+        if (walled) { w.fill('stone', [4, 1, -60], [10, 6, -3]); w.fill('stone', [4, 1, 3], [10, 6, 60]); }
+    };
+    const onIce = cell => /^([4-9]|10),1,-?[0-2]$/.test(cell);
+    const open = setup(crevasse(false));
+    open.lookAround();
+    const round = planRoute(open.bot, new pf.Movements(open.bot), near(14, 1, 0, 0));
+    assert.equal(round.status, 'success');
+    assert.ok(!round.cells.some(onIce), `round the crevasse: ${round.cells.join(' ')}`);
+
+    // Walled in, the ice is the only way: it is crossed, each step at a price, and nothing is dug or set down.
+    const onto = age => {
+        const scene = setup(crevasse(true, age));
+        scene.lookAround();
+        const movements = new pf.Movements(scene.bot);
+        return { scene, movements, moves: movesFrom(movements, 3, 1, 0) };
+    };
+    const whole = onto(0);
+    const firm = whole.moves['3,1,1'].cost;
+    assert.equal(whole.moves['4,1,0'].cost, firm + 8, 'a step onto whole brittle ice costs eight blocks of walking more');
+    const across = planRoute(whole.scene.bot, whole.movements, near(14, 1, 0, 0));
+    assert.equal(across.status, 'success', 'it still goes');
+    assert.ok(across.cells.some(onIce), 'over the ice');
+    assert.ok(across.path.every(step => !step.toBreak.length && !step.toPlace.length), 'breaking and building nothing');
+    // The cracks show, and each stage costs as much again.
+    assert.equal(onto(1).moves['4,1,0'].cost, firm + 16, 'cracked once');
+    assert.equal(onto(2).moves['4,1,0'].cost, firm + 24, 'cracked twice');
+    // Ice cracked through breaks at the touch: no step lands on it, level, slantwise or from above.
+    const through = onto(3);
+    for (const cell of ['4,1,0', '4,1,1', '4,1,-1']) assert.equal(through.moves[cell], undefined, `no step onto ${cell}`);
+    assert.ok(through.moves['3,1,1'], 'the firm ground beside it is a step as ever');
+    // Whatever way a route then finds (here, past where the bot has seen the wall go), it is not over that ice.
+    const other = planRoute(through.scene.bot, through.movements, near(14, 1, 0, 0));
+    assert.ok(!other.cells.some(onIce), `no route crosses it: ${other.cells.join(' ')}`);
+
+    // One block cracked through in a floor of whole ice is walked round, on the ice beside it.
+    const hole = setup(w => { crevasse(true)(w); w.set('brittle_ice', 7, 0, 0, { age: 3 }); });
+    hole.lookAround();
+    const past = planRoute(hole.bot, new pf.Movements(hole.bot), near(14, 1, 0, 0));
+    assert.equal(past.status, 'success');
+    assert.ok(!past.cells.includes('7,1,0'), `not over the block cracked through: ${past.cells.join(' ')}`);
+
+    // Work done standing on brittle ice is done standing still, and costs more than the same work from firm
+    // ground: here, the two blocks of a wall dug from in front of it.
+    const wall = floor => {
+        const scene = setup(w => { w.set(floor, 3, 0, 0); w.fill('dirt', [4, 1, -6], [4, 2, 6]); }, { position: [3.5, 1, 0.5] });
+        scene.lookAround();
+        return movesFrom(new pf.Movements(scene.bot), 3, 1, 0)['4,1,0'];
+    };
+    const fromIce = wall('brittle_ice'), fromStone = wall('stone');
+    assert.equal(fromIce.dig, 2);
+    assert.equal(fromIce.cost, fromStone.cost + 16, 'each block dug from the ice costs eight more');
+});
+
+test('brittle ice is ice over water: the piece over a swimmer is more of the sheet, and under it is no floor', async () => {
+    // Water frozen to brittle ice in a stone basin (as beside blue ice), the bot two blocks under it.
+    const { bot, legs, lookAround } = setup(w => {
+        w.fill('stone', [-5, 1, -5], [5, 6, 5]);
+        w.fill('water', [-4, 2, -4], [4, 5, 4]);
+        w.fill('brittle_ice', [-4, 6, -4], [4, 6, 4]);
+    }, { position: [0.5, 3, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    bot.entity.pitch = 0;
+    const look = bot.look.bind(bot);
+    bot.look = async (...args) => { await look(...args); lookAround(); };
+    lookAround();
+    await legs.lookAhead(near(12, 7, 0, 0));
+    assert.ok(!legs.believed(-2, 6, 0).inferred, 'it sees the ice a little way off');
+    const overhead = legs.believed(0, 6, 0);
+    assert.equal(overhead.name, 'brittle_ice', 'the piece over its head is brittle ice too');
+    assert.equal(overhead.inferred, true, 'taken for ice, not seen');
+
+    // Standing on a sheet of it beside a bank, the bot sees the ice and not what is under the ice just ahead.
+    // Taken for open ground, those cells were a floor to a route.
+    const top = setup(w => {
+        w.fill('stone', [-12, -6, -12], [12, -6, 12]);
+        w.fill('water', [-8, -5, -8], [8, -1, 8]);
+        w.fill('brittle_ice', [-8, 0, -8], [8, 0, 8]);
+        w.fill('stone', [9, -5, -8], [12, 0, 8]);
+    }, { position: [0.5, 1, 0.5], yaw: -Math.PI / 2, rules: { fov_degrees: 70 } });
+    top.lookAround();
+    for (const [x, y, z] of [[2, -1, 0], [2, -3, 0], [2, -5, 0]]) {
+        const under = top.legs.believed(x, y, z);
+        assert.equal(under.name, 'water', `under the brittle ice at ${x},${y},${z}: water, not ${under.unseen ? 'open ground' : under.name}`);
+    }
+});
+
 test('water known of but out of view does not mark the block between the bot and it; digging near under it costs more', () => {
     // The bot crossed a frozen pond and saw its water and its bed through the ice, then came round into a pocket
     // in the rock under it. It remembers the pond exactly, but a player under a lake they crossed knows only
