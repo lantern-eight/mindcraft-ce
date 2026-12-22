@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Collecting that takes nothing because the only block of the kind may not be broken says so, and why. It used
-// to answer "No reachable crafting_table found nearby" of the table the bot had just set down.
+// Collecting that takes nothing because the only block of the kind may not be broken says so, and why. Of a kind
+// the world has more of it says too that no other was found, which fair play answers with its hint to explore.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
@@ -33,13 +33,36 @@ test('a block collecting passes over for its own reasons says which', () => {
     assert.equal(leftAloneNote(bare(), null, movements()), null);
 });
 
+test('of a kind that is found in the wild it also says no other was, and fair play adds its hint to explore', async t => {
+    const bot = bare();
+    const cabin = { name: 'oak_log', type: 3, position: new Vec3(4, 70, 1) };
+    t.after(guardBot(bot, { refusal: () => ({ why: 'not a tree', text: "it is not part of a tree I can see, so it may be someone's build" }) }));
+    const run = block => collectBlocks(bot, block.name, 10, { find: () => [], pickup: async () => {}, whyNone: () => leftAloneNote(bot, block, movements()) });
+    const told = withSearchHint(await run(cabin), { remembers: true });
+    assert.match(told.text, /The oak_log found may not be broken\. Breaking oak_log at 4, 70, 1 refused: it is not part of a tree/);
+    assert.match(told.text, /!allowBreak 4, 70, 1/, 'the reason is still there');
+    assert.match(told.text, /No other oak_log free to take was found nearby\. \(Fair play: .*Explore to look/);
+    assert.equal(problemMessage(told, { name: 'collectBlocks', arguments: { type: 'oak_log' } }), "I couldn't find more wood nearby.");
+    for (const name of ['stone', 'iron_ore', 'oak_leaves', 'sugar_cane', 'cobblestone'])
+        assert.match(leftAloneNote(bot, { ...cabin, name }, movements()), /No other/, name);
+    for (const name of ['crafting_table', 'chest', 'oak_planks', 'torch'])
+        assert.doesNotMatch(leftAloneNote(bot, { ...cabin, name }, movements()), /No other/, name);
+    // One left for collecting's own reasons is no different.
+    assert.match(leftAloneNote(bare(), cabin, movements()), /use !breakBlockAt\. No other oak_log free to take was found nearby\./);
+});
+
+test('of water and lava it gives no reason, as they are taken up with a bucket and not dug', () => {
+    for (const name of ['water', 'lava'])
+        assert.equal(leftAloneNote(bare(), { name, type: 2, position: new Vec3(0, 62, 0) }, movements([], () => true)), null);
+});
+
 test('collecting with nothing to take gives that reason as its blocker, and "none found" when there is none', async () => {
     const run = whyNone => collectBlocks(bare(), 'crafting_table', 1, { find: () => [], pickup: async () => {}, whyNone });
     const told = await run(() => 'The crafting_table found may not be broken. Breaking crafting_table at 0, -61, 0 refused: I built it for Player.');
     assert.equal(told.status, 'blocked');
     assert.match(told.text, /^Broke 0\/1 crafting_table; acquired no items\. Blocker: The crafting_table found may not be broken\./);
-    // Nothing was searched for in vain, so fair play's "explore to look" is not added, and the player is not
-    // told the bot could not find one.
+    // Someone made that table: there is no other to go looking for, so fair play's "explore to look" is not added,
+    // and the player is not told the bot could not find one.
     assert.equal(withSearchHint(told, { remembers: true }), told);
     assert.equal(problemMessage(told, { name: 'collectBlocks', arguments: { type: 'crafting_table' } }), "I'm having trouble gathering crafting table.");
     for (const none of [null, () => null]) assert.match((await run(none)).text, /Blocker: No reachable crafting_table found nearby\./);

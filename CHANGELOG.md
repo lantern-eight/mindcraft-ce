@@ -135,6 +135,9 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **Collecting water or lava fills a bucket at a pond.** Collecting passes over a block with water beside it, and
   took the water of a pond for one too, so it found nothing to take. Now it goes to the source with its bucket, or
   says that it needs one.
+- **Collecting that leaves a protected log or stone alone still says to look further.** With only the logs of
+  someone's cabin in view, the bot was told whose word it needed and no longer that there may be trees out of view.
+  Of a kind found in the wild both are said now. Of a crafting table or a chest it is still only the reason.
 
 ## [2.2.0] - 2026-12-22
 
