@@ -11,6 +11,8 @@ passed and that the gym itself works.
 
 A model that a [training rule](training-traces.md) says may never be trained on is measured and no more: the
 gym keeps each run's numbers and deletes its trace, since what such a model wrote is no example for another.
+The rest of what it wrote goes too: the bot's folder, the chat log, and the lines its checks and tools quote. It
+still passes by on the console, so don't send a round like that to a log file you keep.
 A model that no rule names keeps its traces, marked not usable, in case a rule comes to allow it.
 
 ## Running It

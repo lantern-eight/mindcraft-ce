@@ -29,7 +29,7 @@ import { openStage, delay, EDITION, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { startAgent } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
-import { verdictOf, unansweredBy, summarizeTrace, ruledOut, roundTable } from '../helpers/gym_report.js';
+import { verdictOf, unansweredBy, summarizeTrace, ruledOut, withoutWords, roundTable } from '../helpers/gym_report.js';
 import { listRuns, readRun, ruleProblem, writeScenario } from '../../src/agent/training/index.js';
 import rootSettings from '../../settings.js';
 import { SCENARIOS } from './gym/scenarios.js';
@@ -70,6 +70,8 @@ const ASKER = 'ADMIN';
 const NAME = `Gym${mindPort}`.slice(0, 16);
 const BOT = path.join('bots', NAME);
 const TRACES = path.join('training', NAME);
+// What the MindServer writes down of everything its agents say, one file a port.
+const CHAT_LOG = path.join('bots', mindPort === 8080 ? 'firehose.jsonl' : `firehose_${mindPort}.jsonl`);
 // Where an agent joins the world: off the yard, some 30 blocks from where it will stand. It is the world's spawn,
 // where a server puts a player it has not met (or within ten blocks of it), and where each run leaves its
 // agent, which is where a server puts a player it has. A bot that has looked a way from about where it stands
@@ -217,16 +219,19 @@ async function play(scenario, run) {
     // A run the model's host left unanswered is not the model's to have failed.
     const { verdict, reason } = verdictOf(checks, { timedOut, error, unanswered: read[0] ? unansweredBy(read[0]) : null });
     // A trace a rule says may never be trained on is not kept. It is no example, and what the maker's terms
-    // hold back is what the model wrote, which is what a trace is. The run's numbers are in the summary.
+    // hold back is what the model wrote, which is what a trace is. The run's numbers are in the summary. The
+    // other places its words are in go too: the agent's folder, the chat log, and what the checks and tools quote.
     const ruled = [...new Set(read.flatMap(each => ruledOut(each.manifest)))];
     for (const each of traces) {
         if (ruled.length) rmSync(each, { recursive: true, force: true });
         else writeScenario(each, { scenarioId: scenario.id, suite: 'gym', playId, seed: null, startedAt, endedAt: new Date().toISOString(),
             verdict, reason, checks, timeMs });
     }
+    if (ruled.length) for (const left of [BOT, CHAT_LOG]) rmSync(left, { recursive: true, force: true });
+    const kept = ruled.length ? withoutWords(checks, summary) : { checks, summary };
     // `name` and `status` are how every live script's lines say what ran and how it went.
     const result = { name: scenario.id, status: verdict === 'pass' ? 'passed' : 'failed', scenarioId: scenario.id, run, verdict, reason,
-        timeMs, checks, trace: ruled.length ? null : traces[0] ?? null, ...(ruled.length ? { traceDropped: ruled } : {}), summary };
+        timeMs, checks: kept.checks, trace: ruled.length ? null : traces[0] ?? null, ...(ruled.length ? { traceDropped: ruled } : {}), summary: kept.summary };
     runs.push(result);
     console.log(JSON.stringify(result));
 }

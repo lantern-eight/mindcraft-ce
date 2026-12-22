@@ -72,6 +72,17 @@ export function ruledOut(manifest) {
 }
 
 /**
+ * A run's checks and numbers without anything the model wrote: what a check saw may be what the bot said, and
+ * what a tool answered may quote what it was given.
+ * @param {{name: string, passed: boolean, detail?: string}[]} checks
+ * @param {object|null} summary - as summarizeTrace gives it
+ * @returns {{checks: {name: string, passed: boolean}[], summary: object|null}}
+ */
+export function withoutWords(checks, summary) {
+    return { checks: checks.map(({ name, passed }) => ({ name, passed })), summary: summary && { ...summary, toolTroubles: [] } };
+}
+
+/**
  * The numbers of one run, read from its trace (`readRun` in src/agent/training/read.js).
  * @param {{calls: object[], events: object[]}} trace
  * @returns {{calls: number, byRole: Object<string, number>, failedCalls: number, promptTokens: number,
