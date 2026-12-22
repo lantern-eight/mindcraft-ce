@@ -271,6 +271,7 @@ npm test
 node tests/live/mining_scenarios.js
 node tests/live/agent_scenarios.js
 node tests/live/narration_scenarios.js
+node tests/live/conversation_scenarios.js
 # Uses the model configured in andy.json and consumes its allowance:
 node tests/live/agent_scenarios.js --live-model
 ```
