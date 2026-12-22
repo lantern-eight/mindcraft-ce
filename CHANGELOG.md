@@ -166,6 +166,10 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A frostbite throwing ice balls from a ledge is seen throwing.** How near one has to be before it fights by hand
   was measured across the ground alone, so one overhead or below, within three blocks across, was taken for a
   zombie about to bite: no cover and no shield. It is measured up and down as well, as the game does.
+- **The shield goes up again when a frostbite goes back to throwing.** After a spell of blows the nearest it had
+  come still counted, so as it walked up throwing again it seemed to come no nearer, and the shield stayed down
+  for three seconds. Two frostbites that throw are now counted together, so the bot neither stands behind its
+  shield for as long as both throw nor drops it before one that comes.
 - **Armor a piece of leather took the place of goes back on even when the first try fails.** A swap back that failed
   or was cut short was forgotten, and the bot went on in leather. It is tried again until the piece is on.
 

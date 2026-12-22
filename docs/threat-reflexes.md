@@ -318,7 +318,9 @@ How it is held, as a player must:
   often to move between throws, so the shield is up all the while one holding ice balls has the bot as its
   target, more than 3 blocks off, and comes nearer. One that has come no nearer for 4 s (behind a fence, up
   on a ledge) isn't waited for: the shield stays down for 3 s, and the fight closes with it or the move away
-  gets out of its range. Otherwise the bot would stand behind its shield for as long as it threw.
+  gets out of its range. Otherwise the bot would stand behind its shield for as long as it threw. Two that throw
+  share one count: it stands while either comes nearer. One that throws again after it came to blows is measured
+  from where it is then.
 - **Never against a witch:** its splash potions land round a shield.
 - **One use at a time.** A shield, a meal and a bow hold the same button. The shield doesn't go up in the
   middle of a meal, and the eating reflex waits for it to come down.
