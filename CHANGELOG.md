@@ -30,6 +30,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   the bot frozen meanwhile and its next dig ignored by the server. It takes hundredths of a second now. Making a
   block to read there, with fair play on or off, costs a seventh of what it did. The fixes are in the mineflayer fork (`v4.39.0-int.7`) and
   the prismarine-block fork (`v1.23.0-int.2`).
+- **A bot no longer misses what a server sends in the moment it connects.** Its plugins were set up a millisecond or
+  more after the connection began, and a packet read before that, the login among them, was lost. The fix is u9g's, in
+  the mineflayer fork (`v4.39.0-int.8`).
 - **On a busy computer the bot no longer takes a mob in front of it to be out of reach.** Its search for a way there
   ended after a tenth of a second by the clock, before it had looked anywhere, so it hid from a fight it had the gear
   to win. The search now also goes by how far it has looked.

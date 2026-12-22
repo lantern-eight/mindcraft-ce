@@ -148,7 +148,7 @@ is in its `FORK.md`.
 
 | Package | Fork and tag | For | Back to npm when |
 |---|---|---|---|
-| `minecraft-data` | [node-minecraft-data](https://github.com/lantern-eight/node-minecraft-data/blob/integration/FORK.md) `v3.120.0-int.3` | Java 26.3 and 26.4 data, Bedrock 1.26.70, three data fixes of this fork's. The data comes from [minecraft-data](https://github.com/lantern-eight/minecraft-data/blob/integration/FORK.md) `v3.120.0-int.3` | A release has 26.4 and the three fixes |
+| `minecraft-data` | [node-minecraft-data](https://github.com/lantern-eight/node-minecraft-data/blob/integration/FORK.md) `v3.120.0-int.4` | Java 26.3 and 26.4 data, Bedrock 1.26.70, three data fixes of this fork's. The data comes from [minecraft-data](https://github.com/lantern-eight/minecraft-data/blob/integration/FORK.md) `v3.120.0-int.3` | A release has 26.4 and the three fixes |
 | `minecraft-protocol` | [node-minecraft-protocol](https://github.com/lantern-eight/node-minecraft-protocol/blob/integration/FORK.md) `v1.68.0-int.2` | Java 26.3 and 26.4 packets | A release lists 26.4 |
 | `prismarine-registry` | [prismarine-registry](https://github.com/lantern-eight/prismarine-registry/blob/integration/FORK.md) `v1.12.0-int.1` | Bedrock block ids that are hashes | A release has #57 |
 | `prismarine-block` | [prismarine-block](https://github.com/lantern-eight/prismarine-block/blob/integration/FORK.md) `v1.23.0-int.2` | Bedrock block states by hashed id; Bedrock sign text | A release has #129 and #136 |
@@ -158,7 +158,7 @@ is in its `FORK.md`.
 | `prismarine-physics` | [prismarine-physics](https://github.com/lantern-eight/prismarine-physics/blob/integration/FORK.md) `v1.11.1-int.3` | Java 26.4; Bedrock physics (a draft upstream), fixes of this fork's on both editions | A release has all its rows |
 | `bedrock-protocol` | [bedrock-protocol](https://github.com/lantern-eight/bedrock-protocol/blob/integration/FORK.md) `v3.62.0-int.1` | The HTTP hand-off a current Bedrock Dedicated Server uses for direct connections | A release has #831 |
 | `nethernet` | `PrismarineJS/node-nethernet` `6431f0f` (not a fork) | The transport under `bedrock-protocol`: its master at the merge of HTTP signalling (#32) | A release after 1.1.2 |
-| `mineflayer` | [mineflayer](https://github.com/lantern-eight/mineflayer/blob/integration/FORK.md) `v4.39.0-int.7` | Java 26.3 and 26.4; the Bedrock Edition adapter; fixes of this fork's on both editions | A release lists 26.4 and has the adapter and every row |
+| `mineflayer` | [mineflayer](https://github.com/lantern-eight/mineflayer/blob/integration/FORK.md) `v4.39.0-int.8` | Java 26.3 and 26.4; the Bedrock Edition adapter; fixes of this fork's on both editions | A release lists 26.4 and has the adapter and every row |
 | `mineflayer-pathfinder` | [mineflayer-pathfinder](https://github.com/lantern-eight/mineflayer-pathfinder/blob/integration/FORK.md) `v2.4.5-int.3` | Upstream `master` (past release 2.4.5) with this fork's walking fixes | A release has every row. Mindcraft-CE's patch is for 2.4.5: the parts `master` already has are left out of the one here |
 
 The Java bot runs on these libraries' Bedrock code too (the adapter in mineflayer, Bedrock physics, the
