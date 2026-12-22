@@ -16,7 +16,8 @@
 // the run ends when every check passes with no work left running, or when the time is up. The agent's own
 // process records the run as a training trace (docs/training-traces.md); the gym writes the verdict into that
 // run's folder as scenario.json, so a trace says by itself whether what it holds worked. A run the gym
-// itself broke (the server, the agent's process) gets the verdict `error` and counts for nothing.
+// itself broke (the server, the agent's process) gets the verdict `error` and counts for nothing. A run of a
+// model that a training rule says may never be trained on leaves its numbers and no trace.
 //
 // What it prints: a line of JSON per run, a table of the round (docs/gym.md), and a last line of JSON that sums
 // the round up. The round is also saved to a file under server_data/, or where --out= says.
@@ -27,7 +28,7 @@ import { openStage, delay, EDITION, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { startAgent } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
-import { verdictOf, summarizeTrace, roundTable } from '../helpers/gym_report.js';
+import { verdictOf, summarizeTrace, ruledOut, roundTable } from '../helpers/gym_report.js';
 import { listRuns, readRun, writeScenario } from '../../src/agent/training/index.js';
 import rootSettings from '../../settings.js';
 import { SCENARIOS } from './gym/scenarios.js';
@@ -205,14 +206,19 @@ async function play(scenario, run) {
     // The run's trace is the folder that was not there before. The verdict goes in beside it. A run that left
     // more than one is an error, and each of them is told so.
     const traces = made();
-    const trace = traces[0] ?? null;
-    for (const each of traces)
-        writeScenario(each, { scenarioId: scenario.id, suite: 'gym', playId, seed: null, startedAt, endedAt: new Date().toISOString(),
+    const read = traces.map(each => readRun(each));
+    const summary = read[0] ? summarizeTrace(read[0]) : null;
+    // A trace a rule says may never be trained on is not kept. It is no example, and what the maker's terms
+    // hold back is what the model wrote, which is what a trace is. The run's numbers are in the summary.
+    const ruled = [...new Set(read.flatMap(each => ruledOut(each.manifest)))];
+    for (const each of traces) {
+        if (ruled.length) rmSync(each, { recursive: true, force: true });
+        else writeScenario(each, { scenarioId: scenario.id, suite: 'gym', playId, seed: null, startedAt, endedAt: new Date().toISOString(),
             verdict, reason, checks, timeMs });
-    const summary = trace ? summarizeTrace(readRun(trace)) : null;
+    }
     // `name` and `status` are how every live script's lines say what ran and how it went.
     const result = { name: scenario.id, status: verdict === 'pass' ? 'passed' : 'failed', scenarioId: scenario.id, run, verdict, reason,
-        timeMs, checks, trace, summary };
+        timeMs, checks, trace: ruled.length ? null : traces[0] ?? null, ...(ruled.length ? { traceDropped: ruled } : {}), summary };
     runs.push(result);
     console.log(JSON.stringify(result));
 }

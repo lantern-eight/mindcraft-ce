@@ -27,14 +27,34 @@ const median = numbers => {
     const middle = sorted.length >> 1;
     return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
+// The number nine in ten are at or under: the slow end, without the one answer that hung.
+const ninth = numbers => {
+    if (!numbers.length) return null;
+    const sorted = [...numbers].sort((a, b) => a - b);
+    return sorted[Math.max(0, Math.ceil(sorted.length * 0.9) - 1)];
+};
+
+/**
+ * The rules that say a run's replies may never be trained on. A run with one is of no use as an example, so the
+ * gym keeps its numbers and not its trace. An endpoint no rule names is another matter: a rule may yet allow it.
+ * @param {{endpoints?: {trainingUse: string, rule: string|null}[]}|null} manifest - the run's manifest
+ * @returns {string[]} each such rule's name, once
+ */
+export function ruledOut(manifest) {
+    return [...new Set((manifest?.endpoints || [])
+        .filter(endpoint => endpoint.trainingUse === 'not_allowed' && endpoint.rule).map(endpoint => endpoint.rule))];
+}
 
 /**
  * The numbers of one run, read from its trace (`readRun` in src/agent/training/read.js).
  * @param {{calls: object[], events: object[]}} trace
  * @returns {{calls: number, byRole: Object<string, number>, failedCalls: number, promptTokens: number,
- *     completionTokens: number, costUsd: number|null, medianLatencyMs: number|null, toolCalls: number,
+ *     cachedTokens: number, cacheWriteTokens: number, completionTokens: number, costUsd: number|null,
+ *     medianLatencyMs: number|null, slowLatencyMs: number|null, toolCalls: number,
  *     failedTools: number, toolTroubles: string[], droppedReplies: number, directives: string[]}}
- *     `costUsd` is null when no call reported a cost; `toolTroubles` is each tool that did not do what was asked,
+ *     `costUsd` is null when no call reported a cost: the cached and cache-write tokens, both counted in
+ *     `promptTokens`, are what a price list needs to work one out; `slowLatencyMs` is the time nine answers in
+ *     ten came within; `toolTroubles` is each tool that did not do what was asked,
  *     with the start of what the game said, so a round's file says why a run failed without its trace;
  *     `directives` is each directive's outcome, in order
  */
@@ -44,13 +64,15 @@ export function summarizeTrace(trace) {
     for (const call of calls) byRole[call.role] = (byRole[call.role] || 0) + 1;
     const costs = calls.map(call => call.usage?.costUsd).filter(cost => cost != null);
     const toolEnds = events.filter(event => event.type === 'tool_end');
+    const latencies = calls.filter(call => call.status === 'ok').map(call => call.latencyMs);
+    const sum = field => calls.reduce((total, call) => total + (call.usage?.[field] || 0), 0);
     return {
         calls: calls.length, byRole,
         failedCalls: calls.filter(call => call.status !== 'ok').length,
-        promptTokens: calls.reduce((sum, call) => sum + (call.usage?.promptTokens || 0), 0),
-        completionTokens: calls.reduce((sum, call) => sum + (call.usage?.completionTokens || 0), 0),
-        costUsd: costs.length ? costs.reduce((sum, cost) => sum + cost, 0) : null,
-        medianLatencyMs: median(calls.filter(call => call.status === 'ok').map(call => call.latencyMs)),
+        promptTokens: sum('promptTokens'), cachedTokens: sum('cachedTokens'), cacheWriteTokens: sum('cacheWriteTokens'),
+        completionTokens: sum('completionTokens'),
+        costUsd: costs.length ? costs.reduce((total, cost) => total + cost, 0) : null,
+        medianLatencyMs: median(latencies), slowLatencyMs: ninth(latencies),
         toolCalls: toolEnds.length,
         failedTools: toolEnds.filter(event => event.status === 'failed').length,
         toolTroubles: toolEnds.filter(event => event.status !== 'ok')

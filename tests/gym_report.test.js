@@ -2,7 +2,7 @@
 // The gym's verdicts, the numbers it reads from a run's trace, and its table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verdictOf, summarizeTrace, scoreRound, roundTable } from './helpers/gym_report.js';
+import { verdictOf, summarizeTrace, ruledOut, scoreRound, roundTable } from './helpers/gym_report.js';
 
 test('a run passes only when every check passed, and a broken harness is neither a pass nor a fail', () => {
     const yes = { name: 'has 3 oak_log', passed: true }, no = { name: 'said so', passed: false };
@@ -16,9 +16,9 @@ test('a run passes only when every check passed, and a broken harness is neither
 test('a run\'s numbers come from its trace', () => {
     const trace = {
         calls: [
-            { role: 'brain', status: 'ok', latencyMs: 900, usage: { promptTokens: 1000, completionTokens: 50, costUsd: 0.002 } },
-            { role: 'task', status: 'ok', latencyMs: 300, usage: { promptTokens: 2000, completionTokens: 30, costUsd: 0.003 } },
-            { role: 'task', status: 'ok', latencyMs: 500, usage: { promptTokens: 2100, completionTokens: 20, costUsd: null } },
+            { role: 'brain', status: 'ok', latencyMs: 900, usage: { promptTokens: 1000, completionTokens: 50, cacheWriteTokens: 800, costUsd: 0.002 } },
+            { role: 'task', status: 'ok', latencyMs: 300, usage: { promptTokens: 2000, completionTokens: 30, cachedTokens: 1500, costUsd: 0.003 } },
+            { role: 'task', status: 'ok', latencyMs: 500, usage: { promptTokens: 2100, completionTokens: 20, cachedTokens: 2000, cacheWriteTokens: 60, costUsd: null } },
             { role: 'task', status: 'timeout', latencyMs: 120000 },
         ],
         events: [
@@ -30,8 +30,9 @@ test('a run\'s numbers come from its trace', () => {
     };
     const { toolTroubles, ...numbers } = summarizeTrace(trace);
     assert.deepEqual(numbers, {
-        calls: 4, byRole: { brain: 1, task: 3 }, failedCalls: 1, promptTokens: 5100, completionTokens: 100, costUsd: 0.005,
-        medianLatencyMs: 500, toolCalls: 3, failedTools: 1, droppedReplies: 1, directives: ['done'],
+        calls: 4, byRole: { brain: 1, task: 3 }, failedCalls: 1, promptTokens: 5100, cachedTokens: 3500, cacheWriteTokens: 860,
+        completionTokens: 100, costUsd: 0.005, medianLatencyMs: 500, slowLatencyMs: 900,
+        toolCalls: 3, failedTools: 1, droppedReplies: 1, directives: ['done'],
     });
     assert.equal(toolTroubles.length, 2, 'a tool that did what was asked is no trouble');
     assert.equal(toolTroubles[0], 'craftRecipe (failed): You do not have the resources.');
@@ -40,7 +41,21 @@ test('a run\'s numbers come from its trace', () => {
     const empty = summarizeTrace({ calls: [], events: [] });
     assert.equal(empty.costUsd, null, 'no reported cost is not a cost of nothing');
     assert.equal(empty.medianLatencyMs, null);
+    assert.equal(empty.slowLatencyMs, null);
     assert.equal(summarizeTrace(null).calls, 0);
+    const ten = { calls: [200, 100, 400, 300, 500, 600, 700, 800, 900, 60000].map(latencyMs => ({ status: 'ok', latencyMs })), events: [] };
+    assert.equal(summarizeTrace(ten).slowLatencyMs, 900, 'nine answers in ten came within this, and the one that hung is not it');
+});
+
+test('a run is ruled out of training by a rule that forbids it, not by a model no rule names', () => {
+    const endpoint = (trainingUse, rule) => ({ role: 'brain', provider: 'some', model: 'model', trainingUse, rule });
+    assert.deepEqual(ruledOut({ endpoints: [endpoint('not_allowed', 'maker-terms'), endpoint('not_allowed', 'maker-terms')] }), ['maker-terms']);
+    assert.deepEqual(ruledOut({ endpoints: [endpoint('allowed', 'open-weights'), endpoint('not_allowed', 'maker-terms')] }), ['maker-terms'],
+        'one forbidden endpoint is enough: the run has its replies in it');
+    assert.deepEqual(ruledOut({ endpoints: [endpoint('unknown', null)] }), [], 'a rule may yet allow a model none names');
+    assert.deepEqual(ruledOut({ endpoints: [endpoint('allowed', 'open-weights')] }), []);
+    assert.deepEqual(ruledOut({ endpoints: [] }), []);
+    assert.deepEqual(ruledOut(null), [], 'a run that wrote no manifest is kept for whoever looks into why');
 });
 
 test('a round scores each scenario over the runs that count', () => {
