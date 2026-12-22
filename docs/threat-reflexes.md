@@ -402,8 +402,7 @@ Not handled: the slower walk. The server slows a freezing player down to half sp
 never applies it, so a frozen bot walks at a thawed player's speed.
 
 On Bedrock it is the same: the frost climbs and thaws at the same pace, in powder snow and under the effect, and a
-piece of leather stops it (watched on a 1.26.71 server). A frozen player loses 1 every two
-seconds in powder snow there, as on Java, and 2 under the effect.
+piece of leather stops it (watched on a 1.26.71 server), and a freeze costs what it costs on Java.
 
 ## Standing Orders
 
@@ -666,8 +665,10 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
   hearing: with fair play off, Bedrock arrows are not blocked. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
   arena that saved nothing and cost a little: see "Measured"). Arrows from archers on two sides at once are not
   blocked at all.
-- **A frostbite was measured one at a time,** with empty hands and with ice balls, against bare hands, a stone
-  sword, and a sword and shield. Two that throw, or one among zombies, go by the archers' numbers. A bot too
+- **A frostbite among other mobs was not measured:** one that throws beside zombies goes by the archers' numbers.
+  Two that throw were, in the arena, told to fight and by the bot's own judgment, 20 rounds a kit and all of them
+  won with a sword: 7 to 8 damage on average with a stone sword alone, 7 with a shield as well, 17 at most.
+  Bare-handed they are too much (10 rounds of 20 won), as two skeletons are, and hidden from. A bot too
   hurt to fight that meets one throwing takes cover from it, and it follows: with a shield the bot stands
   behind it while the frostbite walks up, and backs away only once it is close.
 - **A bot shut in with a frostbite that can't reach it** (one behind a fence, in a walled pen) is hit by the
