@@ -106,6 +106,50 @@ test('the mode puts a carried leather piece on as the freeze starts, tells the m
     assert.equal(told.length, 1, 'putting them back interrupts nothing, so there is nothing to tell');
 });
 
+test('a swap back that fails or is cut short is tried again, until what the leather replaced is on', async () => {
+    let t = 0;
+    const frost = createFrost({ now: () => t });
+    const { bot, agent, ran, slots } = frozenBot({ carried: ['leather_boots'], worn: { feet: 'iron_boots' } });
+    bot.freeze(3);
+    frost.round(agent); await settle();
+    assert.equal(slots[8].name, 'leather_boots');
+    bot.freeze(0, false);
+    const { equip } = bot, { runAction } = agent.actions;
+    // The click is refused.
+    bot.equip = async () => { throw new Error('no answer to the click'); };
+    t += 6000; frost.round(agent); await settle();
+    assert.equal(ran.length, 2);
+    assert.equal(slots[8].name, 'leather_boots');
+    t += 1000; frost.round(agent); await settle();
+    assert.equal(ran.length, 2, 'not again at once');
+    // The action is stopped before it gets to it.
+    bot.equip = equip;
+    agent.actions.runAction = async label => { ran.push(label); return { interrupted: true }; };
+    t += 3000; frost.round(agent); await settle();
+    assert.equal(ran.length, 3);
+    assert.equal(slots[8].name, 'leather_boots');
+    agent.actions.runAction = runAction;
+    t += 3000; frost.round(agent); await settle();
+    assert.equal(slots[8].name, 'iron_boots');
+    for (let i = 0; i < 5; i++) { t += 4000; frost.round(agent); await settle(); }
+    assert.equal(ran.length, 4, 'once it is on, that is all');
+});
+
+test('what the leather replaced is forgotten once the leather is off, or the piece is gone from the bag', async () => {
+    let t = 0;
+    const frost = createFrost({ now: () => t });
+    const { bot, agent, ran, slots, bag } = frozenBot({ carried: ['leather_boots'], worn: { feet: 'iron_boots' } });
+    bot.freeze(3);
+    frost.round(agent); await settle();
+    bot.freeze(0, false);
+    const iron = bag.splice(0, bag.length);
+    t += 6000; frost.round(agent); await settle();
+    bag.push(...iron);
+    t += 6000; frost.round(agent); await settle();
+    assert.equal(ran.length, 1);
+    assert.equal(slots[8].name, 'leather_boots');
+});
+
 test('the mode tells the model once a freeze when there is no leather, and again at the next freeze', async () => {
     let t = 0;
     const frost = createFrost({ now: () => t });

@@ -115,11 +115,12 @@ export function createFrost({ now = Date.now } = {}) {
         else if (now() - frozenAt >= THAWED_MS) {
             // The freeze is over. What the leather replaced goes back on, when nothing else is going on.
             told = false;
+            // It is remembered until it is on again, so a swap that fails or is cut short is tried again; it is
+            // forgotten once the leather is off, or the piece is no longer in the bag.
             if (replaced && agent.isIdle() && now() - failedAt >= RETRY_MS) {
-                const back = replaced;
-                replaced = null;
-                if (worn[back.slot]?.startsWith('leather_') && bot.inventory.items().some(item => item.name === back.item))
-                    act(agent, { ...back, replaces: null }, `Thawed: putting my ${spoken(back.item)} back on.`, null);
+                if (worn[replaced.slot]?.startsWith('leather_') && bot.inventory.items().some(item => item.name === replaced.item))
+                    act(agent, { ...replaced, replaces: null }, `Thawed: putting my ${spoken(replaced.item)} back on.`, null);
+                else replaced = null;
             }
             return;
         }
@@ -162,6 +163,7 @@ export function createFrost({ now = Date.now } = {}) {
             mode.active = false;
         }
         if (!done) failedAt = now();
+        else if (replaced?.item === wear.item) replaced = null; // back on
         else if (wear.replaces && !wear.replaces.startsWith('leather_')) replaced = { item: wear.replaces, slot: wear.slot };
         bot.emit?.('threat_reflex', { event: 'done', at: performance.now(), stance: 'wear', item: wear.item, worn: done, mode: MODE_NAME });
         if (toModel && done) tellModel(agent, interrupted, result, toModel);

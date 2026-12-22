@@ -161,6 +161,10 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   slab, it planned a running jump over a gap to higher ground, worked out that it would fall short, waited, and
   planned the same jump again. Such a jump is not planned any more, and any step it can't make from a low block is
   given up after three tries, as from any other ground.
+### Fixed
+
+- **Armor a piece of leather took the place of goes back on even when the first try fails.** A swap back that failed
+  or was cut short was forgotten, and the bot went on in leather. It is tried again until the piece is on.
 
 ## [2.2.0] - 2026-12-22
 
