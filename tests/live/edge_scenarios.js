@@ -228,7 +228,7 @@ try {
         assert.equal(off.length, 0, `${off.length} of ${times} came off: ${JSON.stringify(outcomes.map(short))}\n  ${(off[0]?.story ?? []).slice(0, 30).join('\n  ')}`);
         const held = outcomes.filter(o => o.left && o.left !== 'none');
         assert.equal(held.length, 0, `nothing is left held: ${JSON.stringify(outcomes.map(short))}`);
-        return { tries: times, stayed: outcomes.length, at: outcomes.map(o => o.x) };
+        return { tries: { made: times, passed: outcomes.length }, at: outcomes.map(o => o.x) };
     };
 
     // ---- 1. Sneaking against an edge ----
