@@ -136,7 +136,7 @@ test('a cell never seen counts as open ground: fit to walk through and fit to st
     }
     // A drop to the side lands where the bot can't see, and it looks before it drops (the next test).
     assert.equal(moves['31,5,30'], undefined, 'no drop onto ground never seen');
-    // The pathfinder patch squares corners: no slantwise step past a cell that isn't open. That must not
+    // The pinned pathfinder squares corners: no slantwise step past a cell that isn't open. That must not
     // take the slantwise steps over unseen ground away (the ones checked above), or a long trip through the
     // unknown would be searched as a staircase of right angles.
 

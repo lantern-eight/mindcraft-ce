@@ -1,7 +1,7 @@
 diff --git a/node_modules/prismarine-item/index.js b/node_modules/prismarine-item/index.js
 --- a/node_modules/prismarine-item/index.js
 +++ b/node_modules/prismarine-item/index.js
-@@ -258,8 +258,16 @@
+@@ -296,8 +296,16 @@ function loader (registryOrVersion) {
        const typeOfEnchantLevelValue = registry.supportFeature('typeOfValueForEnchantLevel')
        const useStoredEnchantments = registry.supportFeature('booksUseStoredEnchantments') && this.name === 'enchanted_book'
  
