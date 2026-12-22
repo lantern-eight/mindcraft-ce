@@ -37,34 +37,7 @@ How to read the columns:
 | **Claude Haiku 5.5** | Closed. $0.10 in, $0.50 out | No: closed | Brain and Task | Handles easy and harder | 0.2¢ | About 1 s; one in ten over 2 s |
 | **Gemini 4 Helium** | Closed. $1.50 in, $7.50 out | No: closed | Brain and Task | Handles easy and harder | 5.5¢ | About 2 s; one in ten over 3 s |
 
-## What We Noticed
-
-- **DeepSeek V4.1 Flash.** Quick, cheap, and good in both roles. As a Brain it works in small steps: told to
-  drop one job for another, it stops the job in one reply and gives the new one in the next. As a Task it
-  sometimes wanders after the job is done. Its host lists three builds under the name (14 December, 17
-  October, and an undated one); every trace records which one answered.
-- **MiMo-V2.6-Pro.** Plays about as well as DeepSeek as a Brain, and thinks more: it handles a change of plan
-  in one reply, and uses fewer requests for the same work. It costs more, and now and then goes silent for a
-  long while (up to 49 s), which is felt when you are talking to the bot.
-- **MiMo-V2.6-Flash.** Cheaper per token than DeepSeek but needs more steps for the same work, so a play costs
-  more and takes longer. Nothing it does better so far.
-- **Qwen4-35B-A3B.** In both roles it gets through nearly everything, cheaply and quickly, and does so again
-  when the same scenarios are played over. Small for a hosted model, and just over the line for a home machine.
-- **Qwen3.5-9B.** The only one here that runs at home. Already a usable Task model under a smarter Brain: it
-  gets there, slowly (60 to 90 requests for a pickaxe from scratch). As its own Brain it gets lost on the
-  harder asks. Its hosted endpoint stalls now and then. It is the newest *small* Qwen: the small sizes (0.8B
-  to 9B) have not had a version 4 yet.
-- **Nemotron 3.5 Lightning.** Answers in half a second and then takes a great many requests to get anywhere. On
-  the harder asks its jobs come back blocked again and again until the time runs out, so a play costs far more
-  than its price suggests.
-- **Nemotron 3 Super.** Steady on the easy asks. Where it misses a harder one, its Brain says what it will do,
-  or sets itself a goal, and never hands out the job. Its host turns a request away as busy now and then.
-- **Claude Haiku 5.5.** A yardstick. It does the work in the fewest requests, quickly, and most of what it is
-  sent is read from the cache, so a play is cheap. Where it missed, it was a change of plan mid-job.
-- **Gemini 4 Helium.** A yardstick. It got through everything in few requests. Each request is costly, and
-  under half of what it is sent is read from the cache.
-
 ## How Far to Trust This
 
 A few plays a scenario at most. A difference of one or two plays between models is noise. What holds up is
-the pattern: cost, speed, steps taken, and the way each one fails.
+the pattern: cost, speed, and how far each one gets.
