@@ -2,7 +2,7 @@
 // The gym's verdicts, the numbers it reads from a run's trace, and its table.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verdictOf, summarizeTrace, ruledOut, scoreRound, roundTable } from './helpers/gym_report.js';
+import { verdictOf, unansweredBy, summarizeTrace, ruledOut, scoreRound, roundTable } from './helpers/gym_report.js';
 
 test('a run passes only when every check passed, and a broken harness is neither a pass nor a fail', () => {
     const yes = { name: 'has 3 oak_log', passed: true }, no = { name: 'said so', passed: false };
@@ -11,6 +11,21 @@ test('a run passes only when every check passed, and a broken harness is neither
     assert.deepEqual(verdictOf([yes, no], { timedOut: true }), { verdict: 'fail', reason: 'out of time: said so' });
     assert.deepEqual(verdictOf([]), { verdict: 'fail', reason: 'no checks' }, 'a scenario that checks nothing proves nothing');
     assert.deepEqual(verdictOf([yes], { error: new Error('the server stopped') }), { verdict: 'error', reason: 'the server stopped' });
+});
+
+test('a run the model\'s host left unanswered is an error, unless it passed all the same', () => {
+    const ok = { status: 'ok' }, busy = { status: 'error', error: '429 Model busy, retry later' };
+    assert.equal(unansweredBy({ calls: [ok, ok] }), null);
+    assert.equal(unansweredBy({ calls: [ok, busy, ok] }), null, 'a request that failed on the way is the agent\'s to get over');
+    assert.equal(unansweredBy({ calls: [busy] }), "the model's host did not answer: error, 429 Model busy, retry later");
+    assert.equal(unansweredBy({ calls: [ok, { status: 'timeout' }] }), "the model's host did not answer: timeout");
+    assert.equal(unansweredBy({ calls: [] }), "the model's host did not answer: no request was made");
+    assert.equal(unansweredBy(null), "the model's host did not answer: no request was made");
+    const yes = { name: 'has 3 oak_log', passed: true }, no = { name: 'said so', passed: false };
+    const unanswered = unansweredBy({ calls: [busy] });
+    assert.deepEqual(verdictOf([no], { timedOut: true, unanswered }), { verdict: 'error', reason: unanswered });
+    assert.deepEqual(verdictOf([yes], { unanswered }), { verdict: 'pass', reason: '' });
+    assert.deepEqual(verdictOf([no], { timedOut: true, unanswered: null }), { verdict: 'fail', reason: 'out of time: said so' });
 });
 
 test('a run\'s numbers come from its trace', () => {

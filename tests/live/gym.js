@@ -16,7 +16,8 @@
 // the run ends when every check passes with no work left running, or when the time is up. The agent's own
 // process records the run as a training trace (docs/training-traces.md); the gym writes the verdict into that
 // run's folder as scenario.json, so a trace says by itself whether what it holds worked. A run the gym
-// itself broke (the server, the agent's process) gets the verdict `error` and counts for nothing. A run of a
+// itself broke (the server, the agent's process), or the model's host left unanswered, gets the verdict `error`
+// and counts for nothing. A run of a
 // model that a training rule says may never be trained on leaves its numbers and no trace.
 //
 // What it prints: a line of JSON per run, a table of the round (docs/gym.md), and a last line of JSON that sums
@@ -28,7 +29,7 @@ import { openStage, delay, EDITION, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
 import { startAgent } from '../helpers/whole_agent.js';
 import { tempDir } from '../helpers/temp_dir.js';
-import { verdictOf, summarizeTrace, ruledOut, roundTable } from '../helpers/gym_report.js';
+import { verdictOf, unansweredBy, summarizeTrace, ruledOut, roundTable } from '../helpers/gym_report.js';
 import { listRuns, readRun, writeScenario } from '../../src/agent/training/index.js';
 import rootSettings from '../../settings.js';
 import { SCENARIOS } from './gym/scenarios.js';
@@ -201,13 +202,14 @@ async function play(scenario, run) {
         if (agent && EDITION === 'bedrock') await stage.cmd(`kick ${NAME}`).catch(() => {});
     }
 
-    const { verdict, reason } = verdictOf(checks, { timedOut, error });
     const timeMs = Date.now() - started;
     // The run's trace is the folder that was not there before. The verdict goes in beside it. A run that left
     // more than one is an error, and each of them is told so.
     const traces = made();
     const read = traces.map(each => readRun(each));
     const summary = read[0] ? summarizeTrace(read[0]) : null;
+    // A run the model's host left unanswered is not the model's to have failed.
+    const { verdict, reason } = verdictOf(checks, { timedOut, error, unanswered: read[0] ? unansweredBy(read[0]) : null });
     // A trace a rule says may never be trained on is not kept. It is no example, and what the maker's terms
     // hold back is what the model wrote, which is what a trace is. The run's numbers are in the summary.
     const ruled = [...new Set(read.flatMap(each => ruledOut(each.manifest)))];
