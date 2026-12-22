@@ -201,9 +201,10 @@ const SHORN = 0x10;          // a sheep's `wool` entry: its colour in the low bi
 const BOW_SHOOTERS = new Set(['skeleton', 'stray', 'bogged', 'illusioner']);
 const CROSSBOW_SHOOTERS = new Set(['pillager', 'piglin']);
 const holds = (entity, item) => [entity?.heldItem, entity?.equipment?.[0]].some(held => held?.name === item);
-// A frostbite (Java Edition 26.4) throws the ice balls it holds at a target up to 16 blocks off, and fights by
-// hand once the target is within 2. The bot takes it for a hand-fighter a block sooner, so it is ready for one.
+// A frostbite (Java Edition 26.4) throws the ice balls it holds at a target up to 16 blocks off. It drops its arms
+// and fights by hand once the target is within 3 blocks, and goes back to throwing when the target is 5 off.
 const THROWS_BEYOND = 3;
+const THROWS_AGAIN = 5;
 const FROZEN_TICKS = 140;   // `ticks_frozen` when a player is frozen through: the frost covers the screen
 function throwsIceBalls(registry, entity, at) {
     if (!holds(entity, 'ice_ball') || !flagOf(registry, entity, 'mob_flags', AGGRESSIVE)) return false;
@@ -626,6 +627,18 @@ export const javaEdition = Object.freeze({
     isDrawing(registry, entity, at) {
         if (BOW_SHOOTERS.has(entity?.name) || entity?.name === 'drowned') return flagOf(registry, entity, 'living_entity_flags', HAND_ACTIVE);
         return javaEdition.isAiming(registry, entity, at);
+    },
+
+    /**
+     * How near a mob that throws what it holds has to be before it stops and fights by hand, and how far off it
+     * starts throwing again, in blocks from feet to feet. Null for a mob that does no such thing. Only a
+     * frostbite holding ice balls does (Java Edition 26.4).
+     *
+     * @param {object} entity - a mob the bot can see
+     * @returns {{within: number, until: number}|null}
+     */
+    throwBand(entity) {
+        return entity?.name === 'frostbite' && holds(entity, 'ice_ball') ? { within: THROWS_BEYOND, until: THROWS_AGAIN } : null;
     },
 
     /**

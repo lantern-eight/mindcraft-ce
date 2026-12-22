@@ -21,6 +21,10 @@
 //     pathfinder (fair legs, under fair play) finds the way otherwise (LarsHamb: a skeleton backs off faster
 //     than the pathfinder re-plans). It doesn't chase out of a leash round where the fight began
 //     (JQDAW's fight in place, nengoxx's leash): 12 blocks, or 24 after an archer, which backs away as it shoots.
+//   - Runs right up to a mob that throws what it holds (a frostbite with ice balls) before the first swing. It
+//     fights by hand once the bot is within 3 blocks and throws again from 5 off, and a player's reach is a
+//     little over 3: punched from there it kept throwing, each ice ball pushing the bot back out, and bare hands
+//     lost five fights in six in the open. Nor is it hit at a sprint, which would knock it out past 5.
 //   - Puts the weapon back in hand whenever it isn't there (wehos/mc-agent-neko: an equip lost to another
 //     action left it fighting bare-handed).
 //   - Lets go of a fight that isn't working: a mob it can't get closer to for 6 s (LarsHamb), or swings in
@@ -127,9 +131,10 @@ export function openWayTo(blockAt, feet, to) {
  * a skeleton backs away as it shoots, and stopping at 12 only stands the bot where it is shot, until the fight
  * gives up on it (a live scene in the open did that once a skeleton there had its bow).
  * @param {object} [mob] - the mob, for its kind
+ * @param {boolean} [throwing] - whether it throws what it holds, which counts as an archer
  */
-export function withinLeash(target, home, reach, mob = null) {
-    return flat(target, home) - reach <= (mob && isRanged({ name: mob.name }) ? ARCHER_LEASH : LEASH);
+export function withinLeash(target, home, reach, mob = null, throwing = false) {
+    return flat(target, home) - reach <= (throwing || (mob && isRanged({ name: mob.name })) ? ARCHER_LEASH : LEASH);
 }
 
 /**
@@ -183,6 +188,7 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
     let lastSwingAt = -Infinity, swings = 0, landed = 0, blocks = 0;
     let closest = Infinity, closestAt = startedAt, swingsSinceLanded = 0, lastLandedAt = startedAt;
     let equipping = false, moving = 'still', followed = null;
+    let byHand = false; // a mob that throws has come to blows (throwBand at the edition seam)
     const sinceSwing = [];
     const onHurt = entity => {
         const swing = sinceSwing.find(s => s.id === entity.id && !s.landed && now() - s.at <= LANDED_WITHIN_MS);
@@ -248,13 +254,18 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
             if (next.id !== target?.id) {
                 target = next;
                 onTarget(target);
-                closest = Infinity; closestAt = now(); swingsSinceLanded = 0; lastLandedAt = now();
+                closest = Infinity; closestAt = now(); swingsSinceLanded = 0; lastLandedAt = now(); byHand = false;
             } else {
                 target = next;
             }
 
             const toTarget = reachTo(eye, target);
-            const inReach = toTarget <= reach;
+            // One that throws is not in reach until it has come to blows: it is run up to, not punched from outside.
+            const band = edition.throwBand(target);
+            const apart = Math.hypot(target.position.x - position.x, target.position.y - position.y, target.position.z - position.z);
+            if (band) byHand = apart < band.within || (byHand && apart < band.until);
+            const inReach = toTarget <= reach && (!band || byHand);
+            if (inReach && band && moving === 'rush') halt(); // the sprint ends before the swing, a turn of the head sooner
             // Getting nearer is progress, and so is having it in reach: a mob hit is knocked back, and catching up
             // to hit it again brings the bot no nearer than the first time. Out of reach again, it counts from there.
             if (inReach || toTarget < closest - 0.5) { closest = toTarget; closestAt = now(); }
@@ -278,10 +289,14 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
 
             const aimAt = target.position.offset(0, (target.height ?? 1.8) * 0.6, 0);
             await bot.lookAt(aimAt, true);
+            // The turn takes its time, and the mob moves meanwhile. A swing at one out of reach by now is refused
+            // (the reach guard), which ended the whole fight: it is gone after instead.
+            const from = bot.entity.position;
+            const slipped = inReach && reachTo({ x: from.x, y: from.y + (bot.entity.eyeHeight ?? 1.62), z: from.z }, see(target.id) ?? target) > reach;
             const ready = !equipping && charged({ now: now(), lastSwingAt, rechargeMs: edition.meleeOf(bot.heldItem?.name).rechargeMs });
 
             if (!inReach) shield?.lower(); // to walk, or to stand facing a mob past the leash
-            if (inReach) {
+            if (inReach && !slipped) {
                 if (ready && !eating) {
                     // Swing first, then stop: a hit landed while sprinting knocks the mob back farther. Never
                     // with the shield up: a player lets go of it to swing.
@@ -310,12 +325,12 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
                         if (shieldTuning.betweenSwings && shield && !eating && !shield.up && shield.raise()) blocks++;
                     }
                 }
-            } else if (!withinLeash(target.position, home, reach, target)) {
+            } else if (!withinLeash(target.position, home, reach, target, Boolean(band))) {
                 // It has gone past the leash: face it, but don't follow. It comes back, or the fight lets go.
                 if (moving !== 'still') halt();
             } else if (openWayTo(blockAt, position, target.position)) {
                 if (moving === 'path') bot.pathfinder.setGoal(null);
-                keys(true, false, true, Boolean(bot.entity.isCollidedHorizontally));
+                keys(true, false, !byHand, Boolean(bot.entity.isCollidedHorizontally));
                 moving = 'rush';
             } else if (moving !== 'path' || followed !== target.id) {
                 keys(false, false, false);
