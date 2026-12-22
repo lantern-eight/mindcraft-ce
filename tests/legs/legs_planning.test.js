@@ -276,6 +276,24 @@ test('a jump across a gap lands only on ground the bot has seen, however far ahe
     assert.deepEqual(legs.withoutBlindDrops(overShaft, node, [move(23, 1, 0)]), [], 'no jump over a deep shaft');
 });
 
+test('no jump across a gap from a low block up to higher ground: an ice crystal in shallow water', () => {
+    // The bot stands on a block in a pool one deep, with firm ground four blocks off across the water. Its cell is over
+    // the block it stands on, however low that is, so the search calls the jump level.
+    const jumpsFrom = (name, props = null) => {
+        const { bot, lookAround } = setup(w => {
+            w.fill('stone', [-8, 1, -8], [12, 1, 8]);
+            w.fill('water', [-3, 1, -3], [3, 1, 3]);
+            w.set(name, 0, 1, 0, props);
+        }, { position: [0.5, 2, 0.5] });
+        lookAround();
+        return Boolean(movesFrom(new pf.Movements(bot), 0, 2, 0)['4,2,0']);
+    };
+    assert.equal(jumpsFrom('packed_ice'), true, 'off a full block the jump is there to plan');
+    assert.equal(jumpsFrom('farmland'), true, 'and off farmland, a sixteenth lower');
+    assert.equal(jumpsFrom('ice_crystal', { facing: 'up' }), false, 'off a crystal the bot falls short');
+    assert.equal(jumpsFrom('smooth_stone_slab', { type: 'bottom' }), false, 'and off a slab');
+});
+
 test('a block set down costs the time it takes: a bot with blocks walks round a wall it could build over', () => {
     // A wall two blocks high and eleven long across the way, on open stone, and a bot carrying cobblestone. Over
     // the wall is one block set down and three jumps; round its end is six blocks more of walking. The
@@ -3727,6 +3745,20 @@ test('a step the bot got stuck on, or could not place or dig for, three times is
     assert.deepEqual(kept(), ['4,0,0', '1,1,0'], 'a route started over for another reason leaves its steps alone');
     for (const reason of ['place_error', 'dig_error', 'place_error']) fail('1,1,0', reason);
     assert.deepEqual(kept(), ['4,0,0'], 'a step whose block would not place or dig is left out too');
+});
+
+test('a step the bot got stuck on from a low block is left out too: its route began in the cell over that block', () => {
+    const { bot, legs } = setup(w => w.set('ice_crystal', 0, 1, 0, { facing: 'up' }), { position: [0.5, 1.4375, 0.5] });
+    const movements = { maxDropDown: 4, getBlock: () => ({ name: 'stone', physical: true }) };
+    const kept = () => legs.withoutBlindDrops(movements, { x: 0, y: 2, z: 0 }, [{ x: 1, y: 2, z: 0, toBreak: [], toPlace: [] }]).length;
+    const fail = () => {
+        bot.emit('path_update', { status: 'success', path: [{ hash: '1,2,0', x: 1.5, y: 2, z: 0.5 }] });
+        bot.emit('path_reset', 'stuck');
+    };
+    fail(); fail();
+    assert.equal(kept(), 1);
+    fail();
+    assert.equal(kept(), 0, 'stuck three times, the bot plans another way');
 });
 
 test('a step of a climb the bot slid back down from three times is left out, though the bot is at the foot of it by then', () => {

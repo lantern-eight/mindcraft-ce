@@ -157,6 +157,10 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   bot climbing out of lava could make for one, and a bucket could be filled from a stand on one: Mindcraft-CE's
   lists of what is no ground name it as Java does, and Bedrock calls it something else. The skills now ask one
   shared list, which holds on both editions, and a spike or brittle ice counts wherever magma does.
+- The bot no longer stands for minutes on a low block it can't jump from. On an ice crystal in shallow water, or a
+  slab, it planned a running jump over a gap to higher ground, worked out that it would fall short, waited, and
+  planned the same jump again. Such a jump is not planned any more, and any step it can't make from a low block is
+  given up after three tries, as from any other ground.
 
 ## [2.2.0] - 2026-12-22
 
