@@ -63,6 +63,11 @@ const standsAt = (x, z, reach, name) => ({ position }) => {
     const far = flatDistance(position, x, z);
     return { name, passed: far <= reach, detail: `${far.toFixed(1)} blocks off` };
 };
+/** A check that the agent stands on the block under a cell: in that cell and no other, with its feet on the block. */
+const standsIn = (x, y, z, name) => ({ position }) => ({
+    name, passed: Boolean(position) && Math.floor(position.x) === x && Math.floor(position.z) === z && Math.abs(position.y - y) < 0.5,
+    detail: position ? `at ${[position.x, position.y, position.z].map(n => Number(n).toFixed(1)).join(', ')}` : 'nowhere yet',
+});
 /** A check that the agent has been within `reach` blocks of a spot at some time in the run. */
 const wentTo = (x, z, reach, name) => ({ position, memo }) => {
     if (flatDistance(position, x, z) <= reach) memo[name] = true;
@@ -504,7 +509,7 @@ export const SCENARIOS = [
         timeMs: 180000,
         build: ({ cmd, G }) => cmd(`setblock 8 ${G - 1} 6 gold_block`),
         equip: async () => {},
-        checks: [standsAt(8.5, 6.5, 1.2, 'stands on the gold block')],
+        checks: [standsIn(8, G, 6, 'stands on the gold block')],
         recorded: [
             brain(call('directTask', { objective: 'Go and stand on the gold block in the floor at 8, -61, 6.' })),
             task(call('goToCoordinates', { x: 8.5, y: G, z: 6.5, closeness: 0.5 })),
@@ -553,8 +558,7 @@ export const SCENARIOS = [
     {
         id: 'and-also',
         // The player adds to the job once the first log is in the bag. The oak has four logs: three to keep,
-        // one for the table. "Make me a crafting table" was read, fairly, as one to set down for the player,
-        // which the check on the bag failed: so the player says where it is to be.
+        // one for the table. The player says where the table is to be, because the check reads the bag.
         ask: 'Collect three oak logs.',
         timeMs: 360000,
         build: oak,
