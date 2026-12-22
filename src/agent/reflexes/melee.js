@@ -292,8 +292,8 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
 
             const aimAt = target.position.offset(0, (target.height ?? 1.8) * 0.6, 0);
             await bot.lookAt(aimAt, true);
-            // The turn takes its time, and the mob moves meanwhile. A swing at one out of reach by now is refused
-            // (the reach guard), which ended the whole fight: it is gone after instead.
+            // The turn takes its time, and the mob moves meanwhile. One that has slipped out of reach by now is gone
+            // after, not swung at: the reach guard refuses such a swing, with an error that would end this action.
             const from = bot.entity.position;
             const slipped = inReach && reachTo({ x: from.x, y: from.y + (bot.entity.eyeHeight ?? 1.62), z: from.z }, see(target.id) ?? target) > reach;
             const ready = !equipping && charged({ now: now(), lastSwingAt, rechargeMs: edition.meleeOf(bot.heldItem?.name).rechargeMs });

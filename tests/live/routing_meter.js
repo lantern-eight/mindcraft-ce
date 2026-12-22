@@ -55,7 +55,7 @@ function ring(x, z, radius, count) {
 }
 
 /**
- * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3 and 26.4 (JAVA_LAND below), and nearly the same on Bedrock 1.26.60 (its heights at
+ * The routes. Most are in the land seed 8091 makes (a route in another land names its `seed`): on Java 26.3 and 26.4 (JAVA_LAND), and nearly the same on Bedrock 1.26.60 (its heights at
  * every route end are within a block of Java's, snow and leaves aside). The first six are the kinds Cartography for
  * Mindcraft's own results use; they were found with tests/live/routing_scout.js, by the height and water along
  * every line through the land. The rest were found from the saved land's biomes and blocks. y is the ground's top at each end; the bot stands one above it, or in the lowest open place over that where an edition's ground stands higher. A tour is a set
