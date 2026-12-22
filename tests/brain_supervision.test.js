@@ -161,6 +161,22 @@ test('an answer written beside a wait once the job is done is asked for again, a
     clearTimeout(system.wakeTimer);system.wakeTimer=null;await system.flushWake();
     assert.deepEqual(said,[['Player','It holds four bread.']]);assert.equal(counts().brainCalls,3);
 });
+test('an answer beside a wait is asked for again after a goal call or a corrected tool error too',async t=>{
+    for(const first of [call('addGoal',{name:'logs',item:'oak_log',count:3}),call('completeGoal',{name:'none such'})]) {
+        const {system,said,counts}=setup(t,[turn(first),['It holds four bread.',[call('wait')]],turn(call('say',{message:'It holds four bread.'}))]);
+        await system.handleMessage('Player','What is in the chest?');
+        assert.deepEqual(said,[['Player','It holds four bread.']],first.name);assert.equal(counts().brainCalls,3);
+    }
+});
+test('an answer beside a wait is asked for again when the same reply stops the job, whichever comes first',async t=>{
+    for(const calls of [[call('stopTask'),call('wait')],[call('wait'),call('stopTask')]]) {
+        const {system,said,counts}=setup(t,[['Stopped. I have 12 cobblestone.',calls],turn(call('say',{message:'Stopped. I have 12 cobblestone.'}))]);
+        system.task.performTask=()=>new Promise(()=>{});
+        await system.startDirective({objective:'Mine sixty stone'},'Player');
+        await system.handleMessage('Player','Stop there. How many do you have?');
+        assert.deepEqual(said.map(s=>s[1]),['Stopped. I have 12 cobblestone.']);assert.equal(counts().brainCalls,2);
+    }
+});
 test('a Brain that waits again, or waits while a task is running, is left to wait',async t=>{
     const idle=setup(t,[['Nothing to do.',[call('wait')]],['Still nothing.',[call('wait')]]]);
     await idle.system.handleMessage('Player','Thanks!');assert.equal(idle.counts().brainCalls,2);
