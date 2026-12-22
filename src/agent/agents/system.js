@@ -118,6 +118,10 @@ export class AgentSystem {
         if(interrupted()||!decision) return false;
         if(decision.operations) {
             let errorText='',terminal=false;
+            // A Brain that writes what it is about to do ("I'll look around first") and then only waits has started
+            // nothing, its words went to nobody, and no event will come. It is told so, once.
+            const idleWait=steps===0&&source!=='system'&&!message.startsWith('[Supervision event]')&&!this.currentDirective&&
+                Boolean(decision.text?.trim())&&!decision.operations.some(call=>['directTask','injectNote','say'].includes(call.name));
             for(const call of decision.operations) {
                 if(interrupted()) {this.toolResult(call,'Cancelled before execution.');continue;}
                 if(errorText) {this.toolResult(call,'NOT executed: an earlier supervision tool failed. Reassess its error first.');continue;}
@@ -126,7 +130,8 @@ export class AgentSystem {
                     result=await this.apply(call,source,interrupted);
                     // stopTask alone does not end the turn: a Brain that stops the work and then waits to be told it
                     // stopped has not yet given the job that takes its place.
-                    if(['directTask','injectNote','say','wait'].includes(call.name)) terminal=true;
+                    if(call.name==='wait'&&idleWait) result='No job is under way, so nothing will wake you, and what you wrote was not sent to the player.';
+                    else if(['directTask','injectNote','say','wait'].includes(call.name)) terminal=true;
                 } catch(error) {result=`Error: ${error.message}`;errorText=result;}
                 this.toolResult(call,result);
             }
