@@ -123,8 +123,6 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   server was looked for.
 - **The notes of an old release can be made again when it was one of Bedrock Edition's library pins alone**
   (`v1.9.0-bedrock.1.10.2`). They are in `CHANGELOG-bedrock.md`, which is read again for a version in two parts.
-### Fixed
-
 - **A walk's limits end with the walk.** A skill that walks its own way (stepping back from the spot a block goes
   in, following someone, taking cover, swimming to air, any walk along a way that breaks nothing) left those limits
   on the pathfinder, and what walked next was held to them: after setting a block down where it stood, a bot sent
@@ -139,8 +137,6 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **Collecting that leaves a protected log or stone alone still says to look further.** With only the logs of
   someone's cabin in view, the bot was told whose word it needed and no longer that there may be trees out of view.
   Of a kind found in the wild both are said now. Of a crafting table or a chest it is still only the reason.
-### Fixed
-
 - **A bot stopping at an edge stays on its block, whatever is under it and whoever stopped it.** It held sneak only
   over a deep fall, and only from the next game tick on: it slid into shallow lava, onto a magma block, a spike or
   a campfire a few blocks down, through an open trapdoor, and off the block when a stopped action let go of the
