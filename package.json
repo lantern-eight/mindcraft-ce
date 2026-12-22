@@ -3,8 +3,7 @@
     "version": "1.5.0-bedrock.1.5.0",
     "releaseLine": {
         "tagPrefix": "framework-v",
-        "branch": "framework",
-        "bedrockBranch": "framework-bedrock"
+        "branch": "framework"
     },
     "license": "MIT AND CC0-1.0",
     "type": "module",

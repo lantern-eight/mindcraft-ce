@@ -57,12 +57,12 @@ test('on a line of its own, only that line\'s tag makes a version released', () 
     };
     commit('the main line\'s 1.0.0');
     git('tag', 'v1.0.0');
-    const line = { releaseLine: { tagPrefix: 'framework-v', branch: 'framework', bedrockBranch: 'framework-bedrock' } };
+    const line = { releaseLine: { tagPrefix: 'framework-v', branch: 'framework' } };
     commit('a line of its own starts, at its own 1.0.0', line);
     assert.equal(isReleased('1.0.0', { cwd: dir }), false, 'the main line\'s v1.0.0 is not this line\'s');
     git('tag', 'framework-v1.0.0');
     commit('work after it', line);
     assert.equal(isReleased('1.0.0', { cwd: dir }), true);
     assert.deepEqual(releaseLine({ cwd: dir }), line.releaseLine);
-    assert.deepEqual(releaseLine({ cwd: tmpdir() }), { tagPrefix: 'v', branch: 'main', bedrockBranch: 'bedrock' }, 'no package.json: the main line');
+    assert.deepEqual(releaseLine({ cwd: tmpdir() }), { tagPrefix: 'v', branch: 'main' }, 'no package.json: the main line');
 });

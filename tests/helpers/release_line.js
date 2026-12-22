@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: CC0-1.0
-// Which line of releases a checkout is on: the prefix its version tags carry, and its two branches, the one the
-// code goes into and the one that adds the Bedrock library pins to it. The main line (tags `vX`, `main` and
-// `bedrock`) needs nothing said. Another line names itself in package.json, under `releaseLine`, and every tool
-// that tags, compares with a release or fetches the other edition's libraries asks here.
+// Which line of releases a checkout is on: the prefix its version tags carry, and the branch its releases go
+// into. The main line (tags `vX`, branch `main`) needs nothing said. Another line names itself in package.json,
+// under `releaseLine`, and every tool that tags or compares with a release asks here.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-const MAIN_LINE = Object.freeze({ tagPrefix: 'v', branch: 'main', bedrockBranch: 'bedrock' });
+const MAIN_LINE = Object.freeze({ tagPrefix: 'v', branch: 'main' });
 
 /**
  * The release line of the checkout in `cwd`: the main line's names, with what its package.json says over them.
  * @param {{cwd?: string}} [options] - the checkout to ask; this process's folder if left out
- * @returns {{tagPrefix: string, branch: string, bedrockBranch: string}}
+ * @returns {{tagPrefix: string, branch: string}}
  */
 export function releaseLine({ cwd = process.cwd() } = {}) {
     let named = null;
@@ -23,5 +22,5 @@ export function releaseLine({ cwd = process.cwd() } = {}) {
     return { ...MAIN_LINE, ...named };
 }
 
-/** The tag of a version on a line: `v1.0.0-bedrock.1.0.0` on the main line. */
+/** The tag of a version on a line: `v2.0.0` on the main line. */
 export const tagOf = (version, line = releaseLine()) => `${line.tagPrefix}${version}`;
