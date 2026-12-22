@@ -83,6 +83,10 @@ punches out. The bot does that, and only that:
 
 The good-neighbor rules still hold: a block they protect is never dug, by hand or with a tool.
 
+A climb out of a hollow on a long walk ([corridors.md](corridors.md#down-in-a-hollow)) looks for a way on foot from
+several spots before it digs: those walks have no digging rung either. A place where walks to a goal dug and found no
+way is new to such a climb, which digs up.
+
 A trip the model sent on foot only, or building but not digging ([trips.md](trips.md)), has no digging rung:
 it looks round and backs out, and then says so.
 

@@ -87,12 +87,17 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
         if (trail.length > TRAIL_MAX) trail.shift();
     }
 
-    /** The place the bot is stuck at now: the one it remembers, when this is it again; a new one otherwise. */
-    function placeAt(bot, here) {
-        const known = places.get(bot);
+    /**
+     * The place the bot is stuck at now: the one it remembers, when this is it again; a new one otherwise. A place
+     * given up on by walks to somewhere is new to a climb out of there (corridor/out_goal.js), and the other way
+     * round: that digging toward a goal found no way says nothing about digging up.
+     */
+    function placeAt(bot, here, up) {
+        let known = places.get(bot);
+        if (known?.spent && known.up !== up) known = null;
         const lasts = known?.spent ? SPENT_MS : REMEMBER_MS;
         if (known && now() - known.at < lasts && near(known.spot, here, SAME_PLACE)) return known;
-        const place = { spot: spotOf(here), taken: new Set(), spent: false, at: now() };
+        const place = { spot: spotOf(here), taken: new Set(), spent: false, up, at: now() };
         places.set(bot, place);
         return place;
     }
@@ -161,22 +166,23 @@ export function createLadder({ handDig, lookRound = turnRound, shun = () => {}, 
                 // Arrived: whatever was tried on the way worked, and the place is like any other again.
                 if (!why) { places.delete(bot); return; }
                 const here = spotOf(bot.entity.position);
-                const place = placeAt(bot, here);
+                const place = placeAt(bot, here, goal?.climbsOut === true);
                 // A place given up on lapses on its own clock, however many walks end there meanwhile.
                 if (!place.spent) place.at = now();
                 let moved = false;
                 while (!moved) {
-                    const canDig = mayDig(bot);
+                    // Some walks leave rock alone, whatever the trip may do: a look for a way out on foot, before one is dug.
+                    const canDig = mayDig(bot) && goal?.onFoot !== true;
                     let rung = RUNGS[why].find(name => !place.taken.has(name) && (name !== 'dig' || canDig));
                     // Every rung was taken here by a walk before this one: this one digs, as that one was doing.
                     if (!rung && !digging && !place.spent && canDig) rung = 'dig';
                     if (!rung && !canDig) {
                         throw new Error(why === 'shutIn'
-                            ? `shut in at ${cellText(here)}: nothing leads out on foot, and this trip was told not to dig`
-                            : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and this trip was told not to dig`);
+                            ? `shut in at ${cellText(here)}: nothing leads out on foot, and this ${goal?.onFoot ? 'walk digs no rock' : 'trip was told not to dig'}`
+                            : `stuck at ${cellText(here)}: looked round, backed out and tried another way, and this ${goal?.onFoot ? 'walk digs no rock' : 'trip was told not to dig'}`);
                     }
                     if (!rung) {
-                        if (!place.spent) Object.assign(place, { spent: true, at: now() });
+                        if (!place.spent) Object.assign(place, { spent: true, up: goal?.climbsOut === true, at: now() });
                         const needs = wanting(bot);
                         throw new Error(why === 'shutIn'
                             ? `shut in at ${cellText(here)}: nothing leads out, and digging rock by hand found no way either. ${needs ? `${needs[0].toUpperCase()}${needs.slice(1)} would get out, or another place to go` : 'Its pickaxe and blocks found no way: it needs another place to go'}`

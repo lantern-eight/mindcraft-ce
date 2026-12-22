@@ -192,8 +192,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   deep, on the way over high ground, it walked its rounds for the rest of the trip: it tried to climb back for 30
   seconds, then set out for the goal again from the bottom, and from there took the bottom for where it began. Now
   nothing else is tried until it is out. It goes up to where it came down from or to any open ground about as high,
-  swims up a waterfall that pours in (which no other walk does), and with no other way digs or builds a stair, for
-  as long as it gets higher or digs. Once out, it keeps clear of the places it went through down there. From the
+  swims up a waterfall that pours in (which no other walk does), looks up for a way from several spots, and only with
+  none digs a stair, for as long as it gets higher or digs. Once out, it keeps clear of the places it went through down there. From the
   bottom of that hole, with empty hands, it is out in about a minute; before, it was still there after seven.
 - **Over falling water is water.** A cell the bot has not seen right over a waterfall it has was taken for open
   ground, or for rock under the ground.
