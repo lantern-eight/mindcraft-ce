@@ -108,6 +108,10 @@ Who asks decides how much a stop ends. A model halts the bot; it never throws aw
 | `stop` called by the single agent (no Brain) | Halted | Goes on, the same way. The next player's message still gets its answer |
 | `stopTask` called by the Brain | Halted | That task ends. The Brain is asked what comes next, unless it said so in the same reply |
 
+A player's plain "stop" also ends what the bot would start again by itself: an endless follow it would pick up when
+idle, and a `!goal`. `!stop` leaves a `!goal` on, and says so; `!endGoal` ends it. Stopped or replaced by the Brain, a
+job takes its follow with it.
+
 A message a player sent within `listen_cooldown` of a model's stop is still answered: the model had not read it
 when it stopped the bot. A player's own stop drops the answer to what was said before it.
 

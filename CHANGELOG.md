@@ -64,6 +64,10 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **A message sent just before a model stops the bot is answered.** A player's "make it a barrel instead" within a
   second (`listen_cooldown`) of the bot's model calling `stop`, or writing `!stop`, was thrown away, and the bot
   crafted the chest. Only a player's own stop, or the MindServer page's, drops an answer that is still waiting.
+- **A bot told to stop doesn't start again by itself.** Told a plain "stop" while following someone, the bot said
+  "Stopped." and followed on the next time it had been idle, after picking up an item for one; a bot working on
+  a `!goal` went back to it seconds later. A plain stop now ends both, and a follow the Brain stops or replaces
+  is not taken up again either. `!stop` leaves a `!goal` on, as it says when it does.
 
 ## [2.2.0] - 2026-12-22
 
