@@ -94,6 +94,8 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
 - **Two bots whose models fail no longer tell each other so without end.** With a provider down or a quota used up,
   each bot told the other that it was having trouble, and each such message was a request that failed again,
   several times a second. The trouble is now said in open chat, for people to see.
+- **A bot cut short while it waits for another bot's first answer is told so.** When something interrupted what it
+  was doing (getting unstuck, a fight, a creeper, lava), the word to its model was lost, and the bot stood there.
 - **A note given after the Brain stopped a task no longer starts an older task again.** The agent system still
   took the task finished before that one for the latest, and gave the note to it as new work.
 
