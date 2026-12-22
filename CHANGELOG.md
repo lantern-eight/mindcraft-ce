@@ -54,6 +54,12 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
   nothing. It is now told once that its words were not sent, also when the same reply stops the job or an
   earlier step of the turn did something else.
+### Changed
+
+- **The MindServer page shows a version or port nobody set as empty,** with what the edition gives it in grey, and
+  keeps it so. Each was filled in when the agent was made and then looked like a choice of yours. An agent's
+  `"auto"` version and its port of `-1` stay as set too, so each start looks for the server afresh.
+
 ### Fixed
 
 - **A model that uses the stop command goes on with what it was asked, with Brain mode off too.** Told "cancel
@@ -103,6 +109,18 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   set to `"26.4"`, it was taken for a proxy, and the bot went on to a server that turned it away. The agent is
   now not made or started for it, and the MindServer page says why: in the new-agent form, or on the agent's card
   when Connect is pressed. A proxy or plugin that translates for the bot's version is joined as before.
+- **Changing an agent's edition on the MindServer page switches it.** The old edition's version and port stayed in
+  its settings, so an agent changed to Bedrock Edition was refused over its Java version, after the page had said
+  the change was made. They are now left to the new edition, for agents of earlier sessions too, and settings no
+  bot could start with are turned down in the dialog, with the reason.
+- **Emptying the port in an agent's settings gives it the edition's port again.** It was left with none.
+- **A new agent on the MindServer page plays the edition of your setup:** the first agent's, or the one in
+  `settings.js` when there is none. The form always began on Java Edition, so a Bedrock setup got a bot that
+  spoke Java's protocol to a Bedrock server.
+- **Loading a session with agents of both editions** puts the version and port of the Load dialog, which are the
+  first agent's, only on the agents of its edition.
+- **An agent that is connected takes a port of `-1` or a version of `"auto"` set on the page.** It restarted before the
+  server was looked for.
 
 ## [2.2.0] - 2026-12-22
 

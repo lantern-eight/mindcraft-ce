@@ -10,11 +10,29 @@ Mindcraft CE reads two files from the install directory:
 ## Connect to a world
 
 ```javascript title="settings.js"
-"minecraft_version": "26.4", // or a server version like "1.21.11", a Bedrock one like "1.26.70", or "auto"
-"host": "localhost",   // or a server address
-"port": 55916,         // a LAN world shows its port in chat when you open it
-"auth": "offline",     // "microsoft" for online servers, see Running
+"minecraft_edition": "java", // or "bedrock"
+"minecraft_version": null,   // follows the edition, or a version like "1.21.11", a Bedrock one like "1.26.70", or "auto"
+"host": "localhost",         // or a server address
+"port": null,                // follows the edition, or the server's: a LAN world shows its port in chat when you open it
+"auth": "offline",           // "microsoft" for online servers, see Running
 ```
+
+`minecraft_edition` alone switches a setup from one edition to the other. While the version and the port are `null`, they
+follow it:
+
+| | `"java"` | `"bedrock"` |
+| :--- | :--- | :--- |
+| `minecraft_version` | `"26.4"` | `"auto"`, the server's own |
+| `port` | 55916 | 19132 |
+
+A value you set is used as it is, so a version of one edition doesn't work with the other. `"auto"` takes the server's
+version, and a `port` of `-1` looks for a LAN world (Java Edition). See [Bedrock Edition](bedrock.md) for what differs there.
+
+It is the same on the MindServer page. A new agent there plays the first agent's edition, or the one in `settings.js`
+when there is none, and an empty version or port follows the edition; the field shows what that gives. Changing an
+agent's edition in its settings is enough to switch it: a version or port of the old edition is emptied.
+
+A Java server on a version the bot can't speak is refused, with the version in the message: the agent isn't started.
 
 ## Choose profiles
 

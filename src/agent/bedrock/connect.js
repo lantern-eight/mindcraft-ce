@@ -49,16 +49,29 @@ export const EDITION_SERVER = {
     bedrock: { minecraft_version: 'auto', port: DEFAULT_BEDROCK_PORT },
 };
 
+/** Is this version or port left to the edition: null, missing, or an empty field of a form? */
+export function leftToEdition(value) {
+    return value === null || value === undefined || value === '';
+}
+
 /**
- * Fills in, in place, a `minecraft_version` and a `port` that are left to the edition (null, or missing) with
- * that edition's from EDITION_SERVER, so that `minecraft_edition` alone switches a setup from one edition to
- * the other. A value that is set is kept, whatever it is: on Java, "auto" and -1 mean what they always did.
+ * Fills in, in place, a `minecraft_version` and a `port` that are left to the edition with that edition's from
+ * EDITION_SERVER, so that `minecraft_edition` alone switches a setup from one edition to the other. A value that
+ * is set is kept, whatever it is: on Java, "auto" and -1 mean what they always did. For a copy of the settings,
+ * made for the bot that connects: what was left open stays so where the settings are kept.
  */
 export function followEdition(settings) {
     const server = EDITION_SERVER[isBedrock(settings) ? 'bedrock' : 'java'];
-    settings.minecraft_version ??= server.minecraft_version;
-    settings.port ??= server.port;
+    for (const key of ['minecraft_version', 'port']) {
+        if (leftToEdition(settings[key])) settings[key] = server[key];
+    }
     return settings;
+}
+
+/** Does the installed game data have this version for the edition ("java" or "bedrock")? */
+export function knowsVersion(edition, version) {
+    const versions = minecraftData.versionsByMinecraftVersion[edition === 'bedrock' ? 'bedrock' : 'pc'];
+    return versions[String(version).replace(/^bedrock_/, '')] !== undefined;
 }
 
 /**
@@ -77,7 +90,7 @@ export function followEdition(settings) {
 export function bedrockVersion(version) {
     if (!version || version === 'auto') return { number: null, dataName: null };
     const number = String(version).replace(/^bedrock_/, '');
-    if (!minecraftData.versionsByMinecraftVersion.bedrock[number]) {
+    if (!knowsVersion('bedrock', number)) {
         const newest = minecraftData.versions.bedrock.find(v => v.releaseType === 'release')?.minecraftVersion;
         throw new Error(`minecraft_version is "${version}", which is not a Bedrock Edition version the installed game data knows. ` +
             `Set it to the server's Bedrock version${newest ? ` (the newest known is "${newest}")` : ''}, or to "auto".`);

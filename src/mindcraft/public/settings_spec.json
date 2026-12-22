@@ -6,12 +6,13 @@
     },
     "minecraft_version": {
         "type": "string",
-        "description": "The version of Minecraft to use. Set to 'auto' to automatically detect the version.",
-        "default": "auto"
+        "description": "The version of Minecraft to use. Set to 'auto' to automatically detect the version. Left empty it follows the edition.",
+        "default": "auto",
+        "follows_edition": true
     },
     "minecraft_edition": {
         "type": "string",
-        "description": "Which Minecraft the server runs: Java Edition or Bedrock Edition. For bedrock, minecraft_version is a Bedrock version such as 1.26.70 (or auto), and port is the Bedrock server's: left empty, 19132.",
+        "description": "Which Minecraft the server runs: Java Edition or Bedrock Edition. For bedrock, minecraft_version is a Bedrock version such as 1.26.70 (or auto), and port is the Bedrock server's. Left empty, both follow the edition.",
         "default": "java",
         "options": [
             "java",
@@ -25,7 +26,8 @@
     },
     "port": {
         "type": "number",
-        "description": "The minecraft server port to connect to. Left empty it follows the edition: 55916 for Java, 19132 for Bedrock. -1 for auto-detect (Java)."
+        "description": "The minecraft server port to connect to. Left empty it follows the edition. -1 for auto-detect (Java).",
+        "follows_edition": true
     },
     "mindserver_port": {
         "type": "number",

@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { createMindServer, registerAgent, numStateListeners, getAgentSettings } from './mindserver.js';
+import { createMindServer, registerAgent, numStateListeners, getAgentSettings, setAgentServer } from './mindserver.js';
 import { AgentProcess } from '../process/agent_process.js';
 import { getServer } from './mcserver.js';
-import { isBedrock, bedrockServer, followEdition } from '../agent/bedrock/connect.js';
+import { isBedrock, bedrockServer } from '../agent/bedrock/connect.js';
 import open from 'open';
+import { workedOut } from './edition_settings.js';
 import { mindServerClientUrl, resolveControlToken } from './security.js';
 import { validAgentName } from './sessions.js';
 
@@ -91,6 +92,25 @@ async function resolveServer(settings) {
 }
 
 /**
+ * The version and port an agent's bot is to connect with, resolved from its settings (resolveServer) and from its
+ * edition where they are left to it. The settings themselves are left as they were set (docs/core-hooks.md, B3).
+ */
+async function serverFor(settings) {
+    const server = workedOut(settings);
+    await resolveServer(server);
+    return { port: server.port, minecraft_version: server.minecraft_version };
+}
+
+/**
+ * Looks for an agent's server again after its settings changed, for a process about to read them. Throws when the
+ * bot could not play there.
+ */
+export async function findAgentServer(agentName) {
+    const settings = getAgentSettings(agentName);
+    if (settings) setAgentServer(agentName, settings, await serverFor(settings));
+}
+
+/**
  * Registers an agent and starts its process. options.load_memory and options.init_message take the place of the
  * settings' own for this start only, and are not kept in them: init_message null starts it without a prompt.
  * options.note is put in its recent behaviors log, which it reads with its next prompt. options.start false registers
@@ -119,9 +139,6 @@ export async function createAgent(settings, options = {}) {
         };
     }
     settings = JSON.parse(JSON.stringify(settings));
-    // A version and a port left to the edition become that edition's (docs/core-hooks.md, B3), before the agent
-    // is listed or its server asked for, so nothing downstream meets a setting still to be worked out.
-    followEdition(settings);
     let agent_name = settings.profile.name;
     const agentIndex = agent_count++;
     const viewer_port = 3000 + agentIndex;
@@ -140,10 +157,10 @@ export async function createAgent(settings, options = {}) {
     }
 
     try {
-        await resolveServer(settings);
+        const server = await serverFor(settings);
         // put on the page only now: the page reads an agent's settings as soon as it is listed, keeps them, and
         // sends them back when they are edited, so it must never see a server still to be worked out
-        registerAgent(settings, viewer_port, process_token);
+        registerAgent(settings, viewer_port, process_token, server);
         const agentProcess = new AgentProcess(agent_name, mindserver_port, process_token);
         agentProcess.count_id = agentIndex;
         agentProcess.setInitialOptions(initial_options);
@@ -175,8 +192,8 @@ export function setRestartMessage(agentName, message) {
 }
 
 /**
- * Starts an agent's process, or restarts it if it is running, once its server is resolved (resolveServer) in the
- * settings the MindServer holds for it: one created stopped, maybe with port -1, connects like one created
+ * Starts an agent's process, or restarts it if it is running, once its server is resolved (findAgentServer) from
+ * the settings the MindServer holds for it: one created stopped, maybe with port -1, connects like one created
  * started. A stop or a destroy while the server is being asked cancels the start. Never rejects: a start that
  * could not be made is answered with {success: false, error}.
  */
@@ -189,8 +206,7 @@ export async function startAgent(agentName) {
     const ticket = {};
     agentProcess.pending_start = ticket;
     try {
-        const settings = getAgentSettings(agentName);
-        if (settings) await resolveServer(settings);
+        await findAgentServer(agentName);
         if (agentProcess.pending_start !== ticket || getAgentProcess(agentName) !== agentProcess) return { success: true };
         agentProcess.pending_start = null;
         agentProcess.forceRestart();
