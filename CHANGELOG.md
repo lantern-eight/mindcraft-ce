@@ -54,6 +54,13 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   where it should have used `say`, had sent it to nobody: asked what a chest holds, the bot looked and said
   nothing. It is now told once that its words were not sent, also when the same reply stops the job or an
   earlier step of the turn did something else.
+### Fixed
+
+- **A model that uses the stop command goes on with what it was asked, with Brain mode off too.** Told "cancel
+  the mining, then craft a chest", a bot without a Brain would call `stop` first, and that ended its own turn
+  without a word: no chest, no answer, and another player's message waiting behind it was dropped as well. Its
+  `stop` now halts what the bot is doing and the turn goes on, as a Task's has since 2.0.0. A player's stop, and
+  one from the MindServer page, end everything as before.
 
 ## [2.2.0] - 2026-12-22
 
