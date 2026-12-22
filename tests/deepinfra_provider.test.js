@@ -7,6 +7,7 @@ import { DeepInfra } from '../src/models/deepinfra.js';
 import { selectAPI, createModel } from '../src/models/_model_map.js';
 import { sendToolRequest, supportsNativeTools } from '../src/models/_tool_request.js';
 import { hostOf, trainingUseOf } from '../src/agent/training/index.js';
+import { normalizeUsage } from '../src/models/usage.js';
 
 process.env.DEEPINFRA_API_KEY ??= 'test-key-not-used';
 
@@ -101,4 +102,17 @@ test('a training trace names the host, and still allows nothing until a rule of 
     assert.deepEqual(trainingUseOf(endpoint, rules), { trainingUse: 'allowed', rule: 'read-the-terms' });
     // Another address behind the same api name is another endpoint.
     assert.equal(hostOf(new DeepInfra('m', 'https://models.example.org/v1')), 'custom');
+});
+
+test('the price DeepInfra puts on a reply is the price the usage meter counts', async t => {
+    // The provider's own client, with the network under it replaced: what comes back is what DeepInfra sends.
+    const realFetch = globalThis.fetch;
+    t.after(() => { globalThis.fetch = realFetch; });
+    globalThis.fetch = async () => new Response(JSON.stringify({ model: 'some-owner/Some-Model-1B',
+        choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'done' } }],
+        usage: { prompt_tokens: 1596, completion_tokens: 8, total_tokens: 1604, estimated_cost: 0.000025,
+            prompt_tokens_details: { cached_tokens: 1408 } } }), { status: 200, headers: { 'content-type': 'application/json' } });
+    const model = new DeepInfra('some-owner/Some-Model-1B');
+    const response = await model.openai.chat.completions.create({ model: model.model_name, messages: [{ role: 'user', content: 'hello' }] });
+    assert.deepEqual(normalizeUsage(response), { input: 1596, output: 8, cached: 1408, written: 0, cost: 0.000025 });
 });
