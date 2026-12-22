@@ -13,6 +13,7 @@ import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y, EDITION } from './stage.js';
+import { worldQueries } from '../../src/agent/library/world_queries.js';
 import { LIVE_VIEW, faceExactly, fairPlaySettings } from '../helpers/live_view.js';
 import { storeOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -418,9 +419,10 @@ try {
         finally { bot.off('itemDrop', onDrop); bot.pathfinder.goto = goto; }
         const took = Date.now() - began;
         const said = String(result.text ?? result.message ?? result).replace(/\n/g, ' | ');
-        // Every drop still on the ground, however far, and where the bot ended.
+        // Every drop still on the ground, however far, with the block it is in and the one the bot takes it to be, and
+        // where the bot ended.
         const left = () => {
-            const still = items().map(e => `${e.getDroppedItem?.()?.name ?? '?'} at ${e.position.x.toFixed(1)},${e.position.y.toFixed(1)},${e.position.z.toFixed(1)}`);
+            const still = items().map(e => { const p = e.position.floored(); return `${e.getDroppedItem?.()?.name ?? '?'} at ${spot(e.position)} in ${raw(p.x, p.y, p.z)?.name}, taken for ${worldQueries().believedAt(bot, p)?.name}`; });
             const b = bot.entity.position;
             return ` drops: ${drops.join('; ')}; collecting took ${took} ms; walks: ${walks.join(' / ') || 'none'}; still lying: ${still.join('; ') || 'nothing'}; the bot at ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)}; ${String(bot.output ?? '').replace(/\n/g, ' | ')}`;
         };
@@ -430,6 +432,24 @@ try {
         assert.ok(have('sugar_cane') >= 2, `the cane reached the bag (${have('sugar_cane')}): ${said}${motionText()}${left()}`);
         assert.match(said, /only the bottom block of each plant/);
         return { text: said };
+    });
+
+    await step('a piece of cane that fell in the water beside it is fetched out of the water', async () => {
+        // A cut cane often drops into the water it grows by, sinks to the bottom and floats up from there over some
+        // seconds. The console drops one low in the strip, at its far end, where the bank's other corner is nearest.
+        await reset({ x: -1.5, z: 4 });
+        await cmd(`fill -4 ${Y} 1 -4 ${Y} 5 water`);
+        await cmd(`setblock -3 ${Y + 1} 1 ${CANE}`);
+        await cmd(`setblock -3 ${Y + 1} 4 ${CANE}`);
+        await delay(800);
+        const before = have('sugar_cane');
+        await cmd(`loot spawn -3.5 ${Y + 0.1} 5.9 mine -3 ${Y + 1} 1`);
+        await waitFor(() => items().length > 0, 5000, () => 'no cane was dropped');
+        const lay = items()[0], from = `${lay.position.x.toFixed(1)},${lay.position.y.toFixed(1)},${lay.position.z.toFixed(1)}`;
+        await act('test:pickup', () => skills.pickupNearbyItems(bot));
+        const now = items().map(e => `${e.position.x.toFixed(1)},${e.position.y.toFixed(1)},${e.position.z.toFixed(1)}`);
+        assert.equal(have('sugar_cane') - before, 1, `the cane that lay at ${from} reached the bag; still lying: ${now.join('; ') || 'nothing'}; the bot at ${bot.entity.position}: ${bot.output}`);
+        return { from };
     });
 
     // New farmland the test finds after making a field: every farmland cell near the field that isn't part of it.
