@@ -274,27 +274,30 @@ try {
     // staircase's first step goes into the roof, and the second one's last dig opens it.
     for (const spike of ['pointed_dripstone', 'sulfur_spike', 'icicle'].filter(name => bot.registry.blocksByName[name])) {
         await step(`digDown into the roof of a hollow hung with ${spike} takes no fall`, async () => {
-            await reset({ facing: -90 }); // east
-            await cmd('fill 1 59 -3 7 67 3 air');
-            await cmd(`fill 1 67 -3 7 67 3 ${stage.block(spike, { vertical_direction: 'down', thickness: 'tip' })}`);
-            await delay(800);
-            assert.equal(rawName(2, 67, 0), spike, 'the scene: a spike hangs under the second step');
-            // How far it drops at a time, from where it last stood.
-            let stood = bot.entity.position.y, furthest = 0;
-            const watch = () => {
-                furthest = Math.max(furthest, stood - bot.entity.position.y);
-                if (bot.entity.onGround) stood = bot.entity.position.y;
-            };
-            bot.on('physicsTick', watch);
-            let result;
-            try { result = await act('test:dig', () => skills.digDown(bot, 2)); await delay(1500); } finally { bot.off('physicsTick', watch); }
-            const seen = `${result.text.trim()}\nfell ${furthest.toFixed(1)}, health ${bot.health}, at ${bot.entity.position}`;
-            assert.ok(furthest <= 3, `it fell: ${seen}`);
-            assert.equal(bot.health, 20, seen);
-            const opened = [];
-            for (let x = 1; x <= 7; x++) for (let z = -3; z <= 3; z++) if (rawName(x, 68, z) === 'air') opened.push(`${x},${z}`);
-            assert.ok(opened.length > 0, `the scene: the staircase opened the roof of the hollow. ${seen}`);
-            return { opened, fell: furthest, text: result.text.trim() };
+            // Now and then the staircase takes another way down, beside the hollow, and shows nothing: then it is set up again.
+            for (let tries = 1; ; tries++) {
+                await reset({ facing: -90 }); // east
+                await cmd('fill 1 59 -3 7 67 3 air');
+                await cmd(`fill 1 67 -3 7 67 3 ${stage.block(spike, { vertical_direction: 'down', thickness: 'tip' })}`);
+                await delay(800);
+                assert.equal(rawName(2, 67, 0), spike, 'the scene: a spike hangs under the second step');
+                // How far it drops at a time, from where it last stood.
+                let stood = bot.entity.position.y, furthest = 0;
+                const watch = () => {
+                    furthest = Math.max(furthest, stood - bot.entity.position.y);
+                    if (bot.entity.onGround) stood = bot.entity.position.y;
+                };
+                bot.on('physicsTick', watch);
+                let result;
+                try { result = await act('test:dig', () => skills.digDown(bot, 2)); await delay(1500); } finally { bot.off('physicsTick', watch); }
+                const seen = `${result.text.trim()}\nfell ${furthest.toFixed(1)}, health ${bot.health}, at ${bot.entity.position}`;
+                assert.ok(furthest <= 3, `it fell: ${seen}`);
+                assert.equal(bot.health, 20, seen);
+                const opened = [];
+                for (let x = 1; x <= 7; x++) for (let z = -3; z <= 3; z++) if (rawName(x, 68, z) === 'air') opened.push(`${x},${z}`);
+                if (opened.length) return { opened, fell: furthest, tries, text: result.text.trim() };
+                assert.ok(tries < 3, `the scene: the staircase opened the roof of the hollow. ${seen}`);
+            }
         });
     }
 
