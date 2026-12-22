@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { call, startTalk } from './helpers/talking_agents.js';
+import { sendBotChatToServer, serverProxy } from '../src/agent/mindserver_proxy.js';
 
 // Well past the first two prompts of a bot that waits for an answer (30 s, then 60 s).
 const LONG = 100000;
@@ -239,4 +240,11 @@ test('bots whose requests fail do not go on telling each other so', async t => {
         assert.equal(said.length, 1, 'it is said in chat, once');
         assert.match(said[0], /trouble|disconnected/);
     }
+});
+
+test('with no MindServer, a word to another bot is dropped, not thrown', t => {
+    const socket = serverProxy.socket;
+    t.after(() => { serverProxy.socket = socket; });
+    serverProxy.socket = null;
+    assert.doesNotThrow(() => sendBotChatToServer('Steve', { message: 'Goodbye. !endConversation("Steve")', end: true }));
 });
