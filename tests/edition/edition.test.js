@@ -481,6 +481,10 @@ test('a survival player on Java reaches 4.5 blocks to a block and 3 to a mob', (
     assert.deepEqual(javaEdition.survivalReach(), { blocks: 4.5, entities: 3 });
 });
 
+test('a Java server takes the client\'s word for where the player is', () => {
+    assert.equal(javaEdition.serverMovesPlayer(), false);
+});
+
 test('the light at a cell on Java is the block and sky light the server sent; none outside the loaded world', () => {
     const world = {
         getColumnAt: pos => (pos.x >= 0 ? {} : null),

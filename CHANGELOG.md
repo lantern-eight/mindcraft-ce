@@ -141,6 +141,13 @@ nothing in how the bot moves, digs, builds or fights has changed since 2.2.0.
   Of a kind found in the wild both are said now. Of a crafting table or a chest it is still only the reason.
 ### Fixed
 
+- **A bot stopping at an edge stays on its block, whatever is under it and whoever stopped it.** It held sneak only
+  over a deep fall, and only from the next game tick on: it slid into shallow lava, onto a magma block, a spike or
+  a campfire a few blocks down, through an open trapdoor, and off the block when a stopped action let go of the
+  keys. On Bedrock Edition it could slide off after the walk's own stops too. All of it is held now, by one part
+  of the code that lets go by itself ([`docs/fair-play.md`](docs/fair-play.md)).
+- **A bot hanging on a ladder holds on through a whole turn,** even when its walk is dropped in the middle of it,
+  and on Bedrock Edition's cave vines with berries too.
 - **On Bedrock a magma block is no longer taken for ground.** A staircase dug down stepped onto one in a cave, a
   bot climbing out of lava could make for one, and a bucket could be filled from a stand on one: Mindcraft-CE's
   lists of what is no ground name it as Java does, and Bedrock calls it something else. The skills now ask one

@@ -888,6 +888,16 @@ export const bedrockEdition = Object.freeze({
     },
 
     /**
+     * Whether the server moves the player itself (see Java's). A Bedrock server steps the player from the keys of
+     * each tick, with the speed the player has there: a bot that sets its own speed to nothing slides on there, and
+     * the server's correction takes the bot along.
+     * @returns {boolean}
+     */
+    serverMovesPlayer() {
+        return true;
+    },
+
+    /**
      * How far a survival player reaches, from the eye. A Bedrock player with a keyboard and mouse or a
      * controller clicks and digs blocks up to 5 blocks away, half a block farther than on Java, and hits a
      * mob up to 3 away, as on Java. A player on a touch screen reaches a block 6 away; the bot is held to

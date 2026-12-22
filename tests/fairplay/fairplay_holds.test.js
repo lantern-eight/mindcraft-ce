@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: CC0-1.0
+// The sneak that keeps a standing bot where it is (src/agent/fairplay/holds.js): at an edge while it slides to a
+// stop, and on a ladder through a turn. In the real player physics, as the numbers of a slide decide it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import registryFactory from 'prismarine-registry';
+import { landedBot } from '../helpers/landed_bot.js';
+import { BEDROCK_VERSION } from '../helpers/game_version.js';
+import { registerEdition } from '../../src/agent/edition/index.js';
+import { bedrockEdition } from '../../src/agent/bedrock/edition.js';
+
+registerEdition('bedrock', bedrockEdition);
+
+// A block that ends at x 6, and a landing on its last bit: 0.11 of the body on it and 0.13 of a block a tick of speed.
+const LIP = [[4, 5], [5, 5]];
+const LANDED = { x: 6.19, speed: 0.13 };
+const stays = (bot, when) => assert.equal(bot.entity.position.y, 70, `${when}: still on the block (x ${bot.entity.position.x.toFixed(2)})`);
+
+test('a bot that lands from a sprint on the lip of a block and waits to face its jump stays on the block', async () => {
+    // The landing a Bedrock bot died of: 0.12 of its box on the last block before a cliff, 0.09 of a block a
+    // tick of speed left, and a jump as its next move that it does not face yet. With every key up it slid
+    // 0.17 more, which is off the block.
+    const { bot, walkTick } = landedBot({ floor: [[4, 5], [5, 5]], x: 6.18, speed: 0.09 });
+    const seen = [];
+    for (let i = 0; i < 12 && !seen.at(-1)?.includes('jump'); i++) {
+        seen.push(await walkTick());
+        if (!seen.at(-1).includes('jump')) assert.equal(bot.entity.position.y, 70, `tick ${i + 1}: still on the block (x ${bot.entity.position.x.toFixed(2)}; keys ${seen.join(', ')})`);
+    }
+    const jumpedAt = seen.findIndex(keys => keys.includes('jump'));
+    assert.ok(jumpedAt >= 5, `the jump waited for the turn: ${seen.join(', ')}`);
+    assert.equal(seen[0], 'sneak', 'sliding, it holds sneak, as a player stopping at an edge does, and no other key');
+    for (const keys of seen.slice(0, jumpedAt)) assert.ok(keys === 'sneak' || keys === '', `no key but sneak through the wait: ${seen.join(', ')}`);
+    assert.equal(seen[jumpedAt], 'forward+jump+sprint', 'and it jumps as asked');
+});
+
+test('a bot whose walk is dropped as it lands from a sprint on the lip of a block stays on the block', async () => {
+    // Another Bedrock death at the same cliff, with no jump in it: the pathfinder dropped its path to plan
+    // another as the bot landed, 0.11 of its box on the last block and 0.13 of a block a tick of speed left.
+    // Every key was let go, and it slid off.
+    const { bot, walkTick } = landedBot({ floor: [[4, 5], [5, 5]], x: 6.19, speed: 0.13 });
+    bot.clearControlStates();
+    const seen = [];
+    for (let i = 0; i < 12; i++) {
+        seen.push(await walkTick({ dropped: true }));
+        assert.equal(bot.entity.position.y, 70, `tick ${i + 1}: still on the block (x ${bot.entity.position.x.toFixed(2)}; keys ${seen.join(', ')})`);
+    }
+    assert.equal(seen[0], 'sneak', 'sliding with no key held, it holds sneak');
+    assert.equal(seen.at(-1), '', 'and lets go once it stands');
+    // The walk taken up again: the key it presses is the only one held.
+    bot.setControlState('back', true);
+    assert.equal(await walkTick({ dropped: true }), 'back');
+});
+
+test('a slide that ends over a step down that does no harm is no edge: no sneak', async () => {
+    // The same landing with ground three blocks under the lip: a hillside, where the bot may slide down a step.
+    const { walkTick } = landedBot({ floor: [[4, 5], [5, 5], [6, 5, 66], [7, 5, 66]], x: 6.19, speed: 0.13 });
+    const seen = [];
+    for (let i = 0; i < 6; i++) seen.push(await walkTick({ dropped: true }));
+    assert.deepEqual(seen, ['', '', '', '', '', ''], 'no key held');
+});
+
+test('a jump that waits for the turn on open ground holds no key: the sneak is for an edge', async () => {
+    const floor = [];
+    for (let bx = 2; bx <= 9; bx++) for (let bz = 3; bz <= 8; bz++) floor.push([bx, bz]);
+    const { bot, walkTick } = landedBot({ floor, x: 6.18, speed: 0.09 });
+    const seen = [];
+    for (let i = 0; i < 12 && !seen.at(-1)?.includes('jump'); i++) seen.push(await walkTick());
+    const jumpedAt = seen.findIndex(keys => keys.includes('jump'));
+    assert.ok(jumpedAt >= 5, `the jump waited for the turn: ${seen.join(', ')}`);
+    for (const keys of seen.slice(0, jumpedAt)) assert.equal(keys, '', 'standing, no key held');
+    assert.ok(bot.entity.position.x > 6.3, `and it slid as a body does (x ${bot.entity.position.x.toFixed(2)})`);
+});
+
+
+test('keys let go between ticks: the very next move already holds sneak', async () => {
+    const { bot, move, tick, pressed } = landedBot({ floor: LIP, ...LANDED });
+    bot.setControlState('forward', true);
+    bot.setControlState('sprint', true);
+    tick();
+    assert.equal(pressed(), 'forward+sprint');
+    // A stopped action, a skill or a new goal lets go on its own clock, and the bot moves before anything else runs.
+    bot.clearControlStates();
+    assert.equal(pressed(), 'sneak');
+    for (let i = 0; i < 12; i++) { await move(); stays(bot, `move ${i + 1}`); tick(); }
+    assert.equal(pressed(), '', 'let go once it stands');
+});
+
+test('a key pressed between ticks lets the edge go at once: a jump off it is a whole one', async () => {
+    const { bot, tick, pressed } = landedBot({ floor: LIP, ...LANDED });
+    tick();
+    assert.equal(pressed(), 'sneak');
+    bot.setControlState('sprint', true);
+    bot.setControlState('jump', true);
+    assert.equal(pressed(), 'jump+sprint');
+});
+
+for (const [what, blocks] of [
+    ['a pool of lava one block deep', [[6, 5, 69, 'lava'], [6, 5, 68], [7, 5, 69, 'lava'], [7, 5, 68]]],
+    ['a pool of lava three blocks deep', [[6, 5, 69, 'lava'], [6, 5, 68, 'lava'], [6, 5, 67, 'lava'], [6, 5, 66]]],
+    ['a fire on the ground a block down', [[6, 5, 68, 'fire'], [6, 5, 67]]],
+    ['powder snow', [[6, 5, 69, 'powder_snow'], [6, 5, 68, 'powder_snow'], [6, 5, 67]]],
+    ['a spike', [[6, 5, 66, 'pointed_dripstone', { vertical_direction: 'up', thickness: 'tip', waterlogged: false }], [6, 5, 65]]],
+    ['a magma block two down', [[6, 5, 67, 'magma_block']]],
+    ['a cactus', [[6, 5, 67, 'cactus'], [6, 5, 66, 'sand']]],
+    ['a campfire', [[6, 5, 67, 'campfire'], [6, 5, 66]]],
+    ['an open trapdoor over a shaft', [[6, 5, 68, 'oak_trapdoor', { facing: 'west', half: 'top', open: true, powered: false, waterlogged: false }]]],
+]) {
+    test(`a slide that would end over ${what} is held at the edge`, async () => {
+        const { bot, walkTick } = landedBot({ floor: [...LIP, ...blocks], ...LANDED });
+        const seen = [];
+        for (let i = 0; i < 12; i++) {
+            seen.push(await walkTick({ dropped: true }));
+            stays(bot, `tick ${i + 1}, keys ${seen.join(', ')}`);
+        }
+        assert.equal(seen[0], 'sneak');
+        assert.equal(seen.at(-1), '');
+    });
+}
+
+test('a bot whose speed is set to nothing goes on being held where the server moves the player itself', async () => {
+    // The pathfinder's stop. A Bedrock server has the player sliding on all the same.
+    for (const [edition, expected] of [['bedrock', 'sneak'], ['java', '']]) {
+        const { bot, tick, pressed } = landedBot({ floor: LIP, ...LANDED });
+        if (edition === 'bedrock') bot.registry = Object.create(bot.registry, { version: { value: { type: 'bedrock', minecraftVersion: BEDROCK_VERSION } } });
+        bot.setControlState('forward', true);
+        tick();
+        bot.clearControlStates();
+        bot.entity.velocity.x = 0;
+        tick();
+        assert.equal(pressed(), expected, edition);
+        for (let i = 0; i < 12; i++) tick();
+        assert.equal(pressed(), '', `${edition}: let go when the slide is over`);
+    }
+});
+
+// A bot hanging on what its feet are in, with a turn up to a hatch overhead under way.
+async function hanging(name, { registry } = {}) {
+    const made = landedBot({ floor: [], x: 5.5, speed: 0 });
+    made.bot.entity.onGround = false;
+    made.bot.blockAt = () => ({ name });
+    if (registry) made.bot.registry = registry;
+    const turned = made.bot.look(made.bot.entity.yaw, Math.PI / 2 - 0.01);
+    await new Promise(r => setImmediate(r));
+    return { ...made, turned };
+}
+
+test('every key let go in the middle of a turn on a ladder leaves the bot holding on', async () => {
+    const { bot, move, turned } = await hanging('ladder');
+    assert.equal(bot.controlState.sneak, true);
+    bot.clearControlStates(); // a path reset, or a stopped action
+    assert.equal(bot.controlState.sneak, true, 'the turn is still under way');
+    for (let i = 0; i < 20; i++) await move();
+    await turned;
+    assert.equal(bot.controlState.sneak, false, 'and lets go when it is over');
+});
+
+test('a bot hangs on through a turn on every vine, by either edition\'s name for it', async () => {
+    const registry = registryFactory(`bedrock_${BEDROCK_VERSION}`);
+    const vines = Object.keys(registry.blocksByName).filter(name => name.includes('vine'));
+    assert.ok(vines.includes('cave_vines_head_with_berries'));
+    for (const name of vines) assert.equal((await hanging(name, { registry })).bot.controlState.sneak, true, name);
+    for (const name of ['vine', 'cave_vines', 'cave_vines_plant', 'twisting_vines_plant', 'weeping_vines'])
+        assert.equal((await hanging(name)).bot.controlState.sneak, true, name);
+    assert.equal((await hanging('scaffolding')).bot.controlState.sneak, false);
+});

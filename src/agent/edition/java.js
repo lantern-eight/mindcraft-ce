@@ -831,6 +831,15 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Whether the server moves the player itself, from the keys the client says are held. Java's takes the client's
+     * word for where the player is, so a bot that sets its own speed to nothing has stopped.
+     * @returns {boolean}
+     */
+    serverMovesPlayer() {
+        return false;
+    },
+
+    /**
      * How far a survival player reaches, from the eye: to the nearest part of a block it clicks or digs, and
      * to the nearest part of a mob's hitbox it hits or uses. Java keeps these as two attributes of the
      * player (`block_interaction_range` and `entity_interaction_range`, from 1.20.5), 4.5 and 3 unless a
