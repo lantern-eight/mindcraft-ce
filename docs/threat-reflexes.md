@@ -12,6 +12,8 @@ doing, without waiting for the model. There are two reflexes for mobs, a fight, 
   when the bot is fit for it.
 - **The lava reflex**, `lava_safety`, climbs straight out of lava, and **the drowning reflex**,
   `drowning_safety`, swims for air before it runs out ([Lava and Water](#lava-and-water)).
+- **The freezing reflex**, `freezing_safety`, puts a piece of leather armor on when the bot starts to freeze,
+  and tells the model when it has none ([Freezing](#freezing)).
 
 A shield the bot carries goes in its off-hand, and goes up where a player would raise it: at an archer drawing
 its bow, at a creeper about to blow that the bot can't get clear of. And the bot never looks an enderman in
@@ -25,6 +27,7 @@ spiders, ignore skeletons), which the reflexes follow at once from then on.
 - [The Fight](#the-fight)
 - [The Shield](#the-shield)
 - [Lava and Water](#lava-and-water)
+- [Freezing](#freezing)
 - [Standing Orders](#standing-orders)
 - [Never Looking an Enderman in the Eye](#never-looking-an-enderman-in-the-eye)
 - [The Glance](#the-glance)
@@ -47,7 +50,7 @@ In `settings.js`:
 
 Each reflex is a mode like Mindcraft's own, so it can also be switched for one bot: `!setMode("creeper_safety",
 false)`, `!setMode("mob_safety", false)`, `!setMode("self_defense", false)`, `!setMode("lava_safety", false)`,
-`!setMode("drowning_safety", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
+`!setMode("drowning_safety", false)`, `!setMode("freezing_safety", false)`, or the same names in a profile's `modes`. They work with fair play on or off. Danger zones come with them and have no switch of their own.
 
 ## Why Reflexes of Their Own
 
@@ -120,7 +123,7 @@ once, and the first rule that matches wins:
 | # | What | What the bot does |
 |---|---|---|
 | 1 | Health under 6, with a hostile in view or a hit felt just now | **Runs**, 20 blocks from every hostile about, newcomers included |
-| 2 | A mob in view aiming at the bot within 16 blocks: a skeleton's bow raised or drawn, a pillager's crossbow held up or loading, a ghast or blaze winding up. Not a skeleton the fight will rush (one when the bot is armed, two in full iron or better, below) | **Takes cover:** walks to the nearest spot behind a wall it has seen that hides its whole body from the mob's eyes, picking again if the mob moves; with no cover near, backs out of range, stopping behind its shield while the bow is drawn. Through a player's screen, with a shield, it backs out walking backwards, facing the archer, so it sees each draw (or hears each shot due, on Bedrock) |
+| 2 | A mob in view aiming at the bot within 16 blocks: a skeleton's bow raised or drawn, a pillager's crossbow held up or loading, a ghast or blaze winding up, a frostbite with ice balls in its hand. Not a skeleton the fight will rush (one when the bot is armed, two in full iron or better, below), nor a frostbite it will (the same, and a lone one bare-handed) | **Takes cover:** walks to the nearest spot behind a wall it has seen that hides its whole body from the mob's eyes, picking again if the mob moves; with no cover near, backs out of range, stopping behind its shield while the bow is drawn. Through a player's screen, with a shield, it backs out walking backwards, facing the archer, so it sees each draw (or hears each shot due, on Bedrock) |
 | 3 | More melee mobs in view within 8 blocks that have come for the bot (or within 5, about to) than its gear takes on: two or more bare-handed, four or more with a sword or an axe. Or two or more with one too strong among them | **Backs away from all of them at once**, 16 blocks from each, rather than from the nearest into the next. A fight already started on one of them doesn't hold this back |
 | 4 | One melee mob coming at it that the bot shouldn't fight: the bot under half health, or too hungry to sprint (food 6 or less), or the mob too strong for a fight nobody asked for (a cave spider's poison, a warden, a ravager, a vindicator, a piglin brute, a hoglin or zoglin, a provoked enderman, a wither skeleton) | Backs away from it |
 | 5 | Hit twice within 4 s with nothing in view that could have done it: no mob within reach, none that has picked a target, none that shoots | **Gets away from the side the hits came from**, once: hits it has got away from don't send it off again, only new ones do |
@@ -150,6 +153,25 @@ blocks, as much as its gear takes on, with the bot at half health or more and fe
 | A sword or an axe | Up to three melee mobs and one skeleton (or stray, or bogged), which it rushes instead of hiding from | In the arenas a stone or a copper sword beat three zombies with at most 3 damage taken. By its own judgment it now beat a lone skeleton every time, with 3 to 5 damage on Java and none on Bedrock; backing away from it, as it did before, cost 8 to 16 on Java, and on Bedrock brought the bot near death every time. Two zombies, a skeleton and a spider at once it now won 6 times in 6 on Java (1 before) and 4 in 6 on Bedrock (none before) |
 | A sword or an axe, and a shield | Up to three melee mobs and two skeletons | In the arenas, by its own judgment, a stone sword and a shield beat two skeletons every time, with 8 damage on Java and 5 to 8 on Bedrock. Backing away from them instead, as it did before, lost two rounds of three on Java (13 damage) and every round on Bedrock |
 | A sword or an axe, and 15 armor points or more (a full iron set) | Up to three melee mobs and two skeletons | In the arenas an iron sword in iron armor won every round on both editions, two skeletons with 4 damage taken at most. Two skeletons are still backed away from with a sword alone, as a cautious player would; in the walled pen that cost 10 to 25 damage, but the pen is the worst place to back away in |
+
+**A frostbite** (Java Edition 26.4) is a zombie of the cold that may hold ice balls. With empty hands it is fought
+as a zombie is. In the arena it never landed a hit in nine fights (bare hands, a stone sword, a sword and
+shield; a zombie took 0 to 6 health), and the three seconds of Freezing its hit gives thaw long before the
+seven it takes to hurt, so it is not among the too strong, as a cave spider is for its poison. One holding ice
+balls throws them at its target from up to 16 blocks, one every second and a half on normal, with nothing to
+see before a throw. It goes over to its hands once its target is within 3 blocks, and back to throwing once that is
+5 off. A ball takes 2 or 3 health and knocks a
+player back two blocks. While it throws it counts as an archer does: one beside up to three melee mobs with a
+sword, two with a shield or full iron. **Bare-handed, a lone one is fought too:** unlike a skeleton it walks up
+to the bot as it throws, so hiding from it only puts the fight off. By its own judgment, four runs each: fought,
+the bot won all four in 20 s for 6 to 12 damage; hidden from as a skeleton is, it died three times and ran
+once, with 24 to 35 damage. **The fight runs right up to it before the first swing,** and doesn't hit it at a sprint: that
+arena is walled 10 blocks out, and in the open, punched from the end of the bot's reach (a little over 3 blocks),
+the frostbite never came to blows and threw at point blank all through, which cost bare hands five fights in six.
+Run up to first, it was beaten in the open eight times in eight, for 0 to 3 damage. Told to fight, three runs each
+(before the fight ran up to it): a stone sword won all three for 5 to 14 damage, a
+stone sword and a shield all three for 0 to 6 with ten ice balls stopped. It is never shot with the bow: it
+comes to the sword by itself.
 
 More than that, or one too strong, are the mob reflex's to back away from. Under half health, or too hungry,
 the gear counts for nothing: it is the one mob again. A skeleton the fight can't find a way to (up on a
@@ -290,6 +312,12 @@ How it is held, as a player must:
   target; and up until the arrow has landed, half a second after the draw ends.
 - **Only when it covers every archer.** A shield covers the side it faces. With archers aiming from two
   sides, facing one turns the bot's back to the other, and it fights on unshielded instead.
+- **Against a frostbite's ice balls, while it comes nearer.** A raised shield stops an ice ball whole (16 of
+  16 measured, no health lost, no knock-back). But a frostbite shows nothing before a throw and throws too
+  often to move between throws, so the shield is up all the while one holding ice balls has the bot as its
+  target, more than 3 blocks off, and comes nearer. One that has come no nearer for 4 s (behind a fence, up
+  on a ledge) isn't waited for: the shield stays down for 3 s, and the fight closes with it or the move away
+  gets out of its range. Otherwise the bot would stand behind its shield for as long as it threw.
 - **Never against a witch:** its splash potions land round a shield.
 - **One use at a time.** A shield, a meal and a bow hold the same button. The shield doesn't go up in the
   middle of a meal, and the eating reflex waits for it to come down.
@@ -349,6 +377,31 @@ On Bedrock lava takes 4 health every half second, so a player starting in the mi
 of a deep one, burns to death after climbing out however quick they are. Without these modes the bot burned to
 death in the deep pool on Java, and drowned under both lids on both editions.
 
+## Freezing
+
+A player freezes in powder snow, and from Java Edition 26.4 under the Freezing effect too: a frostbite's hand
+gives it for three seconds a hit, a potion or an arrow for longer. Measured on a 26.4 server: frost creeps over
+the screen for seven seconds, and once it covers it the player loses health every two seconds (1 in powder
+snow, 1.5 under the effect) until they thaw, which takes three and a half seconds more. One piece of leather
+armor stops all of it: no frost gathers, though the effect stays listed. `freezing_safety`, just before
+`self_preservation`, does what a player does about it:
+
+| When | What the bot does |
+|---|---|
+| Freezing (frost on it, or the effect), no leather on, a leather piece in its bag | **Puts the piece on:** over an empty slot if it has one, else in place of its boots or its helmet, which carry the least armor. What it was doing is interrupted, and the model is told why. What the leather replaced goes back on once the bot has been thawed for 5 s and is idle |
+| Half frozen (three and a half seconds in), no leather on and none carried | **Tells the model, once a freeze,** in the behavior log: what is freezing it (powder snow, the effect), that it will lose health every 2 seconds once frozen through, and that any piece of leather armor stops it. Nothing is interrupted: a brush with a frostbite thaws by itself, and walking out of powder snow is the walk's own |
+
+How frozen the bot is comes from the edition seam (`frostOf`): the frost a player sees on the screen. A
+freeze's loss of health is no hit: the game sends no hit with it, so the mob reflex's "hit by something unseen"
+never counts it (seen live: nine losses, none felt as a hit, nothing backed away from).
+
+Not handled: the slower walk. The server slows a freezing player down to half speed, and mineflayer's physics
+never applies it, so a frozen bot walks at a thawed player's speed.
+
+On Bedrock there is no frostbite, no ice ball and no Freezing effect (1.26.70), so only powder snow can set
+this off there, through the frost a Bedrock server tells the player of; that reading has not been watched on
+a live Bedrock server.
+
 ## Standing Orders
 
 A player who says "don't run from zombies, fight them" means it until they say otherwise. The model turns
@@ -368,7 +421,7 @@ wins: a mob's own name, then its group, then `all`. The groups, with both editio
 
 | Group | Mobs |
 |---|---|
-| `zombies` | zombie, husk, drowned, zombie villager |
+| `zombies` | zombie, husk, drowned, frostbite, zombie villager |
 | `skeletons` | skeleton, stray, bogged |
 | `spiders` | spider, cave spider |
 | `creepers` | creeper |
@@ -610,6 +663,13 @@ instead of 100, and spent half a second on their rounds instead of four and a ha
   hearing: with fair play off, Bedrock arrows are not blocked. Nothing is blocked from a mob out of view, or between swings at a mob in reach (in the
   arena that saved nothing and cost a little: see "Measured"). Arrows from archers on two sides at once are not
   blocked at all.
+- **A frostbite was measured one at a time,** with empty hands and with ice balls, against bare hands, a stone
+  sword, and a sword and shield. Two that throw, or one among zombies, go by the archers' numbers. A bot too
+  hurt to fight that meets one throwing takes cover from it, and it follows: with a shield the bot stands
+  behind it while the frostbite walks up, and backs away only once it is close.
+- **A bot shut in with a frostbite that can't reach it** (one behind a fence, in a walled pen) is hit by the
+  ice balls thrown in the seconds its shield is down: 8 damage in 20 s in such a pen, where a shield held up
+  throughout would have stopped them all, and the bot would have stood there for good.
 - **Cover is only behind walls.** The bot doesn't build cover, and a skeleton that walks around the wall finds
   it again; the bot then picks another spot or backs out of range. A skeleton that comes up close is taken
   cover from, not fought.
@@ -628,9 +688,10 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 | File | What it does |
 |---|---|
-| `install.js` | Registers the lava and drowning reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (core hook 22, `registerMode`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
+| `install.js` | Registers the lava, drowning and freezing reflexes just before `self_preservation`, the creeper reflex right after it, the mob reflex right after it, and the fight in `self_defense`'s place (core hook 22, `registerMode`); connects fair play's hearing; keeps path verdicts; puts the gaze guard on the bot; sets up the standing orders and their commands |
 | `lava_escape.js` | The lava mode: whether the bot is in lava, the way out (`lavaExit`, pure), and the climb on the keys |
 | `breath.js` | The drowning mode: when to swim for air (`needsAir`, pure), the cells with air the bot knows of (`airCells`), and the swim |
+| `frost.js` | The freezing mode: which leather piece to put on (`leatherToWear`, pure), what to tell the model (`freezeWarning`, pure), and the swap and the swap back |
 | `creeper_reflex.js` | The creeper mode: each round it updates the picture, asks for a decision, and acts: hold, move, tell the model; and holds errands near a creeper |
 | `picture.js` | The threat picture: creepers seen and heard, their fuse estimates, hisses remembered and settled. Pure |
 | `decide.js` | `decideThreat`: what to do about the creepers in the picture. Pure, tested with plain objects |
@@ -653,7 +714,7 @@ All in `src/agent/reflexes/`, behind `threat_reflexes`:
 
 Outside the folder: `src/agent/action_hold.js` (the hold), `src/agent/library/path_verdicts.js` (the kept
 path verdicts), `src/agent/library/place_costs.js` (the prices on places that every route search pays, which
-other features can put prices on too), the `isFusing`, `isAiming`, `isAggressive`, `onHurt`, `meleeOf` and `survivalReach` questions in the edition seam, `isDrawing`, `shotBeatMs` and `raiseShield` for the shield, and
+other features can put prices on too), the `isFusing`, `isAiming`, `isAggressive`, `onHurt`, `meleeOf` and `survivalReach` questions in the edition seam, `isDrawing`, `shotBeatMs` and `raiseShield` for the shield, `airOf` and `frostOf` for the air and the frost a player sees, and
 perception's `onHeard` listener (`src/agent/perception/perception.js`), which passes a sound on with what
 `heard()` gives and never its position.
 
@@ -679,7 +740,8 @@ aggression on (beaten on the ground by the fight; with `--stock` and fair play o
 runs it under fair play and again with fair play off.
 `tests/live/fight_arena.js` measures how a fight goes once the bot has chosen one: rounds of zombies,
 skeletons and spiders against kits from bare hands to iron, each run several times, with wins, time, damage
-and swings per kill. It is a yardstick, run before and after a change to the fight. Two bow kits, a bow and a
+and swings per kill. It is a yardstick, run before and after a change to the fight. Two rounds of Java's own, a
+frostbite with empty hands and one with ice balls, run only when `--only` names them. Two bow kits, a bow and a
 bow with a stone sword, run only when `--kit` names them, with `--orders=none`, since a bot told to fight
 rushes a skeleton with whatever it holds. Against one and two skeletons, three runs each, bare hands won none
 on either edition; the bow alone won 4 of 6 on Java and 5 of 6 on Bedrock, and the bow with a sword all 6 on

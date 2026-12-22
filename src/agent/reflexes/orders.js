@@ -2,7 +2,7 @@
 // Standing orders: what a player told the bot to do about a kind of mob, applied by the reflexes at once,
 // without waiting for the model. "Don't run from zombies, fight them." Pure: no game, no files.
 //
-// An order names a mob (`zombie`), a group (`zombies`: zombie, husk, drowned and zombie villagers) or `all`
+// An order names a mob (`zombie`), a group (`zombies`: zombie, husk, drowned, frostbite and zombie villagers) or `all`
 // (every hostile mob but creepers, which are named on their own), and says one of:
 //   fight             fight it when it comes for the bot, however many there are and however strong it is
 //   fight_when_armed  the same, while the bot carries a sword or an axe; unarmed, the bot's own judgment
@@ -33,7 +33,7 @@ const MAX_DISTANCE = 48;
 // Groups the way a player names mobs. Both editions' names are listed: Bedrock calls an evoker
 // `evocation_illager`, a zombified piglin `zombie_pigman`, and has a second zombie villager.
 export const GROUPS = {
-    zombies: ['zombie', 'husk', 'drowned', 'zombie_villager', 'zombie_villager_v2'],
+    zombies: ['zombie', 'husk', 'drowned', 'frostbite', 'zombie_villager', 'zombie_villager_v2'],
     skeletons: ['skeleton', 'stray', 'bogged'],
     spiders: ['spider', 'cave_spider'],
     creepers: ['creeper'],

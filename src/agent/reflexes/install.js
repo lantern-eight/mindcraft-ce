@@ -11,6 +11,8 @@
 //     just before `self_preservation`: climbing straight out of lava, and swimming for air before it runs out,
 //     where self_preservation's own steps (a walk the pathfinder can't plan out of lava, a jump under a roof)
 //     leave the bot where it is;
+//   - the freezing reflex, `freezing_safety` (frost.js), with them: a carried piece of leather armor goes on when
+//     the bot starts to freeze, and the model is told when there is none;
 //   - the creeper reflex, `creeper_safety` (creeper_reflex.js), right after `self_preservation`;
 //   - the mob reflex, `mob_safety` (mob_reflex.js), right after it: low health, mobs aiming, crowds, hits
 //     from something unseen;
@@ -42,6 +44,7 @@ import { createMobReflex } from './mob_reflex.js';
 import { createFightReflex } from './fight_reflex.js';
 import { createLavaEscape } from './lava_escape.js';
 import { createBreath } from './breath.js';
+import { createFrost } from './frost.js';
 import { createClaims } from './claims.js';
 import { createItemUse, shareEating } from './item_use.js';
 import { createShield } from './shield.js';
@@ -58,7 +61,7 @@ import { addPlaceCosts } from '../library/place_costs.js';
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
  * @param {string} [options.ordersDir] - the folder the standing orders set by command are kept in
- * @returns {{lava: object, breath: object, creeper: object, mob: object, fight: object, zones: object, orders: object}|null} what was
+ * @returns {{lava: object, breath: object, frost: object, creeper: object, mob: object, fight: object, zones: object, orders: object}|null} what was
  *     installed, or null when the setting is off
  */
 export function installThreatReflexes(agent, { config = settings, ordersDir = null } = {}) {
@@ -77,6 +80,9 @@ export function installThreatReflexes(agent, { config = settings, ordersDir = nu
     registerMode(lava.mode, { before: 'self_preservation' });
     const breath = createBreath();
     registerMode(breath.mode, { before: 'self_preservation' });
+    const frost = createFrost();
+    registerMode(frost.mode, { before: 'self_preservation' });
+    agent.bot.on?.('respawn', () => frost.clear());
     const creeper = createCreeperReflex({ orders, shield });
     registerMode(creeper.mode, { after: 'self_preservation' });
     // A new life, or a new world, starts with nothing known about creepers.
@@ -127,7 +133,7 @@ export function installThreatReflexes(agent, { config = settings, ordersDir = nu
     // are as dangerous as they were. The watch forgets them when the dimension changes.
     watch.watch(agent);
     addPlaceCosts(agent.bot, zones);
-    const handle = { lava, breath, creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
+    const handle = { lava, breath, frost, creeper, mob, fight, claims, zones, watch, orders, shield, use, beat, glance };
     agent.threatReflexes = handle;
     return handle;
 }

@@ -118,6 +118,26 @@ test('self_preservation alone can retreat or flee a creeper with the other comba
     await new Promise(resolve => setTimeout(resolve, 520));
 });
 
+test('with nothing to do, a bot standing on brittle ice steps off it; one at work on it is left to its work', async t => {
+    t.mock.method(console, 'log', () => {});
+    // Brittle ice cracks under whoever stands on it and gives way in under four seconds.
+    const floor = name => position => (position.y <= 63
+        ? { name: position.x === 0 && position.z === 0 ? name : 'stone', position, boundingBox: 'block' }
+        : { name: 'air', position, boundingBox: 'empty' });
+    const run = (name, idle) => {
+        const started = [];
+        const { agent, bot } = baseAgent(baseBot({ blockAt: floor(name) }), {
+            runAction: label => { started.push(label); return Promise.resolve({ message: '', interrupted: false }); },
+        });
+        agent.isIdle = () => idle;
+        agent.bot.modes.setOn('self_preservation', true);
+        return bot.modes.update().then(() => started);
+    };
+    assert.deepEqual(await run('brittle_ice', true), ['mode:self_preservation'], 'idle on brittle ice: it moves off');
+    assert.deepEqual(await run('brittle_ice', false), [], 'at work on it: not cut in on');
+    assert.deepEqual(await run('packed_ice', true), [], 'ice that holds is stood on');
+});
+
 test('a throwing mode is caught and later modes still update', async t => {
     const error = t.mock.method(console, 'error', () => {});
     let nearestCalls = 0;

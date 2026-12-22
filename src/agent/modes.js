@@ -6,6 +6,8 @@ import convoManager from './conversation.js';
 import { heldFrom } from './action_hold.js'; // fork hook (docs/core-hooks.md)
 import { editionOf } from './edition/index.js'; // fork hook (docs/core-hooks.md)
 import { sparedBy } from './library/mob_rule.js'; // fork hook (docs/core-hooks.md)
+import { onBrittleIce, leaveBrittleIce } from './library/brittle_ice.js'; // fork hook (docs/core-hooks.md, 79)
+import { litIcicleOver } from './library/icicles.js'; // fork hook (docs/core-hooks.md, 80)
 import { actOnCombat, TRAVEL } from './combat.js';
 import { worldQueries } from './library/world_queries.js';
 
@@ -197,6 +199,23 @@ const modes_list = [
             }
             else if (await actOnCombat(this, agent)) {
                 // (z1) getting away from an enemy: see combat.js
+            }
+            else if (idle && onBrittleIce(bot)) {
+                // Fork hook (docs/core-hooks.md, 79): with nothing to do, standing on brittle ice, which gives way
+                // under whoever stays on it. An action that walks over it is left to walk.
+                void execute(this, agent, async () => {
+                    await leaveBrittleIce(bot);
+                });
+            }
+            // Fork hook: out from under an icicle that a light has lit (docs/core-hooks.md, hook 80).
+            else if (idle && Date.now() - (this.left_icicle ?? 0) > 5000 && litIcicleOver(bot)) {
+                // It breaks off at a moment of its own in the next few minutes, and from five blocks up a
+                // falling icicle kills. A bot with something to do walks on; one standing about is the one hit.
+                this.left_icicle = Date.now();
+                say(agent, 'A lit icicle is hanging over me, moving out from under it.');
+                void execute(this, agent, async () => {
+                    await skills.moveAway(bot, 3);
+                });
             }
             else if (agent.isIdle()) {
                 bot.clearControlStates(); // clear jump if not in danger or doing anything else

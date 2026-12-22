@@ -8,7 +8,7 @@ its `develop` branch. Mindcraft-CE stays the core. This fork adds its own module
 its edits to the core small, so upstream updates stay easy to merge and pieces of this work stay easy to
 offer back.
 
-**It plays Minecraft Java Edition, currently 26.3, and Bedrock Edition, currently 1.26.70.** Both
+**It plays Minecraft Java Edition, currently 26.4, and Bedrock Edition, currently 1.26.70.** Both
 run from the same code and the same libraries: forks of them that carry the Java and Bedrock work not released
 yet. It starts a Java bot by default; set `minecraft_edition` to `"bedrock"` in `settings.js` and it plays
 Bedrock. Bedrock support is experimental; [docs/bedrock.md](docs/bedrock.md)
@@ -38,7 +38,7 @@ says what works, what doesn't and how to try it.
 | **Corridors** | On by default, with fair play on or off. A walk to somewhere far off is planned twice, as a person crosses country: a rough map of what the bot has seen, walked and tried picks the way, and the bot walks it a short leg at a time, going round what failed. `corridors: false` walks it a stretch at a time toward the goal |
 | **Cartography's map** | Off by default, as in Mindcraft-CE (`cartography_enabled`): an optional map service beside the bot, with a terrain block in the prompt and map commands ([settings and routing](docs/cartography.md)). Under fair play it is fed from world memory, what the bot has seen, never the chunks the server sent ([how](docs/world-memory.md#the-map)), and on Bedrock Edition always. With the map on, it also routes every far walk, and corridors walk on where its map ends ([with the map](docs/corridors.md#with-the-map)); with it off, far walks are planned by corridors alone |
 | **Exploring** | On by default. `!explore` walks into new ground on a heading it keeps from one call to the next, round water and steep ground and never through them; `!exploreFor` stops as soon as what it looks for is in view. `explore: false` turns it off |
-| **Minecraft** | **Java Edition 26.3**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). Older versions may work with `minecraft_version: "auto"`, untested |
+| **Minecraft** | **Java Edition 26.4**, through libraries pinned to unreleased branches until their releases support it ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). 26.3 is played too, when `minecraft_version` names it; 26.4.1 is not yet (it speaks another protocol than 26.4). Older versions may work with `minecraft_version: "auto"`, untested |
 | **Bedrock Edition** | **Bedrock Edition 1.26.70**, with `minecraft_edition` set to `"bedrock"`, and 1.26.71 works the same. Experimental: the bot joins, chats, runs the stock skills, and plays fairly with world memory and chest sorting; [what doesn't work yet](docs/bedrock.md#known-gaps). None of the Bedrock code runs for a Java bot |
 | **Runs on** | Node 22 |
 | **Status** | Experimental. The [changelog](CHANGELOG.md) has the current version and what changed |
@@ -111,7 +111,7 @@ answer, and says when new code must go through it.
 
 1. Install [Node.js 22](https://nodejs.org/) (`nvm use` picks the right version) and have
    [Minecraft Java Edition](https://www.minecraft.net/en-us/store/minecraft-java-bedrock-edition-pc)
-   26.3.
+   26.4.
 2. Clone this repository and run `SKIP_BUILD=1 npm install` in it: the variable skips a build that needs
    CMake and that the bot does not need. For Bedrock Edition, set `minecraft_edition` to `"bedrock"` in
    `settings.js`; [docs/bedrock.md](docs/bedrock.md#trying-it) has the rest of the Bedrock setup. The camera
@@ -156,7 +156,7 @@ npm test
 runs the offline tests. They need no server and no model.
 
 The scripts in `tests/live/` start a throwaway Minecraft server, build each scene from the server console,
-and check the bot against it. They make no model calls. They need Java 25 and a Minecraft 26.3 server jar:
+and check the bot against it. They make no model calls. They need Java 25 and a Minecraft 26.4 server jar:
 
 ```bash
 export MC_TEST_JAVA=/path/to/java

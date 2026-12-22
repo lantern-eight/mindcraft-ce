@@ -45,7 +45,7 @@ export function isBedrock(settings) {
  * usual port.
  */
 export const EDITION_SERVER = {
-    java: { minecraft_version: '26.3', port: 55916 },
+    java: { minecraft_version: '26.4', port: 55916 },
     bedrock: { minecraft_version: 'auto', port: DEFAULT_BEDROCK_PORT },
 };
 

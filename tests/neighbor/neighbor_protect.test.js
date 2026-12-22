@@ -59,7 +59,8 @@ function oak(world, x, z, { y0 = 1, height = 5, leaves = { persistent: 'false' }
 }
 
 test('natural ground is free and made things are not, by name', () => {
-    for (const name of ['stone', 'dirt', 'grass_block', 'deepslate', 'sand', 'diamond_ore', 'deepslate_iron_ore', 'netherrack', 'end_stone', 'poppy'])
+    for (const name of ['stone', 'dirt', 'grass_block', 'deepslate', 'sand', 'diamond_ore', 'deepslate_iron_ore', 'netherrack', 'end_stone', 'poppy',
+        'brittle_ice', 'icicle', 'ice_crystal'])
         assert.equal(isNaturalTerrain(name), true, name);
     for (const name of ['oak_planks', 'cobblestone', 'glass', 'white_wool', 'rail', 'torch', 'stone_bricks', 'wheat', 'obsidian', 'chest'])
         assert.equal(isNaturalTerrain(name), false, name);

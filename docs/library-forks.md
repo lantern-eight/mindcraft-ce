@@ -17,6 +17,8 @@ all kept the same way. This page says how. Each fork's `FORK.md` lists what that
 | prismarine-block | [lantern-eight/prismarine-block](https://github.com/lantern-eight/prismarine-block) | PrismarineJS |
 | prismarine-chunk | [lantern-eight/prismarine-chunk](https://github.com/lantern-eight/prismarine-chunk) | PrismarineJS |
 | prismarine-physics | [lantern-eight/prismarine-physics](https://github.com/lantern-eight/prismarine-physics) | PrismarineJS |
+| prismarine-item | [lantern-eight/prismarine-item](https://github.com/lantern-eight/prismarine-item) | PrismarineJS |
+| prismarine-windows | [lantern-eight/prismarine-windows](https://github.com/lantern-eight/prismarine-windows) | PrismarineJS |
 | bedrock-protocol | [lantern-eight/bedrock-protocol](https://github.com/lantern-eight/bedrock-protocol) | PrismarineJS |
 | mineflayer | [lantern-eight/mineflayer](https://github.com/lantern-eight/mineflayer) | PrismarineJS; the Bedrock adapter is Pix3lPirat3's |
 | mineflayer-pathfinder | [lantern-eight/mineflayer-pathfinder](https://github.com/lantern-eight/mineflayer-pathfinder) | PrismarineJS |

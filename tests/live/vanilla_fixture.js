@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync,existsSync,rmSync} from 'node:fs';
 import path from 'node:path';
 import {once} from 'node:events';
 // Fork hook: reuse what the server jar unpacks on first start (see the helper).
-import {jarCacheArgs} from '../helpers/server_jar_cache.js';
+import {jarCacheArgs,serverJar,serverVersionMismatch} from '../helpers/server_jar_cache.js';
 import {GAME_VERSION} from '../helpers/game_version.js';
 // Fork hook: clear away the worlds of earlier runs (see the helper).
 import {pruneTestWorlds} from '../helpers/test_worlds.js';
@@ -22,7 +22,8 @@ export async function waitFor(check,timeout=30000,detail=()=> '') {
 export async function vanillaFixture(port=55918,{properties={},heap='1G'}={}) {
     await pruneLeftoverServers();pruneTestWorlds();await assertPortFree(port);
     const dir=path.resolve(`server_data/agent-verification-${Date.now()}-${port}`);
-    const jar=path.resolve(process.env.MC_TEST_SERVER_JAR||'server_data/local-test/server.jar');
+    // Fork hook: the jar for the game version the tests play, where the one named is another version's (see the helper).
+    const jar=serverJar(GAME_VERSION);
     if(!existsSync(jar)) throw new Error(`Set MC_TEST_SERVER_JAR to a Minecraft Java ${GAME_VERSION} server jar`);
     mkdirSync(dir,{recursive:true});writeFileSync(path.join(dir,'eula.txt'),'eula=true\n');
     const defaults=`server-ip=127.0.0.1\nserver-port=${port}\nonline-mode=false\nwhite-list=false\nenforce-secure-profile=false\nlevel-type=minecraft:flat\ngamemode=survival\ndifficulty=peaceful\nspawn-protection=0\nview-distance=3\nsimulation-distance=3\nmax-tick-time=120000\npause-when-empty-seconds=0\n`;
@@ -41,6 +42,9 @@ export async function vanillaFixture(port=55918,{properties={},heap='1G'}={}) {
     try {
         await waitFor(()=>log.includes('Done (')||failed!==null||closed,90000,()=>log.slice(-1800));
         if(!log.includes('Done (')) throw new Error(`The test server ended before it started (${failed?.message??`exit code ${server.exitCode}`}): ${log.slice(-1800)}`);
+        // Fork hook: a server of another game version than the bot will speak is stopped here, with the reason.
+        const mismatch=serverVersionMismatch(log,GAME_VERSION);
+        if(mismatch) throw new Error(mismatch);
     } catch(error) {
         if(server.pid&&server.exitCode===null&&server.signalCode===null) {server.kill('SIGKILL');await once(server,'exit');}
         rmSync(dir,{recursive:true,force:true,maxRetries:5});

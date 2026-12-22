@@ -9,6 +9,116 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-22
+
+Minecraft Java Edition 26.4, now what the bot plays by default. It knows what the ice caves can do to it:
+brittle ice that gives way, icicles its own torches bring down, the frostbite and its ice balls, and Freezing.
+26.3 is still played when the settings name it. A world moved from 26.3 to 26.4 is a new one to the bot's memory
+unless `world_id` names the old one. In the full live round all 144 trips arrived and nobody died; 124 of 126
+scenes passed. The two that failed: on Bedrock, a cut sugar cane that flew where there was no way to it, and on
+Java, one crafting table the server refused, which did not come back in some 370 more placements.
+
+### Added
+
+- **Minecraft Java Edition 26.4.** A `minecraft_version` left to the edition (`null`, as `settings.js` comes)
+  now means 26.4 on Java Edition, and the live tests run a 26.4 server, still on Java 25. A 26.3 server is
+  still played when the settings name it: `"minecraft_version": "26.3"`, or `"auto"`. 26.4.1 is not played
+  yet: it speaks another protocol than 26.4.
+- **The bot knows 26.4's new blocks, items and mobs by name.** A frostbite is one of the `zombies` in standing
+  orders, and hostile like the rest. An icicle is a spike, like pointed dripstone: never ground a step lands
+  on, nor one to dig down onto. Brittle ice lets the daylight through, as pond ice does, so a bot under it
+  doesn't take itself for underground. Icicles and brittle ice change by themselves, so a difference there is
+  no sign that someone was by; they, and ice crystals, are natural ground under the good-neighbor rules, and
+  are named when exploring comes across them. In chests, icicles, ice crystals and brittle ice sort with the
+  earth, and ice balls with what mobs drop. The sound of a thrown ice ball is not taken for a mob.
+- **Brittle ice is walked round, crossed in one go where there is no other way, and never stood on.** It is
+  the roof of an ice cave's crevasse: it cracks a stage each time a player comes to stand on a block of it,
+  a stage more for every 1.2 seconds they stay, and gives way after three, into a few blocks of air and then
+  water. The bot took it for a floor like any other. Now a step onto brittle ice it has seen costs about
+  eight blocks of walking, and as much again for each stage the ice has cracked, so a route goes round a
+  crevasse, its corners too; walled in with one, the bot crosses without stopping, which costs each block a
+  single stage. No step is planned onto ice cracked through, which breaks at the touch. What the bot has not
+  seen under brittle ice it takes for water, as under a frozen lake, not for a floor. No place to stand is
+  chosen on it: not where a retreat ends, nor where a bucket is filled from, nor the foot of a staircase dug
+  down. And a bot left with nothing to do on brittle ice steps off to the nearest floor that holds. Bedrock
+  Edition 1.26.70 has the block too, and the same rules read it there
+  ([`docs/route-planning.md`](docs/route-planning.md)).
+- **The bot fights a frostbite.** One with empty hands is fought as a zombie is. One holding ice balls throws
+  them from up to 16 blocks with nothing to see before a throw: while it throws the bot counts it as an archer
+  (one beside a sword's three melee mobs, two with a shield or full iron), rushes it instead of hiding, and a
+  lone one is taken on bare-handed too, since it walks up to the bot anyway. It runs right up to one that
+  throws before its first swing: within 3 blocks a frostbite fights by hand, and from farther off it goes on
+  throwing. A bot in no shape to fight takes cover from it. Measured in the fight arena, which has two
+  frostbite rounds of its own ([how](docs/threat-reflexes.md#the-fight)).
+- **A shield goes up against ice balls,** which it stops whole: all the while a frostbite that throws comes
+  nearer, and down for a few seconds when one can't come, so the bot isn't left standing behind it
+  ([how](docs/threat-reflexes.md#the-shield)). Mindcraft-CE's own projectile watch, used with the threat
+  reflexes off, counts an ice ball and a frostbite too.
+- **A freezing reflex, `freezing_safety`.** Freezing in powder snow or under 26.4's Freezing effect, the bot
+  puts on a piece of leather armor it carries, which stops it, and puts back what the leather replaced once it
+  has thawed. With no leather, the model is told once, before any health is lost: what is freezing it, what it
+  will cost, and what stops it ([how](docs/threat-reflexes.md#freezing)). On by default with the threat
+  reflexes; `!setMode("freezing_safety", false)` turns it off.
+- **The bot's torches no longer bring an ice cave's icicles down on it.** A hanging icicle breaks off once the
+  light of a torch, a lantern or lava reaches 5 in its own cell: every piece but the one against the roof, some
+  time in the next few minutes, and from five blocks up a falling one kills a player with no armor. The torch
+  mode lit every dark spot the bot stood idle in. It now places no torch whose light would reach a hanging
+  icicle the bot has seen with 5 or more: light is reckoned from where the torch would stand, one less a
+  block, round walls and not through them. Icicles one block long never fall, and don't count. A torch or
+  another light the bot is told to place is still placed, and the answer says which icicles it lit and what
+  they will do. And a bot with nothing to do that finds itself standing under a lit one says so and moves
+  three blocks off.
+- **A walk goes round the ground under a lit icicle.** A step under a hanging icicle the bot has seen, lit to 5
+  or more by a torch, a lantern or lava it has seen, costs about ten blocks of walking on top, as a step onto
+  magma does: the bot passes under one only where there is no other way.
+
+### Changed
+
+- **The libraries under the bot are the ones that speak Java Edition 26.4,** still from this fork's library
+  forks, pinned by tag: mineflayer, the protocol, the game data, chunks and physics move up, and
+  `prismarine-item` and `prismarine-windows` join them, since 26.4 changed how items and windows are sent
+  ([list](docs/core-hooks.md#dependencies-pinned-to-a-branch)). They change a few things on 26.3 servers too:
+  - A hit knocks the bot back, as it does a player. Since Java Edition 1.21.9 the libraries read every speed
+    the server sent as next to nothing, so a bot stood where it was when hit, and saw every mob and arrow as
+    standing still.
+  - The bot moves again at once after a respawn or a teleport, where it waited a second and a half.
+  - Placing a block or using one no longer swings the arm a second time, which reset the strength of the
+    bot's next hit.
+  - The light the bot reads off a block is the block's own. Sky light and block light were read in the wrong
+    byte order on every Java version.
+- **The live tests start the server jar of the game version they play.** `MC_TEST_SERVER_JAR` is set once on a
+  machine, so it went on naming one version's jar when the tests moved to the next, or when a run asked for
+  another with `MC_TEST_VERSION`, and the bot was turned away at login. A jar whose file name gives another
+  version now gives way to the jar for the version played, when one lies beside it under the same name
+  (`launcher-26.3.jar`, `launcher-26.4.jar`) or in the jar cache as `launcher-<version>.jar`. And a server that
+  turns out to be another version is stopped with that as the reason.
+- **The routing head-to-head walks its routes on 26.4's land as on 26.3's.** 26.4 makes the same ground from a
+  seed: read on both, every route end stands at the same height, and so does the ground along every route.
+  What grows and lies on it is in other places (trees, leaf litter, ore, patches of sand and gravel, a sulfur
+  cave's spikes, and one village is gone), so a trip is compared with trips on the same version.
+- An ice ball in flight no longer holds up a dig or a placement in the cell it flies through: the pathfinder
+  passes it like a snowball.
+- **On 26.4 a world is known by its spawn point, not its seed.** What the bot remembers is kept per world, and
+  up to 26.3 the server's hash of the seed named the world. 26.4 sends no seed. The name is now made of the
+  world's spawn point and the server's host, so a world opened to LAN still keeps its memory on a new port; a
+  world whose spawn is 0, 0, as every flat one's is, goes by its port as well. A world moved from 26.3 to 26.4
+  starts with an empty memory unless `world_id` names the old one
+  ([how](docs/world-memory.md)).
+
+### Fixed
+
+- **A server on a patch release the bot doesn't know is refused with the reason,** where it was taken for the
+  version it follows. With `minecraft_version` on `"auto"`, a 26.4.1 server passed for 26.4, whose protocol it
+  doesn't speak, and the bot failed further on. The message now names the version and the one that works: "a
+  26.4 server works". Patch releases the game data lists (26.1.2 and the like) are joined as before.
+- **A block asked for from just inside 4.5 blocks is placed.** `placeBlock` walked nearer only when the bot's
+  feet were more than 4.5 from the spot, while a hand reaches 4.5 from the eye to the block it clicks: from
+  about 4.3 to 4.5 off, the floor under the spot was 4.6 away and the placement was refused with "Move closer
+  first". It now walks nearer until the block to click is within reach. Both editions, any game version.
+- **A fight no longer ends because its mob stepped back.** The bot turned to a mob in reach and swung, and when
+  the mob had moved out of reach during the turn, the refused swing ended the whole fight. It now goes after the
+  mob. Both editions, any game version.
+
 ## [2.1.0] - 2026-12-22
 
 Falls, mostly on Bedrock Edition. Sneaking at an edge now holds the bot there, a landing on the lip of a cliff
@@ -3779,7 +3889,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.2-bedrock.1.57.2...v2.0.0
 [1.54.2-bedrock.1.57.2]: https://github.com/lantern-eight/mindcraft-ce/compare/v1.54.1-bedrock.1.57.1...v1.54.2-bedrock.1.57.2

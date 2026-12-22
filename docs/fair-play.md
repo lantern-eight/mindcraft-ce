@@ -312,8 +312,9 @@ node tests/live/look_first_scenarios.js       # skills given a spot look first; 
 node tests/live/fairplay_perception_smoke.js  # perception alone on a real server
 ```
 
-The live tests need Node 22, Java 25, and `MC_TEST_SERVER_JAR` pointing at a Minecraft 26.3 server jar
-(`MC_TEST_VERSION` names another version, for a jar of that version).
+The live tests need Node 22, Java 25, and `MC_TEST_SERVER_JAR` pointing at a Minecraft 26.4 server jar
+(`MC_TEST_VERSION` names another version; its jar is found beside the one named when the two differ only by
+the version in the file name, `server-26.4.jar` and `server-26.3.jar`).
 They start their own throwaway server, build each scene from the server console, and make no model calls.
 `tests/live/fairplay_perception_bench.js` times perception on a world of normal terrain from a fixed seed, and
 compares the timings with those of the release the checkout is built on (on the "Release X" commit, the one

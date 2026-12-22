@@ -56,6 +56,7 @@ test('the most exact order wins: a mob\'s name, then its group, then all; all le
     const orders = createStandingOrders({ profile: { all: 'ignore', zombies: 'flee', husk: 'fight' } });
     assert.equal(orders.orderFor('husk', fit).stance, 'fight');
     assert.equal(orders.orderFor('drowned', fit).stance, 'flee');
+    assert.equal(orders.orderFor('frostbite', fit).stance, 'flee', 'the frostbite of Java Edition 26.4 is a zombie');
     assert.equal(orders.orderFor('skeleton', fit).stance, 'ignore');
     assert.equal(orders.orderFor('creeper', fit), null);
 });

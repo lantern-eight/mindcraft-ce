@@ -19,7 +19,7 @@ import blockFactory from 'prismarine-block';
 import physicsModule from 'prismarine-physics';
 import pf from 'mineflayer-pathfinder';
 import { needsBedrockLibraries } from '../helpers/bedrock_libraries.js';
-import { BEDROCK_VERSION } from '../helpers/game_version.js';
+import { BEDROCK_VERSION, GAME_VERSION } from '../helpers/game_version.js';
 
 const require = createRequire(import.meta.url);
 
@@ -47,12 +47,14 @@ test('game data knows the Bedrock version, and still knows Java', () => {
     assert.equal(bedrock.version.minecraftVersion, BEDROCK_VERSION);
     assert.ok(bedrock.blocksByName.stone, 'Bedrock block data is installed');
     // The same install serves the Java bot, so the Java live scenarios run on it too.
+    assert.equal(minecraftData(GAME_VERSION).version.type, 'pc');
+    // The Java version before the current one is still played when a setup names it.
     assert.equal(minecraftData('26.3').version.type, 'pc');
 });
 
 test('mineflayer has both editions', { skip: needsBedrockLibraries }, () => {
     const mineflayer = require('mineflayer');
-    assert.equal(mineflayer.latestSupportedVersion, '26.3', 'the Java side is still the 26.3 work');
+    assert.equal(mineflayer.latestSupportedVersion, '26.4', 'the Java side has the 26.4 work');
     assert.ok(Array.isArray(mineflayer.bedrockTestedVersions), 'the Bedrock adapter is in this mineflayer');
     // The transport from this release on is the one current Bedrock servers speak. npm would pick an older
     // one by itself on Node 22, so package.json names it.
@@ -95,11 +97,21 @@ test('walking and sprinting go at the speeds a Bedrock server steps a player at'
     const { Physics } = physicsModule;
     const air = { getBlock: () => null };
     const bedrock = Physics(bedrockRegistry(), air);
-    const java = Physics(registryFactory('26.3'), air);
+    const java = Physics(registryFactory(GAME_VERSION), air);
     // A Bedrock Dedicated Server moves a player on the ground at Java's speeds. With other numbers the bot and
     // the server drift apart, and the server puts the bot back half a block or more about once a second.
     assert.equal(bedrock.playerSpeed, java.playerSpeed, 'walking speed');
     assert.equal(bedrock.sprintSpeed, java.sprintSpeed, 'what sprinting adds');
+});
+
+test('every physics rule 26.3 plays by is listed for 26.4 too', () => {
+    // The physics library turns a rule on for the versions its list names, so a version left out of a list
+    // plays by the rule of years ago: 26.3 once fell through this, and a bot on it rose on a ladder only while
+    // it walked into one. No rule changed between the two versions that these lists hold.
+    const features = require('prismarine-physics/lib/features.json');
+    const missing = features.filter(feature => feature.versions.includes('26.3') && !feature.versions.includes('26.4'));
+    assert.deepEqual(missing.map(feature => feature.name), []);
+    assert.ok(features.some(feature => feature.versions.includes('26.4')), 'the lists name 26.4');
 });
 
 test('the pathfinder can tell a fence from a full block on Bedrock', () => {

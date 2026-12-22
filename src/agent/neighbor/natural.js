@@ -28,7 +28,7 @@ const NATURAL = new Set([
     'terracotta', 'white_terracotta', 'orange_terracotta', 'yellow_terracotta', 'brown_terracotta', 'red_terracotta',
     'light_gray_terracotta',
     // Snow and ice
-    'snow', 'snow_block', 'powder_snow', 'ice', 'packed_ice', 'blue_ice',
+    'snow', 'snow_block', 'powder_snow', 'ice', 'packed_ice', 'blue_ice', 'brittle_ice', 'icicle', 'ice_crystal',
     // Plants that grow wild
     'short_grass', 'tall_grass', 'fern', 'large_fern', 'dead_bush', 'bush', 'short_dry_grass', 'tall_dry_grass',
     'firefly_bush', 'seagrass', 'tall_seagrass', 'lily_pad', 'vine', 'glow_lichen', 'hanging_roots', 'cave_vines',

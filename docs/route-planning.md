@@ -31,8 +31,8 @@ What the bot knows comes from [perception](perception.md):
 | Never seen, near the bot (within 16 blocks), whose first cell seen straight below it (up to 8 down) is open air | **Open air:** the bot may walk through it, but it bears no weight. Ground doesn't hang in the air: a player on a pillar they built sees the drop round it. Taken for open ground, each cell beside the pillar's top that the bot looked at turned out to be air, the route moved to the unseen cells a level higher, and the bot built higher and higher into the sky |
 | Never seen, while the bot is underground | **Rock,** like the ground the bot stands on, which a route digs through (standing on something built, a dungeon's cobblestone floor, like the nearest natural ground it has seen within eight blocks). Down in a cave the open space is the cave the bot can see, and the rest is rock; taken for open ground, the rock it hadn't seen made tunnels that weren't there, and a bot climbing out of a cave planned through them, dug in, and planned again, for minutes. Underground is where it is dark over the bot's head and it sees no daylight anywhere near, as a player sees it go dark in a cave: no sky light where its head is, and none in any of the open cells it has seen within twelve blocks. Java's server sends that light; a Bedrock server sends none, so there it is worked out from the blocks, as the game does on the player's device: straight down from the sky, then spread sideways, so a cell under a ledge is lit as on Java. Judged on Bedrock by the roofs the bot had seen instead, a bot on the floor of a tall cavern, its roof out of sight, took itself for standing in daylight, and tunnelled sideways through rock it took for open ground. A dark hollow under an overhang, a few blocks from open air, is not underground: a player in it sees the daylight outside, and judged by the bot's own cell alone, every unseen cell turned to rock with each step into such a hollow and back to open ground with each step out, and the bot went in and out of it for whole trips. Daylight the bot has seen is kept in mind as it goes: the lit cell it last found counts as near until the bot is more than sixteen blocks from it any way, up a climb too, and a bot that has gone past that stays underground until the light is within twelve blocks again. Without that the answer turned on which cells the bot happened to sample at each step, and a bot climbing a dark notch in a mountainside took the ground it hadn't seen for rock three blocks up it and for open ground three blocks back, and planned into the notch and out of it for a whole trip. A guess for planning only, like the rows below |
 | Never seen, past the edge of sight, straight on from open space the bot sees | **Open ground,** underground too, up to about as far again as the bot can see: a tunnel or cave seen to run on to where sight gives out goes on past it, as a player takes a tunnel fading into the dark to go on. Taken for rock there, the far end of a long tunnel was solid to the route, which went back the way the bot came and dug through the wall beside it. Only past the edge of sight: a cell nearer that the bot doesn't see is hidden behind something. The edge is where it was when the bot last took stock of what it knows, a moment ago, not where the steps it has walked since would put it. And only from open space within sight, of that spot or of where the bot stands now: open space the bot remembers from farther off than it sees starts no such run, so what it took to lie behind that stays as it was. The rock round the tunnel and under it stays rock |
-| Never seen, under water or lake ice the bot has seen | **Water.** A frozen lake goes on under its ice: taken for open ground there, or beside the bank for the bank's rock, the cells under the ice were a floor to the route, and bots walked in under the ice and drowned. A lake's surface hides its depth, and a person takes it for deep water, not for a floor just under the surface. So a way across swims at the surface, or goes round when that is quicker |
-| Never seen, level with lake ice the bot sees beside it, over water | **That ice.** A frozen pond's ice is a sheet, and a swimmer under it sees the sheet round them and not the piece right over their head. Taken for open, that piece was a hole to swim up through: the bot rose into the ice and lost seconds of air before it planned again and broke it. Only the cells right beside ice in view, and only over water (seen, or never seen either): the bank beside a pond is not ice |
+| Never seen, under water or lake ice the bot has seen | **Water.** A frozen lake goes on under its ice: taken for open ground there, or beside the bank for the bank's rock, the cells under the ice were a floor to the route, and bots walked in under the ice and drowned. A lake's surface hides its depth, and a person takes it for deep water, not for a floor just under the surface. So a way across swims at the surface, or goes round when that is quicker Under brittle ice it is the same: the water it froze out of, or a crevasse, which is a few blocks of air and then water, and no floor either way |
+| Never seen, level with lake ice the bot sees beside it, over water | **That ice.** A frozen pond's ice is a sheet, and a swimmer under it sees the sheet round them and not the piece right over their head. Taken for open, that piece was a hole to swim up through: the bot rose into the ice and lost seconds of air before it planned again and broke it. Only the cells right beside ice in view, and only over water (seen, or never seen either): the bank beside a pond is not ice Brittle ice lies in a sheet the same way |
 | Never seen, walled in by natural ground the bot has seen, with no air seen beside it | **That ground.** Nothing could be seen past it: it is the rock behind a face the bot saw. Taken for open ground, a staircase dug up out of a cave went into rock the bot had no way to see until it had dug to it, and the bot pushed against it again and again. Air the bot looked across is seen, so a cell with open space beside it is not walled in. Like the row below, a guess for planning only |
 | Never seen, behind a face of natural ground the bot sees | **That ground,** up to eight blocks behind the face: natural ground stands between the cell and the bot's eye, as a person takes a cliff to be solid behind it. Taken for open ground, the inside of a mountain was a cave to the route, and bots at its foot dug into the face for whole trips. Past eight blocks, and above the line of sight, it is open ground again. Only behind a face: rock that is rock just because the bot is underground (the last rows) starts no such run, so it is open ground again when the bot comes up. A guess for planning only, like the rows below |
 | Never seen, beside open space the bot has seen that has no daylight and a roof of natural ground | **Rock,** like that roof, wherever the bot stands. A cave seen from outside ends where the bot's sight of it ends, as it does once the bot is inside (the row on being underground). Taken for open ground from outside, the unseen inside of a cave under a mountain was the short way through it; two steps in, the bot was underground, the same cells were rock, and no way on was left. A player takes a dark hole for a hole, not for a pass. The roof is one seen over that open cell or over an open cell next to it, since a look across a cave takes in its ceiling here and there. Under leaves, glass, ice or anything built nothing is taken: past the seen part of a wood or a house is more of it. A guess for planning only |
@@ -66,7 +66,7 @@ assume I can walk there, and look when I get to it."
   pours in. A player digs a staircase up, as down, so what falls lands on the step ahead, and is dug again
   there until it stops falling. Building a pillar up an open shaft digs nothing, and stays. So does breaking
   the ice over water the bot is swimming in: a swimmer has no stair to dig.
-- **Nor onto a spike.** Pointed dripstone and the sulfur spikes of sulfur caves are never ground a step lands on:
+- **Nor onto a spike.** Pointed dripstone, the sulfur spikes of sulfur caves and the icicles of ice caves are never ground a step lands on:
   a spike's top is a point, and one hanging from a roof can be stood on only once the block it hangs from is dug,
   when it falls, with the bot on it. Digging down through a cave's roof onto a spike it had seen from the cave
   below, a bot fell fifteen blocks and the spike killed it. A remembered spike doesn't say which way it pointed,
@@ -355,6 +355,21 @@ assume I can walk there, and look when I get to it."
   by hand), and each block of it costs about three blocks of walking on top, so a way round on ground that
   holds is taken when there is one. A bot that has sunk in digs its own way out; a walk that may not dig
   wades, and pays the price all the same.
+- **Brittle ice costs more the further it has cracked, and ice cracked through is no step.** Brittle ice is
+  the roof of an ice cave's crevasse, level with the floor, and what water turns to beside blue ice. It cracks
+  a stage the moment a player or a mob comes to stand on a block of it and a stage more for every 1.2 seconds
+  they stay, and gives way after three stages, cracking the ice beside it as it goes. The cracks show and never
+  mend, sneaking makes no difference, and under a crevasse's ice are a few blocks of air and then water,
+  between walls with no way up. The pathfinder and the bot's physics take it for a floor like any other. So a
+  step onto brittle ice the bot has seen costs about eight blocks of walking on top, and as much again for each
+  stage it has cracked: a way round on firm ground is taken when there is one, and where there is none the bot
+  crosses in one go, which costs each block one stage. A step onto ice cracked through is not planned at all:
+  it would break at the touch. A slantwise step past its corner is charged like a step onto it, as the body
+  stands on that ice for a tick and cracks it. Each block dug or set down from where the bot stands on brittle
+  ice costs eight more too, since that is work done standing still. Ice the bot only remembers is priced as whole:
+  memory keeps a block's name, not its cracks. And a bot left with nothing to do on brittle ice steps off to
+  the nearest floor that holds (`self_preservation`, [`core-hooks.md`](core-hooks.md) hook 79). The game data
+  for Bedrock 1.26.70 has the block with the same four stages, so the rule reads it there too.
 - **Deep snow is dug off a step.** Snow lies in layers, and a body stands on top of them. The pathfinder
   takes a cell with any snow in it for level ground. A step that ends on snow the bot sees lying more than a
   step's rise above where it stands (or more than a jump's, up a block) digs the snow first, for about two
@@ -377,6 +392,15 @@ assume I can walk there, and look when I get to it."
   costs the same, as a player cutting that corner is pricked by the bush or burnt by the magma under it. The edition seam says which blocks
   hurt (`hurtsAt`). Fire, lava and cobweb the pathfinder already keeps out of; cactus is solid, and no route
   walks into it.
+- **So does a step under an icicle a lamp has lit.** A hanging icicle (Java Edition 26.4's ice caves) breaks off
+  once the block light in its own cell is 5 or more, every piece but the one against the roof, at a moment of
+  its own in the next few minutes, and what it lands on is hurt by 6 for each block it fell past the first:
+  dead, from five blocks up, with no armor. So the cells under a hanging icicle the bot has seen, lit to 5 by a
+  lamp it has seen (a torch, a lantern, lava: any light of 8 or more), cost a step about ten blocks of walking
+  on top, like the others that hurt. The light is reckoned from the lamp, one less a block, round walls and not
+  through them (`src/agent/legs/icicle_falls.js`). An icicle one block long never falls, and nothing is priced
+  under it. The torch mode leaves no torch where it would light one (`world.shouldPlaceTorch`), and an idle bot
+  steps out from under one (the `self_preservation` mode).
 - **A block is placed only against something solid.** The game puts a placed block on the face clicked,
   unless the block clicked is one a placed block replaces, such as a thin layer of snow or grass: then it
   goes into that block's own cell. Nothing can be placed against air or water. The pathfinder checks
@@ -416,5 +440,5 @@ plan from. They import nothing from fair play.
 
 Tests are `tests/legs/*.test.js` (`legs_imports.test.js` keeps the legs, and every other module, from importing
 fair play); `node tests/live/legs_scenarios.js` runs them on a real server: a wall and a
-trench not seen from the start, water, ice, a pond dug into from underneath, a long trip, and the bend of a
-corridor never looked round.
+trench not seen from the start, water, ice, a pond dug into from underneath, a long trip, the bend of a
+corridor never looked round, and a crevasse under brittle ice.

@@ -10,8 +10,8 @@
 //
 // First match wins (the creeper reflex, before this one in the mode list, has rules 1 and 2):
 //   3. Health under 6, with a hostile in view or a hit felt just now: flee, far.
-//   4. A ranged mob in view aiming at the bot (a bow raised or drawn, a crossbow held up), within 16:
-//      take cover. Not whenever one is in view: at night that is the difference between a bot that
+//   4. A ranged mob in view aiming at the bot (a bow raised or drawn, a crossbow held up, ice balls in a
+//      frostbite's hand), within 16: take cover. Not whenever one is in view: at night that is the difference between a bot that
 //      works and one that keeps running. Nor one the fight will rush (fightScope), or shoot (shotTargets).
 //   5. Two or more melee mobs in view within 8 that have picked a target (or are within 5, about to): retreat
 //      from all of them. A single zombie is a fair fight; two at once killed an unarmed player in measured
@@ -31,8 +31,8 @@
 // slime or a magma cube in reach (cubeToSwipe) and its weapon in hand for phantoms (armForPhantoms).
 //
 // Gear widens rules 4 to 6 (fightScope): armed with a sword or an axe, three melee mobs at once are a fight,
-// not a crowd, and an archer (a skeleton or its kin) is rushed instead of hidden from; in a full iron set or
-// better, or with a shield as well, two archers. Measured in the fight arenas on both editions (tests/live/fight_arena.js and its Bedrock
+// not a crowd, and an archer (a skeleton or its kin, a frostbite throwing ice balls) is rushed instead of hidden from; in a full iron set or
+// better, or with a shield as well, two archers. A lone frostbite throwing is rushed bare-handed too. Measured in the fight arenas on both editions (tests/live/fight_arena.js and its Bedrock
 // twin). Under half health, or too hungry to sprint, gear counts for nothing.
 //
 // Standing orders (orders.js) change rules 4 to 6 for the mobs they name, and never rule 3. `orderOf(mob)`
@@ -71,7 +71,16 @@ export const ARMORED = 15;
 // Mobs that are no reason to run along the ground: they fly over it.
 const FLYING = new Set(['phantom', 'vex', 'bat', 'ghast']);
 
-export const isRanged = mob => RANGED.has(mob.name) || (mob.name === 'piglin' && mob.aiming);
+// A frostbite (Java Edition 26.4) is a zombie that may hold ice balls. One that does throws them at its
+// target from up to 16 blocks, one every second or two, each worth 2 or 3 health and two blocks of knock-back,
+// and fights by hand once it is close; the edition seam counts it as aiming while it throws. So it is ranged,
+// and an archer the bot rushes (armed, or bare-handed when it is the only mob about), for as long as it throws,
+// and a melee mob the rest of the time and whenever it holds nothing. By hand it is fought as a zombie is, and
+// is not among the too strong: in the arena it never landed a hit in nine fights (a zombie took 0 to 6), and
+// the three seconds of Freezing a hit gives thaw long before the seven it takes to hurt.
+const throws = mob => mob.name === 'frostbite' && Boolean(mob.aiming);
+
+export const isRanged = mob => RANGED.has(mob.name) || (mob.name === 'piglin' && mob.aiming) || throws(mob);
 export const isMelee = mob => mob.name !== 'creeper' && !isRanged(mob) && !FLYING.has(mob.name);
 /** Whether a mob could have dealt a hit just felt: one within reach, one with a target, one that shoots. */
 export const couldHaveHit = mob => mob.distance <= 6 || mob.aggressive || isRanged(mob);
@@ -94,7 +103,7 @@ export function explainsHit(mob, direction, here) {
     return (dx * direction.x + dz * direction.z) / (apart * length) >= Math.cos(HIT_SIDE_DEGREES * Math.PI / 180);
 }
 
-const isArcher = mob => ARCHERS.has(mob.name);
+const isArcher = mob => ARCHERS.has(mob.name) || throws(mob);
 // What a bow answers wherever it is in view: it flies, or keeps off and fires, out of a sword's reach.
 const SHOT_DOWN = new Set(['ghast', 'blaze', 'phantom']);
 const SHOOT_WITHIN = 48;
@@ -112,11 +121,26 @@ const CREEPER_NEAR = 7;
  * both editions, two skeletons with 4 damage at most. Under half health, or with food at 6 or less, it is the
  * lone mob again, whatever the gear.
  * @param {object} self - {health, food, armed, armor, shielded}
- * @returns {{melee: number, archers: number}}
+ * @returns {{melee: number, archers: number, thrower: boolean}} thrower: whether a lone frostbite throwing
+ *     ice balls is taken on whatever the bot holds
  */
 export function fightScope(self) {
-    if (self.health < FIGHT_HEALTH || (self.food ?? 20) <= FIGHT_FOOD || !self.armed) return { melee: 1, archers: 0 };
-    return { melee: 3, archers: (self.armor ?? 0) >= ARMORED || self.shielded ? 2 : 1 };
+    if (self.health < FIGHT_HEALTH || (self.food ?? 20) <= FIGHT_FOOD) return { melee: 1, archers: 0, thrower: false };
+    if (!self.armed) return { melee: 1, archers: 0, thrower: true };
+    return { melee: 3, archers: (self.armor ?? 0) >= ARMORED || self.shielded ? 2 : 1, thrower: true };
+}
+
+/**
+ * Whether the archers that have come for the bot are within what its gear takes on, beside `melee` melee mobs.
+ * Bare-handed that is none, but for a frostbite throwing ice balls with nothing else about: it is the one mob.
+ * Unlike a skeleton it walks up to the bot as it throws, so hiding from it only puts the fight off. In the
+ * arena, by the bot's own judgment, bare hands beat it four times in four for 6 to 12 damage; hidden from
+ * instead, as a skeleton is, the bot died three times in four.
+ */
+function archersInScope(archers, melee, scope) {
+    if (melee > scope.melee) return false;
+    if (archers.length <= scope.archers) return true;
+    return scope.thrower && melee === 0 && archers.length === 1 && throws(archers[0]);
 }
 
 const ignore = { stance: 'ignore' };
@@ -169,7 +193,7 @@ export function decideMobThreat(mobs, self, { hits = [], now = Date.now(), owner
     const archers = seen.filter(mob => own(mob) && isArcher(mob) && comesFor(mob));
     // An archer the fight will rush: armored enough, not too many of them or of the rest, and not one the fight
     // gave up on (out of reach, or its hits didn't land).
-    const rushed = mob => isArcher(mob) && archers.length <= scope.archers && coming.length <= scope.melee && !gaveUp(mob.id);
+    const rushed = mob => isArcher(mob) && archersInScope(archers, coming.length, scope) && !gaveUp(mob.id);
 
     // 4. A mob aiming at the bot: out of its line of sight, unless the fight will rush it or shoot it.
     const aiming = seen.find(mob => own(mob) && isRanged(mob) && mob.aiming && mob.distance <= AIM_WITHIN && !rushed(mob) && !shooting(mob));
@@ -256,9 +280,11 @@ export function chooseFight(mobs, self, { reachable = () => true, ownerOf = () =
     const scope = fightScope(self);
     const there = mobs.filter(mob => mob.seenNow && stanceOf(mob) !== 'ignore');
     const melee = there.filter(mob => isMelee(mob) && mob.aggressive && mob.distance <= CROWD_WITHIN);
-    const archers = scope.archers > 0 ? there.filter(mob => isArcher(mob) && comesFor(mob)) : [];
+    // Archers count where the gear takes any on; where it takes none, a lone frostbite throwing still does.
+    const aimed = there.filter(mob => isArcher(mob) && comesFor(mob));
+    const archers = scope.archers > 0 || (aimed.length > 0 && archersInScope(aimed, melee.length, scope)) ? aimed : [];
     if (melee.length + archers.length === 0) return null;
-    if (melee.length > scope.melee || archers.length > scope.archers) return null;
+    if (!archersInScope(archers, melee.length, scope)) return null;
     // Others close by that haven't picked a target yet soon will: they count too.
     if (there.filter(mob => isMelee(mob) && mob.distance <= CROWD_WITHIN).length > scope.melee) return null;
     if ([...melee, ...archers].some(mob => TOO_STRONG.has(mob.name))) return null;
@@ -296,7 +322,9 @@ export function shotTargets(mobs, self, { shootable = () => true, ownerOf = () =
     };
     return seen
         .filter(mob => stanceOf(mob) === null || stanceOf(mob) === 'fight')
-        .filter(mob => (SHOT_DOWN.has(mob.name) && mob.distance <= SHOOT_WITHIN) || (isArcher(mob) && comesFor(mob)))
+        // The bow-carrying archers only: how the bow is used on them is Mindcraft-CE's, which knows them by name.
+        // A frostbite throwing ice balls comes to the bot by itself, and is met with the sword or hidden from.
+        .filter(mob => (SHOT_DOWN.has(mob.name) && mob.distance <= SHOOT_WITHIN) || (ARCHERS.has(mob.name) && comesFor(mob)))
         .filter(mob => free(mob) && shootable(mob))
         .sort((a, b) => a.distance - b.distance);
 }
@@ -343,7 +371,8 @@ export function armForPhantoms(mobs, self) {
  * fights in place, hitting whichever is in reach). The same mobs chooseFight would take on: one that has
  * come for the bot and is in view, and that an order tells it to fight, or that it would fight on its own
  * (a melee mob, not one too strong). Never one it was told to leave alone or back away from, one it gave
- * up on, or one another reflex has taken. An archer only when the gear's scope takes archers on.
+ * up on, or one another reflex has taken. An archer only when the gear's scope takes archers on (a frostbite
+ * throwing, whenever the bot is fit to fight).
  * @param {object} mob - as for decideMobThreat
  * @param {object} [extra] - ownerOf, givenUp and orderOf, as for chooseFight, and the gear's `scope` (fightScope)
  */
@@ -354,7 +383,7 @@ export function joinsFight(mob, { ownerOf = () => null, givenUp = () => false, o
     const stance = orderOf(mob)?.stance ?? null;
     if (stance === 'fight') return true;
     if (stance !== null) return false;
-    return (isMelee(mob) && !TOO_STRONG.has(mob.name)) || (isArcher(mob) && scope.archers > 0);
+    return (isMelee(mob) && !TOO_STRONG.has(mob.name)) || (isArcher(mob) && (scope.archers > 0 || Boolean(scope.thrower && throws(mob))));
 }
 
 /**

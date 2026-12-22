@@ -54,6 +54,7 @@ import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
 import { patchRoutePricing } from '../library/place_costs.js';
 import { editionOf } from '../edition/index.js';
+import { broughtDown, cellsUnder } from './icicle_falls.js';
 
 const legsOf = new WeakMap();      // bot -> its fair legs
 const VIEW = Symbol('believedView'); // on a Movements object: a copy of it that reads the believed world
@@ -86,6 +87,19 @@ const WAY_KEPT = 0.75;
 // out of the way, as a player does, and each block of it dug costs this much on top: a way round on snow that
 // holds, or on bare ground, up to a few times as long is taken instead.
 const POWDER_PRICE = 3;
+// Brittle ice cracks under whoever comes to stand on it, and then gives way: the roof over an ice cave's crevasse,
+// and what water turns to beside blue ice. Each time a player or a mob steps onto a block of it, it cracks a
+// stage further, and a stage more for every 1.2 seconds they stay; three stages show, and ice cracked through
+// breaks at the next touch, cracking the ice beside it a stage as it goes. Sneaking makes no difference, and
+// the cracks never mend. Under a crevasse's ice are a few blocks of air and then water, between walls with no
+// way up. Neither the pathfinder nor the bot's physics knows any of this, and both take it for a floor. A player
+// goes round brittle ice, crosses fresh ice without stopping where there is no other way, keeps off ice that
+// has cracked, and never sets foot on ice cracked through. So a step onto brittle ice the bot has seen costs
+// this much on top, and as much again for each stage it has cracked; a step onto ice cracked through is no step
+// (onBrittleIce). A block dug or set down from where the bot stands on brittle ice costs this much on top
+// too: the work is done standing still.
+const BRITTLE_PRICE = 8;
+const CRACKED_THROUGH = 3;
 // Snow lying too deep to step up onto is dug off the step (digDeepSnow), and costs this much on top: about the
 // time the dig takes by hand, so a way beside it on snow the bot can walk onto is taken when there is one.
 const DEEP_SNOW_PRICE = 2;
@@ -96,6 +110,10 @@ const DEEP_SNOW_PRICE = 2;
 // where the walk may dig (they break at a touch), for this much on top.
 const HURT_PRICE = 10;
 const CLEAR_PRICE = 3;
+// A step under a hanging icicle that a lamp the bot has seen lights to 5 or more costs the same on top: such an
+// icicle breaks off within a few minutes and falls, and what it lands on is hurt by 6 a block it fell past the
+// first (icicle_falls.js). The moment is chance, so a walk under one is seldom hit, and a player who
+// knows goes round all the same, and passes under only where there is no other way.
 // A step beside lava the bot has seen, level with the feet or with the ground under them, costs this much on top.
 // The pathfinder keeps out of lava but walks right along its edge, and a bot is carried on: it slides on ice, it
 // is knocked aside, the walk lets go of its keys when a route is planned again. On Bedrock bots crossing the ice
@@ -508,15 +526,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         cell.inferred = true;
         return cell;
     };
+    // Ice that lies over water: the ice a pond or lake freezes over with, and brittle ice, which roofs the water
+    // of an ice cave's crevasse and is what water turns to beside blue ice.
+    const OVER_WATER_ICE = /^(ice|brittle_ice)$/;
     // The ice of a frozen pond or lake is a sheet: a cell never seen, level with ice the bot sees beside it and
     // with water under it (seen, or not seen either), is taken for more of that ice. A swimmer under the ice
-    // sees the sheet round them and not the piece right over their head. The ice seen beside it, or null.
+    // sees the sheet round them and not the piece right over their head. Brittle ice lies in a sheet the same
+    // way. The ice seen beside it, or null.
     const LEVEL_SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
     function iceSheet(x, y, z) {
         let like = null;
         for (const [dx, , dz] of LEVEL_SIDES) {
             const beside = seen(x + dx, y, z + dz);
-            if (beside && javaName(beside) === 'ice') { like = beside; break; }
+            if (beside && OVER_WATER_ICE.test(javaName(beside))) { like = beside; break; }
         }
         if (!like || wasOpen(x, y - 1, z)) return null;
         const under = seen(x, y - 1, z);
@@ -781,9 +803,9 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 }
         return false;
     }
-    // Blocks the daylight comes through, which are no roof to the light: leaves, glass, and the clear ice a pond
-    // freezes over with. A player in a frozen pond sees the daylight through the ice.
-    const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$/;
+    // Blocks the daylight comes through, which are no roof to the light: leaves, glass, the clear ice a pond
+    // freezes over with, and the brittle ice over a crevasse's water. A player in a frozen pond sees the daylight through the ice.
+    const LETS_DAYLIGHT = /leaves|glass|^ice$|^frosted_ice$|^brittle_ice$/;
     function roofOver(x, y, z) {
         freshen(); // the roofs kept are numbered as the believed list is
         return nearestRoof(x, y + 1, z) < Infinity;
@@ -861,8 +883,10 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             let walls;
             // Under lake ice is water, as under water: a person knows a frozen lake goes on under its ice. Taken
             // for open ground there (or, beside the bank, for the bank's rock behind its face), the cells under
-            // the ice were a floor to walk on, and bots walked in under the ice and drowned.
-            block = cover && water && (isWater(cover) || javaName(cover) === 'ice') ? waterCell(x, y, z)
+            // the ice were a floor to walk on, and bots walked in under the ice and drowned. Under brittle ice
+            // it is the same: the water it froze out of, or a crevasse, which is a few blocks of air and then
+            // water, and no floor either way.
+            block = cover && water && (isWater(cover) || OVER_WATER_ICE.test(javaName(cover))) ? waterCell(x, y, z)
                 : cover && isEarth(cover) ? earthCell(x, y, z, cover)
                 : (walls = iceSheet(x, y, z)) ? earthCell(x, y, z, walls)
                 : openBeyond(x, y, z)
@@ -883,7 +907,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         if (seen(x, y, z)) return 'seen';
         if (wasOpen(x, y, z)) return 'wasOpen';
         const cover = coverOver(x, y, z);
-        if (cover && water && (isWater(cover) || javaName(cover) === 'ice')) return 'underWater';
+        if (cover && water && (isWater(cover) || OVER_WATER_ICE.test(javaName(cover)))) return 'underWater';
         if (cover && isEarth(cover)) return 'cover';
         if (iceSheet(x, y, z)) return 'iceSheet';
         if (openBeyond(x, y, z)) return 'beyond';
@@ -1105,13 +1129,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return typeof goalY !== 'number' || move.y >= goalY;
     }
 
-    // A spike (pointed dripstone, or a sulfur cave's sulfur spike) is never ground a step lands on. Its top is a
+    // A spike (pointed dripstone, a sulfur cave's sulfur spike, or an ice cave's icicle) is never ground a step lands on. Its top is a
     // point, not a floor. One hanging from a roof can only be stood on once the block it hangs from is dug, and
     // then it falls, with the bot on it: digging down through a cave's roof onto a spike seen from the cave
     // below, bots fell fifteen blocks, and the spike that fell with them killed them. A remembered spike comes
     // back in its default state, which says nothing of which way it pointed, so this goes by its name alone.
     // Both editions use the same names.
-    const SPIKE = /^(pointed_dripstone|sulfur_spike)$/;
+    const SPIKE = /^(pointed_dripstone|sulfur_spike|icicle)$/;
 
     // Where the fall of a step down ends up counting from. A vine slows a fall and the fall starts again below it,
     // so down a column of vines the bot knows of, it is the lowest vine over the landing; otherwise the step's
@@ -1347,6 +1371,39 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return [0, 1, 2].some(dy => isPowder(believed(node.x, node.y + dy, node.z)));
     }
 
+    /**
+     * How far brittle ice the bot has seen has cracked: 0 for whole ice to 3 for ice cracked through, and null
+     * for any other block. The cracks show on the ice, so a block in view tells its own. Ice the bot only
+     * remembers, or takes for more of a sheet it sees, is taken for whole: memory keeps a block's name, not
+     * its cracks. Brittle ice has the same name and the same `age` on both editions.
+     */
+    function cracks(block) {
+        if (!block || block.unseen || javaName(block) !== 'brittle_ice') return null;
+        if (block.inferred || block.rememberedAt !== undefined) return 0;
+        let age = 0;
+        try { age = Number(block.getProperties?.().age ?? 0); } catch { /* a block without states: whole, for all the bot can tell */ }
+        return Number.isFinite(age) ? age : 0;
+    }
+
+    /**
+     * Brittle ice a step touches, priced by how far it has cracked, and the work a step does standing on
+     * it (BRITTLE_PRICE). Returns false for a step onto ice cracked through, which is a fall and not a step.
+     * A slantwise step goes over the corner where its cell meets the two beside it, and a body never keeps to that
+     * line to the inch: it stands on one of the two for a tick, which cracks brittle ice there as a step onto it
+     * does. So they count as where it lands, and a crevasse is walked round with its corner left alone.
+     */
+    function onBrittleIce(node, move) {
+        const touched = [cracks(believed(move.x, move.y - 1, move.z))];
+        if (move.x !== node.x && move.z !== node.z)
+            touched.push(cracks(believed(move.x, node.y - 1, node.z)), cracks(believed(node.x, node.y - 1, move.z)));
+        const worst = Math.max(...touched.map(age => age ?? -1));
+        if (worst >= CRACKED_THROUGH) return false;
+        if (worst >= 0) move.cost += BRITTLE_PRICE * (1 + worst);
+        const work = (move.toBreak?.length ?? 0) + (move.toPlace?.length ?? 0);
+        if (work && cracks(believed(node.x, node.y - 1, node.z)) !== null) move.cost += BRITTLE_PRICE * work;
+        return true;
+    }
+
     // How high a body stands above the floor of a cell it walks into: the top of a low block lying in it, such
     // as layers of snow or a carpet. The pathfinder takes such a cell for empty. Only what lies on the floor
     // across the middle of the cell is stood on: a ladder's plate, which Bedrock's data gives as a shape in a
@@ -1393,6 +1450,49 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         return true;
     }
 
+    // The cells under hanging icicles that a lamp the bot has seen will bring down: where one lands. Worked out
+    // every two seconds at most, and from nothing at all until the bot has seen an icicle: the lamps and the
+    // icicles are both from what it saw, and the light is reckoned from each lamp (lampsNear), as isDark's is.
+    const icicleType = bot.registry.blocksByName?.icicle?.id ?? null;
+    let icicleFalls = new Set(), icicleFallsAt = -Infinity;
+    function underLitIcicles() {
+        const t = clock();
+        if (t - icicleFallsAt < 2000) return icicleFalls;
+        icicleFallsAt = t;
+        icicleFalls = new Set();
+        if (icicleType === null || !edition?.hangs) return icicleFalls;
+        let icicles = [];
+        try { icicles = getPerception()?.findBlocks({ matching: [icicleType], maxDistance: 48, count: 256 }) ?? []; } catch { /* none known */ }
+        if (!icicles.length) return icicleFalls;
+        const cells = new Map();
+        const at = (x, y, z) => {
+            const k = `${x},${y},${z}`;
+            if (!cells.has(k)) cells.set(k, getPerception()?.believedAt(x, y, z, sightRange) ?? null);
+            return cells.get(k);
+        };
+        const world = {
+            // one the bot only remembers is known by name, not which way it points: taken to hang, as nearly all do
+            hangsAt: (x, y, z) => { const block = at(x, y, z); return block?.type === icicleType && (block.rememberedAt !== undefined || edition.hangs(block)); },
+            opacityAt: (x, y, z) => { const block = at(x, y, z); return block ? bot.registry.blocks[block.type]?.filterLight ?? 0 : 0; },
+            openAt: (x, y, z) => { const block = at(x, y, z); return !block || block.boundingBox === 'empty'; },
+        };
+        for (const lamp of lampsNear()) {
+            for (const piece of broughtDown(lamp.pos, lamp.light, icicles, world)) {
+                for (const cell of cellsUnder(piece, world)) icicleFalls.add(`${cell.x},${cell.y},${cell.z}`);
+            }
+        }
+        return icicleFalls;
+    }
+
+    /**
+     * A step that puts the bot's body under a lit hanging icicle, priced like any step that would hurt.
+     */
+    function priceIcicles(node, move) {
+        const falls = underLitIcicles();
+        if (!falls.size) return;
+        if (falls.has(`${move.x},${move.y},${move.z}`) || falls.has(`${move.x},${move.y + 1},${move.z}`)) move.cost += HURT_PRICE;
+    }
+
     /**
      * Blocks the bot has seen that would hurt it on a step: in the cells its body goes through (a berry bush, a
      * wither rose), broken out of the way where the walk may dig and priced either way, and the ground it
@@ -1430,8 +1530,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     /**
      * Adds the prices to the steps from a cell: a drop of two blocks or more (straight down is digging, and
-     * left alone), a step onto dark ground, a step through powder snow or into something that hurts, a step
-     * beside lava, and a running jump across a gap.
+     * left alone), a step onto dark ground, a step through powder snow, onto brittle ice or into something that
+     * hurts, a step beside lava, and a running jump across a gap.
      */
     // Is a cell under water and under a roof: water at the feet and the head, and over the head water that ends,
     // within a breath's swim, in something solid? A bot that swam in under the ice of a frozen lake rose against
@@ -1661,12 +1761,13 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
 
     function priceSteps(movements, node, neighbors) {
         freshen(); // the dark and the lava kept are numbered as the believed list is
-        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move));
+        neighbors = neighbors.filter(move => digDeepSnow(movements, node, move) && !climbsOutOfPowder(movements, node, move) && onBrittleIce(node, move));
         const flood = floodAt(movements, node);
         for (const move of neighbors) {
             if (flood > 1 && !isWater(movements.getBlock(move, 0, 0, 0)) && floodsInto(movements, node, move)) move.flood = flood - 1;
             digPowder(movements, node, move);
             priceHurt(movements, node, move);
+            priceIcicles(node, move);
             if (Math.abs(move.x - node.x) > 1 || Math.abs(move.z - node.z) > 1) move.cost += LEAP_PRICE;
             if (move.toPlace?.length) move.cost += PLACE_PRICE * move.toPlace.length;
             if (node.y - move.y >= 2) {

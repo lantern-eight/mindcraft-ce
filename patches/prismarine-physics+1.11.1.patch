@@ -1,8 +1,7 @@
 diff --git a/node_modules/prismarine-physics/index.js b/node_modules/prismarine-physics/index.js
-index 93485e6..7bcfc25 100644
 --- a/node_modules/prismarine-physics/index.js
 +++ b/node_modules/prismarine-physics/index.js
-@@ -37,6 +37,9 @@ function Physics (mcData, world) {
+@@ -38,6 +38,9 @@ function Physics (mcData, world) {
    const lavaIds = [blocksByName.lava.id, blocksByName.flowing_lava ? blocksByName.flowing_lava.id : -1]
    const ladderId = blocksByName.ladder.id
    const vineId = blocksByName.vine.id
@@ -12,7 +11,7 @@ index 93485e6..7bcfc25 100644
    const scaffoldingId = blocksByName.scaffolding ? blocksByName.scaffolding.id : -1 // 1.14+
  
    // Every trapdoor, by name: wood, iron, bamboo, pale oak and the copper ones. (Before 1.13 the wooden one was
-@@ -493,7 +496,7 @@ function Physics (mcData, world) {
+@@ -494,7 +497,7 @@ function Physics (mcData, world) {
    function isOnLadder (world, pos) {
      const block = world.getBlock(pos)
      if (!block) { return false }
