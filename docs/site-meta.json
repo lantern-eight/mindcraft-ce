@@ -235,6 +235,13 @@
       "nav_title": "Gym"
     },
     {
+      "source": "model-notes.md",
+      "target": "model-notes.md",
+      "title": "Model notes",
+      "description": "Which models have played in the gym, and how each one went.",
+      "order": 95
+    },
+    {
       "source": "FAQ.md",
       "target": "faq.md",
       "title": "FAQ and common issues",
