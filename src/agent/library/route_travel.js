@@ -15,6 +15,8 @@ import { getServiceUrl, getDimension, isOverworld, serviceHeaders } from '../top
 import { actionContext, onActionCleanup } from '../action_context.js';
 import { toolResult } from '../tool_result.js';
 import { getNearbyPlayers, isChunkLoaded } from './world.js';
+import { ask } from '../framework/index.js';
+import { ROUTE_MEMORY } from './points.js';
 
 // ---- tunables ----
 export const NEAR_DISTANCE = 96;          // blocks: with a y and a loaded target chunk, plain pathing is used below this
@@ -204,7 +206,7 @@ function defaultDeps() {
         moveAway: defaultMoveAway,
         now: () => Date.now(),
         sleep: defaultSleep,
-        nearbyPlaces: (agent, pos, radius) => agent.memory?.placesNear?.(pos.x, pos.z, radius) ?? [],
+        nearbyPlaces: (agent, pos, radius) => ask(agent, ROUTE_MEMORY)?.placesNear(pos.x, pos.z, radius) ?? [],
         settlementInside: fetchSettlementInside,
         log: (bot, message) => { if (bot) bot.output = `${bot.output ?? ''}${message}\n`; },
     };
@@ -317,13 +319,13 @@ function bridgeName(b) {
 
 /** The bot walked this bridge end to end: say so in the trip report and keep it as an observed place. */
 function recordBridge(trip, b) {
-    const memory = trip.agent.memory;
+    const memory = ask(trip.agent, ROUTE_MEMORY);
     trip.phrase(`crossed the bridge (${b.length} blocks)`);
     const name = bridgeName(b);
     if (trip.recorded.has(name)) return;
     trip.recorded.add(name);
-    if (!memory?.enabled || memory.lookup?.(name)) return;
-    memory.rememberHere?.(name, (b.a.x + b.b.x) / 2, b.deck_y ?? b.a.y, (b.a.z + b.b.z) / 2);
+    if (!memory?.enabled || memory.lookup(name)) return;
+    memory.rememberHere(name, (b.a.x + b.b.x) / 2, b.deck_y ?? b.a.y, (b.a.z + b.b.z) / 2);
 }
 
 // ---- hand-back checks (cheap, synchronous unless noted) ----
@@ -497,7 +499,7 @@ function handBack(trip, status, code, why, extra = '') {
 }
 
 function logTrip(trip, text) {
-    try { trip.agent.memory?.logExperience?.(text); } catch { /* experience logging never breaks travel */ }
+    try { ask(trip.agent, ROUTE_MEMORY)?.logExperience(text); } catch { /* experience logging never breaks travel */ }
 }
 
 // ---- leg deadline ----

@@ -24,7 +24,7 @@ import { askerOf } from '../turn/asker.js';
 import { shapeForTrip } from '../library/trip_way.js';
 import { OPEN_BLOCK } from '../body/points.js';
 import { RESULT } from '../turn/points.js';
-import { TRAVEL_GUIDE } from '../library/points.js';
+import { ROUTE_MEMORY, TRAVEL_GUIDE } from '../library/points.js';
 import { SAVED_PLACES } from '../points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
@@ -262,11 +262,7 @@ function setup(ctx) {
     // Saved places (!rememberHere, !goToRememberedPlace) live in world memory, as places, over the agent's own bank.
     if (agent.memory_bank) ctx.provide(SAVED_PLACES, placeBank(() => handle[STORE], agent.memory_bank));
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
-    if (agent.memory == null) {
-        const routes = routeMemory(() => handle[STORE]);
-        agent.memory = routes;
-        ctx.own(() => { if (agent.memory === routes) delete agent.memory; });
-    }
+    ctx.provide(ROUTE_MEMORY, routeMemory(() => handle[STORE]));
 
     agent.worldMemory = handle;
     ctx.own(() => { if (agent.worldMemory === handle) delete agent.worldMemory; });

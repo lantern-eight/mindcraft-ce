@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// What a routed trip asks of memory (agent.memory), answered from world memory's places and trail.
+// What a routed trip asks of memory (the slot ROUTE_MEMORY), answered from world memory's places and trail.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlaces } from '../../src/agent/memory/places.js';

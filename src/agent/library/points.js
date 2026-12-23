@@ -156,3 +156,14 @@ export const LONG_WALK = defineSlot({ name: 'long_walk', about: 'Another way of 
  * long walk is made as it is.
  */
 export const MAP_ROUTE = defineSlot({ name: 'map_route', about: 'Routes a long walk over a map first' });
+
+/**
+ * What a trip routed over the map (route_travel.js) asks of what the bot remembers:
+ * `{ enabled, placesNear(x, z, radius), lookup(name), rememberHere(name, x, y, z), logExperience(text) }`.
+ *
+ * `placesNear` gives the named places near the way, `{ name, x, z, visited, lastVisitTs }` each, and coming to one
+ * the bot hasn't been to lately hands the trip back. `enabled`, `lookup` and `rememberHere` keep a bridge the bot
+ * walked across as a place, unless it is one already. `logExperience` is told how a trip that stopped short ended.
+ * World memory answers from its places and trail. With no answer no place hands a trip back and no bridge is kept.
+ */
+export const ROUTE_MEMORY = defineSlot({ name: 'route_memory', about: 'What a trip routed over the map asks of what the bot remembers' });

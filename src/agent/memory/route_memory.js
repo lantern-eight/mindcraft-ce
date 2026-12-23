@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: CC0-1.0
 // What Mindcraft-CE's map routing asks of the bot's memory, answered from world memory.
 //
-// A routed trip (library/route_travel.js) reads `agent.memory` for three things: the named places near its way,
-// to hand the trip back on coming to one the bot hasn't been to lately; whether a bridge it walked across is
-// already a place, to keep it as one if not; and a line on how each trip that stopped short ended. Mindcraft-CE
-// puts nothing at `agent.memory`, so all three were left unanswered there. Here they are world memory's places
-// and trail, so under fair play they hold only what the bot saw, walked, or was told.
+// A routed trip (library/route_travel.js) asks the slot `ROUTE_MEMORY` (library/points.js) for three things: the
+// named places near its way, to hand the trip back on coming to one the bot hasn't been to lately; whether a bridge
+// it walked across is already a place, to keep it as one if not; and a line on how each trip that stopped short
+// ended. The answers here are world memory's places and trail, so under fair play they hold only what the bot saw,
+// walked, or was told.
 //
 // "Lately" is when the bot last walked inside the place, by the trail it laid there. A place it has seen but
 // never walked into has no visit, and is one it hasn't been to lately; a place a player told it of and it has

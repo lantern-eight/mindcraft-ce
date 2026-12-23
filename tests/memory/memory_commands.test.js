@@ -11,6 +11,8 @@ import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { initModes } from '../../src/agent/modes.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { worldQueries } from '../../src/agent/library/world_queries.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { ROUTE_MEMORY } from '../../src/agent/library/points.js';
 import { fairPlayAsAtStart } from '../helpers/fair_play_at_start.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { savedPlacesOf } from '../../src/agent/points.js';
@@ -209,9 +211,10 @@ test('world_memory: true turns it all on through the fair-play installer, per wo
         assert.equal(storeOf(agent).places.byName('door').kind, 'named', 'a saved spot inside a named site is a place of its own');
         assert.deepEqual(savedPlacesOf(agent).recallPlace('door'), [1, 1, 1]);
         assert.deepEqual(agent.memory_bank.recallPlace('door'), [1, 1, 1], 'and the agent\'s own bank holds it too');
-        // A routed trip asks the same places (agent.memory, memory/route_memory.js).
-        assert.equal(agent.memory.enabled, true);
-        assert.deepEqual(agent.memory.placesNear(0, 0, 10).map(place => place.name), ['door', 'hut']);
+        // A routed trip asks the same places (memory/route_memory.js).
+        const routes = ask(agent, ROUTE_MEMORY);
+        assert.equal(routes.enabled, true);
+        assert.deepEqual(routes.placesNear(0, 0, 10).map(place => place.name), ['door', 'hut']);
 
         // A new dimension gets a memory of its own; the old one is saved on the way out.
         bot.game.dimension = 'the_nether';
