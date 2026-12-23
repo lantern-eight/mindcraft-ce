@@ -2618,6 +2618,31 @@ test('snow lying too deep to step up onto is dug off the step, and snow the bot 
     assert.ok(movesFrom(noDig, 5, 1, 0)['6,1,0'], 'but along it, yes');
 });
 
+test('snow is dug where a body standing on it has no room under what hangs over', () => {
+    // Snow along a level strip, two layers deep (an eighth of a block stood on) as far as x 2 and three (a quarter)
+    // from x 3, with leaves two blocks over the ground from x 4 to x 6 and at x 1.
+    const snowy = w => {
+        for (let x = 0; x <= 8; x++) w.set('snow', x, 1, 0, { layers: x <= 2 ? 2 : 3 });
+        w.fill('spruce_leaves', [4, 3, 0], [6, 3, 0]);
+        w.set('spruce_leaves', 1, 3, 0);
+    };
+    const { bot, lookAround } = setup(snowy, { position: [3.5, 1, 2.5] });
+    lookAround();
+    const movements = new pf.Movements(bot);
+    const digs = (x, to, toBreak = []) => movements.getNeighbors({ x, y: 1, z: 0, remainingBlocks: 0, toBreak })
+        .find(move => move.hash === `${to},1,0`)?.toBreak.map(b => `${b.x},${b.y},${b.z}`);
+    assert.deepEqual(digs(2, 1), [], 'an eighth of a block up, a body fits under the leaves');
+    assert.deepEqual(digs(3, 4), ['4,1,0', '3,1,0'], 'a quarter up it does not: the snow it steps onto and the snow it goes in from are dug');
+    assert.deepEqual(digs(4, 5, [new Vec3(4, 1, 0)]), ['5,1,0'], 'on the ground already, only the snow ahead');
+    assert.deepEqual(digs(7, 8), [], 'in the open it is walked over');
+    assert.deepEqual(digs(6, 7, [new Vec3(6, 1, 0)]), ['7,1,0'], 'the way out too: the body is still under the leaves as it steps up');
+
+    const noDig = new pf.Movements(bot);
+    noDig.canDig = false;
+    assert.equal(movesFrom(noDig, 3, 1, 0)['4,1,0'], undefined, 'a walk that may not dig has no such step');
+    assert.ok(movesFrom(noDig, 7, 1, 0)['8,1,0'], 'but it has the ones in the open');
+});
+
 test('no step goes across a corner between deep snow on both sides', () => {
     // A field of deep snow with thin snow before it. A step across a corner passes between the two cells beside
     // it: a body squeezes by one of them when the other is open, and not between two it can't step up onto.
