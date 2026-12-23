@@ -69,7 +69,8 @@ You remember sand 180 blocks west, at -40, 63, 2. Go there, or explore another w
   spot towards its heading where the bot has seen room to stand, as a person in a cave follows the passage
   they can see, however short: every block along that way is looked at, so the mouth of a side passage seen
   only a few blocks in round a corner counts. It never goes back to a spot it has stood on during the walk, so it doesn't
-  step back and forth round a bend. Before it gives up a way where it has seen no room, it turns to face that
+  step back and forth round a bend. Nor to one within four blocks of those, unless that is all the room it sees that way:
+  stopped against the corner of a bend, it takes the step or two it can see, and looks on from there. Before it gives up a way where it has seen no room, it turns to face that
   way and waits for world memory to take in the view, as a person in a cave looks down a passage before
   deciding it goes nowhere. A way it still sees no room along is shut from that spot only: a few steps on,
   round a corner, it may open up. This needs world memory; without it, a stretch underground is a level

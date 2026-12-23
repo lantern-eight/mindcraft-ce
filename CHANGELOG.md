@@ -86,6 +86,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **With a bow, the bot turns to a skeleton at the edge of its screen and shoots it,** instead of hiding. Only the
   skeleton's legs showed there, so the bot hadn't looked at the air up to its head and took the shot for blocked. It
   ran out of range, and stayed there without a shot fired. The same goes for a ghast, a blaze and a phantom.
+- **Exploring underground goes on round a bend it stopped just short of.** With its last stop against the corner, the
+  bot saw only the first step or two of the passage on, took them for a spot it had already been to, and said that every
+  way was blocked. It now takes the step and looks from there.
 
 ## [3.2.0] - 2026-12-24
 
