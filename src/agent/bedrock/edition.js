@@ -1007,6 +1007,18 @@ export const bedrockEdition = Object.freeze({
         return false;
     },
 
+    /**
+     * Whether a hanging icicle's piece holds to the roof whatever the light (see Java's answer). Bedrock keeps it
+     * in the block, as `attached_bit`, and goes by that and not by what is over the piece (watched on 1.26.71). A
+     * piece set against the roof by hand, or by the world as it is made, has it.
+     */
+    holdsToRoof(block) {
+        try {
+            const attached = block?.getProperties?.()?.attached_bit;
+            return attached === undefined ? null : attached === 1 || attached === true || attached === 'true';
+        } catch { return null; }
+    },
+
     /** Whether a spike hangs from a ceiling (see Java's). Bedrock says it in the block's `hanging`, 1 or true. */
     hangs(block) {
         if (!block?.name) return false;

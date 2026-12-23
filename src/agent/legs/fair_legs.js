@@ -1520,6 +1520,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         const world = {
             // one the bot only remembers is known by name, not which way it points: taken to hang, as nearly all do
             hangsAt: (x, y, z) => { const block = at(x, y, z); return block?.type === icicleType && (block.rememberedAt !== undefined || edition.hangs(block)); },
+            holdsAt: (x, y, z) => { const block = at(x, y, z); return block && block.rememberedAt === undefined ? edition.holdsToRoof(block) : null; },
             opacityAt: (x, y, z) => { const block = at(x, y, z); return block ? bot.registry.blocks[block.type]?.filterLight ?? 0 : 0; },
             openAt: (x, y, z) => { const block = at(x, y, z); return !block || block.boundingBox === 'empty'; },
         };

@@ -940,6 +940,18 @@ export const javaEdition = Object.freeze({
     },
 
     /**
+     * Whether a hanging icicle's piece holds to the roof whatever the light, or null where the game goes by what is
+     * over the piece: on Java the one with no icicle over it holds, and every other breaks off when it is lit. (Its
+     * `attached` state says how it was placed, and the server doesn't read it for this.)
+     *
+     * @param {object} block - a hanging icicle's block
+     * @returns {boolean|null}
+     */
+    holdsToRoof() {
+        return null;
+    },
+
+    /**
      * What a melee hit with an item does: its damage at full strength, and how long a swing takes to
      * recharge to full strength. On Java every swing (and every change of the item in hand) empties the
      * attack meter, which refills over 20 ticks divided by the item's attack speed; a swing before it is full

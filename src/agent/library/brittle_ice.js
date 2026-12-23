@@ -10,7 +10,7 @@
 // A walk over brittle ice is the route's business: fair legs prices each step onto it by how far it has cracked,
 // and plans none onto ice cracked through (src/agent/legs/fair_legs.js, BRITTLE_PRICE). This is the rest: a bot
 // with nothing to do that finds itself standing on it steps off, called from `self_preservation`. The same name
-// and the same cracks on both editions (Java 26.4, Bedrock 1.26.70).
+// and the same clock on both editions (watched on Java 26.4 and Bedrock 1.26.71).
 //
 // Blocks are read through world.js's provider: under fair play, what the bot sees, touches and remembers.
 import Vec3 from 'vec3';
