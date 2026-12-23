@@ -33,6 +33,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot no longer misses what a server sends in the moment it connects.** Its plugins were set up a millisecond or
   more after the connection began, and a packet read before that, the login among them, was lost. The fix is u9g's, in
   the mineflayer fork (`v4.39.0-int.8`).
+- **The bot wades into water a step down to fetch what fell in.** Where the bank hides the bottom, as beside a strip
+  of water one block wide, no way led in, and a piece of the sugar cane it had cut was left lying there.
 - **The bot finishes off what it was sent to kill.** Asked for a cow it had its back to, it could fight its memory of
   where the cow stood, swinging at the spot while the cow was a few blocks off. And a bot that had come up to a mob it
   followed could stand up to four blocks from it, out of reach, when the mob was knocked back a little and stayed

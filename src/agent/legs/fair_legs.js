@@ -1297,6 +1297,11 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             // from where the bot is, not back down the whole stair it came up by.
             if (!leap && move.y === node.y - 1 && move.toBreak?.some(b => b.x === move.x && b.y === move.y && b.z === move.z)
                 && ((notBelowGoal(move) && (deepRock() || deepGoal())) || ducksUnderBreach(move))) return true;
+            // Off a bank into water a block down that the bot has seen: water breaks the fall whatever its depth, and the
+            // way out is the way in. (Falling water is another matter, and was dealt with above.) The bank hides the bed of a narrow strip, and a piece of sugar cane that had
+            // sunk there was left lying, with no way to it. Further down it is a well, and its bed is looked at first.
+            const into = movements.getBlock(move, 0, 0, 0);
+            if (!leap && move.y === node.y - 1 && !move.toBreak?.length && seenWater(into)) return true;
             const ground = movements.getBlock(move, 0, -1, 0);
             if (lookedAt(ground) || (near && !leap && move.y >= node.y && movements.getBlock(move, 0, 0, 0).liquid)) return true;
             // A level step (or one up) next to the bot, onto ground it can't see from where it stands, is taken as a
