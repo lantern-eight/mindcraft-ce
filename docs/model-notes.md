@@ -17,7 +17,7 @@ How to read the columns:
 
 - **What it is** gives the license and the hosted price for a million tokens. "Closed" means the weights are
   not published and the maker's terms forbid training another model on what it writes: such a model is here as
-  a yardstick, and the gym keeps no trace of its play.
+  a yardstick, and the gym keeps its traces apart, for finding faults with.
 - **At home?** goes by the memory a 4-bit build of the model needs, on a consumer graphics card or a Mac's
   shared memory: under 10 GB is a yes, 10 to 25 GB a maybe, over 25 GB a no.
 - **Cost a play** is what one gym play came to on average, in cents, at the hosted price given.

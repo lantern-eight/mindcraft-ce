@@ -62,24 +62,13 @@ const ninth = numbers => {
 
 /**
  * The rules that say a run's replies may never be trained on. A run with one is of no use as an example, so the
- * gym keeps its numbers and not its trace. An endpoint no rule names is another matter: a rule may yet allow it.
+ * gym keeps its trace apart from those that may be. An endpoint no rule names is another matter: a rule may yet allow it.
  * @param {{endpoints?: {trainingUse: string, rule: string|null}[]}|null} manifest - the run's manifest
  * @returns {string[]} each such rule's name, once
  */
 export function ruledOut(manifest) {
     return [...new Set((manifest?.endpoints || [])
         .filter(endpoint => endpoint.trainingUse === 'not_allowed' && endpoint.rule).map(endpoint => endpoint.rule))];
-}
-
-/**
- * A run's checks and numbers without anything the model wrote: what a check saw may be what the bot said, and
- * what a tool answered may quote what it was given.
- * @param {{name: string, passed: boolean, detail?: string}[]} checks
- * @param {object|null} summary - as summarizeTrace gives it
- * @returns {{checks: {name: string, passed: boolean}[], summary: object|null}}
- */
-export function withoutWords(checks, summary) {
-    return { checks: checks.map(({ name, passed }) => ({ name, passed })), summary: summary && { ...summary, toolTroubles: [] } };
 }
 
 /**
