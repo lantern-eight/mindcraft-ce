@@ -89,6 +89,10 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **Exploring underground goes on round a bend it stopped just short of.** With its last stop against the corner, the
   bot saw only the first step or two of the passage on, took them for a spot it had already been to, and said that every
   way was blocked. It now takes the step and looks from there.
+- **A fight no longer stalls with the mob just out of reach.** Knocked back by a hit, a mob that didn't come on again (one
+  that is slowed or stuck, say) stood half a block too far to be hit and too near for the bot to walk up to it, and the
+  bot stood in front of it for good. It goes after it now. This is Mindcraft-CE's own fight (`defendSelf`), which runs
+  with the threat reflexes off and with `aggression` on.
 
 ## [3.2.0] - 2026-12-24
 
