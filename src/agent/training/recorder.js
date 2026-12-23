@@ -16,8 +16,12 @@ import { appendFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-/** The trace format's version. A reader ignores fields it doesn't know, so adding a field keeps this number. */
-export const SCHEMA = 1;
+/**
+ * The trace format's version. A reader ignores fields it doesn't know, so adding a field keeps this number. 2: the
+ * manifest's `fork.line` says which release line made the run: `main`, or `framework` for the line that ended with
+ * 3.0.0, since each recorded in its own way and a version number alone does not say which it is from.
+ */
+export const SCHEMA = 2;
 
 /** What a secret is written as. */
 export const SECRET = '[secret]';

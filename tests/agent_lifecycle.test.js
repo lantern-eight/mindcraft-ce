@@ -109,11 +109,6 @@ test('a legacy stop ends the turn already pending, and its own once it has no mo
             stop: async () => { stops++; },
             cancelResume() {}
         },
-        self_prompter: {
-            isActive: () => false,
-            shouldInterrupt: () => false,
-            handleUserPromptedCmd() {}
-        },
         history: {add: async () => {}, save() {}, getHistory: () => []},
         routeResponse: (_source, text) => replies.push(text),
         prompter: {
@@ -139,7 +134,7 @@ test('a legacy stop ends the turn already pending, and its own once it has no mo
     assert.ok(!replies.includes('Starting the earlier task.'));
 });
 
-test('cleanKill saves history and exits even when chat throws on a closed connection', t => {
+test('cleanKill saves history and exits even when chat throws on a closed connection', async t => {
     const agent = new Agent();
     const events = [];
     Object.assign(agent, {
@@ -153,12 +148,15 @@ test('cleanKill saves history and exits even when chat throws on a closed connec
     t.mock.method(console, 'error', () => {});
     t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
 
-    agent.cleanKill('Disconnected', 1);
+    const exiting = agent.cleanKill('Disconnected', 1);
+    // The history is saved at once; the exit follows when the modules have ended.
+    assert.deepEqual(events, [['add', 'system', 'Disconnected'], 'save']);
+    await exiting;
 
     assert.deepEqual(events, [['add', 'system', 'Disconnected'], 'save', ['exit', 1]]);
 });
 
-test('a stop signal saves the history and exits cleanly, so the process is not restarted', t => {
+test('a stop signal saves the history and exits cleanly, so the process is not restarted', async t => {
     for (const signal of ['SIGINT', 'SIGTERM']) {
         const agent = new Agent();
         const events = [];
@@ -172,26 +170,27 @@ test('a stop signal saves the history and exits cleanly, so the process is not r
             }
         });
         const proc = new EventEmitter();
-        proc.exit = code => events.push(['exit before spawning', code]);
         t.mock.method(console, 'error', () => {});
         t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
         agent.exitOnStopSignals(proc);
         proc.emit(signal);
+        // The exit follows when the modules have ended.
+        await agent._exiting;
         assert.deepEqual(events, [['add', 'system', `Stopped (${signal}).`], ['chat', 'Exiting.'], 'save', ['exit', 0]], signal);
         assert.equal(proc.listenerCount(signal), 0, 'handled once');
         t.mock.restoreAll();
     }
 });
 
-test('a stop signal before the bot spawned exits at once, with nothing to save', t => {
-    t.mock.method(process, 'exit', () => { throw new Error('the process given is the one to exit'); });
+test('a stop signal before the bot spawned ends the modules and exits, with no history to save', async t => {
     const agent = new Agent();
     const events = [];
     Object.assign(agent, { name: 'Andy', spawned: false, history: { add: async () => events.push('add'), save: async () => events.push('save') } });
+    t.mock.method(process, 'exit', code => { events.push(['exit', code]); });
     const proc = new EventEmitter();
-    proc.exit = code => events.push(['exit', code]);
     agent.exitOnStopSignals(proc);
     proc.emit('SIGINT');
+    await agent._exiting;
     assert.deepEqual(events, [['exit', 0]]);
 });
 
@@ -212,21 +211,21 @@ function disconnectingAgent(t, spawned) {
     return { agent, events };
 }
 
-test('a kick after spawning saves the history before the process exits', t => {
+test('a kick after spawning saves the history before the process exits', async t => {
     const { agent, events } = disconnectingAgent(t, true);
 
     agent.onDisconnect('Kicked', 'You logged in from another location');
-    agent.onDisconnect('Disconnected', 'socketClosed');
+    await agent.onDisconnect('Disconnected', 'socketClosed');
 
     assert.deepEqual(events.filter(e => e === 'save'), ['save']);
     assert.ok(events.indexOf('save') < events.findIndex(e => e[0] === 'exit'));
-    assert.deepEqual(events.at(-1), ['exit', 1]);
+    assert.deepEqual(events.filter(e => e[0] === 'exit'), [['exit', 1]]);
 });
 
-test('a failed login exits without writing over the saved history', t => {
+test('a failed login exits without writing over the saved history', async t => {
     const { agent, events } = disconnectingAgent(t, false);
 
-    agent.onDisconnect('Kicked', 'You are not white-listed on this server!');
+    await agent.onDisconnect('Kicked', 'You are not white-listed on this server!');
 
     assert.deepEqual(events, [['exit', 1]]);
 });
@@ -242,8 +241,7 @@ test('a kick at the summary threshold saves the turns still waiting to be summar
         spawned: true,
         bot: { chat() {} },
         // The summary is still being written when the process exits.
-        prompter: { promptMemSaving: () => new Promise(() => {}) },
-        self_prompter: { state: 'stopped', isStopped: () => true }
+        prompter: { promptMemSaving: () => new Promise(() => {}) }
     });
     agent.history = new History(agent);
     agent.history.max_messages = 15; // the default in settings.js; the disconnect note is the 15th turn
@@ -255,7 +253,7 @@ test('a kick at the summary threshold saves the turns still waiting to be summar
     t.mock.method(console, 'error', () => {});
     t.mock.method(process, 'exit', () => {});
 
-    agent.onDisconnect('Kicked', 'You logged in from another location');
+    const exiting = agent.onDisconnect('Kicked', 'You logged in from another location');
 
     const saved = JSON.parse(readFileSync(agent.history.memory_fp, 'utf8'));
     // Stored turns keep when they were added; the model-facing history carries only role and content.
@@ -263,6 +261,7 @@ test('a kick at the summary threshold saves the turns still waiting to be summar
     assert.ok(saved.turns.slice(0, -1).every(turn => Number.isFinite(turn.time)));
     assert.equal(saved.turns.at(-1).role, 'system');
     assert.match(saved.turns.at(-1).content, /another location/);
+    await exiting;
 });
 
 test('clearing chat discards pending summaries without dropping newly added turns', async t => {
@@ -276,7 +275,6 @@ test('clearing chat discards pending summaries without dropping newly added turn
     const history = new History({
         name: 'Andy',
         prompter: {promptMemSaving: () => (requests++ === 0 ? oldSummary.promise : newSummary.promise)},
-        self_prompter: {state: 'stopped', isStopped: () => true},
     });
     history.max_messages = 2;
     await history.add('Player', 'old turn');

@@ -8,11 +8,16 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { guardChests } from '../../src/agent/neighbor/enforce.js';
 import { trustOpen } from '../../src/agent/library/chest_rule.js';
+import { attach } from '../helpers/attach.js';
 
-/** A bot with mineflayer's ways into a container: openContainer and openChest go through openBlock. */
+/** The chest guard alone on a bot, until the returned function is called. */
+const guard = (bot, rule) => attach(bot, ctx => { guardChests(ctx, rule); return ctx.stop; });
+
+/** A spawned bot with mineflayer's ways into a container: openContainer and openChest go through openBlock. */
 function botWithChests() {
     const moved = [];
     const bot = new EventEmitter();
+    bot.entity = {};
     bot.openBlock = async block => ({
         block,
         withdraw: async (type, metadata, count) => { moved.push(['out', block.name, count]); },
@@ -33,7 +38,7 @@ const rule = {
 
 test('taking from or putting into a chest that is someone\'s is refused at the window, however it was opened', async () => {
     const { bot, moved } = botWithChests();
-    guardChests(bot, rule);
+    guard(bot, rule);
     for (const open of ['openContainer', 'openChest', 'openBlock']) {
         const window = await bot[open](chest(2));
         await assert.rejects(() => window.withdraw(1, null, 5), error => {
@@ -49,7 +54,7 @@ test('taking from or putting into a chest that is someone\'s is refused at the w
 
 test('a chest the bot may use is used, and each way is asked for by itself', async () => {
     const { bot, moved } = botWithChests();
-    guardChests(bot, rule);
+    guard(bot, rule);
     const own = await bot.openContainer(chest(0));
     await own.withdraw(1, null, 3);
     await own.deposit(1, null, 2);
@@ -65,7 +70,7 @@ test('a chest the bot may use is used, and each way is asked for by itself', asy
 test('the rule is asked when the items move, not when the chest opens', async () => {
     const { bot, moved } = botWithChests();
     let asked = false;
-    guardChests(bot, { refusal: () => (asked ? null : 'Nobody has said whose it is.') });
+    guard(bot, { refusal: () => (asked ? null : 'Nobody has said whose it is.') });
     const window = await bot.openContainer(chest(0));
     await assert.rejects(() => window.withdraw(1, null, 1), /Nobody has said/);
     asked = true;   // a player speaks while it stands open
@@ -75,7 +80,7 @@ test('the rule is asked when the items move, not when the chest opens', async ()
 
 test('chest sorting opens a chest by its own rules: that opening is not asked about, the next one is', async () => {
     const { bot, moved } = botWithChests();
-    guardChests(bot, rule);
+    guard(bot, rule);
     const block = chest(2);
     trustOpen(block);
     const sorting = await bot.openContainer(block);
@@ -92,7 +97,7 @@ test('a window the game hands out again for another chest follows that chest', a
     // An adapter that keeps one window object for every chest.
     const one = { withdraw: async () => { moved.push('out'); }, deposit: async () => { moved.push('in'); }, close: () => {} };
     bot.openBlock = async () => one;
-    guardChests(bot, rule);
+    guard(bot, rule);
     const first = await bot.openContainer(chest(2));
     await assert.rejects(() => first.withdraw(1, null, 1), /Alice's/);
     const second = await bot.openContainer(chest(0));
@@ -102,17 +107,18 @@ test('a window the game hands out again for another chest follows that chest', a
     assert.deepEqual(moved, ['out']);
 });
 
-test('the guard goes on once the bot\'s plugins have loaded, and comes off again', async () => {
+test('the guard goes on once the bot has spawned, and comes off again', async () => {
     const { bot, moved } = botWithChests();
     const openBlock = bot.openBlock;
     delete bot.openBlock;
-    const stop = guardChests(bot, rule);
+    delete bot.entity;
+    const stop = guard(bot, rule);
     bot.openBlock = openBlock;      // the plugins load
-    bot.emit('inject_allowed');
+    bot.entity = {};
+    bot.emit('spawn');
     const window = await bot.openBlock(chest(2));
     await assert.rejects(() => window.withdraw(1, null, 1), /Alice's/);
     stop();
-    assert.equal(bot.openBlock, openBlock);
     const free = await bot.openBlock(chest(2));
     await free.withdraw(1, null, 1);
     assert.deepEqual(moved, [['out', 'chest', 1]]);
@@ -146,7 +152,7 @@ function botWithClicks() {
 
 test('a click, a transfer or a slot move in a chest window follows the chest rule as taking and putting do', async () => {
     const { bot, moved } = botWithClicks();
-    guardChests(bot, rule);
+    guard(bot, rule);
     await bot.openContainer(chest(2));
     const refusedTake = /Taking from the chest refused: The chest at 2, 64, 0 is Alice's\.$/;
     const refusedPut = /Putting into the chest refused: The chest at 2, 64, 0 is Alice's\.$/;
@@ -171,7 +177,7 @@ test('a click, a transfer or a slot move in a chest window follows the chest rul
 
 test('clicks in a chest the bot may take from but not fill: taking goes, putting is refused', async () => {
     const { bot, moved } = botWithClicks();
-    guardChests(bot, rule);
+    guard(bot, rule);
     await bot.openContainer(chest(4));
     await bot.clickWindow(0, 0, 1);
     await bot.moveSlotItem(0, 30);
@@ -184,7 +190,7 @@ test('clicks in a chest the bot may take from but not fill: taking goes, putting
 
 test('clicks in a window chest sorting opened by its own rules are not asked about', async () => {
     const { bot, moved } = botWithClicks();
-    guardChests(bot, rule);
+    guard(bot, rule);
     const block = chest(2);
     trustOpen(block);
     await bot.openContainer(block);

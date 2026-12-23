@@ -3,24 +3,33 @@
 //
 // Mindcraft-CE runs all model-written code (`!newAction`, `executeCode`, augments) through one runner per agent,
 // `codeRunnerFor(agent)` in coder.js, whose `compile(src)` returns `{ main, unwrap }`. Its own runner is a
-// sandbox over the real bot that keeps out what it lists as dangerous. Under fair play `codeRunnerFor` hands
-// out this one instead, with the same contract. SES confines globals, not capabilities: whatever objects you
-// hand in, the code can use. So containment here means handing in different objects:
+// sandbox over the real bot that keeps out what it lists as dangerous. Fair play answers the `code_runner` slot
+// (src/agent/action/points.js) with this one instead, with the same contract. SES confines globals, not
+// capabilities: whatever objects you hand in, the code can use. So containment here means handing in different
+// objects:
 //   bot     the fair facade (fair_bot.js), not mineflayer's bot
 //   skills  CE's skills, re-bound so each call swaps the facade for the real bot inside
-//   world   CE's world queries, re-bound the same way (fair once world.js uses the fair provider)
+//   world   CE's world queries, re-bound the same way (fair, since fair play answers the bot's world queries)
 //   Vec3    the vector factory, hardened so code can't rewrite vector math the guards rely on
 //   log, console.log   write to the real bot's action output
 // No agent, no process, no require/import, no timers. Every snippet gets a fresh compartment, so code
-// can't leave something on a global for a later snippet to trip over.
+// can't leave something on a global for a later snippet to trip over. The runner's `gives` names these for the
+// coding prompts ($CODE_ENV), so the model is never promised what the stock sandbox has and this one hasn't.
 //
 // Code reaches the runner with a stop check at the top of every loop, put in where it is staged
-// (src/agent/loop_guard.js), so a loop that never awaits still ends at the action's time limit
-// (`code_timeout_mins`). What this does NOT give: protection from CPU-bound work that is not a loop, such as
-// one huge built-in call; that needs a worker thread or process. Keep allow_insecure_coding off unless you
-// need it.
+// (src/agent/loop_guard.js), and gets Mindcraft-CE's check after every statement here, as in its sandbox, so a
+// loop that never awaits still ends at the action's time limit (`code_timeout_mins`). What this does NOT give:
+// protection from CPU-bound work inside one statement, such as one huge built-in call; that needs a worker
+// thread or process. Keep allow_insecure_coding off unless you need it.
 import { lockdown, makeCompartment } from '../library/lockdown.js';
+import { addInterruptChecks } from '../coder.js';
 import { createFairBot } from './fair_bot.js';
+
+// What the code has, in the words the coding prompts use ($CODE_ENV).
+const GIVES = Object.freeze([
+    '`bot` (the mineflayer bot, which knows of the world what a player in its place would)', '`skills`', '`world`',
+    '`Vec3`', '`log(bot, message)`',
+]);
 
 /**
  * @param {object} options
@@ -94,8 +103,9 @@ export function createCodeRunner({ realBot, skills, world, log, Vec3, perception
      * comes back as it was thrown, so `unwrap` has nothing to undo.
      */
     const runner = {
+        gives: GIVES,
         compile(src) {
-            const fn = compile(src);
+            const fn = compile(addInterruptChecks(String(src)));
             const main = async (...inputs) => {
                 if (inputs.some(input => input !== null && (typeof input === 'object' || typeof input === 'function')))
                     throw new TypeError('Generated code takes only plain values as inputs.');

@@ -20,7 +20,7 @@
 // How frozen the bot is comes from the edition seam (`frostOf`): what a player sees as frost on the screen.
 // A freeze's damage is no hit. The game sends no hit with it (no `hurt_animation` on Java; on Bedrock a hurt
 // that pushes nowhere has no side), so the mob reflex's "unseen hits" never counts it.
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import settings from '../settings.js';
 import { worldQueries } from '../library/world_queries.js';
 import { editionOf } from '../edition/index.js';
@@ -79,7 +79,7 @@ function hasFreezing(bot) {
 
 function inPowderSnow(bot) {
     const at = bot.entity.position;
-    const read = y => worldQueries().believedAt(bot, { x: Math.floor(at.x), y: Math.floor(at.y + y), z: Math.floor(at.z) });
+    const read = y => worldQueries(bot).believedAt(bot, { x: Math.floor(at.x), y: Math.floor(at.y + y), z: Math.floor(at.z) });
     return [0, 1].some(y => read(y)?.name === 'powder_snow');
 }
 
@@ -169,15 +169,8 @@ export function createFrost({ now = Date.now } = {}) {
         if (toModel && done) tellModel(agent, interrupted, result, toModel);
     }
 
-    function tellModel(agent, interrupted, result, text) {
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted) {
-            agent.bot.modes.flushBehaviorLog?.();
-            return;
-        }
-        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${text}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
+    function tellModel(agent, interrupted, result, why) {
+        if (!tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why, result })) agent.bot.modes.flushBehaviorLog?.();
     }
 
     return { mode, round, clear: () => { frozenAt = -Infinity; told = false; replaced = null; failedAt = -Infinity; } };

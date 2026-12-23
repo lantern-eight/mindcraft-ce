@@ -22,6 +22,7 @@ import { MAX_SOW, sowField } from './sow.js';
 import { boneMealField } from './bone_meal.js';
 import { composting } from './compost.js';
 import { FIELD_RANGE, blockReader, nearestFarmland, ownerText, tendField } from './tend.js';
+import { asAction } from '../action/as_action.js';
 
 // The model speaks for several people, so "me" and "mine" could mean the player who is talking or the
 // bot. Neither is guessed: the bot's own fields go by the bot's own name.
@@ -88,22 +89,6 @@ export function markField(bot, ownerWord, tendingWord, { book, name = '', player
 }
 
 /**
- * Makes a command's `perform` run as one of the bot's actions, as the built-in action commands do: it takes
- * over from what the bot was doing, can be interrupted, and gives a result the model can read.
- */
-function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
-}
-
-/**
  * The field commands.
  * @param {object} context
  * @param {() => object} context.book - the field book for the world the bot is in now
@@ -115,7 +100,7 @@ function asAction(label, fn) {
  * @param {(agent: object, behind: object) => (x: number, y: number, z: number, name: string) => boolean} [context.mayTill] -
  *   whether soil is free to till (not someone's), for a bot
  * @param {(agent: object) => Function|null} [context.store] - puts things away in the chests meant for them
- *   (library/store_way.js), when chest storage installed that for the bot
+ *   (chest storage's STORER slot), when chest storage answers it for the bot
  * @returns {{command: object, action: boolean}[]}
  */
 export function farmingCommands({ book, save = () => {}, asker = () => ({}), memory = () => null, tending = () => () => {},

@@ -32,7 +32,6 @@ import { ROUTES, seedOf, contenderSettings, standInAgent, setUpContender } from 
 import { initBot } from '../../src/utils/mcdata.js';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { initModes } from '../../src/agent/modes.js';
-import { installFairPlay } from '../../src/agent/fairplay/install.js';
 import { MemoryBank } from '../../src/agent/memory_bank.js';
 import { longWalkEndsOf } from '../../src/agent/legs/long_walk.js';
 import { GoalRegion } from '../../src/agent/corridor/leg_goal.js';
@@ -91,8 +90,10 @@ const scene = async (name, bottom, seconds) => {
         };
         await put(LEDGE);
         await delay(8000);
+        // Its modules read the settings as they load.
+        const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
         const agent = standInAgent(NAME, bot, { ActionManager, MemoryBank });
-        contest = await setUpContender({ contender: 'ours', agent, modules: { initModes, installFairPlay, skills }, bedrock: EDITION === 'bedrock' });
+        contest = await setUpContender({ contender: 'ours', agent, modules: { initModes, setUpFairPlay: fairPlayAsAtStart, skills }, bedrock: EDITION === 'bedrock' });
         await delay(3000);
 
         let over = false, dug = 0;

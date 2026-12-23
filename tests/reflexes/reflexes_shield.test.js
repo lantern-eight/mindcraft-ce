@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: CC0-1.0
-// The shield: in the off-hand when carried, up when a shot is coming, and through the one use-item channel.
+// The shield: in the off-hand when carried, up when a shot is coming, and one use of the bot's hand (hand.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createShield, shotComing, shotWindow, offHandOf, SHIELD, AFTER_SHOT_MS, STANDS_MS, MOVES_MS } from '../../src/agent/reflexes/shield.js';
-import { createItemUse, EATING } from '../../src/agent/reflexes/item_use.js';
+import { takeHand, itemInUse } from '../../src/agent/hand.js';
 
 // Mobs east of the bot, which stands at the origin, unless placed elsewhere.
 const mob = (name, distance, fields = {}) => ({ id: distance, name, distance, seenNow: true, drawing: true, aiming: true, position: { x: distance, y: 64, z: 0 }, ...fields });
@@ -49,7 +49,7 @@ function botWith({ carried = [], offHand = null } = {}) {
 
 test('a carried shield goes in an empty off-hand, and nothing put there on purpose is moved', async () => {
     const { bot, calls } = botWith({ carried: ['stone_sword', 'shield'] });
-    const shield = createShield(bot, { use: createItemUse() });
+    const shield = createShield(bot);
     assert.equal(shield.has(), false);
     assert.equal(await shield.ready(), true);
     assert.deepEqual(calls, [['equip', 'shield', 'off-hand']]);
@@ -58,41 +58,39 @@ test('a carried shield goes in an empty off-hand, and nothing put there on purpo
     assert.equal(calls.length, 1);
 
     const other = botWith({ carried: ['shield'], offHand: 'totem_of_undying' });
-    assert.equal(await createShield(other.bot, { use: createItemUse() }).ready(), false);
+    assert.equal(await createShield(other.bot).ready(), false);
     assert.deepEqual(other.calls, [], 'the totem stays');
-    assert.equal(await createShield(botWith().bot, { use: createItemUse() }).ready(), false, 'no shield carried');
+    assert.equal(await createShield(botWith().bot).ready(), false, 'no shield carried');
 });
 
-test('it goes up through the use-item channel, and waits out a meal', () => {
+test('it goes up as the hand\'s one use, and waits out a meal', () => {
     const { bot, calls } = botWith({ offHand: 'shield' });
-    const use = createItemUse();
     let clock = 1000;
-    const shield = createShield(bot, { use, now: () => clock });
+    const shield = createShield(bot, { now: () => clock });
 
-    use.take(EATING);
+    const meal = takeHand(bot, 'eat');
     assert.equal(shield.raise(), false, 'not in the middle of a meal');
     assert.deepEqual(calls, []);
-    use.release(EATING);
+    meal();
 
     assert.equal(shield.raise(), true);
     assert.equal(shield.up, true);
     assert.equal(shield.raisedAt, 1000);
-    assert.equal(use.owner(), SHIELD);
+    assert.equal(itemInUse(bot), SHIELD);
     clock = 1200;
     assert.equal(shield.raise(), true, 'up already: nothing more sent');
     shield.lower();
     shield.lower();
     assert.deepEqual(calls, [['use', true], ['let go']], 'Java: the off-hand used, then let go');
-    assert.equal(use.owner(), null);
+    assert.equal(itemInUse(bot), null);
     assert.equal(shield.raisedAt, null);
 });
 
 test('no shield in the off-hand: nothing goes up', () => {
     const { bot, calls } = botWith({ offHand: 'torch' });
-    const use = createItemUse();
-    assert.equal(createShield(bot, { use }).raise(), false);
+    assert.equal(createShield(bot).raise(), false);
     assert.deepEqual(calls, []);
-    assert.equal(use.owner(), null, 'the channel is left free');
+    assert.equal(itemInUse(bot), null, 'the hand is left free');
 });
 
 test('the shield stays up a moment after the draw ends: the arrow is on its way', () => {

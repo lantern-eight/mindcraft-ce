@@ -151,7 +151,7 @@ function viewBlocked(bot, block, aim) {
 export async function standInViewOf(bot, block, { toolName, goToGoal, log }) {
     const target = block.position;
     const middle = target.offset(0.5, 0.5, 0.5);
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     const reach = editionOf(bot.registry).survivalReach().blocks - MARGIN;
     const liquid = LIQUID.test(javaNameOf(block.name));
     // A spot the block is in view from wherever in its cell the walk leaves the bot. Where there is none (a view

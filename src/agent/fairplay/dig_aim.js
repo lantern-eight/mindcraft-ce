@@ -14,6 +14,7 @@
 // mineflayer digs it.
 
 import Vec3 from 'vec3';
+import { DIG, LOOK_AT } from '../body/points.js';
 
 // How far in from a side's edges the crosshair goes, so that it is on the block and not on its outline.
 const INSET = 0.08;
@@ -72,15 +73,13 @@ function boxOf(block) {
 }
 
 /**
- * Wraps bot.dig so a dig asked for with a forced look and no side aims as a player does. Install it before
- * anything else wraps dig (the reach guard), so their checks come first and this is the last turn before the
- * dig begins. Once per bot.
- * @param {object} bot - after its plugins are loaded
+ * Aims the bot's digs: a dig asked for with a forced look and no side aims as a player does. It stands in the
+ * `aim` band of a dig, inside the checks of whether the bot may dig at all, so this is the last turn before the
+ * dig begins; and it passes over the look mineflayer then makes.
+ * @param {object} ctx - the module's context
  */
-export function installDigAim(bot) {
-    if (!bot || typeof bot.dig !== 'function' || bot.fairPlayDigAim) return;
-    bot.fairPlayDigAim = true;
-    const original = bot.dig;
+export function aimDigs(ctx) {
+    const bot = ctx.bot;
 
     // The nearest point the eye has a clear line to, on a side of the block that faces it, or null.
     function aimAt(block) {
@@ -98,24 +97,29 @@ export function installDigAim(bot) {
         return null;
     }
 
-    bot.dig = async function (block, forceLook, digFace) {
+    // mineflayer turns to the middle of the side it is told to dig before it starts. With the crosshair on that
+    // side already, that turn is done: its first look, made before it does anything else, is passed over.
+    let passOver = false;
+    ctx.intercept(LOOK_AT, 'aim', (next, ...args) => {
+        if (!passOver) return next(...args);
+        passOver = false;
+        return undefined;
+    });
+
+    ctx.intercept(DIG, 'aim', async (next, block, forceLook, digFace) => {
         const plain = forceLook === true && (digFace === undefined || digFace === 'auto');
         const aim = plain && block?.position ? aimAt(block) : null;
-        if (!aim) return await original.call(this, block, forceLook, digFace);
+        if (!aim) return await next(block, forceLook, digFace);
         await bot.lookAt(aim.point, true);
-        // mineflayer turns to the middle of the side it is told to dig before it starts. The crosshair is on
-        // that side already, so that turn is done: its first look, made before it does anything else, is
-        // passed over. It is made at once, before this call returns to its caller.
-        const lookAt = bot.lookAt;
-        const passOver = async () => { bot.lookAt = lookAt; };
-        bot.lookAt = passOver;
+        // mineflayer's look is made at once, before the dig returns to its caller: only that one is passed over,
+        // and none at all if mineflayer made no look (it refused the dig first).
+        passOver = true;
         let digging;
         try {
-            digging = original.call(this, block, forceLook, aim.normal);
+            digging = next(block, forceLook, aim.normal);
         } finally {
-            // Put back at once even if mineflayer made no look (it refused the dig first).
-            if (bot.lookAt === passOver) bot.lookAt = lookAt;
+            passOver = false;
         }
         return await digging;
-    };
+    });
 }

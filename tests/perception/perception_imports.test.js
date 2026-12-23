@@ -8,7 +8,7 @@ import path from 'node:path';
 import { localImportsOf } from '../helpers/local_imports.js';
 
 const DIR = 'src/agent/perception';
-const MAY_IMPORT = ['src/agent/perception/', 'src/agent/edition/'];
+const MAY_IMPORT = ['src/agent/perception/', 'src/agent/edition/', 'src/agent/framework/'];
 
 test('perception imports only its own files and the edition seam', () => {
     const strays = [];

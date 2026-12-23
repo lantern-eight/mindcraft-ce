@@ -5,7 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { mapRouteFor, targetOf, withHandBackLimits } from '../../src/agent/corridor/map_route.js';
-import { followKnownWay, setLongWalk, setMapRoute } from '../../src/agent/library/travel_guide.js';
+import { followKnownWay } from '../../src/agent/library/travel_guide.js';
+import { LONG_WALK, MAP_ROUTE } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 import { LIMITS } from '../../src/agent/corridor/hand_back.js';
 
 const config = { topography_handback: {} };
@@ -138,16 +140,15 @@ test('the route hands back by the same list of limits as a corridor walk, the ag
 test('followKnownWay hands the long walk to the map route, which may make it or hand back', async () => {
     const calls = [];
     const stretches = async () => { calls.push('stretches'); return null; };
-    setLongWalk(stretches);
-    try {
-        setMapRoute(async (bot, goal, log, { longWalk }) => { calls.push('map'); return longWalk(bot, goal, log, {}); });
-        assert.equal((await followKnownWay({}, {}, () => {})), null);
-        assert.deepEqual(calls, ['map', 'stretches']);
-        setMapRoute(async () => ({ handBack: 'Stopped: a player is near.' }));
-        assert.match((await followKnownWay({}, {}, () => {})).handBack, /a player is near/);
-        setMapRoute(null);
-        calls.length = 0;
-        await followKnownWay({}, {}, () => {});
-        assert.deepEqual(calls, ['stretches'], 'with no map route, the long walk as before');
-    } finally { setMapRoute(null); setLongWalk(null); }
+    const bot = {};
+    answer(bot, LONG_WALK, stretches);
+    answer(bot, MAP_ROUTE, async (b, goal, log, { longWalk }) => { calls.push('map'); return longWalk(b, goal, log, {}); });
+    assert.equal((await followKnownWay(bot, {}, () => {})), null);
+    assert.deepEqual(calls, ['map', 'stretches']);
+    answer(bot, MAP_ROUTE, async () => ({ handBack: 'Stopped: a player is near.' }));
+    assert.match((await followKnownWay(bot, {}, () => {})).handBack, /a player is near/);
+    answer(bot, MAP_ROUTE, null);
+    calls.length = 0;
+    await followKnownWay(bot, {}, () => {});
+    assert.deepEqual(calls, ['stretches'], 'with no map route, the long walk as before');
 });

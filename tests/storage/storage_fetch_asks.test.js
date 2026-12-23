@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { fetchHere, holdersBeyondWalk } from '../../src/agent/storage/stow_commands.js';
 import { installStorage } from '../../src/agent/storage/install.js';
-import { chestOwnersOf } from '../../src/agent/library/chest_owners.js';
+import { ask } from '../../src/agent/framework/index.js';
+import { CHEST_OWNERS } from '../../src/agent/memory/points.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
@@ -97,10 +98,10 @@ test('chest sorting tells !recall whose a remembered chest is', () => {
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27) } });
     bot.on = () => {};
     const agent = { name: 'Owner', bot };
-    assert.equal(chestOwnersOf(bot)({ x: 0, y: 64, z: 0, name: 'chest' }), null, 'nothing installed: nothing said');
+    assert.equal(ask(bot, CHEST_OWNERS)({ x: 0, y: 64, z: 0, name: 'chest' }), null, 'nobody answers: nothing said');
     const storage = installStorage(agent, { config: { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'chest-owners' },
         bookDir: tempDir('chest-owners-'), deps: deps(room) });
-    const whose = chestOwnersOf(bot);
+    const whose = ask(bot, CHEST_OWNERS);
     assert.equal(whose({ x: 0, y: 64, z: 0, name: 'chest' }), 'unclaimed');
     for (const [owner, said] of [['me', 'your own'], ['shared', 'shared'], ['loot', 'loot'], ['Alice', 'Alice\'s']]) {
         storage.book().mark(found('0,64,0'), { owner });

@@ -13,6 +13,8 @@ import { chestFor, chestsText, leftText, markChest, markChests, readOwner, readS
 import { scopeDir } from '../../src/agent/scope/files.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { answer } from '../helpers/slots.js';
+import { WORLD_MEMORY } from '../../src/agent/memory/points.js';
 import { tempDir } from '../helpers/temp_dir.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
@@ -151,7 +153,7 @@ test('an owner is read as the model gives it, and "mine" is never guessed at', (
 
 /** The parts of an agent that an action needs, around a fake bot in a room of chests. */
 function agentIn(room, bot) {
-    const agent = { name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false } };
+    const agent = { name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {} };
     bot.emit = () => {};
     agent.actions = new ActionManager(agent);
     return agent;
@@ -544,41 +546,41 @@ test('the setting turns the chest commands on, and what the bot is told about ch
     const agent = agentIn(room, bot);
     assert.equal(installStorage(agent, { config: { chest_sorting: false } }), null);
     assert.equal(installStorage(agent, { config: {} }), null, 'a config that leaves the key out gets nothing new');
-    assert.equal(getCommand('!sortChests'), undefined);
+    assert.equal(getCommand('!sortChests', agent), undefined);
 
     const bookDir = tempDir('chest-install-');
     const config = { chest_sorting: true, host: 'localhost', port: 25565, world_id: 'test' };
     const { book: _, name: __, ...finding } = deps(room);
     const installed = installStorage(agent, { config, deps: finding, bookDir });
     assert.deepEqual(installed.commands, ['!chests', '!markChest', '!chestFor', '!markChests', '!markRememberedChests', '!sortChest', '!sortChests', '!viewChestAt', '!takeFromChestAt', '!putInChestAt']);
-    for (const name of installed.commands) assert.ok(getCommands().includes(getCommand(name)), name);
+    for (const name of installed.commands) assert.ok(getCommands(agent).includes(getCommand(name, agent)), name);
     // Sorting takes over from what the bot is doing; listing and marking answer at once.
-    assert.deepEqual(installed.commands.map(isAction), [false, false, false, false, false, true, true, true, true, true]);
-    assert.deepEqual(parseCommandMessage('!sortChests("Alice", 8)'), { commandName: '!sortChests', args: ['Alice', 8] });
-    assert.match(parseCommandMessage('!sortChests("Alice", 200)'), /must be an element of/);
-    assert.deepEqual(parseCommandMessage('!markChest(0, 64, 0, "Alice", "always")'), { commandName: '!markChest', args: [0, 64, 0, 'Alice', 'always'] });
+    assert.deepEqual(installed.commands.map(name => isAction(name, agent)), [false, false, false, false, false, true, true, true, true, true]);
+    assert.deepEqual(parseCommandMessage('!sortChests("Alice", 8)', agent), { commandName: '!sortChests', args: ['Alice', 8] });
+    assert.match(parseCommandMessage('!sortChests("Alice", 200)', agent), /must be an element of/);
+    assert.deepEqual(parseCommandMessage('!markChest(0, 64, 0, "Alice", "always")', agent), { commandName: '!markChest', args: [0, 64, 0, 'Alice', 'always'] });
 
     // Nothing is approved yet, so nothing is sorted.
-    assert.match(await getCommand('!sortChests').perform(agent, 'approved', 8), /Nothing was sorted/);
-    assert.match(getCommand('!markChest').perform(agent, 0, 64, 0, 'Alice', 'same'), /is now Alice's/);
-    assert.match(getCommand('!chests').perform(agent, 8), /chest at 0, 64, 0: Alice's\. Sorted only when asked/);
+    assert.match(await getCommand('!sortChests', agent).perform(agent, 'approved', 8), /Nothing was sorted/);
+    assert.match(getCommand('!markChest', agent).perform(agent, 0, 64, 0, 'Alice', 'same'), /is now Alice's/);
+    assert.match(getCommand('!chests', agent).perform(agent, 8), /chest at 0, 64, 0: Alice's\. Sorted only when asked/);
     // With world memory on, a sign the bot remembers next to a chest is shown as a hint.
     const asked = [];
-    agent.worldMemory = { thingsWithin: (min, max, options) => { asked.push({ min, max, options }); return [{ name: 'oak_wall_sign', text: 'Alice' }]; } };
-    assert.match(getCommand('!chests').perform(agent, 8), /A sign beside it says "Alice"$/);
+    answer(agent, WORLD_MEMORY, { thingsWithin: (min, max, options) => { asked.push({ min, max, options }); return [{ name: 'oak_wall_sign', text: 'Alice' }]; } });
+    assert.match(getCommand('!chests', agent).perform(agent, 8), /A sign beside it says "Alice"$/);
     assert.deepEqual(asked[0], { min: { x: -1, y: 63, z: -1 }, max: { x: 1, y: 65, z: 1 }, options: { kinds: ['sign'] } });
     assert.equal(installed.book().ownerOf(found('0,64,0')), 'Alice', 'a sign is shown, never taken as the owner');
-    agent.worldMemory = null;
-    const said = await getCommand('!sortChests').perform(agent, 'Alice', 8);
+    answer(agent, WORLD_MEMORY, null);
+    const said = await getCommand('!sortChests', agent).perform(agent, 'Alice', 8);
     assert.match(said, /^Sorted 1 chest \(Alice's\) in \d+ moves: 3 stacks are now 2\./);
-    const structured = await getCommand('!sortChest').perform.structured(agent, 0, 64, 0);
+    const structured = await getCommand('!sortChest', agent).perform.structured(agent, 0, 64, 0);
     assert.equal(structured.status, 'ok');
     assert.match(structured.text, /already in order/);
     assert.equal(agent.actions.executing, false);
     // One chest, named by where it is: looked in, taken from and put into as actions of the bot.
-    assert.match(await getCommand('!viewChestAt').perform(agent, 0, 64, 0), /^The chest at 0, 64, 0, which is Alice's, holds \(2 of 27 slots used\):\n- oak_log 3\n- dirt 20$/);
-    assert.equal(await getCommand('!takeFromChestAt').perform(agent, 0, 64, 0, 'dirt', 5), 'Took 5 dirt from the chest at 0, 64, 0, which is Alice\'s.');
-    const put = await getCommand('!putInChestAt').perform.structured(agent, 0, 64, 0, 'dirt', 2);
+    assert.match(await getCommand('!viewChestAt', agent).perform(agent, 0, 64, 0), /^The chest at 0, 64, 0, which is Alice's, holds \(2 of 27 slots used\):\n- oak_log 3\n- dirt 20$/);
+    assert.equal(await getCommand('!takeFromChestAt', agent).perform(agent, 0, 64, 0, 'dirt', 5), 'Took 5 dirt from the chest at 0, 64, 0, which is Alice\'s.');
+    const put = await getCommand('!putInChestAt', agent).perform.structured(agent, 0, 64, 0, 'dirt', 2);
     assert.equal(put.status, 'ok');
     assert.equal(put.text, 'Put 2 dirt in the chest at 0, 64, 0, which is Alice\'s.');
     assert.equal(agent.actions.executing, false);

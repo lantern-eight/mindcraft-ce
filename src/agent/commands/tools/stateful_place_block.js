@@ -52,7 +52,7 @@ class PlaceBlockAtTool extends BaseTool {
         if (!definition) throw new Error(`Unknown block type: ${type}.`);
         if (!properties || typeof properties !== 'object' || Array.isArray(properties)) throw new Error('properties must be an object.');
         for (const [key, value] of Object.entries(properties)) {
-            // Fork hook (docs/core-hooks.md, 63): the values a property may take are asked of the edition seam.
+            // Fork hook (docs/core-hooks.md, 71): the values a property may take are asked of the edition seam.
             const allowed = editionOf(bot.registry).builderValues(bot.registry, block, key);
             if (typeof value !== 'string' || !allowed?.includes(value)) throw new Error(`Invalid state ${key}=${value} for ${block}.`);
         }
@@ -71,7 +71,7 @@ class PlaceBlockAtTool extends BaseTool {
         const before = blockSnapshot(bot, pos);
         // Fork hook (docs/core-hooks.md, 57): a spot the bot hasn't seen is placed at as any other; placeBlock looks first.
         if (!before.loaded && before.seen !== false) return toolResult('failed', `Chunk not loaded at ${pos}.`, 'unloaded');
-        // Fork hook (docs/core-hooks.md, 63): the right block stands there, remembered by name alone: its state is not known.
+        // Fork hook (docs/core-hooks.md, 71): the right block stands there, remembered by name alone: its state is not known.
         if (before.stateSeen === false && Object.keys(desired).length && skills.placementMatches(before.name, block))
             return toolResult('failed', `A ${before.name} is remembered at ${pos}, but not which way it is set; look at it, then try again.`, 'unseen');
         if (matches(before)) {
@@ -107,7 +107,7 @@ class PlaceBlockAtTool extends BaseTool {
             do {
                 assertActionOwner(bot);
                 actual = blockSnapshot(bot, pos);
-                if (halvesMatch(actual)) return toolResult('ok', `Placement verified: ${JSON.stringify(actual)}`, null, { progressed: true });
+                if (halvesMatch(actual)) return toolResult('ok', `Placement verified: ${JSON.stringify(actual)}`);
                 await new Promise(resolve => setTimeout(resolve, 100));
             } while (Date.now() < deadline);
             const half = matches(actual) && otherHalfOf(actual);

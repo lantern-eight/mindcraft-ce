@@ -24,6 +24,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, faceToward } from '../helpers/live_view.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const port = Number(arg('port') || 55922);
@@ -63,9 +64,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { SEARCH_HINT: MEMORY_HINT, SEARCH_HINT_NO_MEMORY } = await import('../../src/agent/fairplay/commands.js');
     const SEARCH_HINT = worldMemory ? MEMORY_HINT : SEARCH_HINT_NO_MEMORY; // the sentence an empty search gets
     const { getCommand } = await import('../../src/agent/commands/index.js');
@@ -84,9 +83,8 @@ try {
 
     // The parts of a CE agent that skills, reflexes and fair play use, without a model behind them.
     const agent = {
-        name: NAME, bot, shut_up: true, last_sender: null, blocked_actions: [],
+        name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -98,13 +96,15 @@ try {
     bot.on('mining_progress', ({ message }) => agent.actions.reportProgress(message));
     initModes(agent);
     // What the bot remembers goes to a throwaway folder either way, never into this repository.
-    installWorldMemory(agent, { memoryDir: mkdtempSync(path.join(tmpdir(), 'fair-live-memory-')), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, {
+        memoryDir: mkdtempSync(path.join(tmpdir(), 'fair-live-memory-')),
+    });
     assert.ok(handle, 'fair play installed');
     assert.equal(Boolean(agent.worldMemory), worldMemory, 'world memory is on or off as asked');
     assert.ok(handle.legs, 'routes are planned over what the bot has seen');
     assert.match(handle.scope, /^world:-?[0-9a-f]+\//, `what the bot knows is kept by the world's name: ${handle.scope}`);
-    const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
+    // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
+    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name; // the test may peek at the truth; the bot may not
     const count = item => bot.inventory.items().filter(i => i.name === item).reduce((n, i) => n + i.count, 0);
     const said = stage.said(bot); // each chat line the bot sends, as it leaves the client
@@ -178,8 +178,7 @@ try {
 
     await step('asked for diamonds it has not seen, the bot says so and does not walk toward the buried ones', async () => {
         const start = bot.entity.position.clone();
-        // As the model's !collectBlocks: the hint is a note, and notes go only on results the model reads.
-        const result = await act('action:collectBlocks', () => skills.collectBlockResult(bot, 'diamond_ore', 3));
+        const result = await act('test:collect', () => skills.collectBlockResult(bot, 'diamond_ore', 3));
         assert.notEqual(result.status, 'ok', result.text);
         assert.ok(result.text.includes(SEARCH_HINT), result.text);
         assert.ok(bot.entity.position.distanceTo(start) < 1.5, 'it stayed where it was');
@@ -207,7 +206,7 @@ try {
         assert.deepEqual(dug, [], 'only the diamond was dug');
         assert.equal(count('dirt'), dirt, `no block was placed: ${result.text}`);
         if (worldMemory) {
-            const recall = getCommand('!recall').perform(agent, 'diamond_ore');
+            const recall = getCommand('!recall', agent).perform(agent, 'diamond_ore');
             for (const cell of BURIED) assert.ok(!recall.includes(cell.join(', ')), recall);
         }
         return { text: result.text.replace(SEARCH_HINT, '').trim() };
@@ -265,7 +264,7 @@ try {
         const after = await act('test:chest', () => skills.putInChest(bot, 'dirt', 1));
         assert.equal(after.status, 'ok', after.text);
         await waitFor(() => count('dirt') === dirt - 1, 3000, () => `the bot holds ${count('dirt')} dirt, not ${dirt - 1}: ${after.text}`);
-        if (worldMemory) assert.match(getCommand('!recall').perform(agent, 'chest'), /REMEMBERED chest/);
+        if (worldMemory) assert.match(getCommand('!recall', agent).perform(agent, 'chest'), /REMEMBERED chest/);
         return { text: after.text.trim() };
     });
 
@@ -388,8 +387,8 @@ try {
         await set(IN_VIEW, 'diamond_ore'); // one on the lump's face, in plain view
         await faceToward(bot, new Vec3(...IN_VIEW).offset(0.5, 0.5, 0.5));
         await delay(800);
-        const runner = handle.codeRunner();
-        const found = await runner.runner.compile(`(async bot => {
+        const { runner } = handle.codeRunner();
+        const found = await runner.compile(`(async bot => {
             const all = bot.findBlocks({ matching: block => block.name === 'diamond_ore', maxDistance: 16, count: 10 });
             const buried = bot.blockAt(new Vec3(${BURIED[0].join(', ')}));
             return { all: all.map(p => [p.x, p.y, p.z]), buried: buried ? buried.name : null };

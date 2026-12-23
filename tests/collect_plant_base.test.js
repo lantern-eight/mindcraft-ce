@@ -7,7 +7,8 @@ import minecraftData from 'minecraft-data';
 import blockFactory from 'prismarine-block';
 import Vec3 from 'vec3';
 import { collectBlocks, isPlantBase, plantBases, stalkFrom } from '../src/agent/library/mining.js';
-import { setDropLook } from '../src/agent/library/drop_look.js';
+import { DROP_LOOK } from '../src/agent/library/points.js';
+import { answer } from './helpers/slots.js';
 
 const VERSION = '1.21.6';
 const registry = minecraftData(VERSION);
@@ -97,7 +98,7 @@ async function cutCane(came) {
     bot.dig = target => { if (came) bag.push({ name: 'sugar_cane', count: came }); return dig(target); };
     const asked = [];
     let pickups = 0;
-    setDropLook(bot, async (b, cell, how) => { asked.push([cell.toString(), how]); if (came < 2) bag.push({ name: 'sugar_cane', count: 2 - came }); return true; });
+    answer(bot, DROP_LOOK, async (b, cell, how) => { asked.push([cell.toString(), how]); if (came < 2) bag.push({ name: 'sugar_cane', count: 2 - came }); return true; });
     const result = await collectBlocks(bot, 'sugar_cane', 1, { find: predicate => place.found().filter(predicate), pickup: async () => { pickups++; } });
     return { asked, pickups, result };
 }

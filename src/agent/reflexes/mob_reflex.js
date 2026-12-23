@@ -20,11 +20,12 @@
 //   5. Tell the model once, in one fair line, if the move interrupted what it was doing. The same threat
 //      coming back (a crowd that keeps following, a skeleton that keeps finding the bot) is still one
 //      message a minute, so a night full of mobs doesn't flood the model.
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import { holdActions } from '../action_hold.js';
 import { log } from '../library/skills.js';
 import { editionOf } from '../edition/index.js';
 import { describeDirection } from '../perception/perception.js';
+import { looksOf } from '../perception/look_around.js';
 import { decideMobThreat, explainsHit, isMelee, ordersAfterGivingUp, shotTargets } from './mob_decide.js';
 import { backAwayFacing, retreatFrom, takeCover } from './moves.js';
 import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
@@ -187,7 +188,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
     }
 
     // Whether the bot sees through a player's screen (fair play's narrow view), not all around.
-    const narrowView = agent => Boolean(agent.fairPlay?.looks?.getScreen?.());
+    const narrowView = agent => Boolean(looksOf(agent.bot)?.getScreen());
 
     // Backing out of range with no cover near: the shield up toward an archer while it draws, and until its
     // arrow lands, when every archer aiming is on one side (shield.js).
@@ -212,19 +213,19 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
 
     function tellModel(agent, decision, interrupted, result, line) {
         const already = now() - (told.get(decision.key) ?? -Infinity) < TELL_AGAIN_MS;
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted || already) {
+        if (already || !tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why: line, result })) {
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
         told.set(decision.key, now());
-        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
-    /** Listens for hits on the bot and mobs dying, on the bot it acts for. */
-    function watch(bot) {
+    /**
+     * Listens for hits on the bot and mobs dying, on the bot it acts for.
+     * @param {object} bot
+     * @param {(event: string, fn: Function) => void} [listen] - how to listen to the bot, for whoever must stop it
+     */
+    function watch(bot, listen = (event, fn) => bot.on?.(event, fn)) {
         editionOf(bot.registry).onHurt(bot, ({ direction }) => {
             // Whether something in view could have dealt it, as it lands, on the side it came from: a player knows
             // who hit them when a zombie is right there, and remembers it after the zombie falls. One hit from
@@ -234,7 +235,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
             hits.push({ at: now(), direction, explained });
             bot.emit?.('threat_reflex', { event: 'felt', at: performance.now(), direction, unseen: !explained, mode: MODE_NAME });
         });
-        bot.on?.('entityDead', entity => {
+        listen('entityDead', entity => {
             // A mob seen falling close by, on the side hits came from, accounts for them: a player who turns on the
             // zombie that hit them from behind and kills it knows who hit them. Left unexplained, the hits
             // would count as something unseen still out there once the mob that dealt them is gone.
@@ -244,7 +245,7 @@ export function createMobReflex({ claims, orders = null, gaveUp = () => false, s
                 for (const hit of hits) if (!hit.explained && explainsHit(mob, hit.direction, here)) hit.explained = true;
             dying.add(entity.id);
         });
-        bot.on?.('entityGone', entity => dying.delete(entity.id));
+        listen('entityGone', entity => dying.delete(entity.id));
     }
 
     return { mode, round, watch, hits, clear: () => { hits.length = 0; told.clear(); dying.clear(); } };

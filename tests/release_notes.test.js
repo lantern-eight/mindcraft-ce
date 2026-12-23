@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { releaseNotes, sectionOf, unwrap } from '../.github/release_notes.js';
+import { releaseNotes, sectionOf, unwrap, versionOf } from '../.github/release_notes.js';
 
 const MAIN = `# Changelog
 
@@ -89,4 +89,11 @@ test('every release in this changelog has notes and a compare link', () => {
 test('wrapped paragraphs and list items are put back on one line; headings, tables and code are not', () => {
     const wrapped = 'A paragraph wrapped\nover two lines.\n\n### Fixed\n\n- An item wrapped\n  over two lines.\n- Another.\n\n| a | b |\n|---|---|\n\n```\ncode\nkept\n```';
     assert.equal(unwrap(wrapped), 'A paragraph wrapped over two lines.\n\n### Fixed\n\n- An item wrapped over two lines.\n- Another.\n\n| a | b |\n|---|---|\n\n```\ncode\nkept\n```');
+});
+
+test('a tag of the framework line, which had a prefix, names its version', () => {
+    assert.equal(versionOf('framework-v2.1.0'), '2.1.0');
+    assert.equal(versionOf('framework-v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
+    assert.equal(versionOf('v1.2.0-bedrock.1.3.0'), '1.2.0-bedrock.1.3.0');
+    assert.equal(releaseNotes('framework-v1.2.0-bedrock.1.3.0', MAIN), releaseNotes('v1.2.0-bedrock.1.3.0', MAIN));
 });

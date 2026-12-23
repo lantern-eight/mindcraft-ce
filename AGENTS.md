@@ -13,12 +13,12 @@ play**: the bot may only know and do what a human survival player could.
 - New code lives in its own folders: `src/agent/fairplay/`, `src/agent/perception/` (what the bot has seen
   and heard, which fair play, world memory and corridors build on; no setting of its own), `src/agent/legs/`
   (route planning over what the bot has seen, put on by fair play, or by corridors with fair play off), `src/agent/memory/` (world memory, behind
-  the `world_memory` setting; it imports none of this fork's other features and is handed what it uses of them as
-  links, `docs/world-memory.md`), `src/agent/scope/` (which world and dimension the bot is in, and the folder each
+  the `world_memory` setting; it imports none of this fork's other features and asks for what it uses of them at
+  slots, `docs/world-memory.md`), `src/agent/scope/` (which world and dimension the bot is in, and the folder each
   keeps its files in; no setting of its own), `src/agent/storage/` (chest sorting, behind the `chest_sorting` setting), `src/agent/smelting/` (smelting,
   behind the `smelting` setting), `src/agent/reflexes/` (the threat reflexes, behind the `threat_reflexes` setting), `src/agent/neighbor/`
   (good-neighbor rules, behind the `good_neighbor` setting), `src/agent/explore/` (exploring, behind the `explore` setting), `src/agent/farming/`
-  (tending fields, behind the `farming` setting), `src/agent/recovery/` (stuck recovery, behind the `stuck_recovery` setting), `src/agent/toolcare/` (the tools a walk digs with, behind the `tool_care` setting), `src/agent/trips/` (trips that say how they may get there, behind the `trips` setting) and
+  (tending fields, behind the `farming` setting), `src/agent/recovery/` (stuck recovery, behind the `stuck_recovery` setting), `src/agent/toolcare/` (the tools a walk digs with, behind the `tool_care` setting), `src/agent/trips/` (trips that say how they may get there, behind the `trips` setting), `src/agent/self_prompting/` (Mindcraft-CE's own self-prompting, `!goal`, as a module that is always on), `src/agent/vision/` (Mindcraft-CE's camera as a module, behind `allow_vision`, off while fair play limits sight), `src/agent/tick_reflexes/` (Mindcraft-CE's reflexes on the physics tick, always on), `src/agent/training/` (training traces, behind the `training` setting) and
   `src/agent/corridor/` (long walks planned on a tile map, behind the `corridors` setting, and routed over Cartography's map first when it is on). `src/agent/edition/`, the edition seam, answers what depends on the edition of the game (how
   block states are numbered, how a chunk section lists its blocks, sounds, operator rights, what a block
   entity holds, how a stack is moved); those modules ask it instead of reading game data shapes or packets
@@ -33,10 +33,20 @@ play**: the bot may only know and do what a human survival player could.
   `src/agent/perception/`, `docs/route-planning.md` for `src/agent/legs/`, `docs/world-memory.md` for
   `src/agent/memory/`, `docs/chest-sorting.md` for `src/agent/storage/`, `docs/smelting.md` for `src/agent/smelting/`, `docs/threat-reflexes.md` for
   `src/agent/reflexes/`, `docs/good-neighbor.md` for `src/agent/neighbor/`, `docs/explore.md` for `src/agent/explore/`, `docs/farming.md` for
-  `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, `docs/trips.md` for `src/agent/trips/`, and `docs/corridors.md` for `src/agent/corridor/`.
+  `src/agent/farming/`, `docs/stuck-recovery.md` for `src/agent/recovery/`, `docs/tool-care.md` for `src/agent/toolcare/`, `docs/trips.md` for `src/agent/trips/`, `docs/training-traces.md` for `src/agent/training/`, and `docs/corridors.md` for `src/agent/corridor/`.
+- `docs/framework.md` is how a module attaches to an agent: the manifest in its `index.js`, the kernel in
+  `src/agent/framework/`, lifetimes, the list in `src/agent/modules.js` whose order is the order, and the
+  **points** a module stands at: slots, pipelines and registries, with a map of the agent's loops and a table of
+  every point there is. Read it before adding a module, changing when one attaches, or giving a feature a say
+  in something the agent does. The points themselves are in `src/agent/turn/` (a message coming in, the agent's
+  turn at it, what the bot says, a result), `src/agent/action/` (every action, and what runs the code the model
+  writes), `src/agent/body/` (the bot's own methods), `src/agent/tick/` (the modes, and what Mindcraft-CE's combat
+  and tick reflexes leave to a module), `src/agent/commands/points.js` (the commands), `src/agent/library/points.js`
+  (what the inherited skills ask) and `src/models/points.js` (what the agent asks of models).
 - `README.md` says what the fork is and how it differs from its sources. `CHANGELOG.md` records what
-  changed in each version, for both editions. `CHANGELOG-bedrock.md` is a closed record from before 2.0.0,
-  when a `bedrock` branch pinned Bedrock Edition's libraries apart: nothing is added to it.
+  changed in each version, for both editions. Two others are closed records, and nothing is added to them:
+  `CHANGELOG-bedrock.md`, from before 2.0.0, when a `bedrock` branch pinned Bedrock Edition's libraries apart, and
+  `CHANGELOG-framework.md`, from before 3.0.0, when a `framework` branch had releases of its own.
 - Setup and configuration are Mindcraft-CE's guides in `docs/`, indexed in `docs/README.md`, with a
   `docs/site-meta.json` entry each for CE's docs site. A page in `docs/` keeps their format: one leading `#`
   title, relative `.md` links, GitHub callouts only, no front matter. A new page about the bot gets an
@@ -79,7 +89,18 @@ upstream authors and fork owners is fine and needed where their licenses ask for
   purpose.
 - **One feature or one fix per commit**, so Mindcraft-CE's maintainers can take pieces one at a time. A fix
   to Mindcraft-CE's own code gets its own commit, with nothing from this fork mixed in.
-- **New features are modules behind a setting**, working without the rest of this fork's code.
+- **New features are modules behind a setting**, working without the rest of this fork's code. A module is a
+  folder with a manifest, on the list in `src/agent/modules.js` (`docs/framework.md`).
+- **A module stands at points, and adds no hook of its own.** What it does to the agent it does through its
+  `ctx`: it answers a slot, stands in a pipeline's band, adds a command or a mode to a registry, attaches at a
+  lifetime. It never replaces a method of the bot or the agent, and never edits an inherited file to call
+  itself. Where a feature needs a say and there is no point, the code that owns the step gets one, for every
+  module: define it in a `points.js`, add it to the table in `docs/framework.md`, and list the edit that runs
+  it in `docs/core-hooks.md`.
+- **A module's folder is its own.** Code outside it imports its `index.js`, its `points.js`, and the files its
+  manifest names in `shares`. What one module wants of another it asks at a slot.
+- **No module writes a teardown.** What is attached through `ctx` is undone by the kernel, so timers,
+  listeners and wrappers are made with `ctx.every`, `ctx.listen` and `ctx.intercept`, not by hand.
 - **Never edit the protocol layer here** (mineflayer, minecraft-protocol, minecraft-data, prismarine-*,
   the pathfinder): no changed files and no patch files beyond the ones Mindcraft-CE already pins. Fixes
   and newer game versions come from those projects, from a branch if they aren't released yet (see
@@ -127,6 +148,8 @@ with one copy of the code and one set of libraries, and a setting picks the edit
   made the same way. Remove the worktree when done (`git worktree remove`).
 - **Until 2.0.0 there was a `bedrock` branch beside `main`,** for the libraries Bedrock Edition needed and its
   defaults. Old releases, tags and changelog entries name it; nothing is done with it now.
+- **Until 3.0.0 there was a second line of releases,** on a `framework` branch (tags `framework-vX`): the same bot,
+  rebuilt around the kernel that `main` is on now. Its history is part of `main`'s, and nothing is done with it now.
 
 ## Fixes to Inherited Code
 
@@ -278,7 +301,7 @@ all kept the same way. [docs/library-forks.md](docs/library-forks.md) says how; 
 - **Tests first.** Use Node (see `.nvmrc`), then `npm test`.
 - Fair-play tests are `tests/fairplay/*.test.js`, perception tests are `tests/perception/*.test.js`, route-planning tests are `tests/legs/*.test.js`, world-memory tests are `tests/memory/*.test.js`, scope tests are `tests/scope/*.test.js`,
   chest-sorting tests are `tests/storage/*.test.js`, smelting tests are `tests/smelting/*.test.js`, threat-reflex tests are `tests/reflexes/*.test.js`,
-  good-neighbor tests are `tests/neighbor/*.test.js`, farming tests are `tests/farming/*.test.js`, stuck-recovery tests are `tests/recovery/*.test.js`, tool-care tests are `tests/toolcare/*.test.js`, trip tests are `tests/trips/*.test.js` and corridor tests are `tests/corridor/*.test.js` (the runner globs `tests/**/*.test.js`); helpers go in `tests/helpers/`.
+  good-neighbor tests are `tests/neighbor/*.test.js`, farming tests are `tests/farming/*.test.js`, stuck-recovery tests are `tests/recovery/*.test.js`, tool-care tests are `tests/toolcare/*.test.js`, trip tests are `tests/trips/*.test.js`, self-prompting tests are `tests/self_prompting/*.test.js`, training-trace tests are `tests/training/*.test.js`, corridor tests are `tests/corridor/*.test.js`, and the framework's own are `tests/framework/`, `tests/body/`, `tests/action/` and `tests/turn/` (the runner globs `tests/**/*.test.js`); helpers go in `tests/helpers/`.
 - **A fork module's unit tests go in a folder named for it** (`tests/fairplay/` for `src/agent/fairplay/`). Tests of
   code inherited from Mindcraft-CE, and of the live harness, stay flat in `tests/`, where Mindcraft-CE keeps its own:
   a fix offered upstream brings its test at that path, so a later merge of it lands on the same file.

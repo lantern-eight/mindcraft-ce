@@ -6,8 +6,10 @@ import assert from 'node:assert/strict';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
 import { installStorage } from '../../src/agent/storage/install.js';
+import { kernelOf } from '../../src/agent/framework/index.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -20,11 +22,12 @@ const { bot, room } = fakeChestBot({ chests: {
 const listeners = {};
 bot.on = (name, fn) => { (listeners[name] ??= []).push(fn); };
 bot.off = (name, fn) => { listeners[name] = (listeners[name] ?? []).filter(listener => listener !== fn); };
+bot.removeListener = bot.off;
 bot.emit = (name, ...args) => { for (const fn of [...(listeners[name] ?? [])]) fn(...args); };
 const agent = {
-    name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
+    name: 'Sorter', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
     // A message here is a piece of the test to run while that message is being handled.
-    async handleMessage(source, run) { return run(); },
+    handleMessage: turnOf((source, run) => run()),
 };
 agent.actions = new ActionManager(agent);
 const installed = installStorage(agent, {
@@ -38,8 +41,10 @@ const installed = installStorage(agent, {
         hands: { pauseMs: 0, settleMs: 0 },
     },
 });
+// The bot comes into the world: what chest sorting watches at each spawn is watched from here.
+bot.emit('spawn');
 const book = () => installed.book();
-const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command).perform(agent, ...args));
+const during = (source, command, ...args) => agent.handleMessage(source, () => getCommand(command, agent).perform(agent, ...args));
 
 test('what a player says about a chest is written down with who said it', async () => {
     assert.match(await during('Alice', '!markChest', 0, 64, 0, 'Alice', 'same'), /is now Alice's/);
@@ -68,7 +73,7 @@ test('a chest marked always may be sorted on the bot\'s own idea', async () => {
 
 test('when it cannot tell who asked, it does not refuse', async () => {
     await during('Alice', '!markChest', 0, 64, 0, 'same', 'asked');
-    assert.match(await getCommand('!sortChests').perform(agent, 'Alice', 8), /^The chest here \(Alice's\) is already in order/);
+    assert.match(await getCommand('!sortChests', agent).perform(agent, 'Alice', 8), /^The chest here \(Alice's\) is already in order/);
 });
 
 test('a chest the bot places is written down as it is placed, and one it digs up is forgotten', async () => {
@@ -86,4 +91,12 @@ test('a chest the bot places is written down as it is placed, and one it digs up
     bot.emit('diggingCompleted', { name: 'air', position: { x: 12, y: 64, z: 0 } });
     assert.equal(book().of(found('12,64,0')), null);
     assert.equal(book().dirty, false, 'each change was saved as it happened');
+});
+
+// Last in the file: it takes chest sorting off the agent the tests above share.
+test('taken off the agent, chest sorting stops writing down the chests the bot places', () => {
+    const watched = ['blockPlaced', 'diggingCompleted'];
+    assert.deepEqual(watched.map(name => listeners[name]?.length ?? 0), [1, 1], 'it was watching');
+    kernelOf(agent).remove('chest_sorting');
+    assert.deepEqual(watched.map(name => listeners[name]?.length ?? 0), [0, 0]);
 });

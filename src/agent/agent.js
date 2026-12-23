@@ -1,16 +1,11 @@
 import { History } from './history.js';
 import { Coder } from './coder.js';
-import { VisionInterpreter } from './vision/vision_interpreter.js';
 import { Prompter } from '../models/prompter.js';
 import { initModes } from './modes.js';
 import { initBot } from '../utils/mcdata.js';
-import { installReflexes } from './reflexes.js';
-import { isHostile } from './library/mobs.js';
-import * as world from './library/world.js';
-import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction, blacklistCommands } from './commands/index.js';
+import { containsCommand, commandExists, executeCommand, truncCommandMessage, isAction } from './commands/index.js';
 import { ActionManager } from './action_manager.js';
 import { MemoryBank } from './memory_bank.js';
-import { SelfPrompter } from './self_prompter.js';
 import convoManager from './conversation.js';
 import { handleTranslation, handleEnglishTranslation } from '../utils/translator.js';
 import { keepChatPiecesPlain } from '../utils/text.js';
@@ -22,23 +17,13 @@ import { speak } from './speak.js';
 import { AgentSystem } from './agents/system.js';
 import { DecisionService } from './decisions.js';
 import { log, validateNameFormat, handleDisconnection } from './connection_handler.js';
-import { installFairPlay } from './fairplay/install.js';
-import { installStorage } from './storage/install.js';
-import { installThreatReflexes } from './reflexes/install.js';
-import { installGoodNeighbor } from './neighbor/install.js';
-import { installSmelting } from './smelting/install.js';
-import { installExplore } from './explore/install.js';
-import { installFarming } from './farming/install.js';
-import { installStuckRecovery } from './recovery/install.js';
-import { installToolCare } from './toolcare/install.js';
-import { installTrips } from './trips/install.js';
-import { installTrainingTraces } from './training/index.js';
-import { installWorldMemory } from './memory/index.js';
-import { memoryLinks } from './library/memory_links.js';
-import { installRouting } from './corridor/install.js';
+import { listModules, startModules, endModules, endModulesNow } from './modules.js';
+import { readByModel } from './turn/result.js';
 import { pushPositionIfMoved } from './topography/service.js';
 import { Feed } from './topography/feed.js';
 import { mapSourceFor } from './memory/index.js';
+import { selfPrompterOf } from './self_prompting/points.js';
+import { offerMessage, sayReply, takeTurn } from './turn/message.js';
 
 /** The chat command that applies a profile's skin, or null when the profile doesn't set one. */
 export function skinCommand(profile) {
@@ -54,6 +39,8 @@ export class Agent {
     // Where Cartography's map feed takes its chunks from (the `source` option in topography/feed.js).
     // Set before start(); null keeps the default, the columns the server has sent the bot.
     feedSource = null;
+    // How many model calls are running for this agent's conversation; getStatus says 'thinking' while any is.
+    prompting = 0;
     // Player messages come in through receiveMessage, one at a time and in order (intake is the chain that
     // keeps that order). Chat said within settings.listen_cooldown of the first message is answered once,
     // for all of it (waiting_answer); a command run by a player or the MindServer page bumps
@@ -67,9 +54,9 @@ export class Agent {
         this.last_sender = null;
         this.count_id = count_id;
         this.prompting = 0;
-        this._disconnectHandled = false;
         this.cancelWaitingAnswer();
         this.intake = Promise.resolve();
+        this._disconnectHandled = false;
 
         // Initialize components
         this.actions = new ActionManager(this);
@@ -90,7 +77,6 @@ export class Agent {
         this.history = new History(this);
         this.coder = new Coder(this);
         this.memory_bank = new MemoryBank();
-        this.self_prompter = new SelfPrompter(this);
         this.decisions = new DecisionService(this, this.prompter.profile.decisions ?? settings.decisions);
         convoManager.initAgent(this);
         if (this.prompter.use_tools) this.agentSystem = new AgentSystem(this);
@@ -101,11 +87,12 @@ export class Agent {
             save_data = this.history.load();
         }
         this.blocked_actions = settings.blocked_actions || [];
-        blacklistCommands(this.blocked_actions);
+
+        // The modules are read before the bot is made: they are set up in the same tick as it, before its plugins load.
+        const modules = await listModules();
 
         console.log(this.name, 'logging into minecraft...');
         this.bot = initBot(this.name);
-        installReflexes(this.bot);
         this.bot.on('mining_progress', ({message}) => this.actions.reportProgress(message));
         // The feed owns the chunk events and the seen ledger (see topography/feed.js).
         // Fork hook (docs/core-hooks.md, 46): under fair play the feed's chunks come from world memory (memory/map_feed.js).
@@ -126,40 +113,10 @@ export class Agent {
         });
 
         initModes(this);
-        // World memory (settings.world_memory): the bot remembers what it has seen. Before fair play, which then
-        // sees with memory's eyes and finds what the bot remembers as well. The links hand it what it uses of this
-        // fork's other modules.
-        installWorldMemory(this, { links: memoryLinks });
-        // Fair play (off unless settings.fair_play says otherwise): locks cheat mode, guards slash
-        // commands, and on spawn makes every world search answer only from what the bot has seen.
-        installFairPlay(this);
-        // This fork's routing (settings.corridors) with fair play off. Fair play installs its own when it is on.
-        installRouting(this);
-        // Chest sorting (off unless settings.chest_sorting is true): adds the chest commands.
-        installStorage(this);
-        // Threat reflexes (off unless settings.threat_reflexes is true): the creeper reflex.
-        installThreatReflexes(this);
-        // Smelting (off unless settings.smelting is true): smeltItem and clearNearestFurnace load a free
-        // furnace, shut it and come back, instead of standing at it.
-        installSmelting(this);
-        // Good-neighbor rules (settings.good_neighbor): the bot doesn't break what other players built.
-        installGoodNeighbor(this);
-        // Exploring (off unless settings.explore is true): adds !explore and !exploreFor.
-        installExplore(this);
-        // Farming (off unless settings.farming is true): adds the field commands.
-        installFarming(this);
-        // Stuck recovery (off unless settings.stuck_recovery is true): a walk that is stuck or shut in
-        // tries the next thing: looks round, backs out, digs plain rock by hand, and then says so.
-        installStuckRecovery(this);
-        // Tool care (off unless settings.tool_care is true): a walk's digs use a plain tool before an
-        // enchanted one, and never a tool's last few uses.
-        installToolCare(this);
-        // Trips (off unless settings.trips is true): adds !goToXZ and !goToXYZ, which say how a trip may get
-        // there: on foot only, digging, building, or any.
-        installTrips(this);
-        // Training traces (settings.training): records this run's model calls and what happened around
-        // them, for teaching or scoring a model later. See docs/training-traces.md.
-        installTrainingTraces(this, { isBot: name => convoManager.isOtherAgent(name) });
+        // This fork's modules (src/agent/modules.js), each off unless its setting turns it on. One that fails to
+        // set up throws, and the agent does not start without it.
+        startModules(this, modules);
+        this.endModulesOnExit();
 
         this.bot.on('login', () => {
             console.log(this.name, 'logged in!');
@@ -175,7 +132,7 @@ export class Agent {
         const spawnTimeout = setTimeout(() => {
             const msg = `Bot has not spawned after ${spawnTimeoutDuration} seconds. Exiting.`;
             log(this.name, msg);
-            process.exit(1);
+            this.exit(1, msg);
         }, spawnTimeoutDuration * 1000);
         this.bot.once('spawn', async () => {
             try {
@@ -183,8 +140,6 @@ export class Agent {
                 // From here on the session's history is worth saving if the connection drops.
                 this.spawned = true;
                 addBrowserViewer(this.bot, count_id);
-                console.log('Initializing vision intepreter...');
-                this.vision_interpreter = new VisionInterpreter(this, settings.allow_vision);
 
                 // wait for a bit so stats are not undefined
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -197,7 +152,7 @@ export class Agent {
 
             } catch (error) {
                 console.error('Error in spawn event:', error);
-                process.exit(0);
+                this.exit(0, `Error in spawn event: ${error?.message || error}`);
             }
         });
     }
@@ -255,29 +210,14 @@ export class Agent {
         });
         this.bot.autoEat.enableAuto();
 
-        // (z1) not in a fight. A meal takes the sword out of the hand and stands the bot still for 1.6 s, and the
-        // auto-eat started one at 14 food with a zombie in its face. It waits until nothing hostile is in reach
-        // and no fight is on; a bot that is starving eats all the same. Entity lookups go through world.js so
-        // fair play applies here too.
-        const eat = this.bot.autoEat?.eat;
-        if (typeof eat === 'function') {
-            this.bot.autoEat.eat = async (...args) => {
-                const bot = this.bot;
-                if (bot.food > 6 && bot.entity) {
-                    if (bot.in_combat || this.actions?.currentActionLabel === 'action:attack'
-                        || this.actions?.currentActionLabel === 'action:attackPlayer') return false;
-                    if (world.getNearbyEntities(bot, 6).some(entity => entity !== bot.entity && isHostile(entity))) return false;
-                }
-                return await eat.apply(this.bot.autoEat, args);
-            };
-        }
-
         if (save_data?.self_prompt) {
             if (init_message) {
                 await this.history.add('system', init_message);
             }
-            await this.self_prompter.handleLoad(save_data.self_prompt, save_data.self_prompting_state);
+            await selfPrompterOf(this).handleLoad(save_data.self_prompt, save_data.self_prompting_state);
         }
+        // A note from whoever started the agent (-q) goes into the behavior log, for the model to read with the
+        // next message, without prompting it now.
         if (note) this.bot.modes.behavior_log += note + '\n';
         const last_sender = save_data?.last_sender;
         if (last_sender) this.last_sender = last_sender;
@@ -319,26 +259,40 @@ export class Agent {
     shutUp() {
         this.agentSystem?.cancelTask();
         this.shut_up = true;
-        if (this.self_prompter.isActive()) {
-            this.self_prompter.stop(false);
+        if (selfPrompterOf(this).isActive()) {
+            selfPrompterOf(this).stop(false);
         }
         convoManager.endAllConversations();
     }
 
+    /**
+     * A message the agent is handed to answer: from the system, the bot itself, another bot, or a player whose
+     * words did not come in through receiveMessage. It is offered to the modules first (MESSAGE,
+     * turn/points.js); one that takes it has answered it, and it goes no further. Otherwise a player's typed
+     * command runs, and anything else goes into history and the model answers it.
+     * @param {number|null} max_responses - how many model turns it may take; null for settings.max_commands.
+     * @param {Function|null} onResult - told how the answer went: `{ stalled, usedTool, progressed }`.
+     * @returns {Promise<boolean>} true when a module took it or it was a command; else whether the model used one.
+     */
     async handleMessage(source, message, max_responses=null, onResult=null) {
         const legacyStopGeneration = this.legacyStopGeneration;
         if (!source || !message) {
             console.warn('Received empty message from', source);
             return false;
         }
+        if (await offerMessage(this, source, message)) return true;
+        return await this._handleMessage(source, message, max_responses, onResult, legacyStopGeneration);
+    }
 
+    /** handleMessage once no module has taken the message, which was offered where it came in. */
+    async _handleMessage(source, message, max_responses=null, onResult=null, legacyStopGeneration=this.legacyStopGeneration) {
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
         if (!self_prompt && !from_other_bot) { // from user, check for forced commands
             const user_command_name = containsCommand(message);
             if (user_command_name) {
-                if (!commandExists(user_command_name)) {
+                if (!commandExists(user_command_name, this)) {
                     this.routeResponse(source, `Command '${user_command_name}' does not exist.`);
                     return false;
                 }
@@ -373,15 +327,20 @@ export class Agent {
     }
 
     /**
-     * Prompts the model to answer source's message, which is already in history, and carries out the commands
-     * it gives.
+     * Has the model answer source's message, which is already in history, and carries out the commands it
+     * gives. It is the agent's turn at the message (TURN, turn/points.js), which the modules stand round.
      * @param {number|null} max_responses - how many model turns it may take; null for settings.max_commands.
      * @param {number} legacyStopGeneration - legacyStopGeneration when the message came in; a stop since then
-     * ends the answer.
-     * @param {Function|null} onResult - called with how the answer went (see handleMessage).
+     *   ends the answer.
+     * @param {Function|null} onResult - told how the answer went (see handleMessage).
      * @returns {Promise<boolean>} whether the model used a command.
      */
-    async answerMessage(source, message, max_responses=null, legacyStopGeneration=this.legacyStopGeneration, onResult=null) {
+    answerMessage(source, message, max_responses=null, legacyStopGeneration=this.legacyStopGeneration, onResult=null) {
+        this._answerTurn ??= (...args) => this._answerMessage(...args);
+        return takeTurn(this, this._answerTurn, source, message, max_responses, legacyStopGeneration, onResult);
+    }
+
+    async _answerMessage(source, message, max_responses, legacyStopGeneration, onResult) {
         let used_command = false;
         if (max_responses === null) {
             max_responses = settings.max_commands === -1 ? Infinity : settings.max_commands;
@@ -389,33 +348,34 @@ export class Agent {
         if (max_responses === -1) {
             max_responses = Infinity;
         }
+
         const self_prompt = source === 'system' || source === this.name;
         const from_other_bot = convoManager.isOtherAgent(source);
 
         const turn = ++this.legacyTurns;
         const checkInterrupt = () => legacyStopGeneration !== this.legacyStopGeneration || turn < this.legacyStoppedBefore ||
-            this.self_prompter.shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
+            selfPrompterOf(this).shouldInterrupt(self_prompt) || this.shut_up || convoManager.responseScheduledFor(source);
 
-        if (!self_prompt && this.self_prompter.isActive()) // message is from user during self-prompting
+        if (!self_prompt && selfPrompterOf(this).isActive()) // message is from user during self-prompting
             max_responses = 1; // force only respond to this message, then let self-prompting take over
         if (this.agentSystem) {
-            this.prompting = (this.prompting ?? 0) + 1;
+            this.prompting++;
             try {
                 return await this.agentSystem.handleMessage(source, message, checkInterrupt, max_responses, onResult);
             } finally {
-                this.prompting = Math.max(0, (this.prompting ?? 1) - 1);
+                this.prompting = Math.max(0, this.prompting - 1);
             }
         }
         let just_stopped = false;
         for (let i=0; i<max_responses; i++) {
             if (checkInterrupt()) break;
             let history = this.history.getHistory();
-            this.prompting = (this.prompting ?? 0) + 1;
+            this.prompting++;
             let res;
             try {
                 res = await this.prompter.promptConvo(history, !self_prompt && !from_other_bot);
             } finally {
-                this.prompting = Math.max(0, (this.prompting ?? 1) - 1);
+                this.prompting = Math.max(0, this.prompting - 1);
             }
             if (checkInterrupt()) break;
 
@@ -432,14 +392,14 @@ export class Agent {
                 res = truncCommandMessage(res); // everything after the command is ignored
                 await this.history.add(this.name, res);
                 
-                if (!commandExists(command_name)) {
+                if (!commandExists(command_name, this)) {
                     await this.history.add('system', `Command ${command_name} does not exist.`);
                     console.warn('Agent hallucinated command:', command_name)
                     continue;
                 }
 
                 if (checkInterrupt()) break;
-                this.self_prompter.handleUserPromptedCmd(self_prompt, isAction(command_name));
+                selfPrompterOf(this).handleUserPromptedCmd(self_prompt, isAction(command_name, this));
 
                 if (settings.show_command_syntax === "full") {
                     this.routeResponse(source, res);
@@ -473,7 +433,7 @@ export class Agent {
                 used_command = true;
 
                 if (execute_res)
-                    await this.history.add('system', execute_res);
+                    await this.history.add('system', readByModel(this, execute_res));
                 else
                     break;
             }
@@ -490,19 +450,25 @@ export class Agent {
             this.history.save();
         }
 
-        if (typeof onResult === 'function') onResult({stalled:false,usedTool:used_command,progressed:used_command});
+        if (typeof onResult === 'function') onResult({ stalled: false, usedTool: used_command, progressed: used_command });
         return used_command;
     }
 
     /**
-     * Runs one command for a player or the MindServer page without asking the model.
-     * @param {string} source - who gave it.
-     * @param {string} commandName - the command's name, with its '!'.
-     * @param {() => Promise<any>} run - runs the command and returns what it reported.
-     * @param {string|null} message - what was typed, for a newAction's prompt context.
-     * @returns {Promise<any>} what the command reported.
+     * Runs a command a player typed, or ran from the MindServer page, on the agent. It is the agent's turn
+     * (TURN, turn/points.js), for the player, and it cancels an answer still waiting on the listen cooldown, so
+     * an older message is never answered after it.
+     * @param {string} commandName - the command, with its `!`
+     * @param {() => Promise<string|undefined>} perform - runs it, and answers its result
+     * @param {string|null} message - what the player typed, when they typed it
+     * @returns {Promise<string|undefined>} the command's result, which is also said to the player
      */
-    async runUserCommand(source, commandName, run, message = null) {
+    runUserCommand(source, commandName, perform, message = null) {
+        this._commandTurn ??= (...args) => this._runUserCommand(...args);
+        return takeTurn(this, this._commandTurn, source, commandName, perform, message);
+    }
+
+    async _runUserCommand(source, commandName, perform, message) {
         this.cancelWaitingAnswer();
         if (['!stop', '!restart', '!clearChat'].includes(commandName)) this.agentSystem?.cancelTask();
         if (commandName === '!stop' && !this.agentSystem) this.legacyStopGeneration++;
@@ -514,15 +480,25 @@ export class Agent {
         if (commandName === '!newAction') {
             // all user-initiated commands are ignored by the bot except for this one
             // add the preceding message to the history to give context for newAction. A bare prompt (a
-            // caller that did not build the command text) is saved in command form so $CODE_DOCS finds it.
+            // caller that did not build the command text) is saved in command form.
             const text = typeof message === 'string' && containsCommand(message) === '!newAction'
                 ? message : `!newAction(${JSON.stringify(typeof message === 'string' ? message : '')})`;
             await this.history.add(source, text);
         }
-        const result = await run();
+        const result = await perform();
         if (result)
             this.routeResponse(source, result);
         return result;
+    }
+
+    /**
+     * Says an answer to whoever it is for: to another bot's conversation when one is going on, else in open chat.
+     * It goes out through REPLY (turn/points.js), which the modules stand round.
+     * @returns {Promise<'chat'|'bot'|null>} where the words went; null when the bot is to be quiet
+     */
+    routeResponse(to_player, message) {
+        this._routeReply ??= (...args) => this._routeResponse(...args);
+        return sayReply(this, this._routeReply, to_player, message);
     }
 
     /** The bot that hears what is said in answer to `to_player`, when that is one it is in conversation with; else null. */
@@ -536,21 +512,30 @@ export class Agent {
         return convoManager.isOtherAgent(to_player) && convoManager.inConversation(to_player) ? to_player : null;
     }
 
-    async routeResponse(to_player, message) {
-        if (this.shut_up) return;
+    async _routeResponse(to_player, message) {
+        if (this.shut_up) return null;
         const bot = this.botListening(to_player);
         if (bot) {
             // if we're in an ongoing conversation with the other bot, send the response to it
             convoManager.sendToBot(bot, message);
+            return 'bot';
         }
-        else {
-            // otherwise, use open chat
-            this.openChat(message);
-            // note that to_player could be another bot, but if we get here the conversation has ended
-        }
+        // otherwise, use open chat
+        // note that to_player could be another bot, but if we get here the conversation has ended
+        this._openChat(message);
+        return 'chat';
     }
 
-    async openChat(message) {
+    /**
+     * Says words in open chat, to no one in particular, through REPLY (turn/points.js).
+     * @returns {Promise<'chat'|null>}
+     */
+    openChat(message) {
+        this._openReply ??= async (_to, words) => { await this._openChat(words); return 'chat'; };
+        return sayReply(this, this._openReply, null, message);
+    }
+
+    async _openChat(message) {
         let to_translate = message;
         let remaining = '';
         let command_name = containsCommand(message);
@@ -565,6 +550,7 @@ export class Agent {
         // a long message goes out in pieces, and a piece starting with '/' would run as a command.
         // mineflayer cuts chat every 256 characters, or 100 on versions before 1.11.
         message = keepChatPiecesPlain(message, this.bot.supportFeature?.('lessCharsInChat') ? 100 : 256);
+        // the game gets at most max_ingame_chat_chars of it; the MindServer page gets all of it
         const limit = settings.max_ingame_chat_chars ?? 1000;
         const inGameMessage = message.length > limit && limit > 0
             ? message.substring(0, limit - 3) + '...' : message;
@@ -586,24 +572,31 @@ export class Agent {
 
     /**
      * The one way in for what players say: in-game chat, whispers, and chat sent from the MindServer page.
-     * Each message passes here once, in the order it was said. Chat goes into history at once, and the
-     * listen_cooldown only decides when the model answers: settings.listen_cooldown milliseconds after the
-     * first message, once, for everything said in that time. A typed !command runs at once, and so does a plain
-     * "stop" on native tools, which needs no model. A command from a player or the MindServer page cancels an
-     * answer still waiting (cancelWaitingAnswer), so an older message is never answered after a newer command such
-     * as !stop; what was said stays in history. A stop the model runs cancels nothing: the message waiting came
-     * after the one the model is at work on.
+     * Each message passes here once, in the order it was said: translated, then offered to the modules
+     * (MESSAGE, turn/points.js), where one may take it, and it goes no further. A typed !command runs at once,
+     * and so does a plain "stop" on native tools, which needs no model.
+     * Other chat goes into history at once, and the listen_cooldown only decides when the model answers:
+     * settings.listen_cooldown milliseconds after the first message, once, for everything said in that time.
+     * A command from a player or the MindServer page cancels an answer still waiting (cancelWaitingAnswer), so an
+     * older message is never answered after a newer command such as !stop; what was said stays in history. A stop
+     * the model runs cancels nothing: the message waiting came after the one the model is at work on.
      * @returns {Promise<any>} settles once the message is handled; for a command, once it has run.
      */
     async receiveMessage(source, message) {
-        // Translating can take a while; the chain makes each message wait for the one said before it.
-        const translated = this.intake.then(() => handleEnglishTranslation(message));
-        this.intake = translated.catch(() => {});
-        message = await translated;
+        // Translating, and the modules' look at it, can take a while; the chain makes each message wait for the
+        // one said before it.
+        const offered = this.intake.then(async () => {
+            const text = await handleEnglishTranslation(message);
+            return { text, taken: await offerMessage(this, source, text) };
+        });
+        this.intake = offered.catch(() => {});
+        const { text, taken } = await offered;
+        if (taken) return true;
+        message = text;
 
         if (containsCommand(message)) {
             this.cancelWaitingAnswer();
-            return await this.handleMessage(source, message);
+            return await this._handleMessage(source, message);
         }
         console.log('received message from', source, ':', message);
         this.storeMessage(source, message);
@@ -634,7 +627,7 @@ export class Agent {
 
     /** Drops the answer still waiting on the listen_cooldown, if any. What was said is already in history. */
     cancelWaitingAnswer() {
-        this.player_message_generation = (this.player_message_generation ?? 0) + 1;
+        this.player_message_generation++;
         if (this.player_message_timer) {
             clearTimeout(this.player_message_timer);
             this.player_message_timer = null;
@@ -696,6 +689,7 @@ export class Agent {
                 console.log('Agent died: ', message);
                 let death_pos = this.bot.entity.position;
                 this.memory_bank.rememberPlace('last_death_position', death_pos.x, death_pos.y, death_pos.z);
+                // a death can end the process before the next save: keep the place now
                 try { await this.history.save(); }
                 catch (error) { console.error('Error saving history after death:', error); }
                 let death_pos_text = null;
@@ -727,9 +721,11 @@ export class Agent {
         const INTERVAL = 300;
         let last = Date.now();
         setTimeout(async () => {
-            while (true) {
+            // Fork hook (docs/core-hooks.md, 67): the loop stops once the agent is exiting, so no mode acts on
+            // the world while the modules save.
+            while (!this._exiting) {
                 let start = Date.now();
-                // one error in a mode or the self prompter ended this loop for good, and with it every mode
+                // one error in a mode or a module's tick would end this loop for good, and with it every mode
                 try {
                     await this.update(start - last);
                 } catch (err) {
@@ -749,7 +745,6 @@ export class Agent {
     async update(delta) {
         this.agentSystem?.tick();
         await this.bot.modes.update();
-        this.self_prompter.update(delta);
         pushPositionIfMoved(this);
     }
 
@@ -764,17 +759,17 @@ export class Agent {
      */
     getStatus() {
         if (!this.isIdle()) return { status: 'acting', action: (this.actions.currentActionLabel || 'an action').replace(/^(action|mode):/, '') };
-        if ((this.prompting ?? 0) > 0) return { status: 'thinking' };
-        if (this.self_prompter?.isActive?.()) return { status: 'acting', action: 'its goal' };
+        if (this.prompting > 0) return { status: 'thinking' };
+        if (selfPrompterOf(this).isActive()) return { status: 'acting', action: 'its goal' };
         return { status: 'idle' };
     }
 
     // Ends the process when the bot is kicked, its connection ends, or it can't connect. Handled once, for
     // whichever of those comes first. A bot that has spawned exits through cleanKill, which saves the
     // session's history first; one that never spawned has nothing new to save, and leaves the history
-    // file as it was.
+    // file as it was. Returns when the process has been told to exit.
     onDisconnect(event, reason) {
-        if (this._disconnectHandled) return;
+        if (this._disconnectHandled) return this._exiting;
         this._disconnectHandled = true;
 
         // handleDisconnection logs the reason to the console and the MindServer.
@@ -786,18 +781,44 @@ export class Agent {
                 console.error(`[onDisconnect] ${this.name}: failed to save before exiting`, error?.message || error);
             }
         }
-        process.exit(1);
+        return this.exit(1, msg);
+    }
+
+    // Ends the process, once the modules have done what they must first (saving their files), which is waited
+    // for up to a deadline. The first call decides the exit code and the reason the modules are told; a later
+    // one waits for the same exit.
+    exit(code = 1, reason = null) {
+        if (this._exiting) return this._exiting;
+        // Held before anything is stopped or ended: a module that reaches the exit again from its own end (through
+        // cleanKill, say) waits for this one, and its exit code does not get in first.
+        let begun;
+        this._exiting = new Promise(resolve => { begun = resolve; });
+        // Once an exit starts the bot does nothing more: the update loop (and with it the modes) stops, and the
+        // action running now is stopped, so nothing the bot does lands after the history was saved.
+        try {
+            this.actions?.cancelResume?.();
+            this.actions?.stop?.()?.catch?.(() => {});
+        } catch (error) { console.error(`[exit] ${this.name}: could not stop the action running`, error?.message || error); }
+        begun(endModules(this, { reason, code })
+            .catch(error => console.error(`[exit] ${this.name}: the modules did not end cleanly`, error?.message || error))
+            .then(() => process.exit(code)));
+        return this._exiting;
+    }
+
+    // A process that ends any other way (an uncaught error, a `process.exit` somewhere else) waits for nothing.
+    // The modules are still told of the end as it goes, so what they do at once is done: world memory's last
+    // save is synchronous, and is written. After `exit` this does nothing, as the end comes once.
+    endModulesOnExit(proc = process) {
+        proc.once('exit', code => endModulesNow(this, { code }));
     }
 
     // A stop asked for from outside the process (the MindServer stops an agent with SIGINT, a service manager
-    // with SIGTERM) ends it as a disconnect does: through cleanKill, which saves the session's history first.
-    // Exit code 0, so the process is not taken for crashed and started again.
+    // with SIGTERM) ends it as a disconnect does: through cleanKill, which saves the session's history first,
+    // and through exit, which lets the modules save their files. Exit code 0, so the process is not taken for
+    // crashed and started again. A bot that never spawned has no history to save, and only its modules end.
     exitOnStopSignals(proc = process) {
         for (const signal of ['SIGINT', 'SIGTERM']) {
-            proc.once(signal, () => {
-                if (this.spawned) this.cleanKill(`Stopped (${signal}).`, 0);
-                else proc.exit(0);
-            });
+            proc.once(signal, () => (this.spawned ? this.cleanKill(`Stopped (${signal}).`, 0) : this.exit(0, `Stopped (${signal}).`)));
         }
     }
 
@@ -816,6 +837,6 @@ export class Agent {
             console.error(`[cleanKill] ${this.name}: failed to send exit message`, error?.message || error);
         }
         this.history.save();
-        process.exit(code);
+        return this.exit(code, msg);
     }
 }

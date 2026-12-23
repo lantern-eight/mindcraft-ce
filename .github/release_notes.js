@@ -18,6 +18,9 @@ const inTwoParts = version => version.includes('-bedrock.');
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** The version a tag names. The framework line, which ended with 3.0.0, had tags with a prefix (`framework-v1.0.0`). */
+export const versionOf = tag => tag.replace(/^(?:[a-z]+(?:-[a-z]+)*-)?v(?=\d)/, '');
+
 /**
  * The body of a version's section: everything under its `## [version]` heading, up to the next `## ` heading or
  * the link list at the bottom. Null when the changelog has no such section.
@@ -71,7 +74,7 @@ export function unwrap(text) {
  * @returns {string|null} null when no changelog has the version
  */
 export function releaseNotes(tag, text, bedrock_text = '') {
-    const version = tag.replace(/^v/, '');
+    const version = versionOf(tag);
     const parts = [];
     const section = sectionOf(text, version);
     if (section !== null) parts.push(unwrap(section));
@@ -95,7 +98,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     };
     const notes = releaseNotes(tag, read(CHANGELOG), read(BEDROCK_CHANGELOG));
     if (!notes) {
-        console.error(`No changelog section for ${tag}: add one under "## [${tag.replace(/^v/, '')}]" before releasing.`);
+        console.error(`No changelog section for ${tag}: add one under "## [${versionOf(tag)}]" before releasing.`);
         process.exit(1);
     }
     process.stdout.write(notes);

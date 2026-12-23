@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // Live scenarios for what the bot does about enemies it can't simply walk up to and hit: archers out of
 // reach, mobs in the air, a pack too big to fight on the ground, a slime underfoot (no model calls, free to run).
-//   node tests/live/combat_scenarios.js [--edition=java|bedrock] [--port=55936] [--only=<part of a scene's name>] [--stock]
+//   node tests/live/combat_scenarios.js [--edition=java|bedrock] [--port=55936] [--only=<part of a scene's name>] [--repeat=10] [--stock]
 // On Java it needs Node 22, Java 25 and a server jar: set MC_TEST_JAVA and MC_TEST_SERVER_JAR. On Bedrock it
 // needs Docker (stage.js).
 //
@@ -15,6 +15,8 @@ import { readFileSync } from 'node:fs';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
+import { traceOf } from './trace.js';
+import { repeated } from '../helpers/step_repeat.js';
 import { fairPlaySettings, lookRound, LIVE_VIEW, LIVE_FAIR, faceExactly, faceToward } from '../helpers/live_view.js';
 import { recorderOf } from '../../src/agent/memory/handle.js';
 import { tempDir } from '../helpers/temp_dir.js';
@@ -33,10 +35,11 @@ const step = async (name, fn) => {
     const started = Date.now();
     let result;
     try {
-        const details = await fn();
+        trace?.start();
+        const details = await repeated(fn);
         result = { name, status: 'passed', durationMs: Date.now() - started, ...(details || {}) };
     } catch (error) {
-        result = { name, status: 'failed', durationMs: Date.now() - started, error: error.message };
+        result = { name, status: 'failed', durationMs: Date.now() - started, ...(error.tries ? { tries: error.tries } : {}), error: error.message + (trace?.text() ?? '') };
     }
     results.push(result);
     console.log(JSON.stringify(result));
@@ -46,23 +49,21 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const defaultModes = JSON.parse(readFileSync('profiles/defaults/_default.json', 'utf8')).modes;
 const stage = await openStage({ port });
-let bot, other, running = true;
+let bot, other, trace, running = true;
 try {
     setSettings({ ...rootSettings, ...stage.settings, ...fairPlaySettings(), world_memory: true, threat_reflexes: !STOCK, narrate_behavior: false });
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { installTickReflexes } = await import('../../src/agent/tick_reflexes/index.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installThreatReflexes } = await import('../../src/agent/reflexes/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
 
     bot = initBot(NAME);
-    // The reflexes on the physics tick, as agent.start installs them right after initBot.
-    (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
+    trace = traceOf(bot);
     // Another player, to stand in the way of a shot. It never moves by itself.
     other = initBot(OTHER);
     other.on('error', error => console.error('Other bot error:', error.message));
@@ -83,8 +84,10 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('combat-memory-'), links: memoryLinks });
-    const fair = installFairPlay(agent);
+    // The modules a start sets up, in its order: CE's reflexes on the physics tick, then fair play with world
+    // memory and routing (world memory alone when fair play is off).
+    installTickReflexes(agent);
+    const fair = fairPlayAsAtStart(agent, { memoryDir: tempDir('combat-memory-') });
     assert.ok(LIVE_FAIR === 'off' ? !fair : fair, 'fair play installed as asked');
     const neighbor = installGoodNeighbor(agent, { areasDir: tempDir('combat-areas-') });
     assert.ok(neighbor, 'good-neighbor rules installed');

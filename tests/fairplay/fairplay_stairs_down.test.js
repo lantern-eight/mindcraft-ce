@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: CC0-1.0
-// Under fair play digDown digs a staircase (dig_down_way.js): Mindcraft-CE's staircase toward a goal far below
-// (tests/dig_down_staircase.test.js), aimed `distance` blocks down and as far ahead the way the bot faces. Each
-// block the bot will stand on is in view before it steps onto it, so it never learns of what is under the floor
-// where a shaft would have gone.
+// Under fair play digDown digs a staircase (the DIG_DOWN_STAIRS slot, library/points.js): Mindcraft-CE's staircase
+// toward a goal far below (tests/dig_down_staircase.test.js), aimed `distance` blocks down and as far ahead the
+// way the bot faces. Each block the bot will stand on is in view before it steps onto it, so it never learns of
+// what is under the floor where a shaft would have gone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { diggingBot, loadGameData } from '../helpers/digging_bot.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { DIG_DOWN_STAIRS } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
-import { setDigsStairs, digsStairs } from '../../src/agent/library/dig_down_way.js';
+import { ask } from '../../src/agent/framework/index.js';
 import { digDown } from '../../src/agent/library/skills.js';
 
 // Solid stone up to y 20, open air over it, and the bot standing on top facing `yaw`.
@@ -22,12 +24,13 @@ function minerOnRock(t, { yaw = 0, items = ['diamond_pickaxe'], fair = true } = 
     const bot = diggingBot(world, { position: [0.5, 21, 0.5], items });
     bot.entity.yaw = yaw;
     if (fair) {
+        // As fair play answers for the bot: its world queries, and the staircase.
         const policy = resolvePolicy({ fair_play: 'strict' });
         const perception = createPerception({ bot, rules: policy, getStateId: (x, y, z) => world.getStateId(x, y, z), ...NO_BUDGETS });
         registerFairPlay(bot, { perception, policy });
-        setWorldQueries(fairQueries);
-        setDigsStairs(bot, true);
-        t.after(() => { setWorldQueries(null); unregisterFairPlay(bot); setDigsStairs(bot, false); });
+        answer(bot, WORLD_QUERIES, fairQueries);
+        answer(bot, DIG_DOWN_STAIRS, true);
+        t.after(() => { answer(bot, WORLD_QUERIES, null); answer(bot, DIG_DOWN_STAIRS, null); unregisterFairPlay(bot); });
     }
     return { world, bot };
 }
@@ -62,12 +65,12 @@ test('with no tool for the stone, it stops and says why', async t => {
     assert.match(bot.output, /no tool that can mine stone/);
 });
 
-test('with the staircase off, digDown is the stock shaft straight down', async t => {
+test('with no answer, digDown is the stock shaft straight down', async t => {
     const { bot } = minerOnRock(t, { fair: false });
     // The stock way digs through breakBlockAt: the pickaxe in hand (the stand-in's equip does nothing), at once.
     bot.heldItem = bot.inventory.items()[0];
     bot.digTime = () => 0;
-    assert.equal(digsStairs(bot), false);
+    assert.equal(ask(bot, DIG_DOWN_STAIRS), false);
     assert.equal(await digDown(bot, 3), true, bot.output);
     assert.equal(Math.floor(bot.entity.position.x), 0);
     assert.equal(Math.floor(bot.entity.position.z), 0);

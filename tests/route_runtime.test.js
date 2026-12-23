@@ -13,8 +13,9 @@ import { initModes } from '../src/agent/modes.js';
 import { getCommand } from '../src/agent/commands/index.js';
 import { executeTool } from '../src/agent/commands/tool_registry.js';
 import { setRouteDeps, MAX_UNSTUCK_RESUMES } from '../src/agent/library/route_travel.js';
-import { installMapRouting } from '../src/agent/corridor/map_route.js';
-import { setMapRoute } from '../src/agent/library/travel_guide.js';
+import { mapRouteFor } from '../src/agent/corridor/map_route.js';
+import { MAP_ROUTE } from '../src/agent/library/points.js';
+import { answer } from './helpers/slots.js';
 import Vec3 from 'vec3';
 import registryFactory from 'prismarine-registry';
 import { GAME_VERSION } from './helpers/game_version.js';
@@ -69,16 +70,15 @@ function setup(t, script = []) {
     const labels = [];
     bot.on('action_start', ({ action }) => labels.push(action));
     const agent = {
-        name: 'Bot', bot, shut_up: true, blocked_actions: [],
+        name: 'Bot', bot, shut_up: true, blocked_actions: [], task: {},
         prompter: { profile: { cartography_enabled: true, topography_routing: true }, getInitModes: () => null },
-        self_prompter: { isActive: () => false, stopLoop() {}, handleUserPromptedCmd() {} },
         clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt() { bot.interrupt_code = true; stopLeg?.(); },
         isIdle() { return !agent.actions.executing; },
         handleMessage: (source, message) => { messages.push(message); },
     };
     agent.actions = new ActionManager(agent);
-    installMapRouting(agent);
+    answer(agent, MAP_ROUTE, mapRouteFor(agent));
     agent.actions.progress = new ProgressTracker(() => clock);
     initModes(agent);
     bot.modes.loadJson(Object.fromEntries(Object.keys(bot.modes.getJson()).map(name => [name, name === 'unstuck'])));
@@ -110,7 +110,7 @@ function setup(t, script = []) {
     });
     // the agent's update loop: modes tick while the trip runs
     const ticker = setInterval(() => { bot.modes.update().catch(() => {}); }, 5);
-    t.after(() => { clearInterval(ticker); restore(); setMapRoute(null); bot.modes.unPauseAll(); });
+    t.after(() => { clearInterval(ticker); restore(); bot.modes.unPauseAll(); });
     const advanceClock = ms => { clock += ms; };
     t.mock.method(console, 'log', () => {});
     t.mock.method(console, 'warn', () => {});

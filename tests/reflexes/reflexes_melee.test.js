@@ -8,9 +8,10 @@ import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { reachTo, pickTarget, shouldStepBack, openWayTo, charged, fightLetGo, withinLeash, fightMelee } from '../../src/agent/reflexes/melee.js';
 import { createShield } from '../../src/agent/reflexes/shield.js';
-import { createItemUse, EATING } from '../../src/agent/reflexes/item_use.js';
+import { takeHand, itemInUse } from '../../src/agent/hand.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
-import { setMobRule } from '../../src/agent/library/mob_rule.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 const eye = { x: 0.5, y: 65.62, z: 0.5 };
 const mob = (id, x, z, extra = {}) => ({ id, name: 'zombie', position: { x, y: 64, z }, width: 0.6, height: 1.95, ...extra });
@@ -126,12 +127,11 @@ const skeleton = (x, drawing) => ({ id: 7, name: 'skeleton', position: new Vec3(
 
 test('the fight stands behind its shield while an archer draws, and rushes it once the arrow is loosed', async () => {
     const { bot, did, keys } = fighter();
-    const use = createItemUse();
-    const shield = createShield(bot, { use });
+    const shield = createShield(bot);
     let drawing = true, beats = 0, rushedWhileUp = false;
     const mob = () => skeleton(10.5, drawing);
     const outcome = await fightMelee(bot, {
-        first: 7, see: () => mob(), shield, use,
+        first: 7, see: () => mob(), shield,
         shotComing: () => (mob().drawing ? mob() : null),
         stop: () => {
             beats++;
@@ -145,21 +145,20 @@ test('the fight stands behind its shield while an archer draws, and rushes it on
     assert.deepEqual(did.filter(d => d.startsWith('shield')), ['shield up', 'shield down'], 'up for the draw, down after');
     assert.equal(rushedWhileUp, false, 'never moving with the shield up');
     assert.equal(keys.forward, false, 'the keys let go at the end');
-    assert.equal(use.owner(), null, 'the channel is given back');
+    assert.equal(itemInUse(bot), null, 'the hand is given back');
 });
 
 test('the fight swings with the shield down, and neither swings nor raises it in the middle of a meal', async () => {
     const { bot, did } = fighter();
-    const use = createItemUse();
-    const shield = createShield(bot, { use });
-    use.take(EATING);
+    const shield = createShield(bot);
+    const meal = takeHand(bot, 'eat');
     let beats = 0;
     const zombie = { id: 3, name: 'zombie', position: new Vec3(2.0, 64, 0.5), width: 0.6, height: 1.95 };
-    await fightMelee(bot, { first: 3, see: () => zombie, shield, use, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 4 });
+    await fightMelee(bot, { first: 3, see: () => zombie, shield, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 4 });
     assert.deepEqual(did, [], 'no swing, no shield, while eating');
-    use.release(EATING);
+    meal();
     beats = 0;
-    await fightMelee(bot, { first: 3, see: () => zombie, shield, use, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 2 });
+    await fightMelee(bot, { first: 3, see: () => zombie, shield, shotComing: () => skeleton(10.5, true), stop: () => ++beats > 2 });
     assert.deepEqual(did, ['swing 3'], 'the zombie in reach comes first; the shield stays down to swing');
 });
 
@@ -201,8 +200,8 @@ test('a mob that becomes one the bot leaves alone mid-fight is let go, not swung
   const { bot, did } = fighter();
   const zombie = { id: 3, name: 'zombie', position: new Vec3(2.0, 64, 0.5), width: 0.6, height: 1.95 };
   // A player name-tags the zombie after the first swing.
-  setMobRule(bot, { refusal: mob => (mob.kept ? { who: 'the zombie', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
-  t.after(() => setMobRule(bot, null));
+  answer(bot, MOB_RULE, { refusal: mob => (mob.kept ? { who: 'the zombie', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
+  t.after(() => answer(bot, MOB_RULE, null));
   bot.attack = target => { did.push(`swing ${target.id}`); zombie.kept = true; };
   let beats = 0;
   const outcome = await fightMelee(bot, { first: 3, see: () => zombie, stop: () => ++beats > 20 });
@@ -214,8 +213,8 @@ test('a fight takes the next mob it may hit, past one it leaves alone', async t 
   const { bot, did } = fighter();
   const named = { id: 3, name: 'zombie', position: new Vec3(2.0, 64, 0.5), width: 0.6, height: 1.95, kept: true };
   const wild = { id: 4, name: 'zombie', position: new Vec3(0.5, 64, 2.0), width: 0.6, height: 1.95 };
-  setMobRule(bot, { refusal: mob => (mob.kept ? { who: 'the zombie', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
-  t.after(() => setMobRule(bot, null));
+  answer(bot, MOB_RULE, { refusal: mob => (mob.kept ? { who: 'the zombie', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
+  t.after(() => answer(bot, MOB_RULE, null));
   let beats = 0;
   await fightMelee(bot, { first: 3, see: id => (id === 3 ? named : wild), foes: () => [named, wild], stop: () => ++beats > 2 });
   assert.deepEqual(did, ['swing 4']);

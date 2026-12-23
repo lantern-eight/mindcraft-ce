@@ -15,7 +15,6 @@
 // The planks and the gravel scenes use corridors of their own, the same shape, farther along: one walled up with planks someone
 // puts up while the bot watches (good-neighbor rules on), one with gravel fallen across it.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -50,14 +49,12 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
-    const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
+    const { TRAVEL_GUIDE } = await import('../../src/agent/library/points.js');
+    const { silence } = await import('../helpers/slots.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
-    const { guardBot } = await import('../../src/agent/neighbor/enforce.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
@@ -69,7 +66,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -79,8 +75,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('navigator-live-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('navigator-live-') });
     assert.ok(handle?.navigator, 'world memory is on, with a navigator');
     const trail = () => storeOf(agent).trail;
     // What the navigator did on each trip, for the checks below and for the record.
@@ -306,12 +301,14 @@ try {
         return `[trip ${JSON.stringify(trips.at(-1))}; at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}; changed ${JSON.stringify(changedAt(Z0))}; holds ${JSON.stringify(bag)}; digs ${JSON.stringify(digs.slice(-6))}]`;
     };
     /** Turns the bot to face down arm B from its west end, towards x = 20, as a player watching it would. */
+    let neighbor = null;
     const faceEast = async () => { await bot.look(-Math.PI / 2, 0, true); await delay(300); await settled(); };
 
     await step('someone walls up the way back with planks as the bot watches: it digs neither through nor round, and says so', async () => {
         const Z0 = 20, START3 = { x: 0, y: 70, z: Z0 };
         const config = { good_neighbor: { protect_builds: true, protect_chests: true, protect_animals: true, protected_areas: [] } };
-        assert.ok(installGoodNeighbor(agent, { config }), 'good-neighbor rules installed');
+        neighbor = installGoodNeighbor(agent, { config });
+        assert.ok(neighbor, 'good-neighbor rules installed');
         await layCorridor(Z0);
         await faceEast();
         await cmd(`fill 20 70 ${Z0 + 2} 20 71 ${Z0 + 2} oak_planks`);
@@ -329,7 +326,7 @@ try {
     });
 
     await step('gravel fallen across the way is named, and the bot gets past it as before', async () => {
-        guardBot(bot, null); // good-neighbor rules off again for the rest
+        neighbor.stop(); // good-neighbor rules off again for the rest
         const Z0 = 40, START4 = { x: 0, y: 70, z: Z0 };
         await layCorridor(Z0);
         await faceEast();
@@ -348,7 +345,7 @@ try {
     await step('for comparison: the same trip with no known way goes straight through the wall', async () => {
         // The scene is rebuilt and the guide taken away, so this is travel as it is without the trail.
         // What it does is reported, not asserted: it is here to show what the known way changes.
-        setTravelGuide(null);
+        silence(bot, TRAVEL_GUIDE);
         await build();
         await cmd(`tp ${NAME} ${START.x + 0.5} ${START.y} ${START.z + 0.5} -90 0`);
         await delay(1500);

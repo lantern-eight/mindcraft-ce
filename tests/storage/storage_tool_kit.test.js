@@ -10,6 +10,7 @@ import { installStorage } from '../../src/agent/storage/install.js';
 import { carriedTool, craftPlan, planksOf, readKind, readMaterial } from '../../src/agent/storage/tool_kit.js';
 import { fakeChestBot, stack } from '../helpers/fake_chest_bot.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 test('a tool and a material are read as a player says them', () => {
     assert.deepEqual(['pickaxe', 'Pick', 'axes', 'spade', 'trident'].map(readKind), ['pickaxe', 'pickaxe', 'axe', 'shovel', null]);
@@ -53,8 +54,8 @@ const { bot, room } = fakeChestBot({
     sizes: { stone_pickaxe: 1, iron_pickaxe: 1, iron_axe: 1, crafting_table: 64 },
 });
 bot.emit = () => {};
-const agent = { name: 'Smith', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
-    async handleMessage(source, run) { return run(); } };
+const agent = { name: 'Smith', bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {},
+    handleMessage: turnOf((source, run) => run()) };
 agent.actions = new ActionManager(agent);
 
 // Crafting as the game does it, on the fake bag: what each recipe takes and makes.
@@ -93,7 +94,7 @@ installStorage(agent, {
         hands: { pauseMs: 0, settleMs: 0 }, craft, tableNear: () => tableNear,
     },
 });
-const during = (command, ...args) => agent.handleMessage('Alice', () => getCommand(command).perform(agent, ...args));
+const during = (command, ...args) => agent.handleMessage('Alice', () => getCommand(command, agent).perform(agent, ...args));
 
 test('a tool in the chests is fetched, not crafted', async () => {
     await during('!markChests', 'unknown', 16, 'Smith', 'same');

@@ -15,6 +15,8 @@ import mcData from 'minecraft-data';
 import { Vec3 } from 'vec3';
 import ChunkColumn from 'prismarine-chunk';
 import { Prompter } from '../src/models/prompter.js';
+import { VISION, visionOf } from '../src/agent/vision/points.js';
+import { answer } from './helpers/slots.js';
 import { loadGameData } from './helpers/game_data.js';
 import { GAME_VERSION } from './helpers/game_version.js';
 import { needsViewerPackages } from './helpers/viewer_packages.js';
@@ -107,7 +109,8 @@ test('vision tool validation, camera errors and captured pose use the action man
     setSettings({building_tools:true,allow_vision:true});
     let lookedAt;
     const bot={entity:{position:{x:1,y:64,z:2},height:1.6,yaw:0,pitch:0},players:{},entities:{},look:async()=>{},lookAt:pos=>{lookedAt=pos;return Promise.resolve();}};
-    const agent={bot,prompter:{profile:{native_vision:true}},vision_interpreter:{fp:'shots',camera:{width:800,height:512,capture:()=>Promise.resolve('test')}},actions:{runAction:async (_label,fn)=>await fn()}};
+    const agent={bot,prompter:{profile:{native_vision:true}},actions:{runAction:async (_label,fn)=>await fn()}};
+    answer(agent, VISION, {fp:'shots',camera:{width:800,height:512,capture:()=>Promise.resolve('test')}});
     assert.ok(getToolDefinitions(agent).some(t=>t.function.name==='observePosition'));
     await assert.rejects(executeTool(agent,'observePosition',{targetX:1}),/all three/);
     await assert.rejects(executeTool(agent,'observePosition',{yaw:0,pitch:2}),/Pitch/);
@@ -118,7 +121,7 @@ test('vision tool validation, camera errors and captured pose use the action man
     assert.deepEqual(result.metadata.actualPosition,{x:1,y:64,z:2});
     await executeTool(agent,'observePosition',{targetX:4,targetY:65,targetZ:6});
     assert.deepEqual({x:lookedAt.x,y:lookedAt.y,z:lookedAt.z},{x:4,y:65,z:6});
-    agent.vision_interpreter.camera=null;
+    visionOf(agent).camera=null;
     await assert.rejects(executeTool(agent,'observePosition',{}),/Camera unavailable/);
     agent.blocked_actions=['goToCoordinates'];
     assert.ok(!getToolDefinitions(agent).some(t=>t.function.name==='observeFrom'));
@@ -134,8 +137,9 @@ test('task loop retains only a file reference in short history and text in persi
         ? completion({content:'',tool_calls:[{id:'v',function:{name:'observePosition',arguments:'{}'}},{id:'s',function:{name:'stats',arguments:'{}'}}]})
         : completion({content:'seen'}));}}}};
     const agent={name:'bot',bot,prompter:{profile:{native_vision:true},chat_model:model,promptTools:(h,defs)=>sendToolRequest(model,h,'prompt',defs,null,{nativeVision:true})},
-        history:{add:(...v)=>Promise.resolve(saved.push(v)),save:async()=>{}},vision_interpreter:{fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}},
-        actions:{runAction:async (_label,fn)=>await fn()},self_prompter:{handleUserPromptedCmd:()=>{}},routeResponse:async()=>{}};
+        history:{add:(...v)=>Promise.resolve(saved.push(v)),save:async()=>{}},
+        actions:{runAction:async (_label,fn)=>await fn()},routeResponse:async()=>{}};
+    answer(agent, VISION, {fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}});
     // A second call verifies parallel tool-call associations even if stats fails on this mock bot.
     const result=await new TaskAgent(agent).runLoop([{role:'user',content:'look'}]);
     assert.equal(result.chat_response,'seen');
@@ -151,13 +155,13 @@ test('camera failures and stop leave no successful image result', async () => {
     Object.assign(bot,{entity:{position:{x:1,y:64,z:2},height:1.6,yaw:0,pitch:0},players:{},entities:{}});
     const agent={bot,prompter:{profile:{native_vision:true}},clearBotLogs(){},requestInterrupt(){}};
     agent.actions=new ActionManager(agent);
-    agent.vision_interpreter={fp:'shots',camera:{capture:()=>Promise.reject(new Error('render failed'))}};
+    answer(agent, VISION, {fp:'shots',camera:{capture:()=>Promise.reject(new Error('render failed'))}});
     const failed=await executeTool(agent,'observePosition',{});
     assert.equal(failed.status,'failed'); assert.match(failed.text,/render failed/); assert.equal(failed.attachments,undefined);
-    agent.vision_interpreter={fp:'shots',camera:null,cameraError:Object.assign(new Error('Native vision is unsupported for Minecraft 1.21.11.'),{code:'unsupported_version'})};
+    answer(agent, VISION, {fp:'shots',camera:null,cameraError:Object.assign(new Error('Native vision is unsupported for Minecraft 1.21.11.'),{code:'unsupported_version'})});
     const unsupported=await executeTool(agent,'observePosition',{});
     assert.equal(unsupported.status,'failed'); assert.equal(unsupported.code,'unsupported_version'); assert.match(unsupported.text,/unsupported for Minecraft 1\.21\.11/);
-    agent.vision_interpreter={fp:'shots',camera:{capture:()=>new Promise(()=>{})}};
+    answer(agent, VISION, {fp:'shots',camera:{capture:()=>new Promise(()=>{})}});
     const pending=executeTool(agent,'observePosition',{});
     await new Promise(resolve=>setTimeout(resolve,400));
     await agent.actions.stop();
@@ -188,8 +192,8 @@ function observeFixture(goto) {
             assert.equal(tripWayOf(bot),'walk');assert.equal(tripIsCareful(bot),true);
             return goto(bot,goal);
         }};
-    const agent={bot,prompter:{profile:{native_vision:true}},clearBotLogs(){},requestInterrupt(){},
-        vision_interpreter:{fp:'shots',camera:{width:800,height:512,capture:()=>{captures++;return Promise.resolve('test');}}}};
+    const agent={bot,prompter:{profile:{native_vision:true}},clearBotLogs(){},requestInterrupt(){}};
+    answer(agent, VISION, {fp:'shots',camera:{width:800,height:512,capture:()=>{captures++;return Promise.resolve('test');}}});
     agent.actions=new ActionManager(agent);
     return {agent,bot,previous,selected:()=>selected,stops:()=>stops,captures:()=>captures};
 }
@@ -274,8 +278,8 @@ test('a text-only model receives a separate vision model description, not an ima
     const prompter={profile:{native_vision:true,vision_model:{api:'qwen'}},chat_model:{},vision_model:{sendVisionRequest:()=>Promise.resolve('A tree')},
         promptTools:history=>{if (++count===1) return Promise.resolve(['', [{id:'v',name:'observePosition',arguments:{}}]]);secondHistory=structuredClone(history);return Promise.resolve(['Done',[]]);}};
     const agent={name:'bot',bot,prompter,routeResponse:async()=>{},history:{add:async()=>{},save:async()=>{}},
-        vision_interpreter:{fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}},
-        actions:{runAction:async (_label,fn)=>await fn()},self_prompter:{handleUserPromptedCmd:()=>{}}};
+        actions:{runAction:async (_label,fn)=>await fn()}};
+    answer(agent, VISION, {fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}});
     await new TaskAgent(agent).runLoop([{role:'user',content:'look'}]);
     const result=secondHistory.find(turn=>turn.role==='tool');
     assert.match(result.content,/Screenshot described in text by the vision model.*A tree/);
@@ -291,8 +295,8 @@ test('without a vision_model the fallback describes the image with the chat mode
         const prompter={profile:{native_vision:true},chat_model:chat,vision_model:chat,
             promptTools:history=>{if (++count===1) return Promise.resolve(['', [{id:'v',name:'observePosition',arguments:{}}]]);secondHistory=structuredClone(history);return Promise.resolve(['Done',[]]);}};
         const agent={name:'bot',bot:{entity:{position:{x:0,y:64,z:0},height:1.6,yaw:0,pitch:0},players:{}},prompter,routeResponse:async()=>{},history:{add:async()=>{},save:async()=>{}},
-            vision_interpreter:{fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}},
-            actions:{runAction:async (_label,fn)=>await fn()},self_prompter:{handleUserPromptedCmd:()=>{}}};
+            actions:{runAction:async (_label,fn)=>await fn()}};
+        answer(agent, VISION, {fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}});
         await new TaskAgent(agent).runLoop([{role:'user',content:'look'}]);
         return secondHistory.find(turn=>turn.role==='tool');
     };
@@ -315,9 +319,9 @@ test('cancelling a pending separate vision fallback exits before the late result
         vision_model:{sendVisionRequest:()=>visionPending}};
     const agent={name:'bot',bot:{entity:{position:{x:0,y:64,z:0},height:1.6,yaw:0,pitch:0},players:{},entities:{}},prompter,
         history:{add:(...args)=>saved.push(args),save:async()=>{}},
-        vision_interpreter:{fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}},
-        actions:{runAction:async (_label,fn)=>await fn()},self_prompter:{handleUserPromptedCmd:()=>{}},
+        actions:{runAction:async (_label,fn)=>await fn()},
         routeResponse:(...args)=>narrated.push(args)};
+    answer(agent, VISION, {fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}});
     const task = new TaskAgent(agent);
     const running = task.runLoop([{role:'user',content:'look'}]);
     for (let attempt = 0; attempt < 60 && task.pendingVisionRequest === null; attempt++)
@@ -352,9 +356,9 @@ test('real Prompter cancellation aborts pending vision, isolates a new task, and
     const saved=[], narrated=[];
     const agent={name:'real-vision-test',bot:{entity:{position:{x:0,y:64,z:0},height:1.6,yaw:0,pitch:0},players:{},entities:{}},
         history:{add:(...args)=>saved.push(args),save:async()=>{}},
-        vision_interpreter:{fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}},
-        actions:{runAction:async (_label,fn)=>await fn()},self_prompter:{handleUserPromptedCmd:()=>{}},
+        actions:{runAction:async (_label,fn)=>await fn()},
         routeResponse:(...args)=>narrated.push(args)};
+    answer(agent, VISION, {fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}});
     const prompter=new Prompter(agent,{name:agent.name,model:'ollama/test',vision_model:'ollama/test',native_vision:true,tool_narration:'none'});
     prompter.usage.file=null; prompter.vision_model=provider; agent.prompter=prompter;
     const call={id:'v',name:'observePosition',arguments:{}};
@@ -390,8 +394,8 @@ test('real Prompter cancellation consumes a late vision rejection', async t => {
     const saved=[];
     const agent={name:'real-vision-reject-test',bot:{entity:{position:{x:0,y:64,z:0},height:1.6,yaw:0,pitch:0},players:{},entities:{}},
         history:{add:(...args)=>saved.push(args),save:async()=>{}},
-        vision_interpreter:{fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}},
-        actions:{runAction:async (_label,fn)=>await fn()},self_prompter:{handleUserPromptedCmd:()=>{}},routeResponse:async()=>{}};
+        actions:{runAction:async (_label,fn)=>await fn()},routeResponse:async()=>{}};
+    answer(agent, VISION, {fp:dir,camera:{width:800,height:512,capture:()=>Promise.resolve('test')}});
     const prompter=new Prompter(agent,{name:agent.name,model:'ollama/test',vision_model:'ollama/test',native_vision:true,tool_narration:'none'});
     prompter.usage.file=null; prompter.vision_model=provider; agent.prompter=prompter;
     prompter.promptTools=()=>Promise.resolve(['',[{id:'v',name:'observePosition',arguments:{}}]]);

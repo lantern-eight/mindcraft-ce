@@ -48,7 +48,7 @@ tool as before.
 | `src/agent/toolcare/choose.js` | The choice: which item of the bag digs a block on a walk. Touches nothing in the game |
 | `src/agent/toolcare/install.js` | Puts the choice in the place of the pathfinder's `bestHarvestTool` once the bot has spawned, and keeps the answer for each kind of block while the bag stays the same |
 
-The hook in `src/agent/agent.js` is listed in [core-hooks.md](core-hooks.md). Item wear and enchantments are read
+It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). Item wear and enchantments are read
 from mineflayer's items, which read them the same way on both editions.
 
 ## Tests

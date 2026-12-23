@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
@@ -15,6 +15,7 @@ import { blockSnapshot, inspectBuilding } from '../../src/agent/commands/tools/b
 import PlaceBlockAtTool from '../../src/agent/commands/tools/stateful_place_block.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { answer } from '../helpers/slots.js';
 
 const ALL_ROUND = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 360 } });
 
@@ -34,8 +35,9 @@ function setup(t) {
     const perception = createPerception({ bot, rules: ALL_ROUND, memory: recorder.view, now, ...NO_BUDGETS });
     recorder.attach(perception);
     registerFairPlay(bot, { perception, policy: ALL_ROUND });
-    setWorldQueries(fairQueries);
-    t.after(() => { setWorldQueries(null); unregisterFairPlay(bot); });
+    // Every search is fair play's for this bot, as fair play answers the slot at the first spawn.
+    answer(bot, WORLD_QUERIES, fairQueries);
+    t.after(() => unregisterFairPlay(bot));
     return { bot, perception, world };
 }
 

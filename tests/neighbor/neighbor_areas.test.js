@@ -8,13 +8,14 @@ import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { fixtureWorld } from '../helpers/fixture_world.js';
 import { planRoute, walkerBot } from '../helpers/walker_bot.js';
-import { AREA_PRICE, areaListener, areaPrices, loadAreaBook, parseAreaWord } from '../../src/agent/neighbor/areas.js';
+import { AREA_PRICE, areaPrices, loadAreaBook, parseAreaWord } from '../../src/agent/neighbor/areas.js';
 import { compileArea, createProtector } from '../../src/agent/neighbor/protect.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
 import { placeCostAt } from '../../src/agent/library/place_costs.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
-const areasFolder = () => tempDir('neighbor-areas-');
+const freshDir = () => tempDir('neighbor-areas-');
 
 test('what a player types: a box by two corners, a circle by its middle, or a circle round where the bot stands', () => {
     assert.deepEqual(parseAreaWord('!protectArea Base 40 90 40 0 60 0'),
@@ -49,7 +50,7 @@ test('a word that can\'t be used is answered with how to say it', () => {
 });
 
 test('the areas are kept per world, by name, and are there after a restart', () => {
-    const dir = areasFolder();
+    const dir = freshDir();
     const book = loadAreaBook(dir, { scope: 'world:test/overworld' });
     assert.deepEqual(book.list(), []);
     assert.deepEqual(book.add({ name: 'Base', min: { x: 0, y: 60, z: 0 }, max: { x: 40, y: 90, z: 40 } }, { by: 'Alice' }), { replaced: false });
@@ -73,7 +74,7 @@ test('the areas are kept per world, by name, and are there after a restart', () 
 });
 
 test('no more than a handful are kept', () => {
-    const book = loadAreaBook(areasFolder(), { scope: 's' });
+    const book = loadAreaBook(freshDir(), { scope: 's' });
     for (let i = 0; i < 32; i++) assert.equal(book.add({ name: `a${i}`, x: i * 100, z: 0, radius: 4 }).error, undefined);
     assert.match(book.add({ name: 'one more', x: 0, z: 0, radius: 4 }).error, /32 protected areas/);
     assert.deepEqual(book.add({ name: 'a3', x: 5, z: 5, radius: 4 }), { replaced: true }, 'one of them can still be moved');
@@ -112,7 +113,7 @@ function agentOn(world, { at = [0, 1, 0] } = {}) {
     bot.dig = async () => {};
     bot.game = { dimension: 'overworld' };
     const said = [];
-    return { agent: { bot, name: 'Bot', handleMessage: async () => false, openChat: text => said.push(text) }, bot, said };
+    return { agent: { bot, name: 'Bot', handleMessage: handling(async () => false), openChat: text => said.push(text) }, bot, said };
 }
 const openField = () => {
     const world = fixtureWorld({ min: [-32, -4, -32], max: [32, 16, 32] });
@@ -124,7 +125,7 @@ const CONFIG = { fair_play: 'off', host: 'localhost', port: 25565, world_id: 'ar
 
 test('a player marks an area in chat: nothing is broken in it, routes go round it, and it is there after a restart', async () => {
     const world = openField();
-    const areasDir = areasFolder();
+    const areasDir = freshDir();
     const { agent, bot, said } = agentOn(world);
     const on = installGoodNeighbor(agent, { config: CONFIG, areasDir });
     try {

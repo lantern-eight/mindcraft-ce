@@ -16,12 +16,12 @@ export const SEARCH_HINT_NO_MEMORY = ' (Fair play: you only know of things you c
 /**
  * Under fair play "Could not find any sand" no longer means there is none, only that the bot hasn't
  * seen any. Left as is, the model tends to give up instead of exploring. This adds one sentence saying
- * so to an action's result. It runs in one place, the action runner, rather than in each of the twenty
- * or so skills that word it their own way. `remembers` says whether world memory is on, which decides
+ * so to a result the model reads (its words, or the result itself). It runs in one place, where results are
+ * read, rather than in each of the twenty or so skills that word it their own way. `remembers` says whether world memory is on, which decides
  * whether the sentence can point at what the bot remembers.
  */
 export function withSearchHint(result, { remembers = false } = {}) {
-    if (!result || typeof result !== 'object') return result;
+    if (!result || (typeof result !== 'object' && typeof result !== 'string')) return result;
     const sentence = remembers ? SEARCH_HINT : SEARCH_HINT_NO_MEMORY;
     // The sentence follows the last line that searched in vain, so what comes after it (world memory's change
     // notes) stays on lines of its own.
@@ -33,6 +33,7 @@ export function withSearchHint(result, { remembers = false } = {}) {
         lines[last] += sentence;
         return lines.join('\n');
     };
+    if (typeof result === 'string') return hint(result);
     const text = hint(result.text), message = hint(result.message);
     return text === result.text && message === result.message ? result : { ...result, text, message };
 }

@@ -41,7 +41,6 @@
 // The trail is switched off here (no travel guide), so every walk is planned by the pathfinder and what is
 // checked is the legs alone. tests/live/navigator_scenarios.js runs the trail and the legs together.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import Vec3 from 'vec3';
 import pf from 'mineflayer-pathfinder';
 import rootSettings from '../../settings.js';
@@ -80,13 +79,12 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installFairLegs, fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const { STRETCH_FROM } = await import('../../src/agent/legs/stretches.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
-    const { setTravelGuide } = await import('../../src/agent/library/travel_guide.js');
+    const { TRAVEL_GUIDE } = await import('../../src/agent/library/points.js');
+    const { silence } = await import('../helpers/slots.js');
     const skills = await import('../../src/agent/library/skills.js');
     const { onBrittleIce } = await import('../../src/agent/library/brittle_ice.js');
 
@@ -99,7 +97,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -109,10 +106,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('legs-live-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('legs-live-') });
     assert.ok(handle?.legs && fairLegsOf(bot) === handle.legs, 'strict fair play gives the bot fair legs');
-    setTravelGuide(null); // the legs alone: no walk here follows the trail
+    silence(bot, TRAVEL_GUIDE); // the legs alone: no walk here follows the trail
     trace = traceOf(bot);
 
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
@@ -277,7 +273,7 @@ try {
             await cmd(`fill 7 ${G} ${Z - 13} 13 ${G + 2} ${Z + 13} dirt`);
             await delay(800);
             const stockSolid = plan(goal);
-            handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
+            installFairLegs(bot, { getPerception: () => handle.perception });
             assert.notDeepEqual(stockHollow.cells, stockSolid.cells, 'stock planning knows which bank is hollow');
             return {
                 fair: { cost: solid.cost, steps: solid.cells.length, dug: solid.dug },
@@ -387,7 +383,7 @@ try {
             handle.legs.stop();
             await placeAt(START_X, Z + 60);
             const trip = await walk({ x: goal.x, y: G, z: Z + 60 }, { deadlineMs: 120000 });
-            handle.legs = installFairLegs(bot, { getPerception: () => handle.perception });
+            installFairLegs(bot, { getPerception: () => handle.perception });
             const { firstRoute, ...rest } = trip;
             return { ...rest, firstRouteSteps: firstRoute?.length ?? 0 };
         });
@@ -793,8 +789,8 @@ try {
         // build with, and a walk digs no stone without a pickaxe. With stuck recovery on, a walk that finds no
         // route at all digs plain rock by hand: two blocks of wall, twice over, and it is out.
         const Z = 1000;
-        const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
         const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+        const { kernelOf } = await import('../../src/agent/framework/index.js');
         const inBlock = (x, y, z) => x >= 12 && x <= 16 && z >= Z - 2 && z <= Z + 2 && y >= G && y <= G + 4;
         const inShaft = (x, y, z) => x === 14 && z === Z && y >= G + 1 && y <= G + 4;
         await build(4, Z - 10, 30, Z + 10, [
@@ -827,7 +823,7 @@ try {
                 const { story: last, ...rest } = trip;
                 return { ...rest, trips, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), dug };
             } finally {
-                setLastResorts(null);
+                kernelOf(agent)?.remove('stuck_recovery');
             }
         });
     }

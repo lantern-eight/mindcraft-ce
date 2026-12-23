@@ -28,6 +28,7 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor } from './stage.js';
 import { fairPlaySettings, faceExactly, LIVE_VIEW, LIVE_TURN } from '../helpers/live_view.js';
+import { tempDir } from '../helpers/temp_dir.js';
 
 const { PlayerState } = createRequire(import.meta.url)('prismarine-physics');
 const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -59,13 +60,12 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installReflexes } = await import('../../src/agent/reflexes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { installTickReflexes } = await import('../../src/agent/tick_reflexes/index.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
-    installReflexes(bot); // on the physics tick, as agent.start installs them right after initBot
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
     const cmd = stage.cmd;
@@ -92,7 +92,8 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    const handle = installFairPlay(agent);
+    installTickReflexes(agent); // on the physics tick, as a start sets them up before fair play
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('edge-memory-') });
     assert.ok(handle, 'fair play is on');
     console.log(JSON.stringify({ view: LIVE_VIEW, turn: LIVE_TURN, guard: GUARD_OFF ? 'off' : 'on' }));
 
@@ -228,7 +229,7 @@ try {
         assert.equal(off.length, 0, `${off.length} of ${times} came off: ${JSON.stringify(outcomes.map(short))}\n  ${(off[0]?.story ?? []).slice(0, 30).join('\n  ')}`);
         const held = outcomes.filter(o => o.left && o.left !== 'none');
         assert.equal(held.length, 0, `nothing is left held: ${JSON.stringify(outcomes.map(short))}`);
-        return { tries: { made: times, passed: outcomes.length }, at: outcomes.map(o => o.x) };
+        return { tries: times, stayed: outcomes.length, at: outcomes.map(o => o.x) };
     };
 
     // ---- 1. Sneaking against an edge ----

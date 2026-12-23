@@ -20,7 +20,6 @@
 // is the one this fork would make.
 import settings from '../settings.js';
 import { routeOrNull, routingEnabled } from '../library/route_travel.js';
-import { setMapRoute } from '../library/travel_guide.js';
 import { handBackLimits } from './hand_back.js';
 
 // A route given up before the bot got this far from where it set out hasn't got anywhere.
@@ -53,7 +52,8 @@ export function withHandBackLimits(agent, config = settings) {
 }
 
 /**
- * The long walk routed over the map, for travel_guide.js's setMapRoute.
+ * The long walk routed over the map: the answer to travel's `MAP_ROUTE` (library/points.js). It asks at each walk
+ * whether the map is on, so a profile or a setting changed later is followed.
  * @param {object} agent
  * @param {object} [options]
  * @param {Function} [options.route] - routes a trip (routeOrNull's signature: null when it can't help or fails)
@@ -89,13 +89,4 @@ export function mapRouteFor(agent, { route = routeOrNull, config = settings } = 
         log(bot, result.text);
         return { handBack: result.text };
     };
-}
-
-/**
- * Puts the routed long walk in place for the agent. It asks at each walk whether the map is on, so a profile or
- * a setting changed later is followed.
- * @param {object} agent
- */
-export function installMapRouting(agent) {
-    setMapRoute(mapRouteFor(agent));
 }

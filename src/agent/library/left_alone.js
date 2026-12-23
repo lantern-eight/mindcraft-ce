@@ -13,7 +13,8 @@
 // empty: the way on is then to look for one elsewhere, and fair play's hint to explore goes by those words
 // (fairplay/commands.js). Of a thing someone made, a crafting table say, there is no other to go looking for.
 import { javaNameOf } from '../../utils/mcdata.js';
-import { protectorOf, refusalError } from '../neighbor/enforce.js';
+import { ask } from '../framework/index.js';
+import { PROTECTOR } from '../neighbor/points.js';
 import { isCanopy, isNaturalTerrain, isTrunk } from '../neighbor/natural.js';
 
 const BESIDE = [[0, 1, 0], [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1]];
@@ -37,8 +38,8 @@ export function leftAloneNote(bot, block, movements = null) {
     // A liquid is taken up with a bucket, never dug, so nothing here is a reason not to take it.
     if (name === 'water' || name === 'lava') return null;
     const others = foundInTheWild(name) ? ` No other ${block.name} free to take was found nearby.` : '';
-    const reason = protectorOf(bot)?.refusal(block);
-    if (reason) return `The ${block.name} found may not be broken. ${refusalError(block, reason).message}${others}`;
+    const refused = ask(bot, PROTECTOR)?.words(block);
+    if (refused) return `The ${block.name} found may not be broken. ${refused}${others}`;
     const p = block.position;
     const where = `${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)}`;
     const why = movements?.blocksCantBreak?.has(block.type) ? `collecting does not break ${block.name}`

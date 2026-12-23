@@ -144,7 +144,7 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
             const young = find(block => types.has(block.name) && isUnripeCrop(block)).length > 0;
             blocker ||= young ? `The ${type} nearby is not fully grown yet; breaking it now would waste it.`
                 : bases.size ? `The ${type} nearby is only the bottom block of each plant; it is left to grow back.`
-                // Fork hook (docs/core-hooks.md, 78): one that is there and may not be broken is named, with the reason.
+                // Fork hook (docs/core-hooks.md, 86): one that is there and may not be broken is named, with the reason.
                 : whyNone?.() || `No reachable ${type} found nearby.`;
             break;
         }

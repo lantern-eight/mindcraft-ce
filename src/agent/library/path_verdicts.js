@@ -7,29 +7,25 @@
 // a round spent searching for the same answer again. An answer is kept for 3 s, unless the mob or the
 // bot has moved 4 blocks since, which is when it could have changed.
 //
-// world.js asks here before it searches (core hook 26). With no cache installed for the bot, nothing is
-// kept and every ask searches, as in Mindcraft. The setter lives here, not in world.js, because world.js
-// is handed to generated code.
-
-const caches = new WeakMap(); // bot -> { verdicts: Map(id -> entry), ttlMs, moveBlocks, now }
+// world.js asks here before it searches (core hook 26). The cache is the answer of a slot (PATH_VERDICTS,
+// points.js): with no module keeping one for the bot, nothing is kept and every ask searches, as in Mindcraft.
+import { ask } from '../framework/index.js';
+import { PATH_VERDICTS } from './points.js';
 
 const far = (a, b, blocks) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) >= blocks;
 
 /**
- * Starts keeping path verdicts for this bot.
- * @param {object} bot
+ * A cache of path verdicts, for a module to provide as PATH_VERDICTS.
  * @param {{ttlMs?: number, moveBlocks?: number, now?: () => number}} [options]
- * @returns {{stats: {asked: number, kept: number}}} counts of asks and of asks answered from the cache
+ * @returns {{stats: {asked: number, kept: number}}} with counts of asks and of asks answered from the cache
  */
-export function keepPathVerdicts(bot, { ttlMs = 3000, moveBlocks = 4, now = Date.now } = {}) {
-    const cache = { verdicts: new Map(), ttlMs, moveBlocks, now, stats: { asked: 0, kept: 0 } };
-    caches.set(bot, cache);
-    return cache;
+export function createPathVerdicts({ ttlMs = 3000, moveBlocks = 4, now = Date.now } = {}) {
+    return { verdicts: new Map(), ttlMs, moveBlocks, now, stats: { asked: 0, kept: 0 } };
 }
 
 /** The verdict kept for walking to `target`, or undefined when there is none still good. */
 export function keptVerdict(bot, target) {
-    const cache = caches.get(bot);
+    const cache = ask(bot, PATH_VERDICTS);
     if (!cache) return undefined;
     cache.stats.asked++;
     const id = target?.id;
@@ -47,7 +43,7 @@ export function keptVerdict(bot, target) {
 
 /** Keeps the verdict just found for walking to `target`. */
 export function keepVerdict(bot, target, verdict) {
-    const cache = caches.get(bot);
+    const cache = ask(bot, PATH_VERDICTS);
     const id = target?.id;
     if (!cache || id === undefined || id === null) return;
     if (cache.verdicts.size > 256) cache.verdicts.clear(); // mobs come and go; never let it grow

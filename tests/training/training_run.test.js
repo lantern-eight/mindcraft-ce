@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 // Training traces: a whole run recorded through the real request path, Task loop and agent system, with a
-// scripted model in place of a provider. What is checked is the trace a reader gets: each call as the model was
-// given it, the events around it, and how they point at each other.
+// scripted model in place of a provider, and the module set up on the agent as its list sets it up (runAlone).
+// What is checked is the trace a reader gets: each call as the model was given it, the events around it, and how
+// they point at each other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -13,8 +14,14 @@ import { DecisionService } from '../../src/agent/decisions.js';
 import { codeAgentResponseFormat } from '../../src/agent/agents/responseFormat.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { installTrainingTraces, readRun, listRuns } from '../../src/agent/training/index.js';
+import { say } from '../../src/agent/modes.js';
+import convoManager from '../../src/agent/conversation.js';
+import { kernelOf, runAlone } from '../../src/agent/framework/index.js';
+import { Facts } from '../../src/utils/facts.js';
+import training, { installTrainingTraces, readRun, listRuns } from '../../src/agent/training/index.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling, replying } from '../helpers/turn.js';
+import { actionsOver } from '../helpers/actions.js';
 
 const root = process.cwd();
 const work = tempDir('training-run-');
@@ -40,6 +47,8 @@ test.after(() => {
 
 const call = (id, name, args = {}) => ({ id, name, arguments: args });
 const settle = () => new Promise(resolve => setImmediate(resolve));
+// The process the agent runs in ends with this code, and the agent's modules are told so (endModulesNow).
+const exited = (agent, code) => kernelOf(agent).end({ deadlineMs: 0, code });
 
 // A model that answers each role from a list. A reply may be an Error to throw, or carry `hold`, a promise the
 // reply waits for.
@@ -80,10 +89,13 @@ class Scripted {
 
 const ALLOW_SCRIPTED = [{ rule: 'test-model', provider: 'scripted', trainingUse: 'allowed' }];
 
-// An agent with the real prompter and agent system, a stand-in bot, and a scripted model on every role.
-function make(t, script = {}, { profile = {}, training = {}, decisions = null, settings = {} } = {}) {
+// An agent with the real prompter and agent system, a stand-in bot, and a scripted model on every role. Its
+// messages, its words and its actions go through the points the agent's own go through.
+function make(t, script = {}, { profile = {}, training: own = {}, decisions = null, settings = {} } = {}) {
     setSettings({ base_profile: 'assistant', num_examples: 0, blocked_actions: [], agent_max_steps: 8, agent_max_tool_calls: 10,
         max_messages: 100, host: 'local', port: 1, tool_narration: 'none', allow_vision: true, ...settings });
+    // Another of this MindServer's agents.
+    t.mock.method(convoManager, 'isOtherAgent', name => name === 'OtherBot');
     const bot = Object.assign(new EventEmitter(), {
         entity: { position: { x: 1.26, y: 64, z: -3.04 } }, game: { dimension: 'overworld' }, health: 20, food: 18,
         time: { timeOfDay: 6000 }, inventory: { items: () => [{ name: 'oak_log', count: 2 }, { name: 'oak_log', count: 1 }] },
@@ -91,20 +103,33 @@ function make(t, script = {}, { profile = {}, training = {}, decisions = null, s
         modes: { behavior_log: '', flushBehaviorLog() { const log = this.behavior_log; this.behavior_log = ''; return log; } },
     });
     const turns = [], said = [];
+    const finish = async (_label, fn) => { await fn?.(); return { message: 'done' }; };
+    // Words said in open chat, and an answer, which goes to another bot's conversation when it is for one.
+    const openReply = replying(async (_to, message) => { said.push(message); return 'chat'; });
     const agent = {
         name: 'TestBot', bot, blocked_actions: [], task: { task_id: null }, shut_up: false,
         self_prompter: { isStopped: () => true, handleUserPromptedCmd() {} },
-        actions: { currentActionLabel: '', stop: () => Promise.resolve(), runAction: async (_label, fn) => { await fn?.(); return { message: 'done' }; } },
+        actions: { currentActionLabel: '', stop: () => Promise.resolve(), ...actionsOver(() => agent, finish) },
         history: {
-            memory: '', getHistory: () => structuredClone(turns), save: () => Promise.resolve(),
+            memory: '', events: new Facts(), getHistory: () => structuredClone(turns), save: () => Promise.resolve(),
             add: (name, content) => { turns.push({ role: name === 'system' ? 'system' : name === 'TestBot' ? 'assistant' : 'user', content }); return Promise.resolve(); },
-            summarizeMemories: async () => 'The player asked for logs.',
+            // As the history's own does, it tells the summary it wrote.
+            async summarizeMemories() { const memory = 'The player asked for logs.'; this.events.tell('summarized', { memory }); return memory; },
         },
-        handleMessage(source, message) { return this.agentSystem.handleMessage(source, message); },
-        async routeResponse(_to, message) { if (this.shut_up) return; this.openChat(message); },
-        async openChat(message) { said.push(message); },
-        // As the agent's own does before it exits: the work in hand is stopped first.
-        cleanKill() { this.agentSystem?.cancelTask(); },
+        handleMessage: handling((source, message, ...rest) => agent.agentSystem.handleMessage(source, message, ...rest)),
+        routeResponse: replying(async (to, message) => {
+            if (agent.shut_up) return null;
+            if (to === 'OtherBot') return 'bot';
+            await agent._openChat(message);
+            return 'chat';
+        }),
+        _openChat: async message => { said.push(message); },
+        openChat(message) { return openReply.call(this, null, message); },
+        // As the agent's own does: the work in hand is stopped first, then the modules are told why it ends.
+        cleanKill(message = 'Killing agent process...', code = 1) {
+            this.agentSystem?.cancelTask();
+            return kernelOf(this).end({ deadlineMs: 0, reason: String(message), code });
+        },
     };
     const prompter = new Prompter(agent, { name: 'TestBot', model: 'ollama/test', cooldown: 0, use_brain_agent: true, use_rp_agent: false, ...profile });
     agent.prompter = prompter;
@@ -115,15 +140,13 @@ function make(t, script = {}, { profile = {}, training = {}, decisions = null, s
     prompter.usage.instrument(model);
     agent.decisions = decisions ? new DecisionService(agent, decisions.config, { fetcher: decisions.fetcher }) : { enabled: false };
     if (prompter.use_tools) agent.agentSystem = new AgentSystem(agent);
-    const proc = new EventEmitter();
     const traces = path.join(tempDir('training-traces-'), 'traces');
-    const installed = installTrainingTraces(agent, {
-        config: { training: { capture: true, rules: ALLOW_SCRIPTED, ...training }, decisions: decisions?.config, host: 'local' },
-        isBot: name => name === 'OtherBot', root: traces, proc,
+    const installed = runAlone(training, agent, {
+        config: { training: { capture: true, rules: ALLOW_SCRIPTED, ...own }, decisions: decisions?.config, host: 'local' }, root: traces,
     });
     t.after(() => agent.agentSystem?.cancelTask());
     const run = () => readRun(listRuns(traces)[0]);
-    return { agent, prompter, model, bot, said, proc, traces, installed, run, system: agent.agentSystem };
+    return { agent, prompter, model, bot, said, traces, installed, run, system: agent.agentSystem };
 }
 
 test('a Brain run is recorded call by call, with the events that tie the calls together', async t => {
@@ -147,6 +170,8 @@ test('a Brain run is recorded call by call, with the events that tie the calls t
 
     // The manifest says what the run is and whether it may be trained on.
     assert.equal(manifest.botName, 'TestBot');
+    assert.equal(manifest.schema, 2);
+    assert.equal(manifest.fork.line, 'main', 'which release line made the run');
     assert.deepEqual(manifest.mode, { brain: true, rp: false, functionCalling: true });
     assert.deepEqual(manifest.endpoints.map(e => [e.role, e.provider, e.model, e.host, e.trainingUse, e.rule]),
         [['brain', 'scripted', 'scripted-1', 'custom', 'allowed', 'test-model'], ['task', 'scripted', 'scripted-1', 'custom', 'allowed', 'test-model']]);
@@ -288,7 +313,6 @@ test('a Task that calls stop while working its job has not interrupted the job',
     });
     Object.assign(agent, { clearBotLogs() {} });
     agent.actions.cancelResume = () => {};
-    agent.self_prompter.isActive = () => false;
     await agent.handleMessage('Player', 'dig a hole');
     await system.activeTask;
     const { events } = run();
@@ -300,14 +324,15 @@ test('a shutdown in the middle of work records the stop before the run ends', as
     let release;
     const hold = new Promise(resolve => { release = resolve; });
     t.after(() => release());
-    const { agent, run, proc } = make(t, {
+    const { agent, run } = make(t, {
         brain: [{ calls: [call('b1', 'directTask', { objective: 'Dig a hole' })] }],
         task: [{ hold, text: 'Digging.' }],
     });
     await agent.handleMessage('Player', 'dig a hole');
     await settle();
-    agent.cleanKill('Stopped (SIGINT).');
-    proc.emit('exit', 0);
+    agent.cleanKill('Stopped (SIGINT).', 0);
+    // The process then exits, and the end that came first is the one told.
+    exited(agent, 0);
 
     const { events, manifest } = run();
     assert.deepEqual(events.slice(-3).map(e => e.type), ['interrupt', 'directive_end', 'run_end']);
@@ -477,7 +502,7 @@ test('typed decisions are recorded in a log of their own, without the key that a
 });
 
 test('what the bot hears, says and suffers is recorded as events', async t => {
-    const { agent, bot, run, proc } = make(t, { brain: [{ text: 'Hi!' }, { text: 'Hello bot.' }] });
+    const { agent, bot, run } = make(t, { brain: [{ text: 'Hi!' }, { text: 'Hello bot.' }] });
     bot.emit('spawn');
     bot.emit('playerJoined', { username: 'Visitor' });
     bot.emit('playerJoined', { username: 'TestBot' });
@@ -489,14 +514,15 @@ test('what the bot hears, says and suffers is recorded as events', async t => {
     await agent.routeResponse('Player', 'not said');
     agent.shut_up = false;
 
-    // A mode acting, with what it said since the last one.
-    bot.modes.behavior_log = 'I am on fire!\n';
+    // A mode acting, with what the modes said since the last one.
+    say(agent, 'I am on fire!');
     await agent.actions.runAction('mode:self_preservation', async () => {});
-    bot.modes.behavior_log += 'Fleeing from zombie.\n';
+    say(agent, 'Fleeing from zombie.');
     await agent.actions.runAction('mode:cowardice', async () => {});
-    // The log is emptied when the model is shown it, and a mode then says what it said before.
+    // The log is emptied when the model is shown it, and the modes then say again what they said before.
     bot.modes.flushBehaviorLog();
-    bot.modes.behavior_log = 'I am on fire!\nFleeing from zombie.\n';
+    say(agent, 'I am on fire!');
+    say(agent, 'Fleeing from zombie.');
     await agent.actions.runAction('mode:cowardice', async () => {});
     await agent.actions.runAction('action:collectBlocks', async () => {});
 
@@ -507,7 +533,7 @@ test('what the bot hears, says and suffers is recorded as events', async t => {
     bot.emit('death');
     bot.emit('messagestr', 'Player fell from a high place', 'system', { translate: 'death.fell.accident.generic' });
     bot.emit('death');
-    proc.emit('exit', 0);
+    exited(agent, 0);
 
     const { events, manifest } = run();
     assert.equal(manifest.edition, 'java');
@@ -515,7 +541,9 @@ test('what the bot hears, says and suffers is recorded as events', async t => {
     assert.deepEqual(manifest.players, ['Player', 'Visitor'], 'everyone seen but the bot itself, and not another bot');
     const of = type => events.filter(e => e.type === type);
     assert.deepEqual(of('chat_in').map(e => [e.from, e.kind]), [['OtherBot', 'bot'], ['system', 'system']]);
-    assert.deepEqual(of('chat_out').map(e => [e.text, e.to]), [['Hi!', 'OtherBot'], ['Hello bot.', 'system'], ['On my way.', 'Player'], ['I am on fire!', null]]);
+    // An answer to another bot went to its conversation, not to the game's chat; a bot told to be quiet said nothing.
+    assert.deepEqual(of('chat_out').map(e => [e.text, e.to, e.via ?? null]), [['Hi!', 'OtherBot', 'bot_conversation'], ['Hello bot.', 'system', null],
+        ['On my way.', 'Player', null], ['I am on fire!', null, null]]);
     assert.deepEqual(of('mode').map(e => [e.name, e.what]), [['self_preservation', 'I am on fire!'], ['cowardice', 'Fleeing from zombie.'],
         ['cowardice', 'I am on fire!\nFleeing from zombie.']]);
     assert.deepEqual(of('death').map(e => e.message), ['TestBot was slain by Zombie', 'TestBot fell from a high place', null]);
@@ -540,30 +568,32 @@ test('left to itself, a bot records under training/<bot>, outside the folder of 
     // bots/<bot>/ is copied, put back and cleared as a whole. A record of what was played is none of that.
     setSettings({ base_profile: 'assistant', num_examples: 0, blocked_actions: [] });
     const agent = { name: 'TestBot', prompter: { profile: {} } };
-    assert.equal(installTrainingTraces(agent, { config: { training: { capture: true } }, proc: null }), true);
-    agent.traces.recorder.end('test over');
+    assert.ok(installTrainingTraces(agent, { config: { training: { capture: true } } }));
+    kernelOf(agent).end({ deadlineMs: 0, reason: 'test over' });
     const runs = listRuns(path.join(work, 'training', 'TestBot'));
     assert.equal(runs.length, 1);
     assert.equal(readRun(runs[0]).manifest.botName, 'TestBot');
+    assert.equal(readRun(runs[0]).events.at(-1).reason, 'test over');
     assert.equal(existsSync(path.join(work, 'bots', 'TestBot', 'training')), false);
 });
 
 test('with recording off, or nowhere to record, the agent is left as it was', t => {
     const off = make(t, {}, { training: { capture: false } });
-    assert.equal(off.installed, false);
-    assert.equal(off.agent.traces, undefined);
-    assert.equal(off.prompter.traces, undefined);
+    assert.equal(off.installed, null);
+    assert.equal(kernelOf(off.agent).module('training'), null, 'a module its settings leave off is not added');
     assert.deepEqual(listRuns(off.traces), []);
 
     setSettings({ base_profile: 'assistant', num_examples: 0, blocked_actions: [] });
     const blocked = path.join(tempDir('training-blocked-'), 'a-file');
     writeFileSync(blocked, 'in the way');
-    const agent = { name: 'TestBot', prompter: { profile: {} }, handleMessage() { return 'untouched'; } };
+    const agent = { name: 'TestBot', prompter: { profile: {} } };
     const warnings = [], warn = console.warn;
     console.warn = message => warnings.push(message);
-    try { assert.equal(installTrainingTraces(agent, { config: { training: { capture: true } }, root: blocked, proc: null }), false); }
+    try { assert.equal(installTrainingTraces(agent, { config: { training: { capture: true } }, root: blocked }), null); }
     finally { console.warn = warn; }
-    assert.equal(agent.traces, undefined);
-    assert.equal(agent.handleMessage(), 'untouched');
+    // The module is on, and attached nothing: no point, no lifetime.
+    const held = kernelOf(agent).describe();
+    assert.match(held, /^training\s+on$/m);
+    assert.equal(held.split('# Lifetimes')[1].includes('training'), false);
     assert.equal(warnings.length, 1);
 });

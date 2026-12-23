@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 // With the threat reflexes on, Mindcraft-CE's combat plans (combat.js) are made for aggression alone: getting
-// away from a mob and defending where the bot stands are the reflexes' (core hook 71). The fork's fight is the
+// away from a mob and defending where the bot stands are the reflexes' (COMBAT_TAKEN). The fork's fight is the
 // mode named self_defense, and CE's self_preservation comes before the mob reflex in the mode list, so a CE
 // retreat taken there would leave the mob reflex nothing to do.
 import test from 'node:test';
@@ -9,6 +9,8 @@ import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { initModes } from '../../src/agent/modes.js';
+import { COMBAT_TAKEN } from '../../src/agent/tick/points.js';
+import { answer } from '../helpers/slots.js';
 
 function botWith(entities) {
     const bot = new EventEmitter();
@@ -45,7 +47,8 @@ function agentFor(bot, { reflexes }) {
             runAction: (label, action) => { started.push(label); return action().then(() => ({ message: '', interrupted: false })); },
         },
     };
-    if (reflexes) agent.threatReflexes = {};
+    // the threat reflexes' answer, as their setup gives it
+    if (reflexes) answer(agent, COMBAT_TAKEN, { defend: true, flee: true, creepers: true });
     initModes(agent);
     bot.modes.loadJson(Object.fromEntries(Object.keys(bot.modes.getJson()).map(name => [name, false])));
     bot.modes.setOn('self_preservation', true);

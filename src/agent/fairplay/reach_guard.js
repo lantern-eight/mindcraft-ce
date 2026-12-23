@@ -24,17 +24,22 @@
 import Vec3 from 'vec3';
 import { actionContext } from '../action_context.js';
 import { editionOf } from '../edition/index.js';
+import {
+    ACTIVATE_BLOCK, ACTIVATE_ENTITY, ATTACK, DIG, OPEN_BLOCK, OPEN_CHEST, OPEN_CONTAINER, OPEN_FURNACE, PLACE_BLOCK,
+    PLACE_BLOCK_WITH_OPTIONS, USE_ON,
+} from '../body/points.js';
 
-// What each guarded bot method does to its target, for the refusal message.
-const BLOCK_ACTIONS = {
-    dig: 'dig it', placeBlock: 'place a block against it', _placeBlockWithOptions: 'place a block against it',
-    activateBlock: 'use it',
-    openContainer: 'open it', openChest: 'open it', openFurnace: 'open it', openBlock: 'open it',
-};
-const ENTITY_ACTIONS = { attack: 'hit it', activateEntity: 'use it', useOn: 'use that on it' };
+// What each guarded thing the bot does (a pipeline of its body) does to its target, for the refusal message.
+const BLOCK_ACTIONS = [
+    [DIG, 'dig it'], [PLACE_BLOCK, 'place a block against it'], [PLACE_BLOCK_WITH_OPTIONS, 'place a block against it'],
+    [ACTIVATE_BLOCK, 'use it'],
+    [OPEN_CONTAINER, 'open it'], [OPEN_CHEST, 'open it'], [OPEN_FURNACE, 'open it'], [OPEN_BLOCK, 'open it'],
+];
+const ENTITY_ACTIONS = [[ACTIVATE_ENTITY, 'use it'], [USE_ON, 'use that on it']];
+const HIT = 'hit it';
 // The two ways to place against a block: mineflayer's placeBlock, and the one with options it is built on, which
 // a stair's half and a click at the crosshair (place_clear.js) go through.
-const PLACING = new Set(['placeBlock', '_placeBlockWithOptions']);
+const PLACING = new Set([PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS]);
 
 const refusal = message => Object.assign(new Error(message), { code: 'fair_play_reach' });
 
@@ -162,50 +167,42 @@ export function createReachGuard({ policy, getPerception, getRegistry = () => nu
 const UNDECIDED_HIT_SIGHT_MS = 1000;
 
 /**
- * Wraps the bot's own click, dig, place and hit methods so each one asks the guard first. Safe to call
- * more than once; only the first call wraps. A block action turns toward its block first when the guard
- * says to (aimFor), through bot.lookAt, so the enderman gaze guard has that look too.
+ * Has the bot's own click, dig, place and hit ask the guard first: it stands in the `reach` band of each (see
+ * body/points.js). A block action turns toward its block first when the guard says to (aimFor), through
+ * bot.lookAt, so the enderman gaze guard has that look too.
  *
- * @param {object} bot - the mineflayer bot, after its plugins are loaded
+ * @param {object} ctx - the module's context
  * @param {{checkBlock: function, checkEntity: function}} guard
  * @param {object} [options]
  * @param {() => boolean} [options.deciding] - true when the call comes from a command, skill, reflex or
  *   generated code; the default asks CE's action context
  */
-export function installReachGuard(bot, guard, { deciding = () => actionContext(bot) !== null } = {}) {
-    if (bot.fairPlayReachGuard) return;
-    bot.fairPlayReachGuard = guard;
-    for (const [name, verb] of Object.entries(BLOCK_ACTIONS)) {
-        const original = bot[name];
-        if (typeof original !== 'function') continue;
-        // async, so a refusal arrives as a rejected promise like any other failure of these methods.
-        bot[name] = async function (block, ...rest) {
+export function guardReach(ctx, guard, { deciding = () => actionContext(ctx.bot) !== null } = {}) {
+    const bot = ctx.bot;
+    for (const [action, verb] of BLOCK_ACTIONS) {
+        // A refusal arrives as a rejected promise, like any other failure of these methods.
+        ctx.intercept(action, 'reach', async (next, block, ...rest) => {
             if (deciding()) {
-                const face = PLACING.has(name) ? rest[0] : null;
+                const face = PLACING.has(action) ? rest[0] : null;
                 const aim = guard.aimFor?.(block, face);
                 if (aim && typeof bot.lookAt === 'function') await bot.lookAt(aim);
                 guard.checkBlock(block, verb, face);
             }
-            return await original.call(this, block, ...rest);
-        };
+            return await next(block, ...rest);
+        });
     }
-    for (const [name, verb] of Object.entries(ENTITY_ACTIONS)) {
-        const original = bot[name];
-        if (typeof original !== 'function') continue;
-        if (name === 'attack') {
-            // mineflayer's attack is not async, and the combat plugin calls it for its return value's timing.
-            // A swing from the plugin's own timer is not refused with an error, which would land inside the
-            // plugin: it just doesn't happen, and the plugin swings again on its next turn.
-            bot[name] = function (entity, ...rest) {
-                if (deciding()) guard.checkEntity(entity, verb);
-                else if (guard.allowsUndecidedHit && !guard.allowsUndecidedHit(entity)) return undefined;
-                return original.call(this, entity, ...rest);
-            };
-        } else {
-            bot[name] = async function (entity, ...rest) {
-                if (deciding()) guard.checkEntity(entity, verb);
-                return await original.call(this, entity, ...rest);
-            };
-        }
+    // mineflayer's attack is not async, and the combat plugin calls it for its return value's timing. A swing
+    // from the plugin's own timer is not refused with an error, which would land inside the plugin: it just
+    // doesn't happen, and the plugin swings again on its next turn.
+    ctx.intercept(ATTACK, 'reach', (next, entity, ...rest) => {
+        if (deciding()) guard.checkEntity(entity, HIT);
+        else if (guard.allowsUndecidedHit && !guard.allowsUndecidedHit(entity)) return undefined;
+        return next(entity, ...rest);
+    });
+    for (const [action, verb] of ENTITY_ACTIONS) {
+        ctx.intercept(action, 'reach', async (next, entity, ...rest) => {
+            if (deciding()) guard.checkEntity(entity, verb);
+            return await next(entity, ...rest);
+        });
     }
 }

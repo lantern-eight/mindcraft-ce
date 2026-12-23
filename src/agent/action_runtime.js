@@ -2,6 +2,9 @@ import { withAction, withoutAction, releaseAction } from './action_context.js';
 import { ProgressTracker } from './progress.js';
 import { toolResult } from './tool_result.js';
 import { heldFrom, refusedByHold, waitOutHold } from './action_hold.js'; // fork hook (docs/core-hooks.md)
+import { run } from './framework/index.js'; // fork hook (docs/core-hooks.md)
+import { ACTION } from './action/points.js';
+import { selfPrompterOf } from './self_prompting/points.js';
 
 export class ActionManager {
     constructor(agent) {
@@ -84,9 +87,8 @@ export class ActionManager {
         this.agent.bot.emit('action_progress', {action: this.currentActionLabel, message});
     }
     resumeAction() {
-        if (!this.resume_func || this.executing || this.agent.self_prompter?.isActive()) return Promise.resolve({success: false});
-        // Fork hook (docs/core-hooks.md): run from idle, its result goes to no one (read_by_model.js).
-        return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true, resumed: true});
+        if (!this.resume_func || this.executing || selfPrompterOf(this.agent).isActive()) return Promise.resolve({success: false});
+        return this.runAction(this.resume_name, this.resume_func, {timeout: this.resume_timeout, resume: true});
     }
     /**
      * Runs an action once the one before it has been stopped.
@@ -95,8 +97,16 @@ export class ActionManager {
      * @param {{timeout?: number, resume?: boolean, cutIn?: boolean}} options - timeout in minutes (0 or less for none);
      *   resume to run it again when the bot is idle; cutIn for a mode ranked above the one a waiting command waits
      *   on, which starts ahead of that command instead of after it.
+     *
+     * Fork hook: every action runs through the action pipeline, where the agent's modules stand (action/points.js),
+     * with its options as they are, over the same base each time, so the pipeline is put together once and not at
+     * every action.
      */
-    async runAction(label, fn, {timeout = 10, resume = false, cutIn = false} = {}) {
+    runAction(label, fn, options) {
+        this._actionBase ??= (...args) => this._runAction(...args);
+        return run(this.agent, ACTION, this._actionBase, label, fn, options);
+    }
+    async _runAction(label, fn, {timeout = 10, resume = false, cutIn = false} = {}) {
         if (resume) {
             this.resume_func = fn;
             this.resume_name = label;

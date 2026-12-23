@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
-import { createReachGuard, installReachGuard } from '../../src/agent/fairplay/reach_guard.js';
+import { createReachGuard, guardReach } from '../../src/agent/fairplay/reach_guard.js';
+import { attach } from '../helpers/attach.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import '../../src/agent/bedrock/edition.js'; // registers Bedrock's answers at the edition seam
 
@@ -38,7 +39,7 @@ function setup(build, { custom = null, entities = [], deciding = true, edition =
     // Hand-built game data has no edition, and counts as Java's; `edition` names another game.
     const guard = createReachGuard({ policy, getPerception: () => perception, getRegistry: () => (edition ? { version: { type: edition } } : bot.registry) });
     let isDeciding = deciding;
-    installReachGuard(bot, guard, { deciding: () => isDeciding });
+    attach(bot, ctx => guardReach(ctx, guard, { deciding: () => isDeciding }));
     const block = (x, y, z) => bot.blockAt(new Vec3(x, y, z));
     return { world, bot, sent, block, guard, setDeciding: value => { isDeciding = value; } };
 }
@@ -144,11 +145,8 @@ both('interact_through_walls lifts the sight rule but not the reach rule', async
     assert.equal(sent.length, 1);
 });
 
-test('refusals carry a code, and the guard only wraps once', async () => {
-    const { bot, block, guard } = setup(w => w.set('oak_log', 9, 1, 0));
-    const dig = bot.dig;
-    installReachGuard(bot, guard);
-    assert.equal(bot.dig, dig, 'a second install leaves the methods alone');
+test('refusals carry a code', async () => {
+    const { bot, block } = setup(w => w.set('oak_log', 9, 1, 0));
     const error = await bot.dig(block(9, 1, 0)).catch(e => e);
     assert.equal(error.code, 'fair_play_reach');
 });

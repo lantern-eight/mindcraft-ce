@@ -2,29 +2,35 @@
 // Turns world memory on for one agent, behind its own setting (`world_memory`), with fair play on or off.
 //
 // Memory records only what was in view. Those are perception's eyes (perception/perception.js): it says what the
-// bot saw, and only that is stored, so memory is never x-ray. Memory needs the eyes and nothing else of fair
-// play: no reach limit, chat guard, operator check or fair answers to world.js come with it. With fair play on,
-// memory records under fair play's rules of sight and fair play answers from memory's perception, so the two
-// see alike and a search finds what the bot remembers as well as what it sees. With fair play off, memory
-// records under strict sight all round the bot (nothing behind a wall, in every direction), and world.js keeps
-// answering as the stock bot does: what memory holds is asked for with !recall.
+// bot saw, and only that is stored, so memory is never x-ray. Memory needs the eyes and nothing of fair play:
+// no reach limit, chat guard, operator check or fair answers to world.js come with it. With fair play on,
+// memory records under fair play's rules of sight, which it asks for (perception/points.js), and its perception
+// is the one fair play goes by. Without rules in force, memory makes a perception just to record, under strict
+// sight all round the bot (nothing behind a wall, in every direction), and world.js keeps answering as the
+// stock bot does.
 //
 // Each world and dimension gets its own memory: a spawn in a new dimension closes one and opens another.
 //
-// Memory imports only what it is built on (perception, the edition seam, the per-world scope) and Mindcraft-CE's
-// files (fair play's policy among them), none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block
-// is, who asked for what the bot is doing, how a trip may get past a blockage, the hook travel asks before it
-// plans a walk) it is handed as links when it is installed; NO_LINKS says what each is for, and what memory does
-// without it. library/memory_links.js fills them in for this fork.
+// Memory imports only what it is built on (perception, the edition seam, the per-world scope), Mindcraft-CE's
+// files and two helpers this fork's modules share (who asked for what the bot is doing, how a trip in flight may
+// go), none of this fork's other features. What it can use of them (what a spot costs to walk, whose a block or a
+// field is, whether a block it placed is to stay) it asks at slots of its own (points.js), where each fallback is
+// what memory does when nobody answers.
 import { routeMemory } from './route_memory.js';
-import settings from '../settings.js';
+import { ask, defineModule, runAlone } from '../framework/index.js';
+import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { BLOCK_OWNER, GIVEN_UP, PLACEMENT_KIND, WAY_PRICE, WORLD_MEMORY } from './points.js';
+import { askerOf } from '../turn/asker.js';
+import { shapeForTrip } from '../library/trip_way.js';
+import { OPEN_BLOCK } from '../body/points.js';
+import { RESULT } from '../turn/points.js';
+import { TRAVEL_GUIDE } from '../library/points.js';
 import { createPerception } from '../perception/perception.js';
 import { sightRules } from '../perception/rules.js';
-import { resolvePolicy } from '../fairplay/policy.js';
-import { registerCommand } from '../commands/index.js';
+import { COMMANDS } from '../commands/points.js';
 import * as skills from '../library/skills.js';
 import pf from 'mineflayer-pathfinder';
-import { waypointListener } from './waypoints.js';
+import { takeWaypoints } from './waypoints.js';
 import { forgetPlaceCommand, goToPlace, namePlaceCommand, placesCommand, recallCommand, rememberToldPlaceCommand, tellWaypoint, withNotes } from './commands.js';
 import { adoptFormerScope } from '../scope/files.js';
 import { moveKindOf } from './kinds.js';
@@ -34,53 +40,13 @@ import { isFormerScope, scopeOf } from '../scope/scope.js';
 import { openMemory } from './store.js';
 import { RECORDER, STORE, memoryQuestions, recorderOf } from './handle.js';
 import { actionContext } from '../action_context.js';
+import { asAction } from '../action/as_action.js';
 
-/**
- * What memory can be handed of the modules round it, each with what memory does when it isn't. A link left out
- * of `links` takes its place from here.
- */
-export const NO_LINKS = Object.freeze({
-    /** (bot, point) => number: what a spot costs a remembered way. A way that leads deeper into a dearer
-     *  place is left to ordinary travel, which goes round it. Without it every spot costs nothing. */
-    priceAt: () => 0,
-    /** (bot, point) => boolean: whether the bot's legs turned back from this spot. A way that ends in such a
-     *  place is left to ordinary travel. Without it, none. */
-    givenUpAt: () => false,
-    /** (bot, cell) => string|null: why a remembered block may not be dug, being someone's, or null. A way
-     *  blocked by someone's block makes the rest of the trip dig nothing. Without it, no block is anyone's. */
-    ownerOf: () => null,
-    /** (bot, field) => string|null: whose a remembered field is, for !recall. Without it, !recall names no
-     *  owners. */
-    fieldOwnerOf: () => null,
-    /** (bot, thing) => string|null: whose a remembered chest is, in a word or two ("Alex's", "unclaimed"), for
-     *  !recall, or null for a thing that is no chest. Without it, !recall names no owners. */
-    chestOwnerOf: () => null,
-    /** (agent) => {behind: () => {asked, by}, soleAsker?: () => {asked, by}}: who is behind what the bot is
-     *  doing now, so that only a player can tell the bot of a place; and, when it is plain, who is behind an
-     *  action as it starts, whom what it builds to keep is for. Without it, who told is not recorded, and what
-     *  the bot builds is its own. */
-    watchRequests: () => ({ behind: () => ({}) }),
-    /** (bot, block) => 'kept'|'temporary': whether a block the bot just placed is to stay (a wall, a chest),
-     *  or only got it somewhere and may be taken down again (a pillar, a bridge). A kept block is tagged with
-     *  the player who asked for it. Without it, every block the bot places is temporary. */
-    placementKind: () => 'temporary',
-    /** (bot, movements) => void: shapes the pathfinder's movements for a hop that gets past a blockage on the
-     *  trail, as the trip in flight may go (on foot only, say). Without it, the careful settings alone. */
-    shapeMovements: () => {},
-    /** (guide) => void: hands travel the guide it asks before it plans a walk, (bot, goal, log) => found.
-     *  Without it, travel never follows the trail, and only !goToPlace and the commands use memory. */
-    useTravelGuide: () => {},
-});
-
-/** The links given, with NO_LINKS standing in for any left out. */
-const withDefaults = links => ({ ...NO_LINKS, ...Object.fromEntries(Object.entries(links ?? {}).filter(([, way]) => way)) });
-
-// One navigator per bot, for the world it is in now. Travel has a single hook for every bot in the
-// process, so the guide installed there looks the bot's own navigator up here.
+// One navigator per bot, for the world it is in now: the guide travel asks looks the bot's up here.
 const navigators = new WeakMap();
 
 /**
- * The guide travel calls before it plans a walk: follows the trail when this bot knows a way, and says
+ * The guide travel asks before it plans a walk (`TRAVEL_GUIDE`, library/points.js): follows the trail when this bot knows a way, and says
  * what it found: `followed` when it walked part of the way, `noDigging` when the way was blocked by someone's
  * build.
  * Anything that goes wrong is logged and left to ordinary travel, except an interrupt, which has to
@@ -108,110 +74,108 @@ async function guide(bot, goal, log) {
  * @param {string} options.scope - which world and dimension, from `scopeOf` in scope/scope.js
  * @param {string} options.baseDir - the folder holding every scope's memory
  * @param {object} [options.perceptionOptions] - passed on to createPerception
- * @param {object} [options.links] - what memory is handed of the modules round it (NO_LINKS)
  * @param {() => {asked?: boolean|null, by?: string|null}} [options.whoAsked] - who is behind the action placing a
  *   block now, so that a block built for a player is tagged with their name
  * @returns {{memory: object, recorder: object, perception: object, navigator: object|null}}
  */
-export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {}, links = NO_LINKS, whoAsked = () => ({}) }) {
-    links = withDefaults(links);
+export function attachWorldMemory({ bot, rules, scope, baseDir, perceptionOptions = {}, whoAsked = () => ({}) }) {
     // The recorder and perception need each other: perception answers from what the recorder wrote,
     // and the recorder looks with perception's eyes. The recorder is made first and given its eyes after.
     let recorder = null;
     const memory = openMemory({ baseDir, scope, canWalkStraight: (a, b) => recorder.canWalkStraight(a, b) });
     // A block the bot places to stay is kept for the player who asked for it, or as its own when nobody did.
     const placement = block => {
-        if (links.placementKind(bot, block) !== 'kept') return { tag: 'placed' };
+        if (ask(bot, PLACEMENT_KIND)(block) !== 'kept') return { tag: 'placed' };
         const behind = whoAsked() ?? {};
         return { tag: 'kept', owner: behind.asked ? behind.by : null };
     };
     recorder = createRecorder({ bot, memory, placement });
     const perception = createPerception({ bot, rules, memory: recorder.view, ...perceptionOptions });
     recorder.attach(perception);
-    // Travel follows the trail from here on, when memory is handed its hook. A bot without the pathfinder (a
-    // test stub) simply has none.
+    // Travel follows the trail through the navigator. A bot without the pathfinder (a test stub) has none.
     // A remembered block stands in the way when it is solid and is not a door or gate, which opens.
     const blocksWay = name => bot.registry.blocksByName[name]?.boundingBox === 'block' && moveKindOf(name) !== 'door';
     // A way that leads deeper into a place that costs more to walk, or into one the bot's legs turned back from,
     // is left to ordinary travel, which goes round it. So is one that ends in a place the legs turned back
     // from, wherever it starts. A way blocked by someone's block is handled as their build.
-    const priceAt = point => links.priceAt(bot, point);
-    const givenUpAt = point => links.givenUpAt(bot, point);
+    const priceAt = point => ask(bot, WAY_PRICE)(point);
+    const givenUpAt = point => ask(bot, GIVEN_UP)(point);
     const isDoor = name => moveKindOf(name) === 'door';
-    const ownerOf = cell => links.ownerOf(bot, cell);
-    const legs = pathfinderLegs(bot, { shapeMovements: movements => links.shapeMovements(bot, movements) });
+    const ownerOf = cell => ask(bot, BLOCK_OWNER)(cell);
+    // A hop that gets past a blockage on the trail goes as the trip in flight may (on foot only, say).
+    const legs = pathfinderLegs(bot, { shapeMovements: movements => shapeForTrip(bot, movements) });
     const navigator = bot.pathfinder ? createNavigator({ memory, legs, blocksWay, isDoor, ownerOf, priceAt, givenUpAt }) : null;
-    if (navigator) {
-        navigators.set(bot, navigator);
-        links.useTravelGuide(guide);
-    } else navigators.delete(bot);
+    if (navigator) navigators.set(bot, navigator);
+    else navigators.delete(bot);
     return { memory, recorder, perception, navigator };
 }
 
 /**
- * The rules of sight memory records under with fair play off: strict sight all round the bot. Only what a line
- * from its eyes reaches, in every direction, as nothing turns the bot to look.
+ * The rules of sight memory records under when it is given none: strict sight all round the bot. Only what a
+ * line from its eyes reaches, in every direction, as nothing turns the bot to look. Fair play gives memory its
+ * own rules, so that the two see alike.
  */
 export const RECORDING_RULES = sightRules({ fov_degrees: 360 });
 
-// The last saves of the memories open in this process, run when it exits. Saving is synchronous, so it
-// finishes inside process.exit. One listener on the process, however many memories are opened.
-const savedAtExit = new Set();
-process.once('exit', () => { for (const save of savedAtExit) save(); });
+/** World memory, as a module of the agent (docs/framework.md). */
+export const worldMemory = defineModule({
+    name: 'world_memory',
+    about: 'The bot remembers what it has seen: chests, places, the ground it walked',
+    // The shipped settings turn world memory on, and a profile's own `world_memory` wins for its bot. A config
+    // that leaves the key out gets none.
+    enabled: (config, profile) => ({ ...config, ...profile }).world_memory === true,
+    // The two files that only know about blocks: what a chest, a door or a crop is, and block states by name.
+    shares: ['kinds.js', 'block_state.js'],
+    setup,
+});
 
 /**
- * Turns world memory on for an agent, once: opens it at every spawn into a new world or dimension, records what
- * the bot sees, saves it, adds the commands that ask it, and adds what the bot noticed had changed to the result
- * of the action it noticed it during. Called from agent.js before fair play is installed, so that fair play can
- * see with memory's eyes.
+ * Sets world memory up on an agent by hand: a test, a live scene, a host of its own. An agent that has it
+ * already is handed the handle it has.
  * @param {object} agent - the CE Agent, after initModes
- * @param {object} [options]
- * @param {object} [options.config] - the settings; the profile's own win
- * @param {object} [options.rules] - the rules of sight to record under: fair play's when it is on, else
- *   RECORDING_RULES
- * @param {string} [options.memoryDir] - where each world's memory is kept
- * @param {object} [options.links] - what memory is handed of the modules round it; see NO_LINKS for each, and
- *   for what memory does without it
+ * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
  * @returns {object|null} the memory handle (also on agent.worldMemory), or null when `world_memory` is off
  */
-export function installWorldMemory(agent, { config = settings, rules = null, memoryDir = null, perceptionOptions = {},
-    saveEveryMs = 60_000, links = NO_LINKS } = {}) {
-    if (agent.worldMemory) return agent.worldMemory;
-    const merged = { ...config, ...(agent.prompter?.profile ?? {}) };
-    // The shipped settings turn world memory on. A config that leaves the key out gets none.
-    if (merged.world_memory !== true) return null;
-    const bot = agent.bot;
-    const policy = resolvePolicy(merged);
-    const sight = rules ?? (policy.mode === 'off' ? RECORDING_RULES : policy);
-    if (agent.fairPlay) console.warn('[world memory] Installed after fair play, which then sees without what the bot remembers. Install world memory first.');
+export const installWorldMemory = (agent, options) => agent.worldMemory ?? runAlone(worldMemory, agent, options);
+
+/**
+ * Opens memory in every world and dimension the bot comes to, records what the bot sees, saves it, and adds the
+ * commands that ask it. Under rules of sight another module answers (perception/points.js `SIGHT_RULES`: fair
+ * play's), it records under those and its perception is the bot's (`PERCEPTION`), so that the two see alike.
+ * @param {object} ctx - the module's context. Its options: `rules`, the rules of sight to record under whatever
+ *   else is in force; `memoryDir`, where each world's memory is kept; `perceptionOptions`, passed on to
+ *   createPerception; `saveEveryMs`
+ * @returns {object} the memory handle (also on agent.worldMemory)
+ */
+function setup(ctx) {
+    const { agent, bot, config } = ctx;
+    const { rules = null, memoryDir = null, perceptionOptions = {}, saveEveryMs = 60_000 } = ctx.options;
     const worldDir = memoryDir ?? `./bots/${agent.name}/memory`;
     const perceptionListeners = new Set();
-    links = withDefaults(links);
     // Who asked for each action, taken as it starts. What it builds to keep is theirs, whoever chats while it
     // runs. Only one player plainly behind it counts: with two in the picture, or the bot's own prompting beside
     // a player's, what it builds is its own. A mode's action (a torch, say) is always the bot's own, as is
     // whatever it places outside any action.
     const actionAskers = new Map();
-    let watcher = null;
+    askerOf(agent);
     const onActionStart = ({ action, id } = {}) => {
         if (id == null) return;
-        const own = String(action ?? '').startsWith('mode:') || !watcher;
-        actionAskers.set(id, own ? {} : (watcher.soleAsker?.() ?? watcher.behind()));
+        const own = String(action ?? '').startsWith('mode:');
+        actionAskers.set(id, own ? {} : askerOf(agent).soleAsker());
     };
     const onActionEnd = ({ id } = {}) => actionAskers.delete(id);
-    bot.on('action_start', onActionStart);
-    bot.on('action_complete', onActionEnd);
+    ctx.listen(bot, 'action_start', onActionStart);
+    ctx.listen(bot, 'action_complete', onActionEnd);
     // The store and the recorder are memory's own, under keys only its files hold (handle.js); code elsewhere
     // asks the handle's questions instead.
     const handle = {
         [STORE]: null, [RECORDER]: null,
-        perception: null, navigator: null, scope: null, rules: sight,
-        waypoints: null, asker: () => ({}), links,
+        perception: null, navigator: null, scope: null, rules,
         /** The action result with any change the bot noticed along the way added, once each. */
         withNotes: result => withNotes(result, handle[STORE]),
         /**
          * Calls `listener(perception)` with each new perception memory opens (one per world and dimension),
-         * and with the one open now. Fair play sees with it.
+         * and with the one open now. Fair play hangs its own wiring on it.
          * @returns {() => void} stops listening
          */
         onPerception(listener) {
@@ -228,79 +192,91 @@ export function installWorldMemory(agent, { config = settings, rules = null, mem
     };
     Object.defineProperties(handle, Object.getOwnPropertyDescriptors(memoryQuestions(handle)));
 
-    // Each spawn may be a new dimension (or a new world identity), and each scope has its own memory.
-    const onSpawn = () => {
-        const scope = scopeOf(bot, merged);
-        if (handle.scope === scope && handle.perception) return;
-        handle.save({ budgetMs: Infinity });
+    /**
+     * Stops looking and saves everything. The kernel calls it when the world's stretch ends (another world is
+     * opened, or the module is taken off), and it is called at the end and when the bot's connection ends.
+     */
+    const close = () => {
         handle[RECORDER]?.stop();
         handle.perception?.stop();
+        handle.save({ budgetMs: Infinity });
+    };
+
+    // Every world and dimension has its own memory, opened when the bot comes to it, and closed by the kernel
+    // when the bot leaves it. A respawn in the same one is not a new scope, and changes nothing.
+    ctx.at('scope', life => {
+        const scope = scopeOf(bot, config);
+        // The rules of sight in force are asked for now, not at setup, so that it does not matter which module
+        // was set up first. With none in force memory looks for itself, all round the bot.
+        const inForce = ask(bot, SIGHT_RULES);
+        handle.rules = rules ?? inForce ?? RECORDING_RULES;
         handle.scope = scope;
         // Memory kept under this world's old name (scopes once included the address) is brought along.
         adoptFormerScope(worldDir, scope, { isFormer: old => isFormerScope(old, scope), say: note => console.log(`[world memory] ${note}`) });
-        const { memory, recorder, perception, navigator } = attachWorldMemory({ bot, rules: sight, scope, baseDir: worldDir, perceptionOptions, links,
+        const { memory, recorder, perception, navigator } = attachWorldMemory({ bot, rules: handle.rules, scope, baseDir: worldDir, perceptionOptions,
             whoAsked: () => actionAskers.get(actionContext(bot)?.id) ?? {} });
         Object.assign(handle, { [STORE]: memory, [RECORDER]: recorder, perception, navigator });
         recorder.start();
         handle.perception.start();
+        life.own(close);
+        // Under rules in force, what memory perceives is what the bot perceives.
+        if (inForce) life.provide(PERCEPTION, perception);
         for (const listener of perceptionListeners) listener(handle.perception);
-    };
-    bot.on('spawn', onSpawn);
-    if (bot.entity?.position && bot.registry) onSpawn(); // already spawned (tests, late install)
-
-    const saveTimer = setInterval(() => handle.save(), saveEveryMs);
-    saveTimer.unref?.();
-    // The last save runs when the connection ends, or when the process exits first: the agent exits from its
-    // own listener on the connection's end, which runs before this one, and when it is asked to stop.
-    const lastSave = () => handle.save({ budgetMs: Infinity });
-    savedAtExit.add(lastSave);
-    bot.on('end', () => {
-        clearInterval(saveTimer);
-        handle[RECORDER]?.stop();
-        handle.perception?.stop();
-        savedAtExit.delete(lastSave);
-        lastSave();
     });
 
-    if (agent.actions?.runAction) {
-        const runAction = agent.actions.runAction.bind(agent.actions);
-        // Notes go only on a result the model reads: an action it asked for ("action:..."), not a mode's, a
-        // goal's or one run again from idle (`resumed`), whose results go to no one, and a change said once there
-        // would be said to no one. The same test as src/agent/read_by_model.js, kept here so memory stands alone.
-        agent.actions.runAction = async (label, fn, options) => {
-            const result = await runAction(label, fn, options);
-            const read = String(label ?? '').startsWith('action:') && !options?.resumed;
-            return read ? handle.withNotes(result) : result;
-        };
-    }
+    const saveTimer = ctx.every(saveEveryMs, () => handle.save());
+    saveTimer.unref?.();
+    // The end of the bot, and the end of the process, which comes without it when the agent is told to stop.
+    ctx.listen(bot, 'end', close);
+    ctx.at('end', close);
+
+    // Every way of opening a container block goes through the bot's openBlock, so one observer of it sees them
+    // all, and tells whichever recorder is open now.
+    ctx.observe(OPEN_BLOCK, ({ outcome, args, result }) => {
+        if (outcome === 'done') handle[RECORDER]?.opened(args[0], result);
+    });
+
+    // Any change the bot noticed along the way is added to the next result the model reads, once.
+    ctx.intercept(RESULT, 'notes', (next, text) => handle.withNotes(next(text)));
 
     // The model's ways to ask what the bot remembers. Memory's !recall passes the questions put as a spot on to
     // the map's !mapRecall.
-    registerCommand(recallCommand);
-    registerCommand(placesCommand);
-    registerCommand(namePlaceCommand);
-    // Places a player told the bot of. Who is behind each request is kept, so only a player can tell (the model
-    // acting on its own idea can't make one up) and the place records who said so.
-    watcher = links.watchRequests(agent);
-    handle.asker = () => watcher.behind();
-    registerCommand(rememberToldPlaceCommand);
-    registerCommand(forgetPlaceCommand);
-    registerCommand(goToPlaceCommandSpec, { action: true });
+    ctx.register(COMMANDS, recallCommand);
+    ctx.register(COMMANDS, placesCommand);
+    ctx.register(COMMANDS, namePlaceCommand);
+    // Places a player told the bot of. Only a player can tell (the model acting on its own idea can't make one
+    // up), and the place records who said so (turn/asker.js).
+    ctx.register(COMMANDS, rememberToldPlaceCommand);
+    ctx.register(COMMANDS, forgetPlaceCommand);
+    ctx.register(COMMANDS, goToPlaceCommandSpec, { action: true });
     // A waypoint a player shares from a map mod is them telling where a place is: saved at once, answered in a
     // line of chat, and noted for the model, with no model call to read it.
-    handle.waypoints = waypointListener(agent, (player, waypoint) => {
+    takeWaypoints(ctx, (player, waypoint) => {
         const reply = tellWaypoint({ memory: handle[STORE], here: agent.bot?.entity?.position, scope: handle.scope,
             baseDir: worldDir, player, waypoint });
         if (!reply) return false;
         try { agent.openChat?.(reply); } catch { /* chat may not be ready yet */ }
         return true;
     });
-    // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places.
-    if (agent.memory_bank) agent.memory_bank = placeBank(() => handle[STORE], agent.memory_bank);
+    // Saved places (!rememberHere, !goToRememberedPlace) now live in world memory, as places. What memory puts on
+    // the agent is taken off again when the module is, and the agent's own bank put back.
+    if (agent.memory_bank) {
+        const own = agent.memory_bank, bank = placeBank(() => handle[STORE], own);
+        agent.memory_bank = bank;
+        ctx.own(() => { if (agent.memory_bank === bank) agent.memory_bank = own; });
+    }
     // What a trip routed over Cartography's map asks of memory: places on the way, bridges, how it ended.
-    agent.memory ??= routeMemory(() => handle[STORE]);
+    if (agent.memory == null) {
+        const routes = routeMemory(() => handle[STORE]);
+        agent.memory = routes;
+        ctx.own(() => { if (agent.memory === routes) delete agent.memory; });
+    }
 
     agent.worldMemory = handle;
+    ctx.own(() => { if (agent.worldMemory === handle) delete agent.worldMemory; });
+    ctx.provide(WORLD_MEMORY, handle);
+    // Travel asks for a way the bot knows before it plans a walk: its trail, once a world is open.
+    ctx.provide(TRAVEL_GUIDE, guide);
     console.log('[world memory] On.');
     return handle;
 }
@@ -319,19 +295,6 @@ async function walkToSpot(bot, spot) {
     }
     const p = bot.entity.position;
     return Math.hypot(p.x - spot.x, p.z - spot.z) <= 3;
-}
-
-/** Runs a command's work as one of the bot's actions, as the built-in action commands do. */
-export function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
 }
 
 // !goToPlace: an action, as walking is. After arriving at a told spot it lets the look-around the arrival

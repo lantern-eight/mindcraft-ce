@@ -5,15 +5,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createMobRule } from '../../src/agent/neighbor/mobs.js';
-import { createHuntLeave, parseHuntLeave } from '../../src/agent/neighbor/hunt_leave.js';
+import { createHuntLeave, parseHuntLeave, takeHuntLeave } from '../../src/agent/neighbor/hunt_leave.js';
 import { guardAttacks, mobRuleOf } from '../../src/agent/neighbor/enforce.js';
-import { sparedBy, setMobRule } from '../../src/agent/library/mob_rule.js';
-import { huntLeaveListener } from '../../src/agent/neighbor/hunt_leave.js';
+import { sparedBy } from '../../src/agent/library/mob_rule.js';
 import { installGoodNeighbor } from '../../src/agent/neighbor/install.js';
-import { noteAggro } from '../../src/utils/mcdata.js';
+import { getCommand } from '../../src/agent/commands/index.js';
+import { originOf } from '../../src/agent/turn/origin.js';
+import { attach } from '../helpers/attach.js';
 import { fixtureWorld, stubBot } from '../helpers/fixture_world.js';
 import minecraftData from 'minecraft-data';
 import { GAME_VERSION } from '../helpers/game_version.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
+import { noteAggro } from '../../src/utils/mcdata.js';
+import { handling } from '../helpers/turn.js';
 
 const HOSTILE = new Set(['zombie', 'skeleton', 'creeper']);
 const at = (x, y, z) => ({ x, y, z });
@@ -116,9 +121,9 @@ test('leave to hunt is read for a kind the game has: plurals, two-word names and
 
 test('a player\'s leave to hunt is read against the game the bot is in', async () => {
     const { agent, said } = chatAgent();
-    agent.bot = { registry: minecraftData(GAME_VERSION) };
+    agent.bot = Object.assign(new EventEmitter(), { registry: minecraftData(GAME_VERSION) });
     const leave = createHuntLeave();
-    huntLeaveListener(agent, { leave, say: text => said.push(text) });
+    attach(agent, ctx => takeHuntLeave(ctx, { leave, say: text => said.push(text) }));
     await agent.handleMessage('Steve', '!allowHunt pigs 2');
     assert.equal(leave.left('pig'), 2);
     assert.match(said.at(-1), /I may hunt 2 fenced-in pigs in/);
@@ -168,9 +173,13 @@ test('leave to hunt frees a fenced-in animal, and nothing else', () => {
     assert.equal(leave.left('cow'), 0, 'a mob that needed no leave uses none');
 });
 
-/** A stand-in bot with an attack and the combat plugin's, each noting what it was asked to hit. */
+/** The attack guard alone on a bot, until the returned function is called. */
+const guard = (bot, rule) => attach(bot, ctx => { guardAttacks(ctx, rule); return ctx.stop; });
+
+/** A stand-in bot, spawned, with an attack and the combat plugin's, each noting what it was asked to hit. */
 function fighterBot() {
     const bot = new EventEmitter();
+    bot.entity = {};
     bot.hits = [];
     bot.chased = [];
     bot.attack = entity => { bot.hits.push(entity.id); };
@@ -181,7 +190,7 @@ function fighterBot() {
 test('an attack on a spared mob is refused with words the model can act on, and others go through', async () => {
     const bot = fighterBot();
     const leave = createHuntLeave();
-    const unguard = guardAttacks(bot, ruleFor({ leave }));
+    const unguard = guard(bot, ruleFor({ leave }));
     const cow = mob('cow'), penned = mob('cow', { pen: true });
     bot.attack(cow);
     assert.deepEqual(bot.hits, [cow.id]);
@@ -205,14 +214,15 @@ test('an attack on a spared mob is refused with words the model can act on, and 
     assert.equal(bot.hits.length, 4, 'and nothing is refused once the rule is taken off');
 });
 
-test('a bot guarded before its plugins are loaded has its attack guarded once they are', () => {
+test('a bot guarded before it spawns has its attack guarded once it has', () => {
     const bot = new EventEmitter();
-    const unguard = guardAttacks(bot, ruleFor());
+    const unguard = guard(bot, ruleFor());
     const hits = [];
     bot.dig = async () => {};
     bot.attack = entity => { hits.push(entity.id); };
     bot.pvp = { attack: async () => {} };
-    bot.emit('inject_allowed');
+    bot.entity = {};
+    bot.emit('spawn');
     assert.throws(() => bot.attack(player('Steve')), error => error.code === 'good_neighbor');
     assert.throws(() => bot.pvp.attack(player('Steve')), error => error.code === 'good_neighbor');
     assert.deepEqual(hits, []);
@@ -224,10 +234,10 @@ test('skills ask which mobs are spared through the library, and get no answer wi
     const penned = mob('cow', { pen: true });
     assert.equal(sparedBy(bot, penned), null, 'no rule installed: stock behavior');
     const rule = ruleFor();
-    setMobRule(bot, rule);
+    answer(bot, MOB_RULE, rule);
     assert.match(sparedBy(bot, penned), /^The cow at 3, 64, -3 is left alone: it is fenced in/);
     assert.equal(sparedBy(bot, mob('cow')), null);
-    setMobRule(bot, null);
+    answer(bot, MOB_RULE, null);
     assert.equal(sparedBy(bot, penned), null);
 });
 
@@ -236,7 +246,7 @@ test('a target the combat plugin is already on that turns out spared is dropped 
     let stopped = 0;
     bot.pvp.forceStop = () => { stopped++; bot.pvp.target = undefined; };
     const cow = mob('cow');
-    const unguard = guardAttacks(bot, ruleFor());
+    const unguard = guard(bot, ruleFor());
     bot.pvp.target = cow;
     bot.attack(cow);
     cow.pen = true; // it walked into a pen
@@ -246,17 +256,17 @@ test('a target the combat plugin is already on that turns out spared is dropped 
     unguard();
 });
 
-/** An agent whose messages are noted, as the listeners wrap it. */
+/** An agent whose own handleMessage notes what reached it. */
 function chatAgent() {
     const reached = [], said = [];
-    const agent = { name: 'Bot', handleMessage: async (source, message) => { reached.push([source, message]); return false; }, openChat: text => said.push(text) };
+    const agent = { name: 'Bot', bot: new EventEmitter(), handleMessage: handling(async (source, message) => { reached.push([source, message]); return false; }), openChat: text => said.push(text) };
     return { agent, reached, said };
 }
 
 test('a player\'s leave to hunt in chat is taken and answered, and never reaches the model', async () => {
     const { agent, reached, said } = chatAgent();
     const leave = createHuntLeave();
-    const listener = huntLeaveListener(agent, { leave, isBot: name => name === 'OtherBot', say: text => said.push(text) });
+    const listener = attach(agent, ctx => { takeHuntLeave(ctx, { leave, origin: source => (source === 'OtherBot' ? 'bot' : originOf(agent, source)), say: text => said.push(text) }); return ctx.stop; });
     assert.equal(await agent.handleMessage('Steve', '!allowHunt cow 2'), true);
     assert.equal(leave.left('cow'), 2);
     assert.deepEqual(reached, []);
@@ -271,13 +281,12 @@ test('a player\'s leave to hunt in chat is taken and answered, and never reaches
     assert.equal(reached.length, 3);
     await agent.handleMessage('Steve', 'go hunt a cow');
     assert.deepEqual(reached.at(-1), ['Steve', 'go hunt a cow'], 'anything else goes on as before');
-    listener.stop();
+    listener();
     await agent.handleMessage('Steve', '!allowHunt pig');
     assert.equal(leave.left('pig'), 0);
 });
 
-test('the model has no command to give leave to hunt with', async () => {
-    const { getCommand } = await import('../../src/agent/commands/index.js');
+test('the model has no command to give leave to hunt with', () => {
     assert.equal(getCommand('!allowHunt'), undefined);
 });
 
@@ -297,11 +306,12 @@ const animal = (name, x, z, more = {}) => ({ id: nextId++, name, type: 'animal',
 
 test('installed, the bot is refused a fenced-in animal, a calf, a named mob and a player, and takes a wild one', async () => {
     const bot = farmBot();
-    const said = [], blocked = [];
-    const agent = { bot, name: 'Bot', handleMessage: async () => false, openChat: text => said.push(text) };
-    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } }, blockCommands: names => blocked.push(...names) });
+    const said = [];
+    const agent = { bot, name: 'Bot', handleMessage: handling(async () => false), openChat: text => said.push(text) };
+    assert.ok(getCommand('!attackPlayer', agent));
+    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } } });
     try {
-        assert.deepEqual(blocked, ['!attackPlayer'], 'the model loses the command for attacking a player');
+        assert.equal(getCommand('!attackPlayer', agent), undefined, 'the model loses the command for attacking a player');
         const wild = animal('cow', 12.5, 12.5), penned = animal('cow', 3.5, 3.5);
         bot.attack(wild);
         assert.deepEqual(bot.hits, [wild.id]);
@@ -320,36 +330,38 @@ test('installed, the bot is refused a fenced-in animal, a calf, a named mob and 
     bot.attack(animal('cow', 3.5, 3.5));
     assert.equal(bot.hits.length, 3, 'stopped, nothing is refused');
     assert.equal(sparedBy(bot, animal('cow', 3.5, 3.5)), null);
+    assert.ok(getCommand('!attackPlayer', agent), 'and the command is back');
 });
 
 test('installed, a fenced-in animal the bot went for still uses up the leave: being struck makes it no enemy', async () => {
     const bot = farmBot();
-    const agent = { bot, name: 'Bot', handleMessage: async () => false, openChat: () => {} };
-    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } }, blockCommands: () => {} });
+    const agent = { bot, name: 'Bot', handleMessage: handling(async () => false), openChat: () => {} };
+    const on = installGoodNeighbor(agent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false } } });
     try {
-        await agent.handleMessage('Steve', '!allowHunt cow');
-        const first = animal('cow', 3.5, 3.5), second = animal('cow', 2.5, 2.5);
+        await agent.handleMessage('Steve', '!allowHunt llama');
+        // A llama leaves a player alone until it is struck: Mindcraft-CE counts one it went for as hostile.
+        const first = animal('llama', 3.5, 3.5), second = animal('llama', 2.5, 2.5);
         // As Mindcraft-CE's attack skills do: the mob attacked on purpose is remembered as provoked.
         noteAggro(first, 60000);
         bot.attack(first);
         bot.attack(first);
         assert.deepEqual(bot.hits, [first.id, first.id]);
         noteAggro(second, 60000);
-        assert.throws(() => bot.attack(second), error => error.reason === 'penned', 'the leave went on the first cow');
+        assert.throws(() => bot.attack(second), error => error.reason === 'penned', 'the leave went on the first llama');
     } finally { on.stop(); }
 });
 
 test('installed, each half of the rule follows its own setting', () => {
     const steve = () => ({ id: nextId++, name: 'player', type: 'player', username: 'Steve', position: { x: 12, y: 1, z: 12 } });
-    const pets = farmBot(), blockedForPets = [];
-    const onlyAnimals = installGoodNeighbor({ bot: pets, name: 'Bot' }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_players: false } }, blockCommands: names => blockedForPets.push(...names) });
+    const pets = farmBot(), petsAgent = { bot: pets, name: 'Bot' };
+    const onlyAnimals = installGoodNeighbor(petsAgent, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_players: false } } });
     pets.attack(steve());
     assert.throws(() => pets.attack(animal('cow', 3.5, 3.5)), error => error.reason === 'penned');
-    assert.deepEqual(blockedForPets, [], 'attacking a player stays a command');
+    assert.ok(getCommand('!attackPlayer', petsAgent), 'attacking a player stays a command');
     onlyAnimals.stop();
 
     const duel = farmBot();
-    const onlyPlayers = installGoodNeighbor({ bot: duel, name: 'Bot' }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_animals: false } }, blockCommands: () => {} });
+    const onlyPlayers = installGoodNeighbor({ bot: duel, name: 'Bot' }, { config: { fair_play: 'off', good_neighbor: { protect_builds: false, protect_animals: false } } });
     duel.attack(animal('cow', 3.5, 3.5));
     assert.throws(() => duel.attack(steve()), error => error.reason === 'player');
     onlyPlayers.stop();

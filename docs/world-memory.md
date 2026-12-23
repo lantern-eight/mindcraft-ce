@@ -378,13 +378,14 @@ All of it lives in `src/agent/memory/`:
 | `noticing.js` | What a cell the recorder read means: a difference worth a note, whose work a block is, a new build spreading to the blocks touching it, fields and herds. Handed names and positions, never the game |
 | `navigator.js` | **The only part that drives the pathfinder.** Chooses where a trip ends and each hop along the trail |
 | `commands.js` | What the model can ask, and how the answers read |
-| `index.js` | **What code outside the folder may use:** installing it, its links, and the pieces a host can put together its own way |
-| `handle.js` | **What code outside the folder may ask at run time:** the questions on `agent.worldMemory` |
-| `install.js` | Starts it for one agent, fair play on or off, takes its links, and stands in for the saved-places bank |
+| `index.js` | **What code outside the folder may use:** installing it, and the pieces a host can put together its own way |
+| `handle.js` | **What code outside the folder may ask at run time:** the questions on world memory's handle |
+| `points.js` | The slot the handle is answered at (`WORLD_MEMORY`), for the other modules to ask, and the slots where memory asks them |
+| `install.js` | Starts it for one agent, fair play on or off, and stands in for the saved-places bank |
 | `map_feed.js` | The map's feed under fair play: sends Cartography what memory holds ([The Map](#the-map)) |
 | `route_memory.js` | What a walk routed over the map asks of memory: places on the way, bridges, how it ended ([The Map](#the-map)) |
 
-Which world and dimension the bot is in (`scope.js`), and the folder per world with its atomic writes and
+Which world and dimension the bot is in (`scope.js`), what a Java world is called (`java_world_name.js`), and the folder per world with its atomic writes and
 damaged files set aside (`files.js`), are in `src/agent/scope/`, which chest sorting, farming, smelting and
 explore use too.
 
@@ -410,39 +411,44 @@ looked down on, up to the height its eye was at, and under a roof it looked up a
 far as the eye: in a tunnel the bot sees the floor and the roof from the height it stands at, and the rock
 over and under the tunnel is no more open for that. Saved places are swapped in through a stand-in with the same
 calls as the place bank. Travel has one line added: before it plans a walk, it asks a guide whether the
-bot knows a way, and the navigator is that guide, handed to travel through memory's `useTravelGuide` link. See
+bot knows a way, and the navigator is that guide: memory answers travel's `TRAVEL_GUIDE` slot with it. See
 [`core-hooks.md`](core-hooks.md).
 
 **Standing by itself.** World memory imports its own files, what it is built on (perception, the edition seam,
 `src/agent/scope/`) and the Mindcraft-CE files it plugs into (the settings, the command list, the skills,
-Cartography's feed and commands), and nothing else of this fork. What it uses of this fork's other modules it is
-handed as **links** when it is installed, `installWorldMemory(agent, { links })`. Each is optional, and memory does
-without one it isn't given:
+Cartography's feed and commands), and nothing else of this fork. What it uses of this fork's other modules it
+asks at **slots of its own** (`points.js`, [framework.md](framework.md)), which those modules answer. Each has a
+fallback, which is what memory does when nobody answers:
 
-| Link | What memory asks it | Without it |
-|---|---|---|
-| `priceAt(bot, point)` | What a spot costs a remembered way (a danger zone, a protected area). A way that goes deeper into a dearer place, counting the walk onto it, is left to ordinary travel | Every spot costs nothing |
-| `givenUpAt(bot, point)` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | None |
-| `ownerOf(bot, cell)` | Why a remembered block is someone's (good-neighbor rules). A way blocked by one makes the rest of the trip dig nothing | No block is anyone's |
-| `fieldOwnerOf(bot, field)` | Whose a remembered field is, for `!recall` (farming's field book) | `!recall` names no owners |
-| `chestOwnerOf(bot, thing)` | Whose a remembered chest is, for `!recall` (chest sorting's chest book) | `!recall` names no owners |
-| `watchRequests(agent)` | Who is behind what the bot is doing (chest sorting's watcher), so only a player can tell it of a place; and who plainly asked for each action as it starts, whom the blocks it builds to keep are for | Who told is not recorded, and what the bot builds is its own |
-| `placementKind(bot, block)` | Whether a block the bot just placed is to stay or to take down again (good-neighbor rules, and only while they are on), so a kept one is tagged `kept`, with the player who asked for it | Every block the bot places is `placed` |
-| `shapeMovements(bot, movements)` | How a hop past a blockage may go, as the trip in flight may (trips) | The careful settings alone |
-| `useTravelGuide(guide)` | Hands travel the navigator as the guide it asks before it plans a walk | Travel never follows the trail; `!goToPlace` and the commands still use it |
+| Slot | What memory asks | Who answers | With no answer |
+|---|---|---|---|
+| `WAY_PRICE` | What a spot costs a remembered way (a danger zone, a protected area, a place the legs gave up). A way that goes deeper into a dearer place, counting the walk onto it, is left to ordinary travel | Routing | Every spot costs nothing |
+| `GIVEN_UP` | Whether the bot's legs turned back from a spot. A way that ends in one is left to ordinary travel | Routing | None |
+| `BLOCK_OWNER` | Why a remembered block is someone's. A way blocked by one makes the rest of the trip dig nothing | Good-neighbor rules | No block is anyone's |
+| `PLACEMENT_KIND` | Whether a block the bot just placed is to stay or to take down again, so a kept one is tagged `kept`, with the player who asked for it | Good-neighbor rules | Every block the bot places is `placed` |
+| `FIELD_OWNERS` | Whose a remembered field is, for `!recall` | Farming, from its field book | `!recall` names no owners |
+| `CHEST_OWNERS` | Whose a remembered chest is, for `!recall` | Chest sorting, from its chest book | `!recall` names no owners |
 
-`src/agent/library/memory_links.js` fills them in for this fork, and `agent.js` passes them.
-`NO_LINKS` in `install.js` is the list. Code outside the folder imports only `index.js`, and `kinds.js` and
-`block_state.js`, which only know about blocks and run nothing. `tests/memory/memory_imports.test.js` keeps both
-sides of this.
+Two helpers that this fork's modules share it imports as they are: who is behind what the bot is doing
+(`src/agent/turn/asker.js`), so only a player can tell it of a place, and a block built to keep is tagged with
+whoever plainly asked for the action; and how the trip in flight may go (`src/agent/library/trip_way.js`), which
+shapes a hop past a blockage on the trail. A waypoint shared in chat it takes in the `answer` band of the
+`message` pipeline (`src/agent/turn/points.js`), as it comes in: it never goes into history or to the model.
 
-At run time a module asks the agent's handle, `agent.worldMemory`, which is null with world memory off. The store
+Code outside the folder imports only `index.js`, and `kinds.js` and
+`block_state.js`, which only know about blocks and run nothing (the module's `shares`).
+`tests/framework/module_imports.test.js` keeps that for every module, and `tests/memory/memory_imports.test.js`
+keeps what memory itself may import.
+
+At run time a module asks for memory's handle at its slot, `ask(agent, WORLD_MEMORY)` (`points.js`,
+[framework.md](framework.md)), which has no answer with world memory off. A host or a test can read the same
+handle as `agent.worldMemory`. The store
 and the recorder behind it are kept under keys only memory's own files hold (`handle.js`), so their insides can
 change without breaking anyone. While no world is open (before the first spawn), each question answers as if
 nothing were remembered. The table is everything on the handle; `tests/memory/memory_commands.test.js` checks it
 holds nothing else:
 
-| Asked of `agent.worldMemory` | Answer |
+| Asked of the handle | Answer |
 |---|---|
 | `isOpen`, `dir` | Whether a world's memory is open, and the folder it is kept in (for a module's own file beside it) |
 | `blockAt(x, y, z)` | The block remembered at a cell: a name, `'air'`, or null for never seen |
@@ -456,9 +462,9 @@ holds nothing else:
 | `thingsWithin(min, max, {kinds, names})`, `findItem(query, from)`, `fieldsNear(from)` | Things in a box, containers holding an item, and fields of crops |
 | `placeNamed(name)` | A place the bot knows by name, with its bounds once it has seen it |
 | `viewTakenIn` | Whether memory has taken in all that is in view where the bot stands |
-| `perception`, `navigator`, `scope`, `waypoints` | Memory's perception, the navigator (null without the pathfinder), the world and dimension, and the map-mod waypoint listener |
-| `rules`, `links`, `asker()` | The rules of sight memory records under, the links it was handed (`NO_LINKS` for any left out), and who is behind what the bot is doing now |
-| `withNotes(result)` | An action's result with any change the bot noticed along the way added, once each (fair play wraps its actions with it) |
+| `perception`, `navigator`, `scope` | Memory's perception, the navigator (null without the pathfinder), and the world and dimension |
+| `rules` | The rules of sight memory records under |
+| `withNotes(result)` | A result's words with any change the bot noticed along the way added, once each. Memory adds them to the result the model reads (the `result` pipeline, [framework.md](framework.md#pipelines)) |
 | `onPerception(listener)` | Calls `listener` with each perception memory opens (one per world and dimension) and the one open now; returns a function that stops it |
 | `save({budgetMs})` | Saves what changed, the cells within `budgetMs`; memory saves on a timer and when the bot leaves, so this is for a host that needs it sooner |
 

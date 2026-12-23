@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { startTickPhase, onTick } from '../src/utils/tick.js';
-import { installReflexes } from '../src/agent/reflexes.js';
 import { guardBotActions } from '../src/agent/action_context.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
+import { answer } from './helpers/slots.js';
+import { installReflexes } from './helpers/tick_reflexes.js';
 
 function reflexBot(overrides = {}) {
     const bot = new EventEmitter();
@@ -69,15 +70,15 @@ test('starting a tick phase twice does not add a second listener, and onTick nee
     assert.throws(() => startTickPhase(bot, 'middle'), /No tick phase/);
 });
 
-test('installReflexes is installed once and keeps guardBotActions working around its wrappers', async () => {
+test('the tick reflexes are set up once, need the tick loop, and keep guardBotActions working around the body\'s pipelines', async () => {
     const bot = reflexBot();
     startTickPhase(bot, 'early');
     startTickPhase(bot, 'late');
     installReflexes(bot);
     const activate = bot.activateItem;
-    installReflexes(bot);
-    assert.equal(bot.activateItem, activate, 'a second install does not wrap twice');
-    assert.throws(() => installReflexes(reflexBot()), /tick loop/);
+    assert.throws(() => installReflexes(bot), /Two modules are called "tick_reflexes"/);
+    assert.equal(bot.activateItem, activate, 'a second set-up does not wrap twice');
+    assert.throws(() => installReflexes(reflexBot()), /tick_reflexes.*tick loop/s);
 
     guardBotActions(bot);
     assert.equal(await bot.consume(), true);
@@ -98,22 +99,18 @@ test('reflexes are off with their mode off and follow the world query provider',
     startTickPhase(bot, 'early');
     startTickPhase(bot, 'late');
     installReflexes(bot);
-    try {
-        bot.emit('physicsTick');
-        assert.equal(bot.attacks?.length, 1, 'a swooping phantom in reach is hit');
+    bot.emit('physicsTick');
+    assert.equal(bot.attacks?.length, 1, 'a swooping phantom in reach is hit');
 
-        // The entity table is hidden by the provider: the reflex no longer sees the phantom as present.
-        setWorldQueries({ entities: () => [me] });
-        for (let i = 0; i < 11; i++) bot.emit('physicsTick');
-        assert.equal(bot.attacks.length, 1, 'no hit through a provider that does not show it');
+    // The entity table is hidden by the provider: the reflex no longer sees the phantom as present.
+    answer(bot, WORLD_QUERIES, { entities: () => [me] });
+    for (let i = 0; i < 11; i++) bot.emit('physicsTick');
+    assert.equal(bot.attacks.length, 1, 'no hit through a provider that does not show it');
 
-        setWorldQueries(null);
-        selfDefense = false;
-        for (let i = 0; i < 11; i++) bot.emit('physicsTick');
-        assert.equal(bot.attacks.length, 1, 'self_defense off turns its reflex off');
-    } finally {
-        setWorldQueries(null);
-    }
+    answer(bot, WORLD_QUERIES, null);
+    selfDefense = false;
+    for (let i = 0; i < 11; i++) bot.emit('physicsTick');
+    assert.equal(bot.attacks.length, 1, 'self_defense off turns its reflex off');
 });
 
 test('the hollow-block reflex jumps out only while self_preservation is on and obeys the query provider', () => {
@@ -132,15 +129,12 @@ test('the hollow-block reflex jumps out only while self_preservation is on and o
     assert.equal(bot.getControlState('forward'), true);
 
     // The provider hides the composter: no jump from a block the bot can not know about.
-    try {
-        setWorldQueries({ believedAt: () => air });
-        bot.controls.clear();
-        bot.emit('physicsTick');
-        assert.equal(bot.getControlState('jump'), false, 'a hidden hollow block does not trigger the reflex');
-        assert.equal(bot.getControlState('forward'), false);
-    } finally {
-        setWorldQueries(null);
-    }
+    answer(bot, WORLD_QUERIES, { believedAt: () => air });
+    bot.controls.clear();
+    bot.emit('physicsTick');
+    assert.equal(bot.getControlState('jump'), false, 'a hidden hollow block does not trigger the reflex');
+    assert.equal(bot.getControlState('forward'), false);
+    answer(bot, WORLD_QUERIES, null);
 
     preservation = false;
     bot.controls.clear();

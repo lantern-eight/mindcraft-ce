@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { firstStep, safeCell, guardStep, retreatFrom, backAwayFacing, wayOut, hitAndStepBack } from '../../src/agent/reflexes/moves.js';
 import { createShield } from '../../src/agent/reflexes/shield.js';
-import { createItemUse } from '../../src/agent/reflexes/item_use.js';
 import '../../src/agent/bedrock/edition.js';
-import { setMobRule } from '../../src/agent/library/mob_rule.js';
+import { answer } from '../helpers/slots.js';
+import { KEY_WALK } from '../../src/agent/body/points.js';
+import { MOB_RULE } from '../../src/agent/library/points.js';
 
 // A flat stone floor with its top at y 63, air above, and whatever `cells` changes. "x,y,z" -> name;
 // null in `cells` means the bot doesn't know that cell.
@@ -94,7 +95,7 @@ function guardedBot() {
         clearControlStates: () => did.push('stand'),
         pathfinder: { setGoal: () => {}, setMovements: () => {} },
     };
-    const shield = createShield(bot, { use: createItemUse() });
+    const shield = createShield(bot);
     return { bot, did, shield };
 }
 
@@ -260,7 +261,7 @@ test('turning to run at a player\'s speed, the bot backs away on the keys at onc
     // A turn that takes a while, as at controller speed (the first; later looks are small), and a pacer
     // that walks a heading on the keys.
     bot.lookAt = () => (turned ? Promise.resolve() : new Promise(resolve => { turned = resolve; }));
-    bot.lookPacer = { walkToward: yaw => headings.push(yaw) };
+    answer(bot, KEY_WALK, yaw => headings.push(yaw));
     let checks = 0, keysDuringTurn = null;
     const run = retreatFrom(bot, {
         from: () => [creeperWest], to: 16, report: event => reports.push(event),
@@ -312,11 +313,11 @@ test('a retreat stopped while the bot turns to run leaves no failure unhandled',
         inventory: { slots: [], items: () => [] },
         blockAt: world(),
         lookAt: stoppedTurn,
-        lookPacer: { walkToward: () => {} },
         setControlState: () => {},
         clearControlStates: () => {},
         pathfinder: { setGoal: () => {}, setMovements: () => {} },
     };
+    answer(bot, KEY_WALK, () => {});
     let steps = 0;
     const unhandled = await unhandledDuring(() => retreatFrom(bot, { from: () => [creeperWest], to: 16, maxMs: 500, done: () => ++steps > 3 }));
     assert.deepEqual(unhandled, []);
@@ -328,12 +329,12 @@ test('hitting a creeper and stepping back, stopped while the bot turns to it, le
         inventory: { slots: [], items: () => [] },
         blockAt: world(),
         lookAt: stoppedTurn,
-        lookPacer: { walkToward: () => {} },
         setControlState: () => {},
         clearControlStates: () => {},
         attack: async () => {},
         interrupt_code: false,
     };
+    answer(bot, KEY_WALK, () => {});
     // Behind the bot and well out of reach: it turns to it, round after round, and is stopped meanwhile.
     const creeper = { position: new Vec3(0.5, 64, 10.5), height: 1.7 };
     setTimeout(() => { bot.interrupt_code = true; }, 120);
@@ -355,8 +356,8 @@ test('a creeper the bot leaves alone is not hit, and the bot backs off from it a
     attack: async target => { swung.push(target.id); },
     interrupt_code: false,
   };
-  setMobRule(bot, { refusal: mob => (mob.kept ? { who: 'the creeper', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
-  t.after(() => setMobRule(bot, null));
+  answer(bot, MOB_RULE, { refusal: mob => (mob.kept ? { who: 'the creeper', text: 'it has a name tag', hint: 'Leave it be.' } : null) });
+  t.after(() => answer(bot, MOB_RULE, null));
   // In reach and straight ahead: without the rule this is a hit at once.
   const creeper = { id: 9, position: new Vec3(0.5, 64, -1.0), height: 1.7, kept: true };
   setTimeout(() => { bot.interrupt_code = true; }, 300);

@@ -23,7 +23,9 @@ import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, GROUND_Y } from './stage.js';
 import { fairPlaySettings } from '../helpers/live_view.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55940);
 const NAME = 'Smelter';
@@ -53,9 +55,7 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installSmelting } = await import('../../src/agent/smelting/install.js');
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
     const { installStorage } = await import('../../src/agent/storage/install.js');
@@ -73,8 +73,7 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
-        openChat: () => {}, handleMessage: async (source, run) => (typeof run === 'function' ? run() : undefined),
+        openChat: () => {}, handleMessage: turnOf(async (source, run) => (typeof run === 'function' ? run() : undefined)),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -83,8 +82,7 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('smelting-memory-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('smelting-memory-') });
     assert.ok(handle, 'fair play installed');
     const smelting = installSmelting(agent, { jobsDir: tempDir('smelting-jobs-') });
     assert.ok(smelting, 'smelting installed');
@@ -94,8 +92,9 @@ try {
     assert.ok(installStorage(agent, { bookDir: tempDir('smelting-book-') })?.commands.includes('!fetchItem'), 'fetching is on');
     /** A player tells the bot that a chest or shelf is its own. */
     const ownChest = async (x, y, z) => assert.match(
-        await agent.handleMessage('Alice', () => getCommand('!markChest').perform(agent, x, y, z, NAME, 'same')), /is now|was already/);
-    const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 10 });
+        await agent.handleMessage('Alice', () => getCommand('!markChest', agent).perform(agent, x, y, z, NAME, 'same')), /is now|was already/);
+    // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
+    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 10 }));
     const counts = () => world.getInventoryCounts(bot);
     const rawBlock = (x, y, z) => bot.blockAt(new Vec3(x, y, z)); // the test may peek; the bot may not
     const rawName = (x, y, z) => rawBlock(x, y, z)?.name;
@@ -278,9 +277,8 @@ try {
         // Off doing something else, out of reach of the furnace.
         await cmd(`tp ${NAME} -8.5 70 0.5 90 20`);
         await delay(43000);
-        // An action the model asked for: notes go only on results the model reads.
-        const busy = await act('action:other', async () => {});
-        assert.match(busy.message, /The glass in the furnace at 3, 70, 0 should be done \(!collectFurnace\)/, 'told once, on the next result');
+        const busy = await act('test:other', async () => {});
+        assert.match(busy.message, /The glass in the furnace at 3, 70, 0 should be done \(!collectFurnace\)/, 'told once, in the next result the model reads');
         const collected = await act('test:collect', () => smelting.collectFurnace(bot));
         assert.equal(collected.status, 'ok', collected.text);
         assert.match(collected.text, /From the furnace at 3, 70, 0 I took 4 glass/);

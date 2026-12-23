@@ -156,18 +156,17 @@ const whereText = area => (area.min
     : `, ${area.radius} blocks round ${area.x}, ${area.z}`);
 
 /**
- * Listens for the area words in the chat (player_words.js): a player's own message that is one is taken here
- * and answered, and never reaches the model.
- * @param {object} agent
+ * Listens for the area words in the chat (player_words.js), for as long as the module is on: a player's own
+ * message that is one is taken here and answered, and never reaches the model.
+ * @param {object} ctx - the module's context
  * @param {object} options
  * @param {() => object} options.book - the area book of the world and dimension the bot is in, from loadAreaBook
  * @param {object[]} [options.fixed] - the areas from the settings, from compileArea: listed, never changed here
  * @param {() => ({x: number, z: number}|null)} [options.standing] - where the bot stands
- * @param {(name: string) => boolean} [options.isBot] - is this the name of another bot?
+ * @param {(source: string) => string} [options.origin] - who a message is from (turn/origin.js)
  * @param {(text: string) => void} [options.say] - how the bot answers
- * @returns {{stop: () => void}}
  */
-export function areaListener(agent, { book, fixed = [], standing = () => null, isBot = () => false, say = text => agent.openChat?.(text) }) {
+export function areaListener(ctx, { book, fixed = [], standing = () => null, origin, say = text => ctx.agent.openChat?.(text) }) {
     const fixedNamed = name => fixed.find(area => same(area.name, name)) ?? null;
     const reply = (source, asked) => {
         if (asked.error) return asked.error;
@@ -200,7 +199,7 @@ export function areaListener(agent, { book, fixed = [], standing = () => null, i
         return `Okay, ${source}: "${area.name}" is protected${area.min ? ' ' : ''}${whereText(area)}${here}. I break nothing there, and walk round it when the way round is short.`
             + (added.replaced ? ' That takes the place of the area of that name from before.' : '');
     };
-    return listenToPlayers(agent, { isBot, take(source, message) {
+    listenToPlayers(ctx, { origin, take(source, message) {
         const asked = parseAreaWord(message);
         if (!asked) return false;
         say(reply(source, asked));
@@ -209,18 +208,18 @@ export function areaListener(agent, { book, fixed = [], standing = () => null, i
 }
 
 /**
- * Turns the areas on for an agent: the ones from the settings and the ones players mark, read as they are now
- * by whoever asks, with players' words listened for and routes priced.
- * @param {object} agent
+ * Turns the areas on for a module: the ones from the settings and the ones players mark, read as they are now
+ * by whoever asks, with players' words listened for and routes priced, for as long as the module is on.
+ * @param {object} ctx - the module's context
  * @param {object} options
  * @param {object[]} options.fixed - the areas from the settings, from compileArea
  * @param {string} options.baseDir - the folder the marked areas are kept under
  * @param {() => string} options.scope - the world and dimension the bot is in now
- * @param {(name: string) => boolean} [options.isBot]
- * @returns {{all: () => object[], stop: () => void}} `all` is every area that holds where the bot is now
+ * @param {(source: string) => string} [options.origin] - who a message is from (turn/origin.js)
+ * @returns {{all: () => object[]}} `all` is every area that holds where the bot is now
  */
-export function installAreas(agent, { fixed, baseDir, scope, isBot = () => false }) {
-    const bot = agent.bot;
+export function installAreas(ctx, { fixed, baseDir, scope, origin }) {
+    const { bot } = ctx;
     // The book of the world and dimension the bot is in; another is opened when it goes through a portal. Which
     // one is asked for on every step of a route search, so it is told apart by what a scope is made from.
     let book = null, bookOf = null, all = fixed, allOf = null;
@@ -237,7 +236,7 @@ export function installAreas(agent, { fixed, baseDir, scope, isBot = () => false
         if (marked !== allOf) { allOf = marked; all = marked.length ? [...fixed, ...marked] : fixed; }
         return all;
     };
-    const listener = areaListener(agent, { book: bookNow, fixed, isBot, standing: () => bot.entity?.position ?? null });
-    const unprice = addPlaceCosts(bot, areaPrices(allNow, () => bot.game?.dimension ?? 'overworld'));
-    return { all: allNow, stop() { listener.stop(); unprice(); } };
+    areaListener(ctx, { book: bookNow, fixed, origin, standing: () => bot.entity?.position ?? null });
+    ctx.own(addPlaceCosts(bot, areaPrices(allNow, () => bot.game?.dimension ?? 'overworld')));
+    return { all: allNow };
 }

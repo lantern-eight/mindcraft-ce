@@ -12,7 +12,7 @@
 // the cell (it is buried), the skill is told so, and decides nothing from it.
 //
 // The walking is passed in (skills.js's goToGoal and goToPosition), so this module needs nothing from
-// skills.js. The fair answers come from the provider, so it needs nothing from fair play either: with fair
+// skills.js. The fair answers come from the bot's world queries, so it needs nothing from fair play either: with fair
 // play off, every cell that is loaded is "in view", and nothing here walks or changes what a skill does.
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
@@ -31,7 +31,7 @@ const where = cell => `${cell.x}, ${cell.y}, ${cell.z}`;
 
 /** The block at a cell as the bot knows it right now, without moving: null when it doesn't know. */
 export function knownBlockAt(bot, pos) {
-    return worldQueries().blockAt(bot, cellOf(pos)) ?? null;
+    return worldQueries(bot).blockAt(bot, cellOf(pos)) ?? null;
 }
 
 /**
@@ -102,7 +102,7 @@ export function sideToPlaceAgainst(bot, target, dirs, isEmpty, actsWhenClicked =
         const block = knownBlockAt(bot, target.plus(d));
         if (!block || isEmpty(block)) continue;
         const side = { buildOffBlock: block, faceVec: new Vec3(-d.x, -d.y, -d.z) };
-        if (worldQueries().seesFace(bot, block.position, side.faceVec)) {
+        if (worldQueries(bot).seesFace(bot, block.position, side.faceVec)) {
             if (!actsWhenClicked(block)) return side;
             if (!seenButActs) { seenButActs = side; seenButActsAsked = isAsked; }
         }

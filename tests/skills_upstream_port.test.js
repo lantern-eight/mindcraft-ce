@@ -10,7 +10,8 @@ import minecraftData from 'minecraft-data';
 import * as world from '../src/agent/library/world.js';
 import * as skills from '../src/agent/library/skills.js';
 import { isBabyPiglin, isHarmless, isHostile, isNeutral, noteAggro } from '../src/agent/library/mobs.js';
-import { setWorldQueries } from '../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../src/agent/library/world_queries.js';
+import { answer } from './helpers/slots.js';
 import { setSettings } from '../src/agent/settings.js';
 import { initBot } from '../src/utils/mcdata.js';
 import rootSettings from '../settings.js';
@@ -177,7 +178,7 @@ test('ownAir reads the bot entity metadata and remembers death places', () => {
 
 // ---- combat helpers and fair-play entity queries -------------------------------------------------------
 
-test('archerInSight and flyersInSight query entities through world queries', t => {
+test('archerInSight and flyersInSight query entities through world queries', () => {
     const bot = {
         entity: { id: 1, position: new Vec3(0, 64, 0), eyeHeight: 1.62, height: 1.8 },
         entities: {
@@ -188,14 +189,13 @@ test('archerInSight and flyersInSight query entities through world queries', t =
         blockAt: () => ({ name: 'air', boundingBox: 'empty' }),
     };
     // A fair provider that only reveals the skeleton and the bot: the raw ghast must not show up.
-    setWorldQueries({ entities: bot => [
+    answer(bot, WORLD_QUERIES, { entities: bot => [
         bot.entities[1],
         { ...bot.entities[9], name: 'ghast_hidden' },
     ] });
-    t.after(() => setWorldQueries(null));
     assert.equal(skills.archerInSight(bot, 16), null, 'the hidden skeleton is not seen');
     assert.deepEqual(skills.flyersInSight(bot, 40), [], 'the hidden ghast is not seen');
-    setWorldQueries({ entities: bot => Object.values(bot.entities) });
+    answer(bot, WORLD_QUERIES, { entities: bot => Object.values(bot.entities) });
     assert.equal(skills.archerInSight(bot, 16)?.name, 'skeleton');
     assert.equal(skills.flyersInSight(bot, 40)[0]?.name, 'ghast');
 });
@@ -279,9 +279,9 @@ test('moveAwayFromEntity measures from the middle of a cell and supports several
     assert.equal(goal.isEnd(new Vec3(1, 64, 7)), false, 'still within range of the second entity');
 });
 
-// ---- shelter, doors and bucket helpers ----------------------------------------------------------------
+// ---- shelter and bucket helpers ----------------------------------------------------------------
 
-test('isSheltered recognizes a closed cell and standsOpen reads the door frame', () => {
+test('isSheltered recognizes a closed cell', () => {
     const cells = new Map();
     const set = (x, y, z, name) => cells.set(`${x},${y},${z}`, block(name, new Vec3(x, y, z)));
     set(0, 63, 0, 'stone');
@@ -294,19 +294,6 @@ test('isSheltered recognizes a closed cell and standsOpen reads the door frame',
     assert.equal(skills.isSheltered(bot), true);
     cells.delete('1,64,0');
     assert.equal(skills.isSheltered(bot), false);
-
-    // A door in a frame running east-west: shut when its panel runs along z (facing north/south).
-    const frameBot = {
-        blockAt: pos => ({ name: pos.z === 0 ? 'stone' : 'air', boundingBox: pos.z === 0 ? 'block' : 'empty' }),
-    };
-    const door = open => ({ name: 'oak_door', position: new Vec3(0, 64, 0), getProperties: () => ({ facing: 'north', open }) });
-    assert.equal(skills.standsOpen(frameBot, door(false)), false);
-    assert.equal(skills.standsOpen(frameBot, door(true)), true);
-    assert.equal(skills.closable({ name: 'spruce_door' }), true);
-    assert.equal(skills.closable({ name: 'iron_door' }), false);
-    assert.equal(skills.closable({ name: 'oak_trapdoor' }), true);
-    assert.equal(skills.closable({ name: 'iron_trapdoor' }), false);
-    assert.equal(skills.isTrapdoor({ name: 'oak_trapdoor' }), true);
 });
 
 test('filling a bucket from a visible source verifies the full bucket', async () => {

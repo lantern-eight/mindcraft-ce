@@ -16,8 +16,8 @@ import { leftAloneNote } from './left_alone.js';
 import { litIciclesNote } from './icicles.js';
 import { lookFirst, knownBlockAt, sideToPlaceAgainst, landed, lookUp, climbTo, climbToward, pitWayOut } from './look_first.js';
 import { clickPoint, clicksFacing, eyeOf, GoalStairFacing } from './stair_facing.js';
-import { digsStairs } from './dig_down_way.js';
-import { smeltWayOf } from './smelt_way.js';
+import { ask } from '../framework/index.js';
+import { DIG_DOWN_STAIRS, SMELT_WAY } from './points.js';
 import { standInViewOf } from './use_on_spot.js';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from './no_ground.js';
@@ -497,7 +497,7 @@ export async function fillBlocks(bot, blockType, x1, y1, z1, x2, y2, z2) {
     let placed = 0;
     let already = 0;
     let failed = [];
-    // Fork hook (docs/core-hooks.md, 75): a layer at a time from the bottom, the cells farthest from the bot first.
+    // Fork hook (docs/core-hooks.md, 80): a layer at a time from the bottom, the cells farthest from the bot first.
     for (const [x, y, z] of fillOrder({ min_x, max_x, min_y, max_y, min_z, max_z }, () => bot.entity.position)) {
         if (bot.interrupt_code) return false;
         const existing = queryBlock(bot, new Vec3(x, y, z));
@@ -529,8 +529,8 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
      * await skills.smeltItem(bot, "raw_iron");
      * await skills.smeltItem(bot, "beef");
      **/
-    // An installed way of smelting takes over: the smelting module's (smelt_way.js).
-    const smeltWay = smeltWayOf(bot);
+    // A module's way of smelting takes over: the smelting module's (the SMELT_WAY slot).
+    const smeltWay = ask(bot, SMELT_WAY);
     if (smeltWay) return await smeltWay.smeltItem(bot, itemName, num);
 
     if (!mc.isSmeltable(itemName)) {
@@ -701,8 +701,8 @@ export async function clearNearestFurnace(bot, furnace_block=null) {
      * @example
      * await skills.clearNearestFurnace(bot);
      **/
-    // An installed way of smelting takes over: the smelting module's (smelt_way.js).
-    const smeltWay = smeltWayOf(bot);
+    // A module's way of smelting takes over: the smelting module's (the SMELT_WAY slot).
+    const smeltWay = ask(bot, SMELT_WAY);
     if (smeltWay) return await smeltWay.clearFurnace(bot);
     let furnaceBlock = furnace_block ?? world.getNearestBlock(bot, 'furnace', 32);
     if (!furnaceBlock) {
@@ -1095,7 +1095,7 @@ export async function shootFlyers(bot, retreat_health = 0, walkers = false) {
         if (walkers && walkerArrives(bot)) { await weaponInHand(bot); return stop('close'); }
         // (y2e) an archer that has the bot in sight is answered from behind the shield, not with the back to it
         if (walkers && archersInSight(bot, 32).length && !creeperComing(bot)) return stop('close');
-        // Fork hook (docs/core-hooks.md, 64): not one the bot leaves alone.
+        // Fork hook (docs/core-hooks.md, 72): not one the bot leaves alone.
         const target = (walkers ? walkersToShoot(bot).find(e => !sparedBy(bot, e)) : null) ?? flyersInSight(bot, 56).find(e => !sparedBy(bot, e));
         if (!target) return stop('done');
         if (!bowAim(bot, aimPoint(target))) {
@@ -1198,7 +1198,7 @@ async function archerDuel(bot, wanted = null, range = 40, retreat_health = 0, al
             if (retreat_health && !shield && bot.health < retreat_health) return finish('hurt');
             const now = Date.now();
             const me = bot.entity.position;
-            // Fork hook (docs/core-hooks.md, 64): an archer the bot leaves alone is no target for its bow.
+            // Fork hook (docs/core-hooks.md, 72): an archer the bot leaves alone is no target for its bow.
             const archers = archersInSight(bot, range).filter(e => !sparedBy(bot, e));
             if (!archers.length) return finish('done');
             // what walks up is the sword's business, and sooner so than an archer: a creeper at 5 blocks is too late
@@ -1216,7 +1216,7 @@ async function archerDuel(bot, wanted = null, range = 40, retreat_health = 0, al
                 let s = seen.get(e.id);
                 const seen_before = !!s;
                 if (!s) seen.set(e.id, s = { drawing: false, draw_start: 0, shot_at: 0, from: e.position.clone(), from_t: now, vel: new Vec3(0, 0, 0) });
-                const drawing = editionOf(bot.registry).isDrawing(bot.registry, e, bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+                const drawing = editionOf(bot.registry).isDrawing(bot.registry, e, bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
                 const first = !seen_before;
                 // one already drawing when first seen may be about to let go
                 if (drawing && !s.drawing) { s.draw_start = first ? now - 700 : now; draws_seen++; }
@@ -1668,7 +1668,7 @@ const BAD_FOOD = ['rotten_flesh', 'spider_eye', 'poisonous_potato', 'pufferfish'
 
 /** Something in the inventory that is good to eat, or null. */
 function foodItem(bot) {
-    const foods = editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+    const foods = editionOf(bot.registry).foodsOf(bot.registry); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
     return (bot.inventory?.items?.() ?? []).find(i => foods[i.name] && !BAD_FOOD.includes(i.name)) ?? null;
 }
 
@@ -1701,7 +1701,7 @@ function nextArrow(bot, range = 16) {
         let s = seen.get(e.id);
         const fresh = !s || now - s.at > 300; // not watched lately: a draw seen now may be nearly done
         if (!s) seen.set(e.id, s = { drawing: false, draw_start: 0, shot_at: 0, at: now });
-        const drawing = editionOf(bot.registry).isDrawing(bot.registry, e, bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)); // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+        const drawing = editionOf(bot.registry).isDrawing(bot.registry, e, bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0)); // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
         if (drawing && (!s.drawing || fresh)) s.draw_start = fresh ? now - 700 : now;
         if (!drawing && s.drawing && !fresh) s.shot_at = now;
         s.drawing = drawing; s.at = now;
@@ -1792,7 +1792,7 @@ function attackRange(bot) {
  */
 export function mayAttack(bot, entity) {
     if (!entity || entity === bot.entity) return false;
-    if (sparedBy(bot, entity)) return false; // Fork hook (docs/core-hooks.md, 64): not one the good-neighbor rules leave alone
+    if (sparedBy(bot, entity)) return false; // Fork hook (docs/core-hooks.md, 72): not one the good-neighbor rules leave alone
     return entity.id === undefined || entity.id !== bot.entity?.id;
 }
 
@@ -1820,7 +1820,7 @@ export async function attackNearest(bot, mobType, kill=true, entity=null) {
     let mob = entity;
     let why = null;
     if (!mob) {
-        // Fork hooks (docs/core-hooks.md, 27 and 63): look around first when nothing the bot may attack is near,
+        // Fork hooks (docs/core-hooks.md, 27 and 72): look around first when nothing the bot may attack is near,
         // and take the nearest one it may, past those that are someone's. One that is someone's, seen before the
         // bot turned to look, is still why nothing is attacked when the turn leaves it out of view.
         const inView = world.getNearbyEntities(bot, range).filter(ofType);
@@ -1857,7 +1857,7 @@ export async function attackEntity(bot, entity, kill=true) {
      * await skills.attackEntity(bot, entity);
      **/
 
-    // Fork hook (docs/core-hooks.md, 64): a player or a mob the bot leaves alone is not attacked, and the bot says why.
+    // Fork hook (docs/core-hooks.md, 72): a player or a mob the bot leaves alone is not attacked, and the bot says why.
     const spared = entity && sparedBy(bot, entity);
     if (spared) {
         log(bot, spared);
@@ -2077,7 +2077,7 @@ export async function collectBlockResult(bot, blockType, num=1, exclude=null) {
             pickup: target => pickupNearbyItems(bot, target?.boundingBox !== 'empty'),
             afterBreak: () => autoLight(bot),
             liquid: block => useToolOnBlock(bot, 'bucket', block), exclude,
-            // Fork hook (docs/core-hooks.md, 78): with nothing to take, say so of a block that is there and was
+            // Fork hook (docs/core-hooks.md, 86): with nothing to take, say so of a block that is there and was
             // left alone, and why (left_alone.js).
             whyNone: () => leftAloneNote(bot, world.getNearestBlocksWhere(bot, block => names.has(block.name), 64, 16)
                 .find(block => block.position && !movements.safeToBreak(block) && block.name !== 'obsidian'), movements),
@@ -2404,7 +2404,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
     }
     // Placement describes the desired world state. An existing matching block
     // satisfies it without another item, click, or model recovery attempt.
-    // Fork hook (docs/core-hooks.md, 63): the block's state is read through the edition seam, under the names the
+    // Fork hook (docs/core-hooks.md, 71): the block's state is read through the edition seam, under the names the
     // properties were asked for in on either edition.
     const desiredMatches = block => placementMatches(block?.name, blockType) && Object.entries(desiredProperties).every(([key, value]) => String(editionOf(bot.registry).builderProps(block)[key]) === value);
     if (desiredMatches(targetBlock)) {
@@ -2611,7 +2611,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
             } finally {
                 if (sneak) bot.setControlState('sneak', false);
             }
-            // Fork hook: a light among icicles brings them down; the one who asked is told (hook 80).
+            // Fork hook: a light among icicles brings them down; the one who asked is told (hook 88).
             log(bot, `Placed ${blockType} at ${target_dest}.${litIciclesNote(bot, blockType, target_dest)}`);
             await new Promise(resolve => setTimeout(resolve, 200));
             return true;
@@ -2741,7 +2741,7 @@ export async function putInChest(bot, itemName, num=-1) {
         return false;
     }
     let to_put = num === -1 ? item.count : Math.min(num, item.count);
-    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to put things in.
+    // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to put things in.
     const refused = chestRefusal(bot, chest, 'put');
     if (refused) {
         log(bot, refused);
@@ -2771,7 +2771,7 @@ export async function takeFromChest(bot, itemName, num=-1) {
         log(bot, `Could not find a chest or barrel nearby.`);
         return false;
     }
-    // Fork hook (docs/core-hooks.md, 64): good-neighbor rules say whether this chest is the bot's to take from.
+    // Fork hook (docs/core-hooks.md, 73): good-neighbor rules say whether this chest is the bot's to take from.
     const refused = chestRefusal(bot, chest, 'take');
     if (refused) {
         log(bot, refused);
@@ -3059,11 +3059,11 @@ export async function giveToPlayer(bot, itemType, username, num=1, options={}) {
 // acts on blocks it has seen or remembers. The default provider reads the bot directly, as stock Mindcraft
 // always did. Actions handed a block to dig or place still use that block's own object.
 function queryBlock(bot, pos) {
-    const queries = worldQueries();
+    const queries = worldQueries(bot);
     return (queries.believedAt ?? queries.blockAt)(bot, pos);
 }
 function unknownUnseen(bot, pos) {
-    return worldQueries().whyNoBlock(bot, pos) === 'unseen';
+    return worldQueries(bot).whyNoBlock(bot, pos) === 'unseen';
 }
 
 const DEATH_MEMORY_MS = 2 * 60 * 1000;
@@ -3127,7 +3127,7 @@ export function ownAir(bot) {
     // The bot's own value is kept with its entity, so read it from there. Called once, by the self_preservation mode.
     if (bot.ownAirSet) return;
     bot.ownAirSet = true;
-    // Fork hook (docs/core-hooks.md, 72): the bot's own air is read through the edition seam. On Bedrock the
+    // Fork hook (docs/core-hooks.md, 78): the bot's own air is read through the edition seam. On Bedrock the
     // adapter's oxygenLevel reads the bot's own already (air is null), and is left as it is.
     const air = editionOf(bot.registry).airOf(bot);
     if (air) {
@@ -3545,7 +3545,7 @@ export async function goToGoal(bot, goal) {
     // a full search takes a while. under water that is breath, so look only briefly there
     const search_ms = bot.entity.isInWater ? 100 : pathfind_timeout;
     // the first search is the scout: landings on farmland cost it nothing, it only marks them
-    // Fork hook (docs/core-hooks.md, 73): where the fork's legs plan the walk, farmland is priced in the searches
+    // Fork hook (docs/core-hooks.md, 79): where the fork's legs plan the walk, farmland is priced in the searches
     // below and the good-neighbor rule keeps builds standing, so these two are not made.
     const intact = bot.entity.isInWater || fairLegsOf(bot) ? null : await searchPath(bot, movementsFor('intact', { trampleCost: 0 }), goal, pathfind_timeout / 2);
     if (bot.interrupt_code) return false;
@@ -3592,7 +3592,7 @@ export async function goToGoal(bot, goal) {
         if (reason !== 'stuck') return;
         // Fork hook (docs/core-hooks.md, 39): an installed way of walking that deals with getting stuck (looks round,
         // backs out, tries another way) decides when the walk gives up; counted here too, it was ended after one try.
-        if (walkHandlesStuck()) return;
+        if (walkHandlesStuck(bot)) return;
         const pos = bot.entity.position;
         stuck_resets = stuck_pos && stuck_pos.distanceTo(pos) < 1 ? stuck_resets + 1 : 1;
         stuck_pos = pos.clone();
@@ -3796,7 +3796,10 @@ export function startDoorInterval(bot) {
     const doorCheckInterval = setInterval(() => {
         if (bot.interrupt_code) return;
         const now = Date.now();
-        if (bot.entity.position.distanceTo(prev_pos) >= 0.1) {
+        // A walk that stands to click a gate, dig or place is at work, not stuck: turning round to shut the gate behind
+        // it takes a paced head a second or more, and this opened that gate again.
+        const at_work = bot.pathfinder?.isBuilding?.() || bot.pathfinder?.isMining?.();
+        if (at_work || bot.entity.position.distanceTo(prev_pos) >= 0.1) {
             stuck_time = 0;
         } else {
             stuck_time += now - prev_check;
@@ -4043,7 +4046,7 @@ export async function goToPosition(bot, x, y, z, min_distance=2) {
         try {
             // far below and not far off: ask the search once, briefly. with no path, or a path that dives
             // further under water than one breath can cover, dig down in dry rock instead of diving into a flooded cave
-            // Fork hook (docs/core-hooks.md, 73): with the fork's legs the walk plans digging and breath under water
+            // Fork hook (docs/core-hooks.md, 79): with the fork's legs the walk plans digging and breath under water
             // itself, so it goes first; the staircase is left for when that walk fails (below).
             if (above() > 16 && horizontal() <= 48 && bot.game?.gameMode !== 'creative' && !fairLegsOf(bot)) {
                 const quick = await searchPath(bot, routeMovements(bot, 'destructive'), new pf.goals.GoalNear(x, y, z, min_distance), 1500);
@@ -4266,7 +4269,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         }
         return -1;
     };
-    // Fork hook (docs/core-hooks.md, 76): a player looks at a block before digging it or stepping onto it.
+    // Fork hook (docs/core-hooks.md, 81): a player looks at a block before digging it or stepping onto it.
     // Through a player's screen (fair play's field of view) the cell under the next step is out of view until
     // the bot looks down at it; with every direction in view the look changes nothing.
     const lookInto = async (position, face_y = 0.5) => {
@@ -4390,7 +4393,7 @@ async function digDownToward(bot, x, y, z, stop_above = 3) {
         if (!opened || bot.interrupt_code || !cells.every(cell => isEmpty(queryBlock(bot, cell)))) return false;
         // water there would follow the bot in
         if (cells.some(wetBeside)) return false;
-        // Fork hook (76): the ground under the last cell, looked at from the top down, as the bot will land on it
+        // Fork hook (81): the ground under the last cell, looked at from the top down, as the bot will land on it
         const last = cells[cells.length - 1];
         for (let drop = 0; drop <= max_drop && dropUnder(last, max_drop) === null; drop++)
             await lookInto(last.offset(0, -drop - 1, 0), 1);
@@ -4537,7 +4540,7 @@ export async function goToNearestBlock(bot, blockType,  min_distance=2, range=64
     }
     let block;
     if (blockType === 'water' || blockType === 'lava') {
-        // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+        // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
         let blocks = world.getNearestBlocksWhere(bot, block => mc.javaNameOf(block.name) === blockType && editionOf(bot.registry).liquidLevel(block) === 0, range, 1);
         if (blocks.length === 0) {
             log(bot, `Could not find any source ${blockType} in ${range} blocks, looking for uncollectable flowing instead...`);
@@ -5601,9 +5604,9 @@ export async function digDown(bot, distance = 10) {
      * @example
      * await skills.digDown(bot, 10);
      **/
-    // Fork hook (docs/core-hooks.md, 21): under fair play, a staircase (dig_down_way.js): the one goToPosition digs
-    // toward a goal far below, aimed `distance` blocks down and as far ahead the way the bot faces.
-    if (digsStairs(bot)) return await stairsDown(bot, distance);
+    // Fork hook (docs/core-hooks.md, 21): under fair play, a staircase (the DIG_DOWN_STAIRS slot): the one
+    // goToPosition digs toward a goal far below, aimed `distance` blocks down and as far ahead the way the bot faces.
+    if (ask(bot, DIG_DOWN_STAIRS)) return await stairsDown(bot, distance);
 
     let start_block_pos = bot.blockAt(bot.entity.position).position;
     const inWater = () => [0, 1].some(dy => bot.blockAt(bot.entity.position.offset(0, dy, 0))?.name === 'water');
@@ -5818,7 +5821,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
         log(bot, `Used ${toolName}.`);
     } else if (found?.entity || world.isEntityType(targetName)) {
         // (y1b) of a type, the nearest one the tool does something to
-        // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+        // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
         const isShorn = (e) => editionOf(bot.registry).isShorn(bot.registry, e);
         const fits = (e) => {
             if (e.name !== targetName) return false;
@@ -5886,7 +5889,7 @@ export async function useToolOn(bot, toolName, targetName, found=null, outcome=n
     } else {
         let block;
         if (targetName === 'water' || targetName === 'lava') {
-            // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+            // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
             let blocks = world.getNearestBlocksWhere(bot, block => mc.javaNameOf(block.name) === targetName && editionOf(bot.registry).liquidLevel(block) === 0, 64, 1);
             if (blocks.length === 0) {
                 log(bot, `Could not find any source ${targetName}.`);
@@ -5943,7 +5946,7 @@ function aimFrom(bot, eye, source_pos) {
 function bucketVantages(bot, source_pos) {
     const HURTS = ['fire', 'soul_fire', 'lava', 'water', 'bubble_column', 'sweet_berry_bush', 'wither_rose', 'powder_snow', 'cobweb', 'cactus'];
     const open = (block) => block && block.boundingBox === 'empty' && !HURTS.includes(block.name) && block._properties?.waterlogged !== true;
-    const shallow = (block) => { const level = editionOf(bot.registry).liquidLevel(block); return mc.javaNameOf(block?.name ?? '') === 'water' && level > 0 && level < 8; }; // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+    const shallow = (block) => { const level = editionOf(bot.registry).liquidLevel(block); return mc.javaNameOf(block?.name ?? '') === 'water' && level > 0 && level < 8; }; // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
     const found = [];
     for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) for (let dy = -3; dy <= 4; dy++) {
         const feet = source_pos.offset(dx, dy, dz);
@@ -5954,7 +5957,7 @@ function bucketVantages(bot, source_pos) {
         const at_feet = queryBlock(bot, feet);
         const wet = shallow(at_feet);
         if ((!open(at_feet) && !wet) || !open(queryBlock(bot, feet.offset(0, 1, 0)))) continue;
-        // Fork hook (docs/core-hooks.md, 77): the walk there stops up to 0.3 from the middle, so a place counts by the
+        // Fork hook (docs/core-hooks.md, 82): the walk there stops up to 0.3 from the middle, so a place counts by the
         // aims that hold from wherever in that it stops.
         const eyes = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.2], [0.5, 0.8]].map(([x, z]) => feet.offset(x, 1.62, z));
         const seen = Math.min(...eyes.map(eye => aimsFrom(bot, eye, source_pos).length));
@@ -5987,7 +5990,7 @@ async function fillBucketFrom(bot, source) {
     const standing_dry = !bot.entity.isInWater && !bot.entity.isInLava && bot.entity.onGround;
     const here = standing_dry ? aimFrom(bot, eyes(), source.position) : null;
     if (here && await useIt(here)) { log(bot, `Filled a bucket with ${liquid}.`); return true; }
-    // Fork hook (docs/core-hooks.md, 77): the places to stand are worked out again after each one that gave no aim,
+    // Fork hook (docs/core-hooks.md, 82): the places to stand are worked out again after each one that gave no aim,
     // from what the bot has seen on its way there, leaving out those it tried.
     const tried = [];
     let places = bucketVantages(bot, source.position);
@@ -6001,7 +6004,7 @@ async function fillBucketFrom(bot, source) {
         const aim = aimFrom(bot, eyes(), source.position);
         if (aim && await useIt(aim)) { log(bot, `Filled a bucket with ${liquid}.`); return true; }
         const still = queryBlock(bot, source.position);
-        if (!still || mc.javaNameOf(still.name) !== liquid || editionOf(bot.registry).liquidLevel(still) !== 0) break; // Fork hook (docs/core-hooks.md, 72): read through the edition seam.
+        if (!still || mc.javaNameOf(still.name) !== liquid || editionOf(bot.registry).liquidLevel(still) !== 0) break; // Fork hook (docs/core-hooks.md, 78): read through the edition seam.
         places = bucketVantages(bot, source.position).filter(place => !tried.some(done => done.equals(place)));
     }
     log(bot, `The bucket came away empty from the ${liquid} at ${source.position.x}, ${source.position.y}, ${source.position.z}.`);
@@ -6077,41 +6080,4 @@ export async function useToolOnBlock(bot, toolName, block, outcome=null) {
     }
     log(bot, `Used ${toolName} on ${block.name}.`);
     return true;
-}
-
-// ---- doors (the door_closing mode) ----
-export const closable = (block) => (block.name.endsWith('door') && !block.name.startsWith('iron_')) || block.name.endsWith('fence_gate');
-export const isTrapdoor = (block) => block.name.endsWith('trapdoor');
-
-export function watchDoors(bot) {
-    if (bot.doors_used) return true;
-    if (typeof bot.activateBlock !== 'function') return false;
-    bot.doors_used = new Map();
-    bot._activateBlock = bot.activateBlock.bind(bot);
-    bot.activateBlock = (block, ...rest) => {
-        try {
-            if (block?.position && closable(block)) {
-                const properties = block.getProperties();
-                const position = properties.half === 'upper' ? block.position.offset(0, -1, 0) : block.position.clone();
-                const key = position.toString();
-                if (typeof properties.open === 'boolean' && !bot.doors_used.has(key))
-                    bot.doors_used.set(key, { position, open: properties.open, at: Date.now(), entered: false, sent: 0, tries: 0,
-                        from: { x: bot.entity.position.x - position.x - 0.5, y: bot.entity.position.y + 0.9 - position.y - 0.5, z: bot.entity.position.z - position.z - 0.5 } });
-            }
-        } catch { /* a block with no properties is no door */ }
-        return bot._activateBlock(block, ...rest);
-    };
-    return true;
-}
-
-export function standsOpen(bot, block) {
-    const { facing, open } = block.getProperties();
-    const solid = (dx, dz) => {
-        const b = queryBlock(bot, block.position.offset(dx, 0, dz));
-        return !!b && b.boundingBox === 'block' && !closable(b);
-    };
-    const frame_x = solid(1, 0) && solid(-1, 0), frame_z = solid(0, 1) && solid(0, -1);
-    if (frame_x === frame_z) return open === true;
-    const along_x = (facing === 'north' || facing === 'south') !== (open === true);
-    return frame_x ? !along_x : along_x;
 }

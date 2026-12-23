@@ -34,7 +34,7 @@
 //     while its target is out of reach, and goes on once the arrow has landed (neko's matchup: close on a
 //     skeleton behind a shield). The shield is down to move and to swing (shield.js says why).
 //   - It neither swings nor changes what it holds in the middle of a meal: a player can't, and a sword put
-//     back in hand would cut the meal short (the use-item channel, item_use.js).
+//     back in hand would cut the meal short (the bot's hand, src/agent/hand.js).
 //
 // Fair play: everything it acts on is what the bot sees. The mobs come from the caller, which reads them
 // through world.js (in view under fair play; everything the server tracks with fair play off). Blocks come
@@ -46,7 +46,7 @@ import { editionOf } from '../edition/index.js';
 import { bestWeapon } from './decide.js';
 import { isRanged } from './mob_decide.js';
 import { safeCell } from './moves.js';
-import { EATING } from './item_use.js';
+import { itemInUse } from '../hand.js';
 import { shieldTuning } from './shield.js';
 import { looksOf } from '../perception/look_around.js';
 import { sparedBy } from '../library/mob_rule.js';
@@ -172,16 +172,15 @@ function fightMovements(bot) {
  * @param {number} [options.maxMs]
  * @param {object|null} [options.shield] - the bot's shield (shield.js), or none
  * @param {() => object|null} [options.shotComing] - the mob about to loose a shot at the bot, as seen now
- * @param {object|null} [options.use] - the use-item channel (item_use.js)
  * @param {() => number} [options.now]
  * @returns {Promise<{ended: string, target: number|null, swings: number, landed: number, blocks: number}>}
  *     target: the mob it was fighting when it ended; blocks: how often the shield went up
  */
 export async function fightMelee(bot, { first, see, foes = () => [], onTarget = () => {}, stop = () => false, maxMs = 30000,
-    shield = null, shotComing = () => null, use = null, now = Date.now }) {
+    shield = null, shotComing = () => null, now = Date.now }) {
     const edition = editionOf(bot.registry);
     const { entities: reach } = edition.survivalReach(); // to a mob, from the eye
-    const blockAt = pos => worldQueries().believedAt(bot, pos);
+    const blockAt = pos => worldQueries(bot).believedAt(bot, pos);
     const startedAt = now();
     const home = bot.entity.position.clone();
     let target = see(first), ended = null;
@@ -242,7 +241,7 @@ export async function fightMelee(bot, { first, see, foes = () => [], onTarget = 
                 await wait(BEAT_MS);
                 continue;
             }
-            const eating = use?.owner() === EATING;
+            const eating = itemInUse(bot) === 'eat';
             if (!eating) holdWeapon();
 
             const position = bot.entity.position;

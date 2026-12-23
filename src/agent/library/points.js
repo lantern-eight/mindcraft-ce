@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: CC0-1.0
+// The questions Mindcraft-CE's skills ask of this fork's modules: one slot each (docs/framework.md).
+//
+// A skill that can be done another way asks its slot first. With no module answering, the answer is the slot's
+// fallback and the stock skill runs, so stock behavior is unchanged. A module answers with `ctx.provide`.
+//
+// The slots live here, and are answered through the kernel, on purpose: skills.js and world.js are handed to code
+// the model writes, so a setter beside them would let that code change an answer back.
+import { defineSlot } from '../framework/index.js';
+
+// What world.js asks: defined beside the raw queries that are its fallback.
+export { WORLD_QUERIES } from './world_queries.js';
+
+/**
+ * Whether a mob is close enough to hit without walking to it first: `(entity) => boolean`.
+ *
+ * attackEntity, told to land one hit, walks to the mob first only when it is more than five blocks away, the
+ * reach Mindcraft has always used. Fair play holds the bot to a survival player's reach, where a swing from four
+ * blocks away would be refused, and answers by that reach instead. Asked through `withinAttackReach`
+ * (attack_reach.js).
+ */
+export const ATTACK_REACH = defineSlot({ name: 'attack_reach', about: 'Whether a mob is close enough to hit from where the bot stands' });
+
+/**
+ * A way of facing a mob before a single hit: `async (entity) => void`.
+ *
+ * mineflayer's attack doesn't turn the bot. Stock, the walk up to the mob left the bot facing it, near enough,
+ * and a bot that sees all around needs no more. Fair play holds a hit to a mob in view, and turns the bot at a
+ * player's speed, so the walk may end facing another way; it answers with a look at the mob, as a player turns
+ * to it. Asked through `faceBeforeHit` (attack_reach.js).
+ */
+export const FACE_BEFORE_HIT = defineSlot({ name: 'face_before_hit', about: 'Turns the bot to a mob before a single hit' });
+
+/**
+ * Whether digDown digs a staircase instead of a shaft: true when it does.
+ *
+ * Mindcraft's digDown digs the column under the bot's feet, and before each block reads the two below it for
+ * lava, water or a drop. A player standing there can't see those: they are still inside the ground. The staircase
+ * is Mindcraft-CE's own, the one goToPosition digs toward a goal far below (`digDownToward` in skills.js), aimed
+ * `distance` blocks down and as far ahead the way the bot faces: it sees each block before the bot stands on it.
+ * Fair play answers true, unless its rules of sight see all round. With no answer, the shaft.
+ */
+export const DIG_DOWN_STAIRS = defineSlot({ name: 'dig_down_stairs', about: 'Whether digDown digs a staircase instead of a shaft', fallback: false });
+
+/**
+ * A way of looking for a drop that didn't come: `async (bot, cell, how) => boolean`, true when it did something
+ * worth a second pickup.
+ *
+ * collectBlocks breaks a block and picks up the drops it can find. Usually the drop is in the bag by then. When
+ * it isn't, a player who sees only what is in front of them looks where the block was, and goes over to the hole
+ * if the item is still nowhere to be seen: it may lie at the bottom, hidden by the rim or below the edge of the
+ * screen. And when a tall plant is cut and comes down, its upper pieces fall from higher and land farther off,
+ * to any side: a player short of some looks round for them (`how.scattered`). Fair play answers under a narrowed
+ * field of view (fairplay/missing_drop.js). Stock behavior sees every drop. Asked through `lookForDrop`
+ * (drop_look.js).
+ */
+export const DROP_LOOK = defineSlot({ name: 'drop_look', about: 'Looks for the drop of a broken block that did not reach the bag' });
+
+/**
+ * A way of looking around before a search: `async (bot, nearest) => boolean`, true when it looked.
+ *
+ * collectBlocks, goToNearestBlock, goToNearestEntity and attackNearest each search for the nearest thing of a
+ * kind and act on it. A player who can see only what is in front of them turns round before giving up, or before
+ * walking off to a far one when a near one may be behind them. Fair play answers under a narrowed field of view
+ * (perception/look_around.js). Asked through `lookBeforeSearch` (search_look.js).
+ */
+export const SEARCH_LOOK = defineSlot({ name: 'search_look', about: 'Looks around before a search acts on what it found' });
+
+/**
+ * The rule for which players and mobs the bot leaves alone: `{ refusal(entity) }`, answering
+ * `{ who, text, hint }` for a player or mob it may not attack, or null when it may.
+ *
+ * Good-neighbor rules refuse the hit itself, at the bot's `attack`. The skills and modes that pick their own
+ * target (attackNearest, attackEntity, defendSelf, self_defense, hunting) ask first, so "attack a cow" takes the
+ * wild cow and not the calf beside it, and a refusal reads as a plain answer instead of a failed swing. The
+ * good-neighbor module answers when `protect_players` or `protect_animals` is on; stock behavior attacks any
+ * mob. Asked through `sparedBy` (mob_rule.js).
+ */
+export const MOB_RULE = defineSlot({ name: 'mob_rule', about: 'Which players and mobs the bot leaves alone' });
+
+/**
+ * The rule for which chests are the bot's to use: `{ refusal(block, way) }`, where `way` is `'take'` or `'put'`,
+ * answering why the bot may not use that chest now as a sentence for the model, or null when it may.
+ *
+ * The chest skills the bot came with (takeFromChest, putInChest) use whichever chest is nearest and know nothing
+ * of owners, and generated code calls them directly. Under good-neighbor rules (`protect_chests`) chest sorting
+ * answers from its chest book, which knows whose each chest is; the good-neighbor module holds every opening's
+ * window to the same answer. Stock behavior uses every chest. Asked through `chestRefusal` (chest_rule.js).
+ */
+export const CHEST_RULE = defineSlot({ name: 'chest_rule', about: 'Whether a chest is the bot\'s to take from or put into' });
+
+/**
+ * Another way of smelting: `{ smeltItem(bot, itemName, num), clearFurnace(bot) }`.
+ *
+ * Mindcraft's smeltItem stands at an open furnace until it is done, can wait for ever on one that never opens,
+ * and afterwards digs up "the nearest furnace", which may not be the one it placed. Smelting answers with a way
+ * that loads a free furnace, shuts it and comes back (src/agent/smelting/).
+ */
+export const SMELT_WAY = defineSlot({ name: 'smelt_way', about: 'Another way to smelt, and to empty a furnace, than standing at it' });
+
+/**
+ * A way of making room in a full bag: `async () => string|null`, what it did, for the job's result.
+ *
+ * Asked by a gathering job before each block it breaks, when nothing more fits (bag_room.js). Chest storage
+ * answers by putting things away when the bot's chests are near (src/agent/storage/).
+ */
+export const ROOM_MAKER = defineSlot({ name: 'room_maker', about: 'Makes room in a full bag, in the middle of a gathering job' });
+
+/**
+ * What is left to try when a walk isn't getting anywhere: `{ walk?, digPrice? }`, each part optional.
+ *
+ * `walk(bot, goal, log, go)` makes a planned walk, where `go()` hands the goal to the pathfinder; it may call
+ * `go` again after trying something else. `digPrice(bot, block)` is what digging a block the bot's tools can't
+ * harvest adds to a route's price. Stuck recovery answers both (src/agent/recovery/). Asked through `walkWith`
+ * and `wastedDigPrice` (last_resort.js).
+ */
+export const LAST_RESORTS = defineSlot({ name: 'last_resorts', about: 'What a walk tries when the pathfinder fails, and the price of a wasted dig' });
+
+/**
+ * Kept answers to "can the bot walk to that mob?": a cache made by `createPathVerdicts` (path_verdicts.js).
+ *
+ * world.isClearPath asks here before it searches. With no answer, nothing is kept and every ask searches, as in
+ * Mindcraft. The threat reflexes, which ask every round, keep one.
+ */
+export const PATH_VERDICTS = defineSlot({ name: 'path_verdicts', about: 'Recent answers to whether the bot can walk to a mob, kept between asks' });
+
+/**
+ * A way toward a goal that the bot already knows, walked before a walk is planned:
+ * `(bot, goal, log) => Promise<{followed?: boolean, noDigging?: boolean}|null>`.
+ *
+ * Every walk in skills.js ends in goToGoal, which asks here first (`followKnownWay`, travel_guide.js). A guide
+ * only ever has to get the bot closer: goToGoal plans the rest from wherever it left the bot. It may find the
+ * way blocked by someone's build (`noDigging`), and the rest of the trip then digs nothing. It rejects only for
+ * a trip that was interrupted. World memory answers with the bot's trail. With no answer nothing is walked
+ * first, as in Mindcraft.
+ */
+export const TRAVEL_GUIDE = defineSlot({ name: 'travel_guide', about: 'Walks the bot along a way it already knows, before a walk is planned' });
+
+/**
+ * How a long walk is made before goToGoal plans to the goal itself:
+ * `(bot, goal, log, { between }) => Promise<{handBack?: string}|null>`.
+ *
+ * A bot with fair legs makes a long walk a stretch at a time (legs/stretches.js), which is what is done with no
+ * answer; a bot without them makes none. An answer is called in place of stretches and like them only ever has
+ * to get the bot closer; `between` asks the travel guide again on the way. It may stop short to hand the trip
+ * back to whoever sent the bot, having said why (`handBack`). Routing answers with a walk along a corridor.
+ */
+export const LONG_WALK = defineSlot({ name: 'long_walk', about: 'Another way of making a long walk than a stretch at a time' });
+
+/**
+ * A long walk routed over a map, which goes before the long walk above:
+ * `(bot, goal, log, { between, longWalk }) => Promise<{handBack?: string}|null>`.
+ *
+ * It is handed the long walk that would have been made (`longWalk`, to call with the same arguments), and makes
+ * that one where the map can't help. Routing answers with a route over Cartography's map. With no answer the
+ * long walk is made as it is.
+ */
+export const MAP_ROUTE = defineSlot({ name: 'map_route', about: 'Routes a long walk over a map first' });

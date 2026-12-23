@@ -230,12 +230,14 @@ part that reads the loaded world, to tell what is in view; it lives with fair pl
 
 ## With Fair Play Off
 
-Corridors don't need fair play. With it off, `installRouting` (`install.js`, core hook 47) gives the bot fair legs
-itself, with a view that sees every block the server has sent: the legs plan over all of it, as the stock
-pathfinder does, and add what they bring to it (the look at the way ahead, going round a step that failed,
-knowing when the bot is underground). The tile map is the same as under fair play: the ground from world memory
-(when `world_memory` is on), the skyline, the bot's trail and what failed. With fair play on, fair play's own
-install does all of this, over what the bot has seen.
+Corridors don't need fair play. The routing module (`install.js`) gives the bot its fair legs and the corridors
+on them in both cases, and asks for the rules of sight in force to know which it is in
+(`src/agent/perception/points.js`). With fair play off nobody answers, and the legs get a view that sees every
+block the server has sent: they plan over all of it, as the stock pathfinder does, and add what they bring to it
+(the look at the way ahead, going round a step that failed, knowing when the bot is underground). The tile map is
+the same as under fair play: the ground from world memory (when `world_memory` is on), the skyline, the bot's
+trail and what failed. With fair play on, fair play answers with its rules and with what the bot perceives, and
+all of this goes over what the bot has seen.
 
 ## With the Map
 
@@ -245,7 +247,7 @@ and walks to each in turn (`src/agent/library/route_travel.js`). With the map of
 that runs, and a far walk is planned on the tile map as above.
 
 With the map on (and `topography_routing` left on), the route goes first for every long walk, not only for the
-two commands Mindcraft-CE routes: `map_route.js` takes the long-walk slot in `travel_guide.js` (`setMapRoute`), which
+two commands Mindcraft-CE routes: `map_route.js` answers travel's `MAP_ROUTE` slot (`src/agent/library/points.js`), which
 every walk in `skills.js` reaches through `goToGoal`. Each waypoint is walked by `goToGoal` again, so fair legs,
 the trail, tool care and stuck recovery all walk it; a long walk inside a route is the one this fork would have
 made. Where the map can't help, that walk takes over:
@@ -290,13 +292,13 @@ out by walking.
 | `src/agent/corridor/survey.js` | Reads the ground round the bot from world memory into the map |
 | `src/agent/perception/ground.js` | Which block names are ground, water or lava, and which are a way someone laid |
 | `src/agent/corridor/hand_back.js` | When the walk stops to hand the trip back, and what it says |
-| `src/agent/corridor/install.js` | The setting, and the hook into travel |
+| `src/agent/corridor/install.js` | The module `routing`: the bot's fair legs, the setting, and the answers to travel's slots |
 | `src/agent/corridor/map_route.js` | A long walk routed over Cartography's map first, when the map is on |
 | `src/agent/perception/skyline.js` | The far view |
 | `src/agent/legs/long_walk.js` | What corridors and stretches share: going back out to the daylight, and the record of why a long walk ended |
 
-It is hooked into travel through `setLongWalk` in `src/agent/library/travel_guide.js`, and the map route through
-`setMapRoute` beside it. The one edit to a file
+It is hooked into travel by answering the `LONG_WALK` slot that `src/agent/library/travel_guide.js` asks, and the
+map route by answering `MAP_ROUTE` beside it (`src/agent/library/points.js`), each for its own bot. The one edit to a file
 of Mindcraft-CE's is the line in `goToGoal` that ends a trip the walk handed back (core hook 41 in
 [core-hooks.md](core-hooks.md)).
 

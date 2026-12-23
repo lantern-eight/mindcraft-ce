@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Keeps route planning apart from fair play: the legs may import their own files, the edition seam, and
-// the step prices and the list of what is no ground beside Mindcraft-CE's skills. The perception they plan from is handed to them. And outside fair
+// Keeps route planning apart from fair play: the legs may import their own files, the edition seam, the body's
+// pipelines, and the step prices and the list of what is no ground beside Mindcraft-CE's skills. The perception they plan from is handed to them. And outside fair
 // play's own folder, only the files listed here may import from it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,16 +9,15 @@ import path from 'node:path';
 import { localImportsOf } from '../helpers/local_imports.js';
 
 const LEGS = 'src/agent/legs';
-const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/library/place_costs.js', 'src/agent/library/no_ground.js'];
+const LEGS_MAY_IMPORT = ['src/agent/legs/', 'src/agent/edition/', 'src/agent/body/', 'src/agent/library/place_costs.js', 'src/agent/library/no_ground.js',
+    // The stock walk, loaded when a long walk is made in stretches and was handed no other.
+    'src/agent/library/skills.js'];
 
 // The files outside fair play that import from it, each with its reason.
 const IMPORTS_FAIR_PLAY = {
-    'src/agent/agent.js': 'Turns fair play on for the agent (core hook).',
-    'src/agent/reflexes/gaze.js': 'Asks for the bot\'s fair-play handle, for the endermen its perception has in sight.',
-    'src/agent/reflexes/creeper_reflex.js': 'Asks for the bot\'s fair-play handle, to tell whether a spot is in view.',
+    'src/agent/modules.js': 'Lists fair play among the agent\'s modules.',
     'src/agent/vision/vision_settings.js': 'Asks fair play\'s rules whether native vision\'s camera shows more than the bot may see (core hook 59).',
-    'src/agent/commands/index.js': 'Asks fair play\'s rules whether the camera\'s commands show more than the bot may see (core hook 60).',
-    'src/agent/memory/install.js': 'Records under fair play\'s rules of sight when it is on, so that fair play can see with memory\'s eyes.',
+    'src/agent/vision/index.js': 'Leaves the camera off while fair play\'s rules say its pictures show more than the bot may see (core hook 60).',
 };
 
 function* sourceFiles(dir) {
@@ -29,7 +28,7 @@ function* sourceFiles(dir) {
     }
 }
 
-test('the legs import only their own files, the edition seam, the step prices and the list of what is no ground', () => {
+test('the legs import only their own files, the edition seam, the body\'s pipelines, the step prices and the list of what is no ground', () => {
     const strays = [];
     for (const file of sourceFiles(LEGS))
         for (const target of localImportsOf(file))

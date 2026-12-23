@@ -81,7 +81,7 @@ export class CodeAgent {
 
     async generateAugment(spec) {
         if (!settings.allow_insecure_coding) throw new Error('Code generation is disabled');
-        this.agent.fairPlay?.codeRunner(); // Fork hook (docs/core-hooks.md, 7): throws when fair play turns code writing off
+        codeRunnerFor(this.agent); // throws, before a model call, when a module turns code writing off (CODE_RUNNER)
         validateAugmentSpec(spec);
         const { augment_name, description, parameters, task_context } = spec;
         log.info(`Generating augment: ${augment_name}`);

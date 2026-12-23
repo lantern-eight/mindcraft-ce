@@ -22,7 +22,7 @@ stock Mindcraft does, and with fair play on only the ones the bot has seen or re
 
 ## What a Smelt Does
 
-`!smeltItem("sand", 60)`, `skills.smeltItem` in model-written code, and the NPC's item goals all go this way.
+`!smeltItem("sand", 60)` and `skills.smeltItem` in model-written code both go this way.
 
 1. **What it makes.** A list of the furnace's recipes, by exact name: sand and red sand make glass, raw
    metal and ores make ingots, cobblestone makes stone, logs make charcoal, raw meat is cooked, and so on.
@@ -188,15 +188,16 @@ All of it lives in `src/agent/smelting/`:
 | `fuel.js` | What burns and how far, the fuel plan in stages, and what to add to the slot now. Pure |
 | `furnace_hands.js` | Opening a furnace with a deadline, reading its slots, putting and taking with a deadline each, closing it. The only file that touches a window |
 | `shares.js` | How a big smelt is shared between furnaces: by speed, only where each share is worth a furnace and the fuel covers it. Pure |
-| `lava.js` | Lava from a lava farm: the nearest full lava cauldron, an empty bucket for it (from the bag, a furnace's fuel slot, or the chests through `library/fetch_way.js`), filling it |
+| `lava.js` | Lava from a lava farm: the nearest full lava cauldron, an empty bucket for it (from the bag, a furnace's fuel slot, or the chests through chest storage's `FETCHER` slot), filling it |
 | `jobs.js` | What the bot has left smelting where, per world: one job per furnace, and whether a furnace holds only the bot's own. Pure, with its file |
 | `smelt.js` | `smeltItem`, `clearFurnace`, `loadFurnace`, `collectFurnace` and what is smelting where, on those |
 | `commands.js` | `!loadFurnace`, `!collectFurnace` and `!furnaces`, and the "should be done" line on a result |
 | `install.js` | Turns it on for one agent |
 
-**How it hooks into Mindcraft.** `src/agent/library/smelt_way.js` holds a way of smelting per bot, and the
-first lines of Mindcraft's `smeltItem` and `clearNearestFurnace` hand the work to it when one is installed.
-With none installed the stock skills run. See [`core-hooks.md`](core-hooks.md).
+**How it hooks into Mindcraft.** The module answers the `SMELT_WAY` slot (`src/agent/library/points.js`; see
+[`framework.md`](framework.md#slots)), and the first lines of Mindcraft's `smeltItem` and `clearNearestFurnace`
+hand the work to that answer when there is one. With none the stock skills run. See
+[`core-hooks.md`](core-hooks.md).
 
 **What depends on the edition.** On Bedrock a burning furnace is another block (`lit_furnace`), so whether a
 block is a furnace, and whether it burns, is asked of the edition seam (`furnaceOf`). Putting into and taking

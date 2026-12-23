@@ -13,7 +13,6 @@
 // as in the head-to-head, and each scene checks that it got there, how long it took, that it lost no health,
 // and that it never fell.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { Vec3 } from 'vec3';
 import rootSettings from '../../settings.js';
 import { setSettings } from '../../src/agent/settings.js';
@@ -48,15 +47,11 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { fairLegsOf } = await import('../../src/agent/legs/fair_legs.js');
     const skills = await import('../../src/agent/library/skills.js');
 
     bot = initBot(NAME);
-    // The reflexes on the physics tick, as agent.start installs them right after initBot.
-    (await import('../../src/agent/reflexes.js')).installReflexes(bot);
     bot.on('error', error => console.error('Bot error:', error.message));
     await stage.join(bot);
     const cmd = stage.cmd;
@@ -66,7 +61,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -76,8 +70,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('hazard-memory-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    // The reflexes on the physics tick, as a start sets them up before fair play.
+    (await import('../../src/agent/tick_reflexes/index.js')).installTickReflexes(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('hazard-memory-') });
     assert.ok(handle, 'fair play installed');
     await stage.freezeDay();
     await waitFor(() => handle.wiring && handle.wiring.status !== 'skipped', 12000, () => `the wiring check said: ${handle.wiring?.reason}`);

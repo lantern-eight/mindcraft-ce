@@ -253,3 +253,16 @@ test('a bot hangs on through a turn on every vine, by either edition\'s name for
         assert.equal((await hanging(name)).bot.controlState.sneak, true, name);
     assert.equal((await hanging('scaffolding')).bot.controlState.sneak, false);
 });
+
+test('the pacer stopped in the middle of a slide lets go of the sneak it held, and keeps one that was asked for', async () => {
+    const at = { floor: [[4, 5], [5, 5]], x: 6.19, speed: 0.13 };
+    const { bot, walkTick, pacer } = landedBot(at);
+    assert.equal(await walkTick({ dropped: true }), 'sneak');
+    pacer.stop();
+    assert.equal(bot.controlState.sneak, false);
+    const asking = landedBot(at);
+    await asking.walkTick({ dropped: true });
+    asking.bot.setControlState('sneak', true);
+    asking.pacer.stop();
+    assert.equal(asking.bot.controlState.sneak, true, 'asked for meanwhile: still held');
+});

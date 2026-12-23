@@ -40,10 +40,9 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
-    const { installWorldMemory } = await import('../../src/agent/memory/index.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { guardGaze, stares } = await import('../../src/agent/reflexes/gaze.js');
+    const { attach } = await import('../helpers/attach.js');
     const { editionOf } = await import('../../src/agent/edition/index.js');
     const world = await import('../../src/agent/library/world.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -60,7 +59,6 @@ try {
     const agent = {
         name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [],
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
         openChat: () => {}, handleMessage: () => {},
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
@@ -70,10 +68,9 @@ try {
     };
     agent.actions = new ActionManager(agent);
     initModes(agent);
-    installWorldMemory(agent, { memoryDir: tempDir('narrow-view-memory-'), links: memoryLinks });
-    const handle = installFairPlay(agent);
+    const handle = fairPlayAsAtStart(agent, { memoryDir: tempDir('narrow-view-memory-') });
     assert.ok(handle, 'fair play installed');
-    guardGaze(bot);
+    attach(bot, guardGaze);
     const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 3 });
     const at = (x, y, z) => new Vec3(x, y, z);
     const rawName = (x, y, z) => bot.blockAt(at(x, y, z))?.name; // the test may peek; the bot may not
@@ -191,7 +188,7 @@ try {
         await waitFor(() => rawName(2, 70, 6) === 'gold_block', 5000);
         await delay(1000);
         assert.equal(sees(at(2, 70, 6)), null);
-        const said = await getCommand('!lookAround').perform(agent);
+        const said = await getCommand('!lookAround', agent).perform(agent);
         assert.match(String(said), /Looked around \(\d looks\)/);
         assert.equal(remembers(2, 70, 6), 'gold_block', 'world memory saw it as the bot turned');
         return { said: String(said).trim() };

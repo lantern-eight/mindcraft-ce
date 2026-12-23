@@ -91,7 +91,7 @@ async function runRoute(route, run) {
         const { ActionManager } = await import('../../src/agent/action_manager.js');
         const { initModes } = await import('../../src/agent/modes.js');
         // A plain Mindcraft-CE checkout (fleet.js --code-java=) has no fair play; only its two contenders without it run there.
-        const { installFairPlay } = fair ? await import('../../src/agent/fairplay/install.js') : {};
+        const { fairPlayAsAtStart } = fair ? await import('../helpers/fair_play_at_start.js') : {};
         const { MemoryBank } = await import('../../src/agent/memory_bank.js');
         const skills = await import('../../src/agent/library/skills.js');
 
@@ -100,7 +100,7 @@ async function runRoute(route, run) {
         await once(bot, 'spawn');
         const cmd = server.command;
         const agent = standInAgent(NAME, bot, { ActionManager, MemoryBank });
-        contest = await setUpContender({ contender, agent, modules: { initModes, installFairPlay, skills }, client, mapUrl: map?.url });
+        contest = await setUpContender({ contender, agent, modules: { initModes, setUpFairPlay: fairPlayAsAtStart, skills }, client, mapUrl: map?.url });
 
         await cmd(`gamemode survival ${NAME}`);
         await cmd(`clear ${NAME}`);

@@ -14,6 +14,8 @@
 //
 // Only a message that is nothing but a waypoint is taken this way. Anything more ("meet me here
 // xaero-waypoint:...") goes to the model as before, which can save it with !rememberToldPlace.
+import { MESSAGE } from '../turn/points.js';
+import { originOf } from '../turn/origin.js';
 
 /** The dimensions as both editions name them (`bot.game.dimension`). */
 const DIMENSIONS = ['overworld', 'the_nether', 'the_end'];
@@ -68,23 +70,19 @@ export function parseWaypoint(message) {
 }
 
 /**
- * Takes shared waypoints out of what the agent answers. Wraps `agent.handleMessage` (no inherited file is
- * edited): a player's message that is a waypoint goes to `tell` instead of the model.
- * @param {object} agent
+ * Takes shared waypoints out of what the agent answers: a message that is a waypoint, from a player or another
+ * bot, goes to `tell` instead of the model (the `answer` band of `MESSAGE`, turn/points.js).
+ * @param {object} ctx - the module's context
  * @param {(player: string, waypoint: object) => boolean} tell - saves it; returns false to hand the message on
- * @returns {{stop: () => void}}
  */
-export function waypointListener(agent, tell) {
-    const original = agent.handleMessage;
-    if (typeof original !== 'function') return { stop() {} };
-    const isPlayer = source => typeof source === 'string' && source && source !== 'system' && source !== agent.name;
-    agent.handleMessage = function (source, message, ...rest) {
-        const waypoint = isPlayer(source) ? parseWaypoint(message) : null;
+export function takeWaypoints(ctx, tell) {
+    const shares = source => ['player', 'bot'].includes(originOf(ctx.agent, source));
+    ctx.intercept(MESSAGE, 'answer', (next, source, message, ...rest) => {
+        const waypoint = shares(source) ? parseWaypoint(message) : null;
         if (waypoint) {
-            try { if (tell(source, waypoint)) return Promise.resolve(true); }
+            try { if (tell(source, waypoint)) return true; }
             catch (error) { console.warn('[world memory] a shared waypoint could not be saved:', error?.message ?? error); }
         }
-        return original.call(this, source, message, ...rest);
-    };
-    return { stop() { agent.handleMessage = original; } };
+        return next(source, message, ...rest);
+    });
 }

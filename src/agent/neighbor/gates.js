@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
-// Gates and doors left as the bot found them: one it opened to walk through is shut behind it, as a player
-// closes a pen's gate so the animals stay in. Only the bot's own: a gate it found open stays open.
+// Gates, doors and trapdoors left as the bot found them: one it opened is shut behind it once it is through, as a
+// player closes a pen's gate so the animals stay in. Only the bot's own: a gate it found open stays open.
 //
 // The pathfinder opens a closed gate or door on a route by clicking it from the step before (a "use" step on
 // the node that walks into it). This adds the step that shuts it: a click on the same block once the bot
@@ -8,17 +8,22 @@
 // turns and clicks, then walks on). Where the route ends a block past the gate, a last node where the bot
 // already stands carries the click. Neither the pathfinder nor its routes are changed otherwise.
 //
-// What the bot opened is learned at its own clicks (`bot.activateBlock`), whoever asked for them: a gate that
-// was shut before the click and is open after it is the bot's to shut. And a click that would shut one is
-// passed over when the gate is shut already, or when something stands in it. Which click on a gate is the one
-// that shuts it is known only for the route being walked: once that walk ends, a click on the gate is a plain
-// click again, whoever makes it.
+// What the bot opened is learned at its own clicks (`bot.activateBlock`), whoever asked for them: a click that
+// went out on a gate that was shut makes it the bot's to shut. One a skill or the model's code opened, and one a
+// walk opened but has no step to shut, is shut from where the bot stands once it is through it, or once it has
+// left it alone a while (`toShut`, asked at every round of the modes): Mindcraft-CE's door_closing, which also
+// shuts trapdoors. A click that would shut one is passed over when the gate is shut already, or when something
+// stands in it. Which click on a gate is the one that shuts it is known only for the route being walked: once
+// that walk ends, a click on the gate is a plain click again, whoever makes it.
 //
 // The parts here are plain code over block positions, names and states; install.js hands in how to read them.
 
 const REACH = 4.5;       // how far the bot's eyes may be from a gate's middle to click it: the game's reach
 const EYES = 1.62;       // how far above its feet the bot's eyes are
 const KEEP_MS = 120_000; // a gate the bot opened and walked away from stays its to shut for this long
+const LEFT_MS = 8_000;   // a gate the bot opened and hasn't gone through is left open this long for it
+const AGAIN_MS = 600;    // a click that shuts a gate, sent from where the bot stands, is sent again after this
+const TRIES = 3;         // and given up on after this many: a later walk near it may still shut it
 
 const cellOf = p => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) });
 const keyOf = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
@@ -27,22 +32,30 @@ const sameColumn = (a, b) => Math.floor(a.x) === Math.floor(b.x) && Math.floor(a
 const reachTo = (gate, at) => Math.hypot(Math.floor(gate.x) + 0.5 - at.x, Math.floor(gate.y) + 0.5 - (at.y + EYES),
     Math.floor(gate.z) + 0.5 - at.z);
 
-/** Whether a block name is a gate or a door a hand opens: a fence gate, or a door that isn't iron. */
+/** Whether a block name is a gate or a door a hand opens: a fence gate, or a door or a trapdoor that isn't iron. */
 export function isHandGate(name) {
     const n = String(name ?? '');
-    return n.endsWith('fence_gate') || (n.endsWith('_door') && !n.includes('iron'));
+    return n.endsWith('fence_gate') || ((n.endsWith('_door') || n.endsWith('trapdoor')) && !n.includes('iron'));
 }
+
+const isTrapdoor = name => String(name ?? '').endsWith('trapdoor');
+// A door is two blocks: the bot may click either half, and the lower one stands for it.
+const lowerHalf = (position, block) => (String(block?.name ?? '').endsWith('_door') && block.half === 'upper'
+    ? { x: position.x, y: position.y - 1, z: position.z } : position);
 
 /**
  * @param {object} options
- * @param {(position: {x: number, y: number, z: number}) => ({name: string, open: boolean|null}|null)} options.read -
- *   the gate at a cell as the bot knows it: its name (Java's) and whether it is open (null when the bot can't
- *   tell); null for no block known there
+ * @param {(position: {x: number, y: number, z: number}) => ({name: string, open: boolean|null, half?: string}|null)} options.read -
+ *   the gate at a cell as the bot knows it: its name (Java's), whether it is open (null when the bot can't
+ *   tell) and, for a door, which half it is; null for no block known there
+ * @param {(block: object) => ({name: string, open: boolean|null, half?: string}|null)} [options.readBlock] - the same
+ *   of a block as the bot's click was handed it, from before the click; by default the cell is read again
  * @param {(position: object) => boolean} [options.occupied] - whether something stands in that cell now
  * @param {() => number} [options.now]
  */
-export function createGateCloser({ read, occupied = () => false, now = Date.now }) {
-    const opened = new Map(); // key -> {position, at}: gates the bot opened and has yet to shut
+export function createGateCloser({ read, readBlock = block => read(block.position), occupied = () => false, now = Date.now }) {
+    // key -> {position, at, from, trap, entered, sent, tries}: gates the bot opened and has yet to shut
+    const opened = new Map();
     const expected = new Map(); // key -> the clicks the route being walked makes on that gate, in order
 
     const gateAt = position => {
@@ -67,32 +80,77 @@ export function createGateCloser({ read, occupied = () => false, now = Date.now 
 
         /**
          * Asked before one of the bot's clicks on a block. Says whether to click: the click a route makes to shut
-         * a gate is passed over when the gate is shut already, or when something stands in it. The answer carries
-         * what to note once the click is done.
-         * @returns {{click: boolean, opening: boolean}}
+         * a gate is passed over when the gate is shut already, or when something stands in it.
+         * @returns {boolean}
          */
         beforeClick(position) {
             const gate = gateAt(position);
-            if (!gate) return { click: true, opening: false };
-            const key = keyOf(position);
+            if (!gate) return true;
+            const cell = lowerHalf(position, gate);
+            const key = keyOf(cell);
             // The route's clicks on a gate come in the order it walks: open, then shut.
-            const meant = expected.get(key)?.shift();
-            if (meant === 'shut') {
-                if (gate.open === false) { opened.delete(key); return { click: false, opening: false }; }
-                if (occupied(position)) return { click: false, opening: false };
-                return { click: true, opening: false };
-            }
-            return { click: true, opening: gate.open === false };
+            if (expected.get(key)?.shift() !== 'shut') return true;
+            if (gate.open === false) { opened.delete(key); return false; }
+            return !occupied(cell);
         },
 
         /**
-         * Told once a click went out: a gate it opened is noted, one it shut is no longer waiting. The click is
-         * taken at its word, as the server's answer comes a moment later.
+         * Told of a click of the bot's that went out: one on a gate that was shut makes it the bot's to shut, one
+         * on a gate that was open means it is no longer waiting. The click is taken at its word, as the server's
+         * answer comes a moment later.
+         * @param {object} block - the block as the click was handed it, from before the click
+         * @param {{x: number, y: number, z: number}} at - where the bot stood when it clicked
          */
-        afterClick(position, { opening }) {
-            const key = keyOf(position);
-            if (opening) opened.set(key, { position: cellOf(position), at: now() });
-            else opened.delete(key);
+        noteClick(block, at) {
+            if (!block?.position) return;
+            const gate = readBlock(block);
+            if (!gate || !isHandGate(gate.name)) return;
+            const cell = cellOf(lowerHalf(block.position, gate));
+            const key = keyOf(cell);
+            if (gate.open !== false) { opened.delete(key); return; }
+            // Which side of it the bot was on: once it is on the other side, it has been through. A trapdoor is
+            // gone through up or down.
+            const from = { x: at.x - cell.x - 0.5, y: at.y + 0.9 - cell.y - 0.5, z: at.z - cell.z - 0.5 };
+            opened.set(key, { position: cell, at: now(), from, trap: isTrapdoor(gate.name), entered: false, sent: -Infinity, tries: 0 });
+        },
+
+        /**
+         * The gates to shut now from where the bot stands, each with one click (Mindcraft-CE's door_closing): the
+         * ones it opened that no walk has a step for, once it is through and out of the doorway, or once it has
+         * left one it never went through for a while. Not while it is in one, not on anyone standing in one,
+         * and only within reach. Asked again and again; a gate asked for is noted as sent.
+         * @param {{x: number, y: number, z: number}} at - where the bot stands
+         * @returns {{x: number, y: number, z: number}[]}
+         */
+        toShut(at) {
+            forget();
+            const due = [];
+            const time = now();
+            for (const [key, gate] of opened) {
+                // The walk under way shuts it with its own step, or walks back through it.
+                if (expected.has(key)) continue;
+                const block = read(gate.position);
+                if (!block) continue; // not known now: kept, until it is forgotten
+                if (!isHandGate(block.name) || block.open === false) { opened.delete(key); continue; }
+                if (block.open !== true || gate.tries >= TRIES) continue;
+                const { x, y, z } = gate.position;
+                const flat = Math.hypot(at.x - x - 0.5, at.z - z - 0.5);
+                const level = gate.trap ? at.y < y + 0.9 && at.y + 1.8 > y + 0.1 : Math.abs(at.y - y) < 2;
+                const here = flat < 0.8 && level;
+                const side = gate.trap ? (at.y + 0.9 - y - 0.5) * gate.from.y
+                    : (at.x - x - 0.5) * gate.from.x + (at.z - z - 0.5) * gate.from.z;
+                // A bot on a ladder under a trapdoor has its head in its cell long before it is through.
+                if ((here && !gate.trap) || side < 0) gate.entered = true;
+                if (here) continue;
+                if (!gate.entered && time - gate.at < LEFT_MS) continue;
+                // A door swings into the cells beside it: not shut on the bot still beside it.
+                if (!gate.trap && flat < 1.1) continue;
+                if (reachTo(gate.position, at) > REACH || time - gate.sent < AGAIN_MS || occupied(gate.position)) continue;
+                gate.sent = time;
+                gate.tries++;
+                due.push({ ...gate.position });
+            }
+            return due;
         },
 
         /**
@@ -107,7 +165,7 @@ export function createGateCloser({ read, occupied = () => false, now = Date.now 
             forget();
             expected.clear();
             if (!Array.isArray(path) || !path.length) return 0;
-            const gates = new Map(); // key -> {position, from}: the gate, and the node the bot walks into it at
+            const gates = new Map(); // key -> {position, from}: the gate, and the node the bot walks into it at (-1: none)
             path.forEach((node, index) => {
                 for (const step of node.toPlace ?? []) {
                     if (!step?.useOne || step.closing) continue;
@@ -122,7 +180,10 @@ export function createGateCloser({ read, occupied = () => false, now = Date.now 
             for (const [key, gate] of opened) {
                 if (gates.has(key)) continue;
                 if (reachTo(gate.position, at) > REACH || occupied(gate.position)) continue;
-                gates.set(key, { position: gate.position, from: sameColumn(gate.position, at) ? 0 : -1, earlier: true });
+                // Planned again between the click that opened it and the step into it, the route has no click on it any
+                // more and still walks through: it is shut from past it, as on the route that opened it.
+                const into = path.findIndex(node => sameColumn(node, gate.position) && Math.abs(Math.floor(node.y) - gate.position.y) <= 1);
+                gates.set(key, { position: gate.position, from: sameColumn(gate.position, at) ? 0 : into, earlier: true });
             }
             let added = 0;
             for (const [key, gate] of gates) {
@@ -140,7 +201,7 @@ export function createGateCloser({ read, occupied = () => false, now = Date.now 
                 if (path.slice(past + 1).some(node => sameColumn(node, gate.position) && Math.abs(Math.floor(node.y) - gate.position.y) <= 1)) continue;
                 const click = { ...gate.position, dx: 0, dy: 0, dz: 0, useOne: true, closing: true };
                 if (past < 0) {
-                    // Already out of it: shut it before the first step.
+                    // Already out of it, and the route goes another way: shut it before the first step.
                     (path[0].toPlace ??= []).unshift(click);
                 } else if (past + 1 < path.length) {
                     (path[past + 1].toPlace ??= []).unshift(click);

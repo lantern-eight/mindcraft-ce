@@ -105,9 +105,11 @@ if (!isMainThread && workerData?.talkingAgent) await runThread();
 
 async function runThread() {
     for (const level of ['log', 'warn', 'error']) console[level] = () => {};
-    const [{ setSettings }, { default: rootSettings }, { Agent }, { AgentSystem }, { SelfPrompter }, { default: convoManager }, { serverProxy }, { executeCommand }] = await Promise.all([
+    const [{ setSettings }, { default: rootSettings }, { Agent }, { AgentSystem }, { SelfPrompter }, { default: convoManager }, { serverProxy }, { executeCommand },
+        { SELF_PROMPTER }, { answer: answerSlot }] = await Promise.all([
         import('../../src/agent/settings.js'), import('../../settings.js'), import('../../src/agent/agent.js'), import('../../src/agent/agents/system.js'),
         import('../../src/agent/self_prompter.js'), import('../../src/agent/conversation.js'), import('../../src/agent/mindserver_proxy.js'), import('../../src/agent/commands/index.js'),
+        import('../../src/agent/self_prompting/points.js'), import('./slots.js'),
     ]);
     const sent = [];
     let ops = {};
@@ -155,7 +157,8 @@ async function runThread() {
                 inventory: { items: () => [] }, game: { dimension: 'overworld' }, entity: { position: { x: 0, y: 64, z: 0 } }, entities: {}, food: 20, output: '',
             }),
         });
-        agent.self_prompter = new SelfPrompter(agent);
+        const goal = new SelfPrompter(agent);
+        answerSlot(agent, SELF_PROMPTER, goal);
         convoManager.initAgent(agent);
         if (mode !== 'text') agent.agentSystem = new AgentSystem(agent);
 
@@ -169,11 +172,11 @@ async function runThread() {
             hear: (from, json) => detached(convoManager.receiveFromBot(from, json)),
             run: (command, args) => executeCommand(agent, `${command}(${args.map(arg => JSON.stringify(arg)).join(', ')})`),
             busy: action => Object.assign(agent.actions, { executing: !!action, currentActionLabel: action || '' }),
-            goal: prompt => { agent.self_prompter.start(prompt); },
+            goal: prompt => { goal.start(prompt); },
             state: () => ({
                 talkingTo: Object.keys(convoManager.convos).filter(other => convoManager.inConversation(other)),
                 calls, history, said, brain: agent.agentSystem?.brain.message_history.map(m => String(m.content)) ?? [],
-                goal: agent.self_prompter.isActive() ? 'active' : agent.self_prompter.isPaused() ? 'paused' : 'stopped',
+                goal: goal.isActive() ? 'active' : goal.isPaused() ? 'paused' : 'stopped',
             }),
         };
     };

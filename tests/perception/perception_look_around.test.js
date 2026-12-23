@@ -7,7 +7,9 @@ import { EventEmitter } from 'node:events';
 import { Vec3 } from 'vec3';
 import { watchLooks, lookAround, lookBeforeSearching, lookAroundCommand, lookUpAround, stalestHeading } from '../../src/agent/perception/look_around.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
-import { setSearchLook, lookBeforeSearch } from '../../src/agent/library/search_look.js';
+import { lookBeforeSearch } from '../../src/agent/library/search_look.js';
+import { SEARCH_LOOK } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 function looker({ narrow = true } = {}) {
     let t = 1_000_000;
@@ -82,9 +84,9 @@ test('a search looks round first when it found nothing, or only something far; n
     // Through the hook the skills call: nothing installed, nothing happens; installed, fair play's answer.
     const other = looker();
     assert.equal(await lookBeforeSearch(other.bot, null), false);
-    setSearchLook(other.bot, lookBeforeSearching);
+    answer(other.bot, SEARCH_LOOK, lookBeforeSearching);
     assert.equal(await lookBeforeSearch(other.bot, null), true);
-    setSearchLook(other.bot, null);
+    answer(other.bot, SEARCH_LOOK, null);
 });
 
 test('!lookAround looks every way afresh, even right after a look round', async () => {

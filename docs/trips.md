@@ -57,7 +57,8 @@ may dig or build might get there. A trip that stopped by itself (told to stop, o
 | `src/agent/trips/commands.js` | The two commands: reading the way, holding it for the trip, the walk to a column and its words |
 | `src/agent/trips/install.js` | Adds the commands when `trips` is on |
 
-The hooks in `src/agent/library/skills.js` and `src/agent/agent.js` are listed in [core-hooks.md](core-hooks.md).
+It is a module on the agent's list (`src/agent/modules.js`, [framework.md](framework.md)). The edits in
+`src/agent/library/skills.js` are listed in [core-hooks.md](core-hooks.md).
 
 ## Tests
 

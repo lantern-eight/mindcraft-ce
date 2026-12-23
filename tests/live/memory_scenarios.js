@@ -24,7 +24,9 @@ import { setSettings } from '../../src/agent/settings.js';
 import { openStage, delay, waitFor, EDITION } from './stage.js';
 import { fairPlaySettings, lookRound } from '../helpers/live_view.js';
 import { recorderOf, storeOf } from '../../src/agent/memory/handle.js';
+import { readByModel } from '../../src/agent/turn/result.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { handling } from '../helpers/turn.js';
 
 const port = Number(process.argv.find(a => a.startsWith('--port='))?.split('=')[1] || 55924);
 const NAME = 'Rememberer';
@@ -65,9 +67,8 @@ try {
     const { initBot } = await import('../../src/utils/mcdata.js');
     const { ActionManager } = await import('../../src/agent/action_manager.js');
     const { initModes } = await import('../../src/agent/modes.js');
-    const { installFairPlay } = await import('../../src/agent/fairplay/install.js');
+    const { fairPlayAsAtStart } = await import('../helpers/fair_play_at_start.js');
     const { installWorldMemory } = await import('../../src/agent/memory/install.js');
-    const { memoryLinks } = await import('../../src/agent/library/memory_links.js');
     const { getCommand } = await import('../../src/agent/commands/index.js');
     const { MemoryBank } = await import('../../src/agent/memory_bank.js');
     const skills = await import('../../src/agent/library/skills.js');
@@ -113,10 +114,9 @@ try {
 
     // The parts of a CE agent that skills and fair play use, without a model behind them.
     const agent = {
-        name: NAME, bot, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
+        name: NAME, bot, task: null, shut_up: true, last_sender: null, blocked_actions: [], memory_bank: new MemoryBank(),
         prompter: { profile: {}, getInitModes: () => ({}) },
-        self_prompter: { isActive: () => false, stopLoop: () => {} },
-        openChat: () => {}, handleMessage: () => {},
+        openChat: () => {}, handleMessage: handling(() => {}),
         clearBotLogs: () => { bot.output = ''; bot.interrupt_code = false; },
         requestInterrupt: () => {
             bot.interrupt_code = true; bot.stopDigging(); bot.pathfinder.setGoal(null); bot.clearControlStates(); bot.pvp?.stop();
@@ -127,13 +127,14 @@ try {
     initModes(agent);
     const memoryDir = tempDir('memory-live-');
     const MEMORY_DIR = memoryDir;
-    // Memory opens first, as the agent installs it, and fair play (unless MC_TEST_FAIR=off) sees with its eyes.
-    const handle = installWorldMemory(agent, { memoryDir, links: memoryLinks });
-    installFairPlay(agent);
+    // Memory opens with fair play when it is on, and by itself when it is off (MC_TEST_FAIR=off).
+    fairPlayAsAtStart(agent, { memoryDir });
+    const handle = installWorldMemory(agent, { memoryDir });
     assert.ok(storeOf(agent), 'world memory is on');
     const memory = () => storeOf(agent);
-    const act = (label, fn) => agent.actions.runAction(label, fn, { timeout: 1 });
-    const recall = what => getCommand('!recall').perform(agent, what);
+    // An action's result as the model reads it: with what the modules add in passing (src/agent/turn/result.js).
+    const act = async (label, fn) => readByModel(agent, await agent.actions.runAction(label, fn, { timeout: 1 }));
+    const recall = what => getCommand('!recall', agent).perform(agent, what);
     /** Lets the recorder finish the look-around it is in, and any it starts right after. */
     const settled = async () => { await delay(400); await waitFor(() => !recorderOf(agent).busy, 20000, () => 'the look-around never finished'); await delay(300); };
     const cellsOf = thing => [thing, thing.also].filter(Boolean).map(p => [p.x, p.y, p.z].join(',')).sort();
@@ -160,7 +161,7 @@ try {
         const chest = things.get(...CHEST[1]);
         assert.equal(chest?.kind, 'container', JSON.stringify(chest));
         assert.deepEqual(cellsOf(chest), CHEST.map(String), 'with its other half');
-        const places = getCommand('!places').perform(agent);
+        const places = getCommand('!places', agent).perform(agent);
         assert.match(places, /an unnamed site near [^\n]*chest 1/, places);
         return { state: chest.state };
     });
@@ -283,8 +284,7 @@ try {
         await settled();
         await delay(2500); // the two quiet seconds before a group of differences becomes a note
         await settled();
-        // Under an action: label, as an action the model asked for: notes go only on results the model reads.
-        const result = await act('action:noop', async () => true);
+        const result = await act('test:noop', async () => true);
         const text = result.text ?? result.message ?? '';
         assert.match(text, /Noticed .*Gone: chest 1\./, text);
         assert.match(text, /Noticed .*New: oak_planks \d+\./, text);
@@ -307,13 +307,14 @@ try {
         await fill([-6, 70, 21], [6, 75, 60], 'air');
         await set([1, 70, 52], 'chest');
         await delay(1500);
-        const tell = (name, where) => getCommand('!rememberToldPlace').perform(agent, name, where);
+        const tell = (name, where) => getCommand('!rememberToldPlace', agent).perform(agent, name, where);
         assert.match(tell('lookout', '0, 50'), /^Saved "lookout", as you were told: 0, \?, 50, 50 blocks south\./);
         assert.match(tell('cellar', '0 60 30'), /^Saved "cellar"/);
-        assert.match(getCommand('!places').perform(agent), /- "lookout" \(told just now, not seen yet\) at 0, \?, 50: 50 blocks south/);
+        assert.match(getCommand('!places', agent).perform(agent), /- "lookout" \(told just now, not seen yet\) at 0, \?, 50: 50 blocks south/);
         assert.equal(memory().places.at({ x: 1, y: 70, z: 52 }), null, 'nothing is filed under the told spot');
 
-        const result = await getCommand('!goToPlace').perform(agent, 'lookout');
+        // The command's answer as the model reads it: that the told place was seen is a note, added there.
+        const result = readByModel(agent, await getCommand('!goToPlace', agent).perform(agent, 'lookout'));
         const p = bot.entity.position;
         assert.ok(Math.hypot(p.x, p.z - 50) <= 3, `it walked there: ${p}`);
         assert.match(result, /Seen "lookout", which you were told of, at 0, 70, 50\. It is the site where you saw chest 1\./, result);
@@ -340,7 +341,7 @@ try {
             const { scopeDir } = await import('../../src/agent/scope/files.js');
             const nether = handle.scope.replace(/[^/]+$/, 'the_nether');
             assert.equal(loadPlaces(scopeDir(MEMORY_DIR, nether), { scope: nether }).byName('Fortress')?.kind, 'told');
-            assert.equal(getCommand('!forgetPlace').perform(agent, 'Tower'), 'Forgot "Tower", which Steve told you of.');
+            assert.equal(getCommand('!forgetPlace', agent).perform(agent, 'Tower'), 'Forgot "Tower", which Steve told you of.');
             assert.equal(memory().places.byName('Tower'), null);
             return { said };
         } finally {

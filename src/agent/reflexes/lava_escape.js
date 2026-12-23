@@ -24,7 +24,7 @@
 // and remembers under fair play. A cell it doesn't know may be its way out, at a price: a player in lava tries the
 // edge they think is there. The climb itself, a step of walking, reads the cells the body is in.
 import Vec3 from 'vec3';
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import settings from '../settings.js';
 import { worldQueries } from '../library/world_queries.js';
 import { holdActions } from '../action_hold.js';
@@ -192,7 +192,7 @@ export function createLavaEscape({ now = Date.now, climb = climbOutOfLava } = {}
         const bot = agent.bot;
         if (!mode.on || mode.active || !bot?.entity) return;
         if (bot.game?.gameMode === 'creative' || bot.game?.gameMode === 'spectator') return;
-        const blockAt = pos => worldQueries().believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
+        const blockAt = pos => worldQueries(bot).believedAt(bot, new Vec3(pos.x, pos.y, pos.z));
         if (!inLava(blockAt, bot.entity.position)) return;
         // A water bucket puts it out where the bot stands: self_preservation's way, and the better one.
         if (bot.inventory?.items?.().some(item => item.name === 'water_bucket')) return;
@@ -226,14 +226,8 @@ export function createLavaEscape({ now = Date.now, climb = climbOutOfLava } = {}
     }
 
     function tellModel(agent, interrupted, result, got) {
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted) {
-            agent.bot.modes.flushBehaviorLog?.();
-            return;
-        }
-        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: `
-            + `${got ? 'I fell in lava and climbed out.' : 'I fell in lava and could not climb out.'}\nYour behavior log: ${logs}\nRespond accordingly.`);
+        const why = got ? 'I fell in lava and climbed out.' : 'I fell in lava and could not climb out.';
+        if (!tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why, result })) agent.bot.modes.flushBehaviorLog?.();
     }
 
     return { mode, round };

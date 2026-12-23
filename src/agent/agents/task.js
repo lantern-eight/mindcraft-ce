@@ -2,6 +2,7 @@ import { executeTool, getToolDefinitions, isToolAction } from '../commands/tool_
 import { toolCallMessage, supportsToolImages } from '../../models/_tool_request.js';
 import settings from '../settings.js';
 import { asToolResult, toolResult, toolResultText } from '../tool_result.js';
+import { readByModel } from '../turn/result.js';
 import { ToolNarrator } from '../narration.js';
 import { parseObject, chatText, functionTool, validateArguments } from './structured.js';
 import { playerNarration, problemMessage } from '../user_messages.js';
@@ -9,6 +10,7 @@ import { playerNarration, problemMessage } from '../user_messages.js';
 import { readFile } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../building_inspections.js';
 import { visionSettings } from '../vision/vision_settings.js';
+import { selfPrompterOf } from '../self_prompting/points.js';
 import { ToolStallGuard } from './tool_stall_guard.js';
 
 const controls = [
@@ -18,8 +20,10 @@ const controls = [
 ];
 
 export class TaskAgent {
-    constructor(agent, messageQueue) {
-        this.agent=agent;this.messageQueue=messageQueue;this.is_running=false;this.cancelJob=false;
+    // events: where the Task tells how each tool call ended (`tool_end`) and of a reply it did not use
+    // (`reply_dropped`): the agent system's (system.js).
+    constructor(agent, messageQueue, {events=null}={}) {
+        this.agent=agent;this.messageQueue=messageQueue;this.events=events;this.is_running=false;this.cancelJob=false;
         this.currentTaskDescription=null;this.currentStep=0;this.allowedTools=null;this.lastResults=[];
         this.pendingVisionRequest=null;
     }
@@ -71,8 +75,7 @@ export class TaskAgent {
                     ?await this.agent.prompter.promptTools(history,definitions)
                     :await this.agent.prompter.requestTools(history,prompt,definitions,null,this.model||this.agent.prompter.task_model||this.agent.prompter.chat_model,'task',{fresh:this.fresh||[]});
                 narrator.endThinking();
-                // Fork hook (docs/core-hooks.md, 69): a training trace (src/agent/training/) marks a reply that is not used.
-                if(this.cancelJob||shouldInterrupt()) {this.agent.traces?.replyDropped(this.requestRole);break;}
+                if(this.cancelJob||shouldInterrupt()) {this.events?.tell('reply_dropped',{role:this.requestRole,reason:'interrupted'});break;}
                 history.push(toolCallMessage(text,calls));
                 const parsed=parseObject(text),visible=chatText(text);
                 const recorded=[text,...calls.map(c=>`Tool call ${c.name}: ${JSON.stringify(c.arguments)}`)].filter(Boolean).join('\n');
@@ -86,12 +89,12 @@ export class TaskAgent {
                     if(this.cancelJob||shouldInterrupt()) break;
                     const control=!conversation&&controls.find(t=>t.function.name===call.name);
                     let result;
-                    const started=Date.now(); // fork hook (docs/core-hooks.md, 69)
+                    const started=Date.now();
                     try {
                         if(executed>=callLimit||batchExecuted>=batchLimit) {
                             result=toolResult('blocked','This call was NOT executed because the tool-call budget was reached.','tool_budget');
                             history.push({role:'tool',name:call.name,tool_call_id:call.id,content:toolResultText(result)});
-                            this.agent.traces?.toolEnd(call,result,0); // fork hook (docs/core-hooks.md, 69)
+                            this.events?.tell('tool_end',{call,result,ms:0});
                             continue;
                         }
                         if(control) validateArguments(control,call.arguments);
@@ -112,7 +115,7 @@ export class TaskAgent {
                         } else {
                             if(!definitions.some(t=>t.function.name===call.name)) throw new Error(`Tool ${call.name} is not granted; use requestTools`);
                             await narrator.beforeTool(call);
-                            this.agent.self_prompter?.handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
+                            selfPrompterOf(this.agent).handleUserPromptedCmd(this.source==='system'||this.source===this.agent.name,isToolAction(this.agent,call.name));
                             console.log(`[TaskAgent] Calling tool ${call.name}`,call.arguments);
                             result=asToolResult(await executeTool(this.agent,call.name,call.arguments,{ownJob:true}));usedTool=true;
                         }
@@ -133,19 +136,24 @@ export class TaskAgent {
                         } else result = {...result, text:`${result.text}\n[Image saved; this model has no configured native vision and no vision model can describe it.]`, attachments: []};
                     }
                     if(this.cancelJob||shouldInterrupt()) break;
+                    const snapshot=visionSettings(this.agent.prompter.profile, settings).buildingTools && call.name === 'inspectBuilding' && result.status === 'ok' ? parseBuildingSnapshot(toolResultText(result), {summaries:true}) : null;
+                    // A building inspection is a grid that is parsed again, here and at each later request (to
+                    // shorten the older ones), so nothing is added under it: what the modules have to tell the
+                    // model waits for the next result (RESULT, src/agent/turn/points.js).
+                    // The stall guard goes by the tool's own words: a note added once would make a repeat look new.
+                    const ownContent=snapshot ? buildingSnapshotSummary(snapshot) : toolResultText(result);
+                    if(!snapshot) result=readByModel(this.agent,result);
                     const content=toolResultText(result);
-                    const snapshot=visionSettings(this.agent.prompter.profile, settings).buildingTools && call.name === 'inspectBuilding' && result.status === 'ok' ? parseBuildingSnapshot(content, {summaries:true}) : null;
-                    const recordedContent=snapshot ? buildingSnapshotSummary(snapshot) : content;
+                    const recordedContent=snapshot ? ownContent : content;
                     if(!control) {
-                        const verdict=stallGuard.record(call,result,recordedContent);
+                        const verdict=stallGuard.record(call,result,ownContent);
                         if(verdict.progressed) {attemptProgressed=true;loopWarning=null;}
                         else if(verdict.warning&&!loopWarning) loopWarning=verdict.warning;
                         if(verdict.stalled) {stalled=true;stallKind=stallKind||verdict.stallKind;}
                     }
                     history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
                         ...(visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length ? {attachments:result.attachments} : {})});
-                    // Fork hook (docs/core-hooks.md, 69): the training trace records how the tool call ended.
-                    this.agent.traces?.toolEnd(call,result,Date.now()-started);
+                    this.events?.tell('tool_end',{call,result,ms:Date.now()-started});
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);

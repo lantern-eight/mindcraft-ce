@@ -10,7 +10,7 @@
 // field book, one file per world and dimension, under the bot's own folder.
 //
 // With chest storage's putting away on, a round ends by taking the harvest to a chest by the field that is
-// meant for it (library/store_way.js), keeping seed and food (harvest_plan.js).
+// meant for it (chest storage's STORER slot), keeping seed and food (harvest_plan.js).
 //
 // With world memory on, the `field_tending` mode (mode.js) tends the bot's own fields when it is idle: when
 // memory says one is mostly ripe, or its food is low and one has ripe crops.
@@ -18,31 +18,45 @@
 // With good-neighbor rules on, the field book also answers them about crops (neighborly.js): the bot may cut
 // the crops of a field it is tending, or of one it may always tend. good-neighbor rules are installed first
 // (agent.js), so their protector is there to answer.
-import settings from '../settings.js';
-import { registerCommand } from '../commands/index.js';
+import { ask, defineModule, runAlone } from '../framework/index.js';
+import { COMMANDS } from '../commands/points.js';
 import { scopeOf } from '../scope/scope.js';
 import { scopeDir } from '../scope/files.js';
-import { requestWatcher } from '../storage/asker.js';
+import { askerOf } from '../turn/asker.js';
 import { farmingCommands } from './commands.js';
 import { fieldOwnerWords, loadFieldBook } from './field_book.js';
-import { setFieldOwners } from '../library/field_owners.js';
-import { storerOf } from '../library/store_way.js';
+import { STORER } from '../storage/points.js';
+import { FIELD_OWNERS, WORLD_MEMORY } from '../memory/points.js';
 import { cropPermits, soilTiller } from './neighborly.js';
-import { protectorOf } from '../neighbor/enforce.js';
-import { registerMode } from '../modes.js';
+import { PROTECTOR } from '../neighbor/points.js';
+import { MODES } from '../tick/points.js';
 import { fieldTendingMode } from './mode.js';
+import { holdJump } from './tend.js';
+
+/** Farming, as a module of the agent (docs/framework.md). */
+export const farming = defineModule({
+    name: 'farming',
+    about: 'Tends fields: tills, plants, waters and harvests',
+    enabled: config => config.farming === true,
+    setup,
+});
 
 /**
- * @param {object} agent - the agent, once it has a bot
- * @param {object} [options]
- * @param {object} [options.config] - the settings to go by
- * @param {string} [options.bookDir] - the folder the field books are kept in
- * @returns {{commands: string[], book: () => object, save: () => void, stop: () => void}|null} what was added,
- *   or null when the setting is off
+ * Sets farming up on an agent by hand: a test, a live scene, a host of its own.
+ * @param {object} agent
+ * @param {object} [options] - the module's options (see `setup`), and `config`, the settings to go by
+ * @returns {object|null} what `setup` returns, or null when the settings leave it off
  */
-export function installFarming(agent, { config = settings, bookDir = null } = {}) {
-    // Only an outright `true` turns it on, so a config that leaves the key out gets stock behavior.
-    if (config.farming !== true) return null;
+export const installFarming = (agent, options) => runAlone(farming, agent, options);
+
+/**
+ * @param {object} ctx - the module's context. Its options: `bookDir`, the folder the field books are kept in
+ * @returns {{commands: string[], book: () => object, save: () => void, stop: () => void, mode: object}} what was
+ *   added; `stop` takes farming off the agent again
+ */
+function setup(ctx) {
+    const { agent, config } = ctx;
+    const { bookDir = null } = ctx.options;
     const baseDir = bookDir ?? `./bots/${agent.name}/farming`;
 
     // The book for the world the bot is in now, opened when first asked for and again when the bot turns
@@ -63,33 +77,40 @@ export function installFarming(agent, { config = settings, bookDir = null } = {}
     };
 
     // Who is behind what the bot is doing: on its own idea it tends only fields it may always tend.
-    const watcher = requestWatcher(agent);
+    askerOf(agent);
+    const behind = () => askerOf(agent).behind();
 
-    // The field book's say over crops, when good-neighbor rules guard the bot.
-    const permits = cropPermits({ book: bookNow, behind: () => watcher.behind() });
-    const unpermit = protectorOf(agent.bot)?.permit(permits.permit) ?? (() => {});
+    // The field book's say over crops, when good-neighbor rules guard the bot: looked for once every module is set
+    // up, so that it does not matter which of the two was set up first.
+    const permits = cropPermits({ book: bookNow, behind });
+    ctx.at('plugins', life => {
+        const protector = ctx.ask(PROTECTOR);
+        if (protector) life.own(protector.permit(permits.permit));
+    });
 
     // Soil is free to till unless it is someone's (neighborly.js), save what the bot laid for the player asking.
-    const mayTill = (a, behind) => soilTiller({ refusal: protectorOf(a.bot)?.refusal ?? null,
-        memory: a.worldMemory ?? null, behind });
+    const mayTill = (a, behind) => soilTiller({ refusal: ask(a, PROTECTOR)?.refusal ?? null,
+        memory: ask(a, WORLD_MEMORY) ?? null, behind });
 
     // World memory, while a world is open: the rounds ask it for fields the bot remembers.
-    const memory = a => (a.worldMemory?.isOpen ? a.worldMemory : null);
+    const memory = a => { const held = ask(a, WORLD_MEMORY); return held?.isOpen ? held : null; };
     const commands = farmingCommands({
-        book: bookNow, save, asker: () => watcher.behind(),
+        book: bookNow, save, asker: behind,
         memory, tending: permits.tending, mayTill,
         // With chest storage's putting away on, a round takes its harvest to the field's chest. Asked for when
         // the round runs, so it doesn't matter which of the two was installed first.
-        store: a => storerOf(a.bot),
+        store: a => ask(a.bot, STORER),
     });
-    for (const { command, action } of commands) registerCommand(command, { action });
+    for (const { command, action } of commands) ctx.register(COMMANDS, command, { action });
     // Tending its own fields on its own idea, among the idle modes, before the idle look around.
     const own = fieldTendingMode({
-        book: bookNow, save, memory, tending: permits.tending, store: a => storerOf(a.bot),
+        book: bookNow, save, memory, tending: permits.tending, store: a => ask(a.bot, STORER),
     });
-    registerMode(own.mode, { before: 'idle_staring' });
+    ctx.register(MODES, own.mode, { before: 'idle_staring' });
+    // A walk among the crops holds jump off (tend.js); here the hold is put in the way of the bot's keys.
+    holdJump(ctx);
     // !recall names whose a remembered field is, from the book.
-    setFieldOwners(agent.bot, field => fieldOwnerWords(bookNow(), field, agent.name));
-    const stop = () => { unpermit(); setFieldOwners(agent.bot, null); own.mode.on = false; };
-    return { commands: commands.map(({ command }) => command.name), book: bookNow, save, stop, mode: own.mode };
+    ctx.provide(FIELD_OWNERS, field => fieldOwnerWords(bookNow(), field, agent.name));
+    ctx.own(() => { own.mode.on = false; });
+    return { commands: commands.map(({ command }) => command.name), book: bookNow, save, stop: ctx.stop, mode: own.mode };
 }

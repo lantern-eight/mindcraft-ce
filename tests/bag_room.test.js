@@ -5,8 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import Vec3 from 'vec3';
-import { FULL_TEXT, hasRoomFor, makeRoomFor, setRoomMaker, takeRoomNotes } from '../src/agent/library/bag_room.js';
+import { FULL_TEXT, hasRoomFor, makeRoomFor, takeRoomNotes } from '../src/agent/library/bag_room.js';
 import { collectBlocks } from '../src/agent/library/mining.js';
+import { ROOM_MAKER } from '../src/agent/library/points.js';
+import { answer } from './helpers/slots.js';
 
 const registry = { blocksByName: { oak_log: { drops: [1] }, stone: { drops: [2] } }, items: { 1: { name: 'oak_log' }, 2: { name: 'cobblestone' } } };
 /** A bag with `free` empty slots holding these stacks. */
@@ -26,14 +28,14 @@ test('making room: tried once, and the job is told whether the bot moved and whe
     const bot = { registry, inventory: bagOf(0, []) };
     assert.deepEqual(await makeRoomFor(bot, { name: 'oak_log' }), { stop: FULL_TEXT, moved: false }, 'nothing installed');
     let calls = 0;
-    setRoomMaker(bot, async () => { calls++; bot.inventory = bagOf(5, []); return 'put away'; });
+    answer(bot, ROOM_MAKER, async () => { calls++; bot.inventory = bagOf(5, []); return 'put away'; });
     assert.deepEqual(await makeRoomFor(bot, { name: 'oak_log' }), { stop: null, moved: true });
     assert.deepEqual(await makeRoomFor(bot, { name: 'oak_log' }), { stop: null, moved: false }, 'room now: nothing to do');
     assert.equal(calls, 1);
     bot.inventory = bagOf(0, []);
-    setRoomMaker(bot, async () => 'nothing to put away');
+    answer(bot, ROOM_MAKER, async () => 'nothing to put away');
     assert.deepEqual(await makeRoomFor(bot, { name: 'oak_log' }), { stop: FULL_TEXT, moved: true });
-    setRoomMaker(bot, null);
+    answer(bot, ROOM_MAKER, null);
 });
 
 /** Three logs in a row, and a bag that fills after `room` more logs. */
@@ -63,7 +65,7 @@ test('gathering stops when the bag is full, instead of breaking blocks for drops
 test('gathering with chests near: the bag is emptied once, and the job goes on to the end', async () => {
     const { bot, options, dug, empty } = logs(1);
     let trips = 0;
-    setRoomMaker(bot, async () => { trips++; empty(10); return 'put away'; });
+    answer(bot, ROOM_MAKER, async () => { trips++; empty(10); return 'put away'; });
     const result = await collectBlocks(bot, 'oak_log', 3, options);
     assert.equal(result.status, 'ok', result.text);
     assert.equal(dug(), 3);

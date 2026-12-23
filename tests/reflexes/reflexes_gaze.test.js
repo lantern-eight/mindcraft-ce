@@ -5,11 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
 import { stares, safePitch, guardGaze } from '../../src/agent/reflexes/gaze.js';
+import { attach } from '../helpers/attach.js';
 import { fixtureWorld, stubBot, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { fairQueries, registerFairPlay } from '../../src/agent/fairplay/fair_queries.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from '../helpers/slots.js';
+import { PERCEPTION } from '../../src/agent/perception/points.js';
 
 const eye = { x: 0, y: 65.62, z: 0 };
 // An enderman 20 blocks north (-z), its eyes 2.55 above its feet at y 64.
@@ -31,7 +34,7 @@ test('the safe pitch is lowered just enough, and left alone when nothing is star
     assert.equal(safePitch(eye, Math.PI, 0, [enderman]), 0);
 });
 
-test('the guard sits on bot.look, which lookAt goes through', async () => {
+test('the guard stands in every look, which lookAt goes through', async () => {
     const looks = [];
     const bot = {
         entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62 },
@@ -40,33 +43,11 @@ test('the guard sits on bot.look, which lookAt goes through', async () => {
         look: async (yaw, pitch) => { looks.push(pitch); },
     };
     bot.lookAt = async point => { await bot.look(0, Math.atan2(point.y - 65.62, 20)); };
-    guardGaze(bot);
-    guardGaze(bot); // once is enough
+    attach(bot, guardGaze);
     await bot.lookAt(new Vec3(0, 66.55, -20));
     assert.ok(looks[0] < atHead - 0.01, 'lowered');
     await bot.look(Math.PI, 0.1);
     assert.equal(looks[1], 0.1, 'away from it: untouched');
-});
-
-test('installed before the plugins give the bot its look, the guard goes on once they do', async () => {
-    const { EventEmitter } = await import('node:events');
-    const looks = [];
-    const bot = Object.assign(new EventEmitter(), {
-        entity: { position: new Vec3(0, 64, 0), eyeHeight: 1.62 },
-        entities: { 3: { id: 3, name: 'enderman', type: 'hostile', position: new Vec3(0, 64, -20) } },
-        nearestEntity: () => null,
-    });
-    // mineflayer's plugins load on 'inject_allowed', which createBot listens for before anything is installed
-    // on the bot, and the physics plugin gives the bot its look.
-    bot.once('inject_allowed', () => { bot.look = async (yaw, pitch) => { looks.push(pitch); }; });
-    guardGaze(bot);
-    guardGaze(bot); // installed twice before the plugins: still one guard
-    assert.equal(bot.gazeGuarded, undefined, 'nothing to guard yet');
-    bot.emit('inject_allowed');
-    assert.equal(bot.gazeGuarded, true);
-    await bot.look(0, atHead);
-    assert.ok(looks[0] < atHead - 0.01, 'lowered');
-    assert.equal(looks.length, 1, 'one guard, one look');
 });
 
 test('an enderman that has just come, or just moved, counts for the very next look', async () => {
@@ -78,7 +59,7 @@ test('an enderman that has just come, or just moved, counts for the very next lo
         nearestEntity: () => null,
         look: async (yaw, pitch) => { looks.push(pitch); },
     });
-    guardGaze(bot);
+    attach(bot, guardGaze);
     await bot.look(0, atHead); // nothing about yet
     assert.equal(looks[0], atHead);
     const comer = { id: 3, name: 'enderman', type: 'hostile', position: new Vec3(0, 64, -20) };
@@ -104,20 +85,17 @@ test('a narrow view: an enderman behind the bot counts for the look that turns t
     const bot = stubBot(world, { entities: [south, east] });
     const policy = resolvePolicy({ fair_play: 'custom', fair_play_custom: { fov_degrees: 70 } });
     const perception = createPerception({ bot, rules: policy, ...NO_BUDGETS });
-    setWorldQueries(fairQueries);
+    answer(bot, WORLD_QUERIES, fairQueries);
     registerFairPlay(bot, { perception, policy });
-    try {
-        assert.deepEqual(perception.entities(), [], 'neither is on screen before the turn');
-        const looks = [];
-        bot.look = async (yaw, pitch) => { looks.push(pitch); bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
-        guardGaze(bot);
-        const atEyes = target => Math.atan2(target.position.y + 2.55 - 2.62, 20);
-        await bot.look(Math.PI, atEyes(south)); // turn round, level with its eyes
-        assert.ok(looks[0] < atEyes(south) - 0.01, `lowered: ${looks[0]}`);
-        await new Promise(resolve => setTimeout(resolve, 260)); // the guard asks again after 250 ms
-        await bot.look(-Math.PI / 2, atEyes(east)); // face east, at the eyes of the one behind the wall
-        assert.equal(looks[1], atEyes(east), 'behind a wall: it can\'t see the stare');
-    } finally {
-        setWorldQueries(null);
-    }
+    answer(bot, PERCEPTION, perception);
+    assert.deepEqual(perception.entities(), [], 'neither is on screen before the turn');
+    const looks = [];
+    bot.look = async (yaw, pitch) => { looks.push(pitch); bot.entity.yaw = yaw; bot.entity.pitch = pitch; };
+    attach(bot, guardGaze);
+    const atEyes = target => Math.atan2(target.position.y + 2.55 - 2.62, 20);
+    await bot.look(Math.PI, atEyes(south)); // turn round, level with its eyes
+    assert.ok(looks[0] < atEyes(south) - 0.01, `lowered: ${looks[0]}`);
+    await new Promise(resolve => setTimeout(resolve, 260)); // the guard asks again after 250 ms
+    await bot.look(-Math.PI / 2, atEyes(east)); // face east, at the eyes of the one behind the wall
+    assert.equal(looks[1], atEyes(east), 'behind a wall: it can\'t see the stare');
 });

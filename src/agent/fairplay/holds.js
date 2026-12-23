@@ -16,6 +16,8 @@
 import { Vec3 } from 'vec3';
 import { editionOf } from '../edition/index.js';
 import { isNoGround, javaNameOfBlock } from '../library/no_ground.js';
+import { ACTIVATE_BLOCK, ACTIVATE_ENTITY, ACTIVATE_ENTITY_AT, GENERIC_PLACE, PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS, USE_ON } from '../body/points.js';
+import { EDGE_HOLDER } from '../tick/points.js';
 
 const TICK_MS = 50;
 export const MOVE_KEYS = ['forward', 'back', 'left', 'right', 'jump'];
@@ -40,13 +42,15 @@ const FALLS_INTO = new Set(['lava', 'fire', 'soul_fire', 'powder_snow', 'sweet_b
 const WAIT_TICKS = 60;
 
 /**
- * @param {object} bot
+ * @param {object} ctx - the module's context
  * @param {object} options
- * @param {(down: boolean) => void} options.press - sets the sneak key itself, whatever wraps it
+ * @param {(down: boolean) => void} options.press - sets the sneak key itself, past the keys asked for
  * @param {() => boolean} options.asked - whether anything else has sneak held
  * @param {(ms: number) => Promise<void>} options.wait - waits a game tick
  */
-export function createHolds(bot, { press, asked, wait }) {
+export function createHolds(ctx, { press, asked, wait }) {
+    const bot = ctx.bot;
+    ctx.provide(EDGE_HOLDER, true); // so nothing else has to
     let turns = 0;            // turns of the head under way
     let onLadder = false;     // held to hang on through a turn
     let atEdge = false;       // held to stay on the block the bot slides on
@@ -119,22 +123,21 @@ export function createHolds(bot, { press, asked, wait }) {
     // instead of using it. So a click that uses a block or a mob waits for the slide to end and the key to be up, and
     // a placement begun at an edge keeps the key down until it is out, as a caller that finds the bot sneaking
     // presses no sneak of its own.
-    const undo = [];
-    const wrap = (name, around) => {
-        const original = bot[name];
-        if (typeof original !== 'function') return;
-        const wrapped = bot[name] = function (...args) { return around(() => original.apply(this, args)); };
-        undo.push(() => { if (bot[name] === wrapped) bot[name] = original; });
-    };
     const standing = async () => {
         for (let ticks = 0; ticks < WAIT_TICKS && atEdge && !asked() && !stopped; ticks++) await wait(TICK_MS);
     };
-    for (const name of ['activateBlock', 'activateEntity', 'activateEntityAt', 'useOn'])
-        wrap(name, async click => { await standing(); return click(); });
-    for (const name of ['placeBlock', '_placeBlockWithOptions'])
-        wrap(name, async place => { placing = true; try { return await place(); } finally { placing = false; } });
-    // The part of a placement that ends with its click sent: what is left of it only waits for the server's word.
-    wrap('_genericPlace', async click => { try { return await click(); } finally { placing = false; } });
+    // With nothing to wait for the click goes on at once, as these pipelines answer at the call.
+    const standFirst = (click, ...args) => (atEdge && !asked() && !stopped ? standing().then(() => click(...args)) : click(...args));
+    for (const point of [ACTIVATE_BLOCK, ACTIVATE_ENTITY, ACTIVATE_ENTITY_AT, USE_ON]) ctx.intercept(point, 'stand', standFirst);
+    const holdOut = (place, ...args) => {
+        placing = true;
+        const over = () => { placing = false; };
+        let placed;
+        try { placed = place(...args); } catch (error) { over(); throw error; }
+        return Promise.resolve(placed).finally(over);
+    };
+    for (const point of [PLACE_BLOCK, PLACE_BLOCK_WITH_OPTIONS]) ctx.intercept(point, 'stand', holdOut);
+    ctx.intercept(GENERIC_PLACE, 'stand', async (click, ...args) => { try { return await click(...args); } finally { placing = false; } });
 
     return {
         /** A look is under way that takes more than this tick. */
@@ -161,7 +164,6 @@ export function createHolds(bot, { press, asked, wait }) {
             stopped = true;
             holdLadder(false);
             holdEdge(false);
-            for (const restore of undo) restore();
         },
     };
 }

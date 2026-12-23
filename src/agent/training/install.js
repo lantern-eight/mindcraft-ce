@@ -1,42 +1,71 @@
 // SPDX-License-Identifier: CC0-1.0
-// Training traces: records what an agent's models were asked and what they answered, with what happened in
-// the game around it, so that a run can later teach or score a model. docs/training-traces.md describes
-// what is written; this file attaches the recording to an agent.
+// Training traces, as a module of the agent (src/agent/modules.js): records what an agent's models were asked and
+// what they answered, with what happened in the game around it, so that a run can later teach or score a model.
+// docs/training-traces.md describes what is written; this file attaches the recording to an agent.
 //
-// Model calls reach the recorder through hooks in the request path and the Task loop, which call
-// `agent.traces` (see docs/core-hooks.md). Everything else is watched from here, without an edit to the code
-// that does it: this file puts its own function in front of a method of the agent (its chat, its shutdown,
-// the usage meter, each model's plain completion, goals, typed decisions), listens to the bot's events, and
-// watches the agent system's current directive. Each of those passes straight through to the original.
+// Everything reaches the recorder through the kernel: each model request at MODEL_CALL, what the usage meter counts
+// of each answer at MODEL_USAGE, each typed decision at DECISION (src/models/points.js); each message that comes in
+// at MESSAGE, the agent's turn at it at TURN, and what the bot says at REPLY (src/agent/turn/points.js); each mode
+// acting at ACTION (src/agent/action/points.js). The agent system, the prompter, the history and the modes tell
+// the rest as facts (src/utils/facts.js): directives, stops, the Brain's and the Task's tools, goals, replies not
+// used, the memory summary, what a mode says. The bot's own events give the game, the players and the deaths, and
+// the kernel's `end` gives the run's end and why. Nothing of the agent is replaced or wrapped.
 //
-// Recording is on unless `settings.training.capture` is false, and a run that cannot be recorded (a full
-// disk, a folder that cannot be made) plays exactly as one that is not recorded.
+// Recording is on unless `settings.training.capture` is false, and a run that cannot be recorded (a full disk, a
+// folder that cannot be made) plays exactly as one that is not recorded.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import settings from '../settings.js';
+import { defineModule, runAlone } from '../framework/index.js';
+import { DECISION, MODEL_CALL, MODEL_USAGE } from '../../models/points.js';
+import { MESSAGE, REPLY, TURN } from '../turn/points.js';
+import { ACTION } from '../action/points.js';
+import { modeSayingsOf } from '../modes.js';
+import { originOf } from '../turn/origin.js';
 import { TraceRecorder, withoutSecretFields } from './recorder.js';
 import { Traces } from './traces.js';
 
 const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
 
-// Which build of this code made the run: the version in package.json, the commit, and whether files
-// differed from that commit. A copy that is not a git checkout has no commit.
+/** Training traces, as a module of the agent (docs/framework.md). */
+export const training = defineModule({
+    name: 'training',
+    about: 'Records each run\'s model calls and what came of them, for teaching or scoring a model',
+    // On whenever the settings have a `training` block that does not turn capture off, as settings.js's does.
+    enabled: config => Boolean(config.training) && config.training.capture !== false,
+    setup,
+});
+
+/**
+ * Starts recording an agent's run by hand: a test, a live scene, a host of its own.
+ * @param {object} agent
+ * @param {object} [options] - `root`, the folder that holds run folders (`training/<bot>` when not given), and
+ *   `config`, the settings to go by
+ * @returns {{traces: Traces}|null} what `setup` returns, or null when the settings leave it off or nothing could
+ *   be recorded
+ */
+export const installTrainingTraces = (agent, options) => runAlone(training, agent, options);
+
+// Which build of this code made the run: the version in package.json, the release line it is from, the commit, and
+// whether files differed from that commit. A copy that is not a git checkout has no commit. There is one line of
+// releases, `main`; runs from before 3.0.0 can be of the framework line, whose versions had numbers of their own.
 function buildInfo() {
     let version = null, commit = null, dirty = null;
-    try { version = JSON.parse(readFileSync(path.join(REPOSITORY, 'package.json'), 'utf8')).version ?? null; } catch { /* no version */ }
+    try {
+        version = JSON.parse(readFileSync(path.join(REPOSITORY, 'package.json'), 'utf8')).version ?? null;
+    } catch { /* no package.json */ }
     const git = args => execFileSync('git', args, { cwd: REPOSITORY, timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' }).trim();
     try {
         commit = git(['rev-parse', 'HEAD']);
         dirty = git(['status', '--porcelain', '--untracked-files=no']) !== '';
     } catch { /* not a checkout, or no git */ }
-    return { version, commit, dirty };
+    return { version, line: 'main', commit, dirty };
 }
 
-// Every value that must never reach a trace: what keys.json holds, and what the environment holds under a
-// name that says it is a credential.
+// Every value that must never reach a trace: what keys.json holds, and what the environment holds under a name
+// that says it is a credential.
 function knownSecrets(config) {
     const secrets = [];
     try {
@@ -53,278 +82,142 @@ function knownSecrets(config) {
 }
 
 /**
- * Starts recording this agent's run and attaches the recording to the agent, as `agent.traces`.
- * Call it once the agent has its prompter and its bot.
- * @param {object} agent
- * @param {object} [options]
- * @param {object} [options.config] - the settings; `training` is read from them
- * @param {(name: string) => boolean} [options.isBot] - whether a name is another agent's, to tell a bot's chat from a player's
- * @param {string} [options.root] - the folder that holds run folders; `training/<bot>` when not given
- * @param {NodeJS.Process|null} [options.proc] - the process, to end the run when it exits; null to leave it alone
- * @returns {boolean} whether the run is being recorded
+ * @param {object} ctx - the module's context. Its options: `root`, the folder that holds run folders
+ * @returns {{traces: Traces}|null} the run's record, or null when nothing could be recorded (then nothing is
+ *   attached)
  */
-export function installTrainingTraces(agent, { config = settings, isBot = () => false, root = null, proc = process } = {}) {
-    const training = config.training;
-    if (!training || training.capture === false) return false;
+function setup(ctx) {
+    const { agent, config } = ctx;
+    const settings = config.training;
     const recorder = new TraceRecorder({
-        root: root ?? path.join('training', agent.name), botName: agent.name,
-        secrets: knownSecrets(config), maxRunMb: training.maxRunMb,
+        root: ctx.options.root ?? path.join('training', agent.name), botName: agent.name,
+        secrets: knownSecrets(config), maxRunMb: settings.maxRunMb,
     });
-    const traces = new Traces(recorder, { agent, rules: training.rules, includeImages: training.includeImages });
+    const traces = new Traces(recorder, { agent, rules: settings.rules, includeImages: settings.includeImages });
     const prompter = agent.prompter;
     if (!recorder.open({
         fork: buildInfo(),
         mode: { brain: Boolean(prompter?.use_brain), rp: prompter?.profile?.use_rp_agent !== false, functionCalling: Boolean(prompter?.use_tools) },
-        ...(training.scenario && typeof training.scenario === 'object' ? { scenario: training.scenario } : {}),
-    })) return false;
+        ...(settings.scenario && typeof settings.scenario === 'object' ? { scenario: settings.scenario } : {}),
+    })) return null;
     recorder.update({
         settings: recorder.blob(withoutSecretFields({ ...config, profile: undefined })),
         profile: recorder.blob(withoutSecretFields(prompter?.profile ?? {})),
     });
-    agent.traces = traces;
-    if (prompter) prompter.traces = traces;
     traces.event('run_start');
 
+    // The message being answered: who it came from, and whether a model has been asked about it yet. Work stopped
+    // while a player's message is answered, before any model is asked, was stopped by that player. After a model
+    // has answered, whatever stops the work in that message's wake is the model's doing (its `stop` tool).
+    const inbound = new AsyncLocalStorage();
     // Each watcher is attached on its own, so one that does not fit this agent leaves the others in place.
-    for (const watch of [watchUsage, watchModels, watchDecisions, watchChat, watchDirectives, watchBrainTools, watchDrops, watchGoals, watchModes,
-        watchMemory, watchBot, watchEnd])
-        traces.safely(() => watch(agent, traces, { isBot, proc }));
-    return true;
+    for (const watch of [watchModels, watchChat, watchAgentSystem, watchModes, watchMemory, watchBot, watchEnd])
+        traces.safely(() => watch(ctx, traces, inbound));
+    return { traces };
 }
 
-// Puts `around` in front of `target[name]`. `around` is given the original, bound, and the call's arguments.
-function wrap(target, name, around) {
-    const original = target?.[name];
-    if (typeof original !== 'function') return;
-    target[name] = function (...args) { return around.call(this, original.bind(this), ...args); };
-}
-
-// The usage meter runs every request under its role and sees every provider response. Each request gets a
-// slot there, and each response is handed on, which is how a call learns its token counts and cost.
-function watchUsage(agent, traces) {
-    const usage = agent.prompter?.usage;
-    wrap(usage, 'run', (run, role, fn) => traces.inSlot(role, () => run(role, fn)));
-    wrap(usage, 'record', (record, response, ...rest) => {
-        const counted = record(response, ...rest);
-        traces.usage(response, counted);
-        return counted;
-    });
-}
-
-// The plain completions (chat without native tools, code writing, memory summaries, the bot-reply
-// classifier, picture descriptions) go to a model's `sendRequest` or `sendVisionRequest`.
-function watchModels(agent, traces) {
-    const prompter = agent.prompter;
-    const models = new Set([prompter?.chat_model, prompter?.code_model, prompter?.vision_model, prompter?.brain_model,
-        prompter?.task_model, prompter?.rp_model].filter(Boolean));
-    for (const model of models) {
-        wrap(model, 'sendRequest', (send, turns, system, ...rest) => traces.text(model, turns, system, () => send(turns, system, ...rest)));
-        // The asker hands a picture request the signal it gives up on it with.
-        wrap(model, 'sendVisionRequest', (send, turns, system, image, ...rest) =>
-            traces.text(model, turns, system, () => send(turns, system, image, ...rest),
-                { image, signal: rest[0] instanceof AbortSignal ? rest[0] : null }));
-    }
-}
-
-function watchDecisions(agent, traces) {
-    const service = agent.decisions;
-    if (!service?.enabled) return;
-    wrap(service, 'ask', (ask, purpose, state, questions) =>
-        traces.decision(service.config, purpose, state, questions, () => ask(purpose, state, questions), () => service.lastError));
-}
-
-// The message being handled: who it came from, and whether a model has been asked about it yet. Work stopped
-// while a player's message is handled, before any model is asked, was stopped by that player. After a model
-// has answered, whatever stops the work in that message's wake is the model's doing (its `stop` tool).
-const inbound = new AsyncLocalStorage();
-
-// What the bot is told and what it says in the game.
-function watchChat(agent, traces, { isBot }) {
-    wrap(agent, 'handleMessage', (handle, source, message, ...rest) => {
-        if (!source || !message) return handle(source, message, ...rest);
-        const kind = source === 'system' || source === agent.name ? 'system' : isBot(source) ? 'bot' : 'player';
-        if (kind === 'player') traces.recorder.player(source);
-        traces.event('chat_in', { from: source, text: String(message), kind });
-        return inbound.run({ from: source, asked: false }, () => handle(source, message, ...rest));
-    });
-    wrap(traces, 'open', (open, request) => {
+// Each model request, what is counted of each answer, and each typed decision.
+function watchModels(ctx, traces, inbound) {
+    const { agent } = ctx;
+    ctx.intercept(MODEL_CALL, 'record', (next, request, send) => {
         const message = inbound.getStore();
         if (message) message.asked = true;
-        return open(request);
+        return traces.request(request, () => next(request, send));
     });
-    // A reply is routed to whoever it answers and then, unless it goes to another bot's conversation, said in
-    // open chat. openChat is called before routeResponse first waits for anything, so who it is for is known
-    // by the time it is said.
-    let routedTo = null, said = false;
-    wrap(agent, 'openChat', (open, message, ...rest) => {
-        said = true;
-        traces.event('chat_out', { text: String(message), to: routedTo });
-        return open(message, ...rest);
-    });
-    wrap(agent, 'routeResponse', (route, to, message, ...rest) => {
-        routedTo = to ?? null;
-        said = false;
-        try { return route(to, message, ...rest); }
-        finally {
-            if (!said && !agent.shut_up) traces.event('chat_out', { text: String(message), to: routedTo, via: 'bot_conversation' });
-            routedTo = null;
-        }
+    ctx.observe(MODEL_USAGE, ({ outcome, args: [response], result }) => { if (outcome === 'done') traces.usage(response, result); });
+    ctx.intercept(DECISION, 'record', (next, purpose, state, questions, ask) => {
+        const service = agent.decisions;
+        return traces.decision(service?.config, purpose, state, questions, () => next(purpose, state, questions, ask), () => service?.lastError ?? null);
     });
 }
 
-// The Brain's work for the Task is a directive: the agent system holds the one being worked on in
-// `currentDirective`, and keeps how the last one went in `lastDirective`. Watching the first change from
-// nothing to a directive and back gives each directive's start and its end, wherever in the agent system it
-// is started, finished, stopped or replaced.
-function watchDirectives(agent, traces) {
+// What the bot is told and what it says in the game.
+function watchChat(ctx, traces, inbound) {
+    const { agent } = ctx;
+    // Every message, once, where it comes in. One a module took (and answered itself) says so.
+    ctx.observe(MESSAGE, ({ args: [source, message], result }) => {
+        if (!source || !message) return;
+        const origin = originOf(agent, source);
+        const kind = origin === 'system' || origin === 'self' ? 'system' : origin === 'bot' ? 'bot' : 'player';
+        if (kind === 'player') traces.recorder.player(source);
+        traces.event('chat_in', { from: source, text: String(message), kind, ...(result === true ? { taken: true } : {}) });
+    });
+    ctx.intercept(TURN, 'turn', (next, source, ...rest) => inbound.run({ from: source, asked: false }, () => next(source, ...rest)));
+    // Words said: to whom, and whether they went to another bot's conversation in place of the game's chat.
+    ctx.observe(REPLY, ({ args: [to, message], result }) => {
+        if (result !== 'chat' && result !== 'bot') return;
+        traces.event('chat_out', { text: String(message), to: to ?? null, ...(result === 'bot' ? { via: 'bot_conversation' } : {}) });
+    });
+}
+
+// The Brain's work for the Task is a directive. The agent system tells each change of the one being worked on,
+// with how the last one went, wherever it is started, finished, stopped or replaced; and each stop from outside
+// the Brain, each Brain tool's result, each Task tool's end, each goal and each reply it did not use.
+function watchAgentSystem(ctx, traces, inbound) {
+    const { agent } = ctx;
     const system = agent.agentSystem;
-    if (!system) return;
-    let current = system.currentDirective ?? null;
-    const started = directive => traces.event('directive_start', {
-        directiveId: directive.id, objective: directive.objective, briefing: directive.briefing || '', constraints: directive.constraints || '',
-        tools: directive.tools ?? null, model: directive.model ?? null, source: directive.source ?? null,
-        // The Brain request whose directTask made the directive is the Brain's last.
-        byCall: traces.lastCall.get('brain') ?? null,
-    });
-    const ended = directive => {
-        const last = system.lastDirective?.id === directive.id ? system.lastDirective : null;
-        traces.event('directive_end', {
-            directiveId: directive.id,
-            // A directive that left without a recorded outcome was stopped. One whose Task threw is an error.
-            outcome: !last ? 'stopped' : last.error ? 'error' : last.outcome,
-            steps: last?.result?.steps ?? null, summary: last?.result?.chat_response ?? last?.error ?? '',
-            state: traces.botState(),
+    if (system?.events) {
+        const started = directive => traces.event('directive_start', {
+            directiveId: directive.id, objective: directive.objective, briefing: directive.briefing || '', constraints: directive.constraints || '',
+            tools: directive.tools ?? null, model: directive.model ?? null, source: directive.source ?? null,
+            // The Brain request whose directTask made the directive is the Brain's last.
+            byCall: traces.lastCall.get('brain') ?? null,
         });
-    };
-    Object.defineProperty(system, 'currentDirective', {
-        configurable: true, enumerable: true,
-        get: () => current,
-        set: value => {
-            const previous = current;
-            current = value ?? null;
-            traces.safely(() => {
-                if (previous && previous.id !== current?.id) ended(previous);
-                if (current && current.id !== previous?.id) started(current);
+        const ended = (directive, last) => {
+            const done = last?.id === directive.id ? last : null;
+            traces.event('directive_end', {
+                directiveId: directive.id,
+                // A directive that left without a recorded outcome was stopped. One whose Task threw is an error.
+                outcome: !done ? 'stopped' : done.error ? 'error' : done.outcome,
+                steps: done?.result?.steps ?? null, summary: done?.result?.chat_response ?? done?.error ?? '',
+                state: traces.botState(),
             });
-        },
-    });
-    // A stop from outside the Brain: a player's "stop", a death, a shutdown.
-    wrap(system, 'cancelTask', cancel => {
-        const what = system.currentDirective?.objective ?? (system.task?.is_running ? 'conversation' : null);
-        const message = inbound.getStore();
-        if (what) traces.event('interrupt', { by: !message ? 'system' : message.asked ? 'model' : message.from, what });
-        return cancel();
-    });
-}
-
-// The Brain's own tools (directing the Task, goals, speaking) are run by the agent system, which hands the
-// Brain each result as a line of text. The line's first words say how the call went.
-function watchBrainTools(agent, traces) {
-    wrap(agent.agentSystem?.brain, 'recordToolResult', (record, call, result, ...rest) => {
-        const text = String(result);
-        const status = text.startsWith('Error:') ? 'failed' : text.startsWith('NOT executed') ? 'blocked'
-            : text.startsWith('Cancelled') ? 'cancelled' : 'ok';
-        traces.toolEnd(call, { status, text });
-        return record(call, result, ...rest);
-    });
-}
-
-// A reply can come back to nobody: the work it was for was stopped or replaced while the model answered, and
-// whoever asked throws it away. The Task loop says so itself. The agent system and the prompter do not, so
-// each asker's own test is made again here, once the reply is back.
-function watchDrops(agent, traces) {
-    const system = agent.agentSystem, prompter = agent.prompter;
-    // Marks `role`'s newest call as dropped when `ask` made one and `dropped` says its reply went unused.
-    const watch = (target, name, role, dropped, reason) => wrap(target, name, async function (ask, ...args) {
-        const before = traces.lastCall.get(role);
-        const test = traces.safely(() => dropped(...args));
-        const reply = await ask(...args);
-        traces.safely(() => { if (traces.lastCall.get(role) !== before && test?.(reply)) traces.replyDropped(role, reason); });
-        return reply;
-    });
-    if (system) {
-        // The agent system hands each message's work a test of whether it has been interrupted, and asks it
-        // again after every reply. It is kept here while a message is assessed and answered.
-        const turn = new AsyncLocalStorage();
-        wrap(system, 'assess', (assess, source, message, interrupted, ...rest) =>
-            turn.run({ interrupted }, () => assess(source, message, interrupted, ...rest)));
-        wrap(system, 'reply', (reply, source, message, decision, interrupted, ...rest) =>
-            turn.run({ interrupted }, () => reply(source, message, decision, interrupted, ...rest)));
-        const interrupted = () => () => { const test = turn.getStore()?.interrupted; return typeof test === 'function' && Boolean(test()); };
-        watch(system.brain, 'processRequest', 'brain', interrupted);
-        watch(system.rp, 'respond', 'rp', interrupted);
-        // A line put into the character's voice is said only if nothing was stopped while it was rewritten.
-        watch(system.rp, 'transform', 'rp', () => { const generation = system.generation; return () => generation !== system.generation; });
-    }
-    // Without native tools, a reply is dropped when a newer message came in while it was written. The prompter
-    // notes the newest message's time as it starts, before it first waits for anything.
-    wrap(prompter, 'promptConvo', async (prompt, messages, fromPlayer, ...rest) => {
-        const before = traces.lastCall.get('conversation');
-        const asking = prompt(messages, fromPlayer, ...rest);
-        const asked = prompter.most_recent_msg_time;
-        const reply = await asking;
-        traces.safely(() => {
-            if (reply === '' && !fromPlayer && prompter.most_recent_msg_time !== asked && traces.lastCall.get('conversation') !== before)
-                traces.replyDropped('conversation', 'superseded');
+        };
+        ctx.listen(system.events, 'directive', ({ previous, current, last }) => {
+            if (previous) ended(previous, last);
+            if (current) started(current);
         });
-        return reply;
-    });
+        // A stop from outside the Brain: a player's "stop", a death, a shutdown, or the model's own stop tool.
+        ctx.listen(system.events, 'interrupt', ({ what }) => {
+            const message = inbound.getStore();
+            traces.event('interrupt', { by: !message ? 'system' : message.asked ? 'model' : message.from, what });
+        });
+        // The Brain's own tools hand it each result as a line of text, whose first words say how the call went.
+        ctx.listen(system.events, 'brain_tool', ({ call, result }) => {
+            const text = String(result);
+            const status = text.startsWith('Error:') ? 'failed' : text.startsWith('NOT executed') ? 'blocked'
+                : text.startsWith('Cancelled') ? 'cancelled' : 'ok';
+            traces.toolEnd(call, { status, text });
+        });
+        ctx.listen(system.events, 'tool_end', ({ call, result, ms }) => traces.toolEnd(call, result, ms));
+        ctx.listen(system.events, 'goal', fact => traces.event('goal', { ...fact }));
+        ctx.listen(system.events, 'reply_dropped', ({ role, reason }) => traces.replyDropped(role, reason));
+    }
+    // Without native tools, a conversation reply is dropped when a newer message came in while it was written.
+    if (agent.prompter?.events) ctx.listen(agent.prompter.events, 'reply_dropped', ({ role, reason }) => traces.replyDropped(role, reason));
 }
 
-// The Brain's goals. Completing a goal that has an inventory target is checked in code, and the event says
-// how the check came out.
-function watchGoals(agent, traces) {
-    const goals = agent.agentSystem?.brain?.goals;
-    if (!goals) return;
-    wrap(goals, 'addGoal', (add, name, ...rest) => {
-        const goal = add(name, ...rest);
-        traces.event('goal', { op: 'add', name, target: goal?.target ?? null });
-        return goal;
-    });
-    wrap(goals, 'complete', (complete, name, ...rest) => {
-        const target = goals.getGoal(name)?.target ?? null;
-        try {
-            const goal = complete(name, ...rest);
-            traces.event('goal', { op: 'complete', name: goal?.name ?? name, target, verified: target ? true : null });
-            return goal;
-        } catch (error) {
-            traces.event('goal', { op: 'complete', name, target, verified: false, error: String(error?.message || error) });
-            throw error;
-        }
-    });
-    wrap(goals, 'removeGoal', (remove, name, ...rest) => {
-        traces.event('goal', { op: 'remove', name });
-        return remove(name, ...rest);
-    });
-}
-
-// A mode is a reflex that acts without the model (fleeing, eating, defending). Each runs as an action
-// labelled `mode:<name>`, and says what it is doing in the modes' behavior log.
-function watchModes(agent, traces) {
-    let seen = '', modes = null;
-    wrap(agent.actions, 'runAction', (run, label, ...rest) => {
-        if (typeof label === 'string' && label.startsWith('mode:')) {
-            // The log is emptied when it is handed to the model, and what was seen of it goes with it. The
-            // modes are made after the bot joins, so their log is watched from the first mode that runs.
-            if (agent.bot?.modes && agent.bot.modes !== modes) {
-                modes = agent.bot.modes;
-                wrap(modes, 'flushBehaviorLog', flush => { seen = ''; return flush(); });
-            }
-            const log = String(agent.bot?.modes?.behavior_log ?? '');
-            const what = (log.startsWith(seen) ? log.slice(seen.length) : log).trim();
-            seen = log;
-            traces.event('mode', { name: label.slice(5), what });
-        }
-        return run(label, ...rest);
+// A mode is a reflex that acts without the model (fleeing, eating, defending). Each runs as an action labelled
+// `mode:<name>`, and says what it is doing (modes.js, `say`). It is recorded as its action ends, with what the
+// modes said since the last one was recorded.
+function watchModes(ctx, traces) {
+    const modes = ctx.agent.bot?.modes;
+    if (!modes || typeof modes !== 'object') return;
+    let said = '';
+    ctx.listen(modeSayingsOf(modes), 'said', ({ message }) => { said += `${message}\n`; });
+    ctx.observe(ACTION, ({ args: [label] }) => {
+        if (typeof label !== 'string' || !label.startsWith('mode:')) return;
+        traces.event('mode', { name: label.slice(5), what: said.trim() });
+        said = '';
     });
 }
 
 // The bot's memory is a summary a model rewrites as old turns leave the conversation.
-function watchMemory(agent, traces) {
-    wrap(agent.history, 'summarizeMemories', async (summarize, ...args) => {
-        const memory = await summarize(...args);
+function watchMemory(ctx, traces) {
+    const events = ctx.agent.history?.events;
+    if (!events) return;
+    ctx.listen(events, 'summarized', ({ memory }) => {
         if (typeof memory === 'string') traces.event('memory_saved', { hash: traces.recorder.blob(memory, 'txt') });
-        return memory;
     });
 }
 
@@ -332,18 +225,21 @@ function watchMemory(agent, traces) {
 const DEATH_MESSAGE_MS = 2000;
 
 // What the bot's own events tell: the game it joined, who is there, and its deaths.
-function watchBot(agent, traces) {
+function watchBot(ctx, traces) {
+    const { agent } = ctx;
     const bot = agent.bot;
     if (!bot?.on) return;
     const recorder = traces.recorder;
-    bot.once('spawn', () => traces.safely(() => {
+    ctx.at('firstSpawn', () => traces.safely(() => {
         recorder.update({ edition: bot.registry?.version?.type === 'bedrock' ? 'bedrock' : 'java', minecraftVersion: bot.version ?? null });
         for (const name of Object.keys(bot.players || {})) if (name !== agent.name) recorder.player(name);
     }));
-    bot.on('playerJoined', player => { if (player?.username !== agent.name) recorder.player(player?.username); });
+    ctx.listen(bot, 'playerJoined', player => traces.safely(() => {
+        if (player?.username !== agent.name && originOf(agent, player?.username) === 'player') recorder.player(player.username);
+    }));
 
-    // A death is two things from the game, in either order: the bot's death, and the chat line that says how
-    // it died. They are written as one event, which waits a moment for the other half.
+    // A death is two things from the game, in either order: the bot's death, and the chat line that says how it
+    // died. They are written as one event, which waits a moment for the other half.
     let death = null, message = null, timer = null;
     const write = () => {
         clearTimeout(timer);
@@ -351,29 +247,25 @@ function watchBot(agent, traces) {
         death = null; message = null; timer = null;
     };
     const wait = () => { clearTimeout(timer); timer = setTimeout(write, DEATH_MESSAGE_MS); timer.unref?.(); };
-    bot.on('death', () => {
+    ctx.own(() => clearTimeout(timer));
+    ctx.listen(bot, 'death', () => traces.safely(() => {
         death = { pos: traces.botState()?.pos ?? null };
         if (message) write(); else wait();
-    });
-    bot.on('messagestr', (text, _position, json) => {
+    }));
+    ctx.listen(bot, 'messagestr', (text, _position, json) => traces.safely(() => {
         if (!json?.translate?.startsWith?.('death') || !String(text).startsWith(agent.name)) return;
         message = { text: String(text) };
         if (death) write(); else wait();
-    });
+    }));
     traces.flushDeath = write;
 }
 
-// The run ends when the agent shuts itself down, or when its process exits any other way that leaves
-// time to say so. A process that is killed outright leaves a manifest with no `endedAt`.
-function watchEnd(agent, traces, { proc }) {
-    const end = reason => { traces.safely(() => traces.flushDeath?.()); traces.recorder.end(reason); };
-    // cleanKill stops the work in hand before it exits, and that stop is part of the run. So the run
-    // ends when the process does, with the reason cleanKill was given.
-    let reason = null;
-    wrap(agent, 'cleanKill', (kill, message, ...rest) => {
-        reason = String(message ?? 'Killing agent process...');
-        try { return kill(message, ...rest); }
-        finally { end(reason); }
+// The run ends when the agent does, told why: the words it was stopped with (cleanKill's, a signal's), or the
+// exit code of a process that ended any other way. The work in hand is stopped before that, and the stop is part
+// of the run. A process that is killed outright leaves a manifest with no `endedAt`.
+function watchEnd(ctx, traces) {
+    ctx.at('end', (_ctx, { reason = null, code = null } = {}) => {
+        traces.safely(() => traces.flushDeath?.());
+        traces.recorder.end(reason ?? (code === null ? 'ended' : `exit:${code}`));
     });
-    proc?.once?.('exit', code => end(reason ?? `exit:${code}`));
 }

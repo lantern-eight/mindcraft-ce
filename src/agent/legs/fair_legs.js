@@ -53,9 +53,10 @@
 import pf from 'mineflayer-pathfinder';
 import Move from 'mineflayer-pathfinder/lib/move.js';
 import Vec3 from 'vec3';
-import { patchRoutePricing } from '../library/place_costs.js';
+import { patchRoutePricing, placeCostAt } from '../library/place_costs.js';
 import { SPIKES } from '../library/no_ground.js';
 import { editionOf } from '../edition/index.js';
+import { GOTO } from '../body/points.js';
 import { broughtDown, cellsUnder } from './icicle_falls.js';
 
 const legsOf = new WeakMap();      // bot -> its fair legs
@@ -284,6 +285,42 @@ export function fairLegsOf(bot) {
     return legsOf.get(bot) ?? null;
 }
 
+// What a spot in a place the bot's legs turned back from costs a remembered way: enough that no way is followed
+// into one.
+const SHUNNED_PRICE = 20;
+
+/**
+ * Whether the bot's legs turned back from this spot and go round it for now.
+ * @param {object} bot
+ * @param {{x: number, y: number, z: number}} point
+ */
+export const givenUpAt = (bot, point) => !!legsOf.get(bot)?.shunnedAt?.(point.x, point.y, point.z);
+
+/**
+ * What a spot costs a way the bot remembers: what its routes pay to enter the place (a danger zone), and more
+ * in a place its legs turned back from and go round for now. The trail the bot laid going into such a place is
+ * the way it just gave up.
+ * @param {object} bot
+ * @param {{x: number, y: number, z: number}} point
+ */
+export function wayPriceAt(bot, point) {
+    return placeCostAt(bot, point.x, point.y, point.z) + (givenUpAt(bot, point) ? SHUNNED_PRICE : 0);
+}
+
+/**
+ * Has every walk by the pathfinder's goto go by the bot's fair legs, while it has them and for as long as the
+ * module is on: the `look` band of the walk (src/agent/body/points.js). Whoever puts fair legs on a bot
+ * (installFairLegs) calls this once, in its setup.
+ * @param {object} ctx - the module's context
+ */
+export function lookOnWalks(ctx) {
+    const bot = ctx.bot;
+    ctx.intercept(GOTO, 'look', (walk, goal, ...rest) => {
+        const legs = legsOf.get(bot);
+        return legs ? legs.goto(walk, goal, ...rest) : walk(goal, ...rest);
+    });
+}
+
 /**
  * Puts one bot's route planning under fair play.
  *
@@ -302,12 +339,14 @@ export function fairLegsOf(bot) {
  * @param {number} [options.checkEveryMs] - how often the way ahead is checked; 0 for never (tests call check())
  * @param {number} [options.cacheMs] - how long a believed block is kept before it is asked for again
  * @param {() => number} [options.clock] - a clock in ms
+ * @param {(pitch: number, ms: number) => void} [options.glance] - asks the walking look to take a pitch for a
+ *   while (the `WALK_GLANCE` slot of body/points.js); the legs import no framework, so the installer hands it on
  * @param {object} [options.edition] - the edition seam's answers; the ones for the bot's game unless given
  * @returns {{believed: function, check: function, stop: function, replans: number}}
  */
 export function installFairLegs(bot, { getPerception, getEntities = () => getPerception()?.entities() ?? [], sightRange = 24,
     horizon = 16, maxSteps = 24, minGapMs = 400, checkEveryMs = 150, cacheMs = 250, clock = () => performance.now(),
-    wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+    glance = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
     edition = (() => { try { return editionOf(bot.registry); } catch { return null; } })() } = {}) {
     if (typeof getPerception !== 'function') throw new Error('installFairLegs needs getPerception()');
     legsOf.get(bot)?.stop();
@@ -2730,7 +2769,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // knows of between its eye and the cell, the guess costs a look to check, and a player looks before they dig:
     // the room over the steps of a staircase is over the top of a level screen, and taken for rock, has the bot
     // dig its way up a stair that is open. So the first such cell a step within NEAR_REPLAN digs is glanced at,
-    // once from where the bot stands: the walking look takes its pitch for a moment (the walking gaze's `glance`),
+    // once from where the bot stands: the walking look takes its pitch for a moment (`glance`, the `WALK_GLANCE` slot),
     // or the bot looks at it itself when no walk is turning its head. When the glance shows the cell open, the
     // route is planned again with what was seen. A cell behind rock the bot has looked at is left to the dig.
     const GUESS_GLANCE_MS = 500;        // how long the glance is held before the cell is judged
@@ -2764,7 +2803,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
                 const dx = cell.x + 0.5 - eye.x, dz = cell.z + 0.5 - eye.z;
                 const pitch = Math.atan2(cell.y + 0.5 - eye.y, Math.hypot(dx, dz));
                 guessGlance = { cell: { x: cell.x, y: cell.y, z: cell.z }, path, at: t };
-                bot.lookWalkingGaze?.glance?.(pitch, GUESS_GLANCE_HOLD_MS);
+                glance(pitch, GUESS_GLANCE_HOLD_MS);
                 if (!bot.pathfinder?.isMoving?.()) Promise.resolve(bot.look(Math.atan2(-dx, -dz), pitch)).catch(() => {});
                 noteNews();
                 return false;
@@ -2979,8 +3018,8 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // of a corridor looks round it. One that finds no way with a hole still to plug plugs it (plugByHand), and
     // one beside a hole just shut waits for the water it let in to run off its way back (letWaterRunOff); both
     // plan again.
-    const goto = pathfinder?.goto;
-    const gotoLooking = goto && async function (goal, ...rest) {
+    // `walk` is the pathfinder's goto, as the walk pipeline hands it on (lookOnWalks).
+    const gotoLooking = async (walk, goal, ...rest) => {
         const looked = lookedFor === goal;
         lookedFor = null;
         if (!looked) {
@@ -2989,7 +3028,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         }
         for (;;) {
             try {
-                return await goto.call(this, goal, ...rest);
+                return await walk(goal, ...rest);
             } catch (error) {
                 let again = false;
                 if (error?.name === 'NoPath') {
@@ -3024,7 +3063,6 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         noteNews(); // what it sees now is news
         return true;
     }
-    if (gotoLooking) pathfinder.goto = gotoLooking;
 
     // A walk sent by its goal alone (the pathfinder's setGoal, as a reflex that backs away from a mob sends it) has
     // no goto to end when no way is found: its goal stays set, and the pathfinder waits. It looks at that ground as
@@ -3098,6 +3136,12 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             const block = believed(x, y, z);
             return `${block.name}${block.unseen ? '?' : ''}${block.inferred ? '~' : ''}${block.unseen || block.inferred ? ` ${ruleAt(x, y, z)}` : ''}${block.unseen && hangsOverOpenAir(x, y, z) ? ' hang' : ''}`;
         },
+        /**
+         * A walk to a goal by the pathfinder's goto, with the legs' looks: at the way ahead before it sets off,
+         * and at ground a step was refused for when no way is found. `(walk, goal, ...rest)`, where `walk` is the
+         * goto to walk by.
+         */
+        goto: gotoLooking,
         /** How many times a route was planned again because the way ahead was not as believed. */
         get replans() { return replans; },
         /** How many plans were asked for, by why: { ranOut, landingGone, stepGone, stepDearer, unlookedStep, lookedRound, deadEnd, dugOpen, breach, plugged }. */
@@ -3108,7 +3152,6 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
         stop() {
             clearInterval(timer);
             if (pathfinder && pathfinder.thinkTimeout === THINK_MS && thinkBefore !== undefined) pathfinder.thinkTimeout = thinkBefore;
-            if (gotoLooking && pathfinder.goto === gotoLooking) pathfinder.goto = goto;
             for (const [event, listener] of worldListeners) bot.off(event, listener);
             bot.off('blockUpdate', onBlockChange);
             bot.off('physicsTick', onTick);

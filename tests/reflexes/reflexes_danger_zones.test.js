@@ -8,7 +8,6 @@ import { Vec3 } from 'vec3';
 import minecraftData from 'minecraft-data';
 import { createDangerZones, ZONE_KINDS } from '../../src/agent/reflexes/danger_zones.js';
 import { createDangerWatch } from '../../src/agent/reflexes/danger_watch.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
 import { GAME_VERSION } from '../helpers/game_version.js';
 
 const registry = minecraftData(GAME_VERSION);
@@ -83,7 +82,7 @@ test('past the most it keeps, the zone nearest its end goes; nonsense is not not
 
 // ---- The watch ----
 
-// A bot with mobs around it; world.js hands them out through the raw provider.
+// A bot with mobs around it; world.js hands them out through the raw queries.
 function makeAgent(entities = [], { gameMode = 'survival', dimension = 'overworld' } = {}) {
     const listeners = {};
     const bot = {
@@ -105,7 +104,6 @@ function mob(id, name, x, z, { aiming = false } = {}) {
 }
 
 test('illagers in view make one zone, and the behavior log says so once', () => {
-    setWorldQueries(null);
     const zones = createDangerZones({ now: clock() });
     const watch = createDangerWatch({ zones, everyMs: 0 });
     const agent = makeAgent([mob(1, 'pillager', 30, 0), mob(2, 'vindicator', 34, 3), mob(3, 'zombie', 5, 0)]);
@@ -119,7 +117,6 @@ test('illagers in view make one zone, and the behavior log says so once', () => 
 });
 
 test("an evoker is noted and named as a player would, whichever edition's name it has", () => {
-    setWorldQueries(null);
     const zones = createDangerZones({ now: clock() });
     const watch = createDangerWatch({ zones, everyMs: 0 });
     const agent = makeAgent([mob(1, 'evocation_illager', 0.5, 30)]);
@@ -129,7 +126,6 @@ test("an evoker is noted and named as a player would, whichever edition's name i
 });
 
 test('a stand-in where a mob was last seen is not a sighting', () => {
-    setWorldQueries(null);
     const zones = createDangerZones({ now: clock() });
     const watch = createDangerWatch({ zones, everyMs: 0 });
     const ghost = { ...mob(1, 'pillager', 30, 0), lastSeenAt: 5 };
@@ -138,7 +134,6 @@ test('a stand-in where a mob was last seen is not a sighting', () => {
 });
 
 test('a skeleton aiming at the bot makes a zone where it stands; one not aiming does not', () => {
-    setWorldQueries(null);
     const zones = createDangerZones({ now: clock() });
     const watch = createDangerWatch({ zones, everyMs: 0 });
     watch.look(makeAgent([mob(1, 'skeleton', 10, 0)]));
@@ -185,7 +180,6 @@ test('the mob reflex taking cover from a mob aiming makes a zone where the mob s
 });
 
 test('nothing is noted in creative mode, and another dimension forgets every zone', () => {
-    setWorldQueries(null);
     const zones = createDangerZones({ now: clock() });
     const watch = createDangerWatch({ zones, everyMs: 0 });
     watch.look(makeAgent([mob(1, 'pillager', 30, 0)], { gameMode: 'creative' }));

@@ -2,14 +2,16 @@ import * as skills from './library/skills.js';
 import * as world from './library/world.js';
 import * as mc from '../utils/mcdata.js';
 import settings from './settings.js';
-import convoManager from './conversation.js';
 import { heldFrom } from './action_hold.js'; // fork hook (docs/core-hooks.md)
 import { editionOf } from './edition/index.js'; // fork hook (docs/core-hooks.md)
+import { tellOfInterruption } from './turn/interruption.js'; // fork hook (docs/core-hooks.md)
 import { sparedBy } from './library/mob_rule.js'; // fork hook (docs/core-hooks.md)
-import { onBrittleIce, leaveBrittleIce } from './library/brittle_ice.js'; // fork hook (docs/core-hooks.md, 79)
-import { litIcicleOver } from './library/icicles.js'; // fork hook (docs/core-hooks.md, 80)
+import { onBrittleIce, leaveBrittleIce } from './library/brittle_ice.js'; // fork hook (docs/core-hooks.md, 87)
+import { litIcicleOver } from './library/icicles.js'; // fork hook (docs/core-hooks.md, 88)
 import { actOnCombat, TRAVEL } from './combat.js';
 import { worldQueries } from './library/world_queries.js';
+import { selfPrompterOf } from './self_prompting/points.js';
+import { Facts } from '../utils/facts.js';
 
 // What modes say goes to game chat at most once every 2 seconds, and the same line at most once every
 // 30 seconds. Modes update every 300 ms and a reflex that keeps failing fires again on each update, while
@@ -19,10 +21,26 @@ const NARRATION_INTERVAL_MS = 2000;
 const NARRATION_REPEAT_MS = 30000;
 const narrationByAgent = new WeakMap();
 // Decision-relevant local block probes go through world.js's provider, so fair play's sight rules apply.
-const localBlock = (bot, pos) => worldQueries().believedAt(bot, pos);
+const localBlock = (bot, pos) => worldQueries(bot).believedAt(bot, pos);
+
+// What the modes say, told as `said` ({ message }) facts (src/utils/facts.js) to whoever listens (the training
+// recorder), in the order said. Held here and not on the modes, which the model's code can reach.
+const sayings = new WeakMap();
+
+/**
+ * Where an agent's modes tell what they say.
+ * @param {object} modes - the agent's modes (`bot.modes`)
+ * @returns {Facts}
+ */
+export function modeSayingsOf(modes) {
+    let facts = sayings.get(modes);
+    if (!facts) sayings.set(modes, facts = new Facts());
+    return facts;
+}
 
 export function say(agent, message) {
     agent.bot.modes.behavior_log += message + '\n';
+    modeSayingsOf(agent.bot.modes).tell('said', { message });
     agent.bot._last_say = message;
     if (agent.shut_up || !settings.narrate_behavior) return;
     const now = Date.now();
@@ -201,13 +219,13 @@ const modes_list = [
                 // (z1) getting away from an enemy: see combat.js
             }
             else if (idle && onBrittleIce(bot)) {
-                // Fork hook (docs/core-hooks.md, 79): with nothing to do, standing on brittle ice, which gives way
+                // Fork hook (docs/core-hooks.md, 87): with nothing to do, standing on brittle ice, which gives way
                 // under whoever stays on it. An action that walks over it is left to walk.
                 void execute(this, agent, async () => {
                     await leaveBrittleIce(bot);
                 });
             }
-            // Fork hook: out from under an icicle that a light has lit (docs/core-hooks.md, hook 80).
+            // Fork hook: out from under an icicle that a light has lit (docs/core-hooks.md, hook 88).
             else if (idle && Date.now() - (this.left_icicle ?? 0) > 5000 && litIcicleOver(bot)) {
                 // It breaks off at a moment of its own in the next few minutes, and from five blocks up a
                 // falling icicle kills. A bot with something to do walks on; one standing about is the one hit.
@@ -293,7 +311,7 @@ const modes_list = [
         on: true,
         active: false,
         update: async function (agent) {
-            // Fork hook (docs/core-hooks.md, 64): an animal that is someone's is not hunted.
+            // Fork hook (docs/core-hooks.md, 72): an animal that is someone's is not hunted.
             const huntable = world.getNearestEntityWhere(agent.bot, entity => mc.isHuntable(entity) && !sparedBy(agent.bot, entity), 8);
             if (huntable && await world.isClearPath(agent.bot, huntable)) {
                 void execute(this, agent, async () => {
@@ -386,91 +404,6 @@ const modes_list = [
         }
     },
     {
-        name: 'door_closing',
-        description: 'Shut doors, gates and trapdoors behind you after going through them, and go shut ones left open within 10 blocks when idle.',
-        interrupts: ['all'], // it interrupts nothing: a door is shut in passing, with one packet, while the action goes on
-        on: true,
-        active: false,
-        last: 0,
-        last_look: 0,
-        tried: new Map(),
-        update: function (agent) {
-            const bot = agent.bot;
-            if (!skills.watchDoors(bot)) return;
-            const use = (block) => {
-                try { bot._activateBlock(block)?.catch?.(() => {}); } catch (err) { /* refused or gone */ }
-            };
-            const now = Date.now();
-            if (now - this.last < 200) return;
-            this.last = now;
-            const me = bot.entity.position;
-            // how far something is from the middle of a doorway, on the level, and whether it is at its height
-            const flat = (position, door) => Math.hypot(position.x - door.x - 0.5, position.z - door.z - 0.5);
-            const level = (position, door) => Math.abs(position.y - door.y) < 2;
-            const inCell = (position, door) => position.y < door.y + 0.9 && position.y + 1.8 > door.y + 0.1;
-            const occupied = (door) => worldQueries().entities(bot).some(entity => entity !== bot.entity && entity.position
-                && ['player', 'mob', 'hostile', 'animal', 'passive'].includes(entity.type) && flat(entity.position, door) < 0.9 && level(entity.position, door));
-            // what the bot opened is put back as it was, once the bot is through it
-            for (const [key, door] of bot.doors_used) {
-                const block = localBlock(bot, door.position);
-                const open = block && skills.closable(block) ? block.getProperties().open : undefined;
-                // as it was again, and done with: but not before it has been seen changed, since the server's word
-                // that it opened comes a moment after the bot's use of it
-                if (open !== undefined && open !== door.open) door.changed = true;
-                const restored = open === door.open && (door.changed || now - door.at > 2000);
-                if (open === undefined || restored || now - door.at > 60000 || door.tries >= 3) { bot.doors_used.delete(key); continue; }
-                if (open === door.open) continue;
-                // through it: seen in the doorway, or now on the other side of it from where it was opened. A bot at
-                // a sprint is in a doorway for less time than passes between two looks
-                // a trapdoor is gone through up or down: in it is the bot's body across its cell
-                const trap = skills.isTrapdoor(block);
-                const here = flat(me, door.position) < 0.8 && (trap ? inCell(me, door.position) : level(me, door.position));
-                const side = trap ? (me.y + 0.9 - door.position.y - 0.5) * door.from.y
-                    : (me.x - door.position.x - 0.5) * door.from.x + (me.z - door.position.z - 0.5) * door.from.z;
-                // a bot on the ladder under a trapdoor has its head in the trapdoor's cell long before it is through
-                if ((here && !trap) || side < 0) door.entered = true;
-                if (here) continue;
-                // not gone through yet: it is left open for the walk that opened it, for a while
-                if (!door.entered && now - door.at < 8000) continue;
-                if ((!trap && flat(me, door.position) < 1.1) || me.distanceTo(door.position.offset(0.5, 0.5, 0.5)) > 4.5 || now - door.sent < 600) continue;
-                if (occupied(door.position)) continue;
-                door.sent = now;
-                door.tries++;
-                use(block);
-            }
-            // and, with nothing else to do, a door, gate or trapdoor someone left standing open within reach is shut
-            if (!agent.isIdle() || now - this.last_look < 2000) return;
-            this.last_look = now;
-            const doors = world.getNearestBlocksWhere(bot, block => skills.closable(block), 10, 32);
-            for (const block of doors) {
-                const position = block.position;
-                const key = position.toString();
-                if (!block || bot.doors_used.has(key) || now - (this.tried.get(key) ?? 0) < 10000) continue;
-                const properties = block.getProperties(), trap = skills.isTrapdoor(block), door = block.name.endsWith('_door');
-                if (door && properties.half !== 'lower') continue;
-                // a door's frame says whether it stands open (see skills.standsOpen): a gate's or a trapdoor's own word is taken
-                if (door ? !skills.standsOpen(bot, block) : properties.open !== true) continue;
-                if (trap ? flat(me, position) < 0.8 && inCell(me, position) : flat(me, position) < 1.1) continue;
-                if (occupied(position)) continue;
-                // within reach it is shut from where the bot stands: further off, the bot walks over to it first
-                if (me.distanceTo(position.offset(0.5, 0.5, 0.5)) <= 4) {
-                    this.tried.set(key, now);
-                    use(block);
-                    return;
-                }
-                this.tried.set(key, now + 50000); // a walk that fails is not tried again for a minute
-                void execute(this, agent, async () => {
-                    await skills.goToPosition(bot, position.x, position.y, position.z, 3);
-                    const there = localBlock(bot, position);
-                    if (bot.interrupt_code || !there || !skills.closable(there) || there.getProperties().open !== true) return;
-                    if (bot.entity.position.distanceTo(position.offset(0.5, 0.5, 0.5)) > 4.5 || occupied(position)) return;
-                    try { await bot._activateBlock(there); } catch (err) { /* action interrupted or gone */ }
-                });
-                return;
-            }
-        }
-    },
-    {
         name: 'idle_staring',
         description: 'Animation to look around at entities when idle, besides endermen.',
         interrupts: [],
@@ -527,12 +460,12 @@ function isDead(bot) {
 export async function execute(mode, agent, func, timeout=-1) {
     // A mode's update may have been waiting on something when the bot died.
     if (isDead(agent.bot)) return;
-    if (agent.self_prompter.isActive())
-        agent.self_prompter.stopLoop();
+    if (selfPrompterOf(agent).isActive())
+        selfPrompterOf(agent).stopLoop();
     let interrupted_action = agent.actions.currentActionLabel;
     // a mode ranked above the one a waiting command waits on goes ahead of that command (see ModeController.update)
     const waiting_on = agent.actions.waitingOn;
-    const cutIn = !!waiting_on && rankOf(mode.name) < rankOf(waiting_on);
+    const cutIn = !!waiting_on && rankOf(agent.bot.modes, mode.name) < rankOf(agent.bot.modes, waiting_on);
     mode.active = true;
     let code_return = await agent.actions.runAction(`mode:${mode.name}`, async () => {
         await func();
@@ -540,62 +473,98 @@ export async function execute(mode, agent, func, timeout=-1) {
     mode.active = false;
     console.log(`Mode ${mode.name} finished executing, code_return: ${code_return.message}`);
 
-    let should_reprompt = 
-        interrupted_action && // it interrupted a previous action
-        !agent.actions.resume_func && // there is no resume function
-        !agent.self_prompter.isActive() && // self prompting is not on
-        !agent.actions.waitingToStart && // no command is waiting to take over: the model has already chosen what comes next
-        (!code_return.interrupted || code_return.timedout); // this mode action was not interrupted by something else (its own timeout does not count)
-
-    if (should_reprompt) {
-        // auto prompt to respond to the interruption
-        // in a conversation where the other bot hasn't said a word yet, there is no last sender
-        let role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
-        let logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted_action}' was interrupted by ${mode.name}.
-        Your behavior log: ${logs}\nRespond accordingly.`);
-    }
+    // Fork hook (docs/core-hooks.md): whether the model is prompted to respond to the interruption, and in what
+    // words, is decided in one place for the modes and the reflexes.
+    tellOfInterruption(agent, { action: interrupted_action, by: mode.name, result: code_return });
+}
+// Where a mode stands in the agent's own list, its modules' modes among the rest: lower is first, and goes before
+// the others. Unknown names rank last.
+function rankOf(modes, mode_name) {
+    const { list } = stateOf(modes);
+    const rank = list.findIndex(mode => mode.name === mode_name);
+    return rank < 0 ? list.length : rank;
+}
+// The agent's mode of that name. Only a mode's own name finds it: a Map has no "constructor" or "__proto__".
+function modeOf(modes, mode_name) {
+    const mode = typeof mode_name === 'string' ? stateOf(modes).byName.get(mode_name) : undefined;
+    if (!mode) throw new Error(`Unknown mode "${mode_name}".`);
+    return mode;
 }
 
-let _agent = null;
-// Null-prototype map: names like "constructor" or "__proto__" are not modes, whatever the caller sends.
-const modes_map = Object.create(null);
-for (let mode of modes_list) {
-    modes_map[mode.name] = mode;
-}
-// Where a mode stands in modes_list: lower is first, and goes before the others. Unknown names rank last.
-function rankOf(mode_name) {
-    const rank = modes_list.findIndex(mode => mode.name === mode_name);
-    return rank < 0 ? modes_list.length : rank;
-}
-function modeOf(mode_name) {
-    if (typeof mode_name !== 'string' || !Object.hasOwn(modes_map, mode_name))
-        throw new Error(`Unknown mode "${mode_name}".`);
-    return modes_map[mode_name];
-}
-
-// Fork hook (docs/core-hooks.md): what the profile said about each mode, as last loaded, so a mode that a
-// module registers after the profile was read still starts the way the profile asks.
-let loaded_modes = {};
+// Fork hook (docs/core-hooks.md, 69): each agent has its own modes. modes_list above is Mindcraft-CE's, the
+// pattern: an agent's mode controller starts with a copy of each, so a mode's state (on, paused, active, and
+// what its update keeps) is that agent's, and what a module adds goes into that agent's list alone. What the
+// controller keeps is out of reach of the controller object itself, which generated code is handed: the
+// agent, the list and the profile's word on each mode live here, by controller.
+/** Controller -> { agent, list, byName, replaced, loaded }. */
+const states = new WeakMap();
+const stateOf = controller => {
+    const state = states.get(controller);
+    if (!state) throw new Error('These are not an agent\'s modes (initModes makes them)');
+    return state;
+};
 
 /**
- * Fork hook (docs/core-hooks.md): adds a mode from a module of its own, at a chosen place in the list.
- * The place is its priority, as for the modes above: `before` or `after` names the mode it goes next to;
- * with neither, or a name that isn't there, it goes last. A mode of the same name is replaced. A profile
- * that already named it decides whether it is on; otherwise it keeps the `on` it was given.
+ * Fork hook (docs/core-hooks.md): adds a mode from a module of its own to an agent's modes, at a chosen place in
+ * the list. The place is its priority, as for the modes above: `before` or `after` names the mode it goes next
+ * to; with neither, or a name that isn't there, it goes last. A mode of the same name is replaced, and with no
+ * place given the new one takes the old one's. A profile that already named it decides whether it is on;
+ * otherwise it keeps the `on` it was given.
+ * @param {object} modes - the agent's mode controller (`agent.bot.modes`)
  * @param {object} mode - shaped like the modes in modes_list
  * @param {{before?: string, after?: string}} [where]
  */
-export function registerMode(mode, { before = null, after = null } = {}) {
-    const old = modes_list.findIndex(m => m.name === mode.name);
-    if (old >= 0) modes_list.splice(old, 1);
-    const next_to = modes_list.findIndex(m => m.name === (before ?? after));
-    const at = next_to < 0 ? modes_list.length : before ? next_to : next_to + 1;
+export function registerMode(modes, mode, { before = null, after = null } = {}) {
+    const { list, byName, replaced, loaded } = stateOf(modes);
+    const old = list.findIndex(m => m.name === mode.name);
+    if (old >= 0) {
+        if (list[old] !== mode) replaced.set(mode, list[old]);
+        list.splice(old, 1);
+    }
+    const next_to = list.findIndex(m => m.name === (before ?? after));
+    const at = next_to < 0 ? (old >= 0 && !before && !after ? old : list.length) : before ? next_to : next_to + 1;
     mode.active = false;
     mode.paused = false;
-    if (loaded_modes[mode.name] !== undefined) mode.on = loaded_modes[mode.name];
-    modes_list.splice(at, 0, mode);
-    modes_map[mode.name] = mode;
+    if (loaded[mode.name] !== undefined) mode.on = loaded[mode.name];
+    list.splice(at, 0, mode);
+    byName.set(mode.name, mode);
+}
+
+/**
+ * Fork hook (docs/core-hooks.md): takes a mode out that registerMode added, and puts the mode it replaced back
+ * in its place. A mode another has replaced is taken out from under that one, so it does not come back when that
+ * one goes. A mode that is not there (any more) is left alone.
+ * @param {object} modes - the agent's mode controller
+ * @param {object} mode
+ * @returns {boolean} whether it was taken out
+ */
+export function unregisterMode(modes, mode) {
+    const { list, byName, replaced } = stateOf(modes);
+    const at = list.indexOf(mode);
+    if (at < 0) {
+        for (let above = byName.get(mode?.name); above; above = replaced.get(above)) {
+            if (replaced.get(above) !== mode) continue;
+            if (replaced.has(mode)) replaced.set(above, replaced.get(mode));
+            else replaced.delete(above);
+            replaced.delete(mode);
+            return true;
+        }
+        return false;
+    }
+    list.splice(at, 1);
+    byName.delete(mode.name);
+    const before = replaced.get(mode);
+    if (before) {
+        replaced.delete(mode);
+        list.splice(at, 0, before);
+        byName.set(before.name, before);
+    }
+    return true;
+}
+
+/** Fork hook (docs/core-hooks.md): the mode of an agent's that has a name, or null: for the code that keeps the list. */
+export function modeNamed(modes, name) {
+    return stateOf(modes).byName.get(name) ?? null;
 }
 
 class ModeController {
@@ -611,27 +580,27 @@ class ModeController {
     }
 
     exists(mode_name) {
-        return typeof mode_name === 'string' && Object.hasOwn(modes_map, mode_name);
+        return typeof mode_name === 'string' && stateOf(this).byName.has(mode_name);
     }
 
     setOn(mode_name, on) {
-        modeOf(mode_name).on = Boolean(on);
+        modeOf(this, mode_name).on = Boolean(on);
     }
 
     isOn(mode_name) {
-        return modeOf(mode_name).on;
+        return modeOf(this, mode_name).on;
     }
 
     isPaused(mode_name) {
-        return this.exists(mode_name) && !!modes_map[mode_name].paused;
+        return this.exists(mode_name) && !!stateOf(this).byName.get(mode_name).paused;
     }
 
     pause(mode_name) {
-        modeOf(mode_name).paused = true;
+        modeOf(this, mode_name).paused = true;
     }
 
     unpause(mode_name) {
-        const mode = modeOf(mode_name);
+        const mode = modeOf(this, mode_name);
         //if  unpause func is defined and mode is currently paused
         if (mode.unpause && mode.paused) {
             mode.unpause();
@@ -640,7 +609,7 @@ class ModeController {
     }
 
     unPauseAll() {
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             if (mode.paused) console.log(`Unpausing mode ${mode.name}`);
             this.unpause(mode.name);
         }
@@ -648,7 +617,7 @@ class ModeController {
 
     getMiniDocs() { // no descriptions
         let res = 'Agent Modes:';
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             let on = mode.on ? 'ON' : 'OFF';
             res += `\n- ${mode.name}(${on})`;
         }
@@ -657,12 +626,12 @@ class ModeController {
 
     // every mode as data, for the MindServer page
     getList() {
-        return modes_list.map(mode => ({ name: mode.name, description: mode.description, on: !!mode.on }));
+        return stateOf(this).list.map(mode => ({ name: mode.name, description: mode.description, on: !!mode.on }));
     }
 
     getDocs() {
         let res = 'Agent Modes:';
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             let on = mode.on ? 'ON' : 'OFF';
             res += `\n- ${mode.name}(${on}): ${mode.description}`;
         }
@@ -670,26 +639,29 @@ class ModeController {
     }
 
     async update() {
-        if (isDead(_agent.bot)) return;
+        const { agent, list } = stateOf(this);
+        if (isDead(agent.bot)) return;
         // an action is about to take over. a mode that started now would stand in line behind it and interrupt it
         // the moment it began, before it has a name, so the model would not be told. it can interrupt it once it runs.
         // A command that waits for a mode's action to finish holds back only that mode and the ones ranked below it:
         // the ones above (drowning, lava, low health) still run, as they do during that mode's action, and go
         // ahead of the command
-        const waiting_on = _agent.actions?.waitingOn ?? null;
-        if (_agent.actions?.waitingToStart && waiting_on === null) return;
-        if (_agent.isIdle()) {
+        const waiting_on = agent.actions?.waitingOn ?? null;
+        if (agent.actions?.waitingToStart && waiting_on === null) return;
+        if (agent.isIdle()) {
             this.unPauseAll();
         }
         this.round = (this.round ?? 0) + 1;
-        for (let mode of modes_list) {
-            if (waiting_on !== null && rankOf(mode.name) >= rankOf(waiting_on)) break;
-            if (heldFrom(_agent, `mode:${mode.name}`)) continue; // fork hook: a reflex is holding starts (action_hold.js)
-            let interruptible = mode.interrupts.some(i => i === 'all') || mode.interrupts.some(i => i === _agent.actions.currentActionLabel);
-            if (mode.on && !mode.paused && !mode.active && (_agent.isIdle() || interruptible)) {
+        // ranked in the agent's own list, with its modules' modes in it
+        const waiting_rank = waiting_on === null ? Infinity : rankOf(this, waiting_on);
+        for (let mode of list) {
+            if (rankOf(this, mode.name) >= waiting_rank) break;
+            if (heldFrom(agent, `mode:${mode.name}`)) continue; // fork hook: a reflex is holding starts (action_hold.js)
+            let interruptible = mode.interrupts.some(i => i === 'all') || mode.interrupts.some(i => i === agent.actions.currentActionLabel);
+            if (mode.on && !mode.paused && !mode.active && (agent.isIdle() || interruptible)) {
                 // a mode that throws is passed over this time: the ones after it still run
                 try {
-                    await mode.update(_agent);
+                    await mode.update(agent);
                 } catch (err) {
                     console.error(`Error in mode ${mode.name}:`, err);
                 }
@@ -706,7 +678,7 @@ class ModeController {
 
     getJson() {
         let res = {};
-        for (let mode of modes_list) {
+        for (let mode of stateOf(this).list) {
             res[mode.name] = mode.on;
         }
         return res;
@@ -714,8 +686,9 @@ class ModeController {
 
     loadJson(json) {
         if (!json || typeof json !== 'object') return;
-        loaded_modes = { ...loaded_modes, ...json }; // fork hook: kept for modes registered later
-        for (let mode of modes_list) {
+        const state = stateOf(this);
+        state.loaded = { ...state.loaded, ...json }; // fork hook: kept for modes registered later
+        for (let mode of state.list) {
             if (Object.hasOwn(json, mode.name) && json[mode.name] != undefined) {
                 mode.on = Boolean(json[mode.name]);
             }
@@ -724,9 +697,12 @@ class ModeController {
 }
 
 export function initModes(agent) {
-    _agent = agent;
     // the mode controller is added to the bot object so it is accessible from anywhere the bot is used
-    agent.bot.modes = new ModeController();
+    const modes = new ModeController();
+    // Fork hook (docs/core-hooks.md, 69): the agent's own copies of the stock modes.
+    const list = modes_list.map(mode => ({ ...mode }));
+    states.set(modes, { agent, list, byName: new Map(list.map(mode => [mode.name, mode])), replaced: new WeakMap(), loaded: {} });
+    agent.bot.modes = modes;
     // In cheat or creative mode the bot can place blocks it doesn't have. With restrict_to_inventory it places
     // only what it carries, as in survival. A profile can set it for one bot.
     agent.bot.restrict_to_inventory = Boolean(agent.prompter.profile?.restrict_to_inventory ?? settings.restrict_to_inventory ?? false);

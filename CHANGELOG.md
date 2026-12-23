@@ -9,6 +9,74 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-23
+
+This fork moves onto a framework: fair play, world memory, the reflexes and every other feature are now modules that plug
+into one small kernel, which Mindcraft-CE has taken too. For someone running the bot little changes: settings, commands
+and what the bot has saved stay as they were. A module of your own can now join in without editing the agent, and code
+that was built on this fork's old setters has to move. Several fixes came with it, among them a gate that opened again
+behind the bot and, on Bedrock Edition, a slow crafting table that ended the whole agent. Until now the framework was a
+line of releases of its own (`framework-v2.1.0` was the last, [its changelog](CHANGELOG-framework.md)); with this release
+there is one line again. It is built on Mindcraft-CE's commit `8aa43f5b`, as 2.4.0 is.
+
+### Added
+
+- **Modules of your own.** The new `extra_modules` setting names modules in an `extra_modules/` folder, which are set up
+  with the built-in ones when an agent starts. A module can answer what the agent asks, stand in the way of what it does
+  (a dig, a look, a chat message, a request to its model), and add commands and modes, without editing the agent.
+  [`docs/framework.md`](docs/framework.md) says how to write one.
+
+### Changed
+
+- **Every feature is a module of one framework.** Fair play, world memory, the reflexes and the rest are on one list
+  (`src/agent/modules.js`) and attach through a kernel, at points made for them, where each put its own functions in
+  place of the bot's and the agent's before. Settings, commands and what the bot has saved stay as they were. A module
+  whose setting is on and that fails to set up now stops the agent with its name in the error.
+- **For code built on this fork: the old ways to attach are gone.** `registerCommand`,
+  `setWorldQueries`, `setTravelGuide`, `setLongWalk`, the links world memory was handed and the other setters beside the
+  skills are replaced by registries, slots and pipelines ([`docs/framework.md`](docs/framework.md)). What a module adds to
+  the commands or the modes belongs to the agent it was set up on, not to every agent of the process.
+- **A stopped agent gives its modules a moment to save.** Every exit, a stop asked by the MindServer or Ctrl-C included,
+  first waits up to 3 seconds for them, and the bot does nothing more meanwhile.
+- **The model is offered only what the agent has.** With vision off, or under fair play, `!lookAtPlayer` and
+  `!lookAtPosition` are not on its list of commands, where they stood only to answer that vision was off. And the
+  examples in the prompt leave out any that use a command the agent hasn't got: the default profile's taught the model to
+  call `!lookAtPlayer` with no camera.
+- **The gym keeps the traces of a model that may never be trained on, apart from the rest.** It deleted them, and with
+  them the best view of a fault in the bot that such a model ran into. They now go to `server_data/debug-traces/`, for
+  finding faults with, where nothing that makes a training set looks. See [docs/gym.md](docs/gym.md).
+- **A start no longer prints a leak warning for the bot's own modules.** Node warns at the eleventh listener of an event,
+  and the bot's physics tick has more than that, every one of them taken off again when its module goes.
+
+### Fixed
+
+- **On Bedrock Edition a crafting table that is slow to open no longer ends the bot.** When a table, a furnace or a chest
+  hadn't opened in time, as on a busy computer, the failure reached nobody and took the whole agent down with it, in the
+  middle of its work. The craft or the smelt now fails with the reason, and the bot goes on. The fix is in the mineflayer
+  fork (`v4.39.0-int.9`).
+- **A gate the bot shut behind it stays shut.** Once through, the bot turns round to shut the gate, about a second for
+  a head that turns as a player's does. A helper that opens doors for a bot standing stuck took a slow turn for that,
+  and opened the gate again right after. A bot that stands to click, dig or place on its way is not stuck now.
+- **A gate is also shut when the bot plans its way again right in front of it,** and when a click planned to shut it was
+  refused. The click that shuts a gate is part of the route: a route planned with the gate already open and the bot not
+  yet through it had none, and a refused one used it up.
+- **`blocked_actions` blocks a module's commands too.** The block was applied once, before the modules added their
+  commands, so `!recall`, `!explore` and the like could still be run when listed. A profile that blocks `!entities` or
+  `!nearbyBlocks` no longer fails every prompt that has `$STATS`.
+- **A reflex that ran out of time still tells the model.** When a threat reflex cut an action short and its own action
+  then timed out (no way out of the lava, no air found), the model was not told its action had stopped, and the bot stood
+  still.
+- **A player's leave to hunt is used up only by a hit.** With good neighbor's `protect_animals` on, a swing refused for
+  reach used up the player's `!allowHunt` too.
+- **A good-neighbor word that can't be read reaches the model.** A player's `!allowBreak`, `!allowHunt` or protected area
+  that failed to be read was dropped, and the bot never answered it.
+- **What the MindServer page's user asks for is no player's.** The page sends chat and commands as `ADMIN` when its user
+  gives no name, and a chest the bot placed or a build it kept on such a request was put down as belonging to a player of
+  that name. It now has no owner.
+- **`corridors` in a profile counts with fair play on too.** It did with fair play off; with it on, only the setting in
+  `settings.js` was read.
+- **A camera that can't start no longer stops the agent.** The reason is kept, and the look commands give it.
+
 ## [2.4.0] - 2026-12-23
 
 A release of fixes, on both editions, for what three code reviews and long rounds of testing turned up. Conversations
@@ -4138,7 +4206,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...v3.0.0
 [2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...v2.2.0

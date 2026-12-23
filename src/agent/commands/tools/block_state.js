@@ -11,10 +11,10 @@ const coordinate = name => new Property(name, `Block ${name.toUpperCase()} coord
 // bot hasn't seen comes back as unseen, not as the block the server sent. What the bot believes is there: open
 // air it has looked through counts as air.
 export function blockSnapshot(bot, pos) {
-    const block = worldQueries().believedAt(bot, pos);
+    const block = worldQueries(bot).believedAt(bot, pos);
     const position = {x: pos.x, y: pos.y, z: pos.z};
-    if (!block) return worldQueries().whyNoBlock(bot, pos) === 'unseen' ? {position, loaded: false, seen: false} : {position, loaded: false};
-    // Fork hook (docs/core-hooks.md, 63): the state's properties come from the edition seam, under the names a
+    if (!block) return worldQueries(bot).whyNoBlock(bot, pos) === 'unseen' ? {position, loaded: false, seen: false} : {position, loaded: false};
+    // Fork hook (docs/core-hooks.md, 71): the state's properties come from the edition seam, under the names a
     // builder uses on either edition of the game. A block the bot only remembers, by its name alone, has no state
     // to report: it says so (`stateSeen: false`) instead of giving the block's default state as if it were seen.
     // Whether the block has a state at all is asked of its kind, since a remembered crop gives no properties.

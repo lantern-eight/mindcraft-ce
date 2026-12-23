@@ -136,19 +136,18 @@ export function createGrants({ now = Date.now, ttlMs = TTL_MS } = {}) {
 }
 
 /**
- * Listens for grants in the chat (player_words.js): a player's own message that is a grant is taken here and
+ * Takes grants out of the chat (player_words.js): a player's own message that is a grant is taken here and
  * answered, and never reaches the model. Nobody but a player can grant.
- * @param {object} agent
+ * @param {object} ctx - the module's context
  * @param {object} options
  * @param {object} options.grants - from createGrants
- * @param {(name: string) => boolean} [options.isBot] - is this the name of another bot?
+ * @param {(source: any) => string} [options.origin] - who a message is from (turn/origin.js)
  * @param {(text: string) => void} [options.say] - how the bot answers
  * @param {() => boolean} [options.ownersKnown] - whether the bot knows whom it built each kept block for (world
  *   memory is on). Without that a big box would free nothing, so it is turned down, said plainly
- * @returns {{stop: () => void}}
  */
-export function grantListener(agent, { grants, isBot = () => false, say = text => agent.openChat?.(text), ownersKnown = () => true }) {
-    return listenToPlayers(agent, { isBot, take(source, message) {
+export function takeGrants(ctx, { grants, origin, say = text => ctx.agent.openChat?.(text), ownersKnown = () => true }) {
+    listenToPlayers(ctx, { origin, take(source, message) {
         const asked = parseGrant(message);
         if (!asked) return false;
         if (asked.error) say(asked.error);

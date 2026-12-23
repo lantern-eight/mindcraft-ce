@@ -8,8 +8,10 @@ import { Vec3 } from 'vec3';
 import { GoalBesideCell, lookForMissingDrop } from '../../src/agent/fairplay/missing_drop.js';
 import { watchLooks } from '../../src/agent/perception/look_around.js';
 import { screenOf } from '../../src/agent/perception/sight.js';
-import { lookForDrop, setDropLook } from '../../src/agent/library/drop_look.js';
+import { lookForDrop } from '../../src/agent/library/drop_look.js';
 import { collectBlocks } from '../../src/agent/library/mining.js';
+import { DROP_LOOK } from '../../src/agent/library/points.js';
+import { answer } from '../helpers/slots.js';
 
 /** A bot standing at `at`, seeing through a screen unless `narrow` is false, that records its looks and walks. */
 function seeker({ at = new Vec3(0.5, 64, 0.5), narrow = true, walkTo = null } = {}) {
@@ -128,13 +130,13 @@ function quarry(gains) {
 test('gathering looks for a drop only when a break gave nothing, then picks up again', async () => {
     const { bot, options, pickups, found } = quarry([true, false]);
     const asked = [];
-    setDropLook(bot, async (b, cell) => { asked.push(cell.toString()); found(); return true; });
+    answer(bot, DROP_LOOK, async (b, cell) => { asked.push(cell.toString()); found(); return true; });
     const result = await collectBlocks(bot, 'stone', 2, options);
     assert.equal(result.status, 'ok', result.text);
     assert.deepEqual(asked, [new Vec3(1, 63, 0).toString()], 'only the second block, whose drop did not come');
     assert.equal(pickups(), 3, 'a pickup per block, and one more after the look');
     assert.match(result.text, /acquired 2 cobblestone/);
-    setDropLook(bot, null);
+    answer(bot, DROP_LOOK, null);
 });
 
 test('with no way of looking installed, gathering is as before: one pickup a block', async () => {

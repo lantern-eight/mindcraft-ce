@@ -3,15 +3,16 @@
 // and the things that happen between calls.
 //
 // The recorder (recorder.js) only writes. This file knows what a record is made of. Its methods are what the
-// hooks in the request path and the Task loop call, and what install.js calls for everything it watches from
-// outside. None of them throws, and each does nothing once the run has stopped recording.
+// module (index.js) calls from the points it stands at and the facts it listens to. None of them throws, and
+// each does nothing once the run has stopped recording.
 //
-// A model call is recorded as the model was given it. The request path opens a call with what it is about to
-// send; the sender reports the conversation after its own last changes to it (old images dropped, building
-// inspections shortened) and before it is reshaped for one provider's API; the reply or the error closes the
-// call, and one line is written. Token counts, the model a router really used and the reason the reply ended
-// are only in the provider's raw response, which the usage meter sees: each request runs in a slot of its
-// own (an AsyncLocalStorage), and what the meter reports while that request is out is added to its call.
+// A model call is recorded as the model was given it. Each request reaches the module at MODEL_CALL
+// (src/models/points.js) with what is about to be sent, and for a native tool request the conversation after
+// the prompter's own last changes to it (old images dropped, building inspections shortened) and before it is
+// reshaped for one provider's API; the reply or the error closes the call, and one line is written. Token
+// counts, the model a router really used and the reason the reply ended are only in the provider's raw
+// response, which the usage meter sees (MODEL_USAGE): each request runs in a slot of its own (an
+// AsyncLocalStorage), and what the meter reports while that request is out is added to its call.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isFreshTurn } from '../../models/prompt_layout.js';
 import { codeAgentResponseFormat, executorCodeAgentResponseFormat } from '../agents/responseFormat.js';
@@ -69,19 +70,9 @@ export class Traces {
     get recording() { return this.recorder.recording; }
 
     /**
-     * Runs one request in a slot of its own, so that what the usage meter reports while it is out reaches the
-     * call it belongs to. install.js puts this around the usage meter's own `run`.
-     * @param {string} role
-     * @param {() => any} fn
-     */
-    inSlot(role, fn) {
-        return this.slots.run({ role, call: null, decision: null }, fn);
-    }
-
-    /**
      * Opens a model call that is about to be sent.
      * @param {object} request
-     * @param {string} request.role - the role the request is made under
+     * @param {string} request.role - the role the request is recorded under
      * @param {'tools'|'text'} [request.kind] - `tools` for the native tool request path, `text` for a plain completion
      * @param {object} request.model - the model object
      * @param {string} [request.system] - the system prompt as sent
@@ -102,7 +93,8 @@ export class Traces {
     }
 
     /**
-     * Records that a tool call ended. Called by the Task loop with the result as the model will be shown it.
+     * Records that a tool call ended, with the result as the model will be shown it: a Task tool's, or a Brain
+     * tool's (as the line of text the Brain is handed, with a status read from it).
      * @param {{id: string, name: string}} call - the model's tool call
      * @param {{status: string, text: string, code?: string, attachments?: object[]}} result
      * @param {number} [durationMs]
@@ -140,37 +132,39 @@ export class Traces {
     }
 
     /**
-     * Runs a plain completion (a model's `sendRequest` or `sendVisionRequest`) and records it. A request made
-     * inside another recorded call is part of that call and is not recorded again.
-     * @param {object} model
-     * @param {object[]} turns
-     * @param {string} system
-     * @param {() => Promise<any>} send - makes the request
-     * @param {{image?: Buffer|null, signal?: AbortSignal|null}} [options] - `image` for a picture request;
-     *     `signal` is the one the asker gave up on the request with, when it has one
+     * Runs one model request (MODEL_CALL, src/models/points.js) and records it. A request made while another
+     * recorded call is out in the same slot is part of that call and is not recorded again.
+     * @param {object} request - what is asked, as MODEL_CALL is handed it
+     * @param {() => Promise<any>} send - sends it on
+     * @returns {Promise<any>} what the model answered
      */
-    async text(model, turns, system, send, { image = null, signal = null } = {}) {
+    async request(request, send) {
         const slot = this.slots.getStore();
         if (!this.recording || (slot?.call && !slot.call.done)) return await send();
-        if (!slot) return await this.inSlot('text', () => this.text(model, turns, system, send, { image, signal }));
-        const messages = Array.isArray(turns) ? turns : [];
+        const { role: asker = 'text', kind = 'text', model = null, system = '', tools = [], responseFormat = null, messages: given,
+            sent, fresh = null, prepared = null, image = null, signal = null } = request ?? {};
+        const messages = Array.isArray(given) ? given : [];
         // A picture request is `vision` whichever role asked for it. Only the vision role's own requests are
         // made from the profile's picture template; another role's bring their own instructions.
-        const role = image ? 'vision' : slot.role;
-        const call = this.open({ role, kind: 'text', model, system, messages, sent: messages, image,
-            template: image && slot.role !== 'vision' ? null : undefined });
-        call?.sent(messages, model?.params, model?.model_name);
-        try {
-            const reply = await send();
-            // The asker stops waiting when its signal fires, and a provider that does not watch the signal
-            // answers anyway. That answer reached nobody.
-            if (signal?.aborted) call?.fail(signal.reason);
-            else call?.reply(typeof reply === 'string' ? reply : JSON.stringify(reply ?? null), []);
-            return reply;
-        } catch (error) {
-            call?.fail(error);
-            throw error;
-        }
+        const role = kind === 'text' && image ? 'vision' : asker;
+        return await this.slots.run({ role, call: null, decision: null }, async () => {
+            const call = this.open({ role, kind, model, system, tools, responseFormat, messages, sent: sent ?? messages, fresh, image,
+                template: kind === 'text' && image && asker !== 'vision' ? null : undefined });
+            if (prepared) call?.sent(prepared.history, prepared.params, prepared.model);
+            else call?.sent(messages, model?.params, model?.model_name);
+            try {
+                const reply = await send();
+                // The asker stops waiting when its signal fires, and a provider that does not watch the signal
+                // answers anyway. That answer reached nobody.
+                if (kind === 'text' && signal?.aborted) call?.fail(signal.reason);
+                else if (kind === 'tools') call?.reply(reply?.[0], reply?.[1]);
+                else call?.reply(typeof reply === 'string' ? reply : JSON.stringify(reply ?? null), []);
+                return reply;
+            } catch (error) {
+                call?.fail(error);
+                throw error;
+            }
+        });
     }
 
     /**

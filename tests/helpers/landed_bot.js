@@ -5,8 +5,9 @@ import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { Vec3 } from 'vec3';
 import { startTickPhase } from '../../src/utils/tick.js';
-import { installReflexes } from '../../src/agent/reflexes.js';
-import { installTurnSpeed, CONTROLLER_DEGREES_PER_SECOND } from '../../src/agent/fairplay/turn_speed.js';
+import { paceLooks, CONTROLLER_DEGREES_PER_SECOND } from '../../src/agent/fairplay/turn_speed.js';
+import { attach } from './attach.js';
+import { installReflexes } from './tick_reflexes.js';
 
 const VERSION = '1.21.11';
 
@@ -46,7 +47,7 @@ export function landedBot({ floor, x, speed, reflexes = false, methods = {} }) {
         controlState: { forward: false, back: false, left: false, right: false, jump: false, sprint: false, sneak: false },
         blockAt: pos => world.getBlock(pos.floored()),
         look: async (yaw, pitch) => { bot.entity.yaw = yaw; bot.entity.pitch = pitch; },
-        on: events.on.bind(events), off: events.off.bind(events), once: events.once.bind(events),
+        on: events.on.bind(events), off: events.off.bind(events), once: events.once.bind(events), removeListener: events.off.bind(events),
         ...methods,
     };
     bot.setControlState = (control, on) => { const was = bot.controlState[control]; bot.controlState[control] = on; if (control === 'jump' && on && !was) bot.jumpQueued = true; };
@@ -59,7 +60,7 @@ export function landedBot({ floor, x, speed, reflexes = false, methods = {} }) {
     }
     const physics = Physics(registry, world);
     const waiting = [];
-    installTurnSpeed(bot, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) });
+    const pacer = attach(bot, ctx => paceLooks(ctx, { getSpeed: () => CONTROLLER_DEGREES_PER_SECOND, wait: () => new Promise(resolve => waiting.push(resolve)) }));
     /** The keys held, joined with a plus. */
     const pressed = () => Object.keys(bot.controlState).filter(k => bot.controlState[k]).join('+');
     /** The physics moves the bot by the keys as they are. */
@@ -90,5 +91,5 @@ export function landedBot({ floor, x, speed, reflexes = false, methods = {} }) {
         await move();
         return keys;
     };
-    return { bot, walkTick, move, pressed, tick: () => events.emit('physicsTick') };
+    return { bot, pacer, walkTick, move, pressed, tick: () => events.emit('physicsTick') };
 }

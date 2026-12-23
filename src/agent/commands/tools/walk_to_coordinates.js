@@ -58,7 +58,7 @@ function nearbyObstacles(bot, target) {
  * is refused.
  */
 export function destinationUnloaded(bot, goalPos) {
-    return worldQueries().whyNoBlock(bot, goalPos) === 'unloaded' && !bot.blockAt(goalPos);
+    return worldQueries(bot).whyNoBlock(bot, goalPos) === 'unloaded' && !bot.blockAt(goalPos);
 }
 
 /**

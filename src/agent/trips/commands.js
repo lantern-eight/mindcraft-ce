@@ -9,6 +9,7 @@
 import pf from 'mineflayer-pathfinder';
 import * as skills from '../library/skills.js';
 import { WAYS, setTripWay } from '../library/trip_way.js';
+import { asAction } from '../action/as_action.js';
 
 // How near a trip to a column ends, in blocks across.
 export const XZ_WITHIN = 1;
@@ -69,19 +70,6 @@ export async function goToColumn(bot, x, z, { way = 'any', goToGoal = skills.goT
     skills.log(bot, `Unable to reach ${Math.round(x)}, ${Math.round(z)}: you are ${Math.round(away)} blocks away across the map.`
         + (HELD_TO[way] ? ` ${HELD_TO[way]}` : ''));
     return false;
-}
-
-/** Runs a command's body as one of the bot's actions, as the built-in action commands do. */
-function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
 }
 
 /**

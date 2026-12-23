@@ -27,13 +27,14 @@
 //   - With nothing to fight or shoot, Mindcraft-CE's small answers: a slime or a magma cube in reach is swiped
 //     at where the bot stands, whatever it is doing (cubeToSwipe), and with phantoms in view and no bow the
 //     weapon is put in hand while the bot is idle (armForPhantoms).
-import convoManager from '../conversation.js';
+import { tellOfInterruption } from '../turn/interruption.js';
 import * as world from '../library/world.js';
 import { log, fightArchers, shootFlyers } from '../library/skills.js';
 import { describeDirection } from '../perception/perception.js';
 import { ARCHERS, armForPhantoms, chooseFight, cubeToSwipe, joinsFight, fightScope, shotTargets, LOW_HEALTH } from './mob_decide.js';
 import { bestWeapon } from './decide.js';
 import { editionOf } from '../edition/index.js';
+import { handBusy, takeHand } from '../hand.js';
 import { fightMelee } from './melee.js';
 import { inBowShot, mobsAround, mobInView, ordersFor, say, selfOf } from './mobs.js';
 import { CLAIM_MS } from './claims.js';
@@ -53,10 +54,9 @@ const SWIPE_MS = 600; // between swipes at a slime or a magma cube in reach
  * @param {object} options.claims - shared with the mob reflex (claims.js)
  * @param {object} [options.orders] - the standing orders (orders.js); none means the bot's own judgment
  * @param {object} [options.shield] - the bot's shield (shield.js); none: the fight has no shield
- * @param {object} [options.use] - the use-item channel (item_use.js)
  * @param {() => number} [options.now]
  */
-export function createFightReflex({ claims, orders = null, shield = null, use = null, now = Date.now }) {
+export function createFightReflex({ claims, orders = null, shield = null, now = Date.now }) {
     const givenUp = new Map(); // mob id -> until when
     const told = new Map();
     const dying = new Set();
@@ -126,7 +126,7 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
                 const window = shotWindow(now);
                 const coming = () => { const id = window(shotComing(mobsAround(bot, dying), bot.entity.position)); return id === null ? null : see(id); };
                 const outcome = await fightMelee(bot, {
-                    first: pick.id, see, foes, shield, use, shotComing: coming,
+                    first: pick.id, see, foes, shield, shotComing: coming,
                     onTarget: entity => claims.claim(`id:${entity.id}`, MODE_NAME, CLAIM_MS),
                     stop: () => (bot.health ?? 20) < LOW_HEALTH || lapsed(),
                     maxMs: FIGHT_MS,
@@ -178,13 +178,17 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
     async function answerSmall(agent, mobs, self, orderOf) {
         const bot = agent.bot;
         const edition = editionOf(bot.registry);
-        // The hand is left alone while the pathfinder digs or builds with it.
-        const handFree = () => !bot.targetDigBlock && !bot.pathfinder?.isBuilding?.();
+        // The item is swapped only while the hand is free (hand.js): not out of a meal, a draw or a raised shield,
+        // nor while a window is open or the pathfinder digs or builds with it. The swap takes the hand while it
+        // lasts, so none of those starts in the middle of it. A busy hand swings with what it holds.
         const weaponInHand = async () => {
             const weapon = bestWeapon(bot.inventory.items().map(item => item.name), edition.meleeOf);
-            if (!weapon || bot.heldItem?.name === weapon || !handFree()) return;
+            if (!weapon || bot.heldItem?.name === weapon || handBusy(bot)) return;
             const item = bot.inventory.items().find(i => i.name === weapon);
-            if (item) await bot.equip(item, 'hand');
+            if (!item) return;
+            const release = takeHand(bot, 'swap');
+            if (!release) return;
+            try { await bot.equip(item, 'hand'); } finally { release(); }
         };
         const cube = cubeToSwipe(mobs, self, { orderOf, givenUp: isGivenUp, aggression: Boolean(bot.modes?.isOn?.('aggression')) });
         if (cube) {
@@ -208,20 +212,21 @@ export function createFightReflex({ claims, orders = null, shield = null, use = 
     function tellModel(agent, pick, interrupted, result, line) {
         const key = `id:${pick.id}`;
         const already = now() - (told.get(key) ?? -Infinity) < TELL_AGAIN_MS;
-        if (!interrupted || agent.actions.resume_func || agent.self_prompter?.isActive?.() || result?.interrupted || already) {
+        if (already || !tellOfInterruption(agent, { action: interrupted, by: MODE_NAME, why: line, result })) {
             agent.bot.modes.flushBehaviorLog?.();
             return;
         }
         told.set(key, now());
-        const role = (convoManager.inConversation() ? agent.last_sender : null) ?? 'system';
-        const logs = agent.bot.modes.flushBehaviorLog();
-        agent.handleMessage(role, `(AUTO MESSAGE)Your previous action '${interrupted}' was interrupted by ${MODE_NAME}: ${line}`
-            + `\nYour behavior log: ${logs}\nRespond accordingly.`);
     }
 
-    function watch(bot) {
-        bot.on?.('entityDead', entity => dying.add(entity.id));
-        bot.on?.('entityGone', entity => dying.delete(entity.id));
+    /**
+     * Listens for mobs dying and going, on the bot it acts for.
+     * @param {object} bot
+     * @param {(event: string, fn: Function) => void} [listen] - how to listen to the bot, for whoever must stop it
+     */
+    function watch(bot, listen = (event, fn) => bot.on?.(event, fn)) {
+        listen('entityDead', entity => dying.add(entity.id));
+        listen('entityGone', entity => dying.delete(entity.id));
     }
 
     return { mode, round, watch, gaveUpOn: isGivenUp, clear: () => { givenUp.clear(); unreachable.clear(); told.clear(); dying.clear(); } };

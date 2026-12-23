@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { fixtureWorld, NO_BUDGETS } from '../helpers/fixture_world.js';
 import { diggingBot, loadGameData } from '../helpers/digging_bot.js';
-import { setWorldQueries } from '../../src/agent/library/world_queries.js';
+import { WORLD_QUERIES } from '../../src/agent/library/world_queries.js';
+import { answer } from '../helpers/slots.js';
 import { fairQueries, registerFairPlay, unregisterFairPlay } from '../../src/agent/fairplay/fair_queries.js';
 import { resolvePolicy } from '../../src/agent/fairplay/policy.js';
 import { createPerception } from '../../src/agent/perception/perception.js';
@@ -40,8 +41,8 @@ function underFairPlay(t, bot, world) {
     const policy = resolvePolicy({ fair_play: 'strict' });
     const perception = createPerception({ bot, rules: policy, getStateId: (x, y, z) => world.getStateId(x, y, z), ...NO_BUDGETS });
     registerFairPlay(bot, { perception, policy });
-    setWorldQueries(fairQueries);
-    t.after(() => { setWorldQueries(null); unregisterFairPlay(bot); });
+    answer(bot, WORLD_QUERIES, fairQueries);
+    t.after(() => unregisterFairPlay(bot));
 }
 
 // Flat stone ground, its top at y 20.
@@ -105,8 +106,7 @@ test('in a cave two high, a floor whose roof the bot has not seen yet is no surf
     const known = new Set([[0, 2, 0]].map(cell => cell.join()));
     for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (const y of [-1, 0, 1]) known.add([x, y, z].join());
     const { bot, goals } = walkingBot(world, [0.5, 0, 0.5], { arrives: false });
-    setWorldQueries({ blockAt: (b, pos) => (known.has([pos.x, pos.y, pos.z].map(Math.floor).join()) ? b.blockAt(pos) : null) });
-    t.after(() => setWorldQueries(null));
+    answer(bot, WORLD_QUERIES, { blockAt: (b, pos) => (known.has([pos.x, pos.y, pos.z].map(Math.floor).join()) ? b.blockAt(pos) : null) });
     await goToSurface(bot);
     assert.equal(goals[0]?.y, 3, `up through the roof over its head first, not along the floor: ${goals.map(g => g.toString()).join(' ')}`);
 });

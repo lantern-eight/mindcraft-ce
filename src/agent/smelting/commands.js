@@ -3,32 +3,18 @@
 // and asking what is smelting where. `!smeltItem` and `!clearFurnace` are Mindcraft's own, and go through
 // the same module by its hook in skills.js.
 //
-// Each command finds the bot's smelting through library/smelt_way.js, so it always uses the way installed
-// for the bot it is run for.
-import { smeltWayOf } from '../library/smelt_way.js';
+// Each command finds the bot's smelting through the SMELT_WAY slot (library/points.js), so it always uses the
+// way set up for the bot it is run for.
+import { ask } from '../framework/index.js';
+import { SMELT_WAY } from '../library/points.js';
+import { asAction } from '../action/as_action.js';
+import { withLines } from '../turn/result.js';
 
 const OFF = 'Smelting is off (set smelting to true in settings.js).';
 
-/**
- * Makes a command's `perform` run as one of the bot's actions, the way the built-in action commands do:
- * it takes over from whatever the bot was doing, can be interrupted, and gives a result the model can read
- * (with `.structured` for native tool calls).
- */
-function asAction(label, fn) {
-    const run = async (agent, args, structured) => {
-        const result = await agent.actions.runAction(`action:${label}`, () => fn(agent, ...args), { timeout: -1 });
-        if (structured) return result;
-        if (result.interrupted && !result.timedout) return;
-        return result.message;
-    };
-    const perform = (agent, ...args) => run(agent, args, false);
-    perform.structured = (agent, ...args) => run(agent, args, true);
-    return perform;
-}
-
-/** The commands, as `{action, command}` for registerCommand. */
+/** The commands, as `{action, command}` for the COMMANDS registry. */
 export function smeltingCommands() {
-    const way = agent => smeltWayOf(agent.bot);
+    const way = agent => ask(agent.bot, SMELT_WAY);
     return [
         { action: true, command: {
             name: '!loadFurnace',
@@ -67,7 +53,9 @@ export function smeltingCommands() {
  * memory noticed. Each job is mentioned once.
  */
 export function withReadyNotes(result, notes) {
-    if (!notes.length || !result || typeof result !== 'object') return result;
-    const add = text => (typeof text === 'string' ? `${text}\n${notes.join('\n')}` : text);
+    if (!notes.length || result == null) return result;
+    const add = text => (typeof text === 'string' ? withLines(text, notes) : text);
+    if (typeof result === 'string') return add(result);
+    if (typeof result !== 'object') return result;
     return { ...result, text: add(result.text), message: add(result.message) };
 }

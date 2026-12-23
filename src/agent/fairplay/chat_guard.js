@@ -14,6 +14,8 @@
 // It also takes out what a player can't type and a server kicks for: the formatting sign '§' and control
 // characters. Line breaks stay in plain chat, where they split the message; in a command, which is sent
 // whole, they become spaces. A carriage return on its own becomes a space, so it splits nothing.
+import { Refusal } from '../framework/index.js';
+import { CHAT, WHISPER } from '../body/points.js';
 
 // What takes the place of a '/' a cut puts at the start of a piece: a slash that looks the same and runs nothing.
 const PLAIN_SLASH = '∕';
@@ -89,21 +91,26 @@ export function makeChatGuard(policy) {
     };
 }
 
-/** Wraps the real bot.chat with the chat guard, and cleans what bot.whisper sends. Blocked messages are dropped with a warning. */
-export function guardChat(bot, chatGuard, warn = console.warn) {
-    const chat = bot.chat;
-    bot.chat = function (message, ...rest) {
+/**
+ * Puts what the bot says through the chat guard, and cleans what it whispers. A message the guard blocks is
+ * dropped with a warning.
+ * @param {object} ctx - the module's context
+ * @param {(message: string, pieceLength: number) => {allowed: boolean, message?: string, reason?: string}} chatGuard
+ * @param {(text: string) => void} [warn]
+ */
+export function guardChat(ctx, chatGuard, warn = console.warn) {
+    const bot = ctx.bot;
+    ctx.intercept(CHAT, 'filter', (next, message, ...rest) => {
         // Anything else is mineflayer's to refuse, with its own error.
-        if (typeof message !== 'string' && typeof message !== 'number') return chat.call(this, message, ...rest);
+        if (typeof message !== 'string' && typeof message !== 'number') return next(message, ...rest);
         const verdict = chatGuard(message, chatPieceLength(bot));
-        if (!verdict.allowed) { warn(`[fair play] ${verdict.reason}`); return; }
-        return chat.call(this, verdict.message ?? message, ...rest);
-    };
+        if (!verdict.allowed) {
+            warn(`[fair play] ${verdict.reason}`);
+            throw new Refusal(verdict.reason);
+        }
+        return next(verdict.message ?? message, ...rest);
+    });
     // A whisper's every piece is sent as "/tell <name> <piece>", so no piece of it runs another command.
-    const whisper = bot.whisper;
-    if (typeof whisper !== 'function') return;
-    bot.whisper = function (username, message, ...rest) {
-        if (typeof message !== 'string') return whisper.call(this, username, message, ...rest);
-        return whisper.call(this, username, cleanChat(message), ...rest);
-    };
+    ctx.intercept(WHISPER, 'filter', (next, username, message, ...rest) =>
+        next(username, typeof message === 'string' ? cleanChat(message) : message, ...rest));
 }

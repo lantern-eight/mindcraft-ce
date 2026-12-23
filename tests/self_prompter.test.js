@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SelfPrompter } from '../src/agent/self_prompter.js';
-import { getCommand } from '../src/agent/commands/index.js';
+import { AgentSystem } from '../src/agent/agents/system.js';
+import { setSettings } from '../src/agent/settings.js';
 
 function deferred() {
     let resolve, reject;
@@ -279,12 +280,6 @@ test('stalled goal attempts keep the goal active, add a stall note and back off 
     assert.ok(times[3] - times[2] >= 75, 'a stalled attempt with earlier progress also backs off');
 });
 
-test('!goal is refused in Brain mode instead of advertising unavailable endGoal', async () => {
-    const agent = {prompter: {use_brain: true}, self_prompter: {start() { throw new Error('must not start'); }, setPromptPaused() { throw new Error('must not pause'); }}};
-    const result = await getCommand('!goal').perform(agent, 'mine obsidian');
-    assert.match(result, /not used in Brain mode/);
-});
-
 test('stop cancels an active cooldown timer immediately without waiting for cooldown expiry', async t => {
     t.mock.method(console, 'log', () => {});
 
@@ -458,4 +453,35 @@ test('startLoop resets loop_active and interrupt if handleMessage rejects', asyn
     await assert.rejects(prompter.startLoop(), /boom/);
     assert.equal(prompter.loop_active, false);
     assert.equal(prompter.interrupt, false);
+});
+
+test('the agent tells the self-prompter how a turn went: a failed request, the Brain\'s action, a plain reply', async t => {
+    t.mock.method(console, 'warn', () => {});
+    setSettings({ agent_max_steps: 3 });
+    const said = [];
+    const agent = (prompter) => ({
+        name: 'TestBot', prompter, actions: { stop: () => Promise.resolve() },
+        history: { getHistory: () => [{ role: 'user', content: 'go' }], add: () => Promise.resolve(), save: () => Promise.resolve() },
+        routeResponse: (_to, text) => { said.push(text); return Promise.resolve(); },
+    });
+    const outcome = async (system) => {
+        let told = null;
+        await system.handleMessage('system', 'goal', () => false, 3, result => { told = result; });
+        return told;
+    };
+
+    const failing = new AgentSystem(agent({ use_brain: false, profile: {}, promptTools: () => Promise.reject(new Error('gateway down')) }));
+    const failed = await outcome(failing);
+    assert.equal(failed.failed, true);
+    assert.equal(failed.progressed, false);
+    assert.match(failed.error, /gateway down/);
+
+    const brain = new AgentSystem(agent({ use_brain: true }));
+    brain.assess = () => Promise.resolve(true);
+    assert.deepEqual(await outcome(brain), { stalled: false, usedTool: true, progressed: true, brain: true });
+
+    const talking = new AgentSystem(agent({ use_brain: false, profile: {}, promptTools: () => Promise.resolve(['Nothing to do.', []]) }));
+    const replied = await outcome(talking);
+    assert.equal(replied.usedTool, false);
+    assert.notEqual(replied.failed, true);
 });

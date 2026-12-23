@@ -77,6 +77,8 @@ try {
 
     bot = initBot(NAME);
     bot.on('error', error => console.error('Bot error:', error.message));
+    // What the modules set up here are handed as their agent: one for the bot, as a kernel is one agent's.
+    const agent = { bot };
     await stage.join(bot);
     const cmd = stage.cmd;
     const rawName = (x, y, z) => bot.blockAt(new Vec3(x, y, z))?.name;
@@ -259,8 +261,10 @@ try {
         }
         return cells;
     };
-    const { setLastResorts } = await import('../../src/agent/library/last_resort.js');
     const { installStuckRecovery } = await import('../../src/agent/recovery/install.js');
+    const { kernelOf } = await import('../../src/agent/framework/index.js');
+    // Takes stuck recovery off the bot again, for the steps that walk without it.
+    const noStuckRecovery = () => kernelOf(bot)?.remove('stuck_recovery');
     // goToPosition, the walk a command makes: it is the one that stops a walk digging what the tools can't harvest.
     // It asks the bot's modes whether to teleport instead, and this bot has none.
     bot.modes ??= { isOn: () => false };
@@ -272,7 +276,7 @@ try {
     };
 
     await step('shut in by stone with empty hands and no stuck recovery, the walk fails and digs nothing', async () => {
-        setLastResorts(null);
+        noStuckRecovery();
         await shutInScene({ built: false });
         const walk = await walkOut(20000);
         assert.equal(walk.outcome, 'error: not reached', `the walk ended with ${walk.outcome}; it said ${JSON.stringify(walk.said)}`);
@@ -283,7 +287,7 @@ try {
     });
 
     await step('with stuck recovery, it digs the stone between by hand and walks out', async () => {
-        assert.ok(installStuckRecovery({}, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+        assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
         await shutInScene({ built: false });
         const walk = await walkOut(120000);
         assert.equal(walk.outcome, 'arrived', `the walk ended with ${walk.outcome}, ${walk.left} away; it said ${JSON.stringify(walk.said)}`);
@@ -303,13 +307,13 @@ try {
         return { ...walk, dug: [...changed.sandstone, ...changed.stone] };
     });
     // Tool care, in the shut-in scene with tools in the bag: which pickaxe the walk out digs with.
-    const { careForTools } = await import('../../src/agent/toolcare/install.js');
+    const { installToolCare } = await import('../../src/agent/toolcare/install.js');
     const held = name => bot.inventory.items().find(item => item.name === name);
     // A pickaxe given with this much wear: Java writes it as the item's damage, Bedrock as its data value.
     const giveWorn = (name, damage) => cmd(stage.edition === 'bedrock' ? `give ${NAME} ${name} 1 ${damage}` : `give ${NAME} ${name}[damage=${damage}]`);
 
     await step('with tool care, a walk out through stone digs with the plain pickaxe and keeps the enchanted one', async () => {
-        assert.ok(careForTools(bot), 'tool care is in place');
+        assert.ok(installToolCare(agent, { config: { tool_care: true } }), 'tool care is in place');
         await shutInScene({ built: false });
         // The enchanted one is given first, held and enchanted where it is held, as the console enchants.
         await cmd(`give ${NAME} diamond_pickaxe`);
@@ -414,7 +418,7 @@ try {
 
     await step('for comparison: stuck against deep snow with no stuck recovery, the walk never ends', async () => {
         // Recorded, not asserted beyond its not arriving: how a walk with nothing to fall back on spends its time.
-        setLastResorts(null);
+        noStuckRecovery();
         await stuckScene();
         const walk = await walkTunnel(30000);
         assert.notEqual(walk.outcome, 'arrived', 'the snow is in the way');
@@ -422,7 +426,7 @@ try {
     });
 
     await step('with stuck recovery, it looks round, backs out and tries again, and then says it is stuck', async () => {
-        assert.ok(installStuckRecovery({}, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
+        assert.ok(installStuckRecovery(agent, { config: { stuck_recovery: true } }), 'stuck recovery is installed');
         await stuckScene();
         const walk = await walkTunnel(120000);
         assert.equal(walk.outcome, 'error: not reached', `the walk ended with ${walk.outcome}; it said ${JSON.stringify(walk.said)}`);
@@ -432,7 +436,7 @@ try {
         assert.equal(rawName(SNOW_X - 1, Y, TZ), 'air', 'and it dug nothing on the way');
         return walk;
     });
-    setLastResorts(null);
+    noStuckRecovery();
 
     console.log(JSON.stringify({ status: 'passed', steps: results.length }));
 } catch (error) {

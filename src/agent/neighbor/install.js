@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-// Turns good-neighbor rules on for an agent. Called once from agent.js.
+// Good-neighbor rules, as a module of the agent (docs/framework.md).
 //
 // Each rule is its own switch under `good_neighbor`, and needs nothing else from this fork to be on:
 //   - `protect_builds`: the bot doesn't break what other players built, nor what it built itself to stay
@@ -9,7 +9,9 @@
 //   - `protect_chests`: on its own idea the bot takes from and puts into only the chests that are its to use.
 //     Whose a chest is comes from chest sorting's chest book (src/agent/storage/), so this one does nothing
 //     with chest sorting off;
-//   - `close_gates`: a gate or door the bot opens to walk through is shut behind it (gates.js).
+//   - `close_gates`: a gate, door or trapdoor the bot opens is shut behind it (gates.js), on a walk by the
+//     walk's own step, otherwise once the bot is through it, by the mode `door_closing`. That mode, Mindcraft-CE's
+//     name, is the switch a profile has for one bot.
 // With any of the first three on, lava, fire and TNT are kept away from what that rule protects (hazards.js).
 // Where each is enforced is enforce.js.
 //
@@ -20,23 +22,27 @@
 //     the bot's own blocks are known across restarts, with the player each kept block was built for; without
 //     it, only what it placed this session is its own, and its kept blocks are its own build.
 import Vec3 from 'vec3';
-import settings from '../settings.js';
+import { defineModule, runAlone } from '../framework/index.js';
+import { BLOCK_OWNER, PLACEMENT_KIND, WORLD_MEMORY } from '../memory/points.js';
+import { PERCEPTION, SIGHT_RULES } from '../perception/points.js';
+import { fairLegsOf } from '../legs/fair_legs.js';
 import { goodNeighborRules } from './rules.js';
 import { editionOf } from '../edition/index.js';
 import { compileArea, createProtector } from './protect.js';
-import { createGrants, grantListener } from './grants.js';
+import { createGrants, takeGrants } from './grants.js';
 import { installAreas } from './areas.js';
 import { scopeOf } from '../scope/scope.js';
-import convoManager from '../conversation.js';
-import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, oncePluginsLoad } from './enforce.js';
+import { guardAttacks, guardBot, guardChests, guardGates, guardHazards, guardShots, refusalError, shutBehind } from './enforce.js';
 import { createGateCloser } from './gates.js';
 import { createHazardRule } from './hazards.js';
 import { createMobRule } from './mobs.js';
 import { createPenJudge } from './pens.js';
-import { createHuntLeave, huntLeaveListener } from './hunt_leave.js';
-import { setMobRule } from '../library/mob_rule.js';
+import { createHuntLeave, takeHuntLeave } from './hunt_leave.js';
 import { chestRefusal } from '../library/chest_rule.js';
-import { blacklistCommands } from '../commands/index.js';
+import { MOB_RULE } from '../library/points.js';
+import { PROTECTOR } from './points.js';
+import { COMMANDS } from '../commands/points.js';
+import { MODES } from '../tick/points.js';
 import * as mc from '../../utils/mcdata.js';
 import * as world from '../library/world.js';
 import { notePathfinderPlacing, placementKind } from './placing.js';
@@ -45,72 +51,81 @@ import { isAlive } from '../library/alive.js';
 
 const SIGHT_RANGE = 32; // how far a cell is checked for being in view right now; farther ones come from memory
 
+export const goodNeighbor = defineModule({
+    name: 'good_neighbor',
+    about: 'The bot does not break what other players built, nor attack them or their animals',
+    enabled: config => {
+        const rules = goodNeighborRules(config);
+        return rules.protect_builds === true || rules.protect_players === true || rules.protect_animals === true
+            || rules.protect_chests === true || rules.close_gates === true;
+    },
+    // What the settings mean as rules, which fair play's policy reads too.
+    shares: ['natural.js', 'rules.js'],
+    setup,
+});
+
 /**
+ * Sets good-neighbor rules up on an agent by hand: a test, a live scene, a host of its own.
  * @param {object} agent - the agent, once it has a bot
  * @param {object} [options]
  * @param {object} [options.config] - the settings to go by
- * @param {(names: string[]) => void} [options.blockCommands] - takes commands away from the model
  * @param {string} [options.areasDir] - where the protected areas players mark are kept
  * @returns {{protector: object|null, grants: object|null, mobRule: object|null, stop: () => void}|null} null
  *   when every rule is off
  */
-export function installGoodNeighbor(agent, { config = settings, blockCommands = blacklistCommands, areasDir = null } = {}) {
-    const rules = goodNeighborRules(config);
-    const builds = rules.protect_builds === true, mobs = rules.protect_players === true || rules.protect_animals === true;
-    const chests = rules.protect_chests === true, gates = rules.close_gates === true;
-    if (!builds && !mobs && !chests && !gates) return null;
-    const bot = agent.bot;
+export const installGoodNeighbor = (agent, options) => runAlone(goodNeighbor, agent, options);
+
+function setup(ctx) {
+    const { bot } = ctx;
+    const rules = goodNeighborRules(ctx.config);
     const edition = () => editionOf(bot.registry);
     const javaName = name => (bot.registry ? edition().javaNameOf(bot.registry, name) : name);
 
     // What the bot knows at a cell. Under fair play it is what it sees or remembers; a cell it knows
     // nothing of is unknown, never read from the world.
-    const fair = () => agent.fairPlay && agent.fairPlay.policy?.sight !== 'all' ? agent.fairPlay : null;
+    const sightLimited = () => { const rules = ctx.ask(SIGHT_RULES); return Boolean(rules) && rules.sight !== 'all'; };
     const blockAt = (x, y, z) => {
-        const fp = fair();
-        if (!fp) return bot.blockAt?.(new Vec3(x, y, z)) ?? null;
-        if (fp.legs) {
+        if (!sightLimited()) return bot.blockAt?.(new Vec3(x, y, z)) ?? null;
+        const legs = fairLegsOf(bot);
+        if (legs) {
             // Not what fair legs only take a cell to be for planning (ground guessed to go on behind a face the
             // bot saw, kept until the cell is seen): that is a guess, not something the bot knows is there. Ground
             // guessed behind the wall of a room the bot had looked at stayed bedrock after the room was gone, under
             // the leaves of a tree that grew there, and the tree, touching bedrock, was taken for someone's build.
-            const block = fp.legs.believed(x, y, z);
+            const block = legs.believed(x, y, z);
             return block?.unseen || block?.inferred ? null : block;
         }
-        return fp.perception?.believedAt(x, y, z, SIGHT_RANGE) ?? null;
+        return ctx.ask(PERCEPTION)?.believedAt(x, y, z, SIGHT_RANGE) ?? null;
     };
 
-    const parts = [];
-    const buildRule = builds ? installBuildRule(agent, rules, { blockAt, javaName, edition, config, areasDir }) : null;
-    if (buildRule) parts.push(buildRule);
-    const mobRule = mobs ? installMobRule(agent, rules, { blockAt, javaName, edition, blockCommands }) : null;
-    if (mobRule) parts.push(mobRule);
+    const builds = rules.protect_builds === true, mobs = rules.protect_players === true || rules.protect_animals === true;
+    const buildRule = builds ? setupBuildRule(ctx, rules, { blockAt, javaName, edition }) : null;
+    const mobRule = mobs ? setupMobRule(ctx, rules, { blockAt, javaName, edition }) : null;
 
     // Chests: what the bot moves in and out of one follows whose it is. Chest sorting knows whose (its chest
-    // book) and hands the rule over through library/chest_rule.js; with it off there is no rule, and nothing is
+    // book) and answers the CHEST_RULE slot (library/chest_rule.js); with it off there is no rule, and nothing is
     // refused.
-    if (chests) parts.push({ stop: guardChests(bot, { refusal: (block, way) => chestRefusal(bot, block, way) }) });
-    // Gates and doors: the ones the bot opens on a walk are shut behind it.
-    if (gates) parts.push({ stop: guardGates(bot, gateCloser(bot, { blockAt, javaName, edition })) });
-    if (!builds && !mobs) return { protector: null, grants: null, mobRule: null, stop() { for (const part of parts) part.stop(); } };
+    if (rules.protect_chests === true) guardChests(ctx, { refusal: (block, way) => chestRefusal(bot, block, way) });
+    // Gates, doors and trapdoors: the ones the bot opens are shut behind it.
+    if (rules.close_gates === true) setupGates(ctx, { blockAt, javaName, edition });
+    if (!builds && !mobs) return { protector: null, grants: null, mobRule: null, stop: ctx.stop };
 
     // Lava, fire and TNT, kept from the blocks the build rule protects and the players and mobs the other does.
     const reach = 32; // past the farthest any hazard is kept from someone
     const spared = () => world.getNearbyEntities(bot, reach)
         .filter(entity => entity !== bot.entity && entity.id !== bot.entity?.id)
-        .map(entity => ({ position: entity.position, who: mobRule.rule.refusal(entity)?.who }))
+        .map(entity => ({ position: entity.position, who: mobRule.refusal(entity)?.who }))
         .filter(other => other.who);
-    const hazards = createHazardRule({
+    guardHazards(ctx, createHazardRule({
         blockAt, javaName,
         refusalOf: buildRule ? block => buildRule.protector.refusal(block) : null,
         others: mobRule ? spared : () => [],
-    });
-    parts.push({ stop: guardHazards(bot, hazards) });
+    }));
     return {
         protector: buildRule?.protector ?? null,
         grants: buildRule?.grants ?? null,
-        mobRule: mobRule?.rule ?? null,
-        stop() { for (const part of parts) part.stop(); },
+        mobRule,
+        stop: ctx.stop,
     };
 }
 
@@ -118,18 +133,41 @@ export function installGoodNeighbor(agent, { config = settings, blockCommands = 
 // the name `open` (the edition seam's builder names).
 const OPEN = new Set([true, 'true', 1, '1']);
 
+/**
+ * Has the bot shut the gates, doors and trapdoors it opens: on a walk by the walk's own step, otherwise from
+ * where it stands once it is through, by the mode `door_closing` (Mindcraft-CE's name and place in the list,
+ * without CE's going round shutting ones others left open). The mode is the switch: off, the bot shuts nothing.
+ * A bot with no modes (a test's) has the walk's steps alone.
+ */
+function setupGates(ctx, { blockAt, javaName, edition }) {
+    const { bot, agent } = ctx;
+    const closer = gateCloser(bot, { blockAt, javaName, edition });
+    const mode = agent?.bot?.modes ? {
+        name: 'door_closing',
+        description: 'Shut the doors, gates and trapdoors you open behind you once through them.',
+        interrupts: ['all'], // it interrupts nothing: a door is shut in passing, with one click, while the action goes on
+        on: true,
+        active: false,
+        update: () => shutBehind(bot, closer, ({ x, y, z }) => bot.blockAt?.(new Vec3(x, y, z)) ?? null),
+    } : null;
+    if (mode) ctx.register(MODES, mode, { after: 'elbow_room' });
+    guardGates(ctx, closer, { shutting: () => mode?.on ?? true });
+    return closer;
+}
+
 /** The gate closer for a bot, reading gates as the bot knows them and what stands in one as it sees it. */
 export function gateCloser(bot, { blockAt, javaName, edition }) {
-    const read = ({ x, y, z }) => {
-        const block = blockAt(x, y, z);
+    const stateOf = block => {
         if (!block?.name) return null;
-        let open = null;
+        let open = null, half;
         try {
             const props = typeof block.getProperties === 'function' && bot.registry ? edition().builderProps(block) : null;
             if (props && 'open' in props) open = OPEN.has(props.open);
+            if (props?.half) half = String(props.half);
         } catch { /* a block whose state can't be read is left as unknown */ }
-        return { name: javaName(block.name), open };
+        return { name: javaName(block.name), open, half };
     };
+    const read = ({ x, y, z }) => stateOf(blockAt(x, y, z));
     // A player or a mob standing in the gate's cell, or with its feet a block under it (a door's upper half): a
     // gate isn't shut on someone walking through behind the bot. An item, an orb or an arrow lying there is no
     // one, and doesn't hold the gate open.
@@ -137,15 +175,15 @@ export function gateCloser(bot, { blockAt, javaName, edition }) {
         && entity.id !== bot.entity?.id && entity.position && isAlive(bot, entity)
         && Math.floor(entity.position.x) === x && Math.floor(entity.position.z) === z
         && entity.position.y >= y - 1 && entity.position.y < y + 2);
-    return createGateCloser({ read, occupied });
+    return createGateCloser({ read, readBlock: stateOf, occupied });
 }
 
 /**
  * The rule for players and mobs: every attack of the bot's goes through it, the skills that pick a target can
  * ask it, and a player can give leave to hunt in a pen.
  */
-function installMobRule(agent, rules, { blockAt, javaName, edition, blockCommands }) {
-    const bot = agent.bot;
+function setupMobRule(ctx, rules, { blockAt, javaName, edition }) {
+    const { bot } = ctx;
     // A cell as the pen test reads it: the block's name, and whether it stops a body.
     const readBody = (x, y, z) => {
         const block = blockAt(x, y, z);
@@ -154,9 +192,11 @@ function installMobRule(agent, rules, { blockAt, javaName, edition, blockCommand
         return { name: javaName(block.name), solid: box === 'block' };
     };
     const pens = createPenJudge({ read: readBody });
-    // Which mobs are on a lead is listened for where the game says it by packet, so from the first one sent.
+    // Which mobs are on a lead is listened for where the game says it by packet, so from the first one sent,
+    // once the bot knows its game's data.
     let leads = null;
-    const cancelLeads = oncePluginsLoad(bot, () => { leads = edition().leadWatch(bot); }, () => Boolean(bot.registry));
+    ctx.at('plugins', () => { if (bot.registry && !leads) leads = edition().leadWatch(bot); });
+    ctx.own(() => leads?.stop());
     // What a name tag says, as mineflayer reads it on either edition. A mob without one has none to read.
     const nameTagOf = entity => {
         try { return String(entity.getCustomName?.() ?? '').trim() || null; }
@@ -178,30 +218,30 @@ function installMobRule(agent, rules, { blockAt, javaName, edition, blockCommand
         penned: entity => pens.penned(entity),
         leave,
     });
-    const unguardHits = guardAttacks(bot, rule);
+    guardAttacks(ctx, rule);
     // An arrow is a hit too, on whatever it meets first on its way: as far as the bot knows, a cell it hasn't
     // seen is open.
-    const unguardShots = guardShots(bot, rule, {
+    guardShots(ctx, rule, {
         entitiesNear: () => world.getNearbyEntities(bot, 96),
         solidAt: (x, y, z) => blockAt(x, y, z)?.boundingBox === 'block',
     });
-    const unguard = () => { unguardHits(); unguardShots(); };
-    setMobRule(bot, rule);
+    // The skills and modes that pick their own target ask it first (library/mob_rule.js).
+    ctx.provide(MOB_RULE, rule);
     // With players never attacked, the command for it is only a way to be refused.
-    if (rules.protect_players === true) blockCommands(['!attackPlayer']);
+    if (rules.protect_players === true) ctx.register(COMMANDS, { name: '!attackPlayer' }, { withhold: true });
     // A player gives leave to hunt in chat, in their own words: `!allowHunt cow 2`. Never the model, never another bot.
-    const listener = huntLeaveListener(agent, { leave, isBot: name => convoManager.isOtherAgent(name) });
+    takeHuntLeave(ctx, { leave });
     const what = [rules.protect_players === true && 'other players', rules.protect_animals === true && 'other players\' animals'].filter(Boolean).join(' and ');
     console.log(`[good neighbor] Never attacking ${what}.`);
-    return { rule, stop() { listener.stop(); unguard(); setMobRule(bot, null); cancelLeads(); leads?.stop(); } };
+    return rule;
 }
 
 /**
  * The protection rule for blocks: the pathfinder and the bot's own dig leave other players' builds alone, and
  * a player can grant a block.
  */
-function installBuildRule(agent, rules, { blockAt, javaName, edition, config, areasDir }) {
-    const bot = agent.bot;
+function setupBuildRule(ctx, rules, { blockAt, javaName, edition }) {
+    const { agent, bot } = ctx;
 
     // The areas from the settings. One that can't be read is said once and left out, not guessed at.
     const fixed = [];
@@ -211,9 +251,9 @@ function installBuildRule(agent, rules, { blockAt, javaName, edition, config, ar
         else console.warn(`[good neighbor] A protected area needs a name and either min and max corners or x, z and radius: ${JSON.stringify(area)}`);
     }
     // With those, the areas players mark in chat (`!protectArea`), kept per world; routes go round both kinds.
-    const areas = installAreas(agent, {
-        fixed, baseDir: areasDir ?? `./bots/${agent.name}/neighbor`,
-        scope: () => scopeOf(bot, config), isBot: name => convoManager.isOtherAgent(name),
+    const areas = installAreas(ctx, {
+        fixed, baseDir: ctx.options.areasDir ?? `./bots/${agent.name}/neighbor`,
+        scope: () => scopeOf(bot, ctx.config),
     });
 
     const leavesPersist = stateId => Boolean(bot.registry) && edition().leavesPersist(bot.registry, stateId);
@@ -254,12 +294,8 @@ function installBuildRule(agent, rules, { blockAt, javaName, edition, config, ar
         // By Java's names, so a Bedrock furnace the bot placed is still its own while it burns (`lit_furnace`).
         if (placed.has(key) && placed.get(key).name !== javaName(newBlock.name)) placed.delete(key);
     };
-    bot.on?.('blockPlaced', onPlaced);
-    bot.on?.('diggingCompleted', onDug);
-    bot.on?.('blockUpdate', onUpdate);
     // mineflayer's digging plugin removes every 'diggingCompleted' listener when the bot dies; put this one back.
-    const onDeath = () => queueMicrotask(() => { bot.off?.('diggingCompleted', onDug); bot.on?.('diggingCompleted', onDug); });
-    bot.on?.('death', onDeath);
+    const onDeath = () => queueMicrotask(() => { bot.off('diggingCompleted', onDug); bot.on('diggingCompleted', onDug); });
 
     // The action a walk is for. The pathfinder plans and digs from its own loop, outside every action, so the
     // action that set its goal is the one a route works for: it may dig through what that action built (a hut
@@ -267,30 +303,42 @@ function installBuildRule(agent, rules, { blockAt, javaName, edition, config, ar
     let goalAction = null;
     const onGoal = goal => { goalAction = goal ? actionContext(bot)?.id ?? null : null; };
     const onGoalReached = () => { goalAction = null; };
-    bot.on?.('goal_updated', onGoal);
-    bot.on?.('goal_reached', onGoalReached);
+    // A stand-in for a bot that tells of nothing has nothing to listen to.
+    if (typeof bot.on === 'function') {
+        ctx.listen(bot, 'blockPlaced', onPlaced);
+        ctx.listen(bot, 'diggingCompleted', onDug);
+        ctx.listen(bot, 'blockUpdate', onUpdate);
+        ctx.listen(bot, 'death', onDeath);
+        ctx.listen(bot, 'goal_updated', onGoal);
+        ctx.listen(bot, 'goal_reached', onGoalReached);
+    }
     const stillRunning = id => !agent.actions || agent.actions.owner?.id === id;
     const currentAction = () => actionContext(bot)?.id ?? (goalAction != null && stillRunning(goalAction) ? goalAction : null);
 
     const protector = createProtector({
         read, javaName, areas: areas.all, leavesPersist,
-        tagOf: (x, y, z) => agent.worldMemory?.tagOf(x, y, z) ?? null,
-        ownerOf: (x, y, z) => agent.worldMemory?.ownerOf(x, y, z) ?? null,
+        tagOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.tagOf(x, y, z) ?? null,
+        ownerOf: (x, y, z) => ctx.ask(WORLD_MEMORY)?.ownerOf(x, y, z) ?? null,
         placedNow: (x, y, z) => placed.get(`${x},${y},${z}`) ?? null,
         currentAction,
         dimension: () => bot.game?.dimension ?? 'overworld',
         grantsAt: (x, y, z) => grants.grantsAt(x, y, z),
     });
-    const unguard = guardBot(bot, protector);
+    guardBot(ctx, protector);
+    // What another module asks of the rule: whether a block is someone's, and a say in it (farming's fields).
+    ctx.provide(PROTECTOR, {
+        refusal: block => protector.refusal(block),
+        words: block => { const reason = protector.refusal(block); return reason ? refusalError(block, reason).message : null; },
+        permit: fn => protector.permit(fn),
+    });
+    // What world memory asks of the rules: whether a remembered block in the way is someone's, and whether a
+    // block the bot just placed is to stay or to take down again.
+    ctx.provide(BLOCK_OWNER, cell => protector.refusal({ name: cell.name, position: cell, rememberedAt: 0 }) ?? null);
+    ctx.provide(PLACEMENT_KIND, block => placementKind(bot, block));
     // The cells the pathfinder sets out to fill, noted as it asks: its blocks are its to take down (placing.js).
-    const unnote = notePathfinderPlacing(bot);
+    notePathfinderPlacing(ctx);
     // A player grants in chat, in their own words: `!allowBreak x y z`. Never the model, never another bot.
-    const listener = grantListener(agent, { grants, isBot: name => convoManager.isOtherAgent(name),
-        ownersKnown: () => Boolean(agent.worldMemory) });
+    takeGrants(ctx, { grants, ownersKnown: () => Boolean(ctx.ask(WORLD_MEMORY)) });
     console.log(`[good neighbor] Protecting other players' builds and the bot's own${areas.all().length ? `, and ${areas.all().length} protected area(s)` : ''}.`);
-    return {
-        protector,
-        grants,
-        stop() { listener.stop(); areas.stop(); unguard(); unnote(); bot.off?.('blockPlaced', onPlaced); bot.off?.('diggingCompleted', onDug); bot.off?.('blockUpdate', onUpdate); bot.off?.('death', onDeath); bot.off?.('goal_updated', onGoal); bot.off?.('goal_reached', onGoalReached); },
-    };
+    return { protector, grants };
 }

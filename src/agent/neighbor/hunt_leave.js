@@ -112,17 +112,16 @@ export function createHuntLeave({ now = Date.now, ttlMs = TTL_MS } = {}) {
 
 /**
  * Listens for leave to hunt in the chat (player_words.js): a player's own message that gives it is taken here
- * and answered, and never reaches the model.
- * @param {object} agent
+ * and answered, and never reaches the model, for as long as the module is on.
+ * @param {object} ctx - the module's context
  * @param {object} options
  * @param {object} options.leave - from createHuntLeave
- * @param {(name: string) => boolean} [options.isBot] - is this the name of another bot?
+ * @param {(source: any) => string} [options.origin] - who a message is from (turn/origin.js)
  * @param {(text: string) => void} [options.say] - how the bot answers
- * @returns {{stop: () => void}}
  */
-export function huntLeaveListener(agent, { leave, isBot = () => false, say = text => agent.openChat?.(text) }) {
-    return listenToPlayers(agent, { isBot, take(source, message) {
-        const asked = parseHuntLeave(message, { registry: agent.bot?.registry ?? null });
+export function takeHuntLeave(ctx, { leave, origin, say = text => ctx.agent.openChat?.(text) }) {
+    listenToPlayers(ctx, { origin, take(source, message) {
+        const asked = parseHuntLeave(message, { registry: ctx.bot?.registry ?? null });
         if (!asked) return false;
         if (asked.error) say(asked.error);
         else {

@@ -200,9 +200,9 @@ So the model asks "there's a chest at 120, 40, -300 with iron in it, may I take 
 `loot`. `!recall chest` shows whose each remembered chest is, `unclaimed` for one nobody has spoken for. `!fetchItem` only
 puts it in the bot's bag; `!bringItem` also hands it over. Other modules fetch the same way, by these rules:
 smelting fetches an empty bucket for a lava farm ([smelting.md](smelting.md#lava-from-a-lava-farm)), asking
-through `src/agent/library/fetch_way.js`, which chest storage fills in for the bot. And they put things away
+through the `FETCHER` slot (`src/agent/storage/points.js`), which chest storage answers. And they put things away
 the same way, only into chests a player said are for them: farming takes a round's harvest to the field's
-chest ([farming.md](farming.md#storing-the-harvest)), through `src/agent/library/store_way.js`.
+chest ([farming.md](farming.md#storing-the-harvest)), through the `STORER` slot beside it.
 
 **Bringing** ("bring me 10 iron") hands over what the bot already carries first, as a player gives what is
 in their bag, and fetches only what it is short of. Which chests it may take from follows who asked, never
@@ -578,10 +578,11 @@ The code is in `src/agent/storage/`.
 | `item_groups.js` | Which items belong together, by name. The only file that knows item names |
 | `sorter.js` | Carries a plan out, checks every step, and plans again after a surprise. Touches no game: it is handed "hands" |
 | `bot_hands.js` | The real hands: getting to a chest, opening it, reading slots, clicking. The only file that touches the bot's windows |
+| `shelf_hands.js` | The hands on a shelf, which has no window: seeing what is on it, and taking a stack off with a click |
 | `chests.js` | Which blocks are chests to sort, and which two blocks are one chest |
 | `chest_book.js` | Whose each chest is, how it may be sorted, and what a player said it is for. A plain store that never touches the game |
 | `permit.js` | Which chests a request may sort, in sets that never cross owners, and why the rest are left. A pure function |
-| `asker.js` | Who is behind what the bot is doing: a player who asked, or the bot's own idea |
+| `../turn/asker.js` | Who is behind what the bot is doing: a player who asked, or the bot's own idea. Kept once for the agent, for chest sorting, farming and world memory |
 | `made_chests.js` | Whose a chest is when the bot placed it itself, and forgetting one it dug up |
 | `purposes.js` | What a chest is for: reads a player's words or a sign's text, says which wins, and how well a chest suits an item. A pure function |
 | `commands.js` | The nine commands and the text of their results |
@@ -593,14 +594,15 @@ The code is in `src/agent/storage/`.
 | `hand_over.js` | Hands an item to a player: walks up close, throws it chest high, sees it taken. Used by `!bringItem`; `!givePlayer` keeps Mindcraft's own |
 | `tool_kit.js` | What a tool takes to craft, what the bag and the chests are short of, and which material "any" tries first. A pure function |
 | `stow_commands.js` | `!putAway`, `!fetchItem`, `!bringItem`, `!getTool` and `!fileInbox`, and the text of their results |
-| `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book, hands good-neighbor rules the rule for one chest (`library/chest_rule.js`), and tells `!recall` whose a chest is (`library/chest_owners.js`) |
+| `install.js` | Turns it on for an agent, from the `chest_sorting` setting. Opens and saves the chest book, answers good-neighbor rules with the rule for one chest (the `CHEST_RULE` slot, `library/points.js`), and `!recall` with whose a chest is (the `CHEST_OWNERS` slot, `memory/points.js`) |
 
 The chest book is saved under `bots/<name>/storage/`, one `chests.json` per world and dimension, so a world
 opened to LAN keeps whose chests are whose from one session to the next. A world is known the same way as
 for world memory (see [world-memory.md](world-memory.md)), and a book saved by an older version is carried over.
 
-`asker.js` wraps `handleMessage` on the agent it is given, and reads who a running task is for. It edits
-no inherited file. It errs one way on purpose: a player anywhere in the picture counts as asked, and
+`asker.js` stands round the agent's turn at each message and each command a player runs (the `turn`
+pipeline, [framework.md](framework.md#pipelines)), and reads who a running task is for. It edits no inherited file. It
+errs one way on purpose: a player anywhere in the picture counts as asked, and
 when nothing can be told the answer is "unknown", which is allowed.
 
 Two things to know before changing `bot_hands.js`:
@@ -626,11 +628,12 @@ asked for before counting what moved.
 
 | Layer | Where | Needs |
 |---|---|---|
-| The plan, and who may be sorted | `tests/storage/storage_keep_plan.test.js`, `tests/storage/storage_take_put.test.js`, `tests/storage/storage_stow_plan.test.js`, `tests/storage/storage_sort_plan.test.js`, `tests/storage/storage_item_groups.test.js`, `tests/storage/storage_chest_book.test.js`, `tests/storage/storage_purposes.test.js`, `tests/storage/storage_hand_over.test.js`, `tests/storage/storage_permit.test.js`, `tests/storage/storage_asker.test.js`, `tests/storage/storage_made_chests.test.js` | Nothing |
+| The plan, and who may be sorted | `tests/storage/storage_keep_plan.test.js`, `tests/storage/storage_take_put.test.js`, `tests/storage/storage_stow_plan.test.js`, `tests/storage/storage_sort_plan.test.js`, `tests/storage/storage_item_groups.test.js`, `tests/storage/storage_chest_book.test.js`, `tests/storage/storage_purposes.test.js`, `tests/storage/storage_hand_over.test.js`, `tests/storage/storage_permit.test.js`, `tests/storage/storage_made_chests.test.js` | Nothing |
+| Who is behind what the bot does | `tests/turn/*.test.js` | Nothing |
 | The doing, in a fake room | `tests/storage/storage_stow.test.js`, `tests/storage/storage_inbox.test.js`, `tests/storage/storage_stow_commands.test.js`, `tests/storage/storage_sorter.test.js`, `tests/storage/storage_commands.test.js`, `tests/storage/storage_chest_access.test.js`, `tests/storage/storage_install.test.js`. The room (`tests/helpers/fake_chest_bot.js`) keeps the server's copy of a window apart from the bot's guess | Nothing |
 | The doing, for real | `tests/live/stow_scenarios.js` puts away and fetches in a room several people share. `tests/live/storage_scenarios.js`: the server console fills the chests, and they are read back from the server, not from the bot (its console on Java; on Bedrock, opened by hand round the bot's own wrappers). Its last steps are a room several players share, where every chest a sort was not approved for must be slot for slot as it was | A throwaway server, no model |
 | The asking | `tests/live/storage_agent_scenarios.js`: the whole agent is told things in plain words ("that chest is mine", "sort my chests", "keep them tidy"), and the chests and the bot's own file are read back, the chests by a second player of the script's own, on either edition. On recorded replies it checks that the commands reach the model as tools and that the bot knows who is speaking | A throwaway server, no model |
 | The asking, by a model | The same script with `--live-model --runs=5`. A model's answers vary, so it reports how often each step came out right | A throwaway server and the model in `andy.json`, **which costs money** |
 
-Edits to inherited files are listed in [core-hooks.md](core-hooks.md): the setting, one line in
-`agent.js`, and `registerCommand`.
+It is a module on the agent's list (`src/agent/modules.js`), and its commands go into the `COMMANDS` registry
+([framework.md](framework.md#registries)). Edits to inherited files are listed in [core-hooks.md](core-hooks.md).

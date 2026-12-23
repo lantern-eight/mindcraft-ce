@@ -122,7 +122,7 @@ it is.
 > Kept on you, to sow the field again and to eat: beetroot_seeds 4, carrot 16, wheat_seeds 13.
 
 This needs chest sorting and its putting away on (`chest_sorting`, `store_and_fetch`), which know whose each
-chest is and what it is for. Farming asks them through `library/store_way.js`, so either can be off without
+chest is and what it is for. Farming asks them through chest storage's `STORER` slot, so either can be off without
 the other breaking.
 
 ## Whose Fields It Tends
@@ -319,7 +319,7 @@ All of it lives in `src/agent/farming/`:
 | `neighborly.js` | Answers good-neighbor rules about crops, from the field book and the round being tended |
 | `own_idea.js` | When to tend a field on the bot's own idea: mostly ripe, or food low; the wait between tries. Pure |
 | `mode.js` | The `field_tending` mode: picks a remembered field when the bot is idle, walks to it, and runs a round |
-| `install.js` | Starts it for one agent, behind the setting, hands good-neighbor rules its answer, tells `!recall` whose a field is (`library/field_owners.js`), and hands a round chest storage's way of putting things away (`library/store_way.js`) |
+| `install.js` | Starts it for one agent, behind the setting, hands good-neighbor rules its answer, tells `!recall` whose a field is (the `FIELD_OWNERS` slot, `points.js`), and hands a round chest storage's way of putting things away (its `STORER` slot) |
 
 **What depends on the edition of the game.** Block names are turned into Java's through the
 [edition seam](edition-seam.md) (`javaNameOf`) before they are looked up, and a crop's ripeness is asked of

@@ -20,14 +20,15 @@
 // a hole the bot steps down into would be floored with rock it had never seen, over whatever is really there. A
 // player going down a stair or into a hole looks where the foot goes, and sees a drop under it before stepping.
 //
-// A glance can be asked for while it walks (`bot.lookWalkingGaze.glance(pitch, ms)`): for that long the walking
+// A glance can be asked for while it walks (the `WALK_GLANCE` slot of body/points.js): for that long the walking
 // look takes the pitch asked for, the way it faces unchanged. The pathfinder asks for its look every tick, so a
 // look of anyone else's made while it walks is turned away from at once; a player lifts their eyes to something
 // up ahead for a moment without breaking step. Route planning asks for one toward a block it would dig on a
 // guess.
 //
-// The pathfinder is not changed: the look it asks for is. The tilt is told to whatever wraps bot.look
-// outside this (`pitchFor`), so the enderman gaze guard judges the look that is really made.
+// The pathfinder is not changed: the look it asks for is. The tilt is the first thing done to a look (the `aim`
+// band of body/points.js), so what paces the turn and what guards it work with the look that is really made.
+import { LOOK, WALK_GLANCE } from '../body/points.js';
 
 // 25 degrees down: the bottom of a screen 70 tall then meets the ground about one block ahead of the
 // feet, and the top still shows the land ahead to a little above the horizon.
@@ -37,21 +38,21 @@ export const WALKING_PITCH = -25 * Math.PI / 180;
 export const DESCENT_PITCH = -50 * Math.PI / 180;
 
 /**
- * Tilts the pathfinder's level look down while it walks under a narrow view. Once per bot.
- * @param {object} bot - after its plugins are loaded
+ * Tilts the pathfinder's level look down while it walks under a narrow view.
+ * @param {object} ctx - the module's context
  * @param {object} options
  * @param {() => object|null} options.getScreen - the screen the bot sees through, or null when it sees all
  *   around (perception's screenNow)
  * @param {() => number} [options.now] - the time in milliseconds, for how long a glance lasts
+ * @returns {{pitchFor: (yaw: number, pitch: number, force: boolean) => number}} the pitch a look is really made at
  */
-export function installWalkingGaze(bot, { getScreen, now = Date.now }) {
-    if (!bot || typeof bot.look !== 'function' || bot.lookWalkingGaze) return;
-    const look = bot.look;
+export function tiltWalkingLook(ctx, { getScreen, now = Date.now }) {
+    const bot = ctx.bot;
     // The route the pathfinder walks: the list it was given, which it drops each step from as it is passed.
     let route = null;
     if (typeof bot.on === 'function') {
-        bot.on('path_update', result => { route = Array.isArray(result?.path) ? result.path : null; });
-        for (const event of ['path_reset', 'path_stop', 'goal_reached']) bot.on(event, () => { route = null; });
+        ctx.listen(bot, 'path_update', result => { route = Array.isArray(result?.path) ? result.path : null; });
+        for (const event of ['path_reset', 'path_stop', 'goal_reached']) ctx.listen(bot, event, () => { route = null; });
     }
     // How far the next step of the route is above the feet (below, when negative); 0 with no route.
     const rise = () => {
@@ -67,11 +68,7 @@ export function installWalkingGaze(bot, { getScreen, now = Date.now }) {
         const step = rise();
         return step > 0.5 ? pitch : step < -0.5 ? DESCENT_PITCH : WALKING_PITCH;
     };
-    pitchFor.glance = (pitch, ms) => { glance = { pitch, until: now() + ms }; };
-    const walking = (yaw, pitch, force) => look(yaw, pitchFor(yaw, pitch, force), force);
-    walking.pitchFor = pitchFor;
-    // Kept on the bot, not the function, so it holds whatever wraps bot.look after this.
-    bot.lookWalkingGaze = pitchFor;
-    if (look.gazeGuarded) walking.gazeGuarded = true;
-    bot.look = walking;
+    ctx.intercept(LOOK, 'aim', (next, yaw, pitch, force) => next(yaw, pitchFor(yaw, pitch, force), force));
+    ctx.provide(WALK_GLANCE, (pitch, ms) => { glance = { pitch, until: now() + ms }; });
+    return { pitchFor };
 }

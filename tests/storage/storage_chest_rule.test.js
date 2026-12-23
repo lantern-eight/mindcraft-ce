@@ -6,12 +6,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ActionManager } from '../../src/agent/action_manager.js';
 import { getCommand } from '../../src/agent/commands/index.js';
-import { chestRefusal, setChestRule } from '../../src/agent/library/chest_rule.js';
+import { chestRefusal } from '../../src/agent/library/chest_rule.js';
+import { CHEST_RULE } from '../../src/agent/library/points.js';
+import { STORER } from '../../src/agent/storage/points.js';
+import { ask } from '../../src/agent/framework/index.js';
 import { createChestBook } from '../../src/agent/storage/chest_book.js';
 import { chestUseRefusal } from '../../src/agent/storage/commands.js';
 import { installStorage } from '../../src/agent/storage/install.js';
 import { fakeChestBot } from '../helpers/fake_chest_bot.js';
+import { answer } from '../helpers/slots.js';
 import { tempDir } from '../helpers/temp_dir.js';
+import { turnOf } from '../helpers/turn.js';
 
 const row = (size, stacks = []) => Array.from({ length: size }, (_, i) => stacks[i] ?? null);
 const posOf = id => Object.fromEntries(id.split(',').map((n, i) => ['xyz'[i], Number(n)]));
@@ -27,9 +32,9 @@ const roomDeps = room => ({
 test('with no rule installed every chest is the bot\'s to use, as in stock Mindcraft', () => {
     const bot = {};
     assert.equal(chestRefusal(bot, { name: 'chest', position: { x: 0, y: 64, z: 0 } }, 'take'), null);
-    setChestRule(bot, { refusal: (block, way) => `no ${way} at ${block.position.x}` });
+    answer(bot, CHEST_RULE, { refusal: (block, way) => `no ${way} at ${block.position.x}` });
     assert.equal(chestRefusal(bot, { name: 'chest', position: { x: 3, y: 64, z: 0 } }, 'put'), 'no put at 3');
-    setChestRule(bot, null);
+    answer(bot, CHEST_RULE, null);
     assert.equal(chestRefusal(bot, { name: 'chest', position: { x: 3, y: 64, z: 0 } }, 'put'), null);
 });
 
@@ -58,7 +63,7 @@ function agentIn(room, bot, name) {
     bot.on = () => {};
     const agent = {
         name, bot, clearBotLogs: () => { bot.output = ''; }, requestInterrupt: () => {}, self_prompter: { isActive: () => false },
-        async handleMessage(source, run) { return run(); },
+        handleMessage: turnOf((source, run) => run()),
     };
     agent.actions = new ActionManager(agent);
     return agent;
@@ -81,7 +86,7 @@ test('chest sorting installs the rule under good_neighbor.protect_chests, and wh
     // A player asking.
     await agent.handleMessage('Alice', async () => {
         assert.equal(chestRefusal(bot, chest, 'take'), null);
-        await getCommand('!markChest').perform(agent, 0, 64, 0, 'loot', 'same');
+        await getCommand('!markChest', agent).perform(agent, 0, 64, 0, 'loot', 'same');
     });
     await agent.handleMessage('system', async () => {
         assert.equal(chestRefusal(bot, chest, 'take'), null, 'a player said it is loot');
@@ -107,12 +112,13 @@ test('with protect_chests off, or good-neighbor rules off, no rule is installed'
 
 test('with good-neighbor rules installed too, the bot\'s hands at a chest follow the book, and chest sorting\'s own openings are not asked about again', async () => {
     const { installGoodNeighbor } = await import('../../src/agent/neighbor/install.js');
-    const { storerOf } = await import('../../src/agent/library/store_way.js');
     // Alice's chest, for the plants of her field.
     const { bot, room } = fakeChestBot({ chests: { '0,64,0': row(27, ['iron_ingot x9']) }, pockets: ['wheat x12'] });
     // The game's ways into a container all go through openBlock, where the rule is put.
     bot.openBlock = bot.openContainer;
     bot.openContainer = block => bot.openBlock(block);
+    // In the world: the bot's methods are stood in from its first spawn.
+    bot.entity = { position: { x: 0, y: 64, z: 0 } };
     const agent = agentIn(room, bot, 'Sorter');
     const config = { chest_sorting: true, store_and_fetch: true,
         good_neighbor: { protect_builds: false, protect_animals: false, protect_players: false, protect_chests: true },
@@ -131,7 +137,7 @@ test('with good-neighbor rules installed too, the bot\'s hands at a chest follow
             assert.deepEqual(room.pockets.filter(Boolean).map(stack => `${stack.name} x${stack.count}`), ['wheat x12']);
             // Farming stores the harvest of Alice's field in her chest. No message is being answered, and the
             // module knows a player is behind its request: chest sorting decides, and its opening is its own.
-            const stored = await storerOf(bot)([{ name: 'wheat', count: 5 }], { whose: 'Alice', asked: true });
+            const stored = await ask(bot, STORER)([{ name: 'wheat', count: 5 }], { whose: 'Alice', asked: true });
             assert.equal(stored.status, 'ok', stored.text);
         });
         assert.equal(room.contents('0,64,0').reduce((n, stack) => n + (stack?.name === 'wheat' ? stack.count : 0), 0), 5);
