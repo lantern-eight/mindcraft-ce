@@ -391,7 +391,7 @@ armor stops all of it: no frost gathers, though the effect stays listed. `freezi
 
 | When | What the bot does |
 |---|---|
-| Freezing (frost on it, or the effect), no leather on, a leather piece in its bag | **Puts the piece on:** over an empty slot if it has one, else in place of its boots or its helmet, which carry the least armor. What it was doing is interrupted, and the model is told why. What the leather replaced goes back on once the bot has been thawed for 5 s and is idle |
+| Freezing (frost on it, or the effect), no leather on, a leather piece in its bag | **Puts the piece on:** over an empty slot if it has one, else in place of its boots or its helmet, which carry the least armor. What it was doing is interrupted, and the model is told why. What the leather replaced goes back on once the bot has been thawed for 5 s and is idle, tried again every 3 s until it is on |
 | Half frozen (three and a half seconds in), no leather on and none carried | **Tells the model, once a freeze,** in the behavior log: what is freezing it (powder snow, the effect), that it will lose health every 2 seconds once frozen through, and that any piece of leather armor stops it. Nothing is interrupted: a brush with a frostbite thaws by itself, and walking out of powder snow is the walk's own |
 
 How frozen the bot is comes from the edition seam (`frostOf`): the frost a player sees on the screen. A
