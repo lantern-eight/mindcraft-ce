@@ -448,7 +448,8 @@ function dark(bot, p) {
  * Walks one trip and measures it: started again each time it comes back short of the target, until it is within
  * ARRIVED blocks of it or the time is up, as a player would tell a bot to keep going.
  */
-// How long the bot stands within a block and a half of one spot before the trip records a stall.
+// How long the bot stands within a block and a half of one spot before the trip records a stall. Its height counts:
+// a bot digging a shaft straight down is on its way, and caught as the block under it goes it looks to stand on air.
 const STALL_MS = 30000;
 // How long the bot can go on moving without getting nearer the target before the trip records it as dithering.
 const DITHER_MS = 120000;
@@ -579,7 +580,7 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
     // why the pathfinder started over meanwhile, and how many routes it was handed (by status).
     // A trip stuck in one place for minutes shows why here. The first few stalls are kept.
     const stalls = [];
-    const recent = [];  // [time, x, z] a second apart, for the last half minute
+    const recent = [];  // [time, x, y, z] a second apart, for the last half minute
     let stall = null;
     // Where the bot went on moving for minutes and got no nearer: back and forth between two spots, or round
     // and round. It isn't standing still, so it is no stall, and only the goals it was sent toward show why.
@@ -630,9 +631,9 @@ export async function walk({ bot, agent, travelOnce, to, deadlineMs }) {
                 box: went.length ? { x: box(1), y: box(2), z: box(3) } : null, goals: goals.slice(), resets: {}, seconds: null };
             dithers.push(dither);
         }
-        recent.push([now, p.x, p.z]);
+        recent.push([now, p.x, p.y, p.z]);
         while (recent.length && now - recent[0][0] > STALL_MS) recent.shift();
-        const still = now - started > STALL_MS && recent.every(([, x, z]) => Math.hypot(x - p.x, z - p.z) < 1.5);
+        const still = now - started > STALL_MS && recent.every(([, x, y, z]) => Math.hypot(x - p.x, y - p.y, z - p.z) < 1.5);
         if (still && !stall && stalls.length < 5) {
             drivers.clear();
             const e = bot.entity, feet = p.floored();
