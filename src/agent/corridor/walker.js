@@ -164,7 +164,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     const state = stateOf(bot), { map } = state;
     // A walk to the goal of the last one, soon after it, is the same trip going on: its corridor is kept to.
     if (!state.trip || Math.hypot(state.trip.to.x - to.x, state.trip.to.z - to.z) > SAME_GOAL || Date.now() - state.trip.at > TRIP_KEPT_MS) {
-        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null, setOff: new Set(), undone: 0, hollow: null, outOf: [], notOut: [] };
+        state.trip = { to, at: Date.now(), kept: null, first: null, watch: null, setOff: new Set(), undone: 0, hollow: null, cameDown: null, outOf: [], notOut: [] };
     }
     const trip = state.trip, goalTile = tileOf(to.x, to.z);
     state.last = null;
@@ -198,10 +198,10 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             // where the leg began and the ground of the tile it is steered at: low ground that its way leads
             // down to, a valley floor, is no hollow. The spots it goes through down there are kept, a few
             // blocks apart and none beside where the leg began.
-            const down = legOn.start.y - here.y >= HOLLOW && legOn.aimGround !== null && legOn.aimGround - here.y >= HOLLOW;
+            const down = legOn.rim.y - here.y >= HOLLOW && legOn.aimGround !== null && legOn.aimGround - here.y >= HOLLOW;
             if (!down) legOn.downSince = null;
             else legOn.downSince ??= now;
-            if (down) keepLow(legOn.low, here, legOn.start);
+            if (down) keepLow(legOn.low, here, legOn.rim);
             const near = legOn.goal.across({ x: Math.floor(here.x), z: Math.floor(here.z) });
             if (near <= legOn.nearest - GOT_ON || here.y >= legOn.highest + GOT_ON) {
                 legOn.nearest = Math.min(legOn.nearest, near);
@@ -396,7 +396,12 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             const byHollow = tile => trip.outOf.some(rim => Math.hypot((tile.tx + 0.5) * TILE - rim.x, (tile.tz + 0.5) * TILE - rim.z) <= HOLLOW_ACROSS);
             const region = new GoalRegion(aim, accepts, (tile, guessed) => map.groundOf(tile.tx, tile.tz, { guessed: guessed || byHollow(tile) }));
             const low = [];
-            const leg = legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, start, low,
+            // A leg interrupted down in a hollow (a reflex took the bot, or whoever sent it called it off for a moment)
+            // is followed by one that sets out from there. Where the bot is down from is then where that first one began.
+            const rim = trip.cameDown && trip.cameDown.y - start.y >= HOLLOW && Math.hypot(trip.cameDown.x - start.x, trip.cameDown.z - start.z) <= HOLLOW_ACROSS
+                ? trip.cameDown : start;
+            trip.cameDown = null;
+            const leg = legOn = { began, goal: region, markAt: began, nearest: region.across({ x: Math.floor(start.x), z: Math.floor(start.z) }), highest: start.y, rim, low,
                 aimGround: map.groundOf(aim.tx, aim.tz, { guessed: true }), downSince: null, inTheOpen: !legs.underground?.() };
             inHollow = false;
             let noWayOn = false;    // the leg ended by itself, with no way on that it could find or walk
@@ -404,7 +409,11 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             try {
                 await walk(bot, region);
             } catch (error) {
-                if (bot.interrupt_code) { noteEnd(bot, 'interrupted', left(), walked); throw error; }
+                if (bot.interrupt_code) {
+                    if (leg.downSince !== null) trip.cameDown = rim;
+                    noteEnd(bot, 'interrupted', left(), walked);
+                    throw error;
+                }
                 // A leg that couldn't be walked all the way is judged, as any, by where it left the bot.
                 noWayOn = legOn === leg;
             } finally {
@@ -450,7 +459,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             // A leg stopped down in a hollow is walked back: the bot climbs out before anything else, and looks
             // round before the next plan.
             if (inHollow && !ok) {
-                wentDown(start, low.length ? low : [bot.entity.position.clone()]);
+                wentDown(rim, low.length ? low : [bot.entity.position.clone()]);
                 if (downIn()) await climbOut(trip.hollow);
             }
         }

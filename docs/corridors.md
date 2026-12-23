@@ -198,9 +198,9 @@ after another. Instead it climbs out, before anything else:
 - **For as long as it gets on:** higher than it has been, or another block dug, every 30 seconds, for five minutes
   at most. The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has
   stood at the bottom a while by then, and the reflex would take it for stuck.
-- **Until it is out.** The hollow is the trip's to remember, not the leg's. No leg sets out from the bottom: one
-  that did would take the bottom for where it began, and the bot would walk its rounds down there. Only after
-  three climbs that fell short does the walk go on from where the bot is. A leg that ends in a cave under a tile whose
+- **Until it is out.** The hollow is the trip's to remember, not the leg's, also when a reflex interrupts the walk down
+  there. No leg sets out from the bottom: one that did would take the bottom for where it began, and the bot would
+  walk its rounds down there. Only after three climbs that fell short does the walk go on from where the bot is. A leg that ends in a cave under a tile whose
   ground the map can only guess at counts as down in a hollow as well, not as arrived.
 
 Once it is out, the spots it went through down there are places its routes go round for three minutes, and the

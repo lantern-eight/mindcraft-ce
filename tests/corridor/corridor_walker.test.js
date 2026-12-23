@@ -520,6 +520,37 @@ test('a leg that ends in a cave under a tile the map only guesses at has gone do
     assert.ok(leftOf(bot, 808, 8) <= NEAR);
 });
 
+test('a leg interrupted down in a hollow leaves the trip knowing where the bot came down from', async () => {
+    const bot = stoodBot();
+    let release = null;
+    bot.pathfinder.setGoal = goal => { if (goal === null) release?.(); };
+    const { walk } = land();
+    const from = bot.entity.position.clone(), climbs = [];
+    let legs = 0;
+    const intoHollow = async (b, goal) => {
+        if (goal instanceof GoalOut) { climbs.push([goal.x, goal.y]); b.entity.position = from.clone(); return; }
+        if (++legs > 2) return walk(b, goal);
+        if (legs === 1) {
+            // Down it goes, and a reflex takes it.
+            b.entity.position = from.offset(12, -10, 0);
+            await new Promise(resolve => setTimeout(resolve, 30));
+            b.interrupt_code = true;
+            throw new Error('interrupted');
+        }
+        let step = 0;
+        const pace = setInterval(() => { step++; b.entity.position = from.offset(0, -10, step % 2 ? 12 : 22); }, 2);
+        await new Promise(resolve => { release = resolve; });
+        clearInterval(pace);
+        throw new Error('The goal was changed before it could be completed!');
+    };
+    const options = { walk: intoHollow, survey: landAt(1), watchMs: 1, hollowMs: 20, stillMs: 5000 };
+    await assert.rejects(walkCorridor(bot, goalAt(808, 8), () => {}, options), /interrupted/);
+    bot.interrupt_code = false;
+    await walkCorridor(bot, goalAt(808, 8), () => {}, options);
+    assert.deepEqual(climbs, [[Math.floor(from.x), Math.floor(from.y)]], 'the leg after it, which sets out from the bottom, is taken for one in a hollow all the same');
+    assert.ok(leftOf(bot, 808, 8) <= NEAR);
+});
+
 test('a hollow the bot can\'t get out of is given up after a few climbs, and the trip goes on from the bottom', async () => {
     const bot = stoodBot();
     let release = null;
