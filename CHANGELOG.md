@@ -9,6 +9,15 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-23
+
+A release of fixes, on both editions, for what three code reviews and long rounds of testing turned up. Conversations
+end when they should: one between two bots ends for both, a bot told to stop doesn't start again by itself, and a
+model's own stop no longer drops what a player asked for. A bot gets itself out of flooded hollows, snowy woods and
+caves where it used to stay stuck, holds on at edges and ladders, and on Bedrock Edition sees every mob of its version and
+no longer freezes while it looks for a block. Several of the bugs showed only on a busy computer, so the live tests
+can now be run slowly on purpose to find such ones.
+
 ### Changed
 
 - **The MindServer page shows a version or port nobody set as empty,** with what the edition gives it in grey, and
@@ -4129,7 +4138,8 @@ These are fixes to code inherited from Mindcraft-CE. Each is its own commit, so 
 - With fair play on, model-written code no longer receives the real bot, the agent, or host globals. This
   narrows what such code can do; it is not a full sandbox, and `allow_insecure_coding` stays off by default.
 
-[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/lantern-eight/mindcraft-ce/compare/v2.0.0...v2.1.0
