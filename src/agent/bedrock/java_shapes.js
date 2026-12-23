@@ -95,18 +95,31 @@ function chestsLikeJava(bot) {
 // Bedrock numbers many items below 0 (bamboo is -163), so -1, and only -1, is an empty cell or an
 // ingredient the adapter found no item for.
 //
+// An ingredient that is a tag ("any planks") stands for a kind the bot holds, no more of each kind than it has. A bot
+// with an oak plank and three birch ones makes sticks of an oak and a birch, and then of two birch: as on Java,
+// where each kind of plank is a recipe of its own, each way is a recipe here.
+//
 // Bedrock's recipes come from the server when the bot joins, not from installed game data, so what is
 // handed out here is what this server will accept.
 
 const ADAPTER_RECIPE = Symbol("the adapter's own form of a recipe");
 
+// How many of each kind of item the bot holds, by the kind's number.
+function heldCounts(bot) {
+    const held = new Map();
+    for (const item of bot.inventory?.items?.() ?? []) held.set(item.type, (held.get(item.type) ?? 0) + (item.count ?? 1));
+    return held;
+}
+
 // A recipe may ask for "any planks" instead of one kind. For the arithmetic the skills do (do I hold
-// enough?) that has to be one item: the kind the bot is holding if it holds one, else the first kind the
-// game data lists. What belongs to a tag is item_tags.js's to say.
-function itemForTag(bot, tag) {
+// enough?) that has to be one item: the first kind the bot has some left of, which is the one the adapter puts
+// in the grid; with none left, the first kind it holds, or else the first kind the game data lists. What belongs
+// to a tag is item_tags.js's to say.
+function itemForTag(bot, tag, left) {
     const fits = fitsTag(bot.registry, tag);
-    const held = bot.inventory?.items?.().find(item => fits(item.name));
-    if (held) return held.type;
+    const held = (bot.inventory?.items?.() ?? []).filter(item => fits(item.name));
+    const kind = held.find(item => left.get(item.type) > 0) ?? held[0];
+    if (kind) return kind.type;
     const listed = (bot.registry?.itemsArray ?? []).find(item => fits(item.name));
     return listed ? listed.id : -1;
 }
@@ -118,61 +131,65 @@ function namedId(bot, ingredient) {
     return ingredient.id ?? bot.registry?.itemsByName?.[name]?.id ?? -1;
 }
 
-function ingredientId(bot, ingredient) {
+// The item that goes in for one of an ingredient, taken from `left`, what the bot holds. A count there that falls
+// below 0 is an item it lacks.
+function ingredientId(bot, ingredient, left) {
     if (!ingredient) return -1;
-    if (ingredient.tag) return itemForTag(bot, ingredient.tag);
-    return namedId(bot, ingredient);
-}
-
-// Whether the bot holds every ingredient of a recipe (the adapter's form), as many of each as it takes.
-//
-// On Java `bot.recipesFor` hands out only recipes the bot can make with what it holds, and the skills take
-// the first one. The adapter checks only the ingredients it found an item for, and lets the others through:
-// a stick "from bamboo:0" came first for a bot holding oak planks and no bamboo, and the craft failed on the
-// missing bamboo. Checked here, every ingredient counts: "any planks" against all the planks held, and one
-// that is no item at all against nothing.
-function holdsIngredients(bot, recipe) {
-    const items = bot.inventory?.items?.() ?? [];
-    const need = new Map();
-    for (const ingredient of recipe.ingredients ?? []) {
-        const key = ingredient.tag ? `#${ingredient.tag}` : namedId(bot, ingredient);
-        need.set(key, (need.get(key) ?? 0) + (ingredient.count || 1));
-    }
-    for (const [key, count] of need) {
-        const fits = typeof key === 'string' ? (fits => item => fits(item.name))(fitsTag(bot.registry, key.slice(1))) : item => item.type === key;
-        if (items.filter(fits).reduce((n, item) => n + (item.count ?? 1), 0) < count) return false;
-    }
-    return true;
+    const id = ingredient.tag ? itemForTag(bot, ingredient.tag, left) : namedId(bot, ingredient);
+    left.set(id, (left.get(id) ?? 0) - 1);
+    return id;
 }
 
 // The grid of a shaped recipe as rows of item numbers, -1 where a cell is empty.
-function shapeRows(bot, recipe) {
+function shapeRows(bot, recipe, left) {
     if (recipe.type !== 'shaped' || !recipe.shape || !recipe.width) return null;
     const rows = [];
     for (let start = 0; start < recipe.shape.length; start += recipe.width) {
-        rows.push(recipe.shape.slice(start, start + recipe.width).map(cell => ingredientId(bot, cell)));
+        rows.push(recipe.shape.slice(start, start + recipe.width).map(cell => ingredientId(bot, cell, left)));
     }
     return rows;
 }
 
 // Every ingredient of a recipe without a shape, once for each one needed.
-function looseIds(bot, recipe) {
-    return recipe.ingredients.flatMap(ingredient => new Array(ingredient.count || 1).fill(ingredientId(bot, ingredient)));
+function looseIds(bot, recipe, left) {
+    return recipe.ingredients.flatMap(ingredient => Array.from({ length: ingredient.count || 1 }, () => ingredientId(bot, ingredient, left)));
 }
 
 const resultOf = recipe => ({ id: recipe.result.type ?? recipe.result.id, metadata: recipe.result.metadata ?? null, count: recipe.result.count ?? 1 });
 
-/** A recipe from the adapter in the form mineflayer gives on Java, with the adapter's own form tucked in. */
-function recipeLikeJava(bot, recipe) {
-    const rows = shapeRows(bot, recipe);
+/**
+ * A recipe from the adapter in the form mineflayer gives on Java, with the adapter's own form tucked in. Its
+ * ingredients are taken from `left`.
+ */
+function recipeLikeJava(bot, recipe, left = heldCounts(bot)) {
+    const rows = shapeRows(bot, recipe, left);
     return {
         result: resultOf(recipe),
         inShape: rows ? rows.map(row => row.map(id => ({ id, metadata: null, count: 1 }))) : null,
         outShape: null,
-        ingredients: rows ? null : looseIds(bot, recipe).map(id => ({ id, metadata: null, count: -1 })),
+        ingredients: rows ? null : looseIds(bot, recipe, left).map(id => ({ id, metadata: null, count: -1 })),
         requiresTable: Boolean(recipe.requiresTable),
         [ADAPTER_RECIPE]: recipe,
     };
+}
+
+/**
+ * The ways the bot can make a recipe with what it holds, each a recipe of its own; none when it lacks something.
+ *
+ * On Java `bot.recipesFor` hands out only recipes the bot can make, and the skills take the first that will do. Every
+ * ingredient counts here: one that is no item at all is never held. The recipe is made over and over from what
+ * is held until that runs out, since what a tag takes changes as a kind is used up.
+ */
+function waysToMake(bot, recipe) {
+    const ways = new Map();
+    const left = heldCounts(bot);
+    if (!recipe.ingredients?.length) return []; // the adapter hands out none like that, and it would never run out
+    for (;;) {
+        const way = recipeLikeJava(bot, recipe, left);
+        if ([...left.values()].some(count => count < 0)) return [...ways.values()];
+        const kinds = JSON.stringify(way.ingredients ?? way.inShape);
+        if (!ways.has(kinds)) ways.set(kinds, way);
+    }
 }
 
 /**
@@ -184,12 +201,13 @@ export function recipesLikeGameData(bot, itemId) {
     const recipes = (bot.recipesAll(itemId, null, true) ?? []).map(found => found[ADAPTER_RECIPE] ?? found);
     if (recipes.length === 0) return undefined;
     return recipes.map(recipe => {
-        const rows = shapeRows(bot, recipe);
+        const left = heldCounts(bot);
+        const rows = shapeRows(bot, recipe, left);
         const { id, count } = resultOf(recipe);
         const plain = number => (number === -1 ? null : number);
         return rows
             ? { inShape: rows.map(row => row.map(plain)), result: { id, count } }
-            : { ingredients: looseIds(bot, recipe).filter(number => number !== -1), result: { id, count } };
+            : { ingredients: looseIds(bot, recipe, left).filter(number => number !== -1), result: { id, count } };
     });
 }
 
@@ -198,8 +216,8 @@ function recipesLikeJava(bot) {
     for (const name of ['recipesFor', 'recipesAll']) {
         const find = bot[name]?.bind(bot);
         if (!find) continue;
-        const usable = name === 'recipesFor' ? recipe => holdsIngredients(bot, recipe) : () => true;
-        bot[name] = (...args) => (find(...args) ?? []).filter(usable).map(recipe => recipeLikeJava(bot, recipe));
+        const shaped = name === 'recipesFor' ? waysToMake : (_, recipe) => [recipeLikeJava(bot, recipe)];
+        bot[name] = (...args) => (find(...args) ?? []).flatMap(recipe => shaped(bot, recipe));
     }
     // Crafting takes back what the two calls above handed out. A recipe in the adapter's own form is
     // passed through as it is.
