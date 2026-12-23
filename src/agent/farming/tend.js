@@ -43,6 +43,8 @@ const WALK_MS = 15_000, DROPS_MS = 1500, PLANT_MS = 1000;
 const WORK_DISTANCE = 2;
 // How many times one walk climbs out of the field's water and sets off again.
 const SLIPS = 2;
+// How far over the bot's feet a drop may be and still go into the bag: a little under the top of the pickup box.
+const DROP_OVER_FEET = 2.2;
 // Passes over the field: later passes take in cells that came into view during the first.
 const PASSES = 3;
 
@@ -170,23 +172,23 @@ export function holdJump(ctx) {
 }
 
 /**
- * Walks within `distance` of a cell's crop, on the field's own rules. True when there.
+ * Walks to a goal on the field's own rules, until `there()` says the bot has come far enough. False when it was
+ * stopped on the way; otherwise the caller asks how near it got.
  *
  * A bot in the field's water climbs out first (water_exit.js), and one that slips in on the way stops
  * walking, climbs out and sets off again: a field walk holds jump off, and no walk leaves the water
  * without it.
  */
-export async function walkTo(bot, field, cell, distance = WORK_DISTANCE) {
+async function walkField(bot, field, goal, there) {
     for (let slips = 0; slips <= SLIPS && !stopped(bot); slips++) {
         if (fieldWaterAt(bot, field)) await climbOut(bot, field, () => stopped(bot));
-        if (distanceFromEye(bot, cell) <= distance + 1) return true;
+        if (there()) return true;
         const putBack = keepMovements(bot);
         bot.pathfinder.setMovements(fieldMovements(bot, field));
         const jumpAgain = noJumping(bot);
         const watch = setInterval(() => { if (fieldWaterAt(bot, field)) bot.pathfinder.setGoal(null); }, 100);
         try {
-            await cancellable(bot, () => bot.pathfinder.goto(new pf.goals.GoalNear(cell.x, cell.y + 1, cell.z, distance)),
-                WALK_MS, () => bot.pathfinder.setGoal(null));
+            await cancellable(bot, () => bot.pathfinder.goto(goal), WALK_MS, () => bot.pathfinder.setGoal(null));
         } catch {
             if (stopped(bot)) return false;
         } finally {
@@ -197,7 +199,35 @@ export async function walkTo(bot, field, cell, distance = WORK_DISTANCE) {
         if (!fieldWaterAt(bot, field)) break;
     }
     if (fieldWaterAt(bot, field) && !stopped(bot)) await climbOut(bot, field, () => stopped(bot));
+    return true;
+}
+
+/** Walks within `distance` of a cell's crop. True when there. */
+export async function walkTo(bot, field, cell, distance = WORK_DISTANCE) {
+    const goal = new pf.goals.GoalNear(cell.x, cell.y + 1, cell.z, distance);
+    if (!(await walkField(bot, field, goal, () => distanceFromEye(bot, cell) <= distance + 1))) return false;
     return distanceFromEye(bot, cell) <= distance + 1.5;
+}
+
+/**
+ * The goal for fetching a drop: its column, with the feet at a height the drop is picked up from. A fresh drop hops
+ * up and comes to rest lower on farmland than on grass, so its own cell is often one nobody can stand in: over the
+ * ground, or the farmland block itself. The goal goes where the drop goes, and is over once the drop is gone.
+ *
+ * A drop floating in the field's water is picked up from beside it, as a player reaches over the edge: walking onto
+ * it would leave the bot at the water's edge, or in it, with only a jump to get on.
+ */
+class GoalAtDrop extends pf.goals.GoalFollow {
+    constructor(item, field) {
+        super(item, 0);
+        this.water = field.between.filter(c => c.name === 'water');
+    }
+    isEnd(node) {
+        const over = this.entity.position.y - node.y;
+        const inWater = this.water.some(c => c.x === this.x && c.z === this.z && Math.abs(c.y - this.y) <= 1);
+        return Math.abs(this.x - node.x) + Math.abs(this.z - node.z) <= (inWater ? 1 : 0) && over >= -1 && over <= DROP_OVER_FEET;
+    }
+    isValid() { return this.entity.isValid !== false; }
 }
 
 /** Turns to look at a cell's crop, so what stands there is seen now. */
@@ -218,8 +248,8 @@ export async function until(bot, test, ms) {
 
 export const counts = bot => world.getInventoryCounts(bot);
 
-/** Picks up the dropped items lying on or beside a cell, walking onto them on the field's rules. */
-async function collectDrops(bot, field, cell) {
+/** Picks up the dropped items on or beside a cell, walking onto them on the field's rules. */
+export async function collectDrops(bot, field, cell) {
     const near = item => Math.abs(item.position.x - (cell.x + 0.5)) <= 2.5 && Math.abs(item.position.z - (cell.z + 0.5)) <= 2.5
         && Math.abs(item.position.y - (cell.y + 1)) <= 2;
     const tried = new Set();
@@ -228,11 +258,8 @@ async function collectDrops(bot, field, cell) {
         const item = items[0];
         if (!item) return;
         tried.add(item.id);
-        const spot = { x: Math.floor(item.position.x), y: Math.floor(item.position.y) - 1, z: Math.floor(item.position.z) };
-        // A drop floating in the field's water is picked up from beside it, as a player reaches over the edge:
-        // walking onto it would leave the bot at the water's edge, or in it, with only a jump to get on.
-        const inWater = field.between.some(c => c.name === 'water' && c.x === spot.x && c.z === spot.z && Math.abs(c.y - (spot.y + 1)) <= 1);
-        await walkTo(bot, field, spot, inWater ? 1 : 0);
+        const goal = new GoalAtDrop(item, field);
+        await walkField(bot, field, goal, () => !goal.isValid() || goal.isEnd(bot.entity.position.floored()));
         await until(bot, () => item.isValid === false || !world.getNearbyEntities(bot, 8).some(e => e.id === item.id), 600);
     }
 }

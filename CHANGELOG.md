@@ -40,6 +40,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   picture and the choice whether to answer another bot were read with the thinking still in them, and a reply cut off
   in the middle of its thinking could be said in chat, or run as a command. It is now taken out of every reply in one
   place, whichever provider wrote it. Training traces keep the reply as the model wrote it, for every provider.
+- **Tending a field, the bot fetches what it cut without standing about.** A drop still hopping up from its plant, or
+  lying on the farmland, was walked to as if at a spot where nobody can stand: the bot stood still for up to 15 seconds,
+  left the next drop lying, or stopped the round because "the crops you broke gave you nothing".
 
 ## [3.2.0] - 2026-12-24
 
