@@ -33,7 +33,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **DeepSeek's own API works with native tools again, and has a default model that exists.** Its models think before
   they answer by default now, and with tools in the request it refuses a conversation whose earlier turns come back
   without what the model thought there. The bot keeps that and sends it back. The default model and the `deepseek`
-  profile named `deepseek-chat`, which DeepSeek retired in July 2026; they name `deepseek-flash`. Checked against
+  profile named `deepseek-chat`, which DeepSeek was to end in July 2026; they name `deepseek-flash`. Checked against
   DeepSeek's documentation, not against the API itself.
 - **What a model thinks no longer passes for its answer.** Some models write their thinking into the reply, between
   `<think>` and `</think>`. It was taken out in some places and not in others: generated code, the description of a
