@@ -166,8 +166,9 @@ function walkOn(ctx, { agent, bot, merged, profile }) {
     }
     const getPerception = () => handle.perception;
 
-    // Routes and walks go by the legs, once the bot has them. The pathfinder is there from the bot's spawn. The legs ask for the view each time they need it, so they
-    // keep working when a new dimension brings a new one, and outlive a respawn.
+    // Routes and walks go by the legs, once the bot has them. The pathfinder is there from the bot's spawn. The legs
+    // ask for the view each time they need it, so they keep working when a new dimension brings a new one, and
+    // outlive a respawn.
     let legs = null;
     walkOnLegs(ctx, () => legs);
     ctx.at('spawn', () => {
